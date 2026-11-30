@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Briefcase, Check, ChevronRight, FlaskConical, MapPin } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Briefcase, Check, ChevronRight, FlaskConical, MapPin } from "lucide-react";
 import { Footer } from "@/components/landing/footer";
 import { Header } from "@/components/landing/header";
 import { CopyCommand } from "@/components/module/copy-command";
 import { ProjetCorps } from "@/components/projet/projet-corps";
-import { Container, cn } from "@/components/ui";
+import { ButtonLink, Container, cn } from "@/components/ui";
+import { getCourseChapter, STATUT_LABEL } from "@/lib/content";
 import { chapterObjectives, getChapitre, getFiches, projectsUsingChapter, type Chapitre } from "@/lib/fiches";
 import { site } from "@/content/site";
 
@@ -38,6 +39,7 @@ export default async function ChapitrePage({ params }: PageProps<"/modules/[slug
   const objectives = chapterObjectives(m, c);
   const isProjet = m.nature === "projets";
   const applications = isProjet ? [] : projectsUsingChapter(m, c);
+  const cours = isProjet ? undefined : getCourseChapter(m.id, c.n);
 
   return (
     <>
@@ -106,7 +108,21 @@ export default async function ChapitrePage({ params }: PageProps<"/modules/[slug
               )}
             </ul>
 
-            {m.status !== "publie" && (
+            {cours ? (
+              <div className="mt-9 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                <ButtonLink href={cours.href} className="h-13 px-7 text-base">
+                  <BookOpen className="size-4" aria-hidden="true" />
+                  Lire le chapitre
+                  <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                </ButtonLink>
+                {cours.status !== "publie" && (
+                  <p className="inline-flex items-start gap-3 text-sm text-fg-muted">
+                    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" />
+                    {STATUT_LABEL[cours.status]}
+                  </p>
+                )}
+              </div>
+            ) : m.status !== "publie" && (
               <p className="mt-8 inline-flex items-start gap-3 rounded-2xl border border-line-strong px-4 py-2.5 text-sm text-fg-muted">
                 <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" />
                 {isProjet
@@ -141,7 +157,16 @@ export default async function ChapitrePage({ params }: PageProps<"/modules/[slug
                       <span className="font-display text-lg font-bold text-accent-1 tabular-nums">
                         {c.n}.{j + 1}
                       </span>
-                      <span className="text-lg leading-snug text-fg">{l.title}</span>
+                      {cours?.lessons.has(l.id) ? (
+                        <Link
+                          href={cours.lessons.get(l.id)!}
+                          className="text-lg leading-snug text-fg underline decoration-line-strong underline-offset-4 transition-colors duration-200 hover:text-accent-1 hover:decoration-accent"
+                        >
+                          {l.title}
+                        </Link>
+                      ) : (
+                        <span className="text-lg leading-snug text-fg">{l.title}</span>
+                      )}
                     </li>
                   ))}
                 </ol>

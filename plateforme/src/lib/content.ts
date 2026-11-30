@@ -2,6 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
+import { chapterHref, lessonHref } from "./course-nav";
 import { exempleId, slugify } from "./slug";
 
 /**
@@ -250,3 +251,26 @@ export function getAllModules(): Module[] {
 export function getModule(slug: string): Module | undefined {
   return getAllModules().find((m) => m.slug === decodeURIComponent(slug));
 }
+
+/**
+ * Le cours rédigé d'un chapitre du parcours, s'il existe (`cours/NN-*.mdx`) :
+ * le lien entre les pages du parcours (/modules/…), tirées des fiches, et le lecteur de cours (/cours/…).
+ */
+export function getCourseChapter(moduleId: string, chapterNumber: number) {
+  const mod = getAllModules().find((m) => !m.isDemo && m.id === moduleId);
+  const chapter = mod?.chapters.find((c) => c.number === chapterNumber);
+  if (!mod || !chapter) return undefined;
+  return {
+    href: chapterHref(mod, chapter.number),
+    status: chapter.status,
+    /** Adresse de chaque leçon rédigée, par identifiant de notion. */
+    lessons: new Map(chapter.lessons.map((l) => [l.id, lessonHref(mod, chapter.number, l.id)])),
+  };
+}
+
+/** Ce que le statut d'un chapitre rédigé annonce à l'apprenant. */
+export const STATUT_LABEL: Record<Statut, string> = {
+  brouillon: "Version de travail : le contenu peut encore changer.",
+  relu: "Version relue, en attente de la validation finale.",
+  publie: "Version publiée.",
+};

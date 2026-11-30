@@ -1,0 +1,269 @@
+---
+id: "familles"
+chapitre: 2
+titre: "1.4 — Qu'est-ce qu'apprendre"
+parcours: "ml"
+objectifs: [O1]
+prerequis: []
+statut: brouillon
+version: 1
+mise_a_jour: 2026-11-27
+licence: CC-BY-SA-4.0
+---
+
+Aperçu provisoire : une seule leçon, sans le cadre du chapitre (objectifs, résumé, vocabulaire), écrit à l'assemblage.
+
+<Notion id="apprendre" titre="Qu'est-ce qu'apprendre, pour une machine">
+
+À Kinshasa, Grâce travaille dans une institution de microfinance. Elle a l'historique de 5 000 prêts. Ce tableau est un **dataset** (en français : jeu de données). Pour chaque prêt, il donne le montant, la durée, l'activité du client, et s'il y a eu un retard. Grâce y ajoute une colonne calculée : le taux d'endettement, c'est-à-dire la mensualité divisée par le revenu du client.
+
+Le comité de crédit lui pose deux questions. D'abord : un programme peut-il « apprendre » de ces dossiers, pour prévoir les retards des futurs clients ? Ensuite : comment savoir s'il a vraiment appris, et pas seulement retenu l'historique ? Cette leçon répond aux deux.
+
+### Une définition, puis ce qu'elle veut dire
+
+Le **machine learning** (en français : apprentissage automatique) est un champ de l'intelligence artificielle. La CNIL, l'autorité française des données personnelles, lui donne ce but : des machines qui apprennent à partir de données[^cnil-ml]. Le NIST, l'institut américain des normes, précise. Ces systèmes s'adaptent et apprennent à partir de données, pour faire moins d'erreurs[^nist-csrc-ml].
+
+Ce qui apprend s'appelle un **modèle** (*model*). Pour Google, un modèle est une relation mathématique tirée des données, qui sert à faire des prédictions[^google-ml-intro-fr]. Ici, la prédiction est simple : ce client paiera-t-il en retard, oui ou non ?
+
+Ces définitions restent abstraites. Que se passe-t-il concrètement dans l'ordinateur quand un programme « apprend » ? Regardons le mécanisme pas à pas.
+
+### Le mécanisme, pas à pas
+
+**1. Des exemples dont on connaît la réponse.** On fournit au programme des données passées. Pour chaque prêt, on sait déjà s'il y a eu un retard. Le programme cherche la relation entre ce qu'on sait au départ et ce résultat[^google-ml-intro-fr].
+
+**2. Une règle avec un réglage libre.** On choisit la forme de la règle, mais pas tous ses détails. Par exemple : « si le taux d'endettement atteint un certain seuil, prévoir un retard ». La forme est fixée ; le seuil, lui, reste à trouver. Ce réglage libre s'appelle un **paramètre**. La règle et ses paramètres forment le modèle.
+
+**3. Essayer des réglages et compter les bonnes réponses.** Pour quelques valeurs du seuil, le programme parcourt les prêts passés. Il compare sa prédiction au résultat réel, et il compte les bonnes réponses. Ce nombre est le **score**.
+
+**4. Garder le meilleur réglage.** Le programme retient le seuil qui donne le meilleur score. Cette phase s'appelle l'**entraînement** (*training*). Pour la CNIL, elle sert à obtenir les paramètres qui donnent les meilleures performances sur la tâche[^cnil-ml]. Attention : les vrais algorithmes n'essaient pas les valeurs une par une. Ils mesurent leur erreur et la réduisent pas à pas. Tu verras comment au chapitre 3.
+
+**5. Figer le réglage et prédire.** Une fois entraîné, le modèle prédit pour de nouveaux clients sans être réentraîné[^sklearn-getting-started]. Le seuil ne bouge plus : on l'applique simplement à chaque nouveau dossier.
+
+**6. Vérifier sur des cas jamais vus.** C'est l'étape qu'on oublie le plus souvent. Un modèle bien réglé sur ses données d'entraînement ne prédit pas forcément bien des données inédites. Il faut le mesurer directement[^sklearn-getting-started]. Le vrai test d'un modèle, ce sont ses prédictions sur de nouveaux exemples[^google-mlcc-overfitting-fr].
+
+Voilà la réponse à la première question du comité.
+
+**Apprendre, c'est choisir les réglages d'un modèle à partir d'exemples passés. Le but : bien prédire des cas jamais vus.** Ce n'est pas retenir l'historique.
+
+### Comment vérifier : mettre des dossiers de côté
+
+Grâce n'a qu'un seul lot de 5 000 prêts. D'où viendraient des « cas jamais vus » ? Elle les fabrique elle-même. Avant tout entraînement, elle met de côté 1 000 dossiers tirés au hasard. Le programme ne les voit jamais pendant l'entraînement. Il apprend sur les 4 000 autres. Ensuite seulement, Grâce lui fait prédire les 1 000 dossiers cachés et compte ses bonnes réponses. Tu apprendras à faire ce découpage proprement au chapitre 4.
+
+La documentation de scikit-learn, la bibliothèque de machine learning que tu utiliseras dans ce module, le dit ainsi. On apprend des propriétés sur un jeu de données, puis on les teste sur un autre[^sklearn-intro]. Le schéma montre ce trajet.
+
+![Les 5 000 prêts passés sont coupés en deux : 4 000 pour l'entraînement et 1 000 mis de côté. L'entraînement essaie des réglages et garde le meilleur, ce qui donne le modèle. Le modèle prédit ensuite les 1 000 prêts mis de côté, et ce score donne sa vraie valeur.](./assets/apprendre-schema.svg)
+
+Pourquoi ce score-là compte-t-il plus que l'autre ? Les futurs clients sont, comme les dossiers cachés, des cas que le modèle n'a jamais vus. Le score sur les 4 000 prêts d'entraînement, lui, est forcément trop beau. Le modèle a été réglé exactement pour eux.
+
+### Apprendre ou mémoriser
+
+Imagine un programme qui retient chaque prêt passé, tel quel. Sur l'historique, il ne se trompe jamais. Devant un nouveau client, il n'a rien à dire. Google décrit ce piège. Un modèle trop collé à ses données d'entraînement prédit très bien sur elles, mais mal sur des données nouvelles[^google-mlcc-overfitting-fr]. Ce piège s'appelle l'**overfitting** (en français : surapprentissage). Tu l'étudieras en détail au chapitre 4.
+
+L'opposé de ce piège, c'est la **généralisation** : bien prédire sur des données nouvelles. C'est le vrai but du machine learning[^google-mlcc-overfitting-fr]. Un nouveau client a presque toujours un dossier inédit : un montant, une durée et une activité jamais vus ensemble. Retrouver un dossier identique ne suffit donc pas.
+
+Pense à un élève qui prépare le bac avec cinquante annales. S'il retient les réponses par cœur, il échoue devant un sujet nouveau. S'il dégage la méthode qui relie l'énoncé au résultat, il réussit des exercices inédits. Cette image a une limite. Le modèle ne comprend rien au problème : il règle des nombres dans une formule. Et il ne connaît que ce que ses données contiennent.
+
+### Deux exemples en Python
+
+<Exemple titre="Exemple 1 : apprendre un seuil sur des prêts à Kinshasa">
+
+Grâce prend six prêts fictifs, décrits par leur taux d'endettement et leur retard. La règle : si le taux vaut au moins le seuil, le programme prédit un retard. L'entraînement essaie trois seuils (0,30, 0,40 et 0,50) et garde celui qui a le meilleur score. Ensuite, le modèle prédit trois nouveaux prêts qu'il n'a jamais vus. Crée le fichier `apprendre_seuil.py`, colle le code, puis lance `python apprendre_seuil.py`.
+
+```python title="apprendre_seuil.py"
+# Fictional Kinshasa microfinance data: (debt_ratio, was_late)
+past_loans = [
+    (0.20, False), (0.28, False), (0.35, False),
+    (0.45, True), (0.52, True), (0.60, True),
+]
+new_loans = [(0.25, False), (0.55, True), (0.42, False)]
+
+
+def count_correct(loans, threshold):
+    correct = 0
+    for ratio, was_late in loans:
+        prediction = ratio >= threshold
+        if prediction == was_late:
+            correct += 1
+    return correct
+
+
+# Training: test three candidate thresholds; start at -1 so any score wins
+best_threshold = 0.0
+best_score = -1
+for threshold in [0.30, 0.40, 0.50]:
+    score = count_correct(past_loans, threshold)
+    if score > best_score:
+        best_score = score
+        best_threshold = threshold
+
+# Prediction on unseen loans without retraining
+new_score = count_correct(new_loans, best_threshold)
+
+print(f"Seuil appris : {best_threshold:.2f}")
+print(f"Score sur l'historique : {best_score}/{len(past_loans)}")
+print(f"Score sur les nouveaux dossiers : {new_score}/{len(new_loans)}")
+```
+
+```text
+Seuil appris : 0.40
+Score sur l'historique : 6/6
+Score sur les nouveaux dossiers : 2/3
+```
+
+Chaque prêt est une paire `(taux, retard)`. La boucle `for ratio, was_late in loans` met le premier élément dans `ratio` et le second dans `was_late`. L'expression `ratio >= threshold` vaut `True` ou `False` : c'est la prédiction.
+
+Suis maintenant la boucle d'entraînement. Avec 0,30, le prêt à 0,35 est prédit en retard à tort : 5 sur 6. Avec 0,40, tout est juste : 6 sur 6. Avec 0,50, le prêt à 0,45 est raté : 5 sur 6. Le programme garde donc 0,40. On part de `best_score = -1` pour que le premier score essayé soit toujours retenu. La valeur de départ de `best_threshold` est alors remplacée dès le premier tour. Note le `>` strict : à égalité, le seuil déjà retenu reste.
+
+Sur les nouveaux dossiers, le modèle se trompe pour le prêt à 0,42. Il prédit un retard qui n'arrive pas. Ce n'est pas de la mémorisation. Le modèle simplifie trop : une seule colonne, et seulement trois seuils essayés. Retiens aussi qu'un score sur trois dossiers ne mesure presque rien.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : mémoriser contre apprendre">
+
+Un collègue de Grâce propose une autre méthode : un dictionnaire qui retient le résultat de chaque prêt passé. Le script compare cette « mémoire » au seuil appris dans l'exemple 1. Une nouveauté de Python ici : une fonction est une valeur comme une autre. On peut la passer à une autre fonction, sans parenthèses : `count_correct(new_loans, predict_by_memory)`. Dans `count_correct`, `predict(ratio)` appelle alors la fonction reçue. Ainsi, le même code teste les deux méthodes.
+
+```python title="memoriser_ou_apprendre.py"
+# Fictional Kinshasa microfinance data: (debt_ratio, was_late)
+past_loans = [
+    (0.20, False), (0.28, False), (0.35, False),
+    (0.45, True), (0.52, True), (0.60, True),
+]
+new_loans = [(0.25, False), (0.55, True), (0.42, False)]
+
+# Model A: memorize every past loan in a dictionary
+memory = {}
+for ratio, was_late in past_loans:
+    memory[ratio] = was_late
+
+
+def predict_by_memory(ratio):
+    return memory.get(ratio)  # None if this exact ratio was never seen
+
+
+# Model B: the threshold learned in example 1
+def predict_by_threshold(ratio):
+    return ratio >= 0.40
+
+
+def count_correct(loans, predict):
+    correct = 0
+    for ratio, was_late in loans:
+        if predict(ratio) == was_late:
+            correct += 1
+    return correct
+
+
+for name, predict in [("Mémoire", predict_by_memory), ("Seuil", predict_by_threshold)]:
+    past = count_correct(past_loans, predict)
+    new = count_correct(new_loans, predict)
+    print(f"{name} : historique {past}/6, nouveaux dossiers {new}/3")
+
+print("Mémoire, prêt à 0,42 :", predict_by_memory(0.42))
+```
+
+```text
+Mémoire : historique 6/6, nouveaux dossiers 0/3
+Seuil : historique 6/6, nouveaux dossiers 2/3
+Mémoire, prêt à 0,42 : None
+```
+
+Sur l'historique, les deux méthodes font 6 sur 6 : impossible de les départager. Sur les nouveaux dossiers, tout change. La mémoire ne connaît aucun des trois taux : `get` renvoie `None`, qui n'est ni `True` ni `False`. Elle obtient 0 sur 3. Le seuil, lui, applique une règle à n'importe quel taux, même inédit. C'est toute la différence entre mémoriser et apprendre.
+
+</Exemple>
+
+### Trois erreurs fréquentes
+
+<Erreur titre="Le programme annonce presque 100 % de bonnes réponses">
+
+**Symptôme** : ton modèle semble parfait, puis se trompe souvent sur les nouveaux clients.
+
+**Cause** : tu as mesuré le score sur les données d'entraînement. Le modèle a été réglé pour elles : ce score ne dit rien des cas nouveaux[^sklearn-getting-started].
+
+**Correction** : mets des dossiers de côté avant l'entraînement, et mesure le score uniquement sur eux.
+
+</Erreur>
+
+<Erreur titre="Le modèle réussit le test, puis échoue avec les vrais demandeurs">
+
+**Symptôme** : le score sur les dossiers mis de côté est bon, mais les décisions réelles sont mauvaises.
+
+**Cause** : tes données ne ressemblent pas aux futurs cas. Les 5 000 prêts de Grâce ne contiennent que des clients déjà acceptés par le comité. Les demandeurs refusés n'y sont pas. Le modèle n'a donc jamais vu de dossier comme ceux que le comité refusait. Devant un tel demandeur, il risque de se tromper toujours dans le même sens. Le NIST le note : ces erreurs systématiques viennent souvent d'échantillons non représentatifs[^nist-ai-rmf].
+
+**Correction** : avant de croire un score, demande d'où viennent les données et qui elles représentent.
+
+</Erreur>
+
+<Erreur titre="Le score change beaucoup pour un seul dossier">
+
+**Symptôme** : en remplaçant un dossier de test, ton score passe de 3 sur 3 à 2 sur 3.
+
+**Cause** : tu mesures sur trop peu de cas. Un dossier pèse alors un tiers du score.
+
+**Correction** : mesure sur beaucoup de dossiers mis de côté, par exemple les 1 000 de Grâce.
+
+</Erreur>
+
+<Attention>
+
+Ne crois pas qu'un modèle est juste parce qu'il calcule. Le NIST observe qu'on suppose souvent qu'un système d'IA marche bien partout, et qu'on le perçoit comme plus objectif[^nist-ai-rmf]. Or un modèle résume une situation humaine par quelques nombres, et peut perdre un contexte utile. Prends un client en retard une seule fois, pendant une hospitalisation : le modèle ne voit qu'un retard. Des données de mauvaise qualité peuvent aussi réduire la confiance qu'on peut lui accorder[^nist-ai-rmf]. Avant d'utiliser un modèle pour un prêt, demande-toi si tu saurais expliquer sa décision au client.
+
+</Attention>
+
+### À toi de jouer
+
+<MiniExercice id="apprendre-1">
+
+Reprends l'exemple 1. Ajoute le seuil 0,45 dans la liste, juste après 0,40 : `[0.30, 0.40, 0.45, 0.50]`.
+
+1. Sans lancer le code, prévois le seuil appris et les deux scores.
+2. Place maintenant 0,45 en premier : `[0.45, 0.30, 0.40, 0.50]`. Qu'est-ce que ça change ?
+3. Que t'apprend ce résultat sur le score d'entraînement ?
+
+<Solution>
+
+1. Avec 0,45, le prêt à 0,45 est prédit en retard, et celui à 0,35 non. Le score est de 6 sur 6, comme pour 0,40. Le test `score > best_score` est strict : à égalité, le premier seuil reste. Le programme garde 0,40, avec 6 sur 6 puis 2 sur 3.
+2. En tête de liste, 0,45 est retenu en premier, et 0,40 ne le dépasse pas. Sur les nouveaux dossiers, le prêt à 0,42 est sous le seuil : prédit sans retard, ce qui est juste. Score : 3 sur 3.
+3. Deux réglages également bons sur l'historique donnent des résultats différents sur les cas nouveaux. Le score d'entraînement seul ne peut pas les départager : seuls des dossiers jamais vus le peuvent.
+
+</Solution>
+
+</MiniExercice>
+
+<MiniExercice id="apprendre-2">
+
+Deux collègues de Grâce présentent leur modèle au comité de crédit.
+
+- Kofi annonce 4 950 bonnes réponses sur les 5 000 prêts qui ont servi à l'entraînement.
+- Aïcha a mis 1 000 prêts de côté avant l'entraînement. Elle annonce 810 bonnes réponses sur ces 1 000 prêts.
+
+Quel chiffre le comité doit-il croire ? Justifie ta réponse. Puis écris une question que le comité doit encore poser sur les données.
+
+<Solution>
+
+Le comité doit croire le chiffre d'Aïcha. Il est mesuré sur des prêts que le modèle n'a jamais vus, comme les futurs clients. Le chiffre de Kofi vient des données d'entraînement. Un modèle qui mémorise pourrait l'obtenir sans rien savoir prédire.
+
+Question à poser : « Ces prêts représentent-ils les futurs demandeurs, ou seulement des clients déjà acceptés ? »
+
+Si les données ne leur ressemblent pas, même le score d'Aïcha peut tromper.
+
+</Solution>
+
+</MiniExercice>
+
+#### À retenir
+
+- Un modèle est une règle avec des réglages, les paramètres. Apprendre, c'est choisir ces réglages à partir d'exemples passés.
+- Le but est de bien prédire des cas jamais vus : c'est la généralisation, pas la mémoire de l'historique.
+- La vraie valeur d'un modèle se mesure sur des exemples mis de côté avant l'entraînement.
+- Une mémoire qui cherche seulement le cas identique donne un score parfait sur l'historique, et rien sur un cas nouveau.
+- Un modèle ne voit que ses données : si elles ne ressemblent pas aux futurs cas, il se trompe.
+
+</Notion>
+
+[^cnil-ml]: Commission nationale de l'informatique et des libertés (CNIL), [« Apprentissage automatique »](https://www.cnil.fr/fr/definition/apprentissage-automatique) (français), consultée le 26 novembre 2026.
+[^nist-csrc-ml]: National Institute of Standards and Technology (NIST), glossaire CSRC, définition tirée de NIST SP 800-55v1, [« Machine Learning »](https://csrc.nist.gov/glossary/term/machine_learning) (anglais), consultée le 26 novembre 2026.
+[^google-ml-intro-fr]: Google for Developers, [« Qu'est-ce que le machine learning ? »](https://developers.google.com/machine-learning/intro-to-ml/what-is-ml?hl=fr) (français), consultée le 26 novembre 2026.
+[^sklearn-getting-started]: scikit-learn developers, [« Getting Started »](https://scikit-learn.org/stable/getting_started.html) (anglais), consultée le 26 novembre 2026.
+[^google-mlcc-overfitting-fr]: Google for Developers, cours d'initiation au machine learning, [« Surapprentissage »](https://developers.google.com/machine-learning/crash-course/overfitting/overfitting?hl=fr) (français), consultée le 26 novembre 2026.
+[^sklearn-intro]: scikit-learn developers, [« An introduction to machine learning with scikit-learn »](https://scikit-learn.org/0.21/tutorial/basic/tutorial.html) (anglais, ancienne version 0.21 de la documentation), consultée le 26 novembre 2026.
+[^nist-ai-rmf]: National Institute of Standards and Technology (NIST), [« Artificial Intelligence Risk Management Framework (AI RMF 1.0) »](https://nvlpubs.nist.gov/nistpubs/ai/nist.ai.100-1.pdf) (anglais), consultée le 26 novembre 2026.

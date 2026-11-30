@@ -21,6 +21,7 @@ import { Footer } from "@/components/landing/footer";
 import { Header } from "@/components/landing/header";
 import { CopyCommand } from "@/components/module/copy-command";
 import { ButtonLink, Container, cn } from "@/components/ui";
+import { getCourseChapter } from "@/lib/content";
 import { getFiche, getFiches, neighbours, type Voisin } from "@/lib/fiches";
 import { site } from "@/content/site";
 
@@ -48,6 +49,7 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
   const totalLessons = m.chapters.reduce((s, c) => s + c.lessons.length, 0);
   const single = m.chapters.length === 1;
   const isProjet = m.nature === "projets";
+  const lisibles = isProjet ? [] : m.chapters.filter((c) => getCourseChapter(m.id, c.n)).map((c) => c.n);
 
   const stats = isProjet
     ? [
@@ -120,7 +122,11 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                     <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" />
                     {isProjet
                       ? "Les cahiers des charges sont fixés. Les énoncés détaillés, les données et les tests sont en préparation."
-                      : "Le programme est fixé, les leçons sont en cours de rédaction."}
+                      : lisibles.length === 0
+                        ? "Le programme est fixé, les leçons sont en cours de rédaction."
+                        : lisibles.length === m.chapters.length
+                          ? "Tous les chapitres sont rédigés ; ils sont encore en relecture."
+                          : `${lisibles.length === 1 ? "Le chapitre" : "Les chapitres"} ${lisibles.join(", ")} ${lisibles.length === 1 ? "se lit" : "se lisent"} déjà ; les autres sont en cours de rédaction.`}
                   </p>
                 )}
                 <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -240,6 +246,7 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                   {m.chapters.map((c, i) => {
                     const first = i === 0;
                     const last = i === m.chapters.length - 1;
+                    const cours = isProjet ? undefined : getCourseChapter(m.id, c.n);
                     return (
                       <li key={c.n} id={`chapitre-${c.n}`} className="relative flex scroll-mt-28 gap-2.5 sm:gap-6">
                         {/* Rail */}
@@ -269,9 +276,18 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                         >
                           <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-3xl p-4 sm:p-6 [&::-webkit-details-marker]:hidden">
                             <div className="min-w-0">
-                              {first && (
-                                <span className="mb-2 inline-block rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-[#1a0d05]">
-                                  Commence ici
+                              {(first || cours) && (
+                                <span className="mb-2 flex flex-wrap gap-2">
+                                  {first && (
+                                    <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-bold text-[#1a0d05]">
+                                      Commence ici
+                                    </span>
+                                  )}
+                                  {cours && (
+                                    <span className="rounded-full border border-success/50 bg-success/10 px-2.5 py-0.5 text-xs font-bold text-success">
+                                      À lire
+                                    </span>
+                                  )}
                                 </span>
                               )}
                               <h3 className="text-xl font-bold tracking-tight text-fg sm:text-2xl">
@@ -329,11 +345,12 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                                 </li>
                               )}
                             </ol>
+                            <div className="mt-5 flex flex-wrap gap-3">
                             <a
                               href={`/modules/${m.slug}/${c.slug}`}
                               target="_blank"
                               rel="noopener"
-                              className="group/open mt-5 inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-5 text-sm font-semibold text-fg transition-[border-color,background-color,color] duration-200 hover:border-accent/60 hover:bg-accent/[0.08] hover:text-accent-1"
+                              className="group/open inline-flex h-11 items-center gap-2 rounded-full border border-line-strong px-5 text-sm font-semibold text-fg transition-[border-color,background-color,color] duration-200 hover:border-accent/60 hover:bg-accent/[0.08] hover:text-accent-1"
                             >
                               {isProjet ? "Ouvrir le projet" : "Ouvrir le chapitre"}
                               <ArrowUpRight
@@ -342,6 +359,17 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                               />
                               <span className="sr-only">(s&apos;ouvre dans un nouvel onglet)</span>
                             </a>
+                            {cours && (
+                              <Link
+                                href={cours.href}
+                                className="group/lire inline-flex h-11 items-center gap-2 rounded-full bg-gradient-accent px-5 text-sm font-semibold text-[#1a0d05] transition-[filter] duration-200 hover:brightness-110"
+                              >
+                                <BookOpen className="size-4" aria-hidden="true" />
+                                Lire le chapitre
+                                <ArrowRight className="size-4 transition-transform duration-200 group-hover/lire:translate-x-0.5" aria-hidden="true" />
+                              </Link>
+                            )}
+                            </div>
                           </div>
                         </details>
                       </li>

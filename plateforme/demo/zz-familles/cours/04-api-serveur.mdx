@@ -1,0 +1,307 @@
+---
+id: "familles"
+chapitre: 4
+titre: "4.2 — Une API vue du serveur"
+parcours: "production"
+objectifs: [O1]
+prerequis: []
+statut: brouillon
+version: 1
+mise_a_jour: 2026-11-27
+licence: CC-BY-SA-4.0
+---
+
+Aperçu provisoire : une seule leçon, sans le cadre du chapitre (objectifs, résumé, vocabulaire), écrit à l'assemblage.
+
+<Notion id="api-serveur" titre="Une API vue du serveur">
+
+À Kisangani, la coopérative de Bienvenu utilise une application qui photographie une feuille de manioc. Au projet 2, ton modèle tournait hors ligne, directement sur le téléphone. Bienvenu veut maintenant changer le seuil de confiance sans republier l'application sur chaque téléphone.
+
+La solution : placer le modèle sur un **serveur**, et lui parler par HTTP. HTTP sépare le client du service : chacun peut évoluer de son côté[^rfc-9110]. Tant que les chemins et le format des réponses ne changent pas, l'application n'a pas à bouger. Une règle métier, comme comparer la confiance du modèle à un seuil, vit alors dans le service[^madewithml-serving]. Le compromis : sans connexion, plus de diagnostic.
+
+Au module 0.5, tu as appelé des API comme **client**, avec `requests`. Cette leçon te place de l'autre côté du guichet. Que fait un programme qui attend des requêtes et y répond ?
+
+### Les deux rôles
+
+L'application du téléphone est le **frontend** : la partie que l'utilisateur voit. Ton programme serveur est le **backend** : la partie qui travaille derrière. Dans un échange HTTP, c'est toujours le client qui commence ; le serveur attend[^mdn-http-overview]. Le mot « serveur » désigne soit la machine, soit le programme qui tourne dessus[^fastapi-run-server]. Ici, c'est le programme.
+
+HTTP est **sans état** : chaque requête se comprend seule, sans lien natif avec la précédente[^mdn-http-overview][^rfc-9110]. Pense à un guichet de mairie où l'usager redonne son dossier complet à chaque passage. Attention : le serveur peut quand même enregistrer des données, dans un journal ou une base. Simplement, il n'a pas besoin de la requête d'avant pour comprendre celle-ci.
+
+### Ce que fait le serveur, pas à pas
+
+**1. Ouvrir un socket et écouter.** Au démarrage, le programme crée un *socket*, un point de connexion. Puis il écoute les messages qui y arrivent[^python-http-server]. Il écoute sur une adresse IP et un **port**, un numéro qui distingue les programmes d'une même machine[^rfc-9110]. C'est un port TCP, du nom du protocole qui transporte les messages HTTP. Sans port précisé, `http` utilise le port 80, et `https` le port 443[^rfc-9110]. En développement, on prend souvent 8000.
+
+**2. Accepter une connexion.** Un client se connecte à cette adresse et à ce port. Le serveur accepte, puis lit la requête qui arrive[^rfc-9110].
+
+**3. Lire la requête.** La première ligne contient la méthode HTTP (`GET`, `POST`), le chemin et la version[^mdn-http-messages]. Suivent les en-têtes, une ligne vide, puis un corps éventuel. Le **nom** d'un en-tête ignore les majuscules : `Content-Type` et `content-type` sont le même en-tête[^mdn-http-messages]. Pour la valeur, cela dépend de l'en-tête.
+
+**4. Confier la requête à un gestionnaire.** Le **gestionnaire** (*handler*) est ton code qui traite la requête. En Python, il analyse la requête, puis appelle la fonction prévue pour sa méthode : `do_GET` pour une requête `GET`[^python-http-server]. Le mot « méthode » a deux sens ici. La méthode HTTP, c'est `GET` ; la méthode Python `do_GET` est une fonction de la classe.
+
+**5. Construire la réponse.** Le gestionnaire choisit un code de statut, écrit les en-têtes, une ligne vide, puis le corps[^mdn-http-messages]. L'en-tête `Content-Type` dit au client le format du corps, par exemple du JSON[^mdn-http-messages].
+
+**6. Envoyer, puis attendre la suivante.** La réponse part vers le client, et le serveur retourne écouter.
+
+![Le client envoie une requête GET /diagnostic. Dans le serveur, l'étape 1, le socket, écoute sur 127.0.0.1, port 8000. L'étape 4, le gestionnaire, lit la méthode et le chemin. L'étape 5 construit la réponse : ligne d'état, en-têtes, ligne vide, corps. La réponse 200 OK avec le JSON repart vers le client.](./assets/api-serveur-schema.svg)
+
+### Écouter sur quelle adresse ?
+
+Le choix de l'adresse d'écoute décide **qui** peut appeler ton serveur.
+
+- `127.0.0.1` est la **boucle locale** ; le nom `localhost` la désigne. Le bloc `127.0.0.0/8` ne sort jamais de ta machine[^rfc-6890]. Seul ton PC peut appeler un serveur qui écoute là.
+- `0.0.0.0` veut dire : écouter sur toutes les adresses IP de la machine[^fastapi-run-server]. Un téléphone du même réseau peut alors l'appeler, sauf blocage (voir les erreurs plus bas). On écoute sur `0.0.0.0`, mais on n'appelle jamais cette adresse.
+
+Distingue donc l'**adresse d'écoute**, donnée au serveur au démarrage, et l'**adresse à appeler**, tapée par le client. Depuis ton PC, c'est `127.0.0.1`. Depuis un autre appareil, c'est l'adresse IP de ton PC.
+
+### Les outils de la leçon suivante
+
+En Python, on sépare deux rôles. La norme **ASGI** fixe comment un programme serveur et un **framework** se parlent[^asgi-intro]. Un framework est une boîte à outils qui structure ton code. Grâce à cette norme, tu peux changer de serveur sans réécrire ton application[^asgi-intro]. Le serveur **Uvicorn** respecte ASGI ; par défaut, il écoute sur `127.0.0.1`, port 8000[^uvicorn-settings]. Le framework **FastAPI** a besoin d'un serveur comme Uvicorn pour tourner[^fastapi-run-server]. Les deux exemples montrent d'abord ce qu'ils feront pour toi.
+
+### Deux exemples
+
+<Exemple titre="Exemple 1 : observer un échange avec curl -v">
+
+Travaille dans le terminal Ubuntu (WSL) : les commandes de cette leçon sont prévues pour lui. Crée un dossier `test-api` qui ne contient que ce fichier fictif :
+
+```json title="diagnostic.json"
+{"plot": "Kisangani-Nord", "diagnosis": "healthy", "confidence": 0.94}
+```
+
+Le module standard `http.server` sert les fichiers du dossier courant. L'option `--bind 127.0.0.1` le limite à ton PC[^python-http-server]. Si la commande `python` n'existe pas dans ton Ubuntu, tape `python3`.
+
+```bash
+cd test-api
+python -m http.server --bind 127.0.0.1 8000
+```
+
+Ce terminal reste occupé : le serveur attend. Ouvre une deuxième fenêtre Ubuntu et appelle le fichier avec `curl -v`, qui affiche tout l'échange[^everything-curl-verbose] :
+
+```bash
+curl -v http://127.0.0.1:8000/diagnostic.json
+```
+
+Voici la sortie relevée le 28 novembre 2026 (les versions et les dates varient chez toi) :
+
+```text
+*   Trying 127.0.0.1:8000...
+* Connected to 127.0.0.1 (127.0.0.1) port 8000
+* using HTTP/1.x
+> GET /diagnostic.json HTTP/1.1
+> Host: 127.0.0.1:8000
+> User-Agent: curl/8.11.0
+> Accept: */*
+>
+* Request completely sent off
+* HTTP 1.0, assume close after body
+< HTTP/1.0 200 OK
+< Server: SimpleHTTP/0.6 Python/3.13.4
+< Date: Sat, 28 Nov 2026 13:38:12 GMT
+< Content-type: application/json
+< Content-Length: 71
+< Last-Modified: Sat, 28 Nov 2026 13:38:09 GMT
+<
+{"plot": "Kisangani-Nord", "diagnosis": "healthy", "confidence": 0.94}
+* shutting down connection #0
+```
+
+Lis-la avec les étapes du serveur en tête. Les lignes `*` sont des informations de `curl`, pas du HTTP. `* Connected to` montre la connexion acceptée (étape 2)[^everything-curl-verbose]. Les lignes `>` sont les en-têtes de la requête, les lignes `<` ceux de la réponse[^curl-manpage]. La ligne `<` vide termine les en-têtes ; le corps vient après[^everything-curl-verbose]. `Last-Modified` donne la date de modification du fichier servi.
+
+Remarque `Content-type`, avec un « t » minuscule : `http.server` l'écrit ainsi, et c'est valide, puisque le nom d'un en-tête ignore les majuscules. Dans le premier terminal, le serveur écrit une ligne par requête :
+
+```text
+127.0.0.1 - - [28/Nov/2026 14:38:12] "GET /diagnostic.json HTTP/1.1" 200 -
+```
+
+On y lit l'adresse du client, la date, la ligne de requête et le code de statut. Arrête ensuite le serveur avec `Ctrl+C`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : écrire ton propre gestionnaire">
+
+`http.server` sait seulement servir des fichiers. Pour une API, c'est ton code qui décide de la réponse. Ce script écrit un gestionnaire minimal : `/diagnostic` renvoie un JSON, tout autre chemin renvoie une erreur 404.
+
+{/* ne pas exécuter : serveur qui attend des requêtes ; sortie relevée avec curl le 28 novembre 2026 */}
+```python title="serveur_diagnostic.py"
+# Minimal HTTP server: one handler, one route, JSON answers
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+# Fictional last diagnosis for one plot in Kisangani
+LAST_DIAGNOSIS = {"plot": "Kisangani-Nord", "diagnosis": "healthy", "confidence": 0.94}
+
+
+class DiagnosisHandler(BaseHTTPRequestHandler):
+    def do_GET(self):  # called by the server for each GET request
+        if self.path == "/diagnostic":
+            status, body = 200, LAST_DIAGNOSIS
+        else:
+            status, body = 404, {"error": f"unknown path: {self.path}"}
+        data = json.dumps(body).encode("utf-8")  # the body travels as bytes
+        self.send_response(status)  # status line
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()  # blank line: end of headers
+        self.wfile.write(data)  # body
+
+
+server = HTTPServer(("127.0.0.1", 8000), DiagnosisHandler)
+print("Server ready on http://127.0.0.1:8000 (Ctrl+C to stop)")
+server.serve_forever()
+```
+
+Lance `python serveur_diagnostic.py` dans le premier terminal. Dans le second, appelle un chemin connu. L'option `-i` de `curl` affiche les en-têtes de la réponse avec le corps[^curl-manpage] :
+
+```bash
+curl -i http://127.0.0.1:8000/diagnostic
+```
+
+```text
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.13.4
+Date: Sat, 28 Nov 2026 13:38:32 GMT
+Content-Type: application/json
+Content-Length: 70
+
+{"plot": "Kisangani-Nord", "diagnosis": "healthy", "confidence": 0.94}
+```
+
+Puis un chemin inconnu :
+
+```bash
+curl -i http://127.0.0.1:8000/meteo
+```
+
+```text
+HTTP/1.0 404 Not Found
+Server: BaseHTTP/0.6 Python/3.13.4
+Date: Sat, 28 Nov 2026 13:38:33 GMT
+Content-Type: application/json
+Content-Length: 33
+
+{"error": "unknown path: /meteo"}
+```
+
+Retrouve les étapes dans le code. `HTTPServer(("127.0.0.1", 8000), DiagnosisHandler)` ouvre le socket. On lui passe la classe sans parenthèses : le serveur crée lui-même un gestionnaire pour chaque requête. Le serveur appelle `do_GET`. Dedans, `self.path` contient le chemin demandé[^python-http-server]. Ensuite, `send_response` écrit la ligne d'état, puis les en-têtes `Server` et `Date`[^python-http-server]. Après les `send_header`, `end_headers` est obligatoire : il écrit la ligne vide[^python-http-server]. Enfin, `wfile` renvoie le corps au client[^python-http-server]. Il attend des octets : d'où `encode("utf-8")`, et `Content-Length` compte ces octets.
+
+Pour arrêter le serveur, tape `Ctrl+C`. Python affiche une trace qui finit par `KeyboardInterrupt` : c'est normal, c'est ton arrêt.
+
+</Exemple>
+
+### Trois erreurs fréquentes
+
+<Erreur titre="curl affiche « Failed to connect » (code 7)">
+
+**Symptôme** : `curl: (7) Failed to connect to 127.0.0.1 port 8001`, suivi d'un détail qui varie selon la version.
+
+**Cause** : rien n'écoute à cette adresse et sur ce port. Le code de sortie 7 de `curl` veut dire « impossible de se connecter à l'hôte »[^curl-manpage]. Mauvais port, mauvais hôte ou pare-feu sont les causes courantes[^everything-curl-exitcode]. Le serveur est peut-être aussi arrêté. Si c'est un script Python qui appelle, le système renvoie `ECONNREFUSED`, qui devient `ConnectionRefusedError`[^python-errno].
+
+**Correction** : regarde le premier terminal. Le serveur tourne-t-il ? Sur quel port ?
+
+</Erreur>
+
+<Erreur titre="Le port est déjà pris">
+
+**Symptôme** : sous Ubuntu (WSL), Linux ou macOS, le serveur refuse de démarrer. Python lève une `OSError` dont le message dit *Address already in use*[^python-errno].
+
+**Cause** : un autre programme écoute déjà sur ce port, souvent ton serveur précédent resté ouvert. Sous Windows sans WSL, c'est pire. Nos essais montrent que le second serveur peut démarrer sans erreur, pendant que l'ancien continue de répondre.
+
+**Correction** : arrête l'ancien serveur avec `Ctrl+C`. Ou change de port à deux endroits : dans le code (`8000` dans `HTTPServer(...)`), puis dans l'adresse que tu appelles.
+
+</Erreur>
+
+<Erreur titre="Ça marche sur le PC, pas depuis le téléphone">
+
+**Symptôme** : `curl` répond sur le PC, mais le navigateur du téléphone n'ouvre pas la page.
+
+**Cause** : vérifie quatre points, dans l'ordre.
+
+1. Le serveur écoute sur `127.0.0.1` : seul le PC peut l'appeler.
+2. Le téléphone appelle la mauvaise adresse. Dans PowerShell, `ipconfig` affiche les adresses IPv4 de toutes les cartes réseau[^ms-ipconfig]. Prends celle de ta carte Wi-Fi, pas celle d'une carte virtuelle.
+3. Ton serveur tourne dans WSL 2. Par défaut, WSL 2 a sa propre carte réseau virtuelle et n'est pas joignable depuis le réseau local[^ms-wsl-networking].
+4. Un pare-feu bloque la connexion[^everything-curl-exitcode].
+
+**Correction** : écoute sur `0.0.0.0` le temps du test (`--bind 0.0.0.0` avec `http.server`, `--host 0.0.0.0` avec Uvicorn[^uvicorn-settings]). Ouvre ensuite `http://<IP du PC>:8000` sur le téléphone. Avec WSL 2, teste d'abord depuis le navigateur de Windows : `localhost` y atteint ton serveur[^ms-wsl-networking]. Pour le téléphone, Microsoft décrit une redirection de port Windows (`netsh interface portproxy`)[^ms-wsl-networking]. Tu n'en as pas besoin pour la suite du module.
+
+</Erreur>
+
+<Attention>
+
+Sur `0.0.0.0`, tout appareil du même réseau peut appeler ton serveur[^ms-wsl-networking]. Au cybercafé ou sur le campus, ce sont des inconnus. `http.server` montre alors la liste des fichiers du dossier servi[^python-http-server]. Il suit aussi les liens symboliques (des raccourcis vers d'autres dossiers), qui peuvent exposer des fichiers situés ailleurs[^python-http-server]. Lance-le seulement depuis un dossier qui ne contient que les fichiers à montrer. Jamais depuis ton dossier personnel, ni depuis un projet qui contient `.env` ou `.git`. Ses contrôles sont basiques : la documentation de Python le déconseille en production[^python-http-server].
+
+Relis aussi toute sortie de `curl -v` avant de la partager : elle peut contenir des mots de passe ou des clés[^curl-manpage].
+
+</Attention>
+
+### À toi de jouer
+
+<MiniExercice id="api-serveur-1">
+
+Le développeur de Bienvenu lit cet extrait dans une sortie de `curl -v` (des lignes sont coupées, notées `…`) :
+
+```text
+> POST /diagnostics HTTP/1.1
+> Content-Type: application/json
+> …
+>
+< HTTP/1.1 201 Created
+< Content-Type: application/json
+< …
+<
+```
+
+1. Donne la méthode, le chemin et la classe du code de statut. Que veut dire `201 Created` ?
+2. Que montrent les lignes `>` ? Et les lignes `<` ?
+3. À quoi servent les deux lignes réduites à `>` et à `<` ?
+
+<Solution>
+
+1. La méthode est `POST`, qui envoie des données ; le chemin est `/diagnostics`. Le code `201` est de la classe `2xx` (succès) : une nouvelle ressource a été créée sur le serveur[^rfc-9110].
+2. Les lignes `>` sont les en-têtes de la requête envoyée ; les lignes `<` ceux de la réponse reçue[^curl-manpage].
+3. Ce sont les lignes vides qui terminent les en-têtes. Le corps, s'il existe, vient juste après[^mdn-http-messages].
+
+</Solution>
+
+</MiniExercice>
+
+<MiniExercice id="api-serveur-2">
+
+Reprends le script de l'exemple 2.
+
+1. Sans lancer le code, prévois le code de statut pour `/diagnostic/` (avec une barre oblique finale), puis pour `/diagnostic?plot=2`.
+2. Ajoute une route `/health` qui renvoie le code 200 et `{"status": "ok"}`. Vérifie-la avec `curl -i`.
+3. Le serveur tourne dans WSL 2 et écoute sur `127.0.0.1`. Le développeur veut l'ouvrir depuis son téléphone. Liste ce qui bloque, dans l'ordre.
+
+<Solution>
+
+1. Les deux donnent `404`. `/diagnostic/` n'est pas égal à `/diagnostic`. Et `self.path` contient aussi la partie après `?`[^python-http-server] : le chemin reçu est `/diagnostic?plot=2`, différent lui aussi.
+2. Dans `do_GET`, ajoute une branche avant le `else` : `elif self.path == "/health":` puis `status, body = 200, {"status": "ok"}`. Relance le serveur : un serveur déjà lancé ne voit pas tes modifications.
+3. D'abord, `127.0.0.1` n'accepte que le PC : il faut écouter sur `0.0.0.0`. Ensuite, le téléphone doit appeler l'adresse IPv4 Wi-Fi du PC, trouvée avec `ipconfig`[^ms-ipconfig]. Enfin, WSL 2 n'est pas joignable depuis le réseau local par défaut[^ms-wsl-networking]. En attendant, il teste depuis le navigateur de Windows.
+
+</Solution>
+
+</MiniExercice>
+
+#### À retenir
+
+- Un serveur ouvre un socket et écoute sur une adresse et un port. Chaque requête se comprend seule.
+- Le gestionnaire lit la méthode et le chemin, puis construit la réponse : ligne d'état, en-têtes, ligne vide, corps.
+- `127.0.0.1` limite le serveur à ton PC ; `0.0.0.0` l'ouvre au réseau, seulement pour un test sur un réseau de confiance.
+- L'adresse d'écoute n'est pas l'adresse à appeler : un téléphone appelle l'adresse IP du PC.
+- ASGI est la norme, Uvicorn le serveur, FastAPI le framework : ils feront ce travail pour toi.
+
+</Notion>
+
+[^mdn-http-overview]: MDN Web Docs (Mozilla), [« Un aperçu de HTTP »](https://developer.mozilla.org/fr/docs/Web/HTTP/Overview) (français), consultée le 26 novembre 2026.
+[^mdn-http-messages]: MDN Web Docs (Mozilla), [« Messages HTTP »](https://developer.mozilla.org/fr/docs/Web/HTTP/Guides/Messages) (français), consultée le 26 novembre 2026.
+[^rfc-9110]: Internet Engineering Task Force (IETF), [« RFC 9110 — HTTP Semantics »](https://datatracker.ietf.org/doc/html/rfc9110) (anglais), consultée le 26 novembre 2026.
+[^madewithml-serving]: Goku Mohandas (Made With ML, Anyscale), [« Model Serving »](https://madewithml.com/courses/mlops/serving/) (anglais), consultée le 26 novembre 2026.
+[^rfc-6890]: Internet Engineering Task Force (IETF), [« RFC 6890 — Special-Purpose IP Address Registries »](https://datatracker.ietf.org/doc/html/rfc6890) (anglais), consultée le 26 novembre 2026.
+[^python-http-server]: Python Software Foundation, [« http.server — serveurs HTTP »](https://docs.python.org/fr/3/library/http.server.html) (français et anglais), consultée le 26 novembre 2026.
+[^asgi-intro]: ASGI Team, [« Introduction — ASGI 3.0 documentation »](https://asgi.readthedocs.io/en/latest/introduction.html) (anglais), consultée le 26 novembre 2026.
+[^fastapi-run-server]: Sebastián Ramírez (FastAPI), [« Run a Server Manually »](https://fastapi.tiangolo.com/deployment/manually/) (anglais), consultée le 26 novembre 2026.
+[^uvicorn-settings]: Uvicorn, [« Settings »](https://www.uvicorn.dev/settings/) (anglais), consultée le 26 novembre 2026.
+[^everything-curl-exitcode]: Daniel Stenberg (everything curl), [« Exit code »](https://everything.curl.dev/cmdline/exitcode.html) (anglais), consultée le 26 novembre 2026.
+[^python-errno]: Python Software Foundation, [« errno — Standard errno system symbols »](https://docs.python.org/3/library/errno.html) (anglais), consultée le 26 novembre 2026.
+[^curl-manpage]: Daniel Stenberg (curl), [« curl — How To Use »](https://curl.se/docs/manpage.html) (anglais), consultée le 26 novembre 2026.
+[^everything-curl-verbose]: Daniel Stenberg (everything curl), [« Verbose »](https://everything.curl.dev/usingcurl/verbose) (anglais), consultée le 26 novembre 2026.
+[^ms-wsl-networking]: Microsoft Learn, [« Accès aux applications réseau avec WSL »](https://learn.microsoft.com/fr-fr/windows/wsl/networking) (français), consultée le 28 novembre 2026.
+[^ms-ipconfig]: Microsoft Learn, [« ipconfig »](https://learn.microsoft.com/fr-fr/windows-server/administration/windows-commands/ipconfig) (français), consultée le 28 novembre 2026.
