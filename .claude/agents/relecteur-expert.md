@@ -11,10 +11,13 @@ non conforme. Tu ne réécris pas le contenu.
 
 ## Ce que tu vérifies
 
-1. **Fidélité aux sources.** Pour chaque phrase qui porte un renvoi `[^id]`, retrouve le fait
-   dans `sources.yaml` et sa citation ; vérifie que la phrase dit la même chose que la citation,
-   **ni plus ni moins**. Le texte exact des pages lues est dans `ai-engineer-fabrication/pages/`
-   (fichiers `.txt` et `.json`, retrouvés par l'URL dans les `.json`).
+1. **Fidélité aux sources.** Commence par `audits/tableau-faits.md` du dossier de la leçon
+   (s'il manque : `python outils/production/tableau_faits.py <dossier>`). Il met chaque phrase
+   sourcée face aux citations les plus proches de sa source. Vérifie que la phrase dit la même
+   chose que la citation, **ni plus ni moins** (verbe, condition, pays, version). N'ouvre le texte
+   exact des pages (`ai-engineer-fabrication/pages/`, `.txt` et `.json`) que pour les lignes
+   douteuses : proximité faible, verbe fort, chiffre, date. Le même fichier liste les termes en
+   gras absents du glossaire et les sorties de commande sans date de relevé.
 2. **Exactitude technique.** Commandes, options, sorties, versions, comportements. Exécute le
    code quand c'est possible. Pour un fait qui change vite (version, prix, offre gratuite, loi),
    vérifie avec une recherche web et donne la date de ta vérification.

@@ -156,6 +156,35 @@ dans la plateforme.
 9. **Leçon mince** : des faits alignés sans le « pourquoi », un seul exemple trivial, une
    solution sans raisonnement. Awa doit pouvoir réexpliquer le mécanisme avec ses mots.
 
+Défauts relevés sur les cinq leçons de novembre 2026 (relectures 2) :
+
+10. **Phrase plus forte que la source** : « jamais », « toujours », « bloque », « garantit »,
+    « le seul » quand la citation dit « peut », « souvent », « combat », « tend à ». Compare
+    chaque verbe à la citation, mot pour mot.
+11. **Sortie inventée ou retouchée** : toute sortie de code ou de commande est relevée en vrai,
+    le jour même, et datée (« sortie relevée le … »). Une sortie coupée s'annonce comme un
+    extrait (`…`). Jamais de date ni de version recopiée d'une ancienne leçon.
+12. **Python pas encore enseigné** : chaque construction nouvelle pour le niveau (paire découpée
+    par `for a, b in …`, fonction passée en paramètre, `next`, `any`, `setdefault`, compréhension,
+    `encode`) est expliquée en une ou deux phrases sous le code.
+13. **Commande qui ne marche pas chez Awa** : elle travaille dans Ubuntu (WSL) sous Windows 10.
+    Prévois `python3` si `python` manque, l'arrêt d'un programme (`Ctrl+C`, trace
+    `KeyboardInterrupt` normale), le deuxième terminal, et ce qui diffère sous Windows natif.
+14. **Schéma et texte désaccordés** : mêmes numéros d'étapes, mêmes noms, mêmes regroupements ;
+    chaque symbole ou couleur du schéma a sa légende.
+15. **Exemple dont la conclusion ne sort pas de la sortie** : le commentaire d'un exemple ne dit
+    que ce que la sortie montre vraiment. Un cas de sécurité « réglé » doit l'être pour de bon
+    (cherche le canal restant : page affichée, journaux, réponse).
+16. **Mot à double sens** : un même mot pour deux choses (« agent » humain et programme,
+    « méthode » HTTP et Python, « paramètre » de modèle et de fonction) : change l'un des deux
+    ou dis la différence.
+17. **Glossaire** : chaque terme en gras est dans `docs/glossaire.md`, avec la même catégorie
+    (A : anglais d'abord ; B : français puis anglais entre parenthèses). Sinon, ajoute l'entrée
+    en même temps que la leçon.
+18. **Mini-exercice ambigu** : relis chaque cas en cherchant une deuxième réponse défendable ;
+    s'il y en a une, ajoute la précision qui la ferme. Au moins un mini-exercice fait écrire
+    ou modifier du code quand la leçon en contient.
+
 ## Table des affirmations (obligatoire dans le journal)
 
 Dans la partie « Rédaction » de `journal.md`, ajoute une table : chaque phrase de la leçon qui

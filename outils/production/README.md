@@ -24,6 +24,7 @@ ou à l'endroit indiqué par la variable `AI_ENGINEER_FABRICATION`.
 | `politique-gemini.toml` | Pour le moteur `gemini-cli` seulement : ce que Gemini a le droit de faire : lire et écrire des fichiers, chercher sur le web, lancer `lire_page.py`, les outils de contrôle, pytest et ruff. Tout le reste est refusé, y compris `web_fetch` (il résume au lieu de donner le texte exact). |
 | `lire_page.py` | Lit une page (HTML ou PDF) et en garde le texte exact dans `ai-engineer-fabrication/pages/`. |
 | `sources.py` | Contrôle `sources.yaml` et son usage : sources lues, citations retrouvées mot pour mot, renvois, plagiat, faits datés sans renvoi. |
+| `tableau_faits.py` | Prépare la relecture expert : chaque phrase sourcée face aux citations les plus proches de sa source, termes en gras hors glossaire, sorties sans date. Écrit `audits/tableau-faits.md`. |
 | `traces.py` | Analyse le raisonnement de Gemini : pages lues, recherches, commandes refusées, doutes, appels à sa mémoire, contournements, journal, corrections. |
 | `visuel.py` | Tests visuels : construit le site, ouvre chaque chapitre sur un téléphone et un ordinateur, vérifie l'affichage et garde des captures. |
 
