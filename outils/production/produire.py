@@ -397,10 +397,18 @@ def controler_plan(dossier: Path, fiche: Fiche, notion_id: str) -> Rapport:
     except Exception as err:  # noqa: BLE001
         rapport.bloquant("plan-illisible", str(err))
         return rapport
-    for champ in ("objectif", "probleme_de_depart", "idee_cle", "explication", "exemple", "mini_exercice",
-                  "notions_prealables", "faits_utilises", "resume"):
+    for champ in ("objectif", "probleme_de_depart", "idee_cle", "mecanisme", "exemples", "erreurs",
+                  "mini_exercices", "a_retenir", "notions_prealables", "faits_utilises", "resume"):
         if not plan.get(champ) and plan.get(champ) != []:
             rapport.bloquant("plan-incomplet", f"champ « {champ} » manquant ou vide")
+    if len(plan.get("mecanisme") or []) < 4:
+        rapport.bloquant("plan-mince", "le mécanisme a moins de 4 étapes : explique comment ça marche et pourquoi")
+    if not 2 <= len(plan.get("exemples") or []) <= 3:
+        rapport.bloquant("plan-exemples", "2 ou 3 exemples, du plus simple au plus réaliste")
+    if len(plan.get("mini_exercices") or []) < 2:
+        rapport.bloquant("plan-exercices", "2 mini-exercices : l'idée, puis un cas nouveau")
+    if not plan.get("schema"):
+        rapport.alerte("plan-sans-schema", "champ « schema » absent : décris le schéma, ou écris « aucun »")
     verbe = str(plan.get("objectif", "")).split()[:1]
     if verbe and verbe[0].lower() in ("comprendre", "connaître", "savoir", "découvrir", "appréhender"):
         rapport.bloquant("objectif-invérifiable", f"verbe « {verbe[0]} » interdit (guide § 1.1)")
@@ -424,7 +432,7 @@ def controler_plan(dossier: Path, fiche: Fiche, notion_id: str) -> Rapport:
 
 def recuperer_pages(dossier: Path) -> Rapport:
     """Le pilote lit chaque page candidate et en donne le texte exact à Gemini, dans pages/."""
-    from lire_page import cle, lire
+    from lire_page import chemin_cache, cle, lire
 
     rapport = Rapport("Recherche — pages candidates")
     fichier = dossier / "candidats.yaml"
@@ -462,6 +470,23 @@ def recuperer_pages(dossier: Path) -> Rapport:
             pages.append({"url": url, "erreur": f"{type(err).__name__} : {err}"[:200]})
             rapport.alerte("page-illisible", f"le pilote n'a pas pu lire cette page ({type(err).__name__}) : propose une autre source", url)
             continue
+        finale = str(meta.get("url_finale") or url)
+        if any(r in url for r in sources.REDIRECTEURS):
+            if any(r in finale for r in sources.REDIRECTEURS) or finale == url:
+                rapport.bloquant("url-redirection", "lien de redirection non résolu : donne l'URL de la page elle-même", url)
+                continue
+            # Le pilote garde l'URL réelle : c'est elle que la leçon citera.
+            cache = chemin_cache(finale)
+            if not cache.exists():
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                cache.write_text(texte, encoding="utf-8")
+                cache.with_suffix(".json").write_text(
+                    json.dumps({**meta, "url": finale}, ensure_ascii=False, indent=1), encoding="utf-8")
+            rapport.alerte("url-redirection", f"lien de redirection remplacé par l'URL réelle {finale} : "
+                           "cite celle-ci dans sources.yaml", url)
+            c["repond_a_url"] = url
+            url = finale
+            c["url"] = finale
         if len(texte) < 500:
             rapport.alerte("page-vide", f"seulement {len(texte)} caractères lus (page dynamique ou bloquée ?) : propose une autre source", url)
         nom = f"{cle(url)}.txt"
@@ -531,9 +556,18 @@ def liste_pages(dossier: Path) -> str:
 FICHIERS_VERSION = ("candidats.yaml", "pages.yaml", "sources.yaml", "plan.yaml", "lecon.mdx", "journal.md")
 
 
-def archiver_version(dossier: Path, suivi: dict) -> None:
-    """Range les fichiers de la version précédente dans versions/vN/ : Gemini repart d'une page blanche,
-    rien n'est perdu (les traces et les brouillons restent en place, numérotés à la suite)."""
+ETAPES_LECON = ("recherche", "extraction", "plan", "redaction")
+# Fichiers produits par chaque étape : refaire depuis une étape range ceux de cette étape et des suivantes.
+FICHIERS_ETAPE = {"recherche": ("candidats.yaml", "pages.yaml"), "extraction": ("sources.yaml",),
+                  "plan": ("plan.yaml",), "redaction": ("lecon.mdx",)}
+
+
+def archiver_version(dossier: Path, suivi: dict, depuis: str = "recherche") -> None:
+    """Range les fichiers de la version précédente dans versions/vN/ : Gemini repart d'une page blanche
+    à partir de l'étape `depuis` (les étapes d'avant et leurs fichiers sont gardés, et copiés dans vN pour
+    la trace). Rien n'est perdu : les traces et les brouillons restent en place, numérotés à la suite."""
+    refaites = ETAPES_LECON[ETAPES_LECON.index(depuis):]
+    a_ranger = {f for e in refaites for f in FICHIERS_ETAPE[e]} | {"journal.md"}
     presents = [f for f in FICHIERS_VERSION if (dossier / f).exists()]
     if not presents:
         return
@@ -541,8 +575,11 @@ def archiver_version(dossier: Path, suivi: dict) -> None:
     cible = dossier / "versions" / f"v{numero}"
     cible.mkdir(parents=True)
     for f in presents:
-        shutil.move(str(dossier / f), str(cible / f))
-    for etape in ("recherche", "extraction", "plan", "redaction"):
+        if f in a_ranger and not (f == "journal.md" and depuis != "recherche"):
+            shutil.move(str(dossier / f), str(cible / f))
+        else:
+            shutil.copy(dossier / f, cible / f)  # gardé pour les étapes suivantes, copié pour la trace
+    for etape in refaites:
         if etape in suivi:
             suivi.setdefault("versions", {})[f"v{numero}-{etape}"] = suivi.pop(etape)
     print(f"  Version précédente rangée dans {cible}")
@@ -564,9 +601,11 @@ def produire_lecon(fiche: Fiche, notion_id: str, args) -> bool:
                                 "et couvre chaque point manquant, dès la recherche :\n\n"
                                 + args.rapport.read_text(encoding="utf-8"))
     print(f"\n### Leçon {fiche.id}/{notion_id} — {notion.titre}")
-    if args.refaire and not args.simuler:
-        archiver_version(dossier, suivi)
+    depuis = getattr(args, "depuis", None)
+    if (args.refaire or depuis) and not args.simuler:
+        archiver_version(dossier, suivi, depuis or "recherche")
         ecrire_etat(fiche, etat)
+    refaites = ETAPES_LECON[ETAPES_LECON.index(depuis or "recherche"):] if (args.refaire or depuis) else ()
 
     def fusion(*rapports: Rapport) -> Rapport:
         total = Rapport(rapports[0].titre)
@@ -589,7 +628,7 @@ def produire_lecon(fiche: Fiche, notion_id: str, args) -> bool:
              sources.verifier(dossier), traces.analyser(dossier, "redaction"))),
     ]
     for nom, modele, controler in sous_etapes:
-        if (suivi.get(nom) or {}).get("reussi") and not args.refaire:
+        if (suivi.get(nom) or {}).get("reussi") and nom not in refaites:
             continue  # reprise après une interruption : on ne refait pas une étape réussie
         suivi["etat"] = nom
         ecrire_etat(fiche, etat)
@@ -866,6 +905,8 @@ def main() -> int:
     parser.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"], help="effort de raisonnement (agy)")
     parser.add_argument("--simuler", action="store_true")
     parser.add_argument("--refaire", action="store_true", help="refaire les étapes déjà réussies")
+    parser.add_argument("--depuis", choices=["recherche", "extraction", "plan", "redaction"],
+                        help="refaire une leçon à partir de cette étape, en gardant les étapes d'avant (commande lecon)")
     parser.add_argument("--forcer", action="store_true", help="assembler même si des leçons ne sont pas relues")
     parser.add_argument("--sans-visuel", action="store_true")
     parser.add_argument("--rapport", type=Path, help="corrections des relecteurs (commande corriger)")

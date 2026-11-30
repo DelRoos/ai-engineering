@@ -199,6 +199,16 @@ function readModule(dir: string, phaseLabel: string, isDemo: boolean): Module | 
   const fiche = fs.existsSync(fichePath) ? readFrontMatter(fs.readFileSync(fichePath, "utf8")).data : {};
   const id = asString(fiche.id) ?? chapters[0].moduleId;
 
+  // Images : ./assets/nom.svg (lisible dans le dépôt) → /assets/<id>/nom.svg (copiée par scripts/copier-assets.mjs).
+  const prefixe = `/assets/${encodeURIComponent(id)}/`;
+  const images = (mdx: string) => mdx.replace(/\]\(\.\/assets\//g, `](${prefixe}`);
+  for (const c of chapters) {
+    c.body = images(c.body);
+    c.intro = images(c.intro);
+    c.outro = images(c.outro);
+    for (const l of c.lessons) l.body = images(l.body);
+  }
+
   return {
     id,
     slug: id,

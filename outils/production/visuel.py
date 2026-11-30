@@ -91,6 +91,9 @@ class _Statique(SimpleHTTPRequestHandler):
 
 def construire_et_servir() -> tuple[ThreadingHTTPServer, str]:
     """Construit le site statique (next build), puis le sert sur un port libre."""
+    # Same as `npm run build`: copy the modules' images first (prebuild step).
+    subprocess.run(["node", "scripts/copier-assets.mjs"], cwd=RACINE / "plateforme", check=True,
+                   capture_output=True, timeout=120)
     npx = "npx.cmd" if sys.platform == "win32" else "npx"
     proc = subprocess.run([npx, "next", "build"], cwd=RACINE / "plateforme", capture_output=True,
                           text=True, encoding="utf-8", errors="replace", timeout=900)
@@ -166,7 +169,10 @@ async () => {
     for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(() => r()));
     await new Promise(r => setTimeout(r, 200));
     const courant = nav.querySelector('a[aria-current]');
-    if (!courant || courant !== a) fautes.push(id + ' (courant : ' + (courant ? courant.getAttribute('href') : 'aucun') + ')');
+    // Deux rubriques presque collées (un titre suivi d'un exemple) : marquer la seconde est acceptable.
+    const cible = courant && document.getElementById(decodeURIComponent(courant.getAttribute('href').slice(1)));
+    const voisine = cible && Math.abs(cible.getBoundingClientRect().top - el.getBoundingClientRect().top) < 160;
+    if (!courant || (courant !== a && !voisine)) fautes.push(id + ' (courant : ' + (courant ? courant.getAttribute('href') : 'aucun') + ')');
   }
   window.scrollTo(0, 0);
   return {nombre: liens.length, fautes};
@@ -192,6 +198,12 @@ def controler_page(navigateur, rapport: Rapport, captures: Path, cible: dict) ->
             rapport.bloquant("page-inattendue", f"la page servie ne contient pas le titre « {cible['titre']} »", lieu)
             page.close()
             continue
+        # Les images se chargent à la demande (loading="lazy") : on les force avant de vérifier.
+        page.evaluate("""async () => {
+          const imgs = [...document.querySelectorAll('main img')];
+          imgs.forEach(i => { i.loading = 'eager'; });
+          await Promise.all(imgs.map(i => i.decode().catch(() => null)));
+        }""")
         r = page.evaluate(VERIFICATIONS_JS, cible["notions"])
         page.screenshot(path=str(captures / f"{nom}.png"), full_page=True)
         # Tranches de la hauteur d'un écran : lisibles une à une pendant la relecture.

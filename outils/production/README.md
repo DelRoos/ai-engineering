@@ -1,4 +1,6 @@
-# Production du contenu : Gemini écrit (via Antigravity), Claude contrôle
+# Production du contenu : outils de la fabrication
+
+Depuis le 28 novembre 2026, le contenu est écrit par Claude Code (`AGENTS.md` § 9 bis). `lire_page.py`, `sources.py`, `visuel.py` et les modèles de `consignes/` servent toujours. Le pilote `produire.py` et `traces.py`, qui appelaient Gemini, restent pour reprendre les leçons qu'il a produites.
 
 Ces outils servent aux auteurs, pas à l'apprenant. Principe et ordre de travail : `AGENTS.md` § 9 bis.
 

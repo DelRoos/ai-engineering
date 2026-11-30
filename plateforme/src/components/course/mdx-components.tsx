@@ -248,6 +248,17 @@ function Table(props: ComponentProps<"table">) {
   );
 }
 
+function Img({ alt, ...props }: ComponentProps<"img">) {
+  // Schéma du cours : pleine largeur, fond clair fixe (les SVG restent lisibles en thème sombre),
+  // chargement différé pour économiser le forfait.
+  return (
+    <span className="my-6 block overflow-hidden rounded-2xl border border-line bg-white p-3">
+      {/* eslint-disable-next-line @next/next/no-img-element -- site statique, image déjà légère (200 Ko au plus) */}
+      <img alt={alt ?? ""} loading="lazy" decoding="async" className="mx-auto block h-auto w-full max-w-2xl" {...props} />
+    </span>
+  );
+}
+
 export const courseComponents = {
   Objectifs,
   Prerequis,
@@ -267,5 +278,6 @@ export const courseComponents = {
   h3: H3,
   a: A,
   table: Table,
+  img: Img,
   pre: CodeBlock,
 };

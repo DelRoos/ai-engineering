@@ -48,7 +48,7 @@ Persona de référence pour les relectures : **Awa, 19 ans, à Bafoussam**, bac 
 Le détail est dans `docs/guide-pedagogique.md`. L'essentiel :
 
 - **Le pourquoi avant le comment.** Chaque notion commence par le problème concret qu'elle résout.
-- **Une notion à la fois** : explication, puis exemple, puis mini-exercice.
+- **Une notion à la fois, traitée en profondeur** (1 200 à 2 000 mots) : le problème, le mécanisme expliqué pas à pas, un schéma si utile, 2 ou 3 exemples, les erreurs fréquentes, 2 mini-exercices.
 - **Objectifs vérifiables** : chaque objectif du cours est évalué par au moins un exercice ou une question de QCM.
 - **Phrases courtes** (20 mots au plus), chaque terme technique défini à sa première apparition.
 - **Vocabulaire du métier en anglais.** Les termes techniques que les professionnels disent en anglais restent en anglais, sans traduction forcée (*dataset*, *prompt*, *commit*, *pull request*, *overfitting*), dans des phrases à la grammaire française. Objectif : un apprenant qui part à l'international reconnaît les mots du métier même s'il parle mal anglais. Catégories, genre et prononciation de chaque terme : `docs/glossaire.md` (à consulter et compléter). Règles : `docs/guide-pedagogique.md` § 3.1.
@@ -174,17 +174,18 @@ Après l'étape 8, seul le mainteneur passe le statut à `publie`.
 
 Les projets d'étape suivent le même circuit : la fiche est remplacée par `ENONCE.md` en brouillon, et l'étape 6 (grille) est obligatoire.
 
-### 9 bis. Production par Gemini, contrôle par Claude
+### 9 bis. Production par Claude Code, contrôle automatique et relectures indépendantes
 
-Le contenu (leçons, cadres de chapitre, exercices, QCM) est **écrit par Gemini**, appelé par la ligne de commande d'Antigravity (`agy`). Claude Code **ne l'écrit pas** : il pilote la production et la contrôle. Celui qui écrit n'est pas celui qui valide.
+Le contenu (leçons, cadres de chapitre, exercices, QCM) est **écrit par Claude Code**, dans ce dépôt. Pour que celui qui écrit ne soit pas le seul à valider, chaque production passe par les contrôles automatiques puis par deux relecteurs qui partent sans le contexte de la rédaction (sous-agents `relecteur-eleve` et `relecteur-expert`, `.claude/agents/`).
 
-- **Une tâche à la fois, en session neuve.** `outils/production/produire.py` donne à Gemini une consigne (`outils/production/consignes/`) et seulement le contexte utile : le module, la leçon, ce qui est déjà enseigné.
-- **Sources d'abord.** Pour chaque leçon : recherche (Gemini choisit les pages, `candidats.yaml`), lecture des pages par le pilote (texte exact dans `pages/`), extraction (`sources.yaml`, chaque fait avec sa citation exacte), plan (`plan.yaml`), puis rédaction (`lecon.mdx`), avec renvois et sources en bas de page (`docs/guide-pedagogique.md` § 4.1).
-- **Gemini ne lance aucune commande.** Il cherche sur le web, lit et écrit des fichiers. Le pilote lit les pages, exécute le code et lance les contrôles, puis lui renvoie les résultats.
-- **Contrôle à chaque étape** : contrôles automatiques (`outils/contenu.py`, `outils/qcm.py`, `outils/check.py`, `outils/production/sources.py`), analyse du raisonnement de Gemini à partir de ses traces (`outils/production/traces.py`) et tests visuels (`outils/production/visuel.py`). Un échec renvoie la tâche à Gemini avec le rapport ; au troisième échec, elle est escaladée.
-- **Trace complète** : consignes, sessions brutes de Gemini (réflexions et appels d'outils), versions successives, rapports. Tout est gardé dans le dépôt séparé `ai-engineer-fabrication`, pour que l'apprenant ne le télécharge pas.
+- **Sources d'abord.** Pour chaque leçon : recherche des pages, lecture avec `outils/production/lire_page.py` (texte exact gardé dans `pages/`), extraction (`sources.yaml`, chaque fait avec sa citation exacte), plan (`plan.yaml`), puis rédaction (`lecon.mdx`), avec renvois et sources en bas de page (`docs/guide-pedagogique.md` § 4.1). Rien n'est écrit de mémoire : un fait sans page lue devient `TODO(vérifier)`.
+- **Le modèle de chaque tâche** est dans `outils/production/consignes/` (`plan.md`, `redaction.md`, `chapitre.md`, `exercice.md`, `qcm.md`) : on le suit comme une liste de contrôle.
+- **Contrôle à chaque étape** : contrôles automatiques (`outils/contenu.py`, `outils/qcm.py`, `outils/check.py`, `outils/production/sources.py`), code des exemples exécuté, tests visuels (`outils/production/visuel.py`). Une étape ne commence pas tant que la précédente a un bloquant.
+- **Relectures indépendantes** : étapes 7 et 8 sur chaque leçon, puis sur le chapitre. Les corrections sont appliquées, puis vérifiées par un nouveau passage des contrôles.
+- **Trace** : sources lues, `sources.yaml`, `plan.yaml`, versions successives, rapports et relectures sont gardés dans le dépôt séparé `ai-engineer-fabrication`, pour que l'apprenant ne le télécharge pas.
 - **Ordre dans un module**, chapitre par chapitre : leçons, puis relecture de chaque leçon (étapes 7 et 8 sur la leçon), puis cadre du chapitre et assemblage dans `cours/`, puis exercices du chapitre (solution et tests d'abord, puis starter, énoncé, indices), puis QCM du chapitre. Les cases du circuit d'un module sont cochées quand tous ses chapitres ont franchi l'étape. Le code des exemples du cours est exécuté par les contrôles : il n'a pas besoin d'être écrit avant le cours.
 - **Le mainteneur** valide les fiches avant toute production, et chaque module à la fin, en le lisant sur la plateforme.
+- Les leçons déjà rédigées par Gemini (pilote `outils/production/produire.py`, traces dans le dépôt de fabrication) restent valables ; elles suivent les mêmes contrôles et relectures.
 
 ## 10. Exigences techniques des exercices et projets
 

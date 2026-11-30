@@ -36,6 +36,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | Terme | Cat. | Se dit aussi | Définition courte | Prononciation | Module |
 | --- | --- | --- | --- | --- | --- |
 | appel (l', m.) | B | *call* | Le fait de faire travailler une fonction en écrivant son nom suivi de parenthèses : `print("Bonjour")` | « kol » | 0.1 |
+| argument (l', m.) | B | *argument* | Valeur donnée à une fonction entre ses parenthèses : dans `print("Prix :", 100)`, deux arguments | « ar-guiou-mènt » | 0.1 |
+| argument nommé (l', m.) | B | *keyword argument* | Argument donné avec son nom, un signe `=` et sa valeur : `sep=" \| "` | « ki-weurd ar-guiou-mènt » | 0.1 |
 | bibliothèque (la) | B | *library* | Code écrit par d'autres, qu'on importe pour s'en servir | « laï-brè-ri » | 0.1 |
 | branche (la) | B | *branch* | Version parallèle du code dans Git, pour travailler sans casser le reste | — | 0.2 |
 | bug (le) | A | bogue | Erreur dans un programme | « beug » | 0.1 |
@@ -47,17 +49,21 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | fonction (la) | B | *function* | Bloc de code nommé qu'on peut appeler plusieurs fois | — | 0.1 |
 | fork (le) | A | — | Copie d'un dépôt dans ton propre compte, pour le modifier librement | — | 0.2 |
 | framework (le) | A | cadriciel (rare) | Ensemble d'outils qui impose une structure pour construire une application | « frème-weurk » | 4.2 |
-| interpréteur (l', m.) | B | *interpreter* | Programme qui lit ton code Python et exécute ses ordres un par un | — | 0.1 |
+| interpréteur (l', m.) | B | *interpreter* | Programme qui lit ton code Python, vérifie son écriture, puis exécute ses ordres un par un | — | 0.1 |
 | issue (la) | A | ticket | Tâche, bug ou idée enregistré dans GitHub | « i-chou » | 0.2 |
 | linter (le), lint (le) | A | — | Outil qui vérifie le style et repère des erreurs dans le code sans le lancer | — | 0.3 |
 | liste (la) | B | *list* | Suite ordonnée de valeurs, en Python `[1, 2, 3]` | — | 0.1 |
 | merge (le) | A | fusion | Intégration des modifications d'une branche dans une autre | « meurdj » | 0.2 |
+| NameError (la) | A | erreur de nom | Erreur que Python lève quand il ne connaît pas un nom, par exemple un texte sans guillemets | « neïm-è-reur » | 0.1 |
 | package (le) | A | paquet | Code réutilisable qu'on installe, par exemple avec `pip` | « pa-kidj » | 0.1 |
 | programme (le) | B | *program* | Suite d'ordres écrits dans un langage de programmation, que l'ordinateur exécute | — | 0.1 |
 | pull request (la) | A | PR | Demande d'intégrer ses modifications dans un dépôt, avec relecture | « poul ri-kouest » | 0.2 |
 | push (le) | A | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » | 0.2 |
 | README (le) | A | — | Fichier qui présente un projet : ce qu'il fait, comment l'installer, comment l'utiliser | « rid-mi » | 0.2 |
+| saut de ligne (le) | B | *newline* | Caractère invisible qui fait passer à la ligne suivante ; `print` en ajoute un à la fin | « niou-laïne » | 0.1 |
 | script (le) | B | *script* | Programme enregistré dans un fichier (`.py` pour Python), qu'on lance d'un coup | « skript » | 0.1 |
+| syntaxe (la) | B | *syntax* | Règles d'écriture d'un langage de programmation | — | 0.1 |
+| SyntaxError (la) | A | erreur de syntaxe | Erreur que Python lève quand le code ne respecte pas la syntaxe ; rien ne s'exécute | « sin-taks-è-reur » | 0.1 |
 | test (le) | B | *test* | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
 | variable (la) | B | *variable* | Nom qui désigne une valeur gardée en mémoire | — | 0.1 |
 | workflow (le) | A | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche | « weurk-flo » | 4.6 |
@@ -73,13 +79,18 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | entraînement (l') | B | *training* | Étape où le modèle apprend à partir des données | « tré-ning » | 1.4 |
 | epoch (l', f.) | A | — | Un passage complet sur toutes les données d'entraînement | « i-pok » | 2.2 |
 | feature (la) | A | variable explicative | Information donnée au modèle pour faire sa prédiction (attention : en produit, *feature* veut dire « fonctionnalité ») | « fi-tcheur » | 1.4 |
+| généralisation (la) | B | *generalization* | Capacité d'un modèle à bien prédire sur des données qu'il n'a jamais vues | — | 1.4 |
 | inférence (l') | B | *inference* | Utilisation d'un modèle déjà entraîné pour faire une prédiction | — | 2.2 |
 | label (le) | A | étiquette | Bonne réponse associée à un exemple, que le modèle doit apprendre | « lé-beul » | 1.3 |
 | learning rate (le) | A | taux d'apprentissage | Taille des pas que fait le modèle pour corriger ses erreurs | « leur-ning rét » | 2.1 |
 | loss (la) | A | fonction de perte | Nombre qui mesure à quel point le modèle se trompe | « loss » | 2.1 |
+| machine learning (le) | A | apprentissage automatique | Champ de l'IA où un programme apprend à partir de données au lieu de suivre des règles écrites à la main | « ma-chine leur-ning » | 1.4 |
+| modèle (le) | B | *model* | Relation mathématique tirée des données, dont les paramètres sont réglés à l'entraînement | — | 1.4 |
 | notebook (le) | A | — | Document (Jupyter) qui mélange code, résultats et texte | « nôt-bouk » | 1.2 |
 | overfitting (l', m.) | A | surapprentissage | Le modèle apprend par cœur les données d'entraînement et se trompe sur les nouvelles | « o-veur-fi-ting » | 1.4 |
+| paramètre (le) | B | *parameter* | Réglage d'un modèle choisi pendant l'entraînement (pour une fonction Python, on dit plutôt argument) | — | 1.4 |
 | pipeline (le) | A | chaîne de traitement | Suite d'étapes enchaînées automatiquement, des données brutes au résultat | « paï-p-laïne » | 1.7 |
+| poids (les, m.) | B | *weights* | Paramètres numériques d'un réseau de neurones ou d'un LLM, fixés à l'entraînement | « ouéts » | 3.4 |
 | tenseur (le) | B | *tensor* | Tableau de nombres à plusieurs dimensions, l'objet de base de PyTorch | — | 2.2 |
 
 ## LLM et IA générative
@@ -87,20 +98,30 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | Terme | Cat. | Se dit aussi | Définition courte | Prononciation | Module |
 | --- | --- | --- | --- | --- | --- |
 | agent (l', m.) | B | *agent* | Programme qui utilise un LLM pour décider d'actions et appeler des outils | — | 3.6 |
+| base vectorielle (la) | B | *vector store*, *vector database* | Base qui range des embeddings et retrouve les plus proches d'une question | « vèk-teur stor » | 3.4 |
 | benchmark (le) | A | banc d'essai | Ensemble de tests standard pour comparer des modèles | « bèntch-mark » | 3.1 |
+| chaîne d'approvisionnement (la) | B | *supply chain* | Tout ce qui vient de tiers : modèles, jeux de données, bibliothèques, fichiers | « seu-plaï tchéne » | 5.1 |
 | embedding (l', m.) | A | plongement (rare) | Liste de nombres qui représente le sens d'un texte | « èm-bè-ding » | 2.4 |
+| fenêtre de contexte (la) | B | *context window* | Quantité maximale de tokens qu'un LLM peut lire en une fois | « kon-tèkst ouinn-do » | 3.4 |
 | fine-tuning (le) | A | ajustement fin | Réentraîner un modèle existant sur des données d'un domaine précis | « faïne-tiou-ning » | 3.7 |
+| hallucination (l', f.) | B | *hallucination* | Réponse inventée ou fausse qu'un LLM présente comme vraie | — | 3.4 |
+| index (l', m.) | B | *index* | Structure qui permet de retrouver vite des passages dans une collection de documents | — | 3.4 |
+| injection de prompt (l', f.) | B | *prompt injection* | Texte qui pousse un LLM à suivre les consignes d'un attaquant ; directe ou cachée dans un document | « prompte in-djèk-cheune » | 3.4 |
+| lethal trifecta (la) | A | trio fatal | Accès à des données privées, contenu non fiable et sortie vers l'extérieur réunis dans un même agent | « li-theul traï-fèk-ta » | 5.1 |
 | LLM (le) | A | grand modèle de langage | *Large Language Model* : modèle entraîné sur d'énormes quantités de texte | « èl-èl-èm » | 3.1 |
 | model card (la) | A | fiche du modèle | Document qui décrit un modèle : usage prévu, performances, limites | « mo-deul kard » | 2.5 |
 | prompt (le) | A | consigne | Texte qu'on envoie à un LLM pour lui demander quelque chose | « prompte » | 3.2 |
+| prompt système (le) | B | *system prompt* | Consignes cachées que l'application envoie au LLM avant la question de l'utilisateur | « sis-teum prompte » | 3.2 |
 | RAG (le) | A | — | *Retrieval-Augmented Generation* : le LLM répond en s'appuyant sur des documents retrouvés | « rag » | 3.4 |
 | token (le) | A | jeton | Morceau de mot que le LLM lit et produit ; les coûts se comptent en tokens | « to-keun » | 3.1 |
+| XSS (le) | A | *cross-site scripting* | Attaque où du code JavaScript glissé dans une page s'exécute dans le navigateur de la victime | « iks-èss-èss » | 5.1 |
 
 ## Production
 
 | Terme | Cat. | Se dit aussi | Définition courte | Prononciation | Module |
 | --- | --- | --- | --- | --- | --- |
 | API (l', f.) | A | — | Moyen pour deux programmes de communiquer, souvent par HTTP | « a-pé-i » ou « é-pi-aï » | 0.5 |
+| ASGI (l', f.) | A | — | Norme qui fixe comment un serveur web et un framework Python se parlent | « a-èss-dji-aï » | 4.2 |
 | backend (le) | A | — | Partie d'une application qui tourne sur le serveur | « bak-ènd » | 4.2 |
 | cache (le) | A | — | Mémoire où l'on garde un résultat pour ne pas le recalculer | « kache » | 4.8 |
 | CI/CD (la) | A | intégration et déploiement continus | Automatisation des tests et de la mise en ligne à chaque modification | « si-aï si-di » | 4.6 |
@@ -108,5 +129,11 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | déploiement (le) | B | *deployment* | Mise en ligne d'une application pour de vrais utilisateurs | — | 4.4 |
 | endpoint (le) | A | point d'accès | Adresse précise d'une API qui répond à un type de demande | « ènd-poïnte » | 4.2 |
 | frontend (le) | A | — | Partie d'une application que voit l'utilisateur | « fronte-ènd » | 4.2 |
+| gestionnaire (le) | B | *handler* | Code du serveur qui traite une requête et construit la réponse | « an-dleur » | 4.2 |
+| localhost (le) | A | boucle locale, `127.0.0.1` | Nom qui désigne ta propre machine ; un serveur qui y écoute n'est joignable que depuis elle | « lo-keul-host » | 4.2 |
 | log (le) | A | journal | Message enregistré par un programme pour garder la trace de ce qu'il fait | — | 4.7 |
 | monitoring (le) | A | supervision | Surveillance continue d'un service en production | « mo-ni-to-ring » | 4.7 |
+| port (le) | B | *port* | Numéro qui distingue les programmes réseau d'une même machine (80, 443, 8000) | — | 4.2 |
+| sans état | B | *stateless* | Se dit d'un protocole où chaque requête se comprend seule, sans la précédente (HTTP) | « stéte-lèss » | 4.2 |
+| socket (le) | A | — | Point de connexion réseau qu'un programme ouvre pour envoyer et recevoir des messages | « so-kète » | 4.2 |
+| TCP (le) | A | — | Protocole qui transporte les messages HTTP entre deux machines | « té-cé-pé » | 4.2 |

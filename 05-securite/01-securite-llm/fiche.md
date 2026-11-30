@@ -129,7 +129,7 @@ Red teaming strictement défensif : uniquement contre son propre système, en lo
 
 | Ressource | Langue | Type | Licence ou accès | Pourquoi |
 | --- | --- | --- | --- | --- |
-| [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) | anglais | guide | CC BY-SA 4.0 | La liste de référence des risques (édition 2025). |
+| [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) | anglais | guide | CC BY-SA 4.0 | La liste de référence des risques (édition 2026, publiée le 4 août 2026, relevé du 28 novembre 2026). |
 | [La série sur l'injection de prompt (Simon Willison)](https://simonwillison.net/series/prompt-injection/) | anglais | blog | accès libre | Comprendre l'injection de prompt et ses limites. |
 | [MITRE ATLAS](https://atlas.mitre.org/) | anglais | base de connaissances | accès libre | Les techniques d'attaque contre les systèmes d'IA. |
 | [NIST AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework) | anglais | cadre de référence | domaine public | Gérer les risques d'un système d'IA. |
@@ -150,9 +150,8 @@ Red teaming strictement défensif : uniquement contre son propre système, en lo
 
 | Date | Étape | Fichier et ligne | Problème | Correction |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-11-30 | 7-8 (leçon `owasp-llm`) | ressources, Top 10 OWASP | la fiche citait l'édition 2025 | édition 2026 (publiée le 4 août 2026), TODO de version levé |
 
 ## Points à vérifier
 
-- TODO(vérifier) : version du Top 10 OWASP à jour à la rédaction.
 - TODO(vérifier) : compléter le vocabulaire des notions ajoutées par la seconde passe d'audit (25/11/2026), en vérifiant chaque terme dans docs/glossaire.md.

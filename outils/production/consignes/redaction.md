@@ -13,15 +13,21 @@
 
 ## Fichier à écrire : `<<dossier>>/lecon.mdx`
 
-Une seule notion, sans front matter, exactement sous cette forme :
+Une seule notion, sans front matter, sous cette forme (guide pédagogique § 1.4). C'est une
+leçon **fournie** : Awa est seule, elle doit comprendre sans chercher ailleurs.
 
 ````mdx
 <Notion id="<<notion_id>>" titre="<<notion_titre>>">
 
-Explication : part du problème concret, puis l'idée, puis le terme technique en gras.
+Le problème : la situation du fil rouge qui fait ressentir le besoin.
+
+Le mécanisme : l'idée, puis comment ça marche et pourquoi, pas à pas, en plusieurs
+paragraphes. L'analogie développée, et où elle s'arrête. Le terme technique en gras après l'idée.
 Chaque fait vérifiable porte son renvoi vers la source[^id-de-la-source].
 
-<Exemple titre="…">
+![Texte alternatif qui décrit tout le schéma](./assets/<<notion_id>>-schema.svg)
+
+<Exemple titre="Exemple 1 : l'idée seule">
 
 ```python title="nom.py"
 # code complet, qui tourne tel quel
@@ -31,28 +37,72 @@ Chaque fait vérifiable porte son renvoi vers la source[^id-de-la-source].
 la sortie exacte de ce code
 ```
 
+Une ou deux phrases qui commentent la sortie.
+
 </Exemple>
+
+<Exemple titre="Exemple 2 : un cas réaliste ou un piège">
+
+…
+
+</Exemple>
+
+<Erreur titre="Le symptôme, en quelques mots">
+
+Symptôme, cause, correction (avec le code corrigé s'il y en a).
+
+</Erreur>
 
 <MiniExercice id="<<notion_id>>-1">
 
-La consigne.
+La consigne (vérifier l'idée).
 
 <Solution>
 
-La correction.
+La correction, avec le raisonnement.
 
 </Solution>
 </MiniExercice>
+
+<MiniExercice id="<<notion_id>>-2">
+
+La consigne (appliquer à un cas nouveau).
+
+<Solution>
+
+La correction, avec le raisonnement.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- 3 à 5 points courts, sans idée nouvelle.
 
 </Notion>
 
 [^id-de-la-source]: Éditeur, [« Titre exact »](URL exacte de sources.yaml) (langue), consultée le <<date_longue>>.
 ````
 
+## Schéma (si le plan en prévoit un)
+
+Écris le fichier `<<dossier>>/assets/<<notion_id>>-schema.svg` à la main (guide pédagogique
+§ 1.7) : un SVG simple avec `viewBox`, 200 Ko au plus, 8 éléments au plus, texte de 14 px au
+moins une fois réduit à 360 px de large. Couleurs moyennes lisibles sur fond clair et sombre
+(pas de noir ni de blanc purs), jamais la couleur seule pour porter un sens. Pas de script, pas
+de lien externe, pas d'image de texte ou de code. Le pilote vérifie le fichier et le regarde
+dans la plateforme.
+
 ## Règles de rédaction
 
 - Tutoiement. Phrases de 20 mots au plus. Français simple (niveau B1).
-- 300 à 800 mots. Une seule idée nouvelle. Explication, puis exemple, puis mini-exercice.
+- **1 200 à 2 000 mots** de prose (hors code et notes), bloquant. Un seul sujet, traité en
+  profondeur : le mécanisme expliqué pas à pas, 2 ou 3 exemples qui montent en difficulté, 1 ou 2
+  erreurs fréquentes, 2 mini-exercices, « À retenir ».
+- **Profondeur, pas remplissage** : chaque paragraphe apporte une explication, un cas ou une
+  nuance. Pas de répétition, pas de phrase creuse. Une suite de faits sourcés n'est pas une
+  explication : dis pourquoi.
+- Phrases complètes, avec sujet et verbe. Jamais de style télégraphique.
 - Termes techniques selon `docs/glossaire.md` : « un **dataset** (en français : jeu de
   données) » pour un terme anglais ; « une **liste** (*list*) » pour un mot transparent.
 - Prénoms, villes, prix (FCFA) et situations d'Afrique francophone, variés et réalistes.
@@ -60,8 +110,8 @@ La correction.
 - **Le code doit tourner** : le pilote exécute chaque bloc `python` et compare sa sortie au
   bloc `text` qui le suit. Écris la sortie que tu attends ; si elle diffère, le rapport te
   donnera la vraie. Chaque bloc doit tourner **seul**, sans dépendre d'un bloc précédent. Si un
-  bloc ne peut pas tourner seul (il lit un fichier, il demande une saisie), sa première ligne est
-  `# ne pas exécuter : <raison>`. Une **erreur volontaire** (pour montrer un message d'erreur) n'est
+  bloc ne peut pas tourner seul (un serveur, un fichier à lire, une saisie), mets juste au-dessus
+  le commentaire MDX `{/* ne pas exécuter : <raison> */}`, invisible pour l'apprenant. Une **erreur volontaire** (pour montrer un message d'erreur) n'est
   pas marquée ainsi : écris dans le bloc `text` suivant la dernière ligne du message
   (`NameError: name 'Dakar' is not defined`) ; le pilote l'exécute et vérifie cette ligne.
 - **Sources** : chaque fait vérifiable a un renvoi `[^id]`, mais la leçon doit rester agréable
@@ -99,8 +149,12 @@ La correction.
    forfait.
 7. **Jargon non défini** : chaque terme est défini **avant ou à** sa première apparition, pas
    après.
-8. **Longueur** : 800 mots au plus (le pilote mesure, et c'est bloquant). Si l'objectif ne tient
-   pas, ne compresse pas en style télégraphique : écris au journal qu'il faut couper la notion.
+8. **Longueur** : 1 200 à 2 000 mots (le pilote mesure, et c'est bloquant). Trop court : le
+   mécanisme n'est pas expliqué, ou il manque un exemple réaliste. Trop long : la notion traite
+   deux sujets ; écris au journal qu'il faut la couper. Ne compresse jamais en style
+   télégraphique.
+9. **Leçon mince** : des faits alignés sans le « pourquoi », un seul exemple trivial, une
+   solution sans raisonnement. Awa doit pouvoir réexpliquer le mécanisme avec ses mots.
 
 ## Table des affirmations (obligatoire dans le journal)
 

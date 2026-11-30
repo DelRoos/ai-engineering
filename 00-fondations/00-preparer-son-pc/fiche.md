@@ -8,7 +8,7 @@ qcm: false
 prerequis: []
 statut: brouillon
 version: 1
-mise_a_jour: 2026-11-25
+mise_a_jour: 2026-11-28
 ---
 
 # Fiche du module 0.0 — Préparer son PC
@@ -32,35 +32,36 @@ mise_a_jour: 2026-11-25
 
 | Chapitre | Titre | Exercices |
 | --- | --- | --- |
-| 1 | Connaître ton PC et ton terminal | 0 |
-| 2 | Installer tes outils | 0 |
-| 3 | Récupérer la formation | 1 |
+| 1 | Ton PC est-il prêt ? | 0 |
+| 2 | Te repérer dans ton PC et ton terminal | 0 |
+| 3 | Installer tes outils | 0 |
+| 4 | Récupérer la formation | 0 |
+| 5 | Sauvegarder et vérifier | 1 |
 
 ## Notions, dans l'ordre
 
 | Chapitre | Id de la notion | Notion | Objectif |
 | --- | --- | --- | --- |
 | 1 | `pc-pret` | Vérifier que ton PC est prêt | O1 |
-| 1 | `pc-pas-pret` | Si ton PC n'est pas prêt : sauvegarder, libérer le disque, mettre Windows à jour | O1 |
+| 1 | `pc-pas-pret` | Si ton PC n'est pas prêt : Windows (sauvegarder, libérer le disque, mettre à jour), Mac, Linux, peu de RAM ou de cœurs | O1 |
 | 1 | `passer-64-bits` | Préparer le passage de Windows 32 bits à 64 bits sans rien perdre | O1 |
 | 1 | `installer-64-bits` | Installer Windows 64 bits et tout remettre en place | O1 |
-| 1 | `autres-cas` | Sur Mac, sous Linux, ou avec peu de RAM ou de cœurs : que faire | O1 |
-| 1 | `fichiers-dossiers` | Fichiers, dossiers et extensions : s'y retrouver dans ton PC | O1 |
-| 1 | `a-quoi-sert` | Python, Git, VS Code : à quoi sert chaque outil | O3 |
-| 1 | `terminal` | Ouvrir un terminal et taper ta première commande | O2 |
-| 1 | `terminal-bases` | Copier, coller et retrouver une commande dans le terminal | O2 |
-| 2 | `mettre-a-jour-systeme` | Mettre à jour ton système avant d'installer | O3 |
-| 2 | `wsl` | Sous Windows : installer WSL et Ubuntu | O3 |
-| 2 | `installer-python` | Installer Python | O3 |
-| 2 | `installer-git` | Installer Git et te présenter à lui | O3 |
-| 2 | `installer-vscode` | Installer VS Code et ses extensions | O3 |
-| 3 | `cloner-depot` | Cloner le dépôt de la formation | O4 |
-| 3 | `installer-outils` | Installer les outils de la formation dans un environnement virtuel | O4 |
-| 3 | `mettre-a-jour` | Mettre à jour la formation avec git pull | O4 |
-| 3 | `hors-ligne` | Économiser tes données : tout télécharger une fois, travailler hors ligne | O4 |
-| 3 | `sauvegarder` | Sauvegarder ton travail en dehors de ton PC | O4 |
-| 3 | `verification` | Lancer la vérification finale | O5 |
-| 3 | `depanner` | Quand une installation échoue : trouver de l'aide | O5 |
+| 2 | `fichiers-dossiers` | Fichiers, dossiers et extensions : s'y retrouver dans ton PC | O1 |
+| 2 | `a-quoi-sert` | Python, Git, VS Code : à quoi sert chaque outil | O3 |
+| 2 | `terminal` | Ouvrir un terminal et taper ta première commande | O2 |
+| 2 | `terminal-bases` | Copier, coller et retrouver une commande dans le terminal | O2 |
+| 3 | `mettre-a-jour-systeme` | Mettre à jour ton système avant d'installer | O3 |
+| 3 | `wsl` | Sous Windows : installer WSL et Ubuntu | O3 |
+| 3 | `installer-python` | Installer Python | O3 |
+| 3 | `installer-git` | Installer Git et te présenter à lui | O3 |
+| 3 | `installer-vscode` | Installer VS Code et ses extensions | O3 |
+| 4 | `cloner-depot` | Cloner le dépôt de la formation | O4 |
+| 4 | `installer-outils` | Installer les outils de la formation dans un environnement virtuel | O4 |
+| 4 | `mettre-a-jour` | Mettre à jour la formation avec git pull | O4 |
+| 4 | `hors-ligne` | Économiser tes données : tout télécharger une fois, travailler hors ligne | O4 |
+| 5 | `sauvegarder` | Sauvegarder ton travail en dehors de ton PC | O4 |
+| 5 | `verification` | Lancer la vérification finale | O5 |
+| 5 | `depanner` | Quand une installation échoue : trouver de l'aide | O5 |
 
 ## Vocabulaire du module
 
@@ -132,6 +133,9 @@ mise_a_jour: 2026-11-25
 | 2026-11-26 | 7-8 (leçon `pc-pas-pret`) | notions, ligne `pc-pas-pret` | 1 038 mots pour 800 ; le passage en 64 bits demande une vraie procédure | Notion coupée en deux (`pc-pas-pret`, `passer-64-bits`), décision du mainteneur |
 | 2026-11-26 | 7-8 (leçon `pc-pas-pret`, v4) | notions, ligne `pc-pas-pret` | 800 mots tenus au prix d'un style télégraphique (Windows, ESU, Windows 11, Mac, Linux, RAM, cœurs) | Mac, Linux, RAM et cœurs sortent dans la notion `autres-cas` ; `pc-pas-pret` ne traite plus que Windows, décision du mainteneur |
 | 2026-11-26 | 7-8 (leçon `passer-64-bits`) | notions, ligne `passer-64-bits` | une réinstallation complète ne tient pas en 800 mots au niveau B1 (texte télégraphique) | Notion coupée en deux (`passer-64-bits` : préparer ; `installer-64-bits` : installer et restaurer), décision du mainteneur |
+| 2026-11-26 | 7-8 (leçon `installer-64-bits`, relecture 2) | notions, ligne `installer-64-bits` | 2 bloquants et style télégraphique à 753 mots : l'installation et la remise en état ne tiennent pas ensemble | Notion coupée en deux (`installer-64-bits` : jusqu'au premier bureau ; `remettre-en-etat` : pilote, activation, mises à jour, vérification 64 bits, fichiers), décision du mainteneur |
+| 2026-11-28 | 7-8 (leçon `installer-64-bits`) | notions, ligne `remettre-en-etat` | la longueur d'une leçon passe à 1 200 à 2 000 mots : la coupe faite pour tenir 800 mots n'a plus lieu d'être, et le chapitre 1 dépassait 8 notions | `remettre-en-etat` refusionnée dans `installer-64-bits`, décision du mainteneur (refusion des coupes du 26 novembre) |
+| 2026-11-28 | 1 (fiche) | chapitres, notions | la plateforme refuse plus de 8 notions par chapitre (le chapitre 1 en avait 9) ; le guide demande 3 à 6 notions par chapitre et des leçons de 1 200 à 2 000 mots | 5 chapitres au lieu de 3 ; `autres-cas` refusionnée dans `pc-pas-pret` ; identifiants et objectifs inchangés, décision du mainteneur |
 
 ## Points à vérifier
 

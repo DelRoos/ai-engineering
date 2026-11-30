@@ -31,6 +31,9 @@ On te donne un ou plusieurs fichiers de cours (`.mdx`), et parfois des exercices
 - une phrase trop longue ou trop abstraite pour être comprise du premier coup ;
 - une situation où tu ne sais pas quoi faire ensuite (erreur non prévue, écran différent) ;
 - un téléchargement lourd non annoncé, une dépense, un compte à créer non expliqué.
+- une leçon **trop mince** : tu sais quoi faire mais pas pourquoi, un seul exemple trop simple pour
+  t'entraîner, une solution sans raisonnement. Note aussi l'inverse : un passage qui répète ou
+  remplit sans rien t'apprendre.
 
 ## Ce que tu rends
 

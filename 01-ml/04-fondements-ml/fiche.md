@@ -44,7 +44,7 @@ mise_a_jour: 2026-11-25
 
 | Chapitre | Id de la notion | Notion | Objectif |
 | --- | --- | --- | --- |
-| 1 | `apprendre` | Qu'est-ce qu'apprendre, pour une machine | O1 |
+| 1 | `apprendre` | Qu'est-ce qu'apprendre, pour une machine | O3 |
 | 1 | `regles-ou-exemples` | Programmer des règles ou apprendre des exemples | O1 |
 | 1 | `ia-ml-dl` | IA, machine learning, deep learning : qui contient quoi | O1 |
 | 1 | `faut-il-ml` | Faut-il vraiment du machine learning ? | O1 |
@@ -88,7 +88,8 @@ mise_a_jour: 2026-11-25
 
 | Terme | Catégorie (A anglais / B transparent) | Notion où il apparaît |
 | --- | --- | --- |
-| machine learning, modèle | A | `apprendre` |
+| machine learning | A | `apprendre` |
+| modèle, paramètre, généralisation | B | `apprendre` |
 | apprentissage supervisé, non supervisé | A | `types-problemes` |
 | régression, classification, clustering | A | `types-problemes` |
 | feature, cible (target), étiquette (label) | A | `features-cible` |
@@ -163,7 +164,7 @@ Un modèle de crédit décide de la vie des gens : la notion `reference` montre 
 
 | Date | Étape | Fichier et ligne | Problème | Correction |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-11-30 | 7-8 (leçon `apprendre`) | notions, ligne `apprendre` ; vocabulaire | la leçon ne travaille pas O1 (types de problèmes) ; elle introduit la mise de côté des données ; « modèle » classé A ici, B au glossaire | `apprendre` reliée à O3 ; « modèle, paramètre, généralisation » en B, comme le glossaire |
 
 ## Points à vérifier
 

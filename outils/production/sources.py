@@ -34,6 +34,8 @@ DOMAINES_INTERDITS = (
     "quora.com", "brainly.", "coursehero.com", "scribd.com", "studocu.com", "answers.com",
 )
 DOMAINES_SECONDAIRES = ("wikipedia.org", "wikiwand.com")
+# Liens de redirection des moteurs de recherche : illisibles, et ils expirent.
+REDIRECTEURS = ("vertexaisearch.cloud.google.com", "google.com/url", "bing.com/ck/")
 CHAMPS_SOURCE = ("id", "url", "titre", "editeur", "type", "langue", "date_consultation", "licence")
 MOTS_COPIE = 12  # au-delà de 12 mots consécutifs identiques à une source, c'est une copie
 
@@ -49,6 +51,7 @@ def normaliser(texte: str) -> str:
 def prose(mdx: str) -> str:
     """Le texte de la leçon sans le code, les balises ni les définitions de renvois."""
     texte = re.sub(r"```.*?```", " ", mdx, flags=re.S)
+    texte = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", texte)  # image : texte alternatif, pas un fait
     texte = re.sub(r"`[^`\n]*`", " ", texte)
     texte = re.sub(r"^\[\^[^\]]+\]:.*$", " ", texte, flags=re.M)
     texte = re.sub(r"\{/\*.*?\*/\}", " ", texte, flags=re.S)
@@ -129,6 +132,9 @@ def verifier(dossier: Path) -> Rapport:
         par_id[sid] = s
         url = str(s.get("url", ""))
         hote = urlparse(url).netloc.lower()
+        if any(r in url for r in REDIRECTEURS):
+            rapport.bloquant("url-redirection", "lien de redirection d'un moteur de recherche : mets l'URL "
+                             "finale de la page (pages.yaml, champ url)", sid)
         if any(d in hote for d in DOMAINES_INTERDITS):
             rapport.bloquant("source-interdite", f"{hote} n'est pas une source acceptable (IA, réponses non vérifiées)", sid)
         elif any(d in hote for d in DOMAINES_SECONDAIRES):
@@ -215,7 +221,9 @@ def verifier(dossier: Path) -> Rapport:
     for phrase in re.split(r"(?<=[.!?])\s+", prose(lecon)):
         if "[^" in phrase:
             continue
-        if re.search(r"\b(19|20)\d{2}\b|\bversion\s+\d|\b\d+\.\d+\.\d+\b|\d\s?%|\bFCFA\b|\barticle\s+\d", phrase, re.I):
+        # A dated identifier (LLM01:2026) names a thing; it is not a dated fact.
+        testee = re.sub(r"\b[A-Z]{2,}\d*:(19|20)\d{2}\b", " ", phrase)
+        if re.search(r"\b(19|20)\d{2}\b|\bversion\s+\d|\b\d+\.\d+\.\d+\b|\d\s?%|\bFCFA\b|\barticle\s+\d", testee, re.I):
             rapport.alerte("fait-sans-renvoi", f"phrase datée ou chiffrée sans renvoi : « {phrase.strip()[:140]} »")
     return rapport
 

@@ -85,7 +85,7 @@ Voir `templates/fiche.md` et les `README.md` des dossiers d'étape.
   Langages courants : `python`, `bash`, `powershell`, `yaml`, `json`, `sql`, `text` (sortie de programme), `dockerfile`.
 - Pour montrer une commande et sa sortie, utilise deux blocs : `bash` pour la commande, `text` pour la sortie.
 - **Maths** : syntaxe KaTeX, `$x^2$` en ligne et `$$ ... $$` en bloc sur des lignes séparées. Garde les formules simples ; donne toujours une phrase qui les lit en français.
-- **Images** : `![texte alternatif obligatoire](./assets/nom.webp)`. Formats `webp`, `png` ou `svg`, **200 Ko au plus** par image. Pas d'image de texte ou de code : écris-les en texte.
+- **Images** : `![texte alternatif obligatoire](./assets/nom.webp)`. Formats `webp`, `png` ou `svg`, **200 Ko au plus** par image. Pas d'image de texte ou de code : écris-les en texte. Le fichier vit dans le dossier `assets/` du module (à côté de `fiche.md`). La plateforme le copie dans le site à la construction (`plateforme/scripts/copier-assets.mjs`) et l'affiche en pleine largeur, sur fond clair, avec un chargement différé. Schémas : `docs/guide-pedagogique.md` § 1.7.
 - **Liens internes** : chemins relatifs vers le fichier (`../03-qualite/cours.mdx`). La plateforme les convertit en URL.
 - **Liens externes** : toujours avec la langue et, pour une vidéo, la durée : `[Documentation Python (anglais)](https://docs.python.org/3/)`.
 
@@ -244,4 +244,4 @@ Le texte des questions, des choix et des explications est du **Markdown simple**
 | `python outils/check.py <chemin> --production` | Voir `outils/README.md`. |
 | `python outils/production/visuel.py <module>` | **Tests visuels** : le site est construit (`next build`), chaque chapitre est ouvert dans Chrome sur un téléphone (360 × 740) et un ordinateur : erreurs de rendu, formules, débordement en largeur, ancres, sources en bas de page, images, poids de la page. Captures gardées pour la relecture. |
 
-Un bloc Python qui ne peut pas tourner seul (il lit un fichier, il attend une saisie) commence par la ligne `# ne pas exécuter : <raison>`.
+Un bloc Python qui ne peut pas tourner seul (un serveur, un fichier à lire, une saisie) est précédé, sur la ligne juste au-dessus, d'un commentaire MDX invisible pour l'apprenant : `{/* ne pas exécuter : <raison> */}`. L'ancienne forme, une première ligne `# ne pas exécuter : <raison>` dans le code, reste acceptée mais s'affiche : à éviter.

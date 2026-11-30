@@ -61,11 +61,14 @@ def numero_ligne(texte: str, position: int) -> int:
 
 def phrases(texte: str) -> list[str]:
     """Phrases de la prose (hors code, balises, tableaux, renvois, commentaires)."""
-    t = sans_code(texte)
+    # Inline code counts as one word, and may start a sentence: keep a capitalized stand-in.
+    t = re.sub(r"`[^`\n]+`", "Code", texte)
+    t = sans_code(t)
     t = re.sub(r"\{/\*.*?\*/\}", " ", t, flags=re.S)
     t = re.sub(r"^\[\^[^\]]+\]:.*$", " ", t, flags=re.M)
     t = re.sub(r"^\s*\|.*$", " ", t, flags=re.M)
     t = re.sub(r"</?[A-Za-z][^>]*>", "\n", t)
+    t = re.sub(r"!\[[^\]]*\]\([^)]*\)", "\n", t)  # image : son texte alternatif décrit, ce n'est pas une phrase
     t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t)
     t = re.sub(r"\[\^[^\]]+\]", "", t)
     morceaux = []
@@ -228,6 +231,12 @@ def executer_code(texte: str, rapport: Rapport, fichier: str) -> None:
         if langage != "python":
             continue
         ligne = numero_ligne(texte, bloc.start())
+        # Marker invisible to the learner: an MDX comment just before the block.
+        avant = texte[:bloc.start()].rstrip()
+        commentaire = re.search(r"\{/\*\s*(ne pas exécuter\s*:[^*]*?)\s*\*/\}$", avant, flags=re.I)
+        if commentaire:
+            rapport.info("code-non-execute", commentaire.group(1), f"{fichier}:{ligne}")
+            continue
         if NE_PAS_EXECUTER.match(code.strip()):
             rapport.info("code-non-execute", code.strip().splitlines()[0], f"{fichier}:{ligne}")
             continue
@@ -269,12 +278,30 @@ def executer_code(texte: str, rapport: Rapport, fichier: str) -> None:
 
 # --------------------------------------------------------------------------- structure
 
+NOTION_MIN, NOTION_MAX = 1200, 2000  # mots de prose (guide pédagogique § 2)
+
+
 def verifier_notion(bloc: str, notion_id: str, rapport: Rapport, fichier: str) -> None:
-    if "<Exemple" not in bloc:
-        rapport.bloquant("notion-sans-exemple", "la notion n'a pas d'<Exemple>", f"{fichier} #{notion_id}")
+    ou = f"{fichier} #{notion_id}"
+    nb_exemples = bloc.count("<Exemple")
+    if nb_exemples == 0:
+        rapport.bloquant("notion-sans-exemple", "la notion n'a pas d'<Exemple>", ou)
+    elif nb_exemples < 2:
+        rapport.bloquant("exemples-insuffisants", f"{nb_exemples} <Exemple> : il en faut 2 ou 3, qui montent en difficulté", ou)
     mini = re.findall(r"<MiniExercice[^>]*>(.*?)</MiniExercice>", bloc, flags=re.S)
     if not mini:
-        rapport.bloquant("notion-sans-mini-exercice", "la notion n'a pas de <MiniExercice>", f"{fichier} #{notion_id}")
+        rapport.bloquant("notion-sans-mini-exercice", "la notion n'a pas de <MiniExercice>", ou)
+    elif len(mini) < 2:
+        rapport.bloquant("mini-exercices-insuffisants", f"{len(mini)} <MiniExercice> : il en faut 2 (l'idée, puis un cas nouveau)", ou)
+    if "<Erreur" not in bloc:
+        rapport.alerte("notion-sans-erreur", "aucun encadré <Erreur> : ajoute l'erreur fréquente de cette notion", ou)
+    if not re.search(r"^#{2,4} À retenir\s*$", bloc, flags=re.M):
+        rapport.alerte("sans-a-retenir", "pas de titre « #### À retenir » avec 3 à 5 puces en fin de notion", ou)
+    for alt, chemin in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", bloc):
+        if len(alt.split()) < 5:
+            rapport.bloquant("image-sans-alt", f"texte alternatif trop court pour {chemin} : décris tout le schéma", ou)
+        if not chemin.startswith("./assets/"):
+            rapport.bloquant("image-chemin", f"{chemin} : une image vit dans ./assets/", ou)
     for contenu in mini:
         if "<Solution>" not in contenu:
             rapport.bloquant("mini-exercice-sans-solution", "<Solution> doit être dans le <MiniExercice>", f"{fichier} #{notion_id}")
@@ -286,12 +313,40 @@ def verifier_notion(bloc: str, notion_id: str, rapport: Rapport, fichier: str) -
     texte_seul = re.sub(r"\[\^[^\]]+\]:.*", "", sans_code(bloc))  # définitions des renvois
     texte_seul = re.sub(r"\[\^[^\]]+\]", "", texte_seul)  # renvois dans le texte
     texte_seul = re.sub(r"</?[A-Za-z][^>]*>", " ", texte_seul)  # balises des composants
+    texte_seul = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", texte_seul)  # images (texte alternatif)
     total = nb_mots(texte_seul)
-    if total > 800:
-        rapport.bloquant("longueur-notion", f"{total} mots : 800 au plus. Coupe ce qui répète, ou signale au journal "
-                         "qu'il faut couper la notion en deux (décision du mainteneur)", f"{fichier} #{notion_id}")
-    elif total < 300:
-        rapport.alerte("longueur-notion", f"{total} mots (300 à 800 attendus)", f"{fichier} #{notion_id}")
+    if total > NOTION_MAX:
+        rapport.bloquant("longueur-notion", f"{total} mots : {NOTION_MAX} au plus. La notion traite sans doute deux sujets : "
+                         "signale au journal qu'il faut la couper en deux (décision du mainteneur), ne compresse pas le style", ou)
+    elif total < NOTION_MIN:
+        rapport.bloquant("longueur-notion", f"{total} mots : {NOTION_MIN} au moins. La leçon est trop mince : explique le "
+                         "mécanisme pas à pas, ajoute un exemple ou un cas piège, sans remplissage", ou)
+
+
+IMAGE_MAX = 200_000  # octets (guide pédagogique § 1.7)
+
+
+def verifier_images(texte: str, base: Path, rapport: Rapport, fichier: str) -> None:
+    """Chaque image appelée existe, pèse 200 Ko au plus, et un SVG est un XML valide sans script."""
+    import xml.etree.ElementTree as ET
+
+    for _, lien in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", texte):
+        f = (base / lien).resolve()
+        if not f.exists():
+            rapport.bloquant("image-absente", f"{lien} n'existe pas", fichier)
+            continue
+        if f.stat().st_size > IMAGE_MAX:
+            rapport.bloquant("image-lourde", f"{lien} : {f.stat().st_size // 1000} Ko (200 au plus)", fichier)
+        if f.suffix.lower() == ".svg":
+            contenu_svg = f.read_text(encoding="utf-8", errors="replace")
+            try:
+                ET.fromstring(contenu_svg)
+            except ET.ParseError as err:
+                rapport.bloquant("svg-invalide", f"{lien} n'est pas un SVG valide : {err}", fichier)
+            if re.search(r"<script|on\w+\s*=|<foreignObject|href\s*=\s*\"https?:", contenu_svg, flags=re.I):
+                rapport.bloquant("svg-actif", f"{lien} contient un script, un lien externe ou du HTML : interdit", fichier)
+            if not re.search(r"viewBox", contenu_svg):
+                rapport.alerte("svg-sans-viewbox", f"{lien} n'a pas de viewBox : il ne se redimensionnera pas sur téléphone", fichier)
 
 
 def notions_du_texte(texte: str) -> list[tuple[str, str]]:
@@ -312,6 +367,7 @@ def verifier_lecon(chemin: Path, fiche: Fiche, notion_id: str, executer: bool) -
         rapport.bloquant("lecon-une-notion", f"la leçon doit contenir une seule <Notion id=\"{notion_id}\">, trouvé : {[t[0] for t in trouvees]}")
     for _, bloc in trouvees:
         verifier_notion(bloc, notion_id, rapport, chemin.name)
+    verifier_images(texte, chemin.parent, rapport, chemin.name)
     m = re.search(r"<Notion[^>]*titre=\"([^\"]+)\"", texte)
     if m and m.group(1) != notion.titre:
         rapport.alerte("titre-different", f"titre « {m.group(1)} » différent de la fiche « {notion.titre} »")
@@ -357,8 +413,8 @@ def verifier_chapitre(chemin: Path, fiche: Fiche | None, executer: bool) -> Rapp
     if presentes != sorted(presentes):
         rapport.bloquant("ordre-sections", "ordre attendu : Objectifs, Prérequis, Pourquoi, Notions, Erreurs, Résumé, Vocabulaire", nom)
     erreurs = corps.count("<Erreur")
-    if not 3 <= erreurs <= 6:
-        rapport.alerte("erreurs-frequentes", f"{erreurs} <Erreur> (3 à 6 attendues)", nom)
+    if erreurs < 3:
+        rapport.alerte("erreurs-frequentes", f"{erreurs} <Erreur> (3 au moins attendues)", nom)
     m = re.search(r"<Resume>(.*?)</Resume>", corps, flags=re.S)
     if m:
         points = len(re.findall(r"^\s*[-*] ", m.group(1), flags=re.M))

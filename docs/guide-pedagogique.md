@@ -15,7 +15,7 @@ Chaque fichier de cours (`cours.mdx` ou `cours/NN-slug.mdx`) contient ces sectio
 | 1 | Objectifs | `<Objectifs>` | 3 à 6 objectifs vérifiables (voir § 1.1) |
 | 2 | Prérequis | `<Prerequis>` | Ce qu'il faut savoir avant, avec un lien vers le module concerné |
 | 3 | Pourquoi | `<Pourquoi>` | Le problème concret que ce cours permet de résoudre |
-| 4 | Notions | `<Notion>` (une par notion) | Explication → exemple → mini-exercice |
+| 4 | Notions | `<Notion>` (une par notion) | Problème → mécanisme → schéma → 2-3 exemples → erreurs → 2 mini-exercices → à retenir (§ 1.4) |
 | 5 | Erreurs fréquentes | `<Erreur>` (une par erreur) | Symptôme, cause, correction |
 | 6 | Résumé | `<Resume>` | 5 à 10 points à retenir |
 | 7 | Vocabulaire | `<Vocabulaire>` | Les termes techniques introduits dans le cours (§ 3.1) |
@@ -51,16 +51,21 @@ Commence par une situation concrète, ancrée en Afrique francophone, où l'appr
 
 ### 1.4 Une notion à la fois
 
-Chaque `<Notion>` suit toujours ce rythme :
+Une notion est une leçon **fournie** : l'apprenant est seul, la leçon doit expliquer assez pour qu'il comprenne sans chercher ailleurs. Chaque `<Notion>` suit ce déroulé :
 
-1. **Explication** : l'idée, en langage simple, avec une analogie si elle aide. Introduis le terme technique **après** l'idée, en gras, selon sa catégorie (§ 3.1) : « un **dataset** (en français : jeu de données) » ou « une **liste** (*list*) ».
-2. **Exemple** (`<Exemple>`) : un code ou un calcul complet, court (15 lignes au plus de préférence), exécutable tel quel, avec sa sortie affichée. Il reprend le fil rouge du cours si possible.
-3. **Mini-exercice** (`<MiniExercice>`) : une petite tâche de 2 à 10 minutes, faisable dans la tête, sur papier ou dans un terminal Python, suivie de sa correction repliée (`<Solution>`).
+1. **Le problème** : une situation concrète du fil rouge, où l'apprenant ressent le besoin de la notion.
+2. **Le mécanisme** : l'idée, en langage simple, puis **comment ça marche et pourquoi**, pas à pas. Une analogie développée (ce qu'elle montre, et où elle s'arrête). Introduis le terme technique **après** l'idée, en gras, selon sa catégorie (§ 3.1) : « un **dataset** (en français : jeu de données) » ou « une **liste** (*list*) ».
+3. **Un schéma ou un tableau** quand il aide à voir le mécanisme (étapes d'un traitement, chemin d'une requête, comparaison de cas) : voir § 1.7.
+4. **Deux ou trois exemples** (`<Exemple>`) qui montent en difficulté : le premier montre l'idée seule, le suivant un cas réaliste ou un piège. Code ou calcul complet, exécutable tel quel, avec sa sortie affichée et une phrase qui la commente. Ils reprennent le fil rouge.
+5. **Les erreurs fréquentes** de la notion : un ou deux encadrés `<Erreur>` (symptôme, cause, correction).
+6. **Deux mini-exercices** (`<MiniExercice>`) : le premier vérifie l'idée, le second demande de l'appliquer à un cas nouveau. Chacun prend 2 à 10 minutes, dans la tête, sur papier ou dans un terminal, suivi de sa correction repliée (`<Solution>`) qui explique le raisonnement.
+7. **À retenir** : un titre `#### À retenir` et 3 à 5 puces courtes, sans idée nouvelle.
 
 Règles :
 
-- **Une seule idée nouvelle par notion.** Si l'exemple utilise une idée pas encore vue, réordonne les notions.
-- **5 à 8 notions** par fichier de cours (un chapitre).
+- **Un seul sujet par notion**, traité en profondeur. Si l'exemple utilise une idée pas encore vue, réordonne les notions.
+- **Profondeur, pas remplissage** : chaque paragraphe apporte une explication, un cas ou une nuance. Pas de répétition, pas de phrase creuse, pas de liste de faits sourcés sans explication.
+- **3 à 8 notions** par fichier de cours (un chapitre). La plateforme refuse un chapitre de plus de 8 notions.
 - Pour une notion abstraite (maths, attention, gradient), montre d'abord un calcul à la main sur de petits nombres, puis le code NumPy.
 
 ### 1.5 Erreurs fréquentes
@@ -77,6 +82,15 @@ Les relectures (étapes 7 et 8 du circuit) enrichissent cette section et la `faq
 
 5 à 10 puces courtes. Chaque puce se lit seule. Pas de notion nouvelle dans le résumé.
 
+### 1.7 Schémas
+
+Un schéma montre ce qu'une phrase explique mal : des étapes, un flux, des parties qui s'emboîtent.
+
+- **Format** : SVG écrit à la main, dans `assets/` (pour une leçon en production : `assets/` à côté de `lecon.mdx`), 200 Ko au plus, lisible sur un écran de 360 px de large (texte de 14 px au moins une fois réduit, peu d'éléments).
+- **Appel** : `![texte alternatif qui décrit tout le schéma](./assets/nom.svg)`. Le texte alternatif dit ce que le schéma montre, pour qui ne le voit pas.
+- **Couleurs** : lisibles sur fond clair et sur fond sombre (traits et textes en couleur moyenne, pas de noir ni de blanc purs), jamais la couleur seule pour porter un sens.
+- **Jamais** une image de texte ou de code : écris-les en texte. Un tableau Markdown suffit souvent pour comparer.
+
 ---
 
 ## 2. Longueur
@@ -85,14 +99,14 @@ La longueur suit la connaissance à transmettre, pas un temps fixé : un chapitr
 
 | Élément | Longueur cible |
 | --- | --- |
-| Fichier de cours (un chapitre) | 6 000 mots au plus, mini-exercices compris |
-| Notion | 300 à 800 mots |
+| Fichier de cours (un chapitre) | 16 000 mots au plus, mini-exercices compris |
+| Notion | 1 200 à 2 000 mots (hors code et notes de sources) |
 | Pourquoi | 100 à 250 mots |
-| Exemple de code | 15 lignes au plus de préférence, 40 au maximum |
+| Exemple de code | 40 lignes au plus, commentées |
 | Phrase | 20 mots au plus |
 | Paragraphe | 5 phrases au plus |
 
-Un module de plusieurs chapitres a un fichier par chapitre dans `cours/` (voir `AGENTS.md` § 8). Si un fichier dépasse 6 000 mots ou 8 notions, découpe-le en deux chapitres.
+Un module de plusieurs chapitres a un fichier par chapitre dans `cours/` (voir `AGENTS.md` § 8). Si un fichier dépasse 16 000 mots ou 8 notions, découpe-le en deux chapitres. Une notion qui dépasse 2 000 mots traite sans doute deux sujets : coupe-la en deux notions, jamais en compressant le style.
 
 ---
 
@@ -262,7 +276,7 @@ Format : `GRILLE.md` (modèle : `templates/GRILLE.md`).
 
 - [ ] Objectifs vérifiables, tous reliés à une évaluation.
 - [ ] Structure du § 1 respectée, dans l'ordre.
-- [ ] Une idée nouvelle par notion ; chaque notion a explication, exemple et mini-exercice.
+- [ ] Un sujet par notion, traité en profondeur ; chaque notion a son mécanisme, 2 ou 3 exemples, ses erreurs fréquentes, 2 mini-exercices et « À retenir » (§ 1.4).
 - [ ] Tous les exemples de code ont été exécutés ; les sorties affichées sont les vraies sorties.
 - [ ] Longueur dans les cibles du § 2.
 - [ ] Phrases courtes, tutoiement.
