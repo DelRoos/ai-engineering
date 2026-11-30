@@ -50,6 +50,7 @@ mise_a_jour: 2026-11-30
 | 2 | `fichiers-dossiers` | Fichiers, dossiers et extensions : s'y retrouver dans ton PC | O1 |
 | 2 | `a-quoi-sert` | Python, Git, VS Code : à quoi sert chaque outil | O3 |
 | 2 | `terminal` | Ouvrir un terminal et taper ta première commande | O2 |
+| 2 | `naviguer` | Te déplacer dans tes dossiers avec `pwd`, `ls` et `cd` | O2 |
 | 2 | `terminal-bases` | Copier, coller et retrouver une commande dans le terminal | O2 |
 | 3 | `mettre-a-jour-systeme` | Mettre à jour ton système avant d'installer | O3 |
 | 3 | `wsl` | Sous Windows : installer WSL et Ubuntu | O3 |
@@ -57,12 +58,15 @@ mise_a_jour: 2026-11-30
 | 3 | `installer-git` | Installer Git et te présenter à lui | O3 |
 | 3 | `installer-vscode` | Installer VS Code et ses extensions | O3 |
 | 4 | `cloner-depot` | Cloner le dépôt de la formation | O4 |
+| 4 | `ouvrir-depot` | Ouvrir la formation dans VS Code et t'y repérer : cours, exercices, `solution/` | O4 |
 | 4 | `installer-outils` | Installer les outils de la formation dans un environnement virtuel | O4 |
 | 4 | `mettre-a-jour` | Mettre à jour la formation avec git pull | O4 |
 | 4 | `hors-ligne` | Économiser tes données : tout télécharger une fois, travailler hors ligne | O4 |
 | 5 | `sauvegarder` | Sauvegarder ton travail en dehors de ton PC | O4 |
 | 5 | `verification` | Lancer la vérification finale | O5 |
+| 5 | `lire-erreur` | Lire un message d'erreur : où regarder, quoi chercher | O5 |
 | 5 | `depanner` | Quand une installation échoue : trouver de l'aide | O5 |
+| 5 | `securite` | Garder ton PC sûr : sources officielles, `sudo`, commandes copiées en ligne | O3 |
 
 ## Vocabulaire du module
 
@@ -70,6 +74,7 @@ mise_a_jour: 2026-11-30
 | --- | --- | --- |
 | terminal | B | `terminal` |
 | commande | B | `terminal` |
+| `pwd`, `ls`, `cd`, chemin (path) | A | `naviguer` |
 | WSL (Windows Subsystem for Linux) | A | `wsl` |
 | distribution Linux | B | `wsl` |
 | version | B | `installer-python` |
@@ -80,6 +85,8 @@ mise_a_jour: 2026-11-30
 | environnement virtuel (venv) | A | `cloner-depot` |
 | forfait de données, hors ligne (offline) | A | `hors-ligne` |
 | mise à jour (update), git pull | A | `mettre-a-jour` |
+| message d'erreur (error message) | A | `lire-erreur` |
+| `sudo`, site officiel | A | `securite` |
 
 ## Fil rouge et ancrage local
 
@@ -138,6 +145,7 @@ mise_a_jour: 2026-11-30
 | 2026-11-28 | 7-8 (leçon `installer-64-bits`) | notions, ligne `remettre-en-etat` | la longueur d'une leçon passe à 1 200 à 2 000 mots : la coupe faite pour tenir 800 mots n'a plus lieu d'être, et le chapitre 1 dépassait 8 notions | `remettre-en-etat` refusionnée dans `installer-64-bits`, décision du mainteneur (refusion des coupes du 26 novembre) |
 | 2026-11-28 | 1 (fiche) | chapitres, notions | la plateforme refuse plus de 8 notions par chapitre (le chapitre 1 en avait 9) ; le guide demande 3 à 6 notions par chapitre et des leçons de 1 200 à 2 000 mots | 5 chapitres au lieu de 3 ; `autres-cas` refusionnée dans `pc-pas-pret` ; identifiants et objectifs inchangés, décision du mainteneur |
 | 2026-11-30 | 1 (fiche) | notions, ligne `autres-cas` | la limite par chapitre passe à 8 notions : la fusion de `autres-cas` dans `pc-pas-pret` n'est plus nécessaire | `autres-cas` reste une notion à part (chapitre 1 : 5 notions), décision du mainteneur |
+| 2026-11-30 | 1 (fiche) | notions, chapitres 2, 4 et 5 | `contenu.py` exige 5 à 8 notions par chapitre ; les chapitres 2, 4 et 5 en avaient 4, 4 et 3 | 4 notions ajoutées : `naviguer` (ch. 2), `ouvrir-depot` (ch. 4), `lire-erreur` et `securite` (ch. 5) ; objectifs et exercice clé inchangés, décision du mainteneur |
 | 2026-11-30 | 7-8 (chapitre 1) | `cours/01-ton-pc-est-il-pret.mdx` | 5 leçons réécrites au format fourni (1 500 à 2 000 mots, schéma) ; relectures expert (8 à 11 majeurs par leçon) et Awa (5 bloquants) | Corrections appliquées ; 7 `TODO(vérifier)` et 10 points ouverts listés pour le mainteneur (`ai-engineer-fabrication/…/relecture-eleve-chapitre-1.md`) |
 
 ## Points à vérifier
