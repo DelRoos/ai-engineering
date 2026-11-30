@@ -23,13 +23,25 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | 64 bits (un système, un processeur) | B | *64-bit*, x64 | Façon dont le processeur et le système traitent les données ; nécessaire pour la formation | — | 0.0 |
 | build de Windows (le), numéro de build | A | — | Numéro précis de la version de Windows (par exemple 19045) : plus il est grand, plus Windows est récent. À ne pas confondre avec le *build* du code (ci-dessous) | « bild » | 0.0 |
 | cœur (le) | B | *core* | Unité de calcul du processeur ; un processeur en a plusieurs | — | 0.0 |
+| disque (le), stockage | B | *disk*, *storage* | Partie du PC qui garde les fichiers et les programmes installés, même PC éteint | — | 0.0 |
 | distribution (la) | B | *distribution*, *distro* | Variante de Linux (Ubuntu, Debian…) | « dis-tro » | 0.0 |
+| ESU (l') | A | *Extended Security Updates*, mises à jour de sécurité étendues | Programme de Microsoft qui prolonge les correctifs de sécurité de Windows 10 22H2 après la fin de son support | « eu-èss-you » | 0.0 |
+| pilote (le) | B | *driver* | Petit programme qui fait marcher une pièce du PC (wifi, son, écran) | — | 0.0 |
 | processeur (le) | B | *processor*, *CPU* | Composant qui exécute les calculs du PC | « si-pi-you » | 0.0 |
 | RAM (la) | A | mémoire vive | Mémoire qui garde les programmes ouverts ; elle se vide quand on éteint le PC | « ram » | 0.0 |
 | système d'exploitation (le) | B | *operating system*, *OS* | Programme qui pilote le PC et lance les autres (Windows, macOS, Linux) | « o-èss » | 0.0 |
 | terminal (le) | B | *terminal*, invite de commandes | Fenêtre où l'on tape des commandes au lieu de cliquer | — | 0.0 |
 | virtualisation (la) | B | *virtualization* | Fonction du processeur qui permet de faire tourner un autre système dans le sien ; WSL en a besoin | — | 0.0 |
 | WSL (le) | A | sous-système Windows pour Linux | Outil de Windows qui fait tourner Linux à l'intérieur de Windows | « dou-ble-vé-èss-èl » | 0.0 |
+| BIOS (le), UEFI | A | *firmware* | Programme qui démarre le PC avant Windows et garde ses réglages | « bi-oss », « u-é-f-i » | 0.0 |
+| clé de produit (la) | B | *product key* | Code de 25 caractères qui active une copie de Windows | — | 0.0 |
+| compte administrateur (le) | B | *administrator account* | Compte qui a le droit d'installer des programmes et de changer les réglages du PC | — | 0.0 |
+| espace non alloué (l') | B | *unallocated space* | Place d'un disque qui n'appartient à aucune partition | — | 0.0 |
+| licence numérique (la) | B | *digital license* | Droit d'utiliser Windows enregistré pour un PC, sans code à taper | — | 0.0 |
+| menu de démarrage (le) | B | *boot menu* | Liste des supports (disque, clé USB) d'où le PC peut démarrer, ouverte par une touche à l'allumage | — | 0.0 |
+| mise à jour (la) | B | *update* | Correction de la version installée d'un logiciel ou d'un système, sans changer de version | — | 0.0 |
+| mise à niveau (la) | B | *upgrade* | Passage d'un logiciel ou d'un système à une nouvelle version | « eup-grède » | 0.0 |
+| partition (la) | B | *partition* | Zone séparée d'un disque | — | 0.0 |
 
 ## Outils du développeur
 

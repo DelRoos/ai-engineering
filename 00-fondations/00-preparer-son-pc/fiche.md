@@ -138,6 +138,7 @@ mise_a_jour: 2026-11-30
 | 2026-11-28 | 7-8 (leçon `installer-64-bits`) | notions, ligne `remettre-en-etat` | la longueur d'une leçon passe à 1 200 à 2 000 mots : la coupe faite pour tenir 800 mots n'a plus lieu d'être, et le chapitre 1 dépassait 8 notions | `remettre-en-etat` refusionnée dans `installer-64-bits`, décision du mainteneur (refusion des coupes du 26 novembre) |
 | 2026-11-28 | 1 (fiche) | chapitres, notions | la plateforme refuse plus de 8 notions par chapitre (le chapitre 1 en avait 9) ; le guide demande 3 à 6 notions par chapitre et des leçons de 1 200 à 2 000 mots | 5 chapitres au lieu de 3 ; `autres-cas` refusionnée dans `pc-pas-pret` ; identifiants et objectifs inchangés, décision du mainteneur |
 | 2026-11-30 | 1 (fiche) | notions, ligne `autres-cas` | la limite par chapitre passe à 8 notions : la fusion de `autres-cas` dans `pc-pas-pret` n'est plus nécessaire | `autres-cas` reste une notion à part (chapitre 1 : 5 notions), décision du mainteneur |
+| 2026-11-30 | 7-8 (chapitre 1) | `cours/01-ton-pc-est-il-pret.mdx` | 5 leçons réécrites au format fourni (1 500 à 2 000 mots, schéma) ; relectures expert (8 à 11 majeurs par leçon) et Awa (5 bloquants) | Corrections appliquées ; 7 `TODO(vérifier)` et 10 points ouverts listés pour le mainteneur (`ai-engineer-fabrication/…/relecture-eleve-chapitre-1.md`) |
 
 ## Points à vérifier
 
