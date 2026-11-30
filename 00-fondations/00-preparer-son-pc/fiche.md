@@ -8,7 +8,7 @@ qcm: false
 prerequis: []
 statut: brouillon
 version: 1
-mise_a_jour: 2026-11-28
+mise_a_jour: 2026-11-30
 ---
 
 # Fiche du module 0.0 — Préparer son PC
@@ -43,9 +43,10 @@ mise_a_jour: 2026-11-28
 | Chapitre | Id de la notion | Notion | Objectif |
 | --- | --- | --- | --- |
 | 1 | `pc-pret` | Vérifier que ton PC est prêt | O1 |
-| 1 | `pc-pas-pret` | Si ton PC n'est pas prêt : Windows (sauvegarder, libérer le disque, mettre à jour), Mac, Linux, peu de RAM ou de cœurs | O1 |
+| 1 | `pc-pas-pret` | Si ton PC n'est pas prêt : sauvegarder, libérer le disque, mettre Windows à jour | O1 |
 | 1 | `passer-64-bits` | Préparer le passage de Windows 32 bits à 64 bits sans rien perdre | O1 |
 | 1 | `installer-64-bits` | Installer Windows 64 bits et tout remettre en place | O1 |
+| 1 | `autres-cas` | Sur Mac, sous Linux, ou avec peu de RAM ou de cœurs : que faire | O1 |
 | 2 | `fichiers-dossiers` | Fichiers, dossiers et extensions : s'y retrouver dans ton PC | O1 |
 | 2 | `a-quoi-sert` | Python, Git, VS Code : à quoi sert chaque outil | O3 |
 | 2 | `terminal` | Ouvrir un terminal et taper ta première commande | O2 |
@@ -117,7 +118,7 @@ mise_a_jour: 2026-11-28
 
 ## Circuit
 
-- [ ] 1. Fiche validée par le mainteneur — date :
+- [x] 1. Fiche validée par le mainteneur — date : 2026-11-30
 - [ ] 2. Solution et tests (passent sur solution, échouent sur starter) — date :
 - [ ] 3. Cours — date :
 - [ ] 4. Exercices (énoncés, indices, starters) — date :
@@ -136,6 +137,7 @@ mise_a_jour: 2026-11-28
 | 2026-11-26 | 7-8 (leçon `installer-64-bits`, relecture 2) | notions, ligne `installer-64-bits` | 2 bloquants et style télégraphique à 753 mots : l'installation et la remise en état ne tiennent pas ensemble | Notion coupée en deux (`installer-64-bits` : jusqu'au premier bureau ; `remettre-en-etat` : pilote, activation, mises à jour, vérification 64 bits, fichiers), décision du mainteneur |
 | 2026-11-28 | 7-8 (leçon `installer-64-bits`) | notions, ligne `remettre-en-etat` | la longueur d'une leçon passe à 1 200 à 2 000 mots : la coupe faite pour tenir 800 mots n'a plus lieu d'être, et le chapitre 1 dépassait 8 notions | `remettre-en-etat` refusionnée dans `installer-64-bits`, décision du mainteneur (refusion des coupes du 26 novembre) |
 | 2026-11-28 | 1 (fiche) | chapitres, notions | la plateforme refuse plus de 8 notions par chapitre (le chapitre 1 en avait 9) ; le guide demande 3 à 6 notions par chapitre et des leçons de 1 200 à 2 000 mots | 5 chapitres au lieu de 3 ; `autres-cas` refusionnée dans `pc-pas-pret` ; identifiants et objectifs inchangés, décision du mainteneur |
+| 2026-11-30 | 1 (fiche) | notions, ligne `autres-cas` | la limite par chapitre passe à 8 notions : la fusion de `autres-cas` dans `pc-pas-pret` n'est plus nécessaire | `autres-cas` reste une notion à part (chapitre 1 : 5 notions), décision du mainteneur |
 
 ## Points à vérifier
 
