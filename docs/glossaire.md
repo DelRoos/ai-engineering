@@ -24,13 +24,25 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | build de Windows (le), numéro de build | A | — | Numéro précis de la version de Windows (par exemple 19045) : plus il est grand, plus Windows est récent. À ne pas confondre avec le *build* du code (ci-dessous) | « bild » | 0.0 |
 | cœur (le) | B | *core* | Unité de calcul du processeur ; un processeur en a plusieurs | — | 0.0 |
 | disque (le), stockage | B | *disk*, *storage* | Partie du PC qui garde les fichiers et les programmes installés, même PC éteint | — | 0.0 |
+| commande (la) | B | *command* | Ordre court tapé dans le terminal : le nom d'un programme, parfois suivi d'autres mots (`whoami`, `cd Documents`) | — | 0.0 |
 | distribution (la) | B | *distribution*, *distro* | Variante de Linux (Ubuntu, Debian…) | « dis-tro » | 0.0 |
+| dossier (le), répertoire | B | *folder*, *directory* | Contenant qui range des fichiers et d'autres dossiers | « di-rèk-to-ri » | 0.0 |
+| dossier personnel (le) | B | *home directory*, *home*, dossier de départ (Mac) | Dossier propre à chaque utilisateur (`C:\Users\nom`, `/home/nom`), noté `~` sur Mac et Linux | « hôm » | 0.0 |
+| dossier de travail (le) | B | *working directory*, dossier actif, répertoire courant | Dossier où se trouve le shell ; `pwd` l'affiche, `cd` le change | « weur-king di-rèk-to-ri » | 0.0 |
+| alias (l', m.) | B | *alias* | Autre nom d'une commande : dans PowerShell, `ls` est un alias de `Get-ChildItem` | — | 0.0 |
+| extension (l', f.) | B | *file extension* | Fin du nom d'un fichier, après le dernier point (`.py`, `.pdf`), qui indique son type | — | 0.0 |
+| invite (l', f.) | B | *prompt* (du shell) | Texte au début de la ligne du terminal qui signale que le shell attend une commande (`PS C:\Users\awa>`, `awa@pc:~$`). Le *prompt* d'un LLM est autre chose (étape 3) | — | 0.0 |
+| fichier (le) | B | *file* | Contenu enregistré sous un nom : texte, photo, programme | « faïl » | 0.0 |
+| path (le) | A | chemin | Adresse complète d'un fichier : les dossiers depuis le sommet du disque, puis son nom (`C:\Users\awa\notes.py`, `/home/awa/notes.py`) | « pass » (th anglais) | 0.0 |
+| path absolu, path relatif (le) | A | chemin absolu, chemin relatif (*absolute path*, *relative path*) | Absolu : part du sommet du disque (`/`, `C:\`) ou du dossier personnel (`~`), marche de partout. Relatif : part du dossier de travail | — | 0.0 |
 | ESU (l') | A | *Extended Security Updates*, mises à jour de sécurité étendues | Programme de Microsoft qui prolonge les correctifs de sécurité de Windows 10 22H2 après la fin de son support | « eu-èss-you » | 0.0 |
+| presse-papiers (le) | B | *clipboard* | Mémoire où l'ordinateur garde ce que tu copies, jusqu'à ce que tu le colles | « klip-bord » | 0.0 |
 | pilote (le) | B | *driver* | Petit programme qui fait marcher une pièce du PC (wifi, son, écran) | — | 0.0 |
 | processeur (le) | B | *processor*, *CPU* | Composant qui exécute les calculs du PC | « si-pi-you » | 0.0 |
 | RAM (la) | A | mémoire vive | Mémoire qui garde les programmes ouverts ; elle se vide quand on éteint le PC | « ram » | 0.0 |
 | système d'exploitation (le) | B | *operating system*, *OS* | Programme qui pilote le PC et lance les autres (Windows, macOS, Linux) | « o-èss » | 0.0 |
-| terminal (le) | B | *terminal*, invite de commandes | Fenêtre où l'on tape des commandes au lieu de cliquer | — | 0.0 |
+| shell (le) | A | interpréteur de commandes | Programme qui lit les commandes tapées dans le terminal et les exécute (PowerShell, bash, zsh). À ne pas confondre avec l'interpréteur Python | « chèl » | 0.0 |
+| terminal (le) | B | *terminal*, console, ligne de commande (*command line*) | Fenêtre où l'on tape des commandes au lieu de cliquer. Sous Windows, l'application « Invite de commandes » en est un, mais la formation utilise PowerShell puis Ubuntu | — | 0.0 |
 | virtualisation (la) | B | *virtualization* | Fonction du processeur qui permet de faire tourner un autre système dans le sien ; WSL en a besoin | — | 0.0 |
 | WSL (le) | A | sous-système Windows pour Linux | Outil de Windows qui fait tourner Linux à l'intérieur de Windows | « dou-ble-vé-èss-èl » | 0.0 |
 | BIOS (le), UEFI | A | *firmware* | Programme qui démarre le PC avant Windows et garde ses réglages | « bi-oss », « u-é-f-i » | 0.0 |
@@ -58,10 +70,15 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | commit (le) | A | — | Enregistrement d'un ensemble de modifications dans Git, avec un message | — | 0.2 |
 | debug (le), débugger | A | débogage, déboguer | Chercher et corriger un bug. « Débugger » est le seul verbe francisé admis | « di-beug » | 0.3 |
 | dépôt (le) | B | *repository*, *repo* | Dossier suivi par Git, qui garde tout l'historique du code | « ri-po » | 0.2 |
+| complétion (la) | B | *completion*, *tab completion* | Le shell termine un nom (commande, fichier, dossier) quand tu appuies sur `Tab` | — | 0.0 |
+| éditeur de code (l', m.) | B | *code editor* | Programme fait pour écrire du code : couleurs, parenthèses, indentation (VS Code) | — | 0.0 |
 | fonction (la) | B | *function* | Bloc de code nommé qu'on peut appeler plusieurs fois | — | 0.1 |
 | fork (le) | A | — | Copie d'un dépôt dans ton propre compte, pour le modifier librement | — | 0.2 |
 | framework (le) | A | cadriciel (rare) | Ensemble d'outils qui impose une structure pour construire une application | « frème-weurk » | 4.2 |
-| interpréteur (l', m.) | B | *interpreter* | Programme qui lit ton code Python, vérifie son écriture, puis exécute ses ordres un par un | — | 0.1 |
+| gestion de version (la) | B | *version control*, VCS | Enregistrement de l'évolution des fichiers pour revenir à une version antérieure (Git) | — | 0.0 |
+| Git | A | — | Outil libre de gestion de version : il garde l'historique du code et sert à récupérer la formation | « guit » | 0.0 |
+| historique (l', m.) | B | *history* | Liste des commandes déjà lancées dans le terminal ; la flèche Haut les rappelle | — | 0.0 |
+| interpréteur (l', m.) | B | *interpreter* | Programme qui lit ton code Python, vérifie son écriture, puis exécute ses ordres un par un | — | 0.0 |
 | issue (la) | A | ticket | Tâche, bug ou idée enregistré dans GitHub | « i-chou » | 0.2 |
 | linter (le), lint (le) | A | — | Outil qui vérifie le style et repère des erreurs dans le code sans le lancer | — | 0.3 |
 | liste (la) | B | *list* | Suite ordonnée de valeurs, en Python `[1, 2, 3]` | — | 0.1 |
@@ -69,6 +86,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | NameError (la) | A | erreur de nom | Erreur que Python lève quand il ne connaît pas un nom, par exemple un texte sans guillemets | « neïm-è-reur » | 0.1 |
 | package (le) | A | paquet | Code réutilisable qu'on installe, par exemple avec `pip` | « pa-kidj » | 0.1 |
 | programme (le) | B | *program* | Suite d'ordres écrits dans un langage de programmation, que l'ordinateur exécute | — | 0.1 |
+| Python | A | — | Langage de programmation de la formation, et programme (l'interpréteur) qui exécute ce langage | « païe-tone » | 0.0 |
 | pull request (la) | A | PR | Demande d'intégrer ses modifications dans un dépôt, avec relecture | « poul ri-kouest » | 0.2 |
 | push (le) | A | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » | 0.2 |
 | README (le) | A | — | Fichier qui présente un projet : ce qu'il fait, comment l'installer, comment l'utiliser | « rid-mi » | 0.2 |
@@ -78,6 +96,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | SyntaxError (la) | A | erreur de syntaxe | Erreur que Python lève quand le code ne respecte pas la syntaxe ; rien ne s'exécute | « sin-taks-è-reur » | 0.1 |
 | test (le) | B | *test* | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
 | variable (la) | B | *variable* | Nom qui désigne une valeur gardée en mémoire | — | 0.1 |
+| VS Code | A | Visual Studio Code | Éditeur de code gratuit de Microsoft, avec un terminal intégré et des extensions | « vi-èss code » | 0.0 |
 | workflow (le) | A | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche | « weurk-flo » | 4.6 |
 
 ## Données et machine learning

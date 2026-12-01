@@ -147,6 +147,7 @@ mise_a_jour: 2026-11-30
 | 2026-11-30 | 1 (fiche) | notions, ligne `autres-cas` | la limite par chapitre passe à 8 notions : la fusion de `autres-cas` dans `pc-pas-pret` n'est plus nécessaire | `autres-cas` reste une notion à part (chapitre 1 : 5 notions), décision du mainteneur |
 | 2026-11-30 | 1 (fiche) | notions, chapitres 2, 4 et 5 | `contenu.py` exige 5 à 8 notions par chapitre ; les chapitres 2, 4 et 5 en avaient 4, 4 et 3 | 4 notions ajoutées : `naviguer` (ch. 2), `ouvrir-depot` (ch. 4), `lire-erreur` et `securite` (ch. 5) ; objectifs et exercice clé inchangés, décision du mainteneur |
 | 2026-11-30 | 7-8 (chapitre 1) | `cours/01-ton-pc-est-il-pret.mdx` | 5 leçons réécrites au format fourni (1 500 à 2 000 mots, schéma) ; relectures expert (8 à 11 majeurs par leçon) et Awa (5 bloquants) | Corrections appliquées ; 7 `TODO(vérifier)` et 10 points ouverts listés pour le mainteneur (`ai-engineer-fabrication/…/relecture-eleve-chapitre-1.md`) |
+| 2026-11-30 | 7-8 (chapitre 2) | `cours/02-te-reperer-dans-ton-pc-et-ton-terminal.mdx` | 5 leçons rédigées par Claude (1 600 à 2 000 mots, schéma), pratique sous Windows dans PowerShell 5.1 (décision du mainteneur) ; relectures expert (3 bloquants et 26 majeurs en tout) et Awa (1 bloquant conditionnel, 9 gênants) | Corrections appliquées ; 4 `TODO(vérifier)` et points ouverts listés pour le mainteneur (`ai-engineer-fabrication/…/relecture-eleve-chapitre-2.md`) |
 
 ## Points à vérifier
 
