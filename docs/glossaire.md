@@ -54,6 +54,15 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | mise à jour (la) | B | *update* | Correction de la version installée d'un logiciel ou d'un système, sans changer de version | — | 0.0 |
 | mise à niveau (la) | B | *upgrade* | Passage d'un logiciel ou d'un système à une nouvelle version | « eup-grède » | 0.0 |
 | partition (la) | B | *partition* | Zone séparée d'un disque | — | 0.0 |
+| apt | A | APT (*Advanced Packaging Tool*) | Outil d'Ubuntu qui installe et met à jour les logiciels en ligne de commande (`sudo apt update`, `sudo apt upgrade`) | « a-pé-té » | 0.0 |
+| bash | A | — | Le shell d'Ubuntu et de la plupart des Linux ; son invite ressemble à `awa@pc:~$` | « bache » | 0.0 |
+| dépendance (la) | B | *dependency* | Paquet ou bibliothèque dont un autre a besoin pour marcher ; apt ou pip l'installent avec lui | — | 0.0 |
+| index des paquets (l', m.) | B | *package index* | Liste des paquets disponibles et de leurs versions, gardée sur ton disque par apt ; `apt update` la rafraîchit | — | 0.0 |
+| paquet (le) | B | *package* (Linux) | Fichier qui contient un logiciel prêt à installer avec apt. Pour le code Python installé avec pip, voir « package » | — | 0.0 |
+| PPA (le) | A | *Personal Package Archive* | Source de logiciels pour Ubuntu tenue par un particulier, non vérifiée par Canonical | « pé-pé-a » | 0.0 |
+| PATH (le) | A | — | Liste des dossiers où le shell cherche les commandes ; « Add to PATH » rend la commande `code` utilisable | « pass » | 0.0 |
+| sudo | A | — | Mot placé devant une commande pour la lancer avec les droits du superutilisateur ; demande ton mot de passe | « sou-dou » | 0.0 |
+| superutilisateur (le) | B | *superuser*, *root* | Compte de Linux qui peut tout faire sur le système, y compris tout casser | « rout » | 0.0 |
 
 ## Outils du développeur
 
@@ -62,21 +71,30 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | appel (l', m.) | B | *call* | Le fait de faire travailler une fonction en écrivant son nom suivi de parenthèses : `print("Bonjour")` | « kol » | 0.1 |
 | argument (l', m.) | B | *argument* | Valeur donnée à une fonction entre ses parenthèses : dans `print("Prix :", 100)`, deux arguments | « ar-guiou-mènt » | 0.1 |
 | argument nommé (l', m.) | B | *keyword argument* | Argument donné avec son nom, un signe `=` et sa valeur : `sep=" \| "` | « ki-weurd ar-guiou-mènt » | 0.1 |
+| barre d'état (la) | B | *status bar* | Bande tout en bas de VS Code qui affiche l'état en cours, par exemple `WSL: Ubuntu` | — | 0.0 |
 | bibliothèque (la) | B | *library* | Code écrit par d'autres, qu'on importe pour s'en servir | « laï-brè-ri » | 0.1 |
 | branche (la) | B | *branch* | Version parallèle du code dans Git, pour travailler sans casser le reste | — | 0.2 |
 | bug (le) | A | bogue | Erreur dans un programme | « beug » | 0.1 |
 | build (le) | A | — | Étape qui prépare le code pour qu'il puisse être lancé ou livré. Pour le numéro de version de Windows, voir « build de Windows » | « bild » | 0.2 |
+| cloner | B | *clone* | Copier un dépôt Git distant sur ton ordinateur avec tout son historique (`git clone`) | « klô-né » | 0.0 |
 | code review (la) | A | revue de code | Relecture du code par une autre personne (ou par soi-même) avant de l'intégrer | « code ri-viou » | 0.2 |
-| commit (le) | A | — | Enregistrement d'un ensemble de modifications dans Git, avec un message | — | 0.2 |
+| commit (le) | A | — | Enregistrement d'un ensemble de modifications dans Git, avec un message, signé du nom et de l'adresse de son auteur | — | 0.0 |
 | debug (le), débugger | A | débogage, déboguer | Chercher et corriger un bug. « Débugger » est le seul verbe francisé admis | « di-beug » | 0.3 |
-| dépôt (le) | B | *repository*, *repo* | Dossier suivi par Git, qui garde tout l'historique du code | « ri-po » | 0.2 |
+| dépôt (le) | B | *repository*, *repo* | Dossier suivi par Git, qui garde tout l'historique du code | « ri-po » | 0.0 |
+| double authentification (la) | B | *two-factor authentication*, 2FA | Vérification d'identité en deux étapes : mot de passe plus code temporaire sur téléphone | « tou-fak-teur » | 0.0 |
 | complétion (la) | B | *completion*, *tab completion* | Le shell termine un nom (commande, fichier, dossier) quand tu appuies sur `Tab` | — | 0.0 |
+| environnement virtuel (l', m.) | B | *virtual environment*, venv | Python à part, dans un dossier, où l'on installe les outils d'un projet sans toucher au reste du système ; créé avec le module venv | « vi-ène-vi » | 0.0 |
+| exception (l', f.) | B | *exception* | Erreur détectée pendant l'exécution d'un programme Python (`TypeError`, `NameError`, `ZeroDivisionError`) | — | 0.0 |
+| extension (de VS Code) (l', f.) | B | *extension* | Module qu'on ajoute à VS Code pour lui apprendre une chose de plus (WSL, Python). À ne pas confondre avec l'extension d'un fichier | — | 0.0 |
 | éditeur de code (l', m.) | B | *code editor* | Programme fait pour écrire du code : couleurs, parenthèses, indentation (VS Code) | — | 0.0 |
 | fonction (la) | B | *function* | Bloc de code nommé qu'on peut appeler plusieurs fois | — | 0.1 |
+| gestionnaire de mots de passe (le) | B | *password manager* | Coffre-fort numérique qui crée et retient des mots de passe uniques et aléatoires | — | 0.0 |
 | fork (le) | A | — | Copie d'un dépôt dans ton propre compte, pour le modifier librement | — | 0.2 |
+| git pull | A | — | Commande Git qui télécharge les nouveautés d'un dépôt distant et les intègre dans ton dossier local | « guit poul » | 0.0 |
 | framework (le) | A | cadriciel (rare) | Ensemble d'outils qui impose une structure pour construire une application | « frème-weurk » | 4.2 |
 | gestion de version (la) | B | *version control*, VCS | Enregistrement de l'évolution des fichiers pour revenir à une version antérieure (Git) | — | 0.0 |
 | Git | A | — | Outil libre de gestion de version : il garde l'historique du code et sert à récupérer la formation | « guit » | 0.0 |
+| GitHub Discussions | A | — | Forum collaboratif intégré à un dépôt GitHub pour poser des questions et partager des solutions | « guit-heub dis-keu-cheunz » | 0.0 |
 | historique (l', m.) | B | *history* | Liste des commandes déjà lancées dans le terminal ; la flèche Haut les rappelle | — | 0.0 |
 | interpréteur (l', m.) | B | *interpreter* | Programme qui lit ton code Python, vérifie son écriture, puis exécute ses ordres un par un | — | 0.0 |
 | issue (la) | A | ticket | Tâche, bug ou idée enregistré dans GitHub | « i-chou » | 0.2 |
@@ -84,17 +102,22 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | liste (la) | B | *list* | Suite ordonnée de valeurs, en Python `[1, 2, 3]` | — | 0.1 |
 | merge (le) | A | fusion | Intégration des modifications d'une branche dans une autre | « meurdj » | 0.2 |
 | NameError (la) | A | erreur de nom | Erreur que Python lève quand il ne connaît pas un nom, par exemple un texte sans guillemets | « neïm-è-reur » | 0.1 |
+| module (le) | B | *module* | Partie de Python qu'on appelle par son nom (`venv`, `ensurepip`), ou fichier `.py` qu'on importe | — | 0.0 |
 | package (le) | A | paquet | Code réutilisable qu'on installe, par exemple avec `pip` | « pa-kidj » | 0.1 |
+| pip | A | — | Gestionnaire de packages de Python : il télécharge les bibliothèques ; venv l'installe dans chaque environnement virtuel | « pip » | 0.0 |
 | programme (le) | B | *program* | Suite d'ordres écrits dans un langage de programmation, que l'ordinateur exécute | — | 0.1 |
+| pytest | A | — | Outil qui lance les tests automatiques en Python et vérifie que ton code répond comme attendu | « paï-test » | 0.0 |
 | Python | A | — | Langage de programmation de la formation, et programme (l'interpréteur) qui exécute ce langage | « païe-tone » | 0.0 |
 | pull request (la) | A | PR | Demande d'intégrer ses modifications dans un dépôt, avec relecture | « poul ri-kouest » | 0.2 |
 | push (le) | A | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » | 0.2 |
 | README (le) | A | — | Fichier qui présente un projet : ce qu'il fait, comment l'installer, comment l'utiliser | « rid-mi » | 0.2 |
+| ruff | A | — | Linter Python rapide qui repère les erreurs de style et les règles enfreintes (`ruff check`) | « reuf » | 0.0 |
 | saut de ligne (le) | B | *newline* | Caractère invisible qui fait passer à la ligne suivante ; `print` en ajoute un à la fin | « niou-laïne » | 0.1 |
 | script (le) | B | *script* | Programme enregistré dans un fichier (`.py` pour Python), qu'on lance d'un coup | « skript » | 0.1 |
 | syntaxe (la) | B | *syntax* | Règles d'écriture d'un langage de programmation | — | 0.1 |
 | SyntaxError (la) | A | erreur de syntaxe | Erreur que Python lève quand le code ne respecte pas la syntaxe ; rien ne s'exécute | « sin-taks-è-reur » | 0.1 |
 | test (le) | B | *test* | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
+| traceback (le) | A | trace d'appels | Liste des appels de fonctions affichée par Python juste avant une erreur, à lire de bas en haut | « trèïss-bak » | 0.0 |
 | variable (la) | B | *variable* | Nom qui désigne une valeur gardée en mémoire | — | 0.1 |
 | VS Code | A | Visual Studio Code | Éditeur de code gratuit de Microsoft, avec un terminal intégré et des extensions | « vi-èss code » | 0.0 |
 | workflow (le) | A | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche | « weurk-flo » | 4.6 |

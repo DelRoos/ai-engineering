@@ -1,0 +1,1043 @@
+---
+id: "0.0"
+chapitre: 4
+titre: "Récupérer la formation"
+parcours: "00-fondations"
+objectifs: [O4]
+prerequis: []
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-03
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O4** — cloner le dépôt de la formation, l'ouvrir dans VS Code, et installer ses outils dans un environnement virtuel utilisable hors ligne.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 3 : Ubuntu (sous WSL pour Windows), Python 3.11+, `python3-venv`, Git et VS Code sont installés.
+- Une connexion Wi-Fi pour cloner le dépôt (4,2 Mo) et installer `.venv` (55 Mo sur disque ; relevé le 3 décembre 2026).
+
+</Prerequis>
+
+<Pourquoi>
+
+Awa a tous ses outils, mais son dossier personnel est encore vide. Elle doit maintenant récupérer les cours, les exercices et les scripts de test sur son ordinateur, puis isoler les packages Python de la formation dans un environnement virtuel.
+
+Ce chapitre lui donne cette autonomie en cinq étapes :
+
+- leçon 1 : cloner le dépôt en HTTPS dans `~/projets` ;
+- leçon 2 : ouvrir le dépôt entier dans VS Code, approuver Workspace Trust et lire les fichiers Markdown ;
+- leçon 3 : créer `.venv`, l'activer et installer `outils/requirements.txt` ;
+- leçon 4 : mettre la formation à jour avec `git pull` ;
+- leçon 5 : travailler 100 % hors ligne et préparer une réserve locale avec `pip wheel`.
+
+</Pourquoi>
+
+<Notion id="cloner-depot" titre="Cloner le dépôt de la formation">
+
+Awa a tout installé au chapitre 3 : Ubuntu, Python, Git et VS Code sont prêts. Mais son dossier personnel est encore vide. Elle veut récupérer les cours, les exercices et les tests de la formation sur son PC. Sur le site GitHub, elle voit un bouton pour télécharger un fichier ZIP, et un autre qui parle de `git clone`. Lequel choisir ?
+
+Cette leçon répond à cette question. Tu vas comprendre ce qu'est un dépôt Git. Tu verras pourquoi on le **clone** plutôt que de télécharger un simple ZIP. Ensuite, tu copieras le dépôt de la formation sur ton PC avec une seule commande. Tu apprendras à choisir le bon dossier et à vérifier ton clone.
+
+### Pourquoi cloner plutôt que télécharger un ZIP ?
+
+Sur GitHub, les fichiers d'un projet vivent dans un **dépôt** (*repository*) distant[^github-cloner-depot]. Ce dépôt contient les fichiers actuels, mais aussi l'historique de toutes leurs versions passées.
+
+Si tu télécharges une archive ZIP depuis le navigateur, tu obtiens seulement une photo figée des fichiers d'aujourd'hui. Tu n'as pas l'historique, et tu ne peux pas recevoir facilement les futures corrections du cours.
+
+Au contraire, **cloner** (*clone*) un dépôt veut dire en faire une copie complète sur ton ordinateur[^github-cloner-depot]. La commande `git clone` télécharge toutes les versions de tous les fichiers du projet[^progit-demarrer]. Elle garde aussi le lien vers le dépôt d'origine sur GitHub[^github-cloner-depot]. Ainsi, tu pourras mettre la formation à jour plus tard en une commande.
+
+Pense à la différence entre photocopier un cahier et installer une boîte aux lettres reliée à l'auteur. Le ZIP est une photocopie figée. Le clone te donne tout le cahier, son historique, et un lien vers la source. L'image a une limite : le clone ne se met pas à jour tout seul. Tu décides quand lancer la mise à jour, quand tu as du réseau.
+
+![En haut, le dépôt distant sur GitHub avec son URL HTTPS. Une flèche descend avec la commande git clone suivie de l'URL, lancée depuis ~/projets. En bas, le dossier local créé sur ton PC contient deux parties : les fichiers du cours prêts à lire, et le sous-dossier caché .git avec tout l'historique.](./assets/cloner-depot-schema.svg)
+
+### Ce que fait `git clone` étape par étape
+
+La commande s'écrit `git clone` suivi de l'adresse (l'URL) du dépôt[^progit-demarrer]. Git gère plusieurs façons de communiquer sur le réseau, appelées protocoles, dont HTTPS et SSH[^git-doc-clone].
+
+Pour un projet public comme cette formation, utilise HTTPS, le protocole web courant des adresses `https://`. C'est le plus simple, et il ne demande aucun compte GitHub[^github-cloner-depot]. Sur GitHub, ouvre la page du dépôt, clique sur le bouton **Code**, puis copie l'adresse sous **HTTPS**[^github-cloner-depot]. Pour éviter toute faute de frappe, colle-la toujours depuis la page au lieu de la taper à la main[^github-erreurs-clonage].
+
+Quand tu lances `git clone <url>`, Git fait quatre choses automatiquement[^progit-demarrer] :
+
+1. Il crée un nouveau dossier portant le nom du dépôt dans ton dossier de travail actuel[^progit-demarrer].
+2. Il crée à l'intérieur un sous-dossier caché nommé `.git`, qui contient les données de Git et l'historique[^progit-demarrer].
+3. Il télécharge tout l'historique du projet depuis GitHub[^progit-demarrer].
+4. Il extrait dans le dossier une copie de travail propre de la dernière version des fichiers[^progit-demarrer].
+
+Si tu veux que le dossier créé porte un autre nom, ajoute ce nom à la fin de la commande[^progit-demarrer]. Par exemple, `git clone <url> formation` crée un dossier `formation` au lieu du nom d'origine.
+
+### Où cloner sur ton PC ?
+
+Avant de taper `git clone`, place-toi avec `cd` dans le dossier où tu veux ranger le projet[^github-cloner-depot]. C'est une étape clé.
+
+**Sous Windows avec WSL**, ouvre Ubuntu. Vérifie toujours où tu es avec `pwd`. Si tu as lancé `wsl` depuis PowerShell, tu démarres souvent sous `/mnt/c/Users/...`. Ne clone **jamais** là : travailler sous `/mnt/c` avec des outils Linux est lent, comme vu au chapitre 3. Reviens d'abord dans ton dossier Linux `~` (ou crée un dossier `~/projets`).
+
+```bash
+cd ~
+mkdir -p ~/projets
+cd ~/projets
+```
+
+L'option `-p` de `mkdir` crée le dossier s'il manque, et ne dit rien s'il existe déjà.
+
+**Sur Mac et sous Linux**, ouvre ton Terminal et place-toi aussi dans `~` ou dans `~/projets` avec les mêmes commandes.
+
+Ensuite, lance le clonage du dépôt de la formation en HTTPS :
+
+```bash
+git clone https://github.com/DelRoos/ai-engineering.git
+```
+
+Le dépôt de la formation est léger. Une fois cloné, le dossier occupe 4,2 Mo sur le disque (relevé le 3 décembre 2026). Même sur une connexion lente, le téléchargement dure quelques secondes. Tu n'as besoin ni de compte GitHub, ni de mot de passe, car le dépôt est public[^github-cloner-depot]. Si le réseau coupe en plein milieu, relance simplement `git clone` une fois la connexion revenue.
+
+### Vérifier que le clone a réussi
+
+Une fois la commande terminée, entre dans le nouveau dossier et regarde ce qu'il contient :
+
+```bash
+cd ai-engineering
+ls
+ls -a
+```
+
+Avec `ls`, tu vois les dossiers et fichiers du cours. Avec `ls -a`, tu vois aussi les éléments cachés dont le nom commence par un point, notamment `.git`. Ce sous-dossier `.git` prouve que ton dossier est un vrai dépôt Git, et non un simple dossier copié[^progit-demarrer]. Ne modifie jamais les fichiers à l'intérieur de `.git` à la main : Git les gère lui-même. Si tu supprimes `.git`, tu perds tout l'historique et le lien avec GitHub.
+
+Tu peux aussi vérifier l'adresse distante enregistrée par Git :
+
+```bash
+git remote -v
+```
+
+Git doit afficher l'URL HTTPS du dépôt en face du nom `origin` (relevé le 3 décembre 2026) :
+
+```text
+origin  https://github.com/DelRoos/ai-engineering.git (fetch)
+origin  https://github.com/DelRoos/ai-engineering.git (push)
+```
+
+À partir d'ici, tous les fichiers de la formation sont sur ton disque. Tu peux les lire hors ligne.
+
+<Exemple titre="Exemple 1 : cloner et vérifier le dossier caché .git">
+
+Awa est dans `~/projets`. Elle lance `git clone`, puis vérifie le contenu du dossier créé (extrait, relevé le 3 décembre 2026) :
+
+```bash
+git clone https://github.com/DelRoos/ai-engineering.git
+cd ai-engineering
+ls -a
+```
+
+```text
+Cloning into 'ai-engineering'...
+...
+.git  00-fondations  01-ml  AGENTS.md  README.md  outils
+```
+
+La ligne `Cloning into 'ai-engineering'...` annonce la création du dossier. Dans `ls -a`, la présence de `.git` confirme que c'est bien un dépôt Git complet.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : cloner sous un autre nom et vérifier origin">
+
+Moussa veut ranger son clone dans un dossier appelé `formation-ia`. Il ajoute ce nom à la fin de `git clone`[^progit-demarrer], puis vérifie le lien distant avec `git remote -v` (relevé le 3 décembre 2026) :
+
+```bash
+git clone https://github.com/DelRoos/ai-engineering.git formation-ia
+cd formation-ia
+git remote -v
+```
+
+```text
+origin  https://github.com/DelRoos/ai-engineering.git (fetch)
+origin  https://github.com/DelRoos/ai-engineering.git (push)
+```
+
+Le dossier s'appelle `formation-ia`, mais `origin` pointe toujours vers le dépôt officiel de la formation.
+
+</Exemple>
+
+<Erreur titre="destination path '...' already exists and is not an empty directory">
+
+**Symptôme** : tu lances `git clone`, et Git s'arrête aussitôt avec ce message (relevé le 3 décembre 2026) :
+
+```text
+fatal: destination path 'ai-engineering' already exists and is not an empty directory.
+```
+
+**Cause** : un dossier du même nom existe déjà à cet endroit et contient des fichiers[^git-doc-clone]. Git refuse d'écrire par-dessus pour ne rien écraser.
+
+**Correction** : regarde avec `ls` ce que contient ce dossier. S'il s'agit déjà d'un clone complet, entre dedans avec `cd`. Sinon, ajoute un autre nom de dossier à la fin de la commande `git clone`[^progit-demarrer].
+
+</Erreur>
+
+<Erreur titre="Repository not found ou repository does not exist">
+
+**Symptôme** : Git refuse de cloner et affiche `Repository not found` ou `fatal: repository '...' does not exist`[^github-erreurs-clonage] (relevé le 3 décembre 2026). Parfois, GitHub demande aussi un nom d'utilisateur et un mot de passe alors que le projet est public.
+
+**Cause** : l'URL contient une faute de frappe, ou le dépôt est privé sans droit d'accès[^github-erreurs-clonage]. Quand une URL est mal écrite, GitHub demande parfois une connexion. Il évite ainsi de révéler si un dépôt privé existe.
+
+**Correction** : ne tape pas l'URL lettre par lettre. Copie l'URL HTTPS exacte depuis la page GitHub, puis colle-la après `git clone`[^github-erreurs-clonage].
+
+</Erreur>
+
+<Erreur titre="J'ai cloné sous /mnt/c sans faire attention">
+
+**Symptôme** : dans Ubuntu, `pwd` affiche `/mnt/c/Users/awa/ai-engineering`. Tes commandes Python ou Git semblent lentes.
+
+**Cause** : tu as lancé `git clone` depuis PowerShell via `wsl` sans revenir d'abord dans `~`.
+
+**Correction** : reviens dans ton dossier Linux avec `cd ~`. Crée puis ouvre `~/projets` avec `mkdir -p ~/projets` puis `cd ~/projets`, et relance `git clone` là-bas. Tu pourras ensuite supprimer l'ancien dossier sous Windows.
+
+</Erreur>
+
+<MiniExercice id="cloner-depot-1">
+
+Dans Ubuntu sous Windows, Moussa tape `pwd` et lit `/mnt/c/Users/moussa`. Il veut cloner le dépôt de la formation dans `~/projets`. Écris les commandes à taper dans l'ordre.
+
+<Solution>
+
+```bash
+mkdir -p ~/projets
+cd ~/projets
+git clone https://github.com/DelRoos/ai-engineering.git
+```
+
+`mkdir -p ~/projets` crée le dossier s'il n'existe pas encore. `cd ~/projets` quitte `/mnt/c` pour aller dans le système de fichiers Linux. Enfin, `git clone` télécharge le dépôt à cet endroit.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="cloner-depot-2">
+
+Fatou a déjà cloné le dépôt dans `~/projets/ai-engineering`. Elle tape une deuxième fois la même commande `git clone https://github.com/DelRoos/ai-engineering.git` dans `~/projets`. Que fait Git, et comment peut-elle obtenir une deuxième copie à côté sans rien effacer ?
+
+<Solution>
+
+Git refuse et affiche `fatal: destination path 'ai-engineering' already exists and is not an empty directory.`, car le dossier existe déjà et n'est pas vide.
+
+Pour créer une deuxième copie à côté, elle ajoute un autre nom de dossier à la fin de la commande :
+
+```bash
+git clone https://github.com/DelRoos/ai-engineering.git ai-engineering-copie
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- **Cloner** (`git clone <url>`) télécharge tous les fichiers du dépôt et tout son historique dans `.git`.
+- Utilise l'URL **HTTPS** pour un dépôt public : aucun compte GitHub n'est demandé.
+- Sous Windows avec WSL, place-toi toujours dans `~` (jamais sous `/mnt/c`) avant de cloner.
+- Pour choisir un autre nom de dossier, ajoute-le à la fin de `git clone`.
+- Vérifie ton clone avec `ls -a` (présence de `.git`) et `git remote -v`.
+
+</Notion>
+
+<Notion id="ouvrir-depot" titre="Ouvrir la formation dans VS Code et t'y repérer : cours, exercices, `solution/`">
+
+Awa vient de cloner le dépôt de la formation dans `~/projets/ai-engineering`. Elle l'ouvre et découvre des dizaines de dossiers et de fichiers `.md` ou `.mdx`. Certains noms parlent de `starter/`, d'autres de `tests/` ou de `solution/`. Elle ne sait pas où lire les consignes, où écrire son code, ni quels dossiers éviter.
+
+Cette leçon te guide dans le dépôt. Tu vas apprendre à ouvrir la formation entière dans VS Code depuis Ubuntu. Tu verras comment répondre à la question de sécurité au premier lancement. Puis tu découvriras comment lire les consignes confortablement, et le rôle de chaque dossier.
+
+### Ouvrir le dépôt dans VS Code
+
+Ouvre ton terminal (Ubuntu sous Windows, ou Terminal sur Mac et Linux). Entre dans le dossier que tu viens de cloner, puis lance VS Code :
+
+```bash
+cd ~/projets/ai-engineering
+code .
+```
+
+Le point `.` dit à VS Code d'ouvrir le dossier entier de la formation. Ouvre toujours le dossier `ai-engineering/` complet, et pas seulement un sous-dossier. Ainsi, tu gardes sous la main `README.md`, `outils/` et tous les exercices.
+
+**Sous Windows**, regarde en bas à gauche de la barre d'état. Elle doit afficher `WSL: Ubuntu`. Si ce n'est pas le cas, ferme VS Code et relance `code .` depuis Ubuntu.
+
+La première fois, VS Code affiche une question : « Do you trust the authors of the files in this folder? ». C'est la fonction Workspace Trust[^vscode-workspace-trust]. Pourquoi cette question ? Sur Internet, certains dépôts contiennent des réglages ou scripts qui s'exécutent à l'ouverture[^vscode-workspace-trust]. VS Code te demande donc si tu fais confiance aux auteurs du dossier[^vscode-workspace-trust].
+
+Si tu cliques sur « No, I don't trust the authors », VS Code passe en mode restreint (*Restricted Mode*)[^vscode-workspace-trust]. Dans ce mode, il bloque le terminal intégré, le débogage, les tâches et une partie des extensions[^vscode-workspace-trust]. Pour travailler sur la formation, clique sur **Yes, I trust the authors**. Le dépôt vient de la source officielle que tu as clonée. Si tu as refusé par erreur, un bandeau en haut permet d'approuver le dossier plus tard[^vscode-workspace-trust].
+
+### Les quatre zones de VS Code
+
+Une fois ouvert, VS Code s'organise en quatre zones principales[^vscode-user-interface] :
+
+1. L'Explorateur (*Explorer*), à gauche, liste tous les dossiers et fichiers du dépôt[^vscode-user-interface]. Tu peux le cacher ou le réafficher avec `Ctrl+B` (`Cmd+B` sur Mac)[^vscode-user-interface]. C'est très utile sur un petit écran pour lire le code plus largement.
+2. L'éditeur, au centre, affiche les fichiers ouverts sous forme d'onglets[^vscode-user-interface]. N'oublie pas d'enregistrer tes modifications avec `Ctrl+S` (`Cmd+S` sur Mac) : un point sur l'onglet signale un fichier non enregistré.
+3. Le panneau du bas, sous l'éditeur, contient notamment le terminal intégré[^vscode-user-interface]. Ouvre-le avec le menu `Terminal > New Terminal` ou ``Ctrl+` `` (le menu marche sur tous les claviers, notamment AZERTY).
+4. La **barre d'état**, tout en bas, affiche des informations sur le projet et le fichier en cours[^vscode-user-interface], comme `WSL: Ubuntu`.
+
+Bonne nouvelle : quand tu rouvres VS Code plus tard, il retrouve le même dossier. Il garde aussi la disposition et tes onglets ouverts[^vscode-user-interface].
+
+### Comment est rangée la formation
+
+À la racine de `ai-engineering/`, tu trouves d'abord `README.md`, `AGENTS.md`, et `docs/` (avec le programme et le glossaire). Les cours et les exercices sont rangés par **étape**, puis par **module** :
+
+- `00-fondations/` contient l'étape 0, dont `00-preparer-son-pc/` (ce module) et `01-python/`.
+- `01-ml/`, `02-deep-learning/`, `03-llm/`, `04-production/`, `05-securite/` et `06-capstone/` contiennent les étapes suivantes.
+
+Un module comme `01-python/` contient en général trois parties principales. On y trouve `fiche.md` (la vue d'ensemble) et `cours/` (ou `cours.mdx` pour un seul chapitre). Il contient aussi `exercices/`, et parfois un QCM. Les fichiers `.mdx` dans `cours/` sont des fichiers Markdown enrichis pour la plateforme web. Ils restent lisibles directement dans VS Code.
+
+Chaque dossier d'exercice suit la même structure. Pense à un cahier d'examen. `ENONCE.md` est le sujet. `starter/` est ta feuille de copie : c'est là que tu écris ton code. `indices.md` rassemble des coups de pouce progressifs si tu bloques. `tests/` contient les vérifications automatiques que tu lances autant de fois que tu veux. Enfin, `solution/` est le corrigé retourné sur le coin de la table. Règle de la formation : n'ouvre jamais `solution/` avant d'avoir vraiment essayé l'exercice et lu les indices.
+
+![En haut, le dossier du dépôt ai-engineering/ ouvert dans VS Code. Dessous, un module comme 00-fondations/01-python/ contient fiche.md, cours/ et exercices/. En bas, chaque exercice est divisé en quatre blocs : ENONCE.md et indices.md à lire, starter/ où tu écris ton code, tests/ pour vérifier, et solution/ à garder fermé avant d'avoir essayé.](./assets/ouvrir-depot-schema.svg)
+
+### Lire les fichiers Markdown confortablement
+
+Les fichiers `.md` (comme `README.md`, `ENONCE.md` ou `indices.md`) sont écrits en Markdown. En texte brut, tu vois des dièses `#`, des étoiles `*` et des crochets `[]`. VS Code sait les afficher mis en page, sans installer d'extension[^vscode-markdown].
+
+Ouvre par exemple `README.md` en cliquant dessus dans l'Explorateur. Puis appuie sur `Ctrl+Maj+V` (`Cmd+Maj+V` sur Mac) pour passer à l'aperçu mis en page[^vscode-markdown]. Tu peux aussi faire un clic droit sur l'onglet du fichier et choisir **Open Preview**[^vscode-markdown].
+
+Pour voir le code d'un côté et l'aperçu de l'autre, appuie sur `Ctrl+K` puis `V` (`Cmd+K` puis `V` sur Mac)[^vscode-markdown]. Tu peux aussi ouvrir `ENONCE.md` en aperçu dans un onglet. Garde ton fichier Python de `starter/` dans un onglet à côté.
+
+<Exemple titre="Exemple 1 : ouvrir le dépôt et lire README.md en aperçu">
+
+Awa ouvre Ubuntu et lance VS Code dans le dépôt cloné :
+
+```bash
+cd ~/projets/ai-engineering
+code .
+```
+
+VS Code s'ouvre. Dans la boîte Workspace Trust, elle clique sur **Yes, I trust the authors**[^vscode-workspace-trust]. Elle vérifie `WSL: Ubuntu` tout en bas à gauche. Dans l'Explorateur à gauche, elle clique sur `README.md`, puis appuie sur `Ctrl+Maj+V`[^vscode-markdown]. Le texte apparaît proprement mis en page, avec des titres et des liens cliquables.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : se repérer dans un exercice sans ouvrir solution/">
+
+Moussa veut voir à quoi ressemble un exercice du module `01-python/`. Dans l'Explorateur, il déplie `00-fondations`, puis `01-python`, puis `exercices`. Dans le premier exercice, il ouvre `ENONCE.md` avec `Ctrl+Maj+V` pour lire la consigne. Il déplie ensuite `starter/` pour voir le fichier Python de départ. Il laisse `solution/` fermé. Quand il veut plus de place pour lire, il appuie sur `Ctrl+B` pour masquer l'Explorateur[^vscode-user-interface].
+
+</Exemple>
+
+<Erreur titre="Le terminal intégré est bloqué ou affiche Restricted Mode">
+
+**Symptôme** : tu essaies d'ouvrir le terminal dans VS Code, et une fenêtre te demande si tu fais confiance aux auteurs[^vscode-workspace-trust]. Ou bien un bandeau « Restricted Mode » reste affiché en haut[^vscode-workspace-trust].
+
+**Cause** : le dossier n'a pas encore été approuvé dans Workspace Trust. Tu as peut-être cliqué sur « No, I don't trust the authors »[^vscode-workspace-trust].
+
+**Correction** : clique sur **Manage** dans le bandeau en haut. Tu peux aussi cliquer sur le badge Restricted Mode en bas à gauche pour approuver le dossier[^vscode-workspace-trust]. La palette de commandes (`Ctrl+Maj+P`) donne aussi accès à `Workspaces: Manage Workspace Trust`[^vscode-workspace-trust].
+
+</Erreur>
+
+<Erreur titre="Le panneau Explorateur à gauche a disparu">
+
+**Symptôme** : tu ne vois plus la liste des dossiers et des fichiers à gauche de VS Code.
+
+**Cause** : tu as appuyé sur `Ctrl+B` (`Cmd+B` sur Mac) ou cliqué sur l'icône de l'Explorateur alors qu'elle était déjà ouverte[^vscode-user-interface].
+
+**Correction** : appuie de nouveau sur `Ctrl+B` (`Cmd+B` sur Mac) pour réafficher la barre latérale[^vscode-user-interface].
+
+</Erreur>
+
+<Erreur titre="La barre d'état n'affiche pas WSL: Ubuntu">
+
+**Symptôme** : sous Windows, tu ouvres un terminal intégré. Tu te retrouves dans PowerShell au lieu d'Ubuntu. Ou bien tes fichiers de `~/projets/ai-engineering` sont introuvables.
+
+**Cause** : tu as ouvert VS Code depuis le menu Démarrer ou par un raccourci Windows, au lieu de lancer `code .` depuis Ubuntu.
+
+**Correction** : ferme la fenêtre VS Code. Ouvre Ubuntu, va dans le dépôt avec `cd ~/projets/ai-engineering`, puis tape `code .`. Vérifie `WSL: Ubuntu` en bas à gauche.
+
+</Erreur>
+
+<MiniExercice id="ouvrir-depot-1">
+
+Dans un dossier d'exercice, tu trouves `ENONCE.md`, `indices.md`, `starter/`, `tests/` et `solution/`. Lequel ouvres-tu en premier ? Dans lequel écris-tu ton code ? Lequel gardes-tu fermé avant d'avoir essayé ?
+
+<Solution>
+
+Tu ouvres `ENONCE.md` en premier (avec `Ctrl+Maj+V` pour le lire en aperçu). Tu écris ton code uniquement dans `starter/`. Tu gardes `solution/` fermé tant que tu n'as pas essayé seul et consulté `indices.md` si besoin. `tests/` sert ensuite à vérifier ton travail.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="ouvrir-depot-2">
+
+Fatou ouvre `~/projets/ai-engineering` avec `code .`. Par prudence, elle clique sur « No, I don't trust the authors ». Elle essaie ensuite d'ouvrir le terminal intégré via `Terminal > New Terminal` (ou ``Ctrl+` ``). Que se passe-t-il, et comment peut-elle débloquer son terminal ?
+
+<Solution>
+
+VS Code est en mode restreint (*Restricted Mode*) et bloque l'ouverture du terminal intégré. Il lui demande de confirmer qu'elle fait confiance au dossier. Elle peut accepter à ce moment-là, ou cliquer sur **Manage** dans le bandeau en haut pour approuver le dossier `ai-engineering`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Ouvre le dépôt entier avec `cd ~/projets/ai-engineering` puis `code .` (vérifie `WSL: Ubuntu` sous Windows).
+- Approuve le dossier dans **Workspace Trust** pour débloquer le terminal et les extensions.
+- `Ctrl+B` masque ou affiche l'Explorateur ; `Ctrl+Maj+V` affiche un fichier `.md` en aperçu.
+- Dans un exercice, tu lis `ENONCE.md`, tu écris dans `starter/`, tu vérifies avec `tests/`, et tu gardes `solution/` fermé.
+
+</Notion>
+
+<Notion id="installer-outils" titre="Installer les outils de la formation dans un environnement virtuel">
+
+Awa a cloné le dépôt de la formation et l'a ouvert dans VS Code. Elle veut maintenant installer les outils Python qui vérifient les exercices, comme `pytest` et `ruff`. Au chapitre 3, elle n'a installé aucune bibliothèque dans le Python de son système. Elle se demande où installer ces **packages** (en français : paquets, du code réutilisable qu'on installe avec `pip`), et pourquoi ne pas tout mettre au même endroit.
+
+Cette leçon répond à ces questions. Tu vas comprendre à quoi sert un environnement virtuel. Tu verras comment le créer dans le dépôt avec `venv`, puis comment l'activer. Enfin, tu y installeras tous les outils de la formation en une commande.
+
+### Pourquoi isoler les outils dans un environnement virtuel ?
+
+Les programmes Python utilisent souvent des packages externes qui ne sont pas dans Python de base[^python-doc-venv-tuto]. Parfois, un projet A demande la version 1.0 d'une bibliothèque, tandis qu'un projet B demande la version 2.0[^python-doc-venv-tuto]. Si tu installes tout dans le seul Python du système, les deux projets entrent en conflit[^python-doc-venv-tuto].
+
+La solution est de créer un **environnement virtuel**[^python-doc-venv-tuto]. C'est un dossier isolé qui contient sa propre copie de Python et ses propres packages[^python-doc-venv-tuto]. Chaque projet a ainsi son propre environnement, indépendant des autres[^python-doc-venv-lib].
+
+Pense à une trousse à outils dédiée à un seul chantier. Tu y ranges exactement les clés demandées par ce chantier, sans les mélanger avec celles d'un autre. L'image a une limite : cette trousse est liée au chemin exact de son dossier. Si tu déplaces le dossier du projet, il faut supprimer l'environnement et le recréer[^python-doc-venv-lib].
+
+![Quatre étapes de haut en bas. Bloc 1 : le Python du système reste intact. Bloc 2 : python3 -m venv .venv crée le dossier jetable .venv/ avec python et pip. Bloc 3 : source .venv/bin/activate active l'environnement et l'invite affiche (.venv). Bloc 4 : pip install -r outils/requirements.txt installe pytest, ruff, PyYAML et jsonschema dans .venv/ uniquement.](./assets/installer-outils-schema.svg)
+
+### Créer l'environnement `.venv`
+
+Place-toi à la racine du dépôt cloné, puis crée un environnement virtuel nommé `.venv` :
+
+```bash
+cd ~/projets/ai-engineering
+python3 -m venv .venv
+```
+
+Le nom `.venv` est une convention courante[^python-doc-venv-tuto]. Comme il commence par un point, ce dossier reste caché et discret[^python-doc-venv-tuto]. Le module `venv` crée ce dossier avec une copie (ou un lien) de Python. Il lance ensuite son outil interne `ensurepip` pour y installer `pip` automatiquement[^python-doc-venv-lib]. C'est pour cela que nous avons installé `python3-venv` au chapitre 3.
+
+Ce dossier `.venv` contient uniquement des copies d'outils : tu n'y mets jamais ton propre code[^python-doc-venv-lib]. Il est jetable : en cas de souci, tu le supprimes et tu le recrées[^python-doc-venv-lib]. De plus, il est déjà ignoré par Git dans le dépôt, car on n'enregistre jamais un environnement virtuel dans Git[^python-doc-venv-lib].
+
+### Activer l'environnement virtuel
+
+Créer `.venv` ne suffit pas. Pour que ton terminal l'utilise, tu dois l'activer[^python-doc-venv-tuto].
+
+**Dans Ubuntu (WSL), sous Linux et sur Mac**, tape :
+
+```bash
+source .venv/bin/activate
+```
+
+**Sous Windows natif (PowerShell)**, si tu n'utilises pas WSL, la commande serait `.venv\Scripts\Activate.ps1`[^python-doc-venv-lib].
+
+Que change l'activation ? Le script place le dossier `.venv/bin` tout au début de ton **PATH**[^python-doc-venv-lib]. Comme vu au chapitre 3, le PATH est la liste des dossiers où le shell cherche les commandes. Quand tu tapes `python`, `pip` ou `pytest`, le shell les trouve d'abord dans `.venv`[^python-doc-venv-lib]. L'invite de ton terminal affiche aussi `(.venv)` au début de la ligne[^python-doc-venv-tuto].
+
+Cette modification ne vaut que pour le terminal où tu as tapé `source .venv/bin/activate`. Si tu ouvres un nouvel onglet ou une autre fenêtre, son PATH est intact. Il faudra donc y réactiver `.venv`. Quand tu as fini de travailler dans un terminal, tu peux revenir au Python normal en tapant `deactivate`[^python-doc-venv-tuto].
+
+### Installer les outils avec `pip`
+
+**pip** installe, met à jour et supprime des packages Python depuis le catalogue officiel PyPI (*Python Package Index*)[^python-doc-venv-tuto]. Quand ton environnement `.venv` est activé, `pip` installe les packages uniquement dans `.venv`[^python-doc-venv-lib]. Il ne touche pas au Python du système.
+
+Pour ne pas installer chaque outil un par un, la formation liste ses dépendances dans `outils/requirements.txt`. Ce fichier texte fixe la version exacte de quatre outils :
+- `pytest`, qui lance les tests automatiques des exercices et des projets ;
+- `ruff`, qui vérifie la propreté et le style de ton code Python ;
+- `PyYAML` et `jsonschema`, qui lisent et vérifient les fichiers de cours et de QCM.
+
+Lance l'installation en une seule commande :
+
+```bash
+pip install -r outils/requirements.txt
+```
+
+L'option `-r` demande à `pip` de lire la liste des packages dans le fichier indiqué[^python-doc-venv-tuto]. Le téléchargement pèse quelques mégaoctets. Le 3 décembre 2026, le dossier `.venv` complet pesait 55 Mo sur le disque après installation (relevé). Si tu relances cette commande plus tard, `pip` voit les versions déjà présentes. Il ne télécharge alors rien de nouveau[^python-doc-venv-tuto]. Tu peux vérifier les outils installés avec `pytest --version`, `ruff --version`, ou voir toute la liste avec `pip list`[^python-doc-venv-tuto].
+
+### Comment `.venv` travaille avec VS Code
+
+Quand tu ouvres un terminal intégré dans VS Code, regarde le début de l'invite. Si `(.venv)` n'apparaît pas encore, tape `source .venv/bin/activate`. Parfois, l'extension Python de VS Code active même `.venv` automatiquement à l'ouverture d'un nouveau terminal intégré. Dans le doute, un coup d'œil à `(.venv)` devant ton invite te donne la certitude en une seconde.
+
+Si tu ouvres un fichier Python dans VS Code, la barre d'état en bas à droite affiche l'interpréteur Python utilisé. Vérifie qu'il mentionne `.venv` pour que les erreurs soulignées et le lancement utilisent bien les outils du projet. S'il affiche un autre Python, clique dessus en bas à droite (ou tape `Ctrl+Maj+P` puis `Python: Select Interpreter`) et choisis `.venv`.
+
+<Exemple titre="Exemple 1 : créer .venv et installer les outils">
+
+Awa est dans `~/projets/ai-engineering`. Elle crée `.venv`, l'active, vérifie `python` et `pip`, puis installe `outils/requirements.txt` (extrait, relevé le 3 décembre 2026) :
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python --version
+pip --version
+pip install -r outils/requirements.txt
+```
+
+```text
+Python 3.14.4
+pip 25.1.1 from /home/awa/projets/ai-engineering/.venv/lib/python3.14/site-packages/pip (python 3.14)
+...
+Successfully installed PyYAML-6.0.2 ... jsonschema-4.26.0 ... pytest-9.0.3 ... ruff-0.17.6
+```
+
+Le chemin de `pip` montre bien `.venv` : tout est isolé dans le dépôt. La dernière ligne confirme que les quatre outils de la formation sont prêts.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : réactiver .venv dans un nouveau terminal">
+
+Le lendemain, Awa ouvre VS Code et un nouveau terminal intégré. L'invite affiche `awa@nom-du-PC:~/projets/ai-engineering$`, sans `(.venv)`. Elle essaie de lancer `pytest`, mais Ubuntu répond que la commande est introuvable. Elle réactive l'environnement (relevé le 3 décembre 2026) :
+
+```bash
+source .venv/bin/activate
+pytest --version
+```
+
+```text
+pytest 9.0.3
+```
+
+L'invite affiche de nouveau `(.venv)`, et `pytest` répond aussitôt.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : sortir de .venv avec deactivate">
+
+Moussa veut vérifier que son Python du système est resté propre. Il tape `deactivate` dans son terminal activé[^python-doc-venv-tuto]. Le préfixe `(.venv)` disparaît aussitôt de son invite. S'il tape `pytest --version` ensuite, le terminal ne trouve plus `pytest` : l'outil reste bien enfermé dans `.venv`. Même `python` ne répond plus dans Ubuntu, car `python` ne vit que dans `.venv`. Pour travailler de nouveau sur la formation, il lui suffit de retaper `source .venv/bin/activate`.
+
+</Exemple>
+
+<Erreur titre="ModuleNotFoundError ou commande pytest introuvable">
+
+**Symptôme** : tu lances `pytest` ou `python outils/check.py`, et le terminal répond que `pytest` ou le module `yaml` est introuvable.
+
+**Cause** : tu es dans un nouveau terminal où `.venv` n'est pas activé. Regarde le début de ton invite : `(.venv)` manque.
+
+**Correction** : place-toi dans `~/projets/ai-engineering` et active l'environnement avec `source .venv/bin/activate`.
+
+</Erreur>
+
+<Erreur titre="pip introuvable ou erreur externally-managed-environment">
+
+**Symptôme** : tu tapes `pip install ...` dans Ubuntu, et le terminal répond que `pip` est introuvable (ou affiche `externally-managed-environment` si `pip` est installé globalement).
+
+**Cause** : `.venv` n'est pas activé (ou pas encore créé). Dans Ubuntu, `pip` vit dans `.venv`, et le système protège son Python contre les installations globales.
+
+**Correction** : crée `.venv` avec `python3 -m venv .venv` s'il manque, puis active-le avec `source .venv/bin/activate` avant de relancer `pip`[^python-doc-venv-lib].
+
+</Erreur>
+
+<Erreur titre="Les outils ne marchent plus après avoir déplacé le dossier">
+
+**Symptôme** : tu as renommé ou déplacé `ai-engineering` vers un autre dossier. Ensuite, `pip` ou `pytest` ne trouve plus le bon interpréteur.
+
+**Cause** : un environnement virtuel enregistre le chemin exact de sa création. Il ne se déplace pas et ne se copie pas[^python-doc-venv-lib].
+
+**Correction** : vérifie d'abord que tu es bien dans le dossier du projet avec `pwd`. Puis supprime l'ancien `.venv` avec `rm -rf .venv`. Ici, `rm` supprime, `-r` efface le dossier, et `-f` évite de confirmer chaque fichier. Ne mets surtout pas d'espace entre `.` et `venv`. Recrée-le ensuite avec `python3 -m venv .venv` et relance `pip install -r outils/requirements.txt`[^python-doc-venv-lib].
+
+</Erreur>
+
+<MiniExercice id="installer-outils-1">
+
+Moussa vient de cloner le dépôt dans `~/projets/ai-engineering`. Écris dans l'ordre les trois commandes pour créer `.venv`, l'activer dans Ubuntu, puis installer les dépendances de `outils/requirements.txt`.
+
+<Solution>
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r outils/requirements.txt
+```
+
+La première commande crée le dossier isolé `.venv` avec `python` et `pip`. La deuxième l'active dans le terminal courant. La troisième installe tous les packages listés dans `outils/requirements.txt` à l'intérieur de `.venv`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="installer-outils-2">
+
+Fatou a bien installé `outils/requirements.txt` hier dans `.venv`. Aujourd'hui, elle ouvre un nouveau terminal Ubuntu, va dans `~/projets/ai-engineering`, et tape `python outils/check.py`. Que se passe-t-il, et quelle commande règle le problème ?
+
+<Solution>
+
+Ubuntu répond que la commande `python` est introuvable (ou `check.py` échoue faute de packages). En effet, `.venv` n'est pas activé dans ce nouveau terminal. L'activation ne dure que le temps du terminal ouvert.
+
+Elle doit taper `source .venv/bin/activate` pour voir apparaître `(.venv)` dans son invite, puis relancer `python outils/check.py`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un environnement virtuel `.venv` isole les bibliothèques d'un projet de celles du système, sans créer de conflits.
+- Crée-le une fois à la racine du dépôt avec `python3 -m venv .venv` ; il est jetable et ignoré par Git.
+- Active-le dans chaque nouveau terminal avec `source .venv/bin/activate` (l'invite affiche `(.venv)`).
+- Installe les outils du cours avec `pip install -r outils/requirements.txt` ; sors de `.venv` avec `deactivate`.
+- Ne déplace jamais le dossier du projet sans recréer `.venv` au nouvel endroit.
+
+</Notion>
+
+<Notion id="mettre-a-jour" titre="Mettre à jour la formation avec git pull">
+
+Awa a cloné la formation il y a deux semaines. Elle lit sur GitHub Discussions qu'une erreur vient d'être corrigée dans un exercice, et qu'un nouveau chapitre est sorti. Elle hésite. Doit-elle tout supprimer et recloner les 4,2 Mo (relevé le 3 décembre 2026) ? Et risque-t-elle d'écraser le code qu'elle a déjà écrit dans `starter/` ?
+
+Cette leçon répond à ces deux craintes. Tu vas comprendre comment fonctionne **git pull**. Cette commande met ton dépôt local à jour en ne téléchargeant que les nouveautés. Tu verras aussi comment garder ton propre travail en sécurité. Enfin, tu sauras quoi faire si Git bloque la mise à jour.
+
+### Comment fonctionne `git pull`
+
+Quand tu as cloné le dépôt au début de ce chapitre, Git a enregistré l'adresse de GitHub[^progit-distants]. Il l'a appelée `origin`[^progit-distants]. Ton dossier local connaît donc déjà sa source. Tu n'as plus besoin de recopier l'URL.
+
+La commande **git pull** met à jour ta copie locale avec les changements du dépôt distant[^git-doc-pull]. Elle réalise deux actions à la suite[^git-doc-pull] :
+
+1. Elle lance d'abord `git fetch` en coulisses : elle contacte `origin` pour télécharger uniquement les nouveaux commits que tu n'as pas encore[^progit-distants]. À ce stade, tes fichiers sur le disque n'ont pas encore bougé[^progit-distants].
+2. Elle intègre ensuite ces changements dans les fichiers de ton dossier local[^git-doc-pull].
+
+Pourquoi séparer ces deux étapes dans l'explication ? Parce que si la seconde étape s'arrête (par exemple si tu as modifié un fichier du cours), rien n'est cassé. Tes données téléchargées sont déjà là, et tes fichiers locaux restent intacts.
+
+Si rien n'a changé depuis ton dernier passage, `git pull` s'arrête tout de suite sans rien modifier. Si deux fichiers seulement ont été corrigés sur GitHub, Git ne télécharge que ces modifications. Ton forfait reste protégé : une mise à jour pèse souvent quelques kilooctets.
+
+Pense à la différence entre acheter un livre neuf et recevoir des fiches de mise à jour. Cloner, c'est prendre tout le classeur au départ. Lancer `git pull`, c'est glisser uniquement les nouvelles pages dans ton classeur existant. L'image a une limite. Si tu as écrit des notes sur la même page que l'auteur, Git refuse de l'écraser sans ton accord.
+
+![En haut, le dépôt distant origin sur GitHub contient les nouveautés depuis ton dernier passage. Une flèche « git pull » télécharge uniquement ces changements vers ton dossier local ~/projets/ai-engineering. En bas, le dépôt local est à jour sans tout retélécharger.](./assets/mettre-a-jour-schema.svg)
+
+Quand des fichiers ont changé sur GitHub, `git pull` affiche la liste des fichiers modifiés. À côté de chaque nom, des signes `+` et `-` montrent les lignes ajoutées ou retirées. Si tu vois `outils/requirements.txt` dans cette liste, passe à la section suivante.
+
+### Lancer une mise à jour proprement
+
+Pour lancer une mise à jour, ouvre ton terminal (Ubuntu sous Windows, ou Terminal sur Mac et Linux). Entre dans le dossier cloné, puis tape `git pull` :
+
+```bash
+cd ~/projets/ai-engineering
+git pull
+```
+
+Sans autre mot, `git pull` interroge `origin` et met à jour ta version locale avec la version en ligne[^git-doc-pull]. Si tu n'as créé aucun commit local qui s'écarte de GitHub, il avance directement jusqu'aux nouveautés[^progit-distants]. Tu peux aussi ajouter `--ff-only` pour refuser de mélanger deux historiques différents[^git-doc-pull].
+
+Si rien n'a changé sur GitHub depuis ton dernier passage, Git affiche simplement (relevé le 3 décembre 2026) :
+
+```text
+Already up to date.
+```
+
+Ce message en anglais veut dire « Déjà à jour ». Tout va bien.
+
+### Après `git pull` : faut-il toucher à `.venv` ?
+
+La plupart du temps, `git pull` ne modifie que des fichiers de cours, d'exercices ou de tests. Dans ce cas, tu n'as rien d'autre à faire.
+
+En revanche, si `git pull` annonce que le fichier `outils/requirements.txt` a changé, une dépendance a été ajoutée ou mise à jour. Réactive alors `.venv` et relance `pip install -r outils/requirements.txt` pour mettre tes outils à niveau. `pip` lit la nouvelle liste et installe uniquement les packages ajoutés ou changés, sans toucher aux autres.
+
+### Comment protéger ton travail dans `starter/`
+
+Tu te demandes peut-être : « Si je fais `git pull`, vais-je perdre mes exercices déjà faits ? »
+
+Tant que tu n'as pas touché aux fichiers du cours, `git pull` garde ton travail intact. Le blocage survient si tu as modifié un fichier suivi par Git qui a aussi changé sur GitHub. Évite donc de modifier les fichiers de cours (`.mdx`), `fiche.md` ou `outils/`. Si un même fichier a changé des deux côtés, Git arrête la mise à jour. Il protège ainsi ton travail au lieu de l'écraser.
+
+À quelle fréquence lancer `git pull` ? Fais-le de temps en temps quand tu es sur Wi-Fi, par exemple au début d'un nouveau module. Ne le lance pas sur ton forfait mobile si ce n'est pas nécessaire. Ton dépôt local marche très bien hors ligne.
+
+Avant de lancer `git pull`, tu peux taper `git status`. Cette commande liste les fichiers modifiés sur ton PC. Tes propres fichiers d'exercices dans `starter/` peuvent apparaître en rouge : c'est normal. Vérifie surtout qu'aucun fichier de cours (`.mdx`), `fiche.md` ou `outils/` n'y figure. Si `git status` affiche `nothing to commit, working tree clean`, tout est propre.
+
+<Exemple titre="Exemple 1 : Awa vérifie si la formation a changé">
+
+Awa est connectée au Wi-Fi. Elle entre dans le dépôt et lance `git pull` (relevé le 3 décembre 2026) :
+
+```bash
+cd ~/projets/ai-engineering
+git pull
+```
+
+```text
+Already up to date.
+```
+
+Aucun fichier n'a bougé sur GitHub depuis son clonage. Rien n'a été téléchargé.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : Moussa reçoit une mise à jour et vérifie ses outils">
+
+Deux semaines plus tard, Moussa lance `cd ~/projets/ai-engineering` puis `git pull`. Git affiche la liste des fichiers mis à jour, dont `outils/requirements.txt`. Moussa active `.venv` et met ses packages à jour (extrait, relevé le 3 décembre 2026) :
+
+```bash
+source .venv/bin/activate
+pip install -r outils/requirements.txt
+```
+
+```text
+Requirement already satisfied: PyYAML==6.0.2 ...
+...
+```
+
+`pip` n'installe que ce qui a changé dans `outils/requirements.txt`, et laisse le reste intact.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : vérifier son dossier avec git status avant la mise à jour">
+
+Fatou veut être sûre de n'avoir modifié aucun fichier du cours par erreur. Dans `~/projets/ai-engineering`, elle tape `git status` avant de lancer `git pull` (relevé le 3 décembre 2026) :
+
+```bash
+cd ~/projets/ai-engineering
+git status
+```
+
+```text
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+```
+
+Git lui confirme que rien n'a changé localement. Elle tape alors `git pull` en toute confiance : les mises à jour s'installent sans conflit.
+
+</Exemple>
+
+<Erreur titre="fatal: not a git repository">
+
+**Symptôme** : tu tapes `git pull`, et Git répond `fatal: not a git repository (or any of the parent directories): .git` (relevé le 3 décembre 2026).
+
+**Cause** : tu n'es pas dans le dossier du dépôt. Tu es resté dans `~` ou `~/projets`, où il n'y a pas de sous-dossier `.git`.
+
+**Correction** : entre d'abord dans le dépôt avec `cd ~/projets/ai-engineering`, puis relance `git pull`.
+
+</Erreur>
+
+<Erreur titre="Your local changes to the following files would be overwritten">
+
+**Symptôme** : `git pull` s'arrête avec ce message (extrait, relevé le 3 décembre 2026) :
+
+```text
+error: Your local changes to the following files would be overwritten by merge:
+	f.txt
+Please commit your changes or stash them before you merge.
+Aborting
+```
+
+**Cause** : tu as modifié un fichier suivi par Git qui a aussi reçu une mise à jour sur GitHub. Git refuse d'écraser tes modifications.
+
+**Correction** : copie d'abord ce fichier dans un autre dossier (avec l'Explorateur ou `cp`) pour ne rien perdre. Puis annule ta modification locale avec `git restore <nom-du-fichier>` avant de relancer `git pull`. Cette commande remet le fichier dans son état d'origine sur le disque. Tu peux ensuite comparer ta copie sauvegardée avec la nouvelle version du cours.
+
+</Erreur>
+
+<Erreur titre="Git ne parvient pas à joindre GitHub">
+
+**Symptôme** : `git pull` attend quelques secondes puis s'arrête avec une erreur réseau (`unable to access`).
+
+**Cause** : ton PC n'a pas de connexion Internet, ou le Wi-Fi est coupé.
+
+**Correction** : pas de panique. Tu peux continuer à lire les cours et faire les exercices déjà présents sur ton disque. Ton dépôt local reste entièrement utilisable sans Internet. Relance `git pull` quand tu retrouveras une connexion Wi-Fi.
+
+</Erreur>
+
+<MiniExercice id="mettre-a-jour-1">
+
+Awa ouvre Ubuntu, reste dans `/home/awa`, et tape `git pull`. Git répond `fatal: not a git repository`. Pourquoi Git répond-il cela, et quelles deux commandes doit-elle taper dans l'ordre ?
+
+<Solution>
+
+`/home/awa` n'est pas un dépôt Git : le sous-dossier `.git` n'y existe pas. Le dépôt cloné se trouve dans `~/projets/ai-engineering`. Elle doit d'abord y entrer avec `cd`, puis tirer les mises à jour :
+
+```bash
+cd ~/projets/ai-engineering
+git pull
+```
+
+Une fois à l'intérieur du dépôt, Git retrouve `origin` et vérifie les nouveautés sur GitHub.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="mettre-a-jour-2">
+
+Moussa lance `git pull` dans `~/projets/ai-engineering`. Il voit que `outils/requirements.txt` fait partie des fichiers modifiés. Quelles deux commandes doit-il lancer ensuite pour que son environnement `.venv` soit à jour ?
+
+<Solution>
+
+Il doit d'abord activer son environnement virtuel pour que `pip` pointe vers `.venv`, puis installer les dépendances mises à jour :
+
+```bash
+source .venv/bin/activate
+pip install -r outils/requirements.txt
+```
+
+`pip` compare alors le nouveau fichier à ce qui est déjà dans `.venv` et installe seulement ce qui a changé.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Pour mettre la formation à jour : `cd ~/projets/ai-engineering` puis `git pull`.
+- `git pull` télécharge uniquement les nouveautés depuis `origin` (`git fetch`), puis les intègre dans ton dossier.
+- `Already up to date.` signifie que ton dépôt local est déjà à jour.
+- Avant `git pull`, `git status` vérifie que tu n'as pas modifié un fichier suivi par erreur.
+- Si `outils/requirements.txt` change, réactive `.venv` et relance `pip install -r outils/requirements.txt`.
+
+</Notion>
+
+<Notion id="hors-ligne" titre="Économiser tes données : tout télécharger une fois, travailler hors ligne">
+
+À Bafoussam, Awa a son forfait mobile de 2 Go par semaine. Elle a cloné le dépôt et installé `.venv` au Wi-Fi d'un proche. De retour chez elle, elle coupe les données de son téléphone pour travailler le soir. Elle se pose deux questions. Ses tests `pytest` ont-ils besoin d'Internet ? Et que faire si elle doit recréer `.venv` sans réseau ?
+
+Cette leçon répond à ces questions. Tu vas voir exactement ce qui tourne sans Internet. Tu comprendras comment fonctionne le cache de `pip`. Enfin, tu prépareras une réserve locale de packages pour réinstaller `.venv` complètement hors ligne.
+
+### Ce qui marche sans Internet, et ce qui en demande
+
+Une fois le dépôt cloné et `.venv` installé, presque tout tourne sur ton PC sans aucune connexion :
+
+- **Sans Internet** : lire les cours et `ENONCE.md`, coder dans `starter/`, lancer Python. Tes vérifications (`pytest`, `ruff`, `outils/check.py`) et `git status` marchent aussi hors ligne.
+- **Avec Internet** : cloner un dépôt (`git clone`) ou tirer les nouveautés (`git pull`). Installer un package depuis PyPI (`pip install`) et mettre Ubuntu à jour (`apt`) demandent aussi du réseau.
+
+Pense à un forage d'eau. Tu vas remplir tes bidons une fois quand tu as accès au Wi-Fi. Ensuite, à la maison, tu cuisines et tu bois avec cette réserve sans retourner au forage. L'image a une limite. Un jour, un module avancé demandera un nouveau package (ou un jeu de données). Il faudra alors repasser au Wi-Fi.
+
+![En haut, sur Wi-Fi (une seule fois) : git clone, pip install dans .venv, et pip download vers ~/paquets. En bas, à la maison (100 % hors ligne) : lire les cours, coder dans VS Code, lancer pytest et ruff, et si besoin recréer .venv depuis ~/paquets sans Internet.](./assets/hors-ligne-schema.svg)
+
+### Le cache de `pip` : utile, mais insuffisant hors ligne
+
+Par défaut, `pip` garde un **cache** sur ton disque[^pip-caching]. Il évite ainsi de retélécharger ou recompiler les mêmes packages plusieurs fois[^pip-caching]. Par exemple, lors de notre test sur `PyYAML`, `pip` a compilé un fichier prêt à installer. Il l'a ensuite gardé en cache. Si tu crées un deuxième `.venv` avec Wi-Fi, `pip` réutilisera ce fichier au lieu de tout recompiler.
+
+Tu peux voir où se trouve ce dossier avec `pip cache dir`[^pip-caching]. Sous Linux (et dans Ubuntu sous WSL), il est rangé dans `~/.cache/pip`[^pip-caching]. Sur Mac, il se trouve dans `~/Library/Caches/pip`[^pip-caching]. Après avoir installé `outils/requirements.txt`, ce cache pesait 21 Mo sur le PC de rédaction (relevé le 3 décembre 2026).
+
+Attention à un piège fréquent. Ce cache réduit le trafic réseau, mais il n'empêche pas tout accès à Internet[^pip-caching]. Par défaut, `pip install` contacte quand même PyPI pour vérifier les versions disponibles. Sans réseau, `pip install` échoue donc, même si les fichiers dorment déjà dans `~/.cache/pip`.
+
+### Préparer une vraie réserve hors ligne avec `pip wheel`
+
+Pour recréer `.venv` un jour **sans aucune connexion**, utilise `pip wheel` tant que tu es sur Wi-Fi[^pip-wheel]. Pourquoi `pip wheel` plutôt que `pip download` ? Certains packages comme `PyYAML` arrivent sous forme de code source à compiler. Or, hors ligne, `pip install` ne peut pas aller chercher les outils de compilation sur Internet. La commande `pip wheel` compile tout d'avance et produit des fichiers `.whl` prêts à installer sans aucun téléchargement supplémentaire[^pip-wheel].
+
+Dans `~/projets/ai-engineering` avec `.venv` activé, crée `~/paquets` et prépares-y les archives `.whl` des outils :
+
+```bash
+mkdir -p ~/paquets
+pip wheel -r outils/requirements.txt -w ~/paquets
+```
+
+L'option `-w ~/paquets` indique le dossier où ranger les archives `.whl` construites[^pip-wheel]. Ces fichiers contiennent tout ce qu'il faut pour installer hors ligne.
+
+Plus tard, si tu dois recréer `.venv` à la maison sans Internet, tu n'as plus besoin de PyPI. Active ton nouveau `.venv`, puis lance :
+
+```bash
+pip install --no-index --find-links ~/paquets -r outils/requirements.txt
+```
+
+Que font ces deux options ?
+- `--no-index` interdit à `pip` d'aller chercher sur Internet (PyPI).
+- `--find-links ~/paquets` (ou `-f ~/paquets`) lui dit de chercher les archives dans `~/paquets`[^pip-download][^pip-install].
+
+Ainsi, tu peux reconstruire tout ton environnement Python au milieu d'une coupure réseau (vérifié le 3 décembre 2026 dans Ubuntu).
+
+Une précaution compte si tu prépares ces archives sur un autre PC (pour les copier sur clé USB). Utilise le même système et la même version de Python que ton ordinateur[^pip-download]. Certains packages contiennent du code compilé pour un système précis (Linux x64, macOS ou Windows)[^pip-download]. Le plus simple reste de lancer `pip wheel` sur ton propre PC, quand tu as du Wi-Fi. Si tu veux libérer de la place plus tard, tu pourras supprimer `~/paquets` une fois ton `.venv` bien installé.
+
+### Cinq réflexes pour économiser ton forfait de 2 Go
+
+1. **Regroupe les téléchargements sur Wi-Fi** : garde `git pull`, `sudo apt upgrade` et `pip wheel` pour le Wi-Fi. Fais aussi les mises à jour de VS Code sur un réseau gratuit.
+2. **Ne coupe pas un téléchargement en cours** : un `pip install` ou un `git clone` interrompu gaspille des données. Attends la fin avant de couper le Wi-Fi.
+3. **Évite de recloner** : lance `git pull` au lieu de tout supprimer. Recloner retéléchargerait les 4,2 Mo (relevé le 3 décembre 2026).
+4. **Ne supprime pas `.venv` inutilement** : tant qu'il fonctionne, garde-le tel quel.
+5. **Surveille le partage de connexion** : sous Windows, active « Connexion limitée » sur le Wi-Fi de ton téléphone. Tu freineras ainsi Windows Update quand tu es sur ton forfait.
+
+<Exemple titre="Exemple 1 : préparer sa réserve au Wi-Fi avec pip wheel">
+
+Au Wi-Fi de son école, Awa active `.venv` et prépare les archives `.whl` de `outils/requirements.txt` dans `~/paquets` :
+
+```bash
+cd ~/projets/ai-engineering
+source .venv/bin/activate
+mkdir -p ~/paquets
+pip wheel -r outils/requirements.txt -w ~/paquets
+ls ~/paquets
+```
+
+Elle voit apparaître les fichiers `.whl` de `pytest`, `ruff`, `PyYAML` et `jsonschema`. Elle peut rentrer chez elle et couper ses données mobiles.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : recréer .venv chez soi sans Internet">
+
+Une semaine plus tard, Awa déplace son dossier vers `~/travail/ai-engineering`. Son `.venv` ne marche plus. Sans Internet, elle le supprime, en recrée un neuf, et réinstalle tout depuis `~/paquets` (relevé le 3 décembre 2026) :
+
+```bash
+rm -rf .venv
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --no-index --find-links ~/paquets -r outils/requirements.txt
+```
+
+```text
+Successfully installed PyYAML-6.0.2 ... jsonschema-4.26.0 ... pytest-9.0.3 ... ruff-0.17.6
+```
+
+`pip` n'essaie même pas de joindre Internet (`--no-index`). Il installe les quatre outils en quelques secondes depuis `~/paquets`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : vérifier le dossier du cache pip">
+
+Moussa veut savoir où se trouve le cache automatique de `pip` sur son disque Linux. Il active `.venv` et demande le dossier du cache (relevé le 3 décembre 2026) :
+
+```bash
+pip cache dir
+```
+
+```text
+/home/awa/.cache/pip
+```
+
+Ubuntu lui affiche le chemin du dossier de cache (avec son nom d'utilisateur à la place de `awa`). S'il manque de place sur un vieux disque un jour, il saura où `pip` range ses fichiers. Il pourra aussi les effacer sans danger pour son code, car un cache se reconstruit au prochain téléchargement.
+
+</Exemple>
+
+<Erreur titre="pip install échoue hors ligne malgré le cache">
+
+**Symptôme** : tu lances `pip install -r outils/requirements.txt` sans réseau, et `pip` affiche des erreurs de connexion réseau.
+
+**Cause** : même avec un cache dans `~/.cache/pip`, `pip` contacte PyPI par défaut[^pip-caching].
+
+**Correction** : prépare d'avance un dossier avec `pip wheel` quand tu as du Wi-Fi. Tu pourras ensuite installer hors ligne avec `pip install --no-index --find-links ~/paquets -r outils/requirements.txt`[^pip-download][^pip-wheel].
+
+</Erreur>
+
+<Erreur titre="No matching distribution found lors d'une installation hors ligne">
+
+**Symptôme** : avec `--no-index --find-links`, `pip` répond `ERROR: No matching distribution found for ...`.
+
+**Cause** : le package demandé n'est pas dans `~/paquets`, ou le chemin donné après `--find-links` est erroné.
+
+**Correction** : vérifie le contenu du dossier avec `ls ~/paquets`. S'il manque un fichier, prépare-le avec `pip wheel` lors de ton prochain passage sur Wi-Fi.
+
+</Erreur>
+
+<Erreur titre="Le forfait mobile diminue même sans utiliser le terminal">
+
+**Symptôme** : tu partages la connexion de ton téléphone avec ton PC. Ton forfait baisse vite alors que tu ne lances ni `git pull` ni `pip`.
+
+**Cause** : Windows Update ou d'autres programmes profitent du Wi-Fi partagé s'il n'est pas marqué comme « connexion limitée ».
+
+**Correction** : dans Windows, marque le réseau de ton téléphone comme « connexion limitée ». Ne connecte ton PC au téléphone que lorsque tu as besoin d'Internet. Tu peux aussi couper le Wi-Fi de ton PC dès que tu as fini tes téléchargements. Ainsi, aucune application ne consommera ton forfait pendant que tu lis ou codes hors ligne.
+
+</Erreur>
+
+<MiniExercice id="hors-ligne-1">
+
+Classe ces cinq actions en deux colonnes (« Sans Internet » et « Avec Internet ») :
+1. Lancer `pytest` dans `.venv`.
+2. Lancer `git pull`.
+3. Lire `ENONCE.md` dans VS Code.
+4. Lancer `pip install -r outils/requirements.txt` sans `--find-links`.
+5. Écrire du code dans `starter/`.
+
+<Solution>
+
+- **Sans Internet** : 1 (`pytest` dans `.venv`), 3 (lire `ENONCE.md`), 5 (écrire dans `starter/`). Une fois le dépôt et `.venv` prêts, toutes tes lectures, ton code et tes tests locaux tournent sans réseau.
+- **Avec Internet** : 2 (`git pull`), 4 (`pip install` sans `--find-links`, car `pip` interroge PyPI par défaut). Garde ces deux commandes pour un moment où tu es sur Wi-Fi.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="hors-ligne-2">
+
+Moussa est au Wi-Fi de son université. Il veut sauvegarder les packages de `outils/requirements.txt` dans `~/reserve-pip`. Ainsi, il pourra réinstaller `.venv` chez lui sans connexion. Écris la commande à taper au Wi-Fi, puis celle à taper chez lui dans `.venv` activé.
+
+<Solution>
+
+Au Wi-Fi :
+
+```bash
+pip wheel -r outils/requirements.txt -w ~/reserve-pip
+```
+
+Chez lui, sans Internet (dans `.venv` activé) :
+
+```bash
+pip install --no-index --find-links ~/reserve-pip -r outils/requirements.txt
+```
+
+`--no-index` bloque tout appel réseau vers PyPI, et `--find-links ~/reserve-pip` lit uniquement les archives `.whl` sauvegardées dans ce dossier. Moussa peut ainsi reconstruire son environnement sans consommer un seul mégaoctet.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une fois cloné et `.venv` installé, tu lis, codes et lances `pytest`, `ruff` et `check.py` 100 % hors ligne.
+- Le cache de `pip` (`pip cache dir`) évite les doubles téléchargements, mais contacte encore PyPI.
+- `pip wheel -r ... -w ~/paquets` prépare une vraie réserve locale de packages `.whl`.
+- `--no-index --find-links ~/paquets` permet de réinstaller `.venv` sans aucune connexion.
+- Garde `git pull`, `apt upgrade` et les nouveaux packages pour le Wi-Fi.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="destination path 'ai-engineering' already exists">
+
+**Symptôme** : `git clone` refuse de copier le dépôt dans un dossier qui contient déjà des fichiers.
+
+**Cause** : un dossier du même nom existe déjà à cet endroit (leçon 1).
+
+**Correction** : entre dans le dossier s'il est déjà complet, ou ajoute un autre nom à la fin de `git clone`.
+
+</Erreur>
+
+<Erreur titre="Le terminal intégré de VS Code est bloqué (Restricted Mode)">
+
+**Symptôme** : VS Code refuse d'ouvrir le terminal ou affiche « Restricted Mode ».
+
+**Cause** : le dossier n'a pas encore été approuvé dans Workspace Trust (leçon 2).
+
+**Correction** : clique sur **Manage** dans le bandeau en haut et approuve le dossier `ai-engineering`.
+
+</Erreur>
+
+<Erreur titre="pytest ou python introuvable dans un nouveau terminal">
+
+**Symptôme** : après avoir fermé et rouvert le terminal, `pytest` ou `python` ne répond plus.
+
+**Cause** : l'environnement `.venv` n'est activé que pour le terminal courant (leçon 3).
+
+**Correction** : va dans `~/projets/ai-engineering` et tape `source .venv/bin/activate` jusqu'à voir `(.venv)`.
+
+</Erreur>
+
+<Erreur titre="pip install échoue hors ligne malgré le cache">
+
+**Symptôme** : sans Internet, `pip install -r outils/requirements.txt` échoue.
+
+**Cause** : le cache de `pip` interroge quand même PyPI par défaut (leçon 5).
+
+**Correction** : prépare d'avance une réserve avec `pip wheel ... -w ~/paquets`, puis installe avec `--no-index --find-links ~/paquets`.
+
+</Erreur>
+
+<Resume>
+
+- Clone le dépôt en HTTPS dans `~/projets` (jamais sous `/mnt/c`) avec `git clone`.
+- Ouvre le dossier entier avec `code .`, approuve Workspace Trust et lis les `.md` avec `Ctrl+Maj+V`.
+- Crée `.venv` avec `python3 -m venv .venv`, active-le avec `source .venv/bin/activate`, puis lance `pip install -r outils/requirements.txt`.
+- Mets la formation à jour sur Wi-Fi avec `git pull` (et relance `pip install -r` si `outils/requirements.txt` change).
+- Une fois prêt, tout ton travail quotidien (cours, code, `pytest`, `ruff`) tourne 100 % hors ligne.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| dépôt (le) | *repository*, *repo* | Dossier suivi par Git, qui garde tout l'historique du code | « ri-po » |
+| cloner | *clone* | Copier un dépôt Git distant sur ton ordinateur avec tout son historique (`git clone`) | « klô-né » |
+| package (le) | paquet | Code réutilisable qu'on installe avec `pip` | « pa-kidj » |
+| git pull | — | Commande Git qui télécharge les nouveautés d'un dépôt distant et les intègre dans ton dossier local | « guit poul » |
+
+</Vocabulaire>
+
+[^progit-demarrer]: Scott Chacon et Ben Straub (Pro Git), [« Git - Démarrer un dépôt Git »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-D%C3%A9marrer-un-d%C3%A9p%C3%B4t-Git) (français), consultée le 3 décembre 2026.
+
+[^github-cloner-depot]: GitHub, [« Clonage d’un dépôt - Documentation GitHub »](https://docs.github.com/fr/repositories/creating-and-managing-repositories/cloning-a-repository) (français), consultée le 3 décembre 2026.
+
+[^git-doc-clone]: Git, [« Git - git-clone Documentation »](https://git-scm.com/docs/git-clone) (anglais), consultée le 3 décembre 2026.
+
+[^github-erreurs-clonage]: GitHub, [« Résolution des erreurs de clonage - Documentation GitHub »](https://docs.github.com/fr/repositories/creating-and-managing-repositories/troubleshooting-cloning-errors) (français), consultée le 3 décembre 2026.
+
+[^vscode-workspace-trust]: Microsoft, [« Workspace Trust »](https://code.visualstudio.com/docs/editing/workspaces/workspace-trust) (anglais), consultée le 3 décembre 2026.
+
+[^vscode-user-interface]: Microsoft, [« User interface »](https://code.visualstudio.com/docs/getstarted/userinterface) (anglais), consultée le 3 décembre 2026.
+
+[^vscode-markdown]: Microsoft, [« Markdown and Visual Studio Code »](https://code.visualstudio.com/docs/languages/markdown) (anglais), consultée le 3 décembre 2026.
+
+[^python-doc-venv-lib]: Python Software Foundation, [« venv --- Creation of virtual environments — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/library/venv.html) (français et anglais), consultée le 3 décembre 2026.
+
+[^python-doc-venv-tuto]: Python Software Foundation, [« 12. Environnements virtuels et paquets — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/venv.html) (français et anglais), consultée le 3 décembre 2026.
+
+[^git-doc-pull]: Git, [« Git - git-pull Documentation »](https://git-scm.com/docs/git-pull) (anglais), consultée le 3 décembre 2026.
+
+[^progit-distants]: Scott Chacon et Ben Straub (Pro Git), [« Git - Travailler avec des dépôts distants »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Travailler-avec-des-d%C3%A9p%C3%B4ts-distants) (français), consultée le 3 décembre 2026.
+
+[^pip-caching]: Python Packaging Authority (PyPA), [« Caching - pip documentation v26.3 »](https://pip.pypa.io/en/stable/topics/caching/) (anglais), consultée le 3 décembre 2026.
+
+[^pip-download]: Python Packaging Authority (PyPA), [« pip download - pip documentation v26.3 »](https://pip.pypa.io/en/stable/cli/pip_download/) (anglais), consultée le 3 décembre 2026.
+
+[^pip-install]: Python Packaging Authority (PyPA), [« pip install - pip documentation v26.3 »](https://pip.pypa.io/en/stable/cli/pip_install/) (anglais), consultée le 3 décembre 2026.
+
+[^pip-wheel]: Python Packaging Authority (PyPA), [« pip wheel - pip documentation v26.3 »](https://pip.pypa.io/en/stable/cli/pip_wheel/) (anglais), consultée le 3 décembre 2026.

@@ -80,8 +80,8 @@ mise_a_jour: 2026-11-30
 | version | B | `installer-python` |
 | Git | A | `installer-git` |
 | VS Code, extension | A | `installer-vscode` |
-| dépôt (repository) | A | `cloner-depot` |
-| cloner (clone) | A | `cloner-depot` |
+| dépôt (repository) | B | `cloner-depot` |
+| cloner (clone) | B | `cloner-depot` |
 | environnement virtuel (venv) | A | `cloner-depot` |
 | forfait de données, hors ligne (offline) | A | `hors-ligne` |
 | mise à jour (update), git pull | A | `mettre-a-jour` |
@@ -103,7 +103,7 @@ mise_a_jour: 2026-11-30
 ## Ressources matérielles
 
 - **RAM maximale** : 8 Go pour la formation ; 4 Go suffisent pour les étapes 0 et 1 (sous Windows aussi, en fermant les autres programmes). Sous Windows, 8 Go conseillés dès maintenant : WSL et VS Code tournent ensemble.
-- **Téléchargements** : environ 1,5 Go sous Windows (WSL et Ubuntu compris), environ 400 Mo sous Linux ou macOS. TODO(vérifier) les tailles exactes au moment de la rédaction.
+- **Téléchargements** : environ 1,6 Go sous Windows (WSL 368 Mo, Ubuntu 418 Mo, apt update/upgrade 172 Mo, `python3-venv` 2,6 Mo, VS Code 289 Mo, serveur VS Code 245 Mo, extensions ~75 Mo ; relevé les 1er et 2 décembre 2026), environ 700 Mo sur Mac (Python 3.14.10 76 Mo, VS Code 585 Mo, plus Xcode Command Line Tools non mesurés) ou environ 300 Mo sous Ubuntu natif (VS Code 294 Mo, plus mises à jour).
 - **Temps de calcul le plus long** : l'installation de WSL et d'Ubuntu, 10 à 30 minutes selon la connexion.
 - **Dépendances nouvelles** : Python, Git, VS Code, puis `requirements.txt` de la formation (pytest, ruff, PyYAML).
 - **API payante** : aucune.
@@ -127,12 +127,12 @@ mise_a_jour: 2026-11-30
 
 - [x] 1. Fiche validée par le mainteneur — date : 2026-11-30
 - [ ] 2. Solution et tests (passent sur solution, échouent sur starter) — date :
-- [ ] 3. Cours — date :
+- [x] 3. Cours — date : 2026-12-03
 - [ ] 4. Exercices (énoncés, indices, starters) — date :
 - [ ] 5. QCM — sans objet (module sans QCM : la vérification suffit)
 - [ ] 6. Grille — sans objet
-- [ ] 7. Relecture élève — date :
-- [ ] 8. Relecture expert — date :
+- [x] 7. Relecture élève — date : 2026-12-03
+- [x] 8. Relecture expert — date : 2026-12-03
 
 ## Journal des relectures
 
@@ -148,6 +148,9 @@ mise_a_jour: 2026-11-30
 | 2026-11-30 | 1 (fiche) | notions, chapitres 2, 4 et 5 | `contenu.py` exige 5 à 8 notions par chapitre ; les chapitres 2, 4 et 5 en avaient 4, 4 et 3 | 4 notions ajoutées : `naviguer` (ch. 2), `ouvrir-depot` (ch. 4), `lire-erreur` et `securite` (ch. 5) ; objectifs et exercice clé inchangés, décision du mainteneur |
 | 2026-11-30 | 7-8 (chapitre 1) | `cours/01-ton-pc-est-il-pret.mdx` | 5 leçons réécrites au format fourni (1 500 à 2 000 mots, schéma) ; relectures expert (8 à 11 majeurs par leçon) et Awa (5 bloquants) | Corrections appliquées ; 7 `TODO(vérifier)` et 10 points ouverts listés pour le mainteneur (`ai-engineer-fabrication/…/relecture-eleve-chapitre-1.md`) |
 | 2026-11-30 | 7-8 (chapitre 2) | `cours/02-te-reperer-dans-ton-pc-et-ton-terminal.mdx` | 5 leçons rédigées par Claude (1 600 à 2 000 mots, schéma), pratique sous Windows dans PowerShell 5.1 (décision du mainteneur) ; relectures expert (3 bloquants et 26 majeurs en tout) et Awa (1 bloquant conditionnel, 9 gênants) | Corrections appliquées ; 4 `TODO(vérifier)` et points ouverts listés pour le mainteneur (`ai-engineer-fabrication/…/relecture-eleve-chapitre-2.md`) |
+| 2026-12-02 | 7-8 (chapitre 3) | `cours/03-installer-tes-outils.mdx` | 5 leçons rédigées (1 600 à 2 000 mots, schéma), relevés réels des 1er et 2 décembre 2026 (extensions VS Code : 2,6 Mo WSL, 72 Mo / 265 Mo Python) ; relectures expert (`installer-vscode` : 0 bloquant, 4 majeurs, 3 mineurs) et Awa (0 bloquant, 5 gênants, 12 confort) | Corrections appliquées, chapitre assemblé ; reste à trancher les écarts (pas de `python3-pip`, Python 3.14 sur Mac) et valider sur la plateforme |
+| 2026-12-03 | 7-8 (chapitre 4) | `cours/04-recuperer-la-formation.mdx` | 5 leçons rédigées (1 200 à 1 600 mots, schéma), relevés réels du 3 décembre 2026 (`git clone` 4,2 Mo, `.venv` 55 Mo, cache pip 21 Mo, `pip wheel` + `--no-index`) ; relectures expert (1 bloquant sur `--ff-only`) et Awa (1 bloquant sur `pip download` + `PyYAML` `.tar.gz`, 4 gênants, 5 confort) | Passage à `pip wheel` testé hors ligne dans WSL, corrections appliquées, `cloner` et `git pull` ajoutés au glossaire, chapitre assemblé (`contenu.py` et `visuel.py` à 0 bloquant) |
+| 2026-12-03 | 7-8 (chapitre 5) | `cours/05-sauvegarder-et-verifier.mdx` | 5 leçons rédigées (1 200 à 1 500 mots, schéma) ; relectures expert (`verification` 2 bloquants sur `ruff` et `--details` dans `check.py`, `lire-erreur` 1 bloquant sur `SyntaxError`, `depanner` 1 bloquant sur `is:answered`, `securite` 1 bloquant sur timeout `sudo`) et Awa (2 bloquants sur cadre vs leçon 1 et `code --version` dans WSL, 5 gênants) | Corrections appliquées, 7 termes ajoutés au glossaire (`pytest`, `ruff`, `traceback`, `exception`, `GitHub Discussions`, `double authentification`, `gestionnaire de mots de passe`), chapitre assemblé (`contenu.py` à 0 bloquant) |
 
 ## Points à vérifier
 
