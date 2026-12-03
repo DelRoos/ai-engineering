@@ -126,11 +126,11 @@ mise_a_jour: 2026-11-30
 ## Circuit
 
 - [x] 1. Fiche validée par le mainteneur — date : 2026-11-30
-- [ ] 2. Solution et tests (passent sur solution, échouent sur starter) — date :
+- [x] 2. Solution et tests (passent sur solution, échouent sur starter) — date : 2026-12-03
 - [x] 3. Cours — date : 2026-12-03
-- [ ] 4. Exercices (énoncés, indices, starters) — date :
-- [ ] 5. QCM — sans objet (module sans QCM : la vérification suffit)
-- [ ] 6. Grille — sans objet
+- [x] 4. Exercices (énoncés, indices, starters) — date : 2026-12-03
+- [x] 5. QCM — sans objet (module sans QCM : la vérification suffit)
+- [x] 6. Grille — sans objet
 - [x] 7. Relecture élève — date : 2026-12-03
 - [x] 8. Relecture expert — date : 2026-12-03
 

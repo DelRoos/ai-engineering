@@ -299,7 +299,7 @@ Sans objet. Une seule règle, rappelée dans la notion `input` : ne jamais utili
 
 ## Circuit
 
-- [ ] 1. Fiche validée par le mainteneur — date :
+- [x] 1. Fiche validée par le mainteneur — date : 2026-12-03
 - [ ] 2. Solution et tests (passent sur solution, échouent sur starter) — date :
 - [ ] 3. Cours — date :
 - [ ] 4. Exercices (énoncés, indices, starters) — date :
@@ -312,7 +312,7 @@ Sans objet. Une seule règle, rappelée dans la notion `input` : ne jamais utili
 
 | Date | Étape | Fichier et ligne | Problème | Correction |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-03 | 2-8 (chapitre 1) | `cours/01-premiers-pas.mdx`, `exercices/01..05`, `qcm/01-premiers-pas.yaml` | 8 leçons (1 480 à 1 780 mots, 8 schémas SVG) relues par expert (2 bloquants corrigés : `...` dans `mode-interactif`, casse `help("keywords")` dans `aide`) et par Awa (0 bloquant, 7 gênants corrigés, 16/16 mini-exercices) ; 5 exercices (`0.1-ex01` à `ex05`, 100 % mutants) ; QCM 16 questions | Corrections appliquées, 13 termes ajoutés au glossaire, chapitre assemblé (`contenu.py` 0 bloquant, `visuel.py` 0 bloquant / 0 alerte, `qcm.py` 0 bloquant / 0 alerte) |
 
 ## Points à vérifier
 
