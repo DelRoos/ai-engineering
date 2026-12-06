@@ -313,6 +313,7 @@ Sans objet. Une seule règle, rappelée dans la notion `input` : ne jamais utili
 | Date | Étape | Fichier et ligne | Problème | Correction |
 | --- | --- | --- | --- | --- |
 | 2026-12-03 | 2-8 (chapitre 1) | `cours/01-premiers-pas.mdx`, `exercices/01..05`, `qcm/01-premiers-pas.yaml` | 8 leçons (1 480 à 1 780 mots, 8 schémas SVG) relues par expert (2 bloquants corrigés : `...` dans `mode-interactif`, casse `help("keywords")` dans `aide`) et par Awa (0 bloquant, 7 gênants corrigés, 16/16 mini-exercices) ; 5 exercices (`0.1-ex01` à `ex05`, 100 % mutants) ; QCM 16 questions | Corrections appliquées, 13 termes ajoutés au glossaire, chapitre assemblé (`contenu.py` 0 bloquant, `visuel.py` 0 bloquant / 0 alerte, `qcm.py` 0 bloquant / 0 alerte) |
+| 2026-12-06 | 2-8 (chapitre 2) | `cours/02-les-nombres.mdx`, `exercices/06..09`, `qcm/02-les-nombres.yaml` | 6 leçons (1 330 à 1 725 mots, 6 schémas SVG) relues par expert (1 bloquant corrigé : `2847.65` → `2847.63` dans `arrondir`) et par Awa (0 bloquant, 5 gênants corrigés dont bloc `text` sur `Decimal`, 12/12 mini-exercices) ; 4 exercices (`0.1-ex06` à `ex09`, 100 % mutants) ; QCM 12 questions | Corrections appliquées, 14 termes ajoutés au glossaire, chapitre assemblé (`contenu.py` 0 bloquant, `visuel.py` 0 bloquant / 0 alerte, `qcm.py` 0 bloquant / 0 alerte) |
 
 ## Points à vérifier
 
