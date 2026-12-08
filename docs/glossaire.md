@@ -77,15 +77,20 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | barre d'état (la) | B | *status bar* | Bande tout en bas de VS Code qui affiche l'état en cours, par exemple `WSL: Ubuntu` | — | 0.0 |
 | bibliothèque (la) | B | *library* | Code écrit par d'autres, qu'on importe pour s'en servir | « laï-brè-ri » | 0.1 |
 | binaire (le) | B | *binary* | Système de numération en base 2 (uniquement `0` et `1`) utilisé en mémoire par les ordinateurs | — | 0.1 |
+| bloc de code (le) | B | *code block*, *suite* | Ensemble d'instructions regroupées sous un en-tête terminé par `:` et délimitées par l'indentation | — | 0.1 |
+| bool | A | — | Type des valeurs de vérité `True` et `False` en Python, sous-classe de `int` | « boul » | 0.1 |
+| booléen | B | *boolean* | Valeur logique qui vaut vrai (`True`) ou faux (`False`) | — | 0.1 |
 | branche (la) | B | *branch* | Version parallèle du code dans Git, pour travailler sans casser le reste | — | 0.2 |
 | bug (le) | A | bogue | Erreur dans un programme | « beug » | 0.1 |
 | build (le) | A | — | Étape qui prépare le code pour qu'il puisse être lancé ou livré. Pour le numéro de version de Windows, voir « build de Windows » | « bild » | 0.2 |
 | casse (la) | B | *case* | Distinction entre lettres majuscules et minuscules dans un nom ou un texte | — | 0.1 |
 | chaîne de caractères (la) | B | *string* | Texte manipulé en Python (type `str`), entouré de guillemets simples ou doubles | — | 0.1 |
+| clause (la) | B | *clause* | Partie d'une instruction composée formée d'un en-tête (mot-clé + deux-points) et d'un bloc indenté | — | 0.1 |
 | cloner | B | *clone* | Copier un dépôt Git distant sur ton ordinateur avec tout son historique (`git clone`) | « klô-né » | 0.0 |
 | code review (la) | A | revue de code | Relecture du code par une autre personne (ou par soi-même) avant de l'intégrer | « code ri-viou » | 0.2 |
 | commentaire (le) | B | *comment* | Note précédée de `#` dans le code, ignorée par Python, pour expliquer le pourquoi aux humains | — | 0.1 |
 | commit (le) | A | — | Enregistrement d'un ensemble de modifications dans Git, avec un message, signé du nom et de l'adresse de son auteur | — | 0.0 |
+| comparaison enchaînée (la) | B | *chained comparison* | Écriture de plusieurs comparaisons sur une même ligne, comme `100 <= price <= 500` | — | 0.1 |
 | concaténation (la) | B | *concatenation* | Collage de deux chaînes de caractères bout à bout avec l'opérateur `+` | — | 0.1 |
 | debug (le), débugger | A | débogage, déboguer | Chercher et corriger un bug. « Débugger » est le seul verbe francisé admis | « di-beug » | 0.3 |
 | dépôt (le) | B | *repository*, *repo* | Dossier suivi par Git, qui garde tout l'historique du code | « ri-po » | 0.0 |
@@ -93,7 +98,9 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | documentation (la) | B | *documentation*, *docs* | Manuel officiel qui décrit le fonctionnement, les paramètres et les exemples d'un langage ou d'un outil | — | 0.1 |
 | double authentification (la) | B | *two-factor authentication*, 2FA | Vérification d'identité en deux étapes : mot de passe plus code temporaire sur téléphone | « tou-fak-teur » | 0.0 |
 | complétion (la) | B | *completion*, *tab completion* | Le shell termine un nom (commande, fichier, dossier) quand tu appuies sur `Tab` | — | 0.0 |
+| conteneur (Python) (le) | B | *container* | Objet qui regroupe plusieurs valeurs (`list`, `tuple`, `set`, `dict`). À ne pas confondre avec le conteneur Docker (section Production, module `4.3`) | — | 0.1 |
 | conversion (la) | B | *type conversion*, *cast* | Création d'une nouvelle valeur dans un autre type (`int()`, `float()`, `str()`) | — | 0.1 |
+| court-circuit (le) | B | *short-circuit* | Évaluation paresseuse de `and` et `or` : Python s'arrête dès que le premier opérande suffit à déterminer le résultat | — | 0.1 |
 | environnement virtuel (l', m.) | B | *virtual environment*, venv | Python à part, dans un dossier, où l'on installe les outils d'un projet sans toucher au reste du système ; créé avec le module venv | « vi-ène-vi » | 0.0 |
 | EOFError (la) | A | erreur de fin de fichier | Exception levée par Python quand `input()` atteint la fin d'un flux sans lire de données | « i-o-èf-è-reur » | 0.1 |
 | exception (l', f.) | B | *exception* | Erreur détectée pendant l'exécution d'un programme Python (`TypeError`, `NameError`, `ZeroDivisionError`) | — | 0.0 |
@@ -107,14 +114,18 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | fork (le) | A | — | Copie d'un dépôt dans ton propre compte, pour le modifier librement | — | 0.2 |
 | git pull | A | — | Commande Git qui télécharge les nouveautés d'un dépôt distant et les intègre dans ton dossier local | « guit poul » | 0.0 |
 | framework (le) | A | cadriciel (rare) | Ensemble d'outils qui impose une structure pour construire une application | « frème-weurk » | 4.2 |
+| garde (la) | B | *guard* | Condition `if` placée après un motif dans un `case` pour affiner la correspondance | — | 0.1 |
 | gestion de version (la) | B | *version control*, VCS | Enregistrement de l'évolution des fichiers pour revenir à une version antérieure (Git) | — | 0.0 |
 | Git | A | — | Outil libre de gestion de version : il garde l'historique du code et sert à récupérer la formation | « guit » | 0.0 |
 | GitHub Discussions | A | — | Forum collaboratif intégré à un dépôt GitHub pour poser des questions et partager des solutions | « guit-heub dis-keu-cheunz » | 0.0 |
 | historique (l', m.) | B | *history* | Liste des commandes déjà lancées dans le terminal ; la flèche Haut les rappelle | — | 0.0 |
 | IEEE 754 | A | — | Norme internationale qui fixe la représentation binaire des nombres à virgule flottante | « i trois e sept cent cinquante-quatre » | 0.1 |
 | immuable | B | *immutable* | Qui ne peut pas être modifié après sa création (comme les chaînes `str` en Python) | — | 0.1 |
+| indentation (l', f.) | B | *indentation* | Décalage d'une ligne vers la droite par des espaces (4 par niveau selon PEP 8) pour délimiter un bloc de code | — | 0.1 |
+| IndentationError (l', f.) | A | erreur d'indentation | Exception (sous-classe de `SyntaxError`) levée avant l'exécution quand l'indentation d'un script est invalide | — | 0.1 |
 | IndexError (la) | A | erreur d'indice | Exception levée par Python quand on demande un indice hors des limites d'une chaîne ou d'une liste | « in-dèks-è-reur » | 0.1 |
 | indice (l', m.) | B | *index* | Position numérique d'un élément dans une chaîne ou une liste, en commençant à `0` | — | 0.1 |
+| instruction conditionnelle (l', f.) | B | *conditional statement* | Instruction (`if`, `elif`, `else`) qui exécute un bloc de code seulement si une condition est vraie | — | 0.1 |
 | int | A | — | Type des nombres entiers en Python, sans virgule et à précision illimitée | « int » | 0.1 |
 | interpréteur (l', m.) | B | *interpreter* | Programme qui lit ton code Python, vérifie son écriture, puis exécute ses ordres un par un | — | 0.0 |
 | issue (la) | A | ticket | Tâche, bug ou idée enregistré dans GitHub | « i-chou » | 0.2 |
@@ -125,14 +136,20 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | mode interactif (le) | B | *interactive mode* | Mode dans lequel l'interpréteur Python lit et exécute tes instructions ligne par ligne après l'invite `>>>` | — | 0.1 |
 | modulo (le) | B | *modulo*, *remainder* | Reste de la division entière, calculé avec `%` (par exemple `7 % 2` donne `1`) | — | 0.1 |
 | NameError (la) | A | erreur de nom | Erreur que Python lève quand il ne connaît pas un nom, par exemple un texte sans guillemets | « neïm-è-reur » | 0.1 |
+| None | A | — | Constante intégrée et mot-clé de Python représentant l'absence de valeur | « nonne » | 0.1 |
+| NoneType | A | — | Type unique dont `None` est la seule instance | « nonne-taïp » | 0.1 |
 | module (le) | B | *module* | Partie de Python qu'on appelle par son nom (`venv`, `ensurepip`), ou fichier `.py` qu'on importe | — | 0.0 |
 | mot-clé (le) | B | *keyword* | Mot réservé du langage Python (`if`, `for`, `class`, `True`, `None`…) qu'on ne peut pas utiliser comme nom de variable | — | 0.1 |
+| mot-clé contextuel (le) | B | *soft keyword* | Mot réservé uniquement dans un contexte précis (`match`, `case`, `_`), utilisable ailleurs comme nom | — | 0.1 |
 | objet (l', m.) | B | *object* | Donnée manipulée par Python, dotée d'une identité, d'un type et d'une valeur | — | 0.1 |
 | opérande (l', m.) | B | *operand* | Valeur sur laquelle agit un opérateur (`10` et `3` dans `10 + 3`) | — | 0.1 |
 | opérateur (l', m.) | B | *operator* | Symbole qui réalise une opération sur une ou plusieurs valeurs (`+`, `-`, `*`, `/`, `//`, `%`, `**`) | — | 0.1 |
 | package (le) | A | paquet | Code réutilisable qu'on installe, par exemple avec `pip` | « pa-kidj » | 0.1 |
+| pass (le) | A | — | Mot-clé Python qui forme une opération nulle : il satisfait la syntaxe d'un bloc sans rien exécuter | « pass » | 0.1 |
+| pattern matching (le) | A | filtrage par motif | Mécanisme qui compare une valeur à une suite de motifs (`match` / `case`) et peut en extraire des parties | « pa-teurne ma-tching » | 0.1 |
 | PEP 8 | A | — | Guide de style officiel du code Python (espaces, noms, commentaires, lisibilité) | « pèp huit » | 0.1 |
 | pip | A | — | Gestionnaire de packages de Python : il télécharge les bibliothèques ; venv l'installe dans chaque environnement virtuel | « pip » | 0.0 |
+| placeholder (le) | A | espace réservé | Élément provisoire (`pass`) placé dans un bloc en attendant d'y écrire le vrai code | « plèïss-hôl-deur » | 0.1 |
 | préfixe (le) | B | *prefix* | Morceau de texte placé tout au début d'une chaîne de caractères | — | 0.1 |
 | priorité des opérateurs (la) | B | *operator precedence* | Ordre dans lequel Python calcule les opérations d'une même expression (`()`, `**`, `* / // %`, `+ -`) | — | 0.1 |
 | programme (le) | B | *program* | Suite d'ordres écrits dans un langage de programmation, que l'ordinateur exécute | — | 0.1 |
@@ -150,6 +167,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | séparateur (le) | B | *delimiter*, *separator* | Caractère ou texte utilisé pour découper ou joindre des morceaux (`split(",")`, `";".join(...)`) | — | 0.1 |
 | séquence d'échappement (la) | B | *escape sequence* | Suite commençant par `\` qui représente un caractère spécial (`\n`, `\t`, `\\`, `\'`) | — | 0.1 |
 | signature (la) | B | *signature* | Liste officielle du nom d'une fonction, de ses paramètres et de leurs valeurs par défaut | — | 0.1 |
+| singleton (le) | A | — | Objet dont il n'existe qu'une seule instance en mémoire dans tout le programme (`None`) | « sin-gle-tonne » | 0.1 |
 | snake_case (le) | A | — | Convention de nommage PEP 8 en minuscules avec des tirets bas entre les mots (`unit_price`) | « snèïk-kèïss » | 0.1 |
 | sous-chaîne (la) | B | *substring* | Suite de caractères contenue dans une chaîne plus grande | — | 0.1 |
 | spécificateur de format (le) | B | *format specifier* | Code placé après `:` dans une f-string pour régler l'arrondi, l'alignement ou les séparateurs (`:,.2f`) | — | 0.1 |
@@ -157,7 +175,9 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | suffixe (le) | B | *suffix* | Morceau de texte placé tout à la fin d'une chaîne de caractères | — | 0.1 |
 | syntaxe (la) | B | *syntax* | Règles d'écriture d'un langage de programmation | — | 0.1 |
 | SyntaxError (la) | A | erreur de syntaxe | Erreur que Python lève quand le code ne respecte pas la syntaxe ; rien ne s'exécute | « sin-taks-è-reur » | 0.1 |
+| TabError (la) | A | erreur de tabulation | Exception (sous-classe d'`IndentationError`) levée quand un fichier mélange tabulations et espaces de façon ambiguë | — | 0.1 |
 | test (le) | B | *test* | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
+| test d'appartenance (le) | B | *membership test* | Opération qui vérifie avec `in` ou `not in` si une valeur appartient à un conteneur ou apparaît comme sous-chaîne dans un texte | — | 0.1 |
 | traceback (le) | A | trace d'appels | Liste des appels de fonctions affichée par Python juste avant une erreur, à lire de bas en haut | « trèïss-bak » | 0.0 |
 | troncature (la) | B | *truncation* | Suppression de la partie décimale vers zéro sans arrondir (`int(3.9)` donne `3`) | — | 0.1 |
 | type (le) | B | *type* | Catégorie d'une valeur Python (`int`, `float`, `str`, `bool`, `NoneType`) qui fixe ses valeurs possibles et les opérations autorisées | — | 0.1 |
