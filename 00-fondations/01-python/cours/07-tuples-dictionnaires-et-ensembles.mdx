@@ -1,0 +1,2406 @@
+---
+id: "0.1"
+chapitre: 7
+titre: "Tuples, dictionnaires et ensembles"
+parcours: "00-fondations"
+objectifs: [O3]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-09
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O3** — choisir la bonne collection (tuple, dictionnaire ou ensemble) selon le besoin et la parcourir.
+- Figer des données dans un tuple et déballer plusieurs valeurs d'un coup avec l'unpacking (avec ou sans `*`).
+- Créer, lire sans erreur, mettre à jour et parcourir un dictionnaire (`get()`, `setdefault()`, `update()`, `keys()`, `values()`, `items()`).
+- Manipuler des données imbriquées (listes de dictionnaires) et comparer des ensembles sans doublons (`|`, `&`, `-`, `^`).
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 6 du module `0.1` (variables, nombres, `str`, conditions, boucles et listes).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Au marché de Sandaga, à Dakar, Fatou et son neveu Ibrahima gèrent des données variées. Ils suivent des fiches produits fixes, des tarifs par parfum et les ventes de la journée. Ils comparent aussi les saveurs vendues à l'étal et au kiosque. Une simple liste ne suffit plus pour tout cela. Il faut parfois bloquer toute modification, retrouver un prix par son nom ou éviter les doublons.
+
+Ce septième chapitre complète ta boîte à outils de collections Python en huit leçons progressives :
+
+- leçon 1 : figer des valeurs dans un tuple et comprendre la hachabilité ;
+- leçon 2 : déballer plusieurs valeurs en une ligne avec l'unpacking et `*` ;
+- leçon 3 : associer des clés uniques à des valeurs dans un dictionnaire ;
+- leçon 4 : lire sans erreur et mettre à jour avec `get()`, `setdefault()` et `update()` ;
+- leçon 5 : parcourir un dictionnaire avec `keys()`, `values()` et `items()` ;
+- leçon 6 : organiser des données imbriquées (listes de dictionnaires, copies indépendantes) ;
+- leçon 7 : éliminer les doublons et tester vite une présence avec les ensembles (`set`) ;
+- leçon 8 : comparer des ensembles par union, intersection, différence et différence symétrique.
+
+</Pourquoi>
+
+<Notion id="tuples" titre="Des valeurs qui ne changent pas : les tuples">
+
+Au marché de Sandaga à Dakar, Fatou enregistre chaque produit qu'elle vend. Chaque fiche indique un nom, un prix unitaire et une allée de stand. Elle range ces trois informations dans une liste, par exemple `["Beignet mil", 100, "Allée B"]`.
+
+Un soir, son neveu Ibrahima écrit une fonction qui applique une remise sur un panier. Par erreur, il passe la fiche du produit à cette fonction. Le prix de base tombe à `0` dans tout le programme.
+
+Fatou a besoin d'une collection qui protège ces valeurs fixes contre toute modification accidentelle.
+
+### Créer un tuple : le rôle de la virgule
+
+Pour figer un groupe de valeurs, Python propose le **tuple**. C'est une suite ordonnée de valeurs séparées par des virgules[^python-tutorial-datastructures]. À l'affichage, Python entoure toujours un tuple de parenthèses[^python-tutorial-datastructures].
+
+Contrairement aux apparences, c'est la virgule qui fabrique le tuple, pas les parenthèses[^python-stdtypes]. Les parenthèses restent facultatives dans une affectation simple, comme `product = "Beignet mil", 100`[^python-stdtypes]. En pratique, tu les écris presque toujours pour rendre ton code plus clair.
+
+Elles deviennent obligatoires dans deux cas : pour un tuple vide, ou pour éviter une ambiguïté[^python-stdtypes]. Par exemple, dans `afficher(a, b)`, Python voit deux arguments distincts. Avec `afficher((a, b))`, il reçoit un seul argument : un tuple de deux éléments[^python-stdtypes].
+
+Deux cas demandent une attention particulière : le tuple vide et le tuple à un seul élément. Un tuple vide s'écrit avec deux parenthèses vides `()`, et sa longueur vaut `0`[^python-tutorial-datastructures]. Comme `[]`, un tuple vide `()` vaut faux dans une condition `if`[^python-stdtypes].
+
+Pour un tuple d'une seule valeur, les parenthèses seules ne suffisent pas[^python-tutorial-datastructures]. Si tu écris `(500)`, Python calcule simplement le nombre `500` entre parenthèses mathématiques. Pour créer un tuple d'un seul élément, ajoute une virgule après la valeur : `(500,)`[^python-tutorial-datastructures].
+
+Tu peux aussi utiliser la fonction intégrée `tuple()`[^python-stdtypes]. Sans argument, `tuple()` crée un tuple vide `()`[^python-stdtypes]. Avec une chaîne, une liste ou un `range` (une suite parcourable, appelée *itérable*), `tuple()` garde l'ordre[^python-stdtypes]. Si tu lui passes déjà un tuple, elle le renvoie tel quel sans le copier[^python-stdtypes].
+
+Retiens bien ce piège avec la répétition `*`. Si tu écris `(250) * 2`, Python multiplie le nombre `250` et obtient `500`. Avec la virgule, `(250,) * 2` répète le tuple et produit `(250, 250)`[^python-stdtypes]. La présence ou l'absence de la virgule change donc complètement le résultat.
+
+Pense à un ticket de caisse imprimé et plastifié. Tu lis chaque ligne dans l'ordre, mais tu ne peux rien effacer ni ajouter dessus. C'est exactement le principe du tuple.
+
+Cette image a une limite. Si le ticket cite un cahier posé sur le comptoir, le ticket reste figé. Pourtant, quelqu'un peut toujours écrire dans ce cahier. Nous verrons bientôt ce que cela donne quand un tuple contient une liste.
+
+![Schéma comparant une liste modifiable avec crochets, un tuple immuable avec parenthèses, et les cas particuliers du tuple à un élément (100,) et du tuple vide ()](./assets/tuples-schema.svg)
+
+<Exemple titre="Créer et lire les fiches produits de Fatou">
+
+```python
+# Tuple classique avec parenthèses
+beignet = ("Beignet mil", 100, "Allée B")
+print(beignet)
+print(type(beignet))
+
+# Tuple à un seul élément : la virgule finale est obligatoire
+single_fee = (250,)
+not_a_tuple = (250)
+print(type(single_fee), len(single_fee))
+print(type(not_a_tuple))
+
+# Tuple vide et conversion depuis une liste
+empty_record = ()
+daily_prices = tuple([100, 150, 200])
+print(empty_record, len(empty_record))
+print(daily_prices)
+```
+
+```text
+('Beignet mil', 100, 'Allée B')
+<class 'tuple'>
+<class 'tuple'> 1
+<class 'int'>
+() 0
+(100, 150, 200)
+```
+
+La sortie confirme que `(250,)` est un `tuple` de longueur `1`. À l'inverse, `(250)` reste un `int`. La fonction `tuple()` a aussi converti la liste `[100, 150, 200]` en tuple sans changer l'ordre.
+
+</Exemple>
+
+### Lire un tuple : indices, slicing et parcours
+
+Comme les listes et les chaînes de caractères, le tuple est une **séquence** (*sequence*)[^python-tutorial-datastructures]. Il accepte donc toutes les opérations de lecture que tu connais déjà sur les séquences[^python-stdtypes].
+
+Tu accèdes à un élément par sa position entre crochets, en commençant à `0`[^python-stdtypes]. Les indices négatifs partent de la fin : `-1` désigne le dernier élément[^python-stdtypes]. Si l'indice dépasse les bornes du tuple, Python lève une erreur `IndexError`[^python-stdtypes].
+
+Le **slicing** fonctionne exactement comme sur une liste : `my_tuple[start:stop]` renvoie un nouveau tuple[^python-stdtypes]. Tu peux tester une présence avec `in` ou `not in`, ou mesurer la taille avec `len()`[^python-stdtypes]. Les fonctions `min()`, `max()` et la boucle `for` fonctionnent aussi sur un tuple[^python-stdtypes].
+
+Tu peux également comparer deux tuples élément par élément avec `==`, ou avec `<` si les éléments correspondants sont comparables[^python-stdtypes]. Deux tuples sont égaux s'ils ont la même longueur et les mêmes valeurs aux mêmes positions[^python-stdtypes]. En revanche, une liste et un tuple ne sont jamais égaux, même s'ils contiennent les mêmes valeurs[^python-stdtypes].
+
+### Immuabilité : ce qui est verrouillé et la nuance des listes imbriquées
+
+Un tuple est **immuable** (*immutable*). Une fois créé, tu ne peux ni remplacer, ni ajouter, ni supprimer ses éléments[^python-tutorial-datastructures]. Si tu écris `beignet[1] = 150`, Python bloque l'opération et lève une `TypeError`[^python-tutorial-datastructures]. Tu ne trouveras pas non plus de méthode `.append()` ou `.remove()` sur un tuple.
+
+En revanche, tu peux créer un nouveau tuple avec `+` (concaténation) ou `*` (répétition)[^python-stdtypes]. Quand tu écris `t1 + t2`, Python ne modifie ni `t1` ni `t2`. Il fabrique un nouvel objet tuple en mémoire[^python-stdtypes].
+
+Il existe une nuance importante à connaître. Un tuple interdit de changer ses cases, mais il peut contenir un objet **modifiable** (*mutable*), comme une liste[^python-tutorial-datastructures]. Si une case pointe vers une liste, cette case reste fixe, mais le contenu de la liste peut changer. C'est là que s'arrête l'image du ticket plastifié. L'adresse sur le ticket ne bouge pas, mais le cahier reste ouvert.
+
+<Exemple titre="Immuabilité, slicing et liste à l'intérieur d'un tuple">
+
+```python
+stall = ("Sandaga", "Allée B", [100, 150])
+
+# Lecture par indice et slicing
+print(stall[0])
+print(stall[-1])
+print(stall[:2])
+
+# Modification directe interdite : provoque une TypeError
+stall[1] = "Allée C"
+```
+
+```text
+Sandaga
+[100, 150]
+('Sandaga', 'Allée B')
+TypeError: 'tuple' object does not support item assignment
+```
+
+Python affiche bien les lectures avant l'erreur, mais s'arrête dès la ligne `stall[1] = "Allée C"` avec une `TypeError`. Voyons maintenant ce qui se passe si l'on modifie la liste rangée dans la dernière case du tuple.
+
+</Exemple>
+
+<Exemple titre="Modifier une liste contenue dans un tuple">
+
+```python
+stall = ("Sandaga", "Allée B", [100, 150])
+
+# La case 2 contient une liste : on peut la modifier en place
+stall[2].append(200)
+print(stall)
+
+# Pour changer un élément fixe, on crée un nouveau tuple
+updated_stall = (stall[0], "Allée C", stall[2])
+print(updated_stall)
+```
+
+```text
+('Sandaga', 'Allée B', [100, 150, 200])
+('Sandaga', 'Allée C', [100, 150, 200])
+```
+
+Le tuple `stall` pointe toujours vers la même liste en troisième position. Cette liste contient maintenant `200`. Pour changer `"Allée B"` en `"Allée C"`, nous avons dû construire un nouveau tuple `updated_stall`.
+
+</Exemple>
+
+### Choisir entre tuple et liste, et usage comme clé fixe
+
+Pourquoi utiliser un tuple si la liste permet déjà de tout faire ? Parce que le choix entre liste et tuple indique clairement le rôle de ta donnée[^python-tutorial-datastructures].
+
+Une liste rassemble en général des éléments du même type, dont le nombre peut varier[^python-tutorial-datastructures]. Un tuple regroupe souvent des données de types différents qui forment un enregistrement fixe[^python-tutorial-datastructures]. C'est le cas de `("Beignet mil", 100, True)` ou des paires `(indice, valeur)` renvoyées par `enumerate()`[^python-stdtypes].
+
+L'immuabilité offre aussi un avantage technique majeur. La fonction `hash()` accepte les séquences immuables, alors qu'elle refuse les listes[^python-stdtypes]. Un objet **hachable** (*hashable*) a une empreinte fixe calculée par `hash()` pendant tout le programme[^python-stdtypes].
+
+Dans la suite de ce chapitre, tu découvriras les dictionnaires et les ensembles. Tu pourras y utiliser un tuple comme clé ou élément, s'il ne contient que des valeurs immuables[^python-tutorial-datastructures][^python-stdtypes]. Des nombres, des chaînes de caractères ou d'autres tuples conviennent[^python-tutorial-datastructures]. Si le tuple contient une liste, même dans un sous-tuple, `hash()` échoue avec une `TypeError`[^python-tutorial-datastructures][^python-stdtypes].
+
+<Exemple titre="Concaténation et empreinte fixe avec hash()">
+
+```python
+# Concaténation : crée un nouveau tuple sans toucher aux anciens
+base_info = ("2026-12-09", "Sandaga")
+full_record = base_info + (12500,)
+print(base_info)
+print(full_record)
+
+# Ce tuple ne contient que des valeurs immuables : hash() fonctionne (isinstance vérifie que c'est un int)
+print(isinstance(hash(full_record), int))
+
+# Ce tuple contient une liste : il n'est pas hashable
+with_list = ("Sandaga", [100, 150])
+print(hash(with_list))
+```
+
+```text
+('2026-12-09', 'Sandaga')
+('2026-12-09', 'Sandaga', 12500)
+True
+TypeError: unhashable type: 'list'
+```
+
+`base_info` est resté intact après le `+`, et `full_record` a bien reçu une empreinte entière avec `hash()`. En revanche, `with_list` échoue car sa liste interne peut changer à tout moment.
+
+</Exemple>
+
+<Erreur titre="TypeError: 'int' object is not subscriptable sur un tuple à un élément">
+
+**Symptôme :** Tu écris `fee = (500)` puis tu essaies de lire `fee[0]` ou `len(fee)`. Python affiche `TypeError: 'int' object is not subscriptable` (ou `'int' has no len()`).
+
+**Cause :** Sans virgule finale, `(500)` n'est pas un tuple mais un simple entier entouré de parenthèses[^python-tutorial-datastructures].
+
+**Correction :** Ajoute une virgule après la valeur unique :
+
+```python
+fee = (500,)
+print(fee[0], len(fee))
+```
+
+```text
+500 1
+```
+
+</Erreur>
+
+<Erreur titre="TypeError: 'tuple' object does not support item assignment">
+
+**Symptôme :** Tu tentes de modifier une case d'un tuple avec `product[1] = 150` et Python lève `TypeError: 'tuple' object does not support item assignment`[^python-tutorial-datastructures].
+
+**Cause :** Un tuple est immuable : il interdit la réaffectation d'une case après sa création[^python-tutorial-datastructures].
+
+**Correction :** Construis un nouveau tuple par slicing et concaténation. Si la collection doit changer souvent, utilise plutôt une liste :
+
+```python
+product = ("Beignet mil", 100, "Allée B")
+product = (product[0], 150, product[2])
+print(product)
+```
+
+```text
+('Beignet mil', 150, 'Allée B')
+```
+
+</Erreur>
+
+<MiniExercice id="tuples-1">
+
+Ibrahima prépare trois variables pour le bilan du matin :
+- un tuple vide `empty_cart` ;
+- un tuple à un seul élément `single_fee` contenant `250` ;
+- un tuple `product` contenant `"Beignet coco"`, `150` et `True`.
+
+Écris ces trois variables, puis affiche le type et la longueur de chacune.
+
+<Solution>
+
+```python
+empty_cart = ()
+single_fee = (250,)
+product = ("Beignet coco", 150, True)
+
+print(type(empty_cart), len(empty_cart))
+print(type(single_fee), len(single_fee))
+print(type(product), len(product))
+```
+
+```text
+<class 'tuple'> 0
+<class 'tuple'> 1
+<class 'tuple'> 3
+```
+
+Attention à `single_fee = (250,)`. Sans la virgule finale, Python créerait un entier `int` au lieu d'un `tuple` de longueur `1`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="tuples-2">
+
+On te donne `record = ("2026-12-09", 12500, 15000)`. Sans modifier `record` sur place, crée un nouveau tuple `updated_record`. Il doit garder les deux premières valeurs de `record` et remplacer la dernière par `18000`. Vérifie ensuite que `updated_record` est accepté par `hash()`.
+
+<Solution>
+
+```python
+record = ("2026-12-09", 12500, 15000)
+updated_record = record[:2] + (18000,)
+
+print(record)
+print(updated_record)
+print(isinstance(hash(updated_record), int))
+```
+
+```text
+('2026-12-09', 12500, 15000)
+('2026-12-09', 12500, 18000)
+True
+```
+
+Le slicing `record[:2]` renvoie le tuple `('2026-12-09', 12500)`. On lui concatène ensuite le tuple à un élément `(18000,)`. Le tuple `record` n'a pas changé, et `updated_record` ne contient que des valeurs immuables.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **tuple** est une séquence ordonnée et **immuable**, créée par des virgules et affichée entre parenthèses.
+- Le tuple vide s'écrit `()` et le tuple à un seul élément exige une virgule finale : `(valeur,)`.
+- La lecture fonctionne comme sur une liste (`[i]`, slicing, `len()`, `in`, `for`), mais la modification directe lève une `TypeError`.
+- Choisis un tuple pour des données fixes ou hétérogènes, et une liste pour une collection qui doit évoluer.
+- Un tuple contenant uniquement des valeurs immuables peut être haché avec `hash()` et servir de clé fixe.
+
+</Notion>
+
+<Notion id="unpacking" titre="Déballer plusieurs valeurs d'un coup">
+
+Au marché de Sandaga, Ibrahima enregistre chaque vente de Fatou dans un tuple.
+Chaque tuple regroupe le produit, le prix unitaire et la quantité vendue.
+Pour calculer le montant, il écrit `sale[1] * sale[2]` et `sale[0]` pour le nom.
+À la longue, ces indices chiffrés rendent son script pénible à relire.
+Ils augmentent aussi le risque de confondre deux positions dans un calcul.
+Comment donner un nom clair à chaque élément du tuple en une seule ligne ?
+
+### L'idée : associer position par position
+
+Imagine que Fatou reçoit un colis fermé contenant trois articles rangés dans l'ordre.
+Au lieu de sortir les articles un par un à la main, tu ouvres le colis.
+D'un seul geste, tu poses chaque article à sa place précise sur l'étal.
+En Python, ce geste s'appelle l'**unpacking** (en français : déballage)[^python-tutorial-datastructures].
+
+Lorsque tu écris plusieurs variables séparées par des virgules à gauche de `=`, Python attend un itérable à droite[^python-reference-simple-stmts].
+Un itérable est un objet que Python parcourt élément par élément.
+Cela fonctionne donc avec un tuple, mais aussi avec une liste, une chaîne de caractères ou un `range`[^python-tutorial-datastructures].
+Python évalue l'objet à droite, puis range ses éléments dans tes variables, de gauche à droite[^python-reference-simple-stmts].
+Le premier élément va dans la première variable, le deuxième dans la deuxième, et ainsi de suite.
+
+L'analogie du colis a toutefois une limite importante.
+Dans la réalité, tu peux laisser un objet au fond du carton sans le sortir.
+En Python, sans étoile `*`, le nombre de variables à gauche doit égaler le nombre d'éléments à droite[^python-tutorial-datastructures].
+S'il manque une variable ou s'il y en a une de trop, Python lève une erreur `ValueError`.
+Il préfère bloquer l'affectation plutôt que d'ignorer une donnée en silence.
+
+![Schéma montrant le déballage exact de trois valeurs vers trois variables, puis le déballage étendu avec astérisque qui regroupe les valeurs du milieu dans une liste](./assets/unpacking-schema.svg)
+
+### Échanger deux valeurs et ignorer ce qui ne sert pas
+
+L'unpacking permet aussi une astuce très pratique : échanger deux variables sur une seule ligne.
+Sans cette astuce, si tu écris `a = b` puis `b = a`, tu perds la valeur initiale de `a`.
+Tu dois alors créer une troisième variable temporaire `temp` pour la sauvegarder.
+En Python, tu écris simplement `price_a, price_b = price_b, price_a`.
+
+Pourquoi la première variable n'est-elle pas écrasée avant d'être copiée ?
+Python évalue toujours tout le côté droit du signe `=` avant de modifier le côté gauche.
+En écrivant `price_b, price_a` à droite, il fabrique d'abord un tuple en mémoire avec les deux valeurs actuelles[^python-tutorial-datastructures].
+Les développeurs appellent cette création implicite le *tuple packing* (emballage en tuple).
+Ensuite seulement, Python déballe ce tuple dans les variables de gauche[^python-tutorial-datastructures].
+L'affectation multiple combine donc emballage puis déballage en une seule instruction.
+
+Parfois, un tuple contient une information dont tu n'as pas besoin pour ton calcul.
+Tu dois quand même prévoir une variable à sa position pour respecter le compte exact.
+Par convention, les développeurs utilisent le nom `_` (tiret bas) pour une valeur ignorée.
+Pour Python, `_` reste une variable ordinaire.
+Ce nom signale simplement à toute personne qui relit le code que cette valeur ne sert pas.
+
+<Exemple titre="Exemple 1 : déballer une vente et échanger deux prix">
+
+```python title="deballer_vente.py"
+# Un tuple représente une vente : (produit, prix unitaire, quantité)
+sale = ("beignet sucré", 100, 15)
+
+# On déballe les trois valeurs en une ligne
+product, unit_price, quantity = sale
+total = unit_price * quantity
+print(f"{product} : {quantity} x {unit_price} FCFA = {total} FCFA")
+
+# Fatou inverse les prix de deux formules de jus
+bissap_price = 500
+ginger_price = 600
+bissap_price, ginger_price = ginger_price, bissap_price
+print(f"Nouveau prix bissap : {bissap_price} FCFA, gingembre : {ginger_price} FCFA")
+
+# Le déballage fonctionne aussi sur une chaîne de caractères
+c1, c2, c3 = "CFA"
+print(c1, c2, c3)
+```
+
+```text
+beignet sucré : 15 x 100 FCFA = 1500 FCFA
+Nouveau prix bissap : 600 FCFA, gingembre : 500 FCFA
+C F A
+```
+
+Les trois variables `product`, `unit_price` et `quantity` rendent le calcul immédiat à lire.
+L'échange inverse bien `500` et `600` sans aucune variable temporaire.
+La dernière partie montre que le déballage découpe aussi une chaîne de trois caractères lettre par lettre.
+
+</Exemple>
+
+### Capturer le reste avec une étoile `*`
+
+Que faire quand tu ne connais pas à l'avance le nombre d'éléments d'une liste ?
+Suppose qu'Ibrahima note les recettes de la semaine dans une liste.
+Sa longueur change selon les jours où le stand de Fatou reste ouvert.
+Tu veux isoler la recette du premier jour, celle du dernier jour, et garder toutes les autres ensemble.
+
+Python résout ce problème en plaçant un astérisque `*` devant *une seule* variable à gauche du signe `=`[^pep-3132].
+Python attribue d'abord les variables placées avant l'étoile.
+Il attribue ensuite les derniers éléments aux variables placées après l'étoile, de gauche à droite[^python-reference-simple-stmts].
+Tous les éléments restants sont rangés dans une liste affectée à la variable étoilée[^python-reference-simple-stmts].
+
+Tu peux placer l'étoile au début (`*others, last`), au milieu (`first, *middle, last`) ou à la fin (`first, *rest`).
+Deux règles encadrent toutefois cette écriture pour éviter toute ambiguïté :
+
+- Tu ne peux mettre qu'une seule étoile par affectation[^pep-3132]. Avec deux étoiles, Python ne saurait pas comment partager les éléments du milieu et lèverait une `SyntaxError`.
+- La variable étoilée reçoit toujours une `list`, même s'il reste un seul élément ou aucun[^python-reference-simple-stmts].
+- S'il ne reste aucun élément, elle vaut simplement `[]`[^python-reference-simple-stmts]. L'itérable doit toutefois contenir assez d'éléments pour toutes les variables sans étoile[^python-reference-simple-stmts]. Sinon, Python échoue avec une erreur `ValueError`.
+
+<Exemple titre="Exemple 2 : isoler le premier, le reste et le dernier élément">
+
+```python title="recettes_semaine.py"
+# Recettes journalières en FCFA du lundi au vendredi
+revenues = [18500, 21000, 19500, 24000, 27500]
+
+# On extrait le premier jour, le dernier jour et la liste du milieu
+monday, *middle_days, friday = revenues
+print(f"Lundi : {monday} FCFA")
+print(f"Mardi à jeudi : {middle_days}")
+print(f"Vendredi : {friday} FCFA")
+
+# Cas limite : deux éléments seulement, la liste étoilée est vide
+short_week = [15000, 20000]
+first_day, *other_days, last_day = short_week
+print(f"Reste sur semaine courte : {other_days}")
+
+# On ignore le prix unitaire avec _ pour garder seulement nom et quantité
+order = ("fataya", 250, 8)
+item_name, _, item_qty = order
+print(f"À préparer : {item_qty} {item_name}")
+```
+
+```text
+Lundi : 18500 FCFA
+Mardi à jeudi : [21000, 19500, 24000]
+Vendredi : 27500 FCFA
+Reste sur semaine courte : []
+À préparer : 8 fataya
+```
+
+Sur la semaine de cinq jours, `middle_days` capture les trois valeurs centrales dans une liste.
+Sur la semaine de deux jours, `first_day` et `last_day` prennent chacun une valeur.
+La variable `other_days` devient alors une liste vide `[]` sans provoquer d'erreur.
+
+</Exemple>
+
+### Déballer directement dans une boucle `for`
+
+Tu as déjà croisé un usage courant de l'unpacking au chapitre précédent avec `enumerate()` et `zip()`.
+Ces fonctions produisent des paires sous forme de tuples à chaque tour de boucle.
+Quand tu écris `for index, product in enumerate(products):`, Python déballe chaque paire en silence.
+Il range le numéro dans `index` et le nom dans `product` avant d'entrer dans le bloc.
+De la même façon, `for product, price in zip(products, prices):` associe puis déballe chaque couple d'éléments.
+
+Cette mécanique fonctionne pour n'importe quelle liste contenant des tuples ou des listes de même structure.
+Python appelle cela une affectation implicite.
+Même le déballage avec `*` est autorisé dans une boucle `for`[^pep-3132].
+
+Au lieu de lire `sale[0]`, `sale[1]` et `sale[2]` dans la boucle, tu écris `for product, price, qty in sales:`.
+À chaque tour, Python prend le tuple suivant et place ses valeurs dans tes trois variables.
+Il exécute ensuite le bloc indenté avec des noms clairs.
+Le corps de la boucle devient plus court, plus lisible et plus facile à maintenir.
+
+<Exemple titre="Exemple 3 : calculer la caisse du soir dans une boucle for">
+
+```python title="caisse_sandaga.py"
+# Chaque tuple contient : (produit, prix unitaire en FCFA, quantité vendue)
+daily_sales = [
+    ("beignet nature", 50, 40),
+    ("beignet coco", 100, 25),
+    ("jus de bissap", 500, 12),
+]
+
+grand_total = 0
+
+# La boucle déballe directement les trois valeurs de chaque tuple
+for product, unit_price, quantity in daily_sales:
+    line_total = unit_price * quantity
+    grand_total += line_total
+    print(f"- {product} : {line_total} FCFA")
+
+print(f"Total de la journée : {grand_total} FCFA")
+```
+
+```text
+- beignet nature : 2000 FCFA
+- beignet coco : 2500 FCFA
+- jus de bissap : 6000 FCFA
+Total de la journée : 10500 FCFA
+```
+
+Chaque ligne de `daily_sales` est déballée automatiquement à chaque tour de boucle.
+Tu manipules directement `product`, `unit_price` et `quantity` sans aucun crochet ni indice numérique.
+
+</Exemple>
+
+### Erreurs fréquentes
+
+<Erreur titre="ValueError: not enough values to unpack / too many values to unpack">
+
+**Symptôme :** Python s'arrête avec `ValueError: not enough values to unpack` ou `ValueError: too many values to unpack`.
+
+```python
+sale = ("beignet nature", 50, 40)
+product, price = sale
+```
+
+```text
+ValueError: too many values to unpack (expected 2)
+```
+
+**Cause :** Sans étoile `*`, le nombre de variables à gauche diffère du nombre d'éléments à droite[^python-tutorial-datastructures].
+Ici, `sale` contient trois valeurs, mais deux variables seulement attendent à gauche.
+
+**Correction :** Ajoute autant de variables qu'il y a d'éléments, ou utilise `_` pour ignorer une valeur.
+Tu peux aussi placer `*` devant une variable pour absorber le reste dans une liste :
+
+```python
+sale = ("beignet nature", 50, 40)
+product, price, _ = sale
+print(product, price)
+```
+
+```text
+beignet nature 50
+```
+
+</Erreur>
+
+<Erreur titre="SyntaxError avec une cible étoilée (*)">
+
+**Symptôme :** Python refuse de lancer le fichier.
+Il affiche `SyntaxError: multiple starred expressions in assignment` ou `SyntaxError: starred assignment target must be in a list or tuple`.
+
+```python
+*all_prices = [100, 200, 300]
+```
+
+```text
+SyntaxError: starred assignment target must be in a list or tuple
+```
+
+**Cause :** On ne peut pas mettre deux étoiles dans la même affectation[^pep-3132].
+De plus, une cible étoilée ne peut pas apparaître toute seule sans virgule[^pep-3132].
+
+**Correction :** Garde une seule variable avec `*` par ligne.
+Si elle est seule, ajoute une virgule après son nom pour former une cible de tuple :
+
+```python
+*all_prices, = [100, 200, 300]
+print(all_prices)
+```
+
+```text
+[100, 200, 300]
+```
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="unpacking-1">
+
+Lis le code suivant sans l'exécuter et prédis ce qu'il affiche :
+
+```python
+delivery = ("Thiès", 25, 10)
+city, boxes, _ = delivery
+a, b = city, boxes
+a, b = b, a
+print(a, b)
+```
+
+Écris ensuite ce script dans ton terminal pour vérifier ta réponse.
+
+<Solution>
+
+1. `city, boxes, _ = delivery` affecte `"Thiès"` à `city`, `25` à `boxes` et ignore `10` dans `_`.
+2. `a, b = city, boxes` donne `a = "Thiès"` et `b = 25`.
+3. `a, b = b, a` échange les deux valeurs par emballage puis déballage.
+
+Sortie affichée :
+
+```text
+25 Thiès
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="unpacking-2">
+
+Ibrahima relève les prix du sac de farine sur cinq marchés de Cotonou dans une liste :
+`flour_prices = [14500, 15000, 14800, 15200, 16000]`.
+Écris un script qui utilise l'unpacking avec `*` pour ranger le premier prix dans `first_price`.
+Range les prix du milieu dans `middle_prices` et le dernier dans `last_price`.
+Affiche enfin la somme de `middle_prices`.
+
+<Solution>
+
+```python title="farine_cotonou.py"
+flour_prices = [14500, 15000, 14800, 15200, 16000]
+
+# *middle_prices capture tous les éléments entre le premier et le dernier
+first_price, *middle_prices, last_price = flour_prices
+
+print(f"Premier : {first_price} FCFA, dernier : {last_price} FCFA")
+print(f"Somme des prix intermédiaires : {sum(middle_prices)} FCFA")
+```
+
+```text
+Premier : 14500 FCFA, dernier : 16000 FCFA
+Somme des prix intermédiaires : 45000 FCFA
+```
+
+`first_price` reçoit le premier élément (`14500`) et `last_price` reçoit le dernier (`16000`).
+La variable `middle_prices` récupère la liste `[15000, 14800, 15200]`, dont la somme vaut `45000`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'**unpacking** attribue chaque élément d'un itérable (tuple, liste, chaîne) à une variable, de gauche à droite.
+- Sans étoile `*`, il faut autant de variables à gauche que d'éléments à droite, sinon Python lève `ValueError`.
+- `a, b = b, a` échange deux variables sans variable temporaire grâce au *tuple packing* suivi du déballage.
+- La convention `_` ignore une valeur inutile. Une cible `*nom` (une seule fois) capture le reste dans une liste.
+- Dans une boucle `for`, tu peux déballer chaque tuple directement dans l'en-tête (`for product, price in sales:`).
+
+</Notion>
+
+<Notion id="dictionnaires" titre="Associer des clés et des valeurs : les dictionnaires">
+
+Au marché de Sandaga, Fatou vend plusieurs sortes de beignets : mil, niébé, banane et patate douce. Avec une liste, tu retrouves un prix par sa position numérique, comme `prices[0]` ou `prices[1]`. Mais retenir que le niébé est à l'indice `1` et la banane à l'indice `2` devient vite pénible. Tu veux retrouver un prix directement par le nom du produit.
+
+C'est exactement le rôle d'un **dictionnaire** (*dictionary*). Un dictionnaire associe chaque étiquette unique, appelée clé, à une valeur quelconque[^python-tutorial-datastructures]. Au lieu de compter les cases depuis zéro, tu interroges directement le dictionnaire avec la clé de ton choix.
+
+Quand dois-tu choisir un dictionnaire plutôt qu'une liste ? Utilise une liste quand l'ordre ou la position compte, par exemple pour tes recettes jour par jour. Choisis un dictionnaire dès que tu veux retrouver une information par un nom ou un identifiant précis.
+
+### Comment créer et lire un dictionnaire
+
+Pour créer un dictionnaire, tu places des paires `cle: valeur` entre accolades `{}`[^python-tutorial-datastructures]. Une virgule sépare chaque paire de la suivante. Une paire d'accolades vides `{}` crée un dictionnaire vide[^python-tutorial-datastructures].
+
+Tu peux aussi utiliser le constructeur `dict()` sans argument pour obtenir un dictionnaire vide[^python-stdtypes]. Avec des arguments nommés, comme `dict(mil=100, niebe=150)`, tu écris moins de guillemets[^python-stdtypes]. Cette forme ne fonctionne toutefois que pour des clés qui sont des identifiants Python valides, sans espace ni tiret[^python-stdtypes]. Pour une clé comme `"patate douce"` ou un nombre, utilise plutôt les accolades `{}` ou une liste de paires[^python-stdtypes]. Tu peux en effet passer une liste de tuples `(cle, valeur)` à `dict()`, comme `dict([("mil", 100), ("niebe", 150)])`[^python-stdtypes]. Si une clé apparaît plusieurs fois dans cette liste, la dernière valeur l'emporte[^python-stdtypes].
+
+La fonction `len()` te donne le nombre de paires contenues dans le dictionnaire[^python-stdtypes]. Un dictionnaire vide a une longueur de `0`.
+
+Pense à un répertoire de contacts dans ton téléphone. Tu ne mémorises pas que ta tante Mariama occupe la dix-septième ligne de la liste. Tu cherches simplement le nom « Mariama » pour obtenir son numéro. L'analogie a une limite : ton téléphone accepte deux contacts avec le même prénom. En Python, chaque clé est strictement unique dans un même dictionnaire[^python-tutorial-datastructures]. Si une clé est répétée, le dictionnaire ne garde qu'une seule entrée pour elle[^python-tutorial-datastructures].
+
+![Schéma d'un dictionnaire associant trois clés uniques ("mil", "niebe", "banane") à leurs valeurs respectives (100, 150, 200) pour un accès direct sans position](./assets/dictionnaires-schema.svg)
+
+Pour lire une valeur, tu écris le nom du dictionnaire suivi de la clé entre crochets[^python-tutorial-datastructures]. Par exemple, `prices["niebe"]` renvoie `150`. Si la clé manque, Python interrompt le programme et lève une **KeyError** (erreur de clé)[^python-tutorial-datastructures]. Cette erreur te signale tout de suite que la clé demandée n'existe pas.
+
+### Ajouter, modifier et comparer des dictionnaires
+
+Pour ajouter une nouvelle paire, tu utilises les crochets avec le signe `=`, comme `prices["bissap"] = 250`[^python-stdtypes]. La même syntaxe modifie une valeur déjà présente[^python-stdtypes]. Si la clé existe déjà, Python oublie l'ancienne valeur et garde la nouvelle[^python-tutorial-datastructures].
+
+Depuis Python 3.7, les dictionnaires conservent l'ordre d'insertion des clés[^python-stdtypes]. Modifier la valeur d'une clé déjà présente ne change pas sa place dans cet ordre[^python-stdtypes]. En revanche, si tu supprimes une clé puis que tu l'ajoutes après, elle se place tout à la fin[^python-stdtypes].
+
+Deux dictionnaires sont égaux avec `==` s'ils ont exactement les mêmes paires clé-valeur, peu importe leur ordre[^python-stdtypes]. En revanche, les comparaisons d'ordre comme `<` ou `>` provoquent une `TypeError`[^python-stdtypes]. Il n'existe pas d'ordre « plus petit » ou « plus grand » entre deux dictionnaires.
+
+### Vérifier une clé et supprimer une entrée
+
+Avant de lire une clé incertaine, vérifie sa présence avec le mot-clé `in`[^python-tutorial-datastructures]. L'expression `cle in d` renvoie `True` si `cle` existe dans `d`, et `False` sinon[^python-stdtypes]. Attention : `in` cherche uniquement parmi les clés, jamais parmi les valeurs. À l'inverse, `cle not in d` vérifie l'absence d'une clé[^python-stdtypes].
+
+Pour retirer une entrée, tu choisis entre `del` et `pop()` selon ton besoin. L'instruction `del d[cle]` supprime la paire correspondante sans rien renvoyer[^python-stdtypes]. Elle lève une `KeyError` si la clé est absente[^python-stdtypes].
+
+La méthode `d.pop(cle)` supprime aussi la paire, mais elle renvoie la valeur retirée[^python-stdtypes]. Tu peux donc ranger cette valeur dans une variable pour l'afficher ou l'additionner. Si tu ajoutes une valeur de secours en second argument, comme `d.pop(cle, None)`, `pop()` ne plante pas quand la clé manque[^python-stdtypes].
+
+<Exemple titre="Créer, lire et mettre à jour le tarif de Fatou">
+
+```python title="tarif_sandaga.py"
+# Tarif des beignets en FCFA
+prices = {"mil": 100, "niebe": 150, "banane": 200}
+
+# Lire un prix directement par son nom
+print("Prix du beignet au niébé :", prices["niebe"], "FCFA")
+
+# Ajouter un nouveau produit et modifier un prix existant
+prices["patate"] = 125
+prices["mil"] = 120
+
+print("Nombre de produits :", len(prices))
+print(prices)
+```
+
+```text
+Prix du beignet au niébé : 150 FCFA
+Nombre de produits : 4
+{'mil': 120, 'niebe': 150, 'banane': 200, 'patate': 125}
+```
+
+La clé `"mil"` garde sa première place après sa mise à jour. La nouvelle clé `"patate"` s'ajoute à la fin.
+
+</Exemple>
+
+<Exemple titre="Vérifier un produit avec in puis le retirer avec del et pop">
+
+```python title="gestion_stock.py"
+stock = {"mil": 40, "niebe": 25, "banane": 15, "patate": 10}
+
+# Vérifier avant de lire évite une erreur
+product = "bissap"
+if product in stock:
+    print("Quantité disponible :", stock[product])
+else:
+    print(product, "n'est pas au menu aujourd'hui.")
+
+# Retirer un produit épuisé en récupérant sa dernière quantité
+removed_qty = stock.pop("banane")
+print("Beignets banane retirés :", removed_qty)
+
+# Supprimer une entrée sans récupérer sa valeur
+del stock["patate"]
+print("Stock restant :", stock)
+```
+
+```text
+bissap n'est pas au menu aujourd'hui.
+Beignets banane retirés : 15
+Stock restant : {'mil': 40, 'niebe': 25}
+```
+
+Le test avec `in` protège la lecture de `"bissap"`. Ensuite, `pop()` renvoie `15` avant de retirer `"banane"`, alors que `del` supprime `"patate"` directement.
+
+</Exemple>
+
+### Pourquoi les clés doivent être hachables
+
+Pourquoi Python retrouve-t-il `prices["niebe"]` aussi vite dans un dictionnaire de dix mille produits ? Parce qu'il ne parcourt pas les clés une par une. En interne, Python calcule un nombre entier fixe à partir de chaque clé. Ce nombre, appelé valeur de hachage, lui indique tout de suite où chercher[^python-glossary].
+
+Pour que ce mécanisme reste fiable, toute clé doit être **hachable** (*hashable*)[^python-stdtypes]. Un objet est hachable si sa valeur de hachage ne change jamais durant sa vie[^python-glossary]. Il doit aussi pouvoir être comparé à d'autres objets[^python-glossary]. Si une clé pouvait changer après coup, Python chercherait au mauvais endroit.
+
+C'est pourquoi les types immuables simples peuvent toujours servir de clés[^python-tutorial-datastructures]. C'est le cas des chaînes `str`, des entiers `int`, des flottants `float` et des booléens `bool`. Un tuple est aussi hachable s'il ne contient que des chaînes, des nombres ou d'autres tuples immuables[^python-tutorial-datastructures]. En revanche, une liste, un dictionnaire ou un tuple contenant une liste sont modifiables[^python-tutorial-datastructures]. Python refuse donc de les utiliser comme clés[^python-stdtypes].
+
+Un piège discret mérite ton attention : des clés égales selon `==` désignent la même entrée[^python-stdtypes]. Ainsi, `1`, `1.0` et `True` ont la même valeur de hachage et pointent vers la même case[^python-stdtypes]. Si tu utilises `1` puis `True` comme clés, ils modifient exactement la même entrée[^python-stdtypes]. Les valeurs associées aux clés, elles, n'ont aucune contrainte[^python-stdtypes]. Tu peux ranger des nombres, des listes ou même d'autres dictionnaires comme valeurs.
+
+<Exemple titre="Utiliser un tuple comme clé entre Dakar et Thiès">
+
+```python title="tarifs_villes.py"
+# Clé composée d'un tuple (ville, produit) : les deux chaînes sont immuables
+regional_prices = {
+    ("Dakar", "mil"): 100,
+    ("Dakar", "niebe"): 150,
+    ("Thies", "mil"): 75,
+}
+
+# Ajouter un tarif pour Thiès
+regional_prices[("Thies", "niebe")] = 125
+
+key = ("Thies", "mil")
+if key in regional_prices:
+    print("Prix du mil à Thiès :", regional_prices[key], "FCFA")
+```
+
+```text
+Prix du mil à Thiès : 75 FCFA
+```
+
+Le tuple `("Thies", "mil")` ne contient que des chaînes immuables. Python l'accepte donc sans problème comme clé.
+
+</Exemple>
+
+### Erreurs fréquentes
+
+<Erreur titre="KeyError sur une clé absente">
+
+**Symptôme** : ton programme s'arrête avec le message `KeyError: 'gingembre'`.
+
+```python title="erreur_cle.py"
+prices = {"mil": 100, "niebe": 150}
+print(prices["gingembre"])
+```
+
+```text
+KeyError: 'gingembre'
+```
+
+**Cause** : la clé demandée ne figure pas dans le dictionnaire. Cela vient souvent d'une faute de frappe ou d'une majuscule différente. Le même problème arrive avec `del d[cle]` ou `d.pop(cle)` sans valeur par défaut[^python-stdtypes].
+
+**Correction** : teste d'abord la présence de la clé avec `in`. Pour une suppression, donne une valeur par défaut à `pop()`.
+
+```python title="correction_cle.py"
+prices = {"mil": 100, "niebe": 150}
+product = "gingembre"
+
+if product in prices:
+    print(prices[product])
+else:
+    print("Produit inconnu :", product)
+
+# Suppression sans erreur si la clé manque
+removed = prices.pop(product, None)
+print("Supprimé :", removed)
+```
+
+```text
+Produit inconnu : gingembre
+Supprimé : None
+```
+
+</Erreur>
+
+<Erreur titre="TypeError: unhashable type: 'list'">
+
+**Symptôme** : Python refuse ton dictionnaire avec `TypeError: unhashable type: 'list'`.
+
+```python title="erreur_liste_cle.py"
+routes = {["Dakar", "Kaolack"]: 3500}
+```
+
+```text
+TypeError: unhashable type: 'list'
+```
+
+**Cause** : tu as utilisé une liste comme clé. Une liste reste modifiable après sa création, donc elle n'est pas hachable[^python-tutorial-datastructures].
+
+**Correction** : remplace la liste par un tuple immuable contenant des chaînes ou des nombres.
+
+```python title="correction_tuple_cle.py"
+routes = {("Dakar", "Kaolack"): 3500}
+print(routes[("Dakar", "Kaolack")], "FCFA")
+```
+
+```text
+3500 FCFA
+```
+
+</Erreur>
+
+<Erreur titre="Chercher une valeur avec in au lieu d'une clé">
+
+**Symptôme** : tu testes `150 in prices` pour vérifier si ce prix existe, et Python renvoie `False`.
+
+```python title="erreur_in_valeur.py"
+prices = {"mil": 100, "niebe": 150}
+print("150 est dans prices ?", 150 in prices)
+print("niebe est dans prices ?", "niebe" in prices)
+```
+
+```text
+150 est dans prices ? False
+niebe est dans prices ? True
+```
+
+**Cause** : l'opérateur `in` vérifie la présence d'une clé dans le dictionnaire, pas d'une valeur[^python-stdtypes].
+
+**Correction** : vérifie toujours une clé avec `in`. Tu verras dans une prochaine leçon comment parcourir les valeurs d'un dictionnaire.
+
+</Erreur>
+
+<MiniExercice id="dictionnaires-1">
+
+Ibrahima tient les comptes du kiosque de jus à Abidjan. Crée un dictionnaire `drinks` qui associe `"bissap"` à `300`, `"gingembre"` à `400` et `"tamarin"` à `350`. Ajoute ensuite `"baobab"` au prix de `500`, puis passe le prix du `"bissap"` à `350`. Affiche enfin le nombre total de boissons avec `len()` et le dictionnaire complet.
+
+<Solution>
+
+```python title="exo_kiosque.py"
+drinks = {"bissap": 300, "gingembre": 400, "tamarin": 350}
+drinks["baobab"] = 500
+drinks["bissap"] = 350
+
+print("Nombre de boissons :", len(drinks))
+print(drinks)
+```
+
+```text
+Nombre de boissons : 4
+{'bissap': 350, 'gingembre': 400, 'tamarin': 350, 'baobab': 500}
+```
+
+On crée le dictionnaire avec `{cle: valeur}`. On ajoute `"baobab"` et on met à jour `"bissap"` avec `=`. `len(drinks)` compte les `4` paires présentes.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="dictionnaires-2">
+
+Reprends le dictionnaire `prices = {"mil": 100, "niebe": 150, "banane": 200}`. Écris un programme qui vérifie si `order = "niebe"` est disponible avec `in` et affiche son prix. Retire ensuite `"banane"` avec `pop()` en affichant le prix retiré. Tente enfin de retirer `"patate"` sans provoquer d'erreur.
+
+<Solution>
+
+```python title="exo_commande.py"
+prices = {"mil": 100, "niebe": 150, "banane": 200}
+order = "niebe"
+
+if order in prices:
+    print(order, ":", prices[order], "FCFA")
+else:
+    print(order, "est indisponible.")
+
+removed_price = prices.pop("banane")
+print("Prix retiré pour banane :", removed_price)
+
+# Second argument None pour éviter KeyError si la clé manque
+missing = prices.pop("patate", None)
+print("Résultat pour patate :", missing)
+```
+
+```text
+niebe : 150 FCFA
+Prix retiré pour banane : 200
+Résultat pour patate : None
+```
+
+Le test `if order in prices:` garantit que `prices[order]` existe avant la lecture. Pour `"patate"`, le second argument de `pop()` évite `KeyError` et renvoie `None`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un dictionnaire (`{cle: valeur}`) associe des clés uniques à des valeurs quelconques et garde l'ordre d'insertion.
+- `d[cle]` lit ou modifie une valeur ; si la clé manque à la lecture ou avec `del`, Python lève `KeyError`.
+- `cle in d` teste uniquement la présence d'une clé, et `d.pop(cle, defaut)` supprime une clé sans planter.
+- Une clé doit être hachable (`str`, `int`, `float`, `tuple` d'immuables) ; une liste ne peut pas servir de clé.
+
+</Notion>
+
+<Notion id="methodes-dict" titre="Lire sans erreur et mettre à jour : get, setdefault, update">
+
+Au marché de Sandaga, à Dakar, Fatou tient le stand de beignets. Son neveu Ibrahima note les prix et les stocks dans un dictionnaire Python. En fin de journée, un client demande soudain un jus de tamarin, absent de la carte. Si Ibrahima écrit `prices["tamarin"]`, le programme s'arrête aussitôt sur une erreur.
+
+Toute la journée de comptes est alors interrompue pour un seul produit inconnu. Dans un programme réel, les données manquent souvent ou arrivent en plusieurs fois. Tu dois savoir lire une clé absente sans tout bloquer. Tu dois aussi initialiser une nouvelle entrée sans écraser les anciennes, et appliquer une livraison complète. Trois méthodes répondent à ces besoins : `get()`, `setdefault()` et `update()`.
+
+### Lire sans planter avec `get()`
+
+Quand tu demandes une clé absente avec des crochets `d[cle]`, Python lève une **KeyError** (erreur de clé introuvable)[^python-tutorial-datastructures]. Ton script s'interrompt avant d'afficher le bilan de la journée. Pour éviter ce plantage, tu pourrais écrire un test `if cle in d:` avant chaque lecture. Mais cette écriture répète deux fois le nom du dictionnaire et allonge vite ton code.
+
+La méthode `get(cle, defaut)` résout ce problème en une seule étape. Elle cherche la clé dans le dictionnaire et renvoie sa valeur si elle existe[^python-library-stdtypes]. Si la clé manque, `get()` renvoie `defaut` au lieu de lever une erreur[^python-library-stdtypes]. Sans second argument, cette **valeur par défaut** (*default value*) vaut `None`[^python-library-stdtypes].
+
+Retiens un point essentiel : `get()` ne modifie jamais le dictionnaire. Il se contente de lire et de répondre. Si le tamarin est absent, `prices.get("tamarin", 0)` renvoie `0`. Pourtant, `"tamarin"` reste absent du dictionnaire après cet appel.
+
+Pense aussi à bien choisir ta valeur par défaut selon le cas. Si le stock de `"bissap"` vaut `0`, `stock.get("bissap", 0)` renvoie `0`. Si `"tamarin"` est absent, `stock.get("tamarin", 0)` renvoie aussi `0`. Pour distinguer un produit épuisé d'un produit inconnu, laisse la valeur par défaut à `None`. Tu testes ensuite `if tamarin_stock is None:` avant d'afficher un message.
+
+### Initialiser une clé absente avec `setdefault()`
+
+Parfois, lire une valeur ne suffit pas. Ibrahima veut regrouper les commandes par client dans un dictionnaire. Quand une cliente commande pour la première fois, il faut créer sa liste de produits. S'il utilise `get(client, [])`, la liste créée reste temporaire et n'entre jamais dans le dictionnaire.
+
+Sans `setdefault()`, tu devrais écrire un bloc `if` de trois lignes avant chaque ajout. Il faudrait vérifier `if client not in grouped:`, créer `grouped[client] = []`, puis seulement ajouter l'article.
+
+La méthode `setdefault(cle, defaut)` fait tout cela en une seule ligne. Si la clé existe déjà, elle renvoie simplement sa valeur actuelle sans rien modifier[^python-library-stdtypes]. Si la clé est absente, elle insère cette **paire clé-valeur** (*key-value pair*) avec `defaut`, puis renvoie `defaut`[^python-library-stdtypes]. Là encore, `defaut` vaut `None` par défaut si tu ne donnes pas de second argument[^python-library-stdtypes].
+
+Compare bien `get()` et `setdefault()`. Le premier lit seulement et laisse le dictionnaire intact. Le second modifie le dictionnaire si la clé manque, mais protège les clés déjà présentes. Comme `setdefault()` renvoie toujours la valeur liée à la clé, tu peux agir dessus tout de suite. Par exemple, si cette valeur est une liste, tu peux enchaîner `.append(...)` sur la même ligne.
+
+### Mettre à jour en place avec `update()`
+
+En fin de matinée, Fatou reçoit une livraison et ajuste certains tarifs. Modifier chaque clé une par une avec `d[cle] = valeur` prend beaucoup de lignes. La méthode `update()` applique toutes ces modifications en un seul appel.
+
+Elle accepte trois formats en entrée. Tu peux lui donner un autre dictionnaire, comme `stock.update(delivery)`[^python-library-stdtypes]. Tu peux aussi lui passer une suite de paires de deux éléments, comme une liste de tuples[^python-library-stdtypes]. Enfin, tu peux écrire des arguments nommés, par exemple `stock.update(bissap=500)`[^python-library-stdtypes]. Attention : les arguments nommés exigent des identifiants Python valides (sans espace, tiret ni chiffre au début). Pour une clé comme `"jus de tamarin"`, passe plutôt un dictionnaire ou une liste de tuples.
+
+Pour chaque paire reçue, Python ajoute la clé si elle manque. Si la clé existe déjà, `update()` écrase l'ancienne valeur avec la nouvelle[^python-library-stdtypes]. C'est l'inverse exact de `setdefault()`, qui n'écrase jamais une valeur existante.
+
+Un dictionnaire conserve l'ordre d'insertion de ses clés[^python-library-stdtypes]. Quand `update()` modifie une clé déjà présente, cette clé garde sa place d'origine[^python-library-stdtypes]. Les nouvelles clés s'ajoutent simplement à la fin du dictionnaire.
+
+Enfin, retiens la règle des objets modifiables (*mutable*). Comme `append()` sur une liste, `update()` modifie le dictionnaire **en place** (*in-place*) et renvoie toujours `None`[^python-library-stdtypes]. Tu ne dois jamais écrire `stock = stock.update(delivery)`, sinon tu perds tout ton dictionnaire.
+
+### L'analogie du classeur d'Ibrahima
+
+Imagine le classeur de tarifs et de stocks d'Ibrahima posé sur le comptoir. Chaque fiche porte le nom d'un produit et son stock actuel.
+
+Avec `get("tamarin", 0)`, Ibrahima cherche la fiche « tamarin ». Il ne la trouve pas, donc il annonce `0` à voix haute. Le classeur reste fermé et intact.
+
+Avec `setdefault("tamarin", [])`, il cherche la fiche « tamarin ». Comme elle manque, il insère une nouvelle fiche vide dans le classeur avant de te la tendre. Tu peux ensuite y noter des commandes qui resteront bien rangées.
+
+Avec `update(delivery)`, Ibrahima prend le bon de livraison du matin. Il recopie chaque ligne dans le classeur. S'il trouve une ancienne fiche, il raye l'ancien chiffre et écrit le nouveau à sa place.
+
+Cette analogie montre aussi la limite de `get()` avec une liste. Si tu écris `d.get("tamarin", [])`, Python te tend une feuille volante hors du classeur. Tout ce que tu notes dessus est perdu pour le dictionnaire.
+
+### Quelle méthode choisir ?
+
+Chaque méthode répond à une situation précise :
+- Pour lire une clé sans risque et sans toucher au dictionnaire, choisis `get()`.
+- Pour initialiser une clé absente sans jamais écraser une valeur déjà présente, choisis `setdefault()`.
+- Pour ajouter plusieurs clés ou remplacer d'anciennes valeurs d'un seul coup, choisis `update()`.
+
+![Comparaison des méthodes get, setdefault et update sur un dictionnaire : get lit sans modifier, setdefault insère si la clé manque, et update ajoute ou écrase les paires en place en renvoyant None](./assets/methodes-dict-schema.svg)
+
+<Exemple titre="Consulter les prix et les stocks sans erreur avec get()">
+
+```python title="lecture_prix.py"
+# Prix en FCFA au stand de Fatou
+prices = {"beignet": 100, "bissap": 500, "bouye": 600}
+
+# Lecture d'une clé présente
+print("Bissap :", prices.get("bissap"))
+
+# Lecture d'une clé absente sans valeur par défaut
+print("Tamarin (défaut None) :", prices.get("tamarin"))
+
+# Lecture d'une clé absente avec valeur par défaut
+print("Tamarin (défaut 0) :", prices.get("tamarin", 0))
+
+# Distinguer un produit absent d'un prix nul
+tamarin_price = prices.get("tamarin")
+if tamarin_price is None:
+    print("Produit non vendu aujourd'hui.")
+
+# Le dictionnaire n'a pas été modifié
+print("Dictionnaire :", prices)
+```
+
+```text
+Bissap : 500
+Tamarin (défaut None) : None
+Tamarin (défaut 0) : 0
+Produit non vendu aujourd'hui.
+Dictionnaire : {'beignet': 100, 'bissap': 500, 'bouye': 600}
+```
+
+Le premier appel trouve `"bissap"` et renvoie `500`. Les deux appels suivants ne trouvent pas `"tamarin"` et renvoient `None`, puis `0`. Grâce à `None`, le test `if tamarin_price is None:` repère clairement que le produit n'est pas à la carte. À la fin, `"tamarin"` n'apparaît toujours pas dans `prices`.
+
+</Exemple>
+
+<Exemple titre="Regrouper des commandes par client avec setdefault()">
+
+```python title="commandes_clients.py"
+# Liste des commandes de la matinée (client, produit)
+orders = [
+    ("Awa", "beignet"),
+    ("Moussa", "bissap"),
+    ("Awa", "bouye"),
+]
+
+grouped = {}
+
+for client, item in orders:
+    # Crée une liste vide seulement si le client est absent
+    client_items = grouped.setdefault(client, [])
+    client_items.append(item)
+
+# Un second setdefault sur une clé présente n'écrase rien
+awa_list = grouped.setdefault("Awa", [])
+print("Awa :", awa_list)
+print("Tout :", grouped)
+```
+
+```text
+Awa : ['beignet', 'bouye']
+Tout : {'Awa': ['beignet', 'bouye'], 'Moussa': ['bissap']}
+```
+
+Au premier passage pour `"Awa"`, `setdefault()` insère une liste vide et la renvoie. Au second passage, `"Awa"` existe déjà, donc `setdefault()` renvoie sa liste existante sans l'effacer. La boucle `for client, item in orders` déballe chaque tuple en deux variables à chaque tour.
+
+</Exemple>
+
+<Exemple titre="Appliquer une livraison et de nouveaux tarifs avec update()">
+
+```python title="mise_a_jour_stock.py"
+stock = {"beignet": 20, "bissap": 10, "bouye": 8}
+
+# Livraison reçue : un nouveau produit et un réassort
+delivery = {"beignet": 50, "gingembre": 15}
+result = stock.update(delivery)
+
+print("Retour de update :", result)
+print("Après livraison :", stock)
+
+# Mise à jour avec une liste de tuples (utile pour des clés avec espaces)
+stock.update([("jus de tamarin", 6), ("bissap", 25)])
+print("Après tuples :", stock)
+
+# Mise à jour rapide avec des arguments nommés
+stock.update(bouye=12)
+print("Après arguments nommés :", stock)
+```
+
+```text
+Retour de update : None
+Après livraison : {'beignet': 50, 'bissap': 10, 'bouye': 8, 'gingembre': 15}
+Après tuples : {'beignet': 50, 'bissap': 25, 'bouye': 8, 'gingembre': 15, 'jus de tamarin': 6}
+Après arguments nommés : {'beignet': 50, 'bissap': 25, 'bouye': 12, 'gingembre': 15, 'jus de tamarin': 6}
+```
+
+La variable `result` vaut `None` car `update()` agit en place. La clé `"beignet"` garde sa première position, mais sa valeur passe de `20` à `50`. La liste de tuples permet d'ajouter `"jus de tamarin"`, une clé qui contient des espaces.
+
+</Exemple>
+
+<Erreur titre="Réaffecter le résultat de update() écrase le dictionnaire par None">
+
+**Symptôme :** juste après une mise à jour, ton programme lève `AttributeError: 'NoneType' object has no attribute 'get'` ou affiche `None` à la place de tes données.
+
+**Cause :** tu as écrit `stock = stock.update(delivery)`. Comme `update()` modifie le dictionnaire en place et renvoie `None`, tu as remplacé `stock` par `None`.
+
+**Correction :** appelle toujours `stock.update(delivery)` seul sur sa ligne, sans signe `=`.
+
+```python title="correction_update.py"
+stock = {"beignet": 20, "bissap": 10}
+delivery = {"beignet": 50}
+
+# Correct : appel sans réaffectation
+stock.update(delivery)
+print(stock)
+```
+
+```text
+{'beignet': 50, 'bissap': 10}
+```
+
+</Erreur>
+
+<Erreur titre="Oublier que get() ne range pas la valeur par défaut dans le dictionnaire">
+
+**Symptôme :** tu ajoutes des éléments à la liste renvoyée par `d.get(cle, [])`, mais le dictionnaire reste vide.
+
+**Cause :** `get()` crée la liste par défaut pour te la renvoyer, mais ne l'insère pas dans `d`. Tes ajouts se font sur une liste isolée qui disparaît ensuite.
+
+**Correction :** remplace `get()` par `setdefault()` dès que tu veux modifier et conserver la valeur par défaut dans le dictionnaire.
+
+```python title="correction_setdefault.py"
+orders = {}
+
+# Correct : setdefault insère la liste si "Awa" manque
+orders.setdefault("Awa", []).append("beignet")
+orders.setdefault("Awa", []).append("bissap")
+print(orders)
+```
+
+```text
+{'Awa': ['beignet', 'bissap']}
+```
+
+</Erreur>
+
+<MiniExercice id="methodes-dict-1">
+
+Lis le code ci-dessous sans l'exécuter. Prédis les deux lignes exactes qui vont s'afficher.
+
+```python title="prediction_dict.py"
+stock = {"mil": 10, "sorgho": 5}
+a = stock.get("mais", 0)
+b = stock.setdefault("sorgho", 20)
+c = stock.setdefault("mais", 12)
+stock.update({"mil": 18, "niebe": 7})
+
+print(a, b, c)
+print(stock)
+```
+
+<Solution>
+
+Voici les deux lignes affichées :
+
+```text
+0 5 12
+{'mil': 18, 'sorgho': 5, 'mais': 12, 'niebe': 7}
+```
+
+Raisonnement pas à pas :
+- `stock.get("mais", 0)` renvoie `0` car `"mais"` est absent, sans modifier `stock`.
+- `stock.setdefault("sorgho", 20)` trouve `"sorgho"` et renvoie sa valeur actuelle `5` sans l'écraser par `20`.
+- `stock.setdefault("mais", 12)` ne trouve pas `"mais"`, l'insère avec `12` et renvoie `12`.
+- `stock.update({"mil": 18, "niebe": 7})` remplace `"mil"` par `18` et ajoute `"niebe": 7` à la fin.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="methodes-dict-2">
+
+Fatou démarre la journée avec le dictionnaire `prices = {"beignet": 100, "bissap": 500}`. Écris un court script qui :
+1. ajoute `"gingembre"` au prix de `300` avec `setdefault()`, sans toucher aux autres prix ;
+2. met à jour `"bissap"` à `550` et ajoute `"bouye"` à `600` en un seul appel à `update()` ;
+3. affiche le prix de `"tamarin"` (absent) avec `get()` en renvoyant `0` par défaut, puis affiche `prices`.
+
+<Solution>
+
+```python title="tarifs_fatou.py"
+prices = {"beignet": 100, "bissap": 500}
+
+# 1. Ajouter gingembre seulement s'il manque
+prices.setdefault("gingembre", 300)
+
+# 2. Mettre à jour bissap et ajouter bouye en place
+prices.update({"bissap": 550, "bouye": 600})
+
+# 3. Lire un produit absent sans erreur
+print("Tamarin :", prices.get("tamarin", 0))
+print("Tarifs :", prices)
+```
+
+```text
+Tamarin : 0
+Tarifs : {'beignet': 100, 'bissap': 550, 'gingembre': 300, 'bouye': 600}
+```
+
+On utilise `setdefault()` pour protéger une éventuelle clé existante. On appelle ensuite `update()` pour écraser `"bissap"` et ajouter `"bouye"`. Enfin, `get()` évite une `KeyError` sur `"tamarin"`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `d.get(cle, defaut)` lit une clé sans jamais lever `KeyError` et ne modifie pas le dictionnaire.
+- `d.setdefault(cle, defaut)` renvoie la valeur existante, ou insère `cle: defaut` si la clé manque.
+- `d.update(autre)` ajoute les nouvelles clés et écrase les anciennes en place, en gardant l'ordre des clés existantes.
+- `update()` renvoie toujours `None` : appelle-la seule sur sa ligne, sans signe `=`.
+
+</Notion>
+
+<Notion id="parcourir-dict" titre="Parcourir un dictionnaire">
+
+Au marché de Sandaga, à Dakar, Fatou ferme son étal le soir. Elle veut afficher la liste de ses beignets et calculer la recette totale du jour. Dans son cahier Python, les ventes sont rangées dans un **dictionnaire** (*dictionary*). Chaque parfum sert de clé, et le montant encaissé sert de valeur. Jusqu'ici, tu as lu une clé précise quand tu connaissais son nom exact. Comment traiter toutes les entrées d'un coup, sans connaître chaque nom à l'avance ?
+
+Tu pourrais écrire une ligne par produit, mais cette solution casse vite. Dès que Fatou ajoute un nouveau parfum, il faut modifier le programme. Python permet heureusement de parcourir tout un dictionnaire avec une boucle `for`. Tu peux lire uniquement les clés, uniquement les valeurs, ou les deux ensemble. Chaque choix répond à un besoin précis et repose sur un mécanisme simple.
+
+Quand tu écris `for key in sales:`, Python parcourt directement les clés du dictionnaire[^python-library-stdtypes]. Cette écriture est un raccourci pour `for key in sales.keys():`. Tu n'obtiens donc que les noms des produits, jamais leurs montants. Tu peux ensuite lire `sales[key]` dans la boucle pour retrouver la valeur. Cette approche fonctionne, mais elle oblige Python à chercher chaque clé une seconde fois.
+
+Pour travailler uniquement sur les montants, appelle la méthode `values()` sur le dictionnaire[^python-library-stdtypes]. Elle donne accès à toutes les valeurs, sans leurs clés. C'est idéal pour additionner une recette ou chercher le plus gros montant. Tu peux aussi vérifier avec `in` si un nombre précis figure dans les valeurs. La méthode `values()` évite de manipuler des clés dont tu n'as pas besoin.
+
+Souvent, tu as besoin du nom du produit et de son montant en même temps. Dans ce cas, utilise la méthode `items()`[^python-tutorial-datastructures]. Elle fournit chaque paire `(cle, valeur)` sous forme d'un **tuple** (une suite ordonnée et non modifiable de valeurs).
+
+Comme tu as déjà vu l'unpacking (déballage), tu peux écrire `for flavor, amount in sales.items():`[^python-tutorial-datastructures]. À chaque tour de boucle, Python extrait le tuple `(cle, valeur)` suivant. Il range la clé dans `flavor` et la valeur dans `amount`. Tu évites ainsi de chercher `sales[flavor]` à chaque ligne. Le code devient plus court, plus lisible et plus direct.
+
+Tu te demandes peut-être dans quel ordre Python sort les éléments d'un dictionnaire. Depuis Python 3.7, l'ordre d'insertion est garanti lors du parcours[^python-library-stdtypes]. Le premier produit ajouté sort en premier, et le dernier sort en dernier. Mettre à jour la valeur d'une clé déjà présente ne change pas sa place. Cet ordre stable rend les affichages prévisibles pour l'utilisateur.
+
+Un détail important explique comment ces méthodes fonctionnent en mémoire. `keys()`, `values()` et `items()` ne fabriquent pas une nouvelle liste copiée du dictionnaire. Elles renvoient chacune une **vue** (*dictionary view*), un objet léger qui regarde directement le dictionnaire d'origine[^python-library-stdtypes]. Si tu ajoutes ou modifies un produit, une vue déjà créée reflète ce changement aussitôt. Tu économises ainsi de la mémoire, même sur un grand dictionnaire.
+
+Pense à la vitrine vitrée de l'étal de Fatou au marché. Regarder par `keys()`, c'est ne lire que les étiquettes des plats. Regarder par `values()`, c'est ne voir que les tas de pièces de monnaie. Regarder par `items()`, c'est voir chaque étiquette posée devant son tas de pièces. Si Fatou retire un plat de l'étal, la vitrine montre aussitôt l'étal à jour. Elle n'a pas besoin de refaire une photo pour cela.
+
+Cette analogie a toutefois une limite importante en Python. Dans la vraie vie, tu peux ajouter ou retirer un plat pendant que quelqu'un compte. En Python, ajouter ou supprimer des clés pendant le parcours d'une vue perturbe l'itération[^python-library-stdtypes]. Python peut rater des entrées ou arrêter le programme. Il lève alors une erreur **RuntimeError** (une erreur d'exécution qui signale une opération impossible pendant que le code tourne).
+
+En revanche, modifier la valeur d'une clé déjà présente pendant la boucle ne change pas la taille du dictionnaire. C'est quand tu ajoutes ou retires une clé que la structure interne bouge. Pour filtrer ou nettoyer un dictionnaire, il faut donc séparer les étapes. Tu peux d'abord lister les clés à retirer, puis les supprimer après la boucle. Tu peux aussi construire un nouveau dictionnaire vide et y copier uniquement les entrées voulues.
+
+![Schéma comparant les trois façons de parcourir un dictionnaire : for k in sales ou .keys() renvoie les clés seules, .values() renvoie les valeurs, et .items() renvoie les paires (clé, valeur).](./assets/parcourir-dict-schema.svg)
+
+Voyons d'abord comment utiliser ces trois parcours sur les ventes d'une journée à Sandaga.
+
+<Exemple titre="Afficher le bilan des ventes avec keys, values et items">
+
+```python title="bilan_sandaga.py"
+# Recettes du jour en FCFA par parfum de beignet
+sales = {
+    "mil": 4500,
+    "niebe": 6000,
+    "banane": 3500,
+}
+
+# 1. Parcourir les clés directement
+print("Produits vendus :")
+for flavor in sales:
+    print("-", flavor)
+
+# 2. Parcourir les valeurs pour calculer le total
+total = 0
+for amount in sales.values():
+    total += amount
+print("Recette totale :", total, "FCFA")
+
+# 3. Parcourir les paires (clé, valeur) avec items()
+print("Détail par produit :")
+for flavor, amount in sales.items():
+    print(f"{flavor} : {amount} FCFA")
+```
+
+```text
+Produits vendus :
+- mil
+- niebe
+- banane
+Recette totale : 14000 FCFA
+Détail par produit :
+mil : 4500 FCFA
+niebe : 6000 FCFA
+banane : 3500 FCFA
+```
+
+Les trois boucles suivent exactement l'ordre d'insertion : `"mil"`, puis `"niebe"`, puis `"banane"`. Tu remarques aussi que `sum(sales.values())` donnerait le même total en une seule ligne.
+
+</Exemple>
+
+Dans un programme réel, Ibrahima, le neveu de Fatou, veut souvent nettoyer le dictionnaire des stocks le soir. Par exemple, il veut retirer tous les parfums dont le stock est tombé à zéro. S'il supprime une clé directement dans la boucle `for`, Python bloque l'exécution. Voici la bonne méthode pour éviter ce piège.
+
+<Exemple titre="Nettoyer un dictionnaire sans modifier sa taille pendant la boucle">
+
+```python title="nettoyer_stock.py"
+# Stock restant en fin de journée
+stock = {
+    "mil": 12,
+    "niebe": 0,
+    "banane": 5,
+    "gingembre": 0,
+}
+
+# Étape 1 : repérer les clés à retirer dans une liste à part
+to_remove = []
+for flavor, quantity in stock.items():
+    if quantity == 0:
+        to_remove.append(flavor)
+
+# Étape 2 : supprimer ces clés après la fin du parcours
+for flavor in to_remove:
+    del stock[flavor]
+
+print("Stock restant :", stock)
+```
+
+```text
+Stock restant : {'mil': 12, 'banane': 5}
+```
+
+Ici, le repérage et la suppression sont séparés en deux boucles distinctes. Le dictionnaire `stock` ne change donc jamais de taille pendant son propre parcours. Tu peux aussi créer un nouveau dictionnaire et n'y copier que les articles encore en stock.
+
+</Exemple>
+
+Les vues renvoyées par `keys()`, `values()` et `items()` ont deux autres propriétés utiles. Elles restent liées au dictionnaire en direct, et elles acceptent le test d'appartenance `in`[^python-library-stdtypes]. Cela permet de vérifier si une valeur précise figure dans le dictionnaire. Un simple `valeur in d` ne cherche que dans les clés, jamais dans les valeurs.
+
+<Exemple titre="Observer une vue dynamique et tester une valeur avec in">
+
+```python title="vue_dynamique.py"
+prices = {"mil": 100, "niebe": 150}
+
+# Création d'une vue sur les valeurs avant modification
+price_view = prices.values()
+print("Avant ajout :", list(price_view))
+
+# Ajout d'un nouveau produit dans le dictionnaire
+prices["banane"] = 200
+print("Après ajout :", list(price_view))
+
+# Tester si un tarif de 150 FCFA existe dans les valeurs
+print("Tarif 150 présent ?", 150 in prices.values())
+print("Tarif 500 présent ?", 500 in prices.values())
+```
+
+```text
+Avant ajout : [100, 150]
+Après ajout : [100, 150, 200]
+Tarif 150 présent ? True
+Tarif 500 présent ? False
+```
+
+Tu vois que `price_view` contient `200` après l'ajout, même sans avoir rappelé `prices.values()`. L'opérateur `in` sur `prices.values()` permet aussi de vérifier directement la présence d'un prix.
+
+</Exemple>
+
+Deux erreurs reviennent très souvent quand on débute avec les boucles sur les dictionnaires.
+
+<Erreur titre="RuntimeError: dictionary changed size during iteration">
+
+Tu ajoutes ou supprimes une clé dans un dictionnaire pendant que tu le parcours avec `for`.
+
+```python title="erreur_taille.py"
+stock = {"mil": 12, "niebe": 0, "banane": 5}
+
+for flavor in stock:
+    if stock[flavor] == 0:
+        del stock[flavor]
+```
+
+```text
+RuntimeError: dictionary changed size during iteration
+```
+
+**Cause** : Python interdit d'ajouter ou de retirer des entrées pendant qu'une boucle parcourt le dictionnaire[^python-library-stdtypes]. Changer seulement la valeur d'une clé existante (`stock[flavor] = 10`) reste possible, car la taille ne bouge pas.
+
+**Correction** : parcours une liste figée des clés avec `for flavor in list(stock.keys()):`. Tu peux aussi collecter les clés à supprimer dans une liste, puis utiliser `del` après la boucle.
+
+</Erreur>
+
+<Erreur titre="ValueError: too many values to unpack (expected 2)">
+
+Tu veux récupérer la clé et la valeur en même temps, mais tu oublies `.items()` après le dictionnaire.
+
+```python title="erreur_items.py"
+prices = {"mil": 100, "niebe": 150}
+
+for flavor, price in prices:
+    print(flavor, price)
+```
+
+```text
+ValueError: too many values to unpack (expected 2)
+```
+
+**Cause** : sans `.items()`, la boucle `for` ne fournit que les clés une par une (`"mil"`, puis `"niebe"`). Python essaie alors de découper la chaîne `"mil"` en deux variables (`flavor` et `price`). Comme `"mil"` contient trois lettres, ce déballage échoue avec une `ValueError`.
+
+**Correction** : ajoute `.items()` dès que tu veux récupérer la clé et la valeur dans deux variables après `for` : `for flavor, price in prices.items():`[^python-tutorial-datastructures].
+
+</Erreur>
+
+Vérifie maintenant que tu sais choisir le bon parcours et éviter ces pièges.
+
+<MiniExercice id="parcourir-dict-1">
+
+À Abidjan, Aminata vend du jus de gingembre, de bissap et de tamarin. Elle range sa recette du jour dans `revenue = {"gingembre": 8500, "bissap": 12000, "tamarin": 6500}`. Écris un script qui parcourt `revenue` avec `.items()`. Il doit afficher le total des ventes et le nom du jus le plus rentable.
+
+<Solution>
+
+Il faut parcourir les paires `(jus, montant)` avec `revenue.items()`. Cela permet d'additionner les montants et de retenir la clé associée au plus grand montant.
+
+```python
+revenue = {"gingembre": 8500, "bissap": 12000, "tamarin": 6500}
+
+total = 0
+best_drink = ""
+best_amount = -1
+
+for drink, amount in revenue.items():
+    total += amount
+    if amount > best_amount:
+        best_amount = amount
+        best_drink = drink
+
+print("Total :", total, "FCFA")
+print("Meilleure vente :", best_drink, "avec", best_amount, "FCFA")
+```
+
+On obtient `Total : 27000 FCFA` et `Meilleure vente : bissap avec 12000 FCFA`. Utiliser `.items()` évite d'avoir à relire `revenue[drink]` dans la boucle.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="parcourir-dict-2">
+
+À Bamako, Moussa gère les commandes d'un kiosque dans `orders = {"cafe": 4, "the": 0, "bissap": 3, "eau": 0}`. Il veut garder seulement les boissons commandées au moins une fois, mais son code plante. Explique pourquoi, puis écris une version corrigée qui crée un nouveau dictionnaire `active_orders`.
+
+{/* ne pas exécuter : code volontairement erroné à corriger dans l'exercice */}
+```python
+orders = {"cafe": 4, "the": 0, "bissap": 3, "eau": 0}
+for drink in orders:
+    if orders[drink] == 0:
+        del orders[drink]
+```
+
+<Solution>
+
+Le code plante avec `RuntimeError: dictionary changed size during iteration`. En effet, il supprime des clés dans `orders` pendant que la boucle `for` le parcourt. Pour corriger sans modifier `orders` pendant l'itération, on crée un nouveau dictionnaire vide `active_orders`. On y ajoute ensuite seulement les paires dont la quantité est supérieure à zéro.
+
+```python
+orders = {"cafe": 4, "the": 0, "bissap": 3, "eau": 0}
+active_orders = {}
+
+for drink, quantity in orders.items():
+    if quantity > 0:
+        active_orders[drink] = quantity
+
+print(active_orders)
+```
+
+`active_orders` vaut `{'cafe': 4, 'bissap': 3}`, et aucune erreur n'est levée.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Écrire `for key in d:` parcourt uniquement les clés du dictionnaire, dans l'ordre d'insertion.
+- `d.values()` donne accès aux valeurs seules ; `d.items()` donne les paires `(cle, valeur)` à déballer avec `for key, value in d.items():`.
+- `keys()`, `values()` et `items()` renvoient des vues dynamiques qui reflètent les changements du dictionnaire sans le copier.
+- N'ajoute ni ne supprime jamais de clés dans un dictionnaire pendant que tu le parcours, sinon Python lève `RuntimeError`.
+
+</Notion>
+
+<Notion id="donnees-imbriquees" titre="Des données imbriquées : listes de dictionnaires">
+
+Au marché de Sandaga, Fatou ne note plus seulement le prix de ses beignets. Elle veut enregistrer chaque vente avec l'heure, le produit, la quantité et le prix unitaire. Comment ranger toutes ces fiches dans une seule variable pour calculer la recette totale ?
+
+Une simple liste de prix ne suffit pas. Elle mélange les montants sans indiquer quel produit a été vendu. Un seul dictionnaire ne suffit pas non plus. Ses clés sont uniques : il ne peut pas garder dix ventes de beignets au mil. La solution consiste à combiner les deux collections pour créer une **donnée imbriquée** (*nested data*). C'est une collection placée à l'intérieur d'une autre collection.
+
+### Mettre des dictionnaires dans une liste
+
+En Python, une liste peut contenir d'autres listes[^python-tutorial-intro], et un dictionnaire associe des clés à n'importe quel objet[^python-stdtypes]. Tu peux donc placer des dictionnaires dans une liste. Pour suivre les ventes de Fatou, on utilise une liste de dictionnaires.
+
+Imagine un classeur de fiches clients. Le classeur joue le rôle de la liste. Ses fiches sont rangées dans l'ordre et numérotées `0`, `1`, `2`… Chaque fiche à l'intérieur est un dictionnaire. Elle contient des cases nommées : `"time"`, `"product"`, `"qty"` et `"price"`.
+
+Cette analogie montre bien la séparation des rôles. La liste externe garde l'ordre chronologique. Elle accepte plusieurs ventes d'un même produit. Le dictionnaire interne nomme chaque information pour qu'on la lise sans hésiter. L'analogie a pourtant une limite. Sur papier, toutes les fiches ont les mêmes cases imprimées. En Python, deux dictionnaires d'une même liste peuvent avoir des clés différentes.
+
+### Lire et modifier une valeur en deux étapes
+
+Pour lire une valeur dans une liste de dictionnaires, enchaîne les crochets de gauche à droite[^python-tutorial-intro]. Tu choisis d'abord le dictionnaire dans la liste grâce à son indice entier. Puis tu choisis la valeur dans ce dictionnaire grâce à sa clé.
+
+![Schéma de sales : indices 0 et 1 vers deux dictionnaires, et sales[1]['qty'] vaut 4](./assets/donnees-imbriquees-schema.svg)
+
+Regarde comment Python lit `sales[1]["qty"]` sur le schéma :
+
+1. Python évalue `sales[1]` et trouve le deuxième dictionnaire de la liste.
+2. Sur ce dictionnaire, Python cherche la clé `"qty"` et renvoie `4`.
+
+Tu peux aussi modifier une valeur de la même façon, par exemple `sales[1]["qty"] = 5`. Si tu écris `sales[1]["note"] = "client fidèle"`, Python ajoute cette clé. Elle s'ajoute uniquement dans le deuxième dictionnaire.
+
+Attention toutefois aux accès directs. Si l'indice n'existe pas, Python lève une `IndexError`[^python-tutorial-intro]. Si le dictionnaire existe mais que la clé manque, Python lève une `KeyError`[^python-tutorial-datastructures]. Pour lire une clé facultative sans erreur, utilise `.get(cle, defaut)` sur le dictionnaire visé[^python-stdtypes]. Si la clé manque, elle renvoie `defaut` (ou `None` sans second argument).
+
+<Exemple titre="Enregistrer, lire et corriger des ventes">
+
+```python title="ventes_sandaga.py"
+sales = [
+    {"time": "08:15", "product": "mil", "qty": 3, "price": 100},
+    {"time": "08:30", "product": "niebe", "qty": 4, "price": 150},
+]
+
+# Lire la quantité de la deuxième vente
+print("Quantité vente 2 :", sales[1]["qty"])
+
+# Corriger une erreur de saisie sur la première vente
+sales[0]["qty"] = 5
+
+# Ajouter une nouvelle vente à la fin de la liste
+sales.append({"time": "09:05", "product": "banane", "qty": 2, "price": 200})
+
+print("Nombre de ventes :", len(sales))
+print("Première vente :", sales[0])
+```
+
+```text
+Quantité vente 2 : 4
+Nombre de ventes : 3
+Première vente : {'time': '08:15', 'product': 'mil', 'qty': 5, 'price': 100}
+```
+
+</Exemple>
+
+L'exemple montre que `sales.append(...)` ajoute un troisième dictionnaire à la liste. La ligne `sales[0]["qty"] = 5` change uniquement la quantité de la première fiche.
+
+### Parcourir, calculer et filtrer une liste de dictionnaires
+
+En pratique, Fatou ne connaît pas d'avance l'indice de chaque vente. Elle utilise une boucle `for` pour parcourir tous les dictionnaires un par un. À chaque tour, la variable de boucle reçoit un dictionnaire complet. Tu peux alors lire ses champs par leur clé.
+
+Pour filtrer les enregistrements, crée une nouvelle liste vide avant la boucle. Ajoutes-y ensuite les éléments choisis. La documentation officielle recommande de créer une nouvelle liste. C'est plus sûr que de modifier la liste pendant le parcours[^python-tutorial-datastructures].
+
+De même, tu ne peux pas écrire `"bissap" in sales` pour savoir si du bissap a été vendu. Dans une liste de dictionnaires, `in` cherche un dictionnaire complet, pas une valeur à l'intérieur. Pour vérifier une condition sur un champ, parcours la liste avec `for`. Tu peux t'arrêter dès la première correspondance avec `break`, ou tout compter avec un accumulateur.
+
+<Exemple titre="Calculer la recette et filtrer les ventes de bissap">
+
+```python title="bilan_journee.py"
+sales = [
+    {"product": "mil", "qty": 5, "price": 100},
+    {"product": "bissap", "qty": 3, "price": 250, "discount": 50},
+    {"product": "niebe", "qty": 4, "price": 150},
+    {"product": "bissap", "qty": 2, "price": 250},
+]
+
+total_revenue = 0
+bissap_sales = []
+
+for sale in sales:
+    # Utiliser get() car la clé "discount" est absente sur certaines ventes
+    discount = sale.get("discount", 0)
+    amount = sale["qty"] * sale["price"] - discount
+    total_revenue += amount
+
+    if sale["product"] == "bissap":
+        bissap_sales.append(sale)
+
+print("Recette totale :", total_revenue, "FCFA")
+print("Ventes de bissap :", len(bissap_sales))
+```
+
+```text
+Recette totale : 2300 FCFA
+Ventes de bissap : 2
+```
+
+</Exemple>
+
+Ici, `sale.get("discount", 0)` évite une `KeyError` sur les ventes sans remise. La boucle calcule `2 300` FCFA de recette et isole `2` ventes de bissap.
+
+### L'autre sens : des listes ou des dictionnaires dans un dictionnaire
+
+Parfois, la liste de dictionnaires n'est pas la forme la plus pratique. Ibrahima, le neveu de Fatou, prépare les tournées de livraison à Dakar. Il veut retrouver tout de suite la liste des commandes d'un quartier donné, comme Médina ou Parcelles Assainies. Il utilise alors un dictionnaire dont les valeurs sont des listes.
+
+Comment choisir entre les deux formes ? Pose-toi une question simple : comment vas-tu chercher l'information ? Si tu veux traiter chaque événement dans l'ordre, choisis une liste de dictionnaires. Si tu veux regrouper des éléments sous un nom unique et y accéder vite, choisis un dictionnaire de listes.
+
+Le principe d'accès reste identique : tu lis de gauche à droite. Tu donnes d'abord la clé du dictionnaire externe. Ensuite, tu donnes l'indice dans la liste interne. Tu peux aussi parcourir le dictionnaire externe avec `.items()` pour lire chaque groupe et sa liste[^python-tutorial-datastructures].
+
+<Exemple titre="Regrouper les commandes par quartier">
+
+```python title="livraisons_dakar.py"
+deliveries = {
+    "Medina": ["mil", "bissap", "niebe"],
+    "Plateau": ["banane", "mil"],
+}
+
+# Lire la première commande du quartier Medina
+print("Première commande Medina :", deliveries["Medina"][0])
+
+# Ajouter une commande pour Plateau
+deliveries["Plateau"].append("bissap")
+
+# Parcourir chaque quartier et compter ses commandes
+for district, items in deliveries.items():
+    print(district, "->", len(items), "articles")
+```
+
+```text
+Première commande Medina : mil
+Medina -> 3 articles
+Plateau -> 3 articles
+```
+
+</Exemple>
+
+L'accès `deliveries["Medina"][0]` lit d'abord la liste du quartier, puis son premier élément. La boucle avec `.items()` décompose ensuite chaque paire clé-valeur pour compter les articles par quartier.
+
+### Le piège du partage de références lors de la copie
+
+En Python, une simple affectation comme `backup = sales` ne copie pas les données[^python-tutorial-intro]. Les deux noms désignent la même liste en mémoire. Si tu ajoutes une vente dans `backup`, elle apparaît aussi dans `sales`.
+
+Tu penses peut-être éviter ce piège avec `backup = sales.copy()` ou `backup = sales[:]`. Attention : ces écritures créent seulement une **copie superficielle** (*shallow copy*)[^python-tutorial-intro][^python-stdtypes][^python-copy]. Python fabrique une nouvelle liste externe. Mais il y range des références vers les mêmes dictionnaires d'origine[^python-copy].
+
+Reprenons l'analogie du classeur. Une copie superficielle photocopie seulement la couverture et l'index. Tu tiens deux classeurs différents, mais ils pointent vers les mêmes fiches papier. Si tu ajoutes ou retires une fiche dans le second classeur, le premier ne change pas. Mais si tu corriges un chiffre sur une fiche, la modification touche les deux classeurs.
+
+Pour obtenir deux listes indépendantes, copie aussi chaque dictionnaire interne. Tu peux le faire avec une boucle qui appelle `.copy()` sur chaque dictionnaire[^python-stdtypes][^python-copy]. Si tes données ont encore plus de niveaux imbriqués, utilise `copy.deepcopy()` après `import copy`. Cette fonction fait une **copie profonde** (*deep copy*) et duplique tous les étages[^python-copy].
+
+<Exemple titre="Copie superficielle contre copie indépendante">
+
+```python title="copie_ventes.py"
+import copy
+
+sales = [
+    {"product": "mil", "qty": 3},
+    {"product": "niebe", "qty": 4},
+]
+
+# Copie superficielle : la liste est neuve, les dictionnaires sont partagés
+shallow_backup = sales.copy()
+shallow_backup[0]["qty"] = 99
+print("Original après copie superficielle :", sales[0]["qty"])
+
+# Copie indépendante de chaque dictionnaire interne
+sales[0]["qty"] = 3
+independent_backup = []
+for sale in sales:
+    independent_backup.append(sale.copy())
+
+independent_backup[0]["qty"] = 50
+print("Original après copie indépendante :", sales[0]["qty"])
+print("Copie indépendante :", independent_backup[0]["qty"])
+
+# Copie profonde en une ligne avec le module copy
+deep_backup = copy.deepcopy(sales)
+deep_backup[0]["qty"] = 80
+print("Original après deepcopy :", sales[0]["qty"])
+```
+
+```text
+Original après copie superficielle : 99
+Original après copie indépendante : 3
+Copie indépendante : 50
+Original après deepcopy : 3
+```
+
+</Exemple>
+
+Avec `shallow_backup = sales.copy()`, changer `shallow_backup[0]["qty"]` a modifié `sales[0]["qty"]` à `99`. En copiant chaque dictionnaire avec `sale.copy()`, l'original reste à `3`.
+
+<Erreur titre="KeyError ou IndexError sur un accès imbriqué">
+
+**Symptôme** : Python s'arrête avec `IndexError: list index out of range` ou `KeyError: 'discount'`.
+
+**Cause** : L'indice dépasse la taille de la liste, ou la clé manque dans ce dictionnaire.
+
+**Correction** : Parcours la liste avec `for` au lieu d'indices fixes. Utilise `.get()` pour toute clé facultative.
+
+```python title="acces_sur.py"
+sales = [{"product": "mil", "qty": 3}]
+
+for sale in sales:
+    discount = sale.get("discount", 0)
+    print(sale["product"], "- remise :", discount)
+```
+
+```text
+mil - remise : 0
+```
+
+</Erreur>
+
+<Erreur titre="La liste d'origine change quand tu modifies sa copie">
+
+**Symptôme** : Après `copy_sales = sales.copy()`, changer `copy_sales[0]["price"]` modifie aussi `sales[0]["price"]`.
+
+**Cause** : `.copy()` sur une liste fait une copie superficielle. La nouvelle liste pointe vers les mêmes dictionnaires internes.
+
+**Correction** : Construis une nouvelle liste en copiant chaque dictionnaire avec `.copy()`. Utilise `copy.deepcopy()` s'il y a plus de niveaux.
+
+```python title="copie_sure.py"
+sales = [{"product": "mil", "price": 100}]
+copy_sales = []
+for sale in sales:
+    copy_sales.append(sale.copy())
+
+copy_sales[0]["price"] = 200
+print("Original :", sales[0]["price"], "| Copie :", copy_sales[0]["price"])
+```
+
+```text
+Original : 100 | Copie : 200
+```
+
+</Erreur>
+
+<MiniExercice id="donnees-imbriquees-1">
+
+Ibrahima note trois produits en stock dans une liste de dictionnaires :
+`products = [{"name": "mil", "stock": 12, "unit_price": 100}, {"name": "niebe", "stock": 8, "unit_price": 150}, {"name": "bissap", "stock": 5, "unit_price": 250}]`.
+Écris un script Python qui affiche le nom du deuxième produit. Calcule ensuite et affiche la valeur totale du stock en FCFA.
+
+<Solution>
+
+On accède au deuxième produit par l'indice `1`, puis à son nom avec `"name"`. Ensuite, une boucle `for` multiplie `stock` par `unit_price` et l'ajoute à `total_value`.
+
+```python title="valeur_stock.py"
+products = [
+    {"name": "mil", "stock": 12, "unit_price": 100},
+    {"name": "niebe", "stock": 8, "unit_price": 150},
+    {"name": "bissap", "stock": 5, "unit_price": 250},
+]
+
+print("Deuxième produit :", products[1]["name"])
+
+total_value = 0
+for item in products:
+    total_value += item["stock"] * item["unit_price"]
+
+print("Valeur totale du stock :", total_value, "FCFA")
+```
+
+```text
+Deuxième produit : niebe
+Valeur totale du stock : 3650 FCFA
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="donnees-imbriquees-2">
+
+Fatou reçoit des commandes où la clé `"discount"` est parfois absente :
+`orders = [{"client": "Awa", "total": 2500}, {"client": "Moussa", "total": 2200, "discount": 400}, {"client": "Koffi", "total": 3000, "discount": 500}]`.
+Écris une boucle `for` qui crée une nouvelle liste `big_orders`. Elle doit contenir les commandes dont le montant net (`total` moins la remise) dépasse `2 000` FCFA.
+
+<Solution>
+
+On lit `"discount"` avec `.get("discount", 0)` pour éviter une `KeyError` sur Awa. On calcule le montant net, puis on ajoute le dictionnaire dans `big_orders`.
+
+```python title="grosses_commandes.py"
+orders = [
+    {"client": "Awa", "total": 2500},
+    {"client": "Moussa", "total": 2200, "discount": 400},
+    {"client": "Koffi", "total": 3000, "discount": 500},
+]
+
+big_orders = []
+for order in orders:
+    net_amount = order["total"] - order.get("discount", 0)
+    if net_amount > 2000:
+        big_orders.append(order)
+
+print(big_orders)
+```
+
+```text
+[{'client': 'Awa', 'total': 2500}, {'client': 'Koffi', 'total': 3000, 'discount': 500}]
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une liste de dictionnaires range des fiches dans l'ordre : la liste donne l'ordre, chaque dictionnaire nomme les champs.
+- On lit une valeur imbriquée de gauche à droite : d'abord l'indice, puis la clé (`sales[1]["qty"]`).
+- Utilise `.get(cle, defaut)` sur un dictionnaire interne pour éviter `KeyError` sur une clé facultative.
+- Pour filtrer, crée une nouvelle liste pendant la boucle `for` au lieu de modifier la liste parcourue.
+- Une copie superficielle (`.copy()`, `[:]`) partage les dictionnaires internes : copie chaque dictionnaire pour les rendre indépendants.
+
+</Notion>
+
+<Notion id="ensembles" titre="Sans doublons : les ensembles">
+
+À la fin de la journée au marché de Sandaga, Fatou et son neveu Ibrahima relisent le cahier des ventes. La liste contient des dizaines de fois `"beignet mil"`, `"bissap"` ou `"bouye"`. Comment obtenir en une ligne la liste des produits différents vendus aujourd'hui ? Et comment vérifier très vite si un produit figure déjà au menu sans parcourir toute la liste ?
+
+Une liste garde chaque élément à sa place, même s'il apparaît vingt fois. Pour éliminer les répétitions et tester une présence rapidement, Python propose un autre conteneur : un **ensemble** (*set*)[^python-tutorial-datastructures].
+
+### Créer un ensemble et éviter le piège du vide
+
+Tu peux créer un ensemble de deux façons[^python-tutorial-datastructures]. Quand tu connais déjà les valeurs, tu les places entre accolades, séparées par des virgules : `{"beignet mil", "bissap", "bouye"}`[^python-tutorial-datastructures]. Quand tu pars d'une collection existante, tu appelles `set()` avec un itérable[^python-stdtypes]. Cet itérable peut être une liste, un tuple ou une chaîne de caractères.
+
+Attention si tu passes une seule chaîne de caractères à `set()`. Comme une chaîne est un itérable, `set("mil")` découpe le mot lettre par lettre. Il crée l'ensemble des trois lettres `'m'`, `'i'` et `'l'`. Pour créer un ensemble contenant le mot entier `"mil"`, écris plutôt `{"mil"}` avec des accolades.
+
+Attention aussi quand tu veux partir d'une collection vide. Pour créer un ensemble vide, tu dois écrire `set()`[^python-tutorial-datastructures]. Si tu écris `{}` avec des accolades vides, Python crée un dictionnaire vide, jamais un ensemble[^python-tutorial-datastructures]. Les dictionnaires utilisent les mêmes accolades, et Python leur réserve le cas vide `{}`.
+
+### Suppression des doublons, hachage et absence d'ordre
+
+Lorsqu'un élément entre dans un ensemble, Python ne le pose pas simplement à la suite des autres. Il calcule d'abord une empreinte numérique fixe à partir de cet élément : sa **valeur de hachage** (*hash value*)[^python-glossary]. Cette empreinte sert d'adresse interne pour ranger l'élément[^python-glossary].
+
+Imagine un tampon de pointage à l'entrée d'une réunion de commerçantes à Dakar. Chaque participante reçoit son coup de tampon une seule fois sur la fiche des présences. Même si elle sort puis revient trois fois dans la salle, son nom n'est tamponné qu'une fois. De plus, l'organisatrice retrouve son nom en ouvrant le registre directement à la bonne lettre.
+
+En Python, le principe est proche : si tu ajoutes `"bissap"` une deuxième fois, il produit la même empreinte. Python voit que la case est déjà occupée et ignore le doublon[^python-tutorial-datastructures]. Comme les éléments sont rangés d'après leur empreinte, l'ensemble ne mémorise ni leur position ni leur ordre d'arrivée[^python-stdtypes].
+
+L'analogie avec le registre papier s'arrête ici : sur papier, les noms restent souvent dans l'ordre d'inscription. Dans un ensemble Python, l'ordre d'affichage diffère souvent de l'ordre attendu[^python-tutorial-datastructures]. Par conséquent, tu ne peux pas lire un élément par sa position avec `[0]` ni découper avec un slicing[^python-stdtypes]. Si tu essaies `products[0]`, Python lève une erreur `TypeError`.
+
+En revanche, tu peux compter les éléments avec `len()` et parcourir l'ensemble avec une boucle `for`[^python-stdtypes]. Si tu as besoin d'un affichage trié après avoir supprimé les doublons, appelle `sorted()` sur ton ensemble. Cette fonction renvoie une nouvelle liste classée par ordre alphabétique ou numérique.
+
+### Tester rapidement la présence avec in
+
+Sur une grande liste de 10 000 ventes, l'opérateur `in` doit parfois parcourir presque toute la liste. Il vérifie les éléments un par un jusqu'à trouver le bon. Sur un ensemble, le test `in` fonctionne autrement grâce à la valeur de hachage[^python-glossary].
+
+Python calcule l'empreinte de la valeur cherchée, puis regarde directement à la case correspondante[^python-glossary]. Que l'ensemble contienne dix éléments ou dix mille, la réponse arrive très vite[^python-tutorial-datastructures]. C'est pourquoi on utilise souvent un ensemble dès qu'un programme doit tester de nombreuses appartenances.
+
+![Schéma comparant une liste ordonnée avec doublons, sa conversion par set() en un ensemble sans doublons ni indices, et la différence entre set() et les accolades vides](./assets/ensembles-schema.svg)
+
+<Exemple titre="Extraire les produits distincts des ventes de Fatou">
+
+```python title="produits_uniques.py"
+# Liste des ventes du matin avec plusieurs répétitions
+morning_sales = ["beignet mil", "bissap", "beignet mil", "bouye", "bissap"]
+
+# Conversion en ensemble pour supprimer les doublons
+unique_products = set(morning_sales)
+print("Produits triés :", sorted(unique_products))
+print("Nombre de produits :", len(unique_products))
+
+# Piège de set("mil") vs {"mil"}
+print("set('mil') compte :", len(set("mil")), "lettres")
+print("{'mil'} compte :", len({"mil"}), "mot")
+
+# Piège classique : {} crée un dict, set() crée un ensemble vide
+print("Type de {} :", type({}))
+print("Type de set() :", type(set()))
+```
+
+```text
+Produits triés : ['beignet mil', 'bissap', 'bouye']
+Nombre de produits : 3
+set('mil') compte : 3 lettres
+{'mil'} compte : 1 mot
+Type de {} : <class 'dict'>
+Type de set() : <class 'set'>
+```
+
+Les cinq ventes donnent seulement trois produits dans `unique_products`, et `sorted()` permet de les afficher dans un ordre fixe. Les quatre dernières lignes montrent la différence entre `set("mil")` et `{"mil"}`, ainsi que celle entre `{}` et `set()`.
+
+</Exemple>
+
+### Ajouter et retirer des éléments
+
+Un ensemble est un objet modifiable : tu peux ajouter ou retirer des valeurs après sa création[^python-stdtypes]. Pour ajouter un élément, tu utilises la méthode `add()`[^python-stdtypes]. Si l'élément est déjà présent, l'ensemble ne change pas et ne produit aucune erreur.
+
+Pour retirer un élément précis, Python offre deux méthodes proches : `remove()` et `discard()`[^python-stdtypes]. La méthode `remove()` supprime l'élément, mais lève une `KeyError` s'il n'existe pas dans l'ensemble[^python-stdtypes]. La méthode `discard()` supprime l'élément s'il est là, et ne fait rien s'il est absent[^python-stdtypes].
+
+Choisis `remove()` quand l'absence de l'élément révèle un bug dans ton programme. Par exemple, si Fatou veut retirer un produit censé être encore au menu du jour, une erreur signale une anomalie. Choisis `discard()` quand tu veux simplement t'assurer que l'élément n'est plus dans l'ensemble. Enfin, la méthode `clear()` vide entièrement l'ensemble[^python-stdtypes].
+
+<Exemple titre="Mettre à jour les ingrédients disponibles au stand">
+
+```python title="ingredients_stand.py"
+# Ingrédients disponibles en début d'après-midi
+ingredients = {"farine", "mil", "sucre"}
+
+# Ajout d'un nouvel ingrédient et test d'appartenance
+ingredients.add("gingembre")
+ingredients.add("mil")  # Déjà présent, ignoré sans erreur
+print("Gingembre présent ?", "gingembre" in ingredients)
+print("Après ajouts :", len(ingredients), "ingrédients")
+
+# Retrait sûr avec discard() même si l'élément est absent
+ingredients.discard("sucre")
+ingredients.discard("miel")  # Absent, aucune erreur
+print("Sucre encore là ?", "sucre" in ingredients)
+
+# Remise à zéro en fin de journée
+ingredients.clear()
+print("En fin de journée :", ingredients)
+```
+
+```text
+Gingembre présent ? True
+Après ajouts : 4 ingrédients
+Sucre encore là ? False
+En fin de journée : set()
+```
+
+Ajouter `"mil"` en double laisse la taille à `4`. De même, `discard("miel")` ne bloque pas le script malgré l'absence de `"miel"`. Quand `ingredients` devient vide après `clear()`, Python l'affiche `set()` pour le distinguer de `{}`.
+
+</Exemple>
+
+### Ce qui peut entrer dans un ensemble : la hachabilité
+
+Pour ranger un élément par son empreinte, Python exige que cette empreinte ne change jamais tant que l'objet existe[^python-glossary]. Un objet qui respecte cette règle et qui sait se comparer à d'autres est dit **hachable** (*hashable*)[^python-glossary].
+
+Les types immuables courants (`int`, `float`, `str`, `bool`) sont hachables[^python-glossary]. En revanche, une liste ou un dictionnaire peuvent être modifiés sur place[^python-glossary]. Comme leur contenu peut changer à tout moment, ils ne sont pas hachables[^python-glossary]. Si tu essaies de mettre une liste dans un ensemble, Python refuse immédiatement avec une `TypeError`.
+
+Un tuple est immuable, mais il n'est hachable que si tous ses propres éléments sont hachables[^python-glossary]. Par exemple, `(1, "A")` entre sans problème dans un ensemble. À l'inverse, `(1, ["A", "B"])` est refusé car il contient une liste. Cette même règle s'applique aux clés d'un dictionnaire[^python-glossary].
+
+<Note>
+
+Dans la prochaine leçon, tu verras comment combiner deux ensembles avec les opérations mathématiques : union, intersection et différence.
+
+</Note>
+
+<Exemple titre="Un élément non hachable : la liste refusée">
+
+```python title="pieges_ensembles.py"
+# Un tuple de valeurs immuables est hachable et accepté
+stalls = {(1, "A"), (2, "B")}
+print("Emplacement (1, 'A') occupé ?", (1, "A") in stalls)
+
+# Tenter d'ajouter une liste échoue car une liste est modifiable
+stalls.add([3, "C"])
+```
+
+```text
+Emplacement (1, 'A') occupé ? True
+TypeError: unhashable type: 'list'
+```
+
+Python valide le tuple `(1, "A")`, puis stoppe dès qu'il rencontre la liste `[3, "C"]`. Pour stocker des paires de valeurs dans un ensemble, remplace toujours les listes par des tuples.
+
+</Exemple>
+
+<Erreur titre="TypeError: 'set' object is not subscriptable">
+
+**Symptôme :** Python affiche `TypeError: 'set' object is not subscriptable` quand tu écris `products[0]`.
+
+**Cause :** Un ensemble ne garde pas l'ordre des éléments et ne possède pas d'indices numériques[^python-stdtypes].
+
+**Correction :** Parcours l'ensemble avec une boucle `for item in products:`, ou teste une présence avec `in`. Si tu as besoin d'un ordre précis, convertis d'abord l'ensemble avec `sorted(products)`.
+
+</Erreur>
+
+<Erreur titre="AttributeError: 'dict' object has no attribute 'add'">
+
+**Symptôme :** Python affiche `AttributeError: 'dict' object has no attribute 'add'` juste après `seen = {}` suivi de `seen.add("bissap")`.
+
+**Cause :** Les accolades vides `{}` créent un dictionnaire vide, qui ne possède pas de méthode `add()`[^python-tutorial-datastructures].
+
+**Correction :** Remplace `seen = {}` par `seen = set()` pour initialiser un ensemble vide.
+
+</Erreur>
+
+<Erreur titre="KeyError lors d'un remove()">
+
+**Symptôme :** Python affiche `KeyError: 'attiéké'` quand tu appelles `products.remove("attiéké")`.
+
+**Cause :** La méthode `remove()` lève une erreur dès que l'élément demandé est absent de l'ensemble[^python-stdtypes].
+
+**Correction :** Remplace `products.remove("attiéké")` par `products.discard("attiéké")` si l'élément peut déjà être absent.
+
+</Erreur>
+
+<MiniExercice id="ensembles-1">
+
+Fatou note les moyens de paiement reçus ce matin : `payments = ["Wave", "espèces", "Wave", "Orange Money", "espèces"]`. Crée un ensemble `unique_methods` sans doublons, puis ajoutes-y `"carte"`. Affiche ensuite le nombre de moyens de paiement différents, puis vérifie si `"Wave"` en fait partie.
+
+<Solution>
+
+```python title="exo_paiements.py"
+payments = ["Wave", "espèces", "Wave", "Orange Money", "espèces"]
+
+# Suppression des doublons puis ajout d'un nouveau moyen
+unique_methods = set(payments)
+unique_methods.add("carte")
+
+print("Nombre de moyens :", len(unique_methods))
+print("Wave présent ?", "Wave" in unique_methods)
+```
+
+```text
+Nombre de moyens : 4
+Wave présent ? True
+```
+
+`set(payments)` élimine les répétitions et ne garde que trois chaînes, puis `add("carte")` porte la taille de `unique_methods` à `4`. Le test `"Wave" in unique_methods` renvoie `True`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="ensembles-2">
+
+Ibrahima suit les emplacements occupés au marché dans `occupied = {(1, "A"), (2, "B")}`. Il veut retirer `(3, "C")` sans faire planter le programme si l'emplacement est absent. Il ajoute ensuite l'emplacement `4` de la rangée `"D"`. Pourquoi `occupied.add([4, "D"])` échoue-t-il, et quel code écrire à la place ?
+
+<Solution>
+
+```python title="exo_emplacements.py"
+occupied = {(1, "A"), (2, "B")}
+
+# discard() évite KeyError si (3, "C") est absent
+occupied.discard((3, "C"))
+
+# On utilise un tuple immuable au lieu d'une liste
+occupied.add((4, "D"))
+print("Emplacements :", len(occupied))
+```
+
+```text
+Emplacements : 3
+```
+
+La méthode `remove((3, "C"))` lèverait une `KeyError`, donc `discard()` est le bon choix ici. L'appel `occupied.add([4, "D"])` échoue car une liste est modifiable et non hachable. Remplace-la par le tuple `(4, "D")`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un ensemble (`set`) regroupe des éléments uniques, sans doublons et sans ordre garanti.
+- Écris `set()` pour créer un ensemble vide : `{}` crée un dictionnaire vide.
+- Tu ne peux pas accéder aux éléments par indice (`[0]`) : utilise `for`, `len()` et le test rapide `in`.
+- Utilise `add()` pour ajouter, `remove()` si l'absence est une erreur, et `discard()` pour retirer sans risquer une `KeyError`.
+- Seuls les objets hachables (nombres, chaînes, booléens, tuples d'immuables) peuvent entrer dans un ensemble, jamais une liste.
+
+</Notion>
+
+<Notion id="operations-ensembles" titre="Union, intersection, différence : opérer sur des ensembles">
+
+Au marché de Sandaga, à Dakar, Fatou tient son étal principal de beignets et de jus. Son neveu Ibrahima gère un petit kiosque près de l'arrêt de bus. Chaque soir, ils notent dans un ensemble les saveurs vendues dans la journée.
+
+Fatou veut comparer les deux listes sans écrire de longues boucles `for`. Elle cherche quatre réponses rapides. Quelles saveurs ont été vendues au total ? Lesquelles plaisent aux deux endroits ? Quelles saveurs manquent au kiosque ? Et quelles saveurs ne se vendent qu'à un seul stand ?
+
+Python propose des opérations directes pour comparer deux ensembles entre eux. Tu peux les écrire avec des symboles courts (des opérateurs) ou avec des méthodes nommées.
+
+### Quatre opérations pour comparer deux ensembles
+
+Imagine deux paniers posés sur une table au marché : le panier de Fatou et celui d'Ibrahima. Chaque opération répond à une question précise sur le contenu de ces deux paniers.
+
+La première opération rassemble tout. L'**union** (*union*) se calcule avec l'opérateur `|` ou la méthode `.union()`[^python-stdtypes]. Elle réunit toutes les saveurs vendues sur les deux stands. Le résultat est un nouvel ensemble qui contient chaque élément présent dans au moins un des deux ensembles[^python-stdtypes]. Comme dans tout ensemble, chaque saveur n'apparaît qu'une seule fois.
+
+La deuxième opération cherche les points communs. L'**intersection** (*intersection*) s'obtient avec l'opérateur `&` ou la méthode `.intersection()`[^python-stdtypes]. Elle trouve les saveurs vendues à la fois à l'étal principal et au kiosque. Seuls les éléments présents dans les deux ensembles à la fois sont conservés[^python-stdtypes].
+
+La troisième opération retire ce qui est déjà ailleurs. La **différence** (*difference*) se calcule avec l'opérateur `-` ou la méthode `.difference()`[^python-stdtypes]. Elle trouve les saveurs vendues chez Fatou mais absentes du kiosque. L'ordre compte ici : `A - B` garde ce qui est dans `A` et absent de `B`[^python-stdtypes]. À l'inverse, `B - A` garde ce qui est dans `B` et absent de `A`.
+
+La quatrième opération isole ce qui est exclusif. La **différence symétrique** (*symmetric difference*) utilise `^` ou `.symmetric_difference()`[^python-stdtypes]. Elle garde les saveurs vendues dans un seul stand, mais pas dans les deux[^python-stdtypes]. C'est l'opposé exact de l'intersection : tu gardes tout ce qui n'est pas en commun.
+
+Revenons à l'image des deux paniers posés sur la table. Vider les deux paniers ensemble donne l'union. Garder uniquement les produits achetés par les deux personnes donne l'intersection. Mais l'analogie a une limite. Dans deux vrais paniers, deux mangues restent deux fruits séparés. En Python, un ensemble supprime tout doublon[^python-stdtypes] et ne garde aucun ordre garanti à l'affichage[^python-tutorial-datastructures].
+
+![Diagrammes de Venn montrant quatre paires de cercles A et B : pour l'union A | B les deux cercles sont colorés ; pour l'intersection A & B seule la zone centrale commune est colorée ; pour la différence A - B seule la partie de A hors de B est colorée ; pour la différence symétrique A ^ B les deux cercles sont colorés sauf la zone centrale commune.](./assets/operations-ensembles-schema.svg)
+
+Les méthodes `.union()`, `.intersection()` et `.difference()` combinent aussi plus de deux ensembles à la fois[^python-stdtypes]. Il en va de même pour les opérateurs `|`, `&` et `-`[^python-stdtypes]. Par exemple, `a | b | c` réunit trois ensembles d'un seul coup.
+
+<Exemple titre="Comparer les ventes de Fatou et d'Ibrahima">
+
+```python title="comparer_stands.py"
+main_stand = {"mil", "niebe", "banane", "bissap"}
+kiosk = {"mil", "bissap", "gingembre"}
+
+# Union : toutes les saveurs vendues au moins à un endroit
+all_flavors = main_stand | kiosk
+# Intersection : saveurs vendues aux deux endroits
+common_flavors = main_stand & kiosk
+# Différence : uniquement à l'étal principal, puis uniquement au kiosque
+only_main = main_stand - kiosk
+only_kiosk = kiosk - main_stand
+# Différence symétrique : vendues à un seul endroit, pas aux deux
+exclusive_flavors = main_stand ^ kiosk
+
+# sorted() garantit un ordre d'affichage stable pour la lecture
+print("Total :", sorted(all_flavors))
+print("Commun :", sorted(common_flavors))
+print("Étal seul :", sorted(only_main))
+print("Kiosque seul :", sorted(only_kiosk))
+print("Exclusives :", sorted(exclusive_flavors))
+```
+
+```text
+Total : ['banane', 'bissap', 'gingembre', 'mil', 'niebe']
+Commun : ['bissap', 'mil']
+Étal seul : ['banane', 'niebe']
+Kiosque seul : ['gingembre']
+Exclusives : ['banane', 'gingembre', 'niebe']
+```
+
+Les cinq résultats sont de nouveaux ensembles, sans modifier `main_stand` ni `kiosk`. Tu remarques que `only_main` et `only_kiosk` sont bien différents, car l'ordre de la soustraction change le résultat.
+
+</Exemple>
+
+### Opérateurs ou méthodes : attention aux types
+
+Tu te demandes peut-être pourquoi Python propose à la fois `|` et `.union()`, ou `&` et `.intersection()`. La différence devient capitale dès que tes données viennent d'une liste ou d'un tuple.
+
+Les opérateurs (`|`, `&`, `-`, `^`) exigent que les deux côtés soient des ensembles (`set`)[^python-stdtypes]. Si tu écris `mon_ensemble & ma_liste`, Python refuse et lève une erreur `TypeError`. Cette règle évite des erreurs silencieuses, par exemple croiser par inadvertance un ensemble avec une chaîne de caractères[^python-stdtypes].
+
+À l'inverse, les méthodes `.union()`, `.intersection()`, `.difference()` et `.symmetric_difference()` sont plus souples. Elles acceptent n'importe quel **itérable** (*iterable*, comme une liste, un tuple ou une chaîne) en argument[^python-stdtypes]. Python parcourt alors cet argument automatiquement pour calculer un nouvel ensemble[^python-stdtypes].
+
+C'est très pratique dans la vie réelle. Les commandes reçues par téléphone arrivent souvent dans une liste, avec parfois des doublons. Grâce aux méthodes, tu croises ton ensemble de stock directement avec cette liste. Tu n'as pas besoin de la convertir d'abord.
+
+<Exemple titre="Croiser un ensemble de stock avec une liste de commandes">
+
+```python title="commandes_matin.py"
+stock = {"mil", "niebe", "bissap", "bouye"}
+# Liste de commandes reçues le matin (avec un doublon)
+orders = ["mil", "gingembre", "bissap", "mil"]
+
+# Les méthodes acceptent directement la liste en argument
+ready_to_deliver = stock.intersection(orders)
+missing_in_stock = set(orders).difference(stock)
+untouched_stock = stock.difference(orders)
+
+print("Livrables :", sorted(ready_to_deliver))
+print("Manquants :", sorted(missing_in_stock))
+print("Non commandés :", sorted(untouched_stock))
+```
+
+```text
+Livrables : ['bissap', 'mil']
+Manquants : ['gingembre']
+Non commandés : ['bouye', 'niebe']
+```
+
+Ici, `stock.intersection(orders)` fonctionne directement sur la liste et ignore le doublon `"mil"`. Pour chercher ce qui manque au stock, on part de `set(orders)` afin d'appeler `.difference(stock)`.
+
+</Exemple>
+
+### Tester l'inclusion et les éléments communs
+
+Parfois, Fatou ne veut pas créer un nouvel ensemble. Elle veut juste une réponse par vrai ou faux (`True` ou `False`). Est-ce que toutes les saveurs d'une commande sont disponibles ? Est-ce que deux fournisseurs proposent des produits totalement différents ?
+
+Pour vérifier si chaque élément de `A` appartient à `B`, utilise `.issubset(B)` ou `<=`[^python-stdtypes]. On dit alors que `A` est un sous-ensemble de `B`. L'opérateur strict `<` vérifie en plus que `A` est différent de `B` : `B` possède au moins un élément de plus[^python-stdtypes].
+
+Dans l'autre sens, `.issuperset(B)` ou `>=` teste si `A` contient tous les éléments de `B`[^python-stdtypes]. L'opérateur strict `>` vérifie que `A` contient `B` avec au moins un élément de plus[^python-stdtypes]. Les méthodes `.issubset()` et `.issuperset()` acceptent tout itérable[^python-stdtypes]. Au contraire, `<=`, `<`, `>=` et `>` exigent deux ensembles[^python-stdtypes].
+
+Pour savoir si deux ensembles n'ont aucun élément en commun, utilise `.isdisjoint(other)`[^python-stdtypes]. Cette méthode accepte aussi tout itérable et renvoie `True` uniquement si l'intersection est vide[^python-stdtypes].
+
+Attention à un piège classique : comparer des ensembles avec `<` et `>` ne fonctionne pas comme comparer des nombres[^python-stdtypes]. Si deux ensembles non vides n'ont aucun élément commun, aucun n'est contenu dans l'autre. Dans ce cas, `a < b`, `a == b` et `a > b` renvoient tous `False`[^python-stdtypes].
+
+### Modifier un ensemble sur place
+
+Jusqu'ici, chaque opération créait un nouvel ensemble sans toucher aux ensembles de départ. Parfois, Ibrahima veut simplement mettre à jour son stock existant quand une livraison arrive.
+
+Python propose quatre opérateurs d'affectation augmentée qui modifient l'ensemble directement en mémoire :
+
+- `a |= b` (ou `a.update(b)`) ajoute tous les éléments de `b` dans `a`[^python-stdtypes].
+- `a &= b` (ou `a.intersection_update(b)`) ne garde dans `a` que les éléments communs avec `b`[^python-stdtypes].
+- `a -= b` (ou `a.difference_update(b)`) retire de `a` tous les éléments présents dans `b`[^python-stdtypes].
+- `a ^= b` (ou `a.symmetric_difference_update(b)`) garde dans `a` uniquement les éléments présents dans un seul des deux ensembles[^python-stdtypes].
+
+Comme pour les méthodes précédentes, `update()`, `intersection_update()`, `difference_update()` et `symmetric_difference_update()` acceptent n'importe quel itérable en argument[^python-stdtypes]. Les opérateurs `|=`, `&=`, `-=` et `^=` s'utilisent avec un ensemble à droite[^python-stdtypes].
+
+<Exemple titre="Vérifier les livraisons et mettre à jour le catalogue">
+
+```python title="gestion_catalogue.py"
+catalogue = {"mil", "niebe", "banane"}
+promo_items = {"mil", "banane"}
+drinks_delivery = ["bissap", "tamarin", "bouye"]
+
+# La promo est-elle entièrement dans le catalogue ?
+print("Promo valide :", promo_items <= catalogue)
+
+# Les boissons livrées sont-elles nouvelles par rapport à la promo ?
+print("Aucun doublon avec promo :", promo_items.isdisjoint(drinks_delivery))
+
+# Mise à jour sur place du catalogue avec la livraison (liste)
+catalogue.update(drinks_delivery)
+print("Catalogue mis à jour :", sorted(catalogue))
+
+# Retrait sur place des articles en promo
+catalogue -= promo_items
+print("Hors promo :", sorted(catalogue))
+```
+
+```text
+Promo valide : True
+Aucun doublon avec promo : True
+Catalogue mis à jour : ['banane', 'bissap', 'bouye', 'mil', 'niebe', 'tamarin']
+Hors promo : ['bissap', 'bouye', 'niebe', 'tamarin']
+```
+
+La méthode `catalogue.update(drinks_delivery)` modifie directement `catalogue` à partir d'une liste. Ensuite, `catalogue -= promo_items` retire les deux saveurs en promotion sans créer de nouvelle variable.
+
+</Exemple>
+
+<Erreur titre="TypeError: unsupported operand type(s) for &: 'set' and 'list'">
+
+**Symptôme** : Python affiche `TypeError: unsupported operand type(s) for &: 'set' and 'list'` (ou avec `|`, `-`, `^`).
+
+**Cause** : tu as utilisé un opérateur ensembliste entre un ensemble et une liste (ou un tuple, ou une chaîne). Les opérateurs exigent des ensembles des deux côtés[^python-stdtypes].
+
+**Correction** : utilise la méthode correspondante (`.intersection()`, `.union()`, `.difference()`), ou convertis d'abord la liste avec `set()`.
+
+```python title="correction_type.py"
+stock = {"mil", "bissap"}
+orders = ["mil", "bouye"]
+
+# Incorrect : stock & orders provoque TypeError
+# Correct avec la méthode :
+common = stock.intersection(orders)
+print(sorted(common))
+```
+
+```text
+['mil']
+```
+
+</Erreur>
+
+<Erreur titre="Confondre l'ordre de la différence ou la comparaison d'ensembles">
+
+**Symptôme** : ton programme renvoie les mauvais articles manquants, ou `a < b` et `a > b` donnent tous les deux `False`.
+
+**Cause** : la différence n'est pas symétrique (`a - b` diffère de `b - a`). De plus, `<` et `>` testent l'inclusion stricte, jamais la taille des ensembles[^python-stdtypes]. Deux ensembles séparés comme `{"mil"}` et `{"bissap"}` ne sont ni inférieurs ni supérieurs l'un à l'autre[^python-stdtypes].
+
+**Correction** : lis `a - b` comme « ce qui est dans `a` et pas dans `b` ». Pour comparer le nombre d'éléments, utilise `len(a) < len(b)`.
+
+```python title="ordre_et_comparaison.py"
+set_a = {"mil", "niebe"}
+set_b = {"bissap"}
+
+print("a < b :", set_a < set_b)
+print("a > b :", set_a > set_b)
+print("Comparaison de taille :", len(set_a) > len(set_b))
+```
+
+```text
+a < b : False
+a > b : False
+Comparaison de taille : True
+```
+
+</Erreur>
+
+<MiniExercice id="operations-ensembles-1">
+
+Fatou a relevé les saveurs vendues lundi et mardi :
+
+```python title="exo_saveurs.py"
+monday = {"mil", "niebe", "bissap"}
+tuesday = {"niebe", "banane", "gingembre"}
+```
+
+Écris l'expression Python qui donne :
+1. Toutes les saveurs vendues sur les deux jours.
+2. Les saveurs vendues les deux jours à la fois.
+3. Les saveurs vendues lundi mais pas mardi.
+
+<Solution>
+
+1. L'union donne toutes les saveurs : `monday | tuesday` (résultat : `{'mil', 'niebe', 'bissap', 'banane', 'gingembre'}`).
+2. L'intersection donne les saveurs communes : `monday & tuesday` (résultat : `{'niebe'}`).
+3. La différence donne ce qui est dans `monday` et absent de `tuesday` : `monday - tuesday` (résultat : `{'mil', 'bissap'}`).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="operations-ensembles-2">
+
+Ibrahima prépare des sachets d'ingrédients. Il dispose d'un ensemble d'ingrédients obligatoires et d'un panier reçu sous forme de liste :
+
+```python title="exo_panier.py"
+required = {"farine", "huile", "sucre"}
+cart = ["huile", "farine", "bissap", "sucre"]
+```
+
+Complète ce script avec deux étapes. Vérifie d'abord si tous les ingrédients obligatoires sont dans `cart`, sans convertir `cart` en ensemble. Affiche ensuite en ordre alphabétique les articles de `cart` qui ne sont pas obligatoires.
+
+<Solution>
+
+La méthode `.issubset()` accepte une liste directement, et `.difference()` sur `set(cart)` retire les éléments de `required`.
+
+```python title="exo_panier_solution.py"
+required = {"farine", "huile", "sucre"}
+cart = ["huile", "farine", "bissap", "sucre"]
+
+all_present = required.issubset(cart)
+extra_items = set(cart).difference(required)
+
+print("Tout est présent :", all_present)
+print("En trop :", sorted(extra_items))
+```
+
+```text
+Tout est présent : True
+En trop : ['bissap']
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Utilise `|` (union), `&` (intersection), `-` (différence) et `^` (différence symétrique) entre deux ensembles.
+- Retiens que `A - B` dépend de l'ordre : il garde ce qui est dans `A` sans `B`.
+- Préfère les méthodes (`.union()`, `.intersection()`, `.difference()`, `.issubset()`) quand le second argument est une liste ou un autre itérable.
+- Utilise `<=`, `>=` et `.isdisjoint()` pour tester l'inclusion ou l'absence d'éléments communs.
+- Utilise `|=`, `&=`, `-=` et `^=` (ou les méthodes `*_update()`) pour modifier un ensemble sur place.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="TypeError: 'tuple' object does not support item assignment">
+
+**Symptôme** : Python s'arrête avec `TypeError: 'tuple' object does not support item assignment` quand tu écris `product[1] = 150`. Pour un tuple à un élément écrit `(500)` sans virgule, tu obtiens `TypeError: 'int' object is not subscriptable`.
+
+**Cause** : un tuple est immuable : il interdit de modifier une case après sa création. Sans virgule finale, `(500)` reste un simple entier, pas un tuple (leçon 1).
+
+**Correction** : écris `(500,)` avec une virgule pour un tuple d'un seul élément. Pour changer une valeur, construis un nouveau tuple ou utilise une liste.
+
+</Erreur>
+
+<Erreur titre="ValueError: too many values to unpack / not enough values to unpack">
+
+**Symptôme** : lors d'un déballage `a, b = seq` ou d'une boucle `for k, v in d:`, Python lève `ValueError: too many values to unpack (expected 2)` ou `ValueError: not enough values to unpack`.
+
+**Cause** : sans `*`, le nombre de variables à gauche doit correspondre au nombre d'éléments à droite. Sur un dictionnaire, oublier `.items()` fait parcourir les clés seules (leçons 2 et 5).
+
+**Correction** : ajuste le nombre de variables (avec `_` ou `*reste`), et utilise `for k, v in d.items():` pour parcourir clés et valeurs ensemble.
+
+</Erreur>
+
+<Erreur titre="KeyError sur une clé absente">
+
+**Symptôme** : Python s'interrompt avec `KeyError: 'gingembre'` lors de `prices["gingembre"]`, `del prices["gingembre"]`, ou `products.remove("gingembre")` sur un ensemble.
+
+**Cause** : la clé ou l'élément demandé n'existe pas dans le dictionnaire ou l'ensemble (leçons 3, 4 et 7).
+
+**Correction** : utilise `prices.get("gingembre", 0)` pour lire, `prices.pop("gingembre", None)` pour retirer d'un dictionnaire, et `products.discard("gingembre")` sur un ensemble.
+
+</Erreur>
+
+<Erreur titre="RuntimeError: dictionary changed size during iteration">
+
+**Symptôme** : dans une boucle `for key in stock:`, Python lève `RuntimeError: dictionary changed size during iteration`.
+
+**Cause** : tu ajoutes ou supprimes des clés dans le dictionnaire pendant que la boucle parcourt sa vue dynamique (leçon 5).
+
+**Correction** : note d'abord les clés à retirer dans une liste, ou crée un nouveau dictionnaire.
+
+</Erreur>
+
+<Erreur titre="TypeError: unhashable type: 'list' ou accolades vides">
+
+**Symptôme** : `TypeError: unhashable type: 'list'` apparaît si tu mets une liste comme clé de dictionnaire ou dans un ensemble. De même, `AttributeError: 'dict' object has no attribute 'add'` survient après `seen = {}`.
+
+**Cause** : une liste est modifiable, donc non hachable. De plus, `{}` crée toujours un dictionnaire vide, jamais un ensemble vide (leçons 3 et 7).
+
+**Correction** : remplace la liste par un tuple d'éléments immuables, et écris `set()` pour créer un ensemble vide.
+
+</Erreur>
+
+<Erreur titre="TypeError: unsupported operand type(s) for &: 'set' and 'list'">
+
+**Symptôme** : Python refuse `stock & orders` avec `TypeError: unsupported operand type(s) for &: 'set' and 'list'` (même chose avec `|`, `-` ou `^`).
+
+**Cause** : les opérateurs ensemblistes exigent un `set` des deux côtés (leçon 8).
+
+**Correction** : utilise les méthodes `.intersection()`, `.union()` ou `.difference()`, qui acceptent n'importe quel itérable, ou convertis la liste avec `set(orders)`.
+
+</Erreur>
+
+<Resume>
+
+- Un **tuple** (`(...)`) est une séquence ordonnée et **immuable**. Un tuple d'un seul élément s'écrit avec une virgule finale : `(500,)`.
+- L'**unpacking** (`a, b, c = seq`) déballe les valeurs d'un itérable en une ligne. Une seule variable étoilée (`*reste`) capture les éléments restants dans une liste.
+- Un **dictionnaire** (`{cle: valeur}`) associe des clés uniques et **hachables** à des valeurs quelconques, dans l'ordre d'insertion.
+- Utilise `d.get()` pour lire sans erreur, `d.setdefault()` pour initialiser sans écraser, et `d.update()` pour modifier en place.
+- Parcours un dictionnaire avec `for k in d:`, `d.values()` ou `d.items()`, sans ajouter ni supprimer de clés.
+- Dans une **donnée imbriquée** (liste de dictionnaires), lis de gauche à droite (`sales[1]["qty"]`). Copie chaque dictionnaire interne (ou utilise `copy.deepcopy()`) pour éviter le partage de références.
+- Un **ensemble** (`set()`, `{a, b}`) supprime les doublons sans ordre garanti. Il teste la présence avec `in` très vite.
+- Opère sur deux ensembles avec `|` (union), `&` (intersection), `-` (différence) et `^` (différence symétrique). Utilise leurs méthodes avec une liste.
+- Passe maintenant aux exercices `0.1-ex30` à `0.1-ex34`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| dictionnaire (le) | *dictionary*, `dict` | Collection modifiable qui associe des clés uniques et hachables à des valeurs quelconques, en conservant l'ordre d'insertion (`{"mil": 100}`) | — |
+| différence symétrique (la) | *symmetric difference* | Opération sur deux ensembles (`^` ou `.symmetric_difference()`) qui garde les éléments présents dans un seul des deux, mais pas dans les deux | — |
+| donnée imbriquée (la) | *nested data* | Collection placée à l'intérieur d'une autre collection (par exemple une liste de dictionnaires) | — |
+| ensemble (l', m.) | *set* | Collection modifiable, non ordonnée et sans doublons en Python (`{"mil", "bissap"}`, `set()`) | — |
+| hachable | *hashable* | Se dit d'un objet dont l'empreinte numérique calculée par `hash()` ne change pas pendant sa vie, ce qui l'autorise comme clé de dictionnaire ou élément d'ensemble (`str`, `int`, `tuple` d'immuables) | « ha-cha-beul » |
+| intersection (l', f.) | *intersection* | Opération sur deux ensembles (`&` ou `.intersection()`) qui garde uniquement les éléments communs aux deux | — |
+| KeyError (la) | erreur de clé | Exception levée par Python quand on tente d'accéder à une clé absente dans un dictionnaire (`d[cle]`) ou un élément absent avec `remove()` | « ki-è-reur » |
+| paire clé-valeur (la) | *key-value pair* | Association d'une clé unique et de sa valeur correspondante dans un dictionnaire (`"bissap": 500`) | — |
+| RuntimeError (la) | erreur d'exécution | Exception levée par Python quand une erreur survient pendant l'exécution d'une opération impossible, par exemple modifier la taille d'un dictionnaire pendant son parcours | « reune-taïm-è-reur » |
+| tuple (le) | — | Suite ordonnée de valeurs entre parenthèses, non modifiable après sa création | « tiou-peul » |
+| tuple packing (le) | emballage en tuple | Création implicite d'un tuple en séparant plusieurs valeurs par des virgules (`a, b` à droite de `=`) | « tiou-peul pa-king » |
+| union (l', f.) | *union* | Opération sur deux ensembles (`\|` ou `.union()`) qui rassemble tous les éléments présents dans au moins un des deux ensembles, sans doublon | — |
+| unpacking (l', m.) | déballage (*sequence unpacking*) | Affectation en une ligne des éléments d'un itérable (tuple, liste, chaîne) à plusieurs variables, de gauche à droite | « eun-pa-king » |
+| valeur de hachage (la) | *hash value* | Empreinte numérique fixe calculée à partir d'un objet pour le ranger et le retrouver rapidement dans un ensemble ou un dictionnaire | — |
+| vue (de dictionnaire) (la) | *dictionary view*, *view object* | Objet dynamique renvoyé par `keys()`, `values()` ou `items()` qui reflète en direct le contenu du dictionnaire sans le copier | — |
+
+</Vocabulaire>
+
+[^python-tutorial-datastructures]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-stdtypes]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-reference-simple-stmts]: Python Software Foundation, [« 7. Simple statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 6 décembre 2026.
+
+[^pep-3132]: Python Software Foundation, [« PEP 3132 – Extended Iterable Unpacking »](https://peps.python.org/pep-3132/) (anglais), consultée le 9 décembre 2026.
+
+[^python-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-library-stdtypes]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-tutorial-intro]: Python Software Foundation, [« 3. An Informal Introduction to Python — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/introduction.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-copy]: Python Software Foundation, [« copy — Shallow and deep copy operations — Python 3.15.3 documentation »](https://docs.python.org/3/library/copy.html) (anglais), consultée le 9 décembre 2026.
