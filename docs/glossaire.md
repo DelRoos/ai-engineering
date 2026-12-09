@@ -79,8 +79,11 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | argument (l', m.) | B | *argument* | Valeur donnée à une fonction entre ses parenthèses : dans `print("Prix :", 100)`, deux arguments | « ar-guiou-mènt » | 0.1 |
 | argument nommé (l', m.) | B | *keyword argument* | Argument donné avec son nom, un signe `=` et sa valeur : `sep=" \| "` | « ki-weurd ar-guiou-mènt » | 0.1 |
 | associativité (l', f.) | B | *associativity* | Règle qui fixe l'ordre d'évaluation de deux opérateurs de même priorité (de gauche à droite, sauf `**` de droite à gauche) | — | 0.1 |
+| attribut (l', m.) | B | *attribute* | Donnée attachée à un objet en Python, lue avec un point (`sale.price`) | — | 0.1 |
+| AttributeError (l', f.) | A | erreur d'attribut | Exception levée par Python quand on tente d'accéder à un attribut inexistant ou de modifier un attribut en lecture seule (comme sur un `namedtuple`) | « a-tri-biout-è-reur » | 0.1 |
 | barre d'état (la) | B | *status bar* | Bande tout en bas de VS Code qui affiche l'état en cours, par exemple `WSL: Ubuntu` | — | 0.0 |
 | bibliothèque (la) | B | *library* | Code écrit par d'autres, qu'on importe pour s'en servir | « laï-brè-ri » | 0.1 |
+| bibliothèque standard (la) | B | *standard library* | Ensemble des modules fournis directement avec Python (`math`, `statistics`, `collections`), utilisables sans installation ni connexion | — | 0.1 |
 | binaire (le) | B | *binary* | Système de numération en base 2 (uniquement `0` et `1`) utilisé en mémoire par les ordinateurs | — | 0.1 |
 | bloc de code (le) | B | *code block*, *suite* | Ensemble d'instructions regroupées sous un en-tête terminé par `:` et délimitées par l'indentation | — | 0.1 |
 | bool | A | — | Type des valeurs de vérité `True` et `False` en Python, sous-classe de `int` | « boul » | 0.1 |
@@ -104,6 +107,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | comparaison enchaînée (la) | B | *chained comparison* | Écriture de plusieurs comparaisons sur une même ligne, comme `100 <= price <= 500` | — | 0.1 |
 | concaténation (la) | B | *concatenation* | Collage de deux chaînes de caractères bout à bout avec l'opérateur `+` | — | 0.1 |
 | debug (le), débugger | A | débogage, déboguer | Chercher et corriger un bug. « Débugger » est le seul verbe francisé admis | « di-beug » | 0.3 |
+| default_factory (la) | A | fabrique par défaut | Paramètre et attribut d'un `defaultdict` contenant la fonction appelée sans argument pour fournir la valeur initiale d'une clé absente (`None` par défaut) | « di-folt-fak-to-ri » | 0.1 |
+| defaultdict (le) | A | — | Sous-classe de `dict` du module `collections` qui appelle automatiquement une fabrique (`default_factory`) pour créer la valeur d'une clé absente lors d'un accès par crochets | « di-folt-dikt » | 0.1 |
 | dépôt (le) | B | *repository*, *repo* | Dossier suivi par Git, qui garde tout l'historique du code | « ri-po » | 0.0 |
 | dictionnaire (le) | B | *dictionary*, `dict` | Collection modifiable qui associe des clés uniques et hachables à des valeurs quelconques, en conservant l'ordre d'insertion (`{"mil": 100}`) | — | 0.1 |
 | différence symétrique (la) | B | *symmetric difference* | Opération sur deux ensembles (`^` ou `.symmetric_difference()`) qui garde les éléments présents dans un seul des deux, mais pas dans les deux | — | 0.1 |
@@ -121,6 +126,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | conversion (la) | B | *type conversion*, *cast* | Création d'une nouvelle valeur dans un autre type (`int()`, `float()`, `str()`) | — | 0.1 |
 | copie profonde (la) | B | *deep copy* | Copie récursive qui duplique aussi tous les objets modifiables contenus dans une structure imbriquée (`copy.deepcopy()`) | — | 0.1 |
 | copie superficielle (la) | B | *shallow copy* | Copie d'une liste qui crée une nouvelle liste externe mais conserve des références vers les sous-objets internes (`copy()`, `[:]`, `list()`) | — | 0.1 |
+| Counter (le) | A | compteur (`collections.Counter`) | Sous-classe de dictionnaire du module `collections` qui compte les occurrences d'objets hachables et renvoie `0` pour toute clé absente | « kaoun-teur » | 0.1 |
 | court-circuit (le) | B | *short-circuit* | Évaluation paresseuse de `and` et `or` : Python s'arrête dès que le premier opérande suffit à déterminer le résultat | — | 0.1 |
 | effet de bord (l', m.) | B | *side effect* | Action produite par un code en plus de renvoyer une valeur (afficher à l'écran, écrire dans un fichier, modifier une variable ou une collection existante) | — | 0.1 |
 | en place | B | *in-place* | Modification directe d'un objet mutable en mémoire, sans créer de nouvel objet ; la méthode renvoie alors `None` | — | 0.1 |
@@ -129,6 +135,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | enumerate | A | — | Fonction intégrée qui associe un compteur (`0` par défaut, réglable avec `start`) à chaque élément d'un itérable lors d'un parcours | « i-niou-meu-rèït » | 0.1 |
 | environnement virtuel (l', m.) | B | *virtual environment*, venv | Python à part, dans un dossier, où l'on installe les outils d'un projet sans toucher au reste du système ; créé avec le module venv | « vi-ène-vi » | 0.0 |
 | EOFError (la) | A | erreur de fin de fichier | Exception levée par Python quand `input()` atteint la fin d'un flux sans lire de données | « i-o-èf-è-reur » | 0.1 |
+| espace de nommage (l', m.) | B | *namespace* | Espace où Python associe les noms (variables, fonctions, modules) aux objets correspondants pour éviter les collisions | « nèïm-spèïss » | 0.1 |
+| évaluation paresseuse (l', f.) | B | *lazy evaluation* | Stratégie qui calcule chaque valeur uniquement au moment où le programme la demande, sans tout stocker à l'avance | — | 0.1 |
 | exception (l', f.) | B | *exception* | Erreur détectée pendant l'exécution d'un programme Python (`TypeError`, `NameError`, `ZeroDivisionError`) | — | 0.0 |
 | expression (l', f.) | B | *expression* | Morceau de code Python qui s'évalue pour produire une valeur (`1500 * 3`) | — | 0.1 |
 | expression conditionnelle (l', f.) | B | *conditional expression*, opérateur ternaire | Expression de la forme `a if cond else b` qui évalue `cond` en premier et renvoie `a` si elle est vraie, sinon `b` | — | 0.1 |
@@ -152,7 +160,9 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | hachable | B | *hashable* | Se dit d'un objet dont l'empreinte numérique calculée par `hash()` ne change pas pendant sa vie, ce qui l'autorise comme clé de dictionnaire ou élément d'ensemble (`str`, `int`, `tuple` d'immuables) | — | 0.1 |
 | hashable | A | hachable | Se dit d'un objet dont Python peut calculer une empreinte numérique fixe pendant l'exécution via `hash()` (`str`, `int`, `tuple` d'immuables) | « ha-cha-beul » | 0.1 |
 | historique (l', m.) | B | *history* | Liste des commandes déjà lancées dans le terminal ; la flèche Haut les rappelle | — | 0.0 |
+| identité (l', f.) | B | *identity* | Fait pour deux variables de désigner exactement le même objet en mémoire, testé avec `is` et `is not` | — | 0.1 |
 | IEEE 754 | A | — | Norme internationale qui fixe la représentation binaire des nombres à virgule flottante | « i trois e sept cent cinquante-quatre » | 0.1 |
+| import (l', m.) | A | — | Instruction Python (`import`, `from ... import ...`) qui charge un module ou certains de ses outils dans l'espace de nommage courant | « im-port » | 0.1 |
 | immuable | B | *immutable* | Qui ne peut pas être modifié après sa création (comme les chaînes `str` en Python) | — | 0.1 |
 | indentation (l', f.) | B | *indentation* | Décalage d'une ligne vers la droite par des espaces (4 par niveau selon PEP 8) pour délimiter un bloc de code | — | 0.1 |
 | IndentationError (l', f.) | A | erreur d'indentation | Exception (sous-classe de `SyntaxError`) levée avant l'exécution quand l'indentation d'un script est invalide | — | 0.1 |
@@ -165,6 +175,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | intersection (l', f.) | B | *intersection* | Opération sur deux ensembles (`&` ou `.intersection()`) qui garde uniquement les éléments communs aux deux | — | 0.1 |
 | issue (la) | A | ticket | Tâche, bug ou idée enregistré dans GitHub | « i-chou » | 0.2 |
 | itérable (l', m.) | B | *iterable* | Objet capable de fournir ses éléments un par un dans une boucle `for` (chaîne, liste, tuple, `range`) | — | 0.1 |
+| itérateur (l', m.) | B | *iterator* | Objet qui produit les éléments d'un flux un par un à la demande et s'épuise après un seul parcours | — | 0.1 |
 | itération (l', f.) | B | *iteration* | Un tour complet d'exécution du bloc d'une boucle, pour un élément donné | — | 0.1 |
 | key (la), clé de tri | A | *key function*, clé de tri | Fonction passée en argument à `sorted()` (ou `.sort()`) pour calculer la valeur sur laquelle comparer chaque élément (`key=len`, `key=str.lower`) | « ki » | 0.1 |
 | KeyboardInterrupt (la) | A | interruption clavier | Exception levée par Python quand l'utilisateur interrompt l'exécution au clavier (en général `Ctrl+C`) | « ki-bord in-teu-reupt » | 0.1 |
@@ -178,8 +189,10 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | mode interactif (le) | B | *interactive mode* | Mode dans lequel l'interpréteur Python lit et exécute tes instructions ligne par ligne après l'invite `>>>` | — | 0.1 |
 | modifiable | B | *mutable* | Qui peut être modifié sur place après sa création, comme une liste en Python (contraire d'immuable) | — | 0.1 |
 | modulo (le) | B | *modulo*, *remainder* | Reste de la division entière, calculé avec `%` (par exemple `7 % 2` donne `1`) | — | 0.1 |
+| multiset (le) | A | multi-ensemble (*bag*) | Collection proche d'un ensemble où un même élément peut apparaître plusieurs fois avec un effectif positif | « meul-ti-sèt » | 0.1 |
 | mutable | B | *mutable*, modifiable | Qui peut être modifié sur place après sa création (comme une liste en Python), à l'inverse d'un objet immuable | « miou-ta-beul » | 0.1 |
 | NameError (la) | A | erreur de nom | Erreur que Python lève quand il ne connaît pas un nom, par exemple un texte sans guillemets | « neïm-è-reur » | 0.1 |
+| namedtuple (le) | A | n-uplet nommé | Fonction de `collections` qui crée un type de tuple immuable dont chaque position est accessible par un nom d'attribut (`sale.price`) en plus de son indice | « nèïmd-tiou-peul » | 0.1 |
 | None | A | — | Constante intégrée et mot-clé de Python représentant l'absence de valeur | « nonne » | 0.1 |
 | NoneType | A | — | Type unique dont `None` est la seule instance | « nonne-taïp » | 0.1 |
 | module (le) | B | *module* | Partie de Python qu'on appelle par son nom (`venv`, `ensurepip`), ou fichier `.py` qu'on importe | — | 0.0 |
@@ -188,6 +201,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | objet (l', m.) | B | *object* | Donnée manipulée par Python, dotée d'une identité, d'un type et d'une valeur | — | 0.1 |
 | opérande (l', m.) | B | *operand* | Valeur sur laquelle agit un opérateur (`10` et `3` dans `10 + 3`) | — | 0.1 |
 | opérateur (l', m.) | B | *operator* | Symbole qui réalise une opération sur une ou plusieurs valeurs (`+`, `-`, `*`, `/`, `//`, `%`, `**`) | — | 0.1 |
+| ordre lexicographique (l', m.) | B | *lexicographical order* | Méthode de comparaison des séquences élément par élément de gauche à droite, qui s'arrête dès la première différence (ou classe la plus courte en premier) | — | 0.1 |
 | package (le) | A | paquet | Code réutilisable qu'on installe, par exemple avec `pip` | « pa-kidj » | 0.1 |
 | paire clé-valeur (la) | B | *key-value pair* | Association d'une clé unique et de sa valeur correspondante dans un dictionnaire (`"bissap": 500`) | — | 0.1 |
 | pas (le) | B | *step* | Écart entier ajouté à chaque étape d'un `range` pour passer d'un nombre au suivant (`1` par défaut) | — | 0.1 |
@@ -198,6 +212,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | placeholder (le) | A | espace réservé | Élément provisoire (`pass`) placé dans un bloc en attendant d'y écrire le vrai code | « plèïss-hôl-deur » | 0.1 |
 | préfixe (le) | B | *prefix* | Morceau de texte placé tout au début d'une chaîne de caractères | — | 0.1 |
 | priorité des opérateurs (la) | B | *operator precedence* | Ordre dans lequel Python calcule les opérations d'une même expression (`()`, `**`, `* / // %`, `+ -`) | — | 0.1 |
+| produit cartésien (le) | B | *cartesian product* | Ensemble de toutes les combinaisons possibles obtenues en associant chaque élément d'une collection avec chaque élément des autres (`itertools.product()`) | — | 0.1 |
 | programme (le) | B | *program* | Suite d'ordres écrits dans un langage de programmation, que l'ordinateur exécute | — | 0.1 |
 | pytest | A | — | Outil qui lance les tests automatiques en Python et vérifie que ton code répond comme attendu | « paï-test » | 0.0 |
 | Python | A | — | Langage de programmation de la formation, et programme (l'interpréteur) qui exécute ce langage | « païe-tone » | 0.0 |
