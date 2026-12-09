@@ -71,7 +71,10 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | accumulateur (l', m.) | B | *accumulator* | Variable initialisée avant une boucle et mise à jour à chaque tour pour construire un résultat progressif (somme, produit, texte) | — | 0.1 |
 | affectation (l', f.) | B | *assignment* | Opération qui associe un nom de variable à une valeur en mémoire avec le signe `=` | — | 0.1 |
 | affectation augmentée (l', f.) | B | *augmented assignment* | Raccourci qui combine une opération et une affectation sur la même variable (`+=`, `-=`, `*=`) | — | 0.1 |
+| all | A | — | Fonction intégrée qui renvoie `True` si tous les éléments d'un itérable sont vrais (ou si l'itérable est vide) | « ôl » | 0.1 |
 | antislash (l', m.) | B | *backslash* | Caractère `\` qui introduit une séquence d'échappement dans une chaîne (`\n`, `\t`, `\\`) | — | 0.1 |
+| any | A | — | Fonction intégrée qui renvoie `True` si au moins un élément d'un itérable est vrai, et `False` si l'itérable est vide | « é-ni » | 0.1 |
+| aplatissement (l', m.) | B | *flattening* | Transformation d'une liste de listes en une seule liste plate à un niveau | — | 0.1 |
 | appel (l', m.) | B | *call* | Le fait de faire travailler une fonction en écrivant son nom suivi de parenthèses : `print("Bonjour")` | « kol » | 0.1 |
 | argument (l', m.) | B | *argument* | Valeur donnée à une fonction entre ses parenthèses : dans `print("Prix :", 100)`, deux arguments | « ar-guiou-mènt » | 0.1 |
 | argument nommé (l', m.) | B | *keyword argument* | Argument donné avec son nom, un signe `=` et sa valeur : `sep=" \| "` | « ki-weurd ar-guiou-mènt » | 0.1 |
@@ -109,6 +112,9 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | donnée imbriquée (la) | B | *nested data* | Collection placée à l'intérieur d'une autre collection (par exemple une liste de dictionnaires) | — | 0.1 |
 | double authentification (la) | B | *two-factor authentication*, 2FA | Vérification d'identité en deux étapes : mot de passe plus code temporaire sur téléphone | « tou-fak-teur » | 0.0 |
 | complétion (la) | B | *completion*, *tab completion* | Le shell termine un nom (commande, fichier, dossier) quand tu appuies sur `Tab` | — | 0.0 |
+| compréhension de dictionnaire (la) | B | *dict comprehension*, *dictionary comprehension* | Syntaxe concise entre accolades `{cle: valeur for ...}` qui construit un dictionnaire en une expression | — | 0.1 |
+| compréhension de liste (la) | B | *list comprehension*, liste en compréhension | Syntaxe concise entre crochets (`[expr for x in it]`) qui crée une nouvelle liste en transformant et éventuellement en filtrant un itérable | — | 0.1 |
+| compréhension d'ensemble (la) | B | *set comprehension* | Syntaxe concise entre accolades `{expr for ...}` qui construit un ensemble sans doublons en une expression | — | 0.1 |
 | compteur (le) | B | *counter* | Accumulateur qui augmente ou diminue de `1` à chaque tour ou selon une condition pour compter des éléments | — | 0.1 |
 | conteneur (Python) (le) | B | *container* | Objet qui regroupe plusieurs valeurs (`list`, `tuple`, `set`, `dict`). À ne pas confondre avec le conteneur Docker (section Production, module `4.3`) | — | 0.1 |
 | continue (le) | A | — | Mot-clé Python qui interrompt le tour en cours d'une boucle et passe tout de suite à l'itération suivante | « kon-ti-niou » | 0.1 |
@@ -116,6 +122,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | copie profonde (la) | B | *deep copy* | Copie récursive qui duplique aussi tous les objets modifiables contenus dans une structure imbriquée (`copy.deepcopy()`) | — | 0.1 |
 | copie superficielle (la) | B | *shallow copy* | Copie d'une liste qui crée une nouvelle liste externe mais conserve des références vers les sous-objets internes (`copy()`, `[:]`, `list()`) | — | 0.1 |
 | court-circuit (le) | B | *short-circuit* | Évaluation paresseuse de `and` et `or` : Python s'arrête dès que le premier opérande suffit à déterminer le résultat | — | 0.1 |
+| effet de bord (l', m.) | B | *side effect* | Action produite par un code en plus de renvoyer une valeur (afficher à l'écran, écrire dans un fichier, modifier une variable ou une collection existante) | — | 0.1 |
 | en place | B | *in-place* | Modification directe d'un objet mutable en mémoire, sans créer de nouvel objet ; la méthode renvoie alors `None` | — | 0.1 |
 | ensemble (l', m.) | B | *set* | Collection modifiable, non ordonnée et sans doublons en Python (`{"mil", "bissap"}`, `set()`) | — | 0.1 |
 | entrée vide (l', f.) | B | *empty input* | Saisie utilisateur sans aucun caractère (`""`), souvent causée par un appui direct sur Entrée | — | 0.1 |
@@ -124,7 +131,10 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | EOFError (la) | A | erreur de fin de fichier | Exception levée par Python quand `input()` atteint la fin d'un flux sans lire de données | « i-o-èf-è-reur » | 0.1 |
 | exception (l', f.) | B | *exception* | Erreur détectée pendant l'exécution d'un programme Python (`TypeError`, `NameError`, `ZeroDivisionError`) | — | 0.0 |
 | expression (l', f.) | B | *expression* | Morceau de code Python qui s'évalue pour produire une valeur (`1500 * 3`) | — | 0.1 |
+| expression conditionnelle (l', f.) | B | *conditional expression*, opérateur ternaire | Expression de la forme `a if cond else b` qui évalue `cond` en premier et renvoie `a` si elle est vraie, sinon `b` | — | 0.1 |
+| expression génératrice (l', f.) | B | *generator expression* | Syntaxe proche d'une compréhension entre parenthèses qui produit ses valeurs une par une sans créer de liste en mémoire | — | 0.1 |
 | extension (de VS Code) (l', f.) | B | *extension* | Module qu'on ajoute à VS Code pour lui apprendre une chose de plus (WSL, Python). À ne pas confondre avec l'extension d'un fichier | — | 0.0 |
+| filtre (le) | B | *filter* | Clause `if` placée après un `for` dans une compréhension pour ne garder que les éléments qui vérifient une condition | — | 0.1 |
 | flag (le) | A | drapeau, variable témoin | Variable booléenne (`True` ou `False`) utilisée pour retenir si un événement s'est produit pendant une boucle | « flag » | 0.1 |
 | float | A | — | Type des nombres à virgule flottante (décimaux) en Python, écrits avec un point et stockés en binaire | « flôt » | 0.1 |
 | f-string (la) | A | *formatted string literal* | Chaîne préfixée par `f` ou `F` qui insère directement des expressions Python entre accolades `{...}` | « èf-string » | 0.1 |
@@ -148,6 +158,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | IndentationError (l', f.) | A | erreur d'indentation | Exception (sous-classe de `SyntaxError`) levée avant l'exécution quand l'indentation d'un script est invalide | — | 0.1 |
 | IndexError (la) | A | erreur d'indice | Exception levée par Python quand on demande un indice hors des limites d'une chaîne ou d'une liste | « in-dèks-è-reur » | 0.1 |
 | indice (l', m.) | B | *index* | Position numérique d'un élément dans une chaîne ou une liste, en commençant à `0` | — | 0.1 |
+| instruction (l', f.) | B | *statement* | Ordre complet exécuté par Python qui réalise une action (`for`, `if`, `break`, affectation), à la différence d'une expression qui s'évalue en une valeur | — | 0.1 |
 | instruction conditionnelle (l', f.) | B | *conditional statement* | Instruction (`if`, `elif`, `else`) qui exécute un bloc de code seulement si une condition est vraie | — | 0.1 |
 | int | A | — | Type des nombres entiers en Python, sans virgule et à précision illimitée | « int » | 0.1 |
 | interpréteur (l', m.) | B | *interpreter* | Programme qui lit ton code Python, vérifie son écriture, puis exécute ses ordres un par un | — | 0.0 |
@@ -159,6 +170,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | KeyboardInterrupt (la) | A | interruption clavier | Exception levée par Python quand l'utilisateur interrompt l'exécution au clavier (en général `Ctrl+C`) | « ki-bord in-teu-reupt » | 0.1 |
 | KeyError (la) | A | erreur de clé | Exception levée par Python quand on tente d'accéder à une clé absente dans un dictionnaire (`d[cle]`) | « ki-è-reur » | 0.1 |
 | linter (le), lint (le) | A | — | Outil qui vérifie le style et repère des erreurs dans le code sans le lancer | — | 0.3 |
+| lisibilité (la) | B | *readability* | Facilité avec laquelle un humain comprend un code en le lisant ; priorité n° 1 de PEP 8 et PEP 20 | — | 0.1 |
 | list | A | — | Type Python des listes : collection ordonnée et modifiable de valeurs entre crochets (`[1, 2, 3]`) | « list » | 0.1 |
 | liste (la) | B | *list* | Suite ordonnée de valeurs, en Python `[1, 2, 3]` | — | 0.1 |
 | merge (le) | A | fusion | Intégration des modifications d'une branche dans une autre | « meurdj » | 0.2 |

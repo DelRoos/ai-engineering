@@ -1,0 +1,1426 @@
+---
+id: "0.1"
+chapitre: 8
+titre: "Les compréhensions"
+parcours: "00-fondations"
+objectifs: [O3]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-09
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O3** — choisir la bonne collection (liste, tuple, dictionnaire, ensemble) selon le besoin et la parcourir.
+- Construire une liste avec une compréhension, pour filtrer (`if` après `for`) ou transformer (`a if cond else b` avant `for`).
+- Enchaîner plusieurs clauses `for` pour aplatir ou croiser des séquences. Imbriquer des compréhensions quand cela reste lisible.
+- Construire des dictionnaires et des ensembles par compréhension. Évaluer une condition sur une collection avec `any()` et `all()`.
+- Arbitrer entre compréhension, fonction intégrée et boucle `for` explicite selon la lisibilité (PEP 8).
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 7 du module `0.1` (variables, conditions, boucles, listes, tuples, dictionnaires et ensembles).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+À Korhogo comme à Dakar, Awa, Fatou et Ibrahima répètent souvent les mêmes boucles `for`. Ils créent une collection vide, parcourent des ventes, filtrent les montants et ajoutent chaque résultat. Ce motif de quatre lignes revient sans cesse et alourdit les scripts. Python propose une écriture plus directe pour construire des collections et tester des conditions en une expression.
+
+Ce huitième chapitre te montre comment aller plus vite sans sacrifier la lisibilité, en cinq leçons progressives :
+
+- leçon 1 : construire et filtrer une liste en une ligne avec les compréhensions de liste ;
+- leçon 2 : enchaîner plusieurs clauses `for` et imbriquer des compréhensions pour aplatir ou croiser des données ;
+- leçon 3 : bâtir des ensembles et des dictionnaires par compréhension entre accolades ;
+- leçon 4 : vérifier si au moins un ou tous les éléments passent un test avec `any()` et `all()` ;
+- leçon 5 : choisir entre compréhension, fonction intégrée et boucle `for` selon la lisibilité.
+
+</Pourquoi>
+
+<Notion id="comprehensions" titre="Construire une liste en une ligne : les compréhensions">
+
+Awa gère les ventes d'une coopérative de mangues à Korhogo, en Côte d'Ivoire. Chaque soir, elle note les poids des lots vendus dans une liste. Pour calculer le montant en FCFA de chaque lot, elle écrit toujours la même boucle `for` de quatre lignes. Elle crée une liste vide, parcourt les poids, calcule le prix et appelle `.append()`.
+
+Répéter ce bloc à chaque calcul allonge le script et cache l'intention du code. Python propose un raccourci lisible pour construire une nouvelle liste à partir d'une autre[^python-doc-tutorial-en]. C'est la **compréhension de liste** (*list comprehension*), aussi appelée liste en compréhension en français[^python-doc-tutorial-fr]. Elle remplace avantageusement des fonctions plus anciennes comme `map()` ou `filter()`, qui transforment ou filtrent une séquence[^python-pep-202].
+
+### De la boucle classique à la compréhension de liste
+
+Dans une boucle classique, trois éléments font toujours le même travail. Une liste vide accueille les résultats, une boucle `for` lit chaque valeur, et `.append()` ajoute le calcul. Une compréhension de liste rassemble ces trois morceaux sur une seule ligne, entre crochets[^python-doc-tutorial-en].
+
+```python
+# Syntaxe de base : [expression for element in iterable]
+```
+
+L'ordre des mots surprend au début, car le calcul arrive en premier. Tu écris d'abord l'expression qui fabrique chaque nouvel élément. Tu ajoutes ensuite le mot-clé `for`, la variable de boucle, `in`, puis l'**itérable**[^python-doc-expressions]. Un itérable est un objet parcourable avec `for`, comme une liste, un tuple ou `range()`. Python lit pourtant cette ligne dans un ordre précis à l'exécution.
+
+1. Python évalue d'abord l'itérable placé après `in`[^python-doc-expressions].
+2. Pour chaque élément, Python le range dans la variable placée après `for`[^python-doc-expressions].
+3. Python calcule ensuite l'expression placée au début, puis ajoute son résultat à la nouvelle liste[^python-doc-expressions].
+
+L'élément placé après `in` peut être n'importe quel itérable : une liste, un tuple, un `range()` ou une chaîne. Par exemple, `[n * 500 for n in range(1, 5)]` génère `[500, 1000, 1500, 2000]` à partir d'une suite d'entiers. Si l'itérable de départ est vide, la compréhension renvoie tout simplement une liste vide `[]`.
+
+Dans tous les cas, Python crée une nouvelle liste en mémoire et laisse l'itérable d'origine intact[^python-doc-expressions]. Tu peux donc transformer tes données sans risquer de perdre les valeurs de départ. C'est particulièrement utile quand tu prépares un rapport tout en gardant les données brutes disponibles pour d'autres calculs.
+
+Pense à une table de tri au marché de Korhogo. Chaque mangue passe devant toi (`for`). Tu la pèses pour calculer son prix (`expression`), puis tu la poses dans un nouveau panier (`[ ]`). L'analogie s'arrête là : sur une table, tu touches aux fruits. En Python, la liste d'origine reste intacte[^python-doc-expressions].
+
+![Anatomie et ordre d'exécution d'une compréhension de liste : crochets pour la nouvelle liste, étape 1 for x in it, étape 2 if cond optionnel, étape 3 expr ajoutée au résultat](./assets/comprehensions-schema.svg)
+
+L'étape 2 (`if cond`) est optionnelle : tu vas voir son rôle juste après.
+
+Un détail important protège ton programme contre les bugs discrets. Dans une boucle `for` classique, la variable de boucle existe encore après la fin de la boucle[^python-doc-tutorial-en]. Elle peut même écraser une autre variable qui portait le même nom[^python-doc-tutorial-en]. Dans une compréhension de liste, cette variable vit dans un espace privé[^python-doc-expressions]. Elle ne déborde donc jamais vers l'extérieur[^python-doc-expressions].
+
+<Exemple titre="Calculer les montants en FCFA avec une compréhension">
+
+Awa vend ses mangues à 400 FCFA le kilogramme (prix fictif pour l'exemple). Voici d'abord la boucle classique, puis la compréhension équivalente.
+
+```python
+weights = [12, 8, 25, 15]
+unit_price = 400
+
+# Méthode classique avec une boucle for
+amounts_loop = []
+for weight in weights:
+    amounts_loop.append(weight * unit_price)
+
+# Méthode avec une compréhension de liste
+weight = 999  # Variable extérieure de même nom
+amounts_comp = [weight * unit_price for weight in weights]
+
+print("Boucle :", amounts_loop)
+print("Compréhension :", amounts_comp)
+print("Variable extérieure weight :", weight)
+```
+
+```text
+Boucle : [4800, 3200, 10000, 6000]
+Compréhension : [4800, 3200, 10000, 6000]
+Variable extérieure weight : 999
+```
+
+Les deux listes produisent exactement les mêmes montants, mais la compréhension tient en une ligne. La variable extérieure `weight` vaut toujours `999`, car la compréhension ne l'a pas écrasée.
+
+</Exemple>
+
+### Filtrer les éléments avec une clause if à la fin
+
+Awa ne veut parfois garder que les gros lots, ceux qui dépassent un certain seuil. Dans une boucle classique, on place un test `if` à l'intérieur du `for`, juste avant `.append()`. Une compréhension de liste reprend cette logique en ajoutant `if` à la fin[^python-doc-tutorial-en].
+
+La syntaxe complète avec filtre devient alors `[expression for element in iterable if condition]`. Python garde la même mécanique, mais ajoute une vérification avant de calculer et d'ajouter l'élément[^python-doc-expressions]. Si la condition est fausse, Python ignore cet élément et passe au suivant[^python-doc-expressions].
+
+Tu peux combiner le filtre et une transformation dans la même compréhension. L'expression devant `for` ne s'exécute alors que sur les éléments retenus par le filtre `if`. Si aucun élément ne passe le filtre, Python renvoie simplement une liste vide `[]`, sans erreur. C'est très pratique pour nettoyer des saisies ou appliquer une remise ciblée.
+
+<Exemple titre="Filtrer les ventes et nettoyer des noms de villes">
+
+Moussa relève les montants d'une vente de beurre de karité à Bobo-Dioulasso. Il nettoie aussi des noms de villes clientes saisis à la main.
+
+```python
+sales = [3500, 8200, 4900, 12000, 6500]
+raw_cities = ["  abidjan", "BOUAKÉ ", "  bamako  ", ""]
+
+# Garder uniquement les ventes d'au moins 5 000 FCFA avec bonus de 500 FCFA
+big_sales = [amount + 500 for amount in sales if amount >= 5000]
+
+# Ignorer les chaînes vides et formater les villes
+clean_cities = [city.strip().title() for city in raw_cities if city.strip() != ""]
+
+print("Gros lots avec bonus :", big_sales)
+print("Villes nettoyées :", clean_cities)
+```
+
+```text
+Gros lots avec bonus : [8700, 12500, 7000]
+Villes nettoyées : ['Abidjan', 'Bouaké', 'Bamako']
+```
+
+Le filtre `if amount >= 5000` élimine `3500` et `4900`, et la liste résultat contient trois valeurs. Dans le second cas, `city.strip() != ""` écarte la chaîne vide avant d'appliquer `.title()`.
+
+</Exemple>
+
+### Choisir entre deux valeurs avant le for
+
+Le filtre `if` placé à la fin change la taille de la liste : il retire des éléments. Comment faire si tu veux garder tous les éléments, mais choisir entre deux transformations ? Dans ce cas, tu places une **expression conditionnelle** (*conditional expression*) devant le mot-clé `for`.
+
+Sa forme est `valeur_si_vrai if condition else valeur_si_faux`[^python-doc-expressions]. Python commence par évaluer la condition placée après `if`[^python-doc-expressions]. Si elle est vraie, Python calcule et renvoie uniquement `valeur_si_vrai`[^python-doc-expressions]. Sinon, Python calcule et renvoie uniquement `valeur_si_faux`[^python-doc-expressions].
+
+Ce comportement évite des erreurs quand l'une des deux branches est risquée. Par exemple, `[1000 / q if q != 0 else 0 for q in quantities]` ne divise jamais par zéro. Quand `q` vaut `0`, Python ignore `1000 / q` et renvoie directement `0`.
+
+Contrairement au filtre final, l'expression conditionnelle exige toujours un `else`. Sans `else`, Python ne saurait pas quoi mettre dans la liste quand la condition est fausse. La liste finale garde exactement la même longueur que l'itérable de départ.
+
+| Besoin | Où placer le `if` | `else` obligatoire ? | Longueur de la nouvelle liste |
+| --- | --- | --- | --- |
+| Filtrer des éléments | Après le `for` | Non | Inférieure ou égale |
+| Choisir entre deux valeurs | Avant le `for` | Oui | Toujours égale |
+
+<Astuce>
+
+Lis toujours la position du `if` pour comprendre une compréhension. S'il est après le `for`, la ligne sélectionne un sous-ensemble d'éléments. S'il est avant le `for`, avec un `else`, la ligne transforme chaque élément en une valeur ou une autre.
+
+</Astuce>
+
+### Produire des tuples dans une compréhension
+
+Il arrive que tu veuilles associer deux informations pour chaque élément, par exemple le poids et son montant. En Python, un tuple s'écrit souvent avec des parenthèses, comme `(weight, weight * 400)`. Dans une compréhension de liste, ces parenthèses autour du tuple sont obligatoires[^python-doc-tutorial-en].
+
+Si tu oublies les parenthèses et écris `[x, y for x in ...]`, Python refuse le code avec une erreur de syntaxe[^python-pep-202]. Ce choix évite toute ambiguïté entre les éléments d'une liste et les composants d'un tuple.
+
+<Exemple titre="Étiqueter tous les lots et associer des paires">
+
+Awa veut afficher chaque poids avec une étiquette `'gros'` à partir de 15 kg, ou `'standard'` en dessous.
+
+```python
+weights = [12, 8, 25, 15]
+
+# Expression conditionnelle devant le for : on garde tous les éléments
+labels = ["gros" if w >= 15 else "standard" for w in weights]
+
+# Association (poids, étiquette) avec des parenthèses obligatoires
+summary = [(w, "gros" if w >= 15 else "standard") for w in weights]
+
+print("Étiquettes :", labels)
+print("Résumé :", summary)
+```
+
+```text
+Étiquettes : ['standard', 'standard', 'gros', 'gros']
+Résumé : [(12, 'standard'), (8, 'standard'), (25, 'gros'), (15, 'gros')]
+```
+
+Les quatre poids sont tous présents dans `labels` et dans `summary`. Les parenthèses autour de `(w, ...)` indiquent à Python que chaque élément est un tuple à deux valeurs.
+
+</Exemple>
+
+### Les erreurs fréquentes à éviter
+
+Deux erreurs de syntaxe reviennent très souvent quand on découvre les compréhensions de liste. Elles bloquent le script avant même son exécution.
+
+<Erreur titre="SyntaxError : oubli du else devant le for">
+
+Symptôme : Python affiche `SyntaxError: expected 'else' after 'if' expression`.
+
+```python
+prices = [500, 1200, 800]
+high_prices = [p if p >= 1000 for p in prices]
+```
+
+```text
+SyntaxError: expected 'else' after 'if' expression
+```
+
+Cause : tu as placé `if p >= 1000` devant `for` sans écrire de `else`. Python attend une expression conditionnelle complète avec ses deux branches.
+
+Correction : déplace `if p >= 1000` après `for p in prices` pour filtrer. Tu peux aussi ajouter `else 0` devant `for` si tu veux remplacer les autres prix.
+
+```python
+prices = [500, 1200, 800]
+high_prices = [p for p in prices if p >= 1000]
+print(high_prices)
+```
+
+```text
+[1200]
+```
+
+</Erreur>
+
+<Erreur titre="SyntaxError : tuple sans parenthèses dans une compréhension">
+
+Symptôme : Python affiche `SyntaxError: did you forget parentheses around the comprehension target?`.
+
+```python
+prices = [500, 1200]
+pairs = [p, p * 2 for p in prices]
+```
+
+```text
+SyntaxError: did you forget parentheses around the comprehension target?
+```
+
+Cause : l'expression `p, p * 2` crée un tuple sans parenthèses, ce qui est interdit avant `for`[^python-pep-202].
+
+Correction : entoure le tuple de parenthèses : `(p, p * 2)`.
+
+```python
+prices = [500, 1200]
+pairs = [(p, p * 2) for p in prices]
+print(pairs)
+```
+
+```text
+[(500, 1000), (1200, 2400)]
+```
+
+</Erreur>
+
+<MiniExercice id="comprehensions-1">
+
+Voici la liste `prices = [500, 1200, 800, 2500]`. Écris une compréhension de liste qui garde les prix d'au moins 1 000 FCFA et leur retire 100 FCFA. Affiche le résultat.
+
+<Solution>
+
+Comme tu dois d'abord filtrer les prix, place `if price >= 1000` à la fin. Écris ensuite le calcul `price - 100` au début.
+
+```python
+prices = [500, 1200, 800, 2500]
+discounted = [price - 100 for price in prices if price >= 1000]
+print(discounted)
+```
+
+```text
+[1100, 2400]
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="comprehensions-2">
+
+Voici la liste `weights = [4, 12, 7, 15]`. Écris une compréhension qui crée des tuples `(poids, taille)`. `taille` vaut `'grand'` à partir de 10 kg, et `'petit'` sinon. Affiche le résultat.
+
+<Solution>
+
+Tu veux garder les quatre poids et choisir entre deux textes. Utilise une expression conditionnelle devant le `for`, et entoure le tuple de parenthèses.
+
+```python
+weights = [4, 12, 7, 15]
+tagged = [(w, "grand" if w >= 10 else "petit") for w in weights]
+print(tagged)
+```
+
+```text
+[(4, 'petit'), (12, 'grand'), (7, 'petit'), (15, 'grand')]
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une compréhension de liste `[expr for x in it]` crée une nouvelle liste sans modifier `it`.
+- La variable de boucle reste isolée dans la compréhension et ne modifie aucune variable extérieure.
+- Place `if cond` après le `for` pour filtrer des éléments.
+- Place `a if cond else b` devant le `for` pour transformer tous les éléments.
+- Entoure toujours de parenthèses une expression qui fabrique un tuple : `[(a, b) for x in it]`.
+
+</Notion>
+
+<Notion id="comprehensions-imbriquees" titre="Compréhensions imbriquées et filtres">
+
+Au marché de Sandaga, à Dakar, Fatou tient trois étals de beignets. Chaque soir, son neveu Ibrahima note les ventes dans une liste de listes. Il sait déjà filtrer une liste simple, mais ses données sont maintenant imbriquées sur deux niveaux. Comment appliquer plusieurs filtres, combiner deux listes ou aplatir ces données en une expression lisible ?
+
+### Enchaîner plusieurs filtres et combiner avec `if ... else ...`
+
+Tu sais déjà placer un **filtre** (*filter*) `if` après `for` pour écarter des éléments[^python-reference-expressions]. Tu peux aussi enchaîner plusieurs clauses `if` à la suite[^python-tutorial-datastructures]. Python les vérifie de gauche à droite, exactement comme des conditions `if` imbriquées. L'élément n'est gardé que si toutes les conditions sont vraies. Cela revient au même que de réunir deux tests avec `and`.
+
+Tu peux aussi combiner un filtre après `for` et une **expression conditionnelle** (`a if cond else b`) avant `for`[^python-reference-expressions]. Python filtre d'abord chaque élément à la fin. Ensuite, il transforme uniquement les éléments retenus au début. Le filtre réduit la liste ; l'expression conditionnelle garde tous les éléments retenus. Par exemple, `["gros" if s >= 1000 else "moyen" for s in sales if s >= 500]` écarte d'abord les ventes sous `500`, puis étiquette les autres.
+
+<Astuce>
+
+Tu veux réduire la liste ? Mets `if` seul après `for`. Tu veux choisir entre deux valeurs ? Mets `a if cond else b` avant `for`.
+
+</Astuce>
+
+### Enchaîner plusieurs clauses `for`
+
+Quand tes données sont rangées sur deux niveaux, une seule boucle `for` ne suffit plus. Une compréhension accepte plusieurs clauses `for` à la suite, et même des `if` entre elles[^python-reference-expressions]. On utilise souvent cette forme pour réunir plusieurs sous-listes en une seule liste plate. Cette opération s'appelle un **aplatissement** (*flattening*).
+
+Comment lire une compréhension à plusieurs `for` ? Python les lit de gauche à droite, exactement dans le même ordre que des boucles `for` imbriquées[^python-tutorial-datastructures][^python-reference-expressions]. La première clause `for` à gauche est la boucle externe. La deuxième clause `for` est la boucle interne, qui tourne en entier à chaque tour de la première. À chaque fois que Python atteint le niveau le plus interne, il évalue l'expression du début[^python-reference-expressions].
+
+Pense à des paniers de mangues au marché. D'abord, tu ouvres chaque panier un par un : c'est la boucle externe. Ensuite, tu prends chaque mangue à l'intérieur du panier ouvert : c'est la boucle interne. Enfin, tu ne mets dans ton sac que les mangues mûres : c'est le filtre `if`. L'analogie s'arrête sur un point précis. Tes paniers de départ ne se vident pas : Python copie les valeurs choisies dans une nouvelle liste.
+
+![Ordre d'exécution d'une compréhension à deux boucles et un filtre : boucle externe, boucle interne, filtre if, puis construction de l'élément](./assets/comprehensions-imbriquees-schema.svg)
+
+Cette syntaxe sert aussi à croiser deux listes pour former toutes les paires possibles. Si l'expression au début construit un tuple, entoure-le de parenthèses[^python-tutorial-datastructures]. Sans parenthèses, Python lève une `SyntaxError`. Par ailleurs, chaque clause `for` peut être suivie de son propre filtre `if`[^python-reference-expressions]. Tu peux donc ignorer un panier entier dès la première boucle avant même d'ouvrir ses éléments.
+
+Dernier détail utile sur les noms de variables. Comme dans une compréhension simple, les variables de boucle restent isolées à l'intérieur[^python-reference-expressions]. Elles n'écrasent jamais une variable extérieure qui porte le même nom[^python-reference-expressions].
+
+### Imbriquer une compréhension dans une autre
+
+L'expression initiale d'une compréhension peut être n'importe quelle expression Python, y compris une autre compréhension de liste[^python-tutorial-datastructures]. On écrit alors une paire de crochets à l'intérieur d'une autre : `[[... for y in ...] for x in ...]`.
+
+Quelle est la différence avec deux clauses `for` à la suite ? Avec deux `for` à plat, tu obtiens une seule liste à un niveau. Avec des crochets imbriqués, la compréhension interne s'exécute en entier à chaque tour de la boucle externe[^python-tutorial-datastructures]. Tu obtiens donc une liste de listes. Chaque tour de la boucle externe crée une nouvelle sous-liste complète.
+
+Prenons un tableau concret de 2 lignes et 3 colonnes : `matrix = [[1, 2, 3], [4, 5, 6]]`. Tu peux échanger ses lignes et ses colonnes avec `[[row[i] for row in matrix] for i in range(3)]`[^python-tutorial-datastructures]. Voici comment Python construit le résultat étape par étape :
+
+1. Pour `i = 0`, la compréhension interne lit `row[0]` dans chaque ligne et crée `[1, 4]`.
+2. Pour `i = 1`, elle lit `row[1]` dans chaque ligne et crée `[2, 5]`.
+3. Pour `i = 2`, elle lit `row[2]` dans chaque ligne et crée `[3, 6]`.
+
+La compréhension externe rassemble ces trois listes en `[[1, 4], [2, 5], [3, 6]]`.
+
+Cette forme permet de bâtir une grille de tarifs ou de transposer les lignes et les colonnes d'un tableau[^python-tutorial-datastructures]. Garde toutefois une règle de bon sens : la lisibilité passe avant la concision. Une compréhension qui dépasse deux niveaux ou qui mélange plusieurs filtres devient vite pénible à relire. Dans ce cas, écris des boucles `for` classiques avec `append()`. Pour transposer un tableau dans un vrai programme, la documentation Python conseille plutôt la fonction intégrée `zip()`[^python-tutorial-datastructures].
+
+### Filtrer à chaque niveau et garder le code clair
+
+Quand tu enchaînes deux boucles `for`, tu peux placer un filtre `if` juste après la première boucle. Python ignore alors toute la sous-liste si la condition est fausse. Il n'entre même pas dans la boucle interne pour cet élément. Par exemple, `[x for row in matrix if len(row) > 1 for x in row]` saute toute ligne de moins de deux éléments. Tu gagnes ainsi du temps quand certaines sous-listes sont vides ou à écarter d'office. En plus, le code exprime clairement que le filtre porte sur la sous-liste entière, avant même son parcours.
+
+Tu peux aussi placer un second filtre tout à la fin pour trier chaque élément individuel. Par exemple, `[x for row in matrix if len(row) > 1 for x in row if x > 0]` écarte d'abord les lignes courtes, puis garde les nombres positifs. Sur `[[100], [500, 1500]]`, la première sous-liste est ignorée avant même d'être ouverte. La compréhension parcourt uniquement `[500, 1500]` et renvoie la liste `[500, 1500]`. Chaque clause `if` s'applique exactement au niveau où elle est écrite. Évite en revanche d'empiler trois boucles `for` et trois filtres dans une seule compréhension. Le code devient illisible pour toi dans deux semaines, et pour tes collègues. Une compréhension reste faite pour exprimer une transformation ou un filtrage simple en un coup d'œil.
+
+<Exemple titre="Exemple 1 : filtrer ou transformer les ventes de Fatou">
+
+```python title="filtrer_transformer.py"
+# Ventes de la matinée au marché de Sandaga (en FCFA)
+morning_sales = [500, 1200, 755, 2500, 1000, 1800]
+
+# 1. Filtre : garder uniquement les ventes paires supérieures à 1 000 FCFA
+big_even_sales = [
+    sale for sale in morning_sales if sale > 1000 if sale % 2 == 0
+]
+print("Grosses ventes paires :", big_even_sales)
+
+# 2. Expression conditionnelle : étiqueter chaque vente sans en retirer
+labels = ["grosse" if sale > 1000 else "petite" for sale in morning_sales]
+print("Étiquettes :", labels)
+```
+
+```text
+Grosses ventes paires : [1200, 2500, 1800]
+Étiquettes : ['petite', 'grosse', 'petite', 'grosse', 'petite', 'grosse']
+```
+
+La première liste ne contient plus que 3 montants, car les deux filtres `if` ont écarté les autres. La seconde liste garde les 6 éléments dans le même ordre, en remplaçant chaque montant par une étiquette.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : aplatir les ventes et combiner deux listes">
+
+```python title="aplatir_et_combiner.py"
+# Ventes relevées sur trois étals à Dakar (en FCFA)
+stalls_sales = [
+    [500, 1500, 800],
+    [2000, 1200],
+    [600, 3000, 950],
+]
+
+# Aplatir tout en filtrant les montants d'au moins 1 000 FCFA
+high_sales = [
+    amount
+    for stall in stalls_sales
+    for amount in stall
+    if amount >= 1000
+]
+print("Ventes >= 1000 :", high_sales)
+
+# Combiner produits et formats en paires (tuple entre parenthèses)
+products = ["mil", "niébé"]
+sizes = ["petit", "grand"]
+menu = [(product, size) for product in products for size in sizes]
+print("Menu :", menu)
+```
+
+```text
+Ventes >= 1000 : [1500, 2000, 1200, 3000]
+Menu : [('mil', 'petit'), ('mil', 'grand'), ('niébé', 'petit'), ('niébé', 'grand')]
+```
+
+Les deux clauses `for` parcourent d'abord chaque étal, puis chaque montant dans cet étal, avant d'appliquer le filtre `if`. Dans `menu`, les parenthèses autour de `(product, size)` sont obligatoires pour créer des tuples valides.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : construire une grille de tarifs avec une compréhension imbriquée">
+
+```python title="grille_tarifs.py"
+# Prix unitaires de 3 recettes de beignets (mil, niébé, banane)
+unit_prices = [100, 150, 200]
+quantities = [1, 3, 5]
+
+# Créer un tableau de tarifs : une ligne par recette, une colonne par quantité
+price_grid = [[price * qty for qty in quantities] for price in unit_prices]
+print("Grille de tarifs :", price_grid)
+```
+
+```text
+Grille de tarifs : [[100, 300, 500], [150, 450, 750], [200, 600, 1000]]
+```
+
+Pour chaque prix dans `unit_prices`, la compréhension interne `[price * qty for qty in quantities]` fabrique une nouvelle sous-liste complète. Le résultat est une liste de 3 listes, chacune contenant 3 montants.
+
+</Exemple>
+
+<Erreur titre="SyntaxError : écrire if et else à la fin de la compréhension">
+
+```python
+sales = [500, 1500, 800]
+adjusted = [s for s in sales if s >= 1000 else 1000]
+```
+
+```text
+SyntaxError: invalid syntax
+```
+
+**Cause** : tu as placé `else` après un filtre final. En fin de compréhension, `if` sert uniquement à filtrer et n'accepte jamais de `else`.
+
+**Correction** : déplace l'expression conditionnelle `if ... else ...` tout au début, avant le `for` :
+
+```python
+sales = [500, 1500, 800]
+adjusted = [s if s >= 1000 else 1000 for s in sales]
+print(adjusted)
+```
+
+```text
+[1000, 1500, 1000]
+```
+
+</Erreur>
+
+<Erreur titre="NameError : inverser l'ordre des clauses for lors d'un aplatissement">
+
+```python
+grid = [[100, 200], [300, 400]]
+flat = [item for item in stall for stall in grid]
+```
+
+```text
+NameError: name 'stall' is not defined
+```
+
+**Cause** : tu as écrit la boucle interne avant la boucle externe. Python lit les clauses de gauche à droite, donc `stall` n'existe pas encore au moment où il lit `for item in stall`.
+
+**Correction** : place toujours la boucle externe à gauche et la boucle interne à droite :
+
+```python
+grid = [[100, 200], [300, 400]]
+flat = [item for stall in grid for item in stall]
+print(flat)
+```
+
+```text
+[100, 200, 300, 400]
+```
+
+</Erreur>
+
+<MiniExercice id="comprehensions-imbriquees-1">
+
+À Abidjan, Moussa gère une liste de tarifs de livraison en FCFA : `fees = [500, 1200, 1355, 800, 2000, 750]`.
+1. Écris une compréhension qui garde uniquement les tarifs pairs supérieurs à 1 000 FCFA.
+2. Écris une compréhension qui remplace tout tarif inférieur à 1 000 FCFA par `1000`, en gardant les 6 éléments.
+
+<Solution>
+
+```python
+fees = [500, 1200, 1355, 800, 2000, 750]
+
+# 1. Filtre en fin de compréhension (deux conditions réunies)
+even_high = [fee for fee in fees if fee > 1000 and fee % 2 == 0]
+print(even_high)
+
+# 2. Expression conditionnelle avant le for (tous les éléments sont gardés)
+minimum_fees = [1000 if fee < 1000 else fee for fee in fees]
+print(minimum_fees)
+```
+
+```text
+[1200, 2000]
+[1000, 1200, 1355, 1000, 2000, 1000]
+```
+
+Pour filtrer, le `if` va à la fin : `1355` est écarté car il est impair (`1355 % 2 != 0`). Pour transformer sans supprimer, l'expression `1000 if fee < 1000 else fee` va avant le `for`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="comprehensions-imbriquees-2">
+
+Aïcha suit les commandes de deux tables d'un restaurant à Cotonou : `orders = [[1500, 3500], [900, 2500, 4000]]`.
+Écris une compréhension à deux clauses `for`. Elle doit extraire en une seule liste plate toutes les commandes d'au moins 2 000 FCFA.
+
+<Solution>
+
+```python
+orders = [[1500, 3500], [900, 2500, 4000]]
+big_orders = [amount for table in orders for amount in table if amount >= 2000]
+print(big_orders)
+```
+
+```text
+[3500, 2500, 4000]
+```
+
+La boucle externe `for table in orders` vient en premier à gauche, puis la boucle interne `for amount in table`, et enfin le filtre `if amount >= 2000`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un `if` placé après `for` filtre les éléments ; `x if cond else y` avant `for` transforme chaque élément.
+- Plusieurs clauses `for` se lisent de gauche à droite, dans le même ordre que des boucles `for` indentées.
+- On aplatit une liste de listes avec `[item for sublist in nested for item in sublist]`.
+- Une compréhension imbriquée `[[... for ...] for ...]` produit une liste de listes. Si elle devient lourde, préfère une boucle classique ou `zip()`.
+
+</Notion>
+
+<Notion id="comprehensions-dict" titre="Les compréhensions de dictionnaire et d'ensemble">
+
+À la fin du marché de Sandaga, à Dakar, Fatou et son neveu Ibrahima font les comptes. Ils veulent préparer la grille des prix avec livraison pour le lendemain. Ils doivent aussi noter les produits encore en stock sans aucun doublon. Tu sais déjà créer une liste en une ligne avec une compréhension de liste. Mais comment construire directement un ensemble ou un dictionnaire sans écrire une boucle de quatre lignes ?
+
+### Une même syntaxe entre accolades
+
+Dans les deux leçons précédentes, tu as vu les crochets pour construire une liste. Python propose le même raccourci avec des accolades `{` et `}` pour deux autres collections[^python-pep-274]. Une **compréhension d'ensemble** (*set comprehension*) fabrique un ensemble sans doublons[^python-tutorial-datastructures]. Une **compréhension de dictionnaire** (*dict comprehension*) fabrique un dictionnaire qui associe chaque clé à une valeur[^python-ref-expressions].
+
+Comment Python sait-il ce que tu veux créer entre deux accolades ? Il regarde ce que tu écris juste avant le mot-clé `for`[^python-ref-expressions]. Si tu écris une seule expression sans deux-points, Python construit un ensemble[^python-ref-expressions]. Si tu écris une clé et une valeur séparées par deux-points `:`, Python construit un dictionnaire[^python-pep-274].
+
+Imagine deux formulaires papier posés sur le comptoir d'Ibrahima au marché. Le premier formulaire n'a qu'une seule colonne pour noter les produits uniques en rayon. Le second a deux colonnes séparées par un trait : le nom du produit à gauche, et son prix à droite. Cette analogie a toutefois une limite importante. Sur papier, un formulaire vide à une colonne existe, tout comme un formulaire vide à deux colonnes. En Python, des accolades vides `{}` créent toujours un dictionnaire vide, jamais un ensemble vide[^python-ref-expressions].
+
+![Schéma comparant la compréhension d'ensemble sans deux-points à la compréhension de dictionnaire avec deux-points, ainsi que le rappel sur les accolades vides et les parenthèses](./assets/comprehensions-dict-schema.svg)
+
+### Comment fonctionne une compréhension d'ensemble
+
+Une compréhension d'ensemble suit exactement la même logique qu'une boucle `for` qui remplit un ensemble avec `.add()`[^python-ref-expressions]. Python crée d'abord un ensemble vide en mémoire. Ensuite, il parcourt chaque élément de ton itérable un par un. Pour chaque élément, il calcule ton expression et l'ajoute dans l'ensemble[^python-ref-expressions].
+
+Comme pour tout ensemble Python (vu au chapitre précédent), deux règles s'appliquent automatiquement. Premièrement, si une valeur apparaît plusieurs fois, Python ne la garde qu'une seule fois. Deuxièmement, chaque résultat produit doit être **hachable**. Il doit avoir une valeur fixe, comme une chaîne, un nombre ou un tuple d'immuables. Si ton expression produit une liste, Python lève une erreur `TypeError` au moment de l'ajouter.
+
+### Comment fonctionne une compréhension de dictionnaire
+
+Une compréhension de dictionnaire fonctionne comme une boucle `for` qui crée un dictionnaire vide `{}` et remplit chaque entrée[^python-ref-expressions]. À chaque tour, Python lit un élément de la source. Tu peux parcourir un dictionnaire avec `.items()` ou associer deux listes avec `zip()`. Depuis Python 3.8, Python calcule toujours l'expression de la clé en premier, puis celle de la valeur[^python-ref-expressions].
+
+Quand tu as deux listes séparées, `zip()` devient très utile. Pour rappel, `zip(names, prices)` associe les éléments deux à deux. Il s'arrête à la liste la plus courte. Par exemple, `{name: price for name, price in zip(names, prices)}` associe chaque nom de produit à son prix. Tu évites ainsi d'écrire une boucle manuelle avec un compteur d'indices.
+
+Comme dans tout dictionnaire, chaque clé produite doit être hachable[^python-tutorial-datastructures]. Tu peux utiliser des chaînes, des nombres ou des tuples d'éléments immuables. En revanche, si tu tentes de mettre une liste comme clé, Python lève une erreur `TypeError`[^python-tutorial-datastructures].
+
+Que se passe-t-il si deux éléments donnent exactement la même clé ? Comme dans un dictionnaire classique, chaque clé reste unique. Python remplace alors l'ancienne valeur par la nouvelle, évaluée plus tard dans le parcours[^python-ref-expressions]. Tu dois donc rester vigilant quand tu inverses les clés et les valeurs d'un dictionnaire. Si deux produits ont le même prix, un seul survivra comme valeur finale pour ce prix.
+
+<Exemple titre="Exemple 1 : ensemble sans doublons et grille de prix en une ligne">
+
+```python title="marche_sandaga.py"
+# Produits vendus ce matin (avec doublons)
+morning_sales = ["bissap", "mil", "bissap", "gingembre", "mil"]
+
+# Compréhension d'ensemble : garder les initiales uniques en majuscules
+initials = {product[0].upper() for product in morning_sales}
+print("Initiales uniques :", sorted(initials))
+
+# Prix de base en FCFA
+base_prices = {"mil": 200, "bissap": 500, "gingembre": 600}
+
+# Compréhension de dictionnaire : ajouter 100 FCFA de livraison
+delivery_prices = {item: price + 100 for item, price in base_prices.items()}
+print("Prix avec livraison :", delivery_prices)
+```
+
+```text
+Initiales uniques : ['B', 'G', 'M']
+Prix avec livraison : {'mil': 300, 'bissap': 600, 'gingembre': 700}
+```
+
+La première compréhension extrait les initiales sans répétition, et `sorted()` les affiche dans l'ordre alphabétique. La seconde parcourt les paires `(item, price)` de `base_prices.items()` et crée un nouveau dictionnaire avec les prix augmentés.
+
+</Exemple>
+
+### Filtrer les données avec la clause if
+
+Tu n'as pas toujours besoin de tout garder dans ton nouveau conteneur. Tu peux ajouter une condition `if` après la clause `for`, exactement comme dans une compréhension de liste[^python-ref-expressions]. À chaque tour, Python teste d'abord la condition avant d'ajouter l'élément[^python-ref-expressions]. Si le test est faux, Python saute cet élément et passe directement au suivant[^python-ref-expressions].
+
+Cela reste très pratique pour trier un catalogue ou extraire un sous-ensemble de données propres. Par exemple, Fatou peut filtrer ses recettes du jour pour ne garder que les produits rentables. Ibrahima peut aussi exclure les articles en rupture de stock avant d'envoyer le menu aux clients.
+
+<Exemple titre="Exemple 2 : filtrer un catalogue et inverser un dictionnaire">
+
+```python title="catalogue_filtre.py"
+# Stock et prix en FCFA au stand de Fatou
+catalog = {
+    "beignet mil": (200, 15),
+    "jus bissap": (500, 0),
+    "jus gingembre": (600, 8),
+    "cafe touba": (300, 12),
+}
+
+# Garder seulement les produits en stock à moins de 500 FCFA
+affordable_in_stock = {
+    name: price
+    for name, (price, stock) in catalog.items()
+    if stock > 0 and price < 500
+}
+print("Disponibles sous 500 FCFA :", affordable_in_stock)
+
+# Inverser un dictionnaire de codes uniques vers les produits
+codes = {"A1": "mil", "B2": "bissap", "C3": "gingembre"}
+product_to_code = {product: code for code, product in codes.items()}
+print("Code du bissap :", product_to_code["bissap"])
+```
+
+```text
+Disponibles sous 500 FCFA : {'beignet mil': 200, 'cafe touba': 300}
+Code du bissap : B2
+```
+
+La condition `if stock > 0 and price < 500` écarte le jus de bissap (stock nul) et le gingembre (trop cher). Dans le second bloc, l'inversion fonctionne sans perte car tous les noms de produits étaient déjà uniques.
+
+</Exemple>
+
+### Portée isolée, accolades vides et parenthèses
+
+Trois détails importants distinguent ces compréhensions d'une boucle classique ou d'une autre collection. Le premier concerne la variable de boucle que tu choisis après `for`. En Python, une compréhension s'exécute dans sa propre portée isolée[^python-ref-expressions]. Si une variable `price` existe déjà dans ton script, la variable `price` de la compréhension ne l'écrase pas[^python-ref-expressions].
+
+Le deuxième détail concerne le conteneur vide. Pour créer un dictionnaire vide, tu écris `{}`[^python-ref-expressions]. En revanche, pour créer un ensemble vide, tu dois impérativement appeler `set()`[^python-ref-expressions]. Et si une compréhension d'ensemble filtre tous ses éléments avec `if` ? Elle renvoie bien un ensemble vide `set()`, car Python reconnaît la clause `for` entre les accolades.
+
+Le troisième détail piège souvent les débutants qui viennent de découvrir les compréhensions. Après `[...]` pour les listes et `{...}` pour les ensembles, on s'attend à voir `(...)` pour les tuples. En réalité, il n'existe pas de compréhension de tuple en Python[^python-ref-expressions]. Écrire `(x for x in ...)` crée une expression génératrice[^python-ref-expressions]. C'est un objet paresseux, qui calcule chaque valeur seulement à la demande. Pour obtenir un tuple, passe cette expression directement à la fonction `tuple()`[^python-ref-expressions].
+
+<Exemple titre="Exemple 3 : écrasement de clé, portée isolée et tuple()">
+
+```python title="pieges_comprehensions.py"
+# 1. Écrasement silencieux quand deux clés sont identiques
+prices = {"mil": 200, "pain": 200, "bissap": 500}
+by_price = {price: item for item, price in prices.items()}
+print("Par prix :", by_price)
+
+# 2. La variable de boucle ne fuit pas hors de la compréhension
+item = "ananas"
+lengths = {item: len(item) for item in ["mil", "bissap"]}
+print("Variable externe intacte :", item)
+
+# 3. Construire un tuple avec tuple(), pas avec (...) seul
+amounts = (200, 500, 600)
+doubled = tuple(amount * 2 for amount in amounts)
+print("Tuple doublé :", doubled)
+```
+
+```text
+Par prix : {200: 'pain', 500: 'bissap'}
+Variable externe intacte : ananas
+Tuple doublé : (400, 1000, 1200)
+```
+
+Dans `by_price`, la clé `200` apparaît deux fois : `'pain'` remplace `'mil'`. Ensuite, la variable `item` garde bien sa valeur `'ananas'` après la compréhension. Enfin, `tuple(...)` construit un vrai tuple `(400, 1000, 1200)`.
+
+</Exemple>
+
+<Erreur titre="Confondre ensemble et dictionnaire ou oublier la clé">
+
+**Symptôme :** tu veux créer un dictionnaire par compréhension, mais Python crée un ensemble ou lève une `SyntaxError`. Tu peux aussi obtenir `AttributeError: 'dict' object has no attribute 'add'` après avoir écrit `seen = {}`.
+
+**Cause :** sans deux-points `:` avant `for`, `{expr for ...}` fabrique un ensemble. De même, `{}` sans `for` crée toujours un dictionnaire vide, jamais un ensemble vide.
+
+**Correction :** vérifie que tu as écrit `cle: valeur` avant `for` pour un dictionnaire. Utilise `set()` pour initialiser un ensemble vide.
+
+```python
+# Incorrect : crée un ensemble de paires (tuples) au lieu d'un dictionnaire
+pairs = {(item, price) for item, price in [("mil", 200), ("bissap", 500)]}
+
+# Correct : deux-points entre la clé et la valeur
+prices = {item: price for item, price in [("mil", 200), ("bissap", 500)]}
+print(type(prices), prices)
+```
+
+```text
+<class 'dict'> {'mil': 200, 'bissap': 500}
+```
+
+</Erreur>
+
+<Erreur titre="Écrire (x for x in ...) en pensant obtenir un tuple">
+
+**Symptôme :** tu affiches ton résultat et Python imprime `<generator object <genexpr> at ...>` au lieu de tes valeurs entre parenthèses.
+
+**Cause :** il n'y a pas de compréhension de tuple en Python. Les parenthèses autour d'un `for` créent une expression génératrice, pas un tuple[^python-ref-expressions].
+
+**Correction :** entoure l'expression avec `tuple(...)`.
+
+```python
+# Incorrect : crée un générateur, pas un tuple
+gen = (x * 100 for x in [1, 2, 3])
+print(type(gen))
+
+# Correct : passer l'expression à tuple()
+result = tuple(x * 100 for x in [1, 2, 3])
+print(type(result), result)
+```
+
+```text
+<class 'generator'>
+<class 'tuple'> (100, 200, 300)
+```
+
+</Erreur>
+
+<MiniExercice id="comprehensions-dict-1">
+
+Fatou note les commandes du matin à Cotonou : `orders = ["bissap", "mil", "bissap", "gingembre", "mil", "attiéké"]`. Écris une compréhension d'ensemble qui garde en majuscules les seuls noms de plus de 3 lettres, sans doublon. Affiche le résultat trié avec `sorted()`.
+
+<Solution>
+
+Utilise des accolades sans deux-points et ajoute la condition `if len(item) > 3` à la fin.
+
+```python
+orders = ["bissap", "mil", "bissap", "gingembre", "mil", "attiéké"]
+long_names = {item.upper() for item in orders if len(item) > 3}
+print(sorted(long_names))
+```
+
+```text
+['ATTIÉKÉ', 'BISSAP', 'GINGEMBRE']
+```
+
+Le mot `"mil"` a 3 lettres : la condition `len(item) > 3` est fausse, donc il est ignoré. Les doublons de `"bissap"` disparaissent automatiquement dans l'ensemble.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="comprehensions-dict-2">
+
+Ibrahima gère les tarifs d'un transporteur entre Abidjan et Bouaké : `fares = {"colis": 2000, "enveloppe": 500, "valise": 3500, "sac": 1500}`. Écris une compréhension de dictionnaire qui retire 200 FCFA aux tarifs d'au moins 2 000 FCFA. Les articles moins chers ne doivent pas apparaître dans le nouveau dictionnaire.
+
+<Solution>
+
+Parcours `fares.items()` pour lire chaque paire. Filtre avec `if fare >= 2000`, puis soustrais `200` dans la valeur.
+
+```python
+fares = {"colis": 2000, "enveloppe": 500, "valise": 3500, "sac": 1500}
+discounted = {item: fare - 200 for item, fare in fares.items() if fare >= 2000}
+print(discounted)
+```
+
+```text
+{'colis': 1800, 'valise': 3300}
+```
+
+Seuls `"colis"` et `"valise"` atteignent 2 000 FCFA. Le filtre `if` exclut `"enveloppe"` et `"sac"` avant de créer les nouvelles paires clé-valeur.
+
+</Solution>
+</MiniExercice>
+
+### À retenir
+
+- `{expr for x in iterable}` crée un ensemble sans doublons ; `{cle: val for x in iterable}` crée un dictionnaire.
+- La clause `if` placée à la fin filtre les éléments avant de les insérer dans le conteneur.
+- Si une clé revient plusieurs fois dans une compréhension de dictionnaire, la dernière valeur évaluée écrase les précédentes.
+- La variable de boucle reste isolée dans la compréhension et ne modifie pas une variable extérieure.
+- Il n'existe pas de compréhension de tuple : utilise `tuple(...)` pour obtenir un tuple.
+
+</Notion>
+
+<Notion id="any-all" titre="Tout ou au moins un : any et all">
+
+Le soir au marché de Sandaga, Fatou range son étal de beignets et de jus. Elle demande à son neveu Ibrahima de vérifier deux choses dans le cahier du jour. D'abord, est-ce qu'au moins un produit est en rupture de stock ? Ensuite, est-ce que tous les clients qui achètent à crédit ont bien payé leur dû ?
+
+Avec une boucle `for`, tu peux répondre à ces deux questions. Tu crées d'abord un **flag** (une variable booléenne) initialisé à `False` ou `True`. Ensuite, tu parcours la liste, tu testes chaque élément avec `if`, et tu ajoutes un `break` pour sortir tôt. Ce code prend cinq ou six lignes pour une question très simple. De plus, il est facile de se tromper sur la valeur de départ du flag. Python propose deux fonctions intégrées qui font ce travail en une seule ligne : **`any`** et **`all`**[^python-doc-functions].
+
+### Comment fonctionnent `any()` et `all()`
+
+La fonction `any(iterable)` répond à la question « y en a-t-il au moins un ? ». Elle parcourt l'itérable élément par élément et renvoie `True` dès qu'un élément est vrai. Si aucun élément n'est vrai, elle renvoie `False`[^python-doc-functions].
+
+La fonction `all(iterable)` répond à la question « sont-ils tous vrais ? ». Elle parcourt l'itérable élément par élément et renvoie `True` si tous les éléments sont vrais. Dès qu'elle rencontre un seul élément faux, elle renvoie `False`[^python-doc-functions].
+
+Imagine un panier de mangues que tu tries au marché. Pour savoir s'il y a au moins une mangue abîmée, tu fouilles le panier. Dès que tu trouves une mangue abîmée, tu t'arrêtes : la réponse est oui. C'est le rôle de `any()`.
+
+Pour vérifier que toutes les mangues sont mûres, tu fais l'inverse. Dès que tu vois une seule mangue encore verte, tu t'arrêtes : la réponse est non. C'est le rôle de `all()`. Cette analogie montre bien l'arrêt immédiat, mais elle a une limite. Un panier vide ne contient aucune mangue, pourtant `all([])` renvoie `True` en Python[^python-doc-functions].
+
+Pourquoi `all([])` renvoie-t-il `True` ? Pense à la question inverse : « y a-t-il une mangue verte dans le panier vide ? ». Non, aucune mangue n'est verte, donc `all()` ne trouve aucun contre-exemple et renvoie `True`. À l'inverse, `any([])` cherche au moins un élément vrai. Comme il n'y en a aucun dans une liste vide, `any([])` renvoie `False`[^python-doc-functions].
+
+### Le court-circuit : pourquoi c'est rapide
+
+Les fonctions `any()` et `all()` ne lisent pas toujours toute la collection. Elles utilisent le mécanisme de **court-circuit** (*short-circuit*), comme les opérateurs `or` et `and`[^python-doc-stdtypes]. Dès que la réponse finale est certaine, Python arrête la boucle interne sur-le-champ[^python-doc-functions].
+
+Pour `any()`, un seul élément vrai suffit à décider du résultat. Si le premier élément est `True`, Python renvoie `True` sans lire la suite. Pour `all()`, un seul élément faux suffit à faire échouer le test. Si le premier élément est `False`, Python renvoie `False` aussitôt[^python-doc-functions].
+
+![Comparaison du parcours de any et all sur la liste False, True, False : any s'arrête au premier True, all s'arrête au premier False](./assets/any-all-schema.svg)
+
+Ce comportement te fait gagner du temps sur de grandes listes. Fatou vérifie parfois des milliers de factures. Si la deuxième facture est impayée, `all()` s'arrête dès la deuxième. Python ne perd pas de temps à lire les 9 998 autres.
+
+### Ce que Python considère comme vrai ou faux
+
+Tu n'es pas obligé de donner uniquement des booléens `True` et `False` à `any()` et `all()`. En Python, n'importe quelle valeur peut être testée comme vraie ou fausse. Par défaut, tout objet est considéré comme vrai[^python-doc-stdtypes].
+
+Quelques valeurs précises font exception et sont considérées comme fausses[^python-doc-stdtypes] :
+
+- les constantes `False` et `None` ;
+- les zéros numériques comme `0` et `0.0` ;
+- les textes et collections vides : `""`, `()`, `[]`, `{}`, `set()`, `range(0)`.
+
+Tout le reste est considéré comme vrai par Python[^python-doc-stdtypes]. C'est le cas d'un nombre non nul comme `500`, d'un texte non vide comme `"mil"`, ou d'une liste non vide. Quand tu appelles `any([0, "", 250])`, Python teste `0` (faux), puis `""` (faux). Il arrive ensuite à `250` (vrai) et renvoie `True`.
+
+Fais attention si tu passes un dictionnaire directement à `any(d)` ou `all(d)`. Comme dans une boucle `for`, Python parcourt alors uniquement les clés du dictionnaire, pas ses valeurs. Si tu veux tester les valeurs, utilise `.values()`, par exemple `all(qty > 0 for qty in stocks.values())`.
+
+### Avec ou sans crochets : compréhensions et expressions génératrices
+
+Dans la pratique, on utilise rarement `any()` ou `all()` sur une liste déjà remplie de booléens. On veut plutôt vérifier une condition sur chaque élément d'une liste de prix ou de quantités. Tu peux écrire une compréhension de liste à l'intérieur des parenthèses : `any([q == 0 for q in stocks])`.
+
+Cette écriture fonctionne, mais elle fabrique toute la liste de booléens en mémoire avant de la tester. Si la liste contient un million de lignes, Python crée d'abord un million de booléens inutiles. De plus, tu perds tout l'intérêt du court-circuit pour la construction de la liste. Tu peux éviter ce gaspillage en enlevant simplement les crochets : `any(q == 0 for q in stocks)`[^python-tutorial-classes].
+
+Cette syntaxe sans crochets s'appelle une **expression génératrice** (*generator expression*). Elle ressemble à une compréhension, mais elle produit les valeurs une par une à la demande. Elle utilise donc moins de mémoire qu'une compréhension de liste[^python-tutorial-classes].
+
+Normalement, une expression génératrice s'écrit entre parenthèses. Quand elle est le seul argument d'une fonction comme `any()` ou `all()`, Python n'exige pas de double parenthèse. Tu écris directement `all(p >= 100 for p in prices)` au lieu de `all((p >= 100 for p in prices))`[^python-tutorial-classes]. Nous étudierons les générateurs en détail au chapitre 12.
+
+<Exemple titre="Exemple 1 : vérifier les statuts de Fatou avec des booléens">
+
+Fatou note par des booléens si trois produits sont disponibles. Elle veut vérifier s'il reste au moins un produit, et si tout est en stock.
+
+```python title="verifier_etals.py"
+# Disponibilité de trois produits : beignets, bissap, gingembre
+products_available = [True, False, True]
+
+# Au moins un produit est-il disponible ?
+has_stock = any(products_available)
+
+# Tous les produits sont-ils disponibles ?
+all_in_stock = all(products_available)
+
+print("Au moins un produit :", has_stock)
+print("Tout en stock :", all_in_stock)
+```
+
+```text
+Au moins un produit : True
+Tout en stock : False
+```
+
+Le premier appel renvoie `True` parce que les beignets (`True`) sont disponibles. Le second renvoie `False` parce que le bissap vaut `False`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : tester des conditions sans crochets">
+
+Ibrahima relève les stocks restants et les montants dus par quatre clients à crédit. Il utilise `any()` et `all()` avec une expression génératrice, sans crochets. Il peut aussi vérifier un dictionnaire de prix grâce à `.values()`.
+
+```python title="bilan_sandaga.py"
+stocks = [12, 0, 8, 5]
+credits_due = [0, 0, 1500, 0]
+prices = {"beignets": 100, "bissap": 300, "gingembre": 350}
+
+# Y a-t-il au moins un produit en rupture (stock égal à 0) ?
+out_of_stock = any(qty == 0 for qty in stocks)
+
+# Tous les clients à crédit ont-ils soldé leur dette (dû égal à 0) ?
+all_paid = all(debt == 0 for debt in credits_due)
+
+# Tous les prix du dictionnaire sont-ils positifs ?
+valid_prices = all(price > 0 for price in prices.values())
+
+print("Rupture de stock :", out_of_stock)
+print("Tous les crédits payés :", all_paid)
+print("Prix valides :", valid_prices)
+```
+
+```text
+Rupture de stock : True
+Tous les crédits payés : False
+Prix valides : True
+```
+
+Chaque condition est évaluée élément par élément à la volée, sans créer de liste intermédiaire. Python s'arrête dès le deuxième élément pour `out_of_stock` et dès le troisième pour `all_paid`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège des valeurs fausses et de la liste vide">
+
+Voici comment `any()` et `all()` réagissent avec des valeurs qui ne sont pas des booléens, et sur une liste vide.
+
+```python title="valeurs_et_vide.py"
+# 0 et "" sont considérés comme faux, 500 est vrai
+amounts = [0, 0, 500]
+labels = ["", "beignets", "bissap"]
+
+print("Au moins un montant non nul :", any(amounts))
+print("Tous les libellés remplis :", all(labels))
+
+# Cas limite : une liste vide de commandes
+orders = []
+print("any([]) :", any(orders))
+print("all([]) :", all(orders))
+```
+
+```text
+Au moins un montant non nul : True
+Tous les libellés remplis : False
+any([]) : False
+all([]) : True
+```
+
+Sur `labels`, la chaîne vide `""` au début suffit à faire renvoyer `False` à `all()`. Sur une liste vide `[]`, `any([])` vaut `False` car aucun élément n'est vrai. En revanche, `all([])` vaut `True` car aucun élément n'est faux[^python-doc-functions].
+
+</Exemple>
+
+<Erreur titre="all() renvoie True sur une liste vide">
+
+**Symptôme** : `all(p > 0 for p in prices)` renvoie `True` alors que `prices` est vide (`[]`). Ton programme croit alors que tous les prix sont valides.
+
+**Cause** : Par définition, `all()` renvoie `True` quand l'itérable ne contient aucun élément faux[^python-doc-functions]. Une liste vide n'en contient aucun.
+
+**Correction** : Vérifie d'abord que la liste n'est pas vide avec `bool(prices)` (ou simplement `prices`) avant d'appeler `all()`.
+
+```python title="verifier_liste_non_vide.py"
+prices = []
+
+# Mauvais : renvoie True même si la liste est vide
+bad_check = all(price > 0 for price in prices)
+
+# Bon : exige au moins un élément ET tous positifs
+good_check = bool(prices) and all(price > 0 for price in prices)
+
+print("Sans vérification :", bad_check)
+print("Avec vérification :", good_check)
+```
+
+```text
+Sans vérification : True
+Avec vérification : False
+```
+
+</Erreur>
+
+<Erreur titre="TypeError: 'bool' object is not iterable">
+
+**Symptôme** : Python s'arrête avec `TypeError: 'bool' object is not iterable` quand tu écris `any(price > 500)`.
+
+**Cause** : Tu as passé une seule comparaison qui vaut `True` ou `False`. Or, `any()` attend un itérable, pas un booléen seul.
+
+**Correction** : Ajoute la boucle `for ... in ...` à l'intérieur des parenthèses de `any()` ou `all()`.
+
+```python title="oubli_for.py"
+prices = [300, 600, 450]
+
+# Correct : on parcourt prices avec for
+has_expensive = any(price > 500 for price in prices)
+print("Prix supérieur à 500 :", has_expensive)
+```
+
+```text
+Prix supérieur à 500 : True
+```
+
+</Erreur>
+
+<MiniExercice id="any-all-1">
+
+Sans lancer Python, prédis le résultat (`True` ou `False`) de ces quatre expressions :
+
+1. `any([0, "", False])`
+2. `any([0, "mil", False])`
+3. `all([500, 1200, 0])`
+4. `all([])`
+
+<Solution>
+
+1. `False` : `0`, `""` et `False` sont tous considérés comme faux par Python[^python-doc-stdtypes]. Aucun élément n'est vrai.
+2. `True` : dès que `any()` lit `"mil"` (chaîne non vide, donc vraie), elle s'arrête et renvoie `True`[^python-doc-functions].
+3. `False` : `500` et `1200` sont vrais, mais `0` est faux[^python-doc-stdtypes]. `all()` renvoie donc `False`.
+4. `True` : sur un itérable vide, `all()` renvoie toujours `True` car aucun élément faux n'est présent[^python-doc-functions].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="any-all-2">
+
+Fatou note des prix de lots de beignets dans `prices = [250, 500, 150, 300]`. Écris un court script qui affiche :
+
+- si tous les prix sont supérieurs ou égaux à `100` ;
+- si au moins un prix dépasse strictement `400`.
+
+Utilise `all()` et `any()` sans crochets (expression génératrice).
+
+<Solution>
+
+```python title="exo_prix_beignets.py"
+prices = [250, 500, 150, 300]
+
+# Tous les prix sont-ils supérieurs ou égaux à 100 ?
+all_valid = all(price >= 100 for price in prices)
+
+# Au moins un prix dépasse-t-il 400 ?
+has_high = any(price > 400 for price in prices)
+
+print("Tous >= 100 :", all_valid)
+print("Au moins un > 400 :", has_high)
+```
+
+```text
+Tous >= 100 : True
+Au moins un > 400 : True
+```
+
+Les quatre prix valent au moins `100`, donc `all()` renvoie `True`. Le prix `500` dépasse `400`, donc `any()` s'arrête dessus et renvoie `True`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `any(iterable)` renvoie `True` dès qu'au moins un élément est vrai, et `False` sur un itérable vide.
+- `all(iterable)` renvoie `True` si tous les éléments sont vrais, et `True` aussi sur un itérable vide.
+- Les deux fonctions s'arrêtent par court-circuit dès que la réponse finale est connue.
+- En Python, `0`, `0.0`, `None`, `False` et les collections ou chaînes vides sont considérés comme faux.
+- Écris `any(condition for x in liste)` sans crochets pour éviter de créer une liste inutile en mémoire.
+
+</Notion>
+
+<Notion id="comprehension-ou-boucle" titre="Compréhension ou boucle : choisir la plus lisible">
+
+Au marché de Sandaga, Ibrahima aide sa tante Fatou à moderniser son cahier de comptes. Fier d'avoir appris les compréhensions, il réécrit tout son programme sur une seule ligne. Le lendemain matin, Fatou lui demande de changer la remise sur les jus de bissap. Ibrahima fixe son écran : sa ligne de 130 caractères est devenue illisible.
+
+Tu viens de voir les compréhensions de liste, de dictionnaire et d'ensemble, puis `any()` et `all()`. Ces outils sont puissants, mais tout compresser sur une ligne est une erreur fréquente. Dans un vrai projet, la question n'est pas « puis-je écrire une compréhension ? ». La vraie question est « quelle écriture se comprend le plus vite ? ».
+
+### La règle d'or en Python : la lisibilité
+
+En Python, la **lisibilité** (*readability*) mesure la facilité avec laquelle un humain comprend un code. Le guide PEP 8 rappelle un principe clé : un code est lu bien plus souvent qu'il n'est écrit[^pep-0008]. PEP 8 cite aussi le Zen de Python (PEP 20) : « La lisibilité compte »[^pep-0008].
+
+Gagner deux lignes à l'écriture ne sert à rien si tu perds dix minutes à relire ton code ensuite. Une compréhension offre une syntaxe plus concise qu'une boucle `for` classique[^pep-0274]. Mais une boucle `for` explicite reste toujours possible en Python[^pep-0274]. PEP 8 précise même qu'il faut écarter une règle de style si elle nuit à la lisibilité[^pep-0008].
+
+Pense à une commande prise au marché. Pour noter trois articles simples, une abréviation sur une ligne reste claire : « 5 sacs de mil ». En revanche, pour décrire une recette complète avec des conditions, tu écris un texte structuré ligne par ligne. Cette analogie a toutefois une limite. En cuisine, une abréviation ne gaspille pas d'ingrédients. En Python, une compréhension mal utilisée peut gaspiller de la mémoire.
+
+![Arbre de décision en quatre étapes pour choisir entre fonction intégrée, boucle for explicite, compréhension et découpage selon PEP 8](./assets/comprehension-ou-boucle-schema.svg)
+
+### Quand choisir une compréhension
+
+Une compréhension brille quand tu construis une nouvelle collection en transformant ou en filtrant un itérable[^python-tutorial-datastructures]. C'est son usage naturel dans le tutoriel officiel de Python[^python-tutorial-datastructures]. Pour calculer des carrés, elle reste plus concise et plus lisible que `map()`[^python-tutorial-datastructures].
+
+Une compréhension garde aussi ton code propre grâce à sa portée isolée. Dans une boucle `for` classique, la variable de boucle continue d'exister après la boucle[^python-tutorial-datastructures]. Elle peut même écraser une variable du même nom déjà présente dans ton script[^python-tutorial-datastructures]. À l'inverse, dans une compréhension, la variable de boucle reste isolée à l'intérieur[^python-reference-expressions].
+
+En pratique, choisis une compréhension quand trois conditions sont réunies :
+
+- tu crées une nouvelle liste, un nouveau dictionnaire ou un nouvel ensemble ;
+- tu as une seule clause `for` et au plus une clause `if` simple ;
+- toute l'expression se lit d'un coup d'œil sans dépasser 79 caractères[^pep-0008].
+
+PEP 8 recommande de limiter les lignes à 79 caractères au maximum[^pep-0008]. Un retour à la ligne automatique dans un éditeur casse la structure visuelle du code[^pep-0008]. Si ta compréhension est simple mais longue, coupe-la sur plusieurs lignes dans les crochets ou les accolades[^pep-0008].
+
+### Quand préférer une boucle `for` explicite
+
+Une compréhension est une **expression** (*expression*) : elle produit une nouvelle valeur, ici une collection. Une boucle `for` est une **instruction** (*statement*) : elle répète des actions étape par étape. Dès que ton code dépasse le simple filtre ou la transformation directe, la boucle `for` redevient plus claire.
+
+Préfère une boucle `for` explicite dans quatre situations concrètes :
+
+1. Plusieurs niveaux d'imbrication : deux boucles `for` et plusieurs `if` sur une ligne deviennent difficiles à suivre. Une boucle `for` indentée montre tout de suite l'ordre des opérations.
+2. Des étapes intermédiaires : si chaque tour exige plusieurs variables temporaires pour rester clair, écris une boucle `for`.
+3. Un arrêt anticipé ou un saut de tour : les instructions `break` et `continue` appartiennent aux boucles `for` et `while`[^python-tutorial-controlflow]. Tu ne peux pas les utiliser dans une compréhension.
+4. Un **effet de bord** (*side effect*) : c'est une action produite en dehors du calcul d'une valeur. Par exemple, afficher avec `print()`, écrire dans un fichier ou modifier une liste existante.
+
+Attention aussi aux cas où une fonction intégrée suffit déjà. Le tutoriel officiel conseille de préférer les fonctions intégrées aux structures complexes dans le code réel[^python-tutorial-datastructures]. Si tu veux juste une somme, utilise `sum()`. Si tu veux tester une condition sur un ou tous les éléments, utilise `any()` ou `all()`.
+
+<Exemple titre="Exemple 1 : compréhension courte et version aérée">
+
+Fatou veut appliquer une remise de 10 % aux articles qui coûtent au moins `500` FCFA. Voici comment écrire cette transformation proprement, en une ligne courte puis sur plusieurs lignes.
+
+```python title="remise_lisible.py"
+prices = [300, 500, 1200, 450, 800]
+
+# Compréhension courte : transformation simple + filtre clair
+discounted = [int(p * 0.9) for p in prices if p >= 500]
+print("Prix remisés :", discounted)
+
+# Version aérée conforme à PEP 8 si la ligne devient trop longue
+discounted_clean = [
+    int(price * 0.9)
+    for price in prices
+    if price >= 500
+]
+print("Version aérée :", discounted_clean)
+```
+
+```text
+Prix remisés : [450, 1080, 720]
+Version aérée : [450, 1080, 720]
+```
+
+Les deux écritures donnent exactement la même liste. La seconde version utilise la continuation implicite entre crochets recommandée par PEP 8[^pep-0008]. Chaque partie reste bien visible sur un petit écran.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : quand la boucle for gagne en clarté">
+
+Ibrahima doit maintenant traiter les commandes de trois étals du marché. Il veut cumuler les montants valides par étal et ignorer les montants négatifs. Il doit aussi arrêter le calcul d'un étal dès qu'il rencontre `None` (caisse clôturée).
+
+```python title="cloture_etals.py"
+stalls = {
+    "beignets": [500, -100, 1000, None, 300],
+    "bissap": [250, 500, 250],
+}
+
+totals = {}
+for stall_name, amounts in stalls.items():
+    stall_total = 0
+    for amount in amounts:
+        if amount is None:
+            # Caisse clôturée (on teste None avec 'is') : on arrête cet étal
+            break
+        if amount < 0:
+            # Erreur de saisie : on ignore ce montant
+            continue
+        stall_total += amount
+    totals[stall_name] = stall_total
+
+print("Totaux par étal :", totals)
+```
+
+```text
+Totaux par étal : {'beignets': 1500, 'bissap': 1000}
+```
+
+Ici, la boucle `for` est indispensable et lisible. On voit vite l'arrêt sur `None` avec `break`, le saut avec `continue` et le cumul dans `totals`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège de print() dans une compréhension">
+
+Certains débutants utilisent une compréhension uniquement pour afficher chaque élément avec `print()`. Ils pensent gagner des lignes. Voici ce que Python fabrique réellement en mémoire.
+
+```python title="piege_effet_de_bord.py"
+products = ["beignets", "bissap", "gingembre"]
+
+# À éviter : crée une liste inutile remplie de None
+result = [print(item) for item in products]
+print("Contenu de result :", result)
+
+# Correct : une boucle for exprime l'action d'afficher
+for item in products:
+    print("Produit :", item)
+```
+
+```text
+beignets
+bissap
+gingembre
+Contenu de result : [None, None, None]
+Produit : beignets
+Produit : bissap
+Produit : gingembre
+```
+
+La fonction `print()` affiche le texte à l'écran, puis renvoie `None`. La compréhension construit donc une liste `[None, None, None]` totalement inutile, qui occupe de la mémoire pour rien.
+
+</Exemple>
+
+<Erreur titre="Utiliser une compréhension pour un effet de bord (print, append)">
+
+**Symptôme** : Tu écris `[print(x) for x in sales]` ou `[total_list.append(x * 2) for x in sales]`. Le code semble fonctionner, mais il crée une liste de `None` en mémoire et trompe le lecteur.
+
+**Cause** : Tu confonds une expression qui construit une collection avec une instruction qui répète une action. Une compréhension crée toujours une nouvelle collection avec les valeurs renvoyées à chaque tour.
+
+**Correction** : Utilise une boucle `for` classique pour afficher, modifier une structure existante ou écrire dans un fichier.
+
+```python title="correction_effet_de_bord.py"
+sales = [500, 1000, 750]
+
+# Correct pour afficher : boucle for
+for sale in sales:
+    print("Vente :", sale, "FCFA")
+```
+
+```text
+Vente : 500 FCFA
+Vente : 1000 FCFA
+Vente : 750 FCFA
+```
+
+</Erreur>
+
+<Erreur titre="Tout tasser dans une compréhension imbriquée sur une ligne">
+
+**Symptôme** : Ta ligne dépasse 100 caractères et enchaîne deux `for`, deux `if` et une expression conditionnelle. Tu dois la relire trois fois pour savoir ce qu'elle filtre.
+
+**Cause** : Tu privilégies la compacité à tout prix au lieu de privilégier la lisibilité recommandée par PEP 8[^pep-0008].
+
+**Correction** : Déplie ce traitement en boucle `for` explicite avec des noms clairs. Tu peux aussi utiliser `sum()` ou `any()` si une fonction intégrée suffit.
+
+```python title="correction_lisibilite.py"
+orders = [[500, 0, 1200], [300, 400]]
+
+# Lisible : boucle for explicite pour filtrer et transformer
+valid_sales = []
+for order in orders:
+    for amount in order:
+        if amount > 0:
+            valid_sales.append(amount)
+
+print("Ventes valides :", valid_sales)
+```
+
+```text
+Ventes valides : [500, 1200, 300, 400]
+```
+
+</Erreur>
+
+<MiniExercice id="comprehension-ou-boucle-1">
+
+Voici trois situations rencontrées par Fatou. Pour chacune, choisis entre compréhension, boucle `for` ou fonction intégrée, puis justifie en une phrase :
+
+1. Créer la liste des prix en doublant chaque montant de `prices = [200, 350, 500]`.
+2. Afficher un reçu détaillé pour chaque client, en s'arrêtant si le nom du client est vide (`""`).
+3. Savoir si au moins une vente de la journée dépasse `5 000` FCFA.
+
+<Solution>
+
+1. Compréhension de liste (`[p * 2 for p in prices]`) : c'est une transformation simple sur une seule liste, très courte et lisible.
+2. Boucle `for` explicite : il faut afficher des reçus (effet de bord avec `print()`) et s'arrêter avec `break`.
+3. Fonction intégrée `any()` (`any(s > 5000 for s in sales)`) : elle exprime directement le besoin et évite de créer une liste en mémoire.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="comprehension-ou-boucle-2">
+
+Ibrahima a écrit cette compréhension difficile à lire pour enregistrer et afficher les ventes supérieures à `500` FCFA :
+
+```python
+high = [print("Grosse vente :", s) or s for s in [300, 800, 1200, 450] if s > 500]
+```
+
+Réécris ce code avec une boucle `for` explicite claire (sans chercher à reproduire l'astuce `or s`). Le programme doit remplir `high` et afficher chaque grosse vente.
+
+<Solution>
+
+```python title="exo_reecriture_boucle.py"
+sales = [300, 800, 1200, 450]
+high = []
+
+for sale in sales:
+    if sale > 500:
+        print("Grosse vente :", sale)
+        high.append(sale)
+
+print("Liste high :", high)
+```
+
+```text
+Grosse vente : 800
+Grosse vente : 1200
+Liste high : [800, 1200]
+```
+
+L'astuce `print(...) or s` exploitait le fait que `print()` renvoie `None` (faux) pour renvoyer `s`. La boucle `for` montre clairement les deux actions : afficher la vente et l'ajouter à `high`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- En Python, la lisibilité passe toujours avant la concision (PEP 8 et PEP 20)[^pep-0008].
+- Choisis une compréhension pour une transformation ou un filtre simple sous 79 caractères, ou aéré dans les crochets[^pep-0008][^python-tutorial-datastructures].
+- Choisis une boucle `for` dès qu'il y a un effet de bord (`print()`), `break`, `continue` ou une imbrication complexe[^python-tutorial-controlflow].
+- N'utilise jamais une compréhension pour ses effets de bord, comme `[print(x) for x in liste]`.
+- Préfère les fonctions intégrées (`sum()`, `any()`, `all()`) dès qu'elles répondent directement à ton besoin[^python-tutorial-datastructures].
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="SyntaxError : if sans else devant for, ou else à la fin">
+
+**Symptôme** : Python affiche `SyntaxError: expected 'else' after 'if' expression` sur `[p if p >= 1000 for p in prices]`. Il affiche `SyntaxError: invalid syntax` sur `[s for s in sales if s >= 1000 else 1000]`.
+
+**Cause** : la position du `if` fixe son rôle (leçons 1 et 2). Devant `for`, l'expression conditionnelle exige un `else`. Après `for`, le filtre `if` refuse tout `else`.
+
+**Correction** : place `if cond` seul après `for` pour filtrer. Utilise `a if cond else b` devant `for` pour choisir entre deux valeurs.
+
+</Erreur>
+
+<Erreur titre="SyntaxError : tuple sans parenthèses avant for">
+
+**Symptôme** : Python affiche `SyntaxError: did you forget parentheses around the comprehension target?` quand tu écris `[p, p * 2 for p in prices]`.
+
+**Cause** : sans parenthèses, Python ne sépare pas les éléments de la compréhension de ceux du tuple (leçons 1 et 2).
+
+**Correction** : entoure toujours le tuple de parenthèses : `[(p, p * 2) for p in prices]`.
+
+</Erreur>
+
+<Erreur titre="NameError lors d'un aplatissement à deux clauses for">
+
+**Symptôme** : sur `[item for item in stall for stall in grid]`, Python lève `NameError: name 'stall' is not defined`.
+
+**Cause** : les clauses `for` sont inversées. Python lit les clauses de gauche à droite, donc la boucle externe précède la boucle interne (leçon 2).
+
+**Correction** : écris la boucle externe en premier : `[item for stall in grid for item in stall]`.
+
+</Erreur>
+
+<Erreur titre="Obtenir un générateur au lieu d'un tuple, ou un ensemble au lieu d'un dictionnaire">
+
+**Symptôme** : `(x * 100 for x in [1, 2])` affiche `<generator object <genexpr> at ...>` au lieu d'un tuple. De même, `{(k, v) for k, v in items}` crée un ensemble de tuples au lieu d'un dictionnaire.
+
+**Cause** : il n'existe pas de compréhension de tuple : les parenthèses créent une expression génératrice. Entre accolades, un dictionnaire exige deux-points `:` entre la clé et la valeur (leçon 3).
+
+**Correction** : écris `tuple(x * 100 for x in [1, 2])` pour un tuple, et `{k: v for k, v in items}` avec `:` pour un dictionnaire.
+
+</Erreur>
+
+<Erreur titre="TypeError: 'bool' object is not iterable ou all([]) qui vaut True">
+
+**Symptôme** : `any(price > 500)` lève `TypeError: 'bool' object is not iterable`. À l'inverse, `all(p > 0 for p in [])` renvoie `True` sur une liste vide.
+
+**Cause** : `any()` et `all()` attendent un itérable, pas un booléen seul. Sur une liste vide, `all()` renvoie `True` car aucun élément n'est faux (leçon 4).
+
+**Correction** : écris `for` dans les parenthèses (`any(p > 500 for p in prices)`). Ajoute `bool(prices) and all(...)` pour refuser une liste vide.
+
+</Erreur>
+
+<Erreur titre="Utiliser une compréhension pour un effet de bord ou tasser une ligne illisible">
+
+**Symptôme** : `[print(x) for x in sales]` crée une liste `[None, None, ...]` inutile en mémoire. Une compréhension à plusieurs `for` et `if` dépasse vite 100 caractères.
+
+**Cause** : une compréhension construit une nouvelle collection. Elle ne sert pas à exécuter `print()` ou `.append()`, ni à tasser un code complexe (leçon 5).
+
+**Correction** : écris une boucle `for` dès qu'il y a un effet de bord (`print()`), `break` ou plusieurs imbrications.
+
+</Erreur>
+
+<Resume>
+
+- Une **compréhension de liste** (`[expr for x in it]`) crée une nouvelle liste sans modifier l'itérable d'origine. La variable de boucle reste isolée.
+- Place `if cond` après `for` pour filtrer, et `a if cond else b` avant `for` pour transformer tous les éléments.
+- Plusieurs clauses `for` se lisent de gauche à droite (boucle externe d'abord), comme des boucles imbriquées.
+- Entre accolades, `{expr for x in it}` crée un **ensemble** sans doublons, et `{cle: val for x in it}` crée un **dictionnaire**.
+- Pour obtenir un tuple, passe une expression génératrice à `tuple(...)`.
+- `any(...)` renvoie `True` dès qu'un élément est vrai (`False` sur vide). `all(...)` renvoie `True` si tous sont vrais (`True` sur vide).
+- Écris `any()` et `all()` sans crochets pour profiter du **court-circuit** sans allouer de liste.
+- La lisibilité prime sur la concision (PEP 8). Préfère une boucle `for` pour un effet de bord (`print()`), `break` ou `continue`.
+- Passe maintenant aux exercices `0.1-ex35` à `0.1-ex37`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| all | — | Fonction intégrée qui renvoie `True` si tous les éléments d'un itérable sont vrais (ou si l'itérable est vide) | « ôl » |
+| any | — | Fonction intégrée qui renvoie `True` si au moins un élément d'un itérable est vrai, et `False` si l'itérable est vide | « é-ni » |
+| aplatissement (l', m.) | *flattening* | Transformation d'une liste de listes en une seule liste plate à un niveau | — |
+| compréhension de dictionnaire (la) | *dict comprehension*, *dictionary comprehension* | Syntaxe concise entre accolades `{cle: valeur for ...}` qui construit un dictionnaire en une expression | — |
+| compréhension de liste (la) | *list comprehension*, liste en compréhension | Syntaxe concise entre crochets (`[expr for x in it]`) qui crée une nouvelle liste en transformant et éventuellement en filtrant un itérable | — |
+| compréhension d'ensemble (la) | *set comprehension* | Syntaxe concise entre accolades `{expr for ...}` qui construit un ensemble sans doublons en une expression | — |
+| court-circuit (le) | *short-circuit* | Évaluation paresseuse de `and` et `or` : Python s'arrête dès que le premier opérande suffit à déterminer le résultat | — |
+| expression (l', f.) | *expression* | Morceau de code Python qui s'évalue pour produire une valeur (`1500 * 3`) | — |
+| expression conditionnelle (l', f.) | *conditional expression*, opérateur ternaire | Expression de la forme `a if cond else b` qui évalue `cond` en premier et renvoie `a` si elle est vraie, sinon `b` | — |
+| expression génératrice (l', f.) | *generator expression* | Syntaxe proche d'une compréhension entre parenthèses qui produit ses valeurs une par une sans créer de liste en mémoire | — |
+| filtre (le) | *filter* | Clause `if` placée après un `for` dans une compréhension pour ne garder que les éléments qui vérifient une condition | — |
+| flag (le) | drapeau, variable témoin | Variable booléenne (`True` ou `False`) utilisée pour retenir si un événement s'est produit pendant une boucle | « flag » |
+| hachable | *hashable* | Se dit d'un objet dont l'empreinte numérique calculée par `hash()` ne change pas pendant sa vie, ce qui l'autorise comme clé de dictionnaire ou élément d'ensemble (`str`, `int`, `tuple` d'immuables) | « ha-cha-beul » |
+| itérable (l', m.) | *iterable* | Objet capable de fournir ses éléments un par un dans une boucle `for` (chaîne, liste, tuple, `range`) | — |
+| PEP 8 | — | Guide de style officiel du code Python (espaces, noms, commentaires, lisibilité) | « pèp huit » |
+
+</Vocabulaire>
+
+[^python-doc-tutorial-en]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-tutorial-fr]: Python Software Foundation, [« 5. Structures de données — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/datastructures.html) (français), consultée le 9 décembre 2026.
+
+[^python-doc-expressions]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-pep-202]: Python Software Foundation, [« PEP 202 – List Comprehensions »](https://peps.python.org/pep-0202/) (anglais), consultée le 9 décembre 2026.
+
+[^python-tutorial-datastructures]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-reference-expressions]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-ref-expressions]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-pep-274]: Python Software Foundation, [« PEP 274 – Dict Comprehensions »](https://peps.python.org/pep-0274/) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-stdtypes]: Python Software Foundation, [« Built-in Types »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-tutorial-classes]: Python Software Foundation, [« 9. Classes — The Python Tutorial »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 9 décembre 2026.
+
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 9 décembre 2026.
+
+[^pep-0274]: Python Software Foundation, [« PEP 274 – Dict Comprehensions »](https://peps.python.org/pep-0274/) (anglais), consultée le 9 décembre 2026.
+
+[^python-tutorial-controlflow]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 9 décembre 2026.
