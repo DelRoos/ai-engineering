@@ -1,0 +1,1453 @@
+---
+id: "0.1"
+chapitre: 12
+titre: "Itérateurs et générateurs"
+parcours: "00-fondations"
+objectifs: [O4]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-16
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O4** — découper un programme en fonctions typées et documentées.
+- Distinguer un itérable d'un itérateur et avancer élément par élément avec `iter()` et `next()`.
+- Écrire une fonction génératrice avec `yield` pour produire des valeurs à la demande sans remplir la RAM.
+- Remplacer une compréhension de liste par une expression génératrice pour un parcours unique (`sum()`, `min()`, `max()`, `any()`, `all()`).
+- Implémenter le protocole d'itération (`__iter__` et `__next__`) dans une classe, et séparer un itérateur jetable d'un conteneur réutilisable.
+- Enchaîner plusieurs générateurs en pipeline et déléguer un sous-flux avec `yield from` et `itertools.islice()`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 11 du module `0.1` (`for`, compréhensions de liste, fonctions `def` et `return`).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+À Dakar, au marché de Sandaga, l'activité de Fatou prend de l'ampleur. Au début du mois, son neveu Ibrahima traitait trente lignes de ventes dans une simple liste. À la fin de l'année, le registre dépasse deux cent mille lignes. S'il copie la liste à chaque étape, il empile plusieurs grandes listes en mémoire. Sur un PC portable de 8 Go de RAM, le programme ralentit. Il finit même par saturer la mémoire quand les données grandissent.
+
+Pour traiter de grands volumes sans tout charger d'un coup, Python travaille **à la demande**, élément par élément. Ce douzième chapitre t'apprend à maîtriser ce mécanisme en cinq leçons :
+
+- leçon 1 : comprendre comment `for` avance en interne grâce à `iter()` et `next()` ;
+- leçon 2 : écrire des fonctions génératrices avec `yield` pour mettre une fonction en pause ;
+- leçon 3 : alléger tes calculs en un seul passage avec les expressions génératrices ;
+- leçon 4 : rendre tes propres objets parcourables grâce au protocole `__iter__` et `__next__` ;
+- leçon 5 : brancher de petits générateurs en pipeline et relayer plusieurs flux avec `yield from`.
+
+</Pourquoi>
+
+<Notion id="iterateurs" titre="Comprendre l'itération : iter et next">
+
+Chaque matin, Ibrahima reçoit les relevés de ventes de Fatou dans une liste. La première ligne contient l'en-tête du tableau. Toutes les lignes suivantes contiennent les ventes du jour. Il veut lire cette première ligne à part. Ensuite, il veut additionner les ventes avec une boucle `for`. S'il utilise un *slicing* (`rows[1:]`), Python copie toute la liste en mémoire. Cette copie devient coûteuse quand le relevé contient des milliers de lignes. Python propose un mécanisme simple pour avancer élément par élément sans rien copier.
+
+Pour comprendre ce mécanisme, il faut séparer deux rôles bien distincts. Le premier rôle est celui d'un **itérable** (*iterable*). C'est un objet capable de fournir ses éléments un par un[^python-glossary]. Tu en utilises déjà depuis le début du module. Les listes (`list`), les textes (`str`) et les tuples (`tuple`) sont des itérables[^python-glossary]. Les dictionnaires (`dict`) et les objets fichiers (que tu verras au chapitre 13) le sont aussi[^python-glossary]. Tu sais déjà que les ensembles (`set`) et les objets `range` se parcourent également avec `for`.
+
+Pourtant, un itérable ne retient pas sa position de lecture. Quand tu écris une boucle `for` sur une liste, Python lui demande un outil de suivi. Il appelle pour cela la fonction intégrée `iter()`[^python-doc-classes-en]. Cet appel fabrique un nouvel objet appelé un **itérateur** (*iterator*)[^python-glossary].
+
+L'itérateur représente un flux de données avec une position courante[^python-glossary]. Une liste stocke toutes ses valeurs d'un coup en mémoire. À l'inverse, l'itérateur retient seulement où il est rendu. Il livre l'élément suivant uniquement quand on le lui demande. Si tu passes à `iter()` un objet non parcourable, comme un entier `int`, Python lève `TypeError`[^python-doc-functions].
+
+Une fois que tu tiens un itérateur, tu peux lui demander le prochain élément. Tu utilises pour cela la fonction intégrée `next()`[^python-doc-classes-en]. À chaque appel, `next(it)` appelle en interne la méthode `__next__()` de l'itérateur[^python-doc-functions]. L'itérateur avance alors d'un cran et renvoie la valeur suivante[^python-doc-classes-en]. Tu avances à ton rythme, sans boucle et sans copier la collection.
+
+Que se passe-t-il après le dernier élément ? L'itérateur n'a plus aucune valeur à produire. Au prochain appel à `next()`, il lève l'exception **StopIteration** pour signaler la fin du flux[^python-doc-exceptions]. À partir de cet instant, l'itérateur est épuisé. Tout nouvel appel à `next()` lèvera de nouveau `StopIteration`[^python-glossary].
+
+Parfois, tu ne veux pas que ton programme plante en fin de flux. La fonction `next()` accepte donc un deuxième argument optionnel : une valeur par défaut[^python-doc-functions]. Quand tu écris `next(it, "Fin")`, Python renvoie l'élément suivant s'il existe. Sinon, il renvoie `"Fin"` au lieu de lever `StopIteration`[^python-doc-functions]. C'est très utile pour lire le premier élément d'une liste qui pourrait être vide.
+
+C'est exactement ce duo `iter()` et `next()` qui anime chaque boucle `for` en arrière-plan[^python-doc-classes-en]. Au départ, Python appelle `iter()` sur ton itérable. Il garde l'itérateur obtenu dans une variable interne cachée[^python-glossary]. À chaque tour, il appelle `next()` sur cet itérateur et range la valeur dans ta variable de boucle[^python-doc-classes-en]. Dès que `next()` lève `StopIteration`, la boucle `for` attrape ce signal et s'arrête proprement[^python-doc-classes-en].
+
+![Schéma du mécanisme interne de la boucle for : iter() crée un itérateur à partir de l'itérable, next() extrait chaque élément jusqu'à StopIteration qui termine la boucle](./assets/iterateurs-schema.svg)
+
+Cette séparation entre itérable et itérateur explique un comportement très important. Un conteneur comme une liste crée un nouvel itérateur à chaque appel à `iter()`[^python-glossary]. Il fait de même à chaque nouvelle boucle `for`[^python-glossary]. Si tu appelles `iter(morning_sales)` deux fois, tu obtiens deux objets distincts en mémoire. Chaque boucle repart donc du début avec son propre curseur tout neuf. Deux boucles sur une même liste ne se gênent jamais.
+
+Un itérateur fonctionne à l'opposé : il ne sert que pour un seul parcours[^python-glossary]. Tout itérateur possède aussi une méthode `__iter__()` qui le renvoie lui-même[^python-glossary]. Si tu appelles `iter(it)` sur un itérateur `it`, Python te rend exactement le même objet `it`[^python-glossary]. Grâce à cette règle, un itérateur est aussi un itérable, et tu peux le passer à `for`[^python-glossary]. Mais une seconde boucle `for` sur ce même itérateur récupère l'objet déjà vidé. Elle reçoit tout de suite `StopIteration` et n'exécute aucun tour[^python-glossary].
+
+Cette propriété a un côté très pratique quand tu lis un flux en plusieurs étapes. Imagine que la première boucle `for` cherche une vente précise puis s'arrête avec `break`. L'itérateur garde en mémoire sa position exacte au moment de l'arrêt. Si tu lances ensuite une seconde boucle sur ce même itérateur, elle reprend juste après cet élément. De même, un appel à `next(it)` avant une boucle `for` consomme uniquement le premier élément. La boucle `for` traite ensuite tous les éléments suivants sans copier la liste.
+
+Tu connais déjà plusieurs outils qui renvoient directement des itérateurs, comme `zip()` ou `enumerate()`. En revanche, `range(1000)` est un itérable réutilisable, comme une liste. Tu peux le parcourir deux fois de suite sans qu'il s'épuise. Garder cette distinction en tête t'évitera bien des surprises quand tu traiteras de grands flux de données.
+
+Avec un seul argument, `iter()` vérifie si l'objet possède la méthode `__iter__()`[^python-doc-functions]. S'il ne l'a pas, Python vérifie s'il accepte les indices entiers comme `[0]`, `[1]`...[^python-doc-functions]. Si aucune des deux conditions n'est remplie, `iter()` lève `TypeError`[^python-doc-functions]. C'est ce qui arrive si tu passes un nombre ou `None` à `iter()`.
+
+Imagine le cahier de comptes de Fatou posé sur son étal au marché de Sandaga. Ce cahier est l'itérable : il contient toutes les ventes de la semaine. Un marque-page glissé entre deux feuilles joue le rôle de l'itérateur. Tu peux poser deux marque-pages neufs dans le cahier pour deux lectures séparées. Chaque `next()` fait avancer le marque-page d'une ligne vers le bas. Lorsqu'il sort à la fin du cahier, il n'y a plus rien à lire. Cette image a une limite importante. En papier, tu peux reprendre le marque-page et le replacer à la page 1. En Python, un itérateur avance dans un seul sens et ne se rembobine jamais.
+
+<Exemple titre="Avancer pas à pas avec iter et next">
+
+```python title="parcours_manuel.py"
+# Ventes du matin en FCFA au stand de Fatou
+morning_sales = [1500, 2000, 750]
+sales_iterator = iter(morning_sales)
+
+print("Première vente :", next(sales_iterator))
+print("Deuxième vente :", next(sales_iterator))
+print("Troisième vente :", next(sales_iterator))
+print("Suite :", next(sales_iterator, "Plus de vente"))
+```
+
+```text
+Première vente : 1500
+Deuxième vente : 2000
+Troisième vente : 750
+Suite : Plus de vente
+```
+
+Les trois premiers appels à `next()` extraient les montants dans l'ordre. Au quatrième appel, l'itérateur est épuisé. Grâce au deuxième argument, `next()` renvoie `"Plus de vente"` sans planter.
+
+</Exemple>
+
+<Exemple titre="Isoler l'en-tête puis boucler sur le reste">
+
+```python title="traiter_releve.py"
+# Relevé brut : la première ligne est le titre des colonnes
+rows = ["Produit;Recette", "Beignets;12500", "Bissap;8000", "Gingembre;4500"]
+row_iterator = iter(rows)
+
+# Lire uniquement la première ligne sans copier la liste
+header = next(row_iterator)
+print("En-tête :", header)
+
+total = 0
+# La boucle for reprend exactement là où next() s'est arrêté
+for row in row_iterator:
+    product, amount = row.split(";")
+    total += int(amount)
+    print(f"- {product} : {amount} FCFA")
+
+print("Total :", total, "FCFA")
+```
+
+```text
+En-tête : Produit;Recette
+- Beignets : 12500 FCFA
+- Bissap : 8000 FCFA
+- Gingembre : 4500 FCFA
+Total : 25000 FCFA
+```
+
+Ibrahima lit l'en-tête avec `next(row_iterator)`. Il passe ensuite `row_iterator` à la boucle `for`. La boucle reprend au deuxième élément sans créer de copie `rows[1:]`.
+
+</Exemple>
+
+<Exemple titre="Observer l'épuisement d'un itérateur">
+
+```python title="epuisement.py"
+products = ["Beignets", "Bissap"]
+prices = [100, 250]
+
+# zip() renvoie un itérateur, pas une liste
+catalog_iterator = zip(products, prices)
+
+print("Premier passage :")
+for name, price in catalog_iterator:
+    print(f"{name} -> {price} FCFA")
+
+print("Second passage :")
+for name, price in catalog_iterator:
+    print(f"{name} -> {price} FCFA")
+```
+
+```text
+Premier passage :
+Beignets -> 100 FCFA
+Bissap -> 250 FCFA
+Second passage :
+```
+
+La fonction `zip()` produit un itérateur. Le premier `for` le consomme jusqu'à `StopIteration`. Le second `for` reçoit le même itérateur vidé et n'affiche rien.
+
+</Exemple>
+
+<Erreur titre="StopIteration lors d'un appel à next() sur un itérateur vide">
+
+**Symptôme** : ton script s'arrête brutalement avec le message suivant :
+
+```python title="erreur_stop.py"
+sales = [500]
+it = iter(sales)
+next(it)
+print(next(it))
+```
+
+```text
+StopIteration
+```
+
+**Cause** : tu as appelé `next(it)` une fois de trop sans valeur par défaut. Tous les éléments avaient déjà été lus.
+
+**Correction** : passe une valeur par défaut en deuxième argument (`next(it, None)`). Tu peux aussi utiliser une boucle `for` qui gère `StopIteration` toute seule :
+
+```python title="correction_stop.py"
+sales = [500]
+it = iter(sales)
+print(next(it, None))
+print(next(it, None))
+```
+
+```text
+500
+None
+```
+
+</Erreur>
+
+<Erreur titre="TypeError ou deuxième boucle vide par confusion entre itérable et itérateur">
+
+**Symptôme** : tu obtiens `TypeError: 'int' object is not iterable` en appelant `iter(total)`. Ou bien une boucle `for` ne fait aucun tour sur un `zip()` déjà parcouru.
+
+**Cause** : un entier n'est pas un itérable. Et un itérateur déjà épuisé reste vide pour toute boucle suivante.
+
+**Correction** : passe uniquement des objets itérables à `iter()`. Si tu dois parcourir plusieurs fois un `zip()`, transforme-le une fois en liste (`list(zip(products, prices))`).
+
+</Erreur>
+
+<MiniExercice id="iterateurs-1">
+
+Sans lancer Python, prédis exactement ce que va afficher ce code :
+
+```python
+items = ["Mil", "Niébé"]
+it = iter(items)
+print(next(it))
+print(next(it))
+print(next(it, "Stock vide"))
+```
+
+<Solution>
+
+La sortie affichée est :
+
+```text
+Mil
+Niébé
+Stock vide
+```
+
+Raisonnement : `iter(items)` crée un itérateur au début de la liste. Le premier `next(it)` renvoie `"Mil"`. Le deuxième renvoie `"Niébé"`. Au troisième appel, l'itérateur est épuisé. `next()` renvoie donc `"Stock vide"` au lieu de lever `StopIteration`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="iterateurs-2">
+
+Ibrahima a une liste `records = [5000, 1200, 800, 1500]`. Le premier nombre est le fond de caisse du matin. Les suivants sont les ventes de la journée. Écris les 3 lignes de traitement utilisant `iter()`, `next()` et `sum()`. Isole le fond de caisse dans `opening_cash` et calcule les ventes dans `daily_sales`. N'utilise pas de *slicing* (`records[1:]`).
+
+<Solution>
+
+```python title="caisse_du_jour.py"
+records = [5000, 1200, 800, 1500]
+it = iter(records)
+opening_cash = next(it)
+daily_sales = sum(it)
+
+print("Fond de caisse :", opening_cash)
+print("Ventes du jour :", daily_sales)
+```
+
+```text
+Fond de caisse : 5000
+Ventes du jour : 3500
+```
+
+Raisonnement : `next(it)` lit le premier nombre (`5000`) et avance d'un cran. Ensuite, `sum(it)` consomme uniquement les valeurs restantes (`1200`, `800`, `1500`). Aucune copie de la liste n'est créée en mémoire.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **itérable** (`list`, `str`, `dict`, `range`) se parcourt plusieurs fois. Un **itérateur** ne sert que pour un seul passage.
+- `iter(objet)` demande un itérateur à un itérable. Il lève `TypeError` si l'objet n'est pas itérable.
+- `next(it)` renvoie l'élément suivant, ou lève `StopIteration` en fin de flux. Tu peux éviter l'erreur avec `next(it, defaut)`.
+- La boucle `for` appelle `iter()` au départ, puis `next()` à chaque tour jusqu'à `StopIteration`.
+
+</Notion>
+
+<Notion id="generateurs" titre="Produire des valeurs une à une : les générateurs et yield">
+
+Au marché de Sandaga, à Dakar, Fatou prépare des beignets toute la journée. Son neveu Ibrahima veut numéroter chaque commande client avec un ticket unique, de 1 jusqu'à un million. S'il écrit une fonction classique avec `return`, Python doit d'abord remplir une liste d'un million de tickets en mémoire. Sur un PC avec 8 Go de RAM, cette liste occupe de la place pour rien. C'est encore plus vrai si Fatou ne sert que cinquante clients ce matin-là.
+
+Comment écrire une fonction qui fabrique les valeurs une à une, seulement quand ton programme les demande ? En Python, tu utilises le mot-clé **yield** (en anglais : produire ou céder). Il transforme une fonction ordinaire en **fonction génératrice** (*generator function*)[^python-doc-stdtypes-en].
+
+### De la fonction ordinaire au générateur
+
+Dans une fonction classique, l'instruction `return` évalue une valeur et quitte la fonction tout de suite[^python-doc-simple-stmts-en]. Python efface alors ses variables locales. Si tu appelles cette fonction une deuxième fois, elle recommence au tout début. Elle ne peut donc pas retenir où elle en était entre deux demandes.
+
+Dès que tu places au moins un `yield` dans une fonction, Python change son comportement[^python-doc-stdtypes-en]. Quand tu appelles cette fonction génératrice, Python n'exécute pas encore les lignes qu'elle contient[^python-doc-stdtypes-en]. À la place, il crée et renvoie un objet appelé **générateur** (*generator*)[^python-doc-glossary-en].
+
+Un générateur est un itérateur prêt à l'emploi. Python fabrique automatiquement pour lui les méthodes `__iter__()` et `__next__()`[^python-doc-tutorial-classes-en]. Tu peux donc l'utiliser directement avec `next()` ou dans une boucle `for`, sans rien écrire de plus[^python-doc-tutorial-classes-en].
+
+### Comment `yield` met la fonction en pause
+
+L'exécution du code démarre au premier appel à `next()`, ou au premier tour d'une boucle `for`[^python-doc-expressions-en]. Python lit alors les instructions de haut en bas jusqu'au premier `yield`[^python-doc-expressions-en].
+
+À ce moment précis, `yield` envoie la valeur indiquée au code appelant. Ensuite, il met la fonction en pause[^python-doc-expressions-en]. Si tu écris `yield` sans valeur derrière, le générateur renvoie `None`[^python-doc-expressions-en].
+
+Contrairement à `return`, cette pause ne détruit rien. Python garde en mémoire toutes les variables locales et la ligne exacte d'arrêt. Il conserve aussi l'état des boucles et des blocs en cours[^python-doc-expressions-en]. Quand tu appelles `next()` une nouvelle fois, la fonction reprend juste après ce `yield`, avec ses variables intactes[^python-doc-tutorial-classes-en].
+
+Tu peux voir le générateur comme un distributeur de tickets dans une agence de mobile money à Dakar. L'appareil n'imprime pas mille tickets d'avance sur le comptoir. Il imprime le numéro suivant uniquement quand un client appuie sur le bouton. Entre deux clients, il retient simplement le dernier numéro sorti. Mais l'analogie a une limite : tu peux recharger un distributeur de papier. Un générateur Python épuisé ne repart jamais en arrière. Pour recommencer, tu dois appeler la fonction génératrice une nouvelle fois.
+
+![Schéma en quatre étapes du cycle de vie d'un générateur Python : création de l'objet générateur lors de l'appel, pause sur yield avec sauvegarde des variables locales, reprise après yield au next suivant, puis arrêt avec StopIteration.](./assets/generateurs-schema.svg)
+
+### Comparer `return` et `yield` en un coup d'œil
+
+Le tableau suivant résume les différences entre une fonction classique avec `return` et une fonction génératrice avec `yield`.
+
+| Critère | Fonction avec `return` | Fonction génératrice avec `yield` |
+| --- | --- | --- |
+| À l'appel `f()` | Exécute tout le code tout de suite | Renvoie un objet générateur sans rien exécuter |
+| Valeurs produites | Une seule valeur (ou une liste entière) | Une valeur à la fois, à la demande |
+| Variables locales | Effacées dès que la fonction quitte | Conservées en mémoire pendant chaque pause |
+| Fin de la fonction | Renvoie la valeur (ou `None`) | Lève l'exception `StopIteration` |
+
+### Quand le générateur s'arrête : `StopIteration` et `return`
+
+Un générateur s'arrête dès qu'il n'a plus de `yield` à exécuter. Quand le code atteint la dernière ligne de la fonction, le générateur lève automatiquement l'exception `StopIteration`[^python-doc-tutorial-classes-en]. La boucle `for` attrape ce signal pour se terminer proprement, sans afficher d'erreur.
+
+Tu peux aussi placer un `return` sans valeur dans une fonction génératrice pour l'arrêter plus tôt selon une condition. Dans ce cas, `return` ne produit pas une valeur dans la boucle `for`. Il signale simplement que le générateur est terminé et provoque la levée de `StopIteration`[^python-doc-simple-stmts-en].
+
+Voici un premier exemple pour observer la création du générateur, puis chaque pause et reprise avec `next()`.
+
+<Exemple titre="Exemple 1 : observer la pause et la reprise pas à pas">
+
+```python title="etapes_journee.py"
+def generate_daily_steps():
+    # Chaque yield met la fonction en pause et fournit une étape
+    print("Début de la fonction")
+    yield "Préparer la pâte à Sandaga"
+    print("Reprise après le premier yield")
+    yield "Frire les beignets de midi"
+    print("Reprise après le deuxième yield")
+    yield "Compter la caisse du soir"
+
+
+steps = generate_daily_steps()
+print("Objet créé :", type(steps).__name__)
+
+print("1 :", next(steps))
+print("2 :", next(steps))
+print("3 :", next(steps))
+```
+
+```text
+Objet créé : generator
+Début de la fonction
+1 : Préparer la pâte à Sandaga
+Reprise après le premier yield
+2 : Frire les beignets de midi
+Reprise après le deuxième yield
+3 : Compter la caisse du soir
+```
+
+</Exemple>
+
+Regarde bien l'ordre des lignes affichées. La ligne `Objet créé : generator` apparaît avant `Début de la fonction`. En effet, l'appel `generate_daily_steps()` ne lance aucune ligne du corps. Chaque appel à `next(steps)` fait avancer la fonction jusqu'au `yield` suivant. Ensuite, la fonction s'endort jusqu'au prochain appel. Si tu appelais `next(steps)` une quatrième fois, Python lèverait `StopIteration`.
+
+### Produire des tickets à la demande avec une boucle
+
+Pour bien sentir la différence entre `return` et `yield`, imaginons la file devant l'étal de Fatou. Ibrahima veut fabriquer une fonction qui produit les numéros de tickets à la demande. Avec `return`, une boucle `for` s'arrêterait au tout premier tour et quitterait la fonction. Avec `yield`, la boucle reste en vie d'un appel à l'autre. Elle conserve la variable de comptage `offset` en mémoire.
+
+<Exemple titre="Exemple 2 : produire des tickets à la demande">
+
+```python title="tickets.py"
+def generate_tickets(start, count):
+    # Produire un numéro de ticket à chaque tour sans liste en mémoire
+    for offset in range(count):
+        ticket_number = start + offset
+        yield f"T-{ticket_number}"
+
+
+# Création du générateur pour 3 tickets à partir de 101
+morning_tickets = generate_tickets(101, 3)
+
+for ticket in morning_tickets:
+    print("Ticket servi :", ticket)
+```
+
+```text
+Ticket servi : T-101
+Ticket servi : T-102
+Ticket servi : T-103
+```
+
+</Exemple>
+
+La boucle `for` appelle `next()` en coulisses à chaque tour. La variable locale `offset` garde sa valeur entre deux tours, car Python sauvegarde l'état de la fonction[^python-doc-expressions-en]. Lorsque `range(3)` est fini, la fonction atteint sa fin. Elle lève alors `StopIteration`, ce qui arrête proprement la boucle `for`[^python-doc-tutorial-classes-en].
+
+### Filtrer des données sans remplir la mémoire
+
+Dans un programme réel, tu dois souvent filtrer des milliers d'enregistrements avant de calculer un total. Avec une fonction classique qui remplit une liste `result = []`, tu gardes toutes les valeurs en mémoire en même temps. Avec un générateur, chaque valeur filtrée passe directement à `sum()`, une par une, puis disparaît. Ton programme utilise donc très peu de RAM, même sur une grande série de données.
+
+L'exemple suivant filtre les ventes de Fatou au-dessus d'un seuil donné. Il montre aussi ce qui se passe quand tu essaies de relire un générateur déjà terminé.
+
+<Exemple titre="Exemple 3 : filtrer des ventes à la volée et constater l'épuisement">
+
+```python title="filtre_ventes.py"
+def big_sales(sales, threshold):
+    # Ne produire que les montants supérieurs au seuil
+    for amount in sales:
+        if amount > threshold:
+            yield amount
+
+
+day_sales = [1500, 2500, 800, 3200, 2000, 4100]
+filtered = big_sales(day_sales, 2000)
+
+# Premier parcours : sum() consomme toutes les valeurs
+total = sum(filtered)
+print("Total des grosses ventes :", total, "FCFA")
+
+# Deuxième parcours sur le même générateur : il est déjà épuisé
+remaining = list(filtered)
+print("Deuxième lecture :", remaining)
+```
+
+```text
+Total des grosses ventes : 9800 FCFA
+Deuxième lecture : []
+```
+
+</Exemple>
+
+Le premier parcours avec `sum(filtered)` additionne `2500`, `3200` et `4100` pour obtenir `9800`. Au moment où `sum()` finit, le générateur a terminé sa boucle et levé `StopIteration`. Quand `list(filtered)` essaie ensuite de le lire une deuxième fois, le générateur est vide. Il renvoie donc une liste vide `[]`.
+
+<Erreur titre="Afficher « generator object » au lieu des valeurs">
+
+**Symptôme** : tu écris `print(generate_tickets(101, 3))` et Python affiche `<generator object generate_tickets at 0x...>`.
+
+**Cause** : appeler une fonction génératrice crée seulement l'objet générateur sans lancer son code[^python-doc-stdtypes-en].
+
+**Correction** : parcours l'objet avec une boucle `for` ou appelle `next()` pour lire une valeur. Si tu veux toutes les valeurs d'un coup, utilise `list(generate_tickets(101, 3))`.
+
+</Erreur>
+
+<Erreur titre="Parcourir deux fois le même générateur">
+
+**Symptôme** : ton premier `sum(filtered)` ou ta première boucle `for` fonctionne. Mais la deuxième lecture renvoie `0` ou une liste vide `[]`. Un appel direct à `next(filtered)` lève `StopIteration`.
+
+**Cause** : un générateur est un itérateur à usage unique. Une fois qu'il a terminé, il reste épuisé et ne redémarre jamais tout seul.
+
+**Correction** : rappelle la fonction génératrice pour créer un nouvel objet générateur avant le second parcours.
+
+</Erreur>
+
+<MiniExercice id="generateurs-1">
+
+Lis le code suivant sans l'exécuter. Quelles lignes s'affichent à l'écran, et dans quel ordre ? Où la fonction est-elle en pause juste après le premier `next()` ?
+
+```python title="exercice_pause.py"
+def count_batches():
+    batch = 1
+    print("Préparation lot", batch)
+    yield batch
+    batch = batch + 1
+    print("Préparation lot", batch)
+    yield batch
+
+
+batches = count_batches()
+print("A :", next(batches))
+print("B :", next(batches))
+```
+
+<Solution>
+
+Voici l'ordre exact affiché par Python :
+
+```text
+Préparation lot 1
+A : 1
+Préparation lot 2
+B : 2
+```
+
+**Raisonnement** : la ligne `batches = count_batches()` crée le générateur sans rien afficher. Le premier `next(batches)` exécute la fonction jusqu'au premier `yield batch`. Il affiche `Préparation lot 1`, puis renvoie `1` après `A :`. La fonction se met en pause juste après ce premier `yield`, avec `batch` égal à `1`. Le deuxième `next(batches)` reprend à la ligne `batch = batch + 1`. Il affiche `Préparation lot 2`, puis s'arrête au second `yield batch` et renvoie `2`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="generateurs-2">
+
+Écris une fonction génératrice `even_prices(prices)` qui reçoit une liste de prix en FCFA. Elle doit produire un par un uniquement les prix pairs. Teste ensuite ta fonction avec `list(even_prices([500, 755, 1000, 1255, 1500]))` pour vérifier qu'elle affiche `[500, 1000, 1500]`.
+
+<Solution>
+
+```python title="prix_pairs.py"
+def even_prices(prices):
+    # Parcourir chaque prix et produire seulement les nombres pairs
+    for price in prices:
+        if price % 2 == 0:
+            yield price
+
+
+sample = [500, 755, 1000, 1255, 1500]
+print(list(even_prices(sample)))
+```
+
+```text
+[500, 1000, 1500]
+```
+
+**Raisonnement** : l'expression `price % 2 == 0` teste si le reste de la division par deux vaut zéro. À chaque prix pair trouvé, `yield price` suspend la fonction et envoie ce prix à `list()`. Quand la boucle `for` a fini de parcourir `prices`, le générateur lève `StopIteration`. La fonction `list()` renvoie alors la liste complète.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une fonction avec `yield` est une **fonction génératrice** : son appel renvoie un **générateur** sans lancer le code.
+- À chaque `next()`, le générateur avance jusqu'au `yield` suivant, renvoie la valeur et garde ses variables locales en pause.
+- Contrairement à `return` qui quitte la fonction d'un coup, `yield` permet plusieurs pauses et reprises successives.
+- Quand la fonction génératrice se termine ou exécute `return`, le générateur lève `StopIteration` et reste épuisé.
+
+</Notion>
+
+<Notion id="expressions-generatrices" titre="Les expressions génératrices">
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets et du bissap chaque jour. Son neveu Ibrahima note chaque vente dans un grand registre. À la fin du mois, ce registre compte des milliers de lignes. Ibrahima veut calculer la recette totale du mois. Avec une **compréhension de liste** (*list comprehension*), Python fabrique d'abord toute la liste des montants en mémoire. Ensuite seulement, `sum()` additionne ces nombres et jette la liste[^pep-0289]. Sur un PC de 8 Go de RAM, créer cette liste juste pour l'additionner gaspille de la mémoire.
+
+Comment calculer cette somme directement, sans stocker toute la liste intermédiaire ? Python propose une syntaxe plus légère : une **expression génératrice** (*generator expression*).
+
+### Passer des crochets aux parenthèses
+
+Une expression génératrice reprend presque mot pour mot l'écriture d'une compréhension de liste[^python-doc-classes-fr]. Tu remplaces simplement les crochets `[...]` par des parenthèses `(...)`[^python-doc-classes-fr]. Elle contient une expression de calcul, suivie d'une clause `for` et d'une clause `if` facultative[^python-glossary].
+
+Ce simple changement de signe transforme complètement le comportement de Python. Au lieu de construire une liste complète, Python crée un **itérateur** (*iterator*). Cet objet fournit ses valeurs une par une à la demande[^python-ref-expressions]. C'est le principe de l'**évaluation paresseuse** (*lazy evaluation*). Python attend qu'on lui demande la valeur suivante pour la calculer[^python-ref-expressions].
+
+Pense à un robinet d'eau comparé à une grande bassine. Avec une compréhension de liste, tu remplis toute la bassine avant de boire le premier verre. Avec une expression génératrice, tu ouvres le robinet et tu verses un verre à la fois. Dès que tu as bu ce verre, tu passes au suivant sans garder l'eau en stock.
+
+Cette analogie a tout de même une limite importante. Un robinet peut couler encore et encore si tu le rouvres. Une expression génératrice, elle, s'arrête définitivement dès que toutes les données de départ ont été lues[^python-glossary].
+
+![Comparaison mémoire entre une compréhension de liste qui stocke toute la liste en RAM et une expression génératrice qui calcule une valeur à la fois pour sum().](./assets/expressions-generatrices-schema.svg)
+
+### Ce que Python calcule tout de suite ou plus tard
+
+Quand tu écris une expression génératrice, Python ne repousse pas tout au plus tard. Il évalue immédiatement l'itérable de la première clause `for`, celle qui est la plus à gauche[^python-ref-expressions]. Si cette variable de départ n'existe pas, Python lève l'erreur tout de suite. Il le fait aussi si elle n'est pas parcourable[^python-ref-expressions].
+
+Tout le reste attend le moment de la lecture[^python-ref-expressions]. Le calcul de chaque élément et les filtres `if` ne s'exécutent que lorsque le programme réclame une valeur[^python-ref-expressions]. Ainsi, une erreur sur la source de données apparaît dès la création, pas plus tard[^python-ref-expressions].
+
+Tu peux lire les valeurs d'une expression génératrice dans une boucle `for` ou avec `next()`. En revanche, tu ne peux pas utiliser le mot-clé `yield` à l'intérieur d'une expression génératrice[^python-ref-expressions]. Elle sert uniquement à produire une suite de valeurs de façon simple et compacte[^python-doc-classes-en].
+
+<Exemple titre="Calculer une recette et comparer la taille en mémoire">
+
+Ibrahima calcule le chiffre d'affaires sur 100 000 ventes fictives de beignets. Il compare la taille en mémoire d'une compréhension de liste et d'une expression génératrice. La fonction `sys.getsizeof()` mesure la taille d'un objet Python en octets.
+
+```python title="comparer_memoire.py"
+import sys
+
+# Liste fictive de 100 000 ventes (prix unitaire fixe de 250 FCFA)
+quantities = [2] * 100_000
+
+# Compréhension de liste : toute la liste est créée en RAM
+amounts_list = [q * 250 for q in quantities]
+
+# Expression génératrice : presque rien n'est stocké en RAM
+amounts_gen = (q * 250 for q in quantities)
+
+print("Total liste :", sum(amounts_list))
+print("Total générateur :", sum(amounts_gen))
+print("Mémoire liste (octets) :", sys.getsizeof(amounts_list))
+print("Mémoire générateur (octets) :", sys.getsizeof(amounts_gen))
+```
+
+```text
+Total liste : 50000000
+Total générateur : 50000000
+Mémoire liste (octets) : 800984
+Mémoire générateur (octets) : 200
+```
+
+Les deux calculs donnent exactement 50 000 000 FCFA. La liste occupe environ 800 Ko en mémoire. Le générateur pèse seulement 200 octets (100 à 200 selon la version de Python). Le générateur retient seulement son état courant et le lien vers `quantities`, jamais les résultats calculés. Même avec dix millions de ventes, sa taille en RAM resterait minuscule.
+
+</Exemple>
+
+Sur de très gros volumes de données, cette économie de RAM aide aussi la vitesse d'exécution. Le processeur garde ses petites mémoires rapides libres au lieu de les remplir avec une grande liste[^pep-0289].
+
+### Omettre les parenthèses dans un appel de fonction
+
+Les expressions génératrices servent surtout quand une fonction consomme aussitôt leurs valeurs[^python-doc-classes-en]. C'est le cas des fonctions de réduction comme `sum()`, `min()` ou `max()`[^pep-0289]. Tu peux aussi les passer à `list()` ou `set()` pour construire une collection[^python-doc-classes-en].
+
+Pour alléger le code, Python autorise une règle pratique. Tu peux enlever la paire de parenthèses propres de l'expression dans un cas précis. L'expression doit être le seul argument positionnel d'une fonction, sans aucun argument nommé[^python-ref-expressions]. Les parenthèses de l'appel de fonction suffisent alors à encadrer l'expression[^python-ref-expressions].
+
+Si tu ajoutes un autre argument ou un argument nommé comme `start=0`, remets les parenthèses autour de l'expression[^python-ref-expressions]. Sans elles, Python ne sait plus où s'arrête le générateur et où commence l'argument suivant.
+
+<Exemple titre="Filtrer et résumer les ventes avec sum, max et any">
+
+Ibrahima analyse les commandes du matin pour Fatou. Chaque commande est un tuple `(product, price, qty)` pour le produit, le prix unitaire et la quantité. Il enchaîne plusieurs appels directs sans écrire de doubles parenthèses.
+
+```python title="resume_matin.py"
+orders = [
+    ("beignet", 100, 12),
+    ("bissap", 300, 5),
+    ("beignet", 100, 25),
+    ("gingembre", 350, 8),
+]
+
+# Parenthèses omises : l'expression génératrice est le seul argument
+beignets_total = sum(
+    price * qty for product, price, qty in orders if product == "beignet"
+)
+highest_order = max(price * qty for _, price, qty in orders)
+has_big_order = any(price * qty >= 3000 for _, price, qty in orders)
+
+print("Recette beignets :", beignets_total, "FCFA")
+print("Plus grosse commande :", highest_order, "FCFA")
+print("Commande >= 3000 FCFA :", has_big_order)
+```
+
+```text
+Recette beignets : 3700 FCFA
+Plus grosse commande : 2800 FCFA
+Commande >= 3000 FCFA : False
+```
+
+Le code reste très lisible grâce à l'absence de doubles parenthèses. Chaque fonction lit les montants un par un et renvoie son résultat sans créer de liste intermédiaire.
+
+</Exemple>
+
+<Erreur titre="SyntaxError: Generator expression must be parenthesized">
+
+**Symptôme :** Python refuse de lancer le script et affiche `SyntaxError: Generator expression must be parenthesized`.
+
+**Cause :** Tu as oublié les parenthèses propres de l'expression dans un appel à plusieurs arguments. Par exemple, `start=1000` compte comme un deuxième argument.
+
+**Correction :** Entoure l'expression génératrice de parenthèses pour la séparer des autres arguments[^python-ref-expressions].
+
+```python title="correction_parentheses.py"
+sales = [500, 1200, 800]
+
+# Correct : l'expression a ses propres parenthèses avant start=1000
+total_with_fund = sum((amount for amount in sales), start=1000)
+print(total_with_fund)
+```
+
+```text
+3500
+```
+
+Le fond de caisse de 1 000 FCFA s'ajoute bien aux 2 500 FCFA de ventes.
+
+</Erreur>
+
+### Attention à la consommation unique
+
+Une expression génératrice produit un itérateur générateur[^python-ref-expressions]. Comme tout itérateur, elle ne se parcourt qu'une seule fois. Une fois qu'elle a donné son dernier élément, elle est **épuisée** (*exhausted*)[^python-glossary].
+
+Si tu appelles `next()` sur un générateur épuisé, Python lève `StopIteration`[^python-glossary]. Si tu le passes à `sum()`, la fonction reçoit zéro élément et renvoie `0`. Si tu le passes à `max()`, la fonction lève `ValueError` car la séquence est vide.
+
+<Exemple titre="Le piège de la consommation unique">
+
+Ibrahima range une expression génératrice dans la variable `amounts`. Il veut ensuite calculer la somme puis le maximum sur cette même variable.
+
+```python title="consommation_unique.py"
+prices = [500, 1200, 750, 900]
+amounts = (p * 2 for p in prices)
+
+# Premier parcours : consomme toutes les valeurs
+print("Somme 1 :", sum(amounts))
+
+# Second parcours : le générateur est déjà épuisé
+print("Somme 2 :", sum(amounts))
+print("Liste restante :", list(amounts))
+```
+
+```text
+Somme 1 : 6700
+Somme 2 : 0
+Liste restante : []
+```
+
+Le premier appel `sum(amounts)` lit les quatre valeurs et vide le générateur. Le second `sum(amounts)` reçoit un flux vide et renvoie `0`. Ensuite, `list(amounts)` renvoie une liste vide `[]`.
+
+</Exemple>
+
+<Erreur titre="Le second calcul sur le générateur échoue ou renvoie 0">
+
+**Symptôme :** Tu calcules `sum(gen)` puis `max(gen)`. Le second appel renvoie `0` ou lève `ValueError: max() iterable argument is empty`.
+
+**Cause :** La variable `gen` est un itérateur déjà épuisé par le premier appel.
+
+**Correction :** Utilise une compréhension de liste si tu dois parcourir plusieurs fois les mêmes valeurs. Si les données sont trop grandes pour la RAM, écris une seule boucle `for`. Elle met à jour la somme et le maximum en même temps.
+
+</Erreur>
+
+### Expression génératrice ou compréhension de liste ?
+
+Les deux écritures se ressemblent beaucoup. Tu peux passer de l'une à l'autre en changeant deux caractères[^python-doc-classes-fr]. Garde ce repère simple pour choisir la bonne :
+
+- Choisis une **expression génératrice** pour un seul parcours. C'est idéal avec `sum()`, `min()`, `max()`, `any()`, `all()` ou `for`.
+- Choisis une **compréhension de liste** quand tu dois relire plusieurs fois les résultats. Fais le même choix pour appeler `len()`, lire `liste[0]` ou trier sur place avec `.sort()`.
+
+N'essaie pas non plus de tout faire tenir dans une seule expression génératrice. Elles sont moins souples qu'une fonction génératrice complète avec `yield`[^python-doc-classes-en]. Dès que la logique demande plusieurs étapes complexes, écris une fonction `def` avec `yield`. Tu as vu cette méthode dans la notion précédente.
+
+<MiniExercice id="expressions-generatrices-1">
+
+Ibrahima a écrit ce code pour compter combien de clients ont acheté pour au moins 1 000 FCFA :
+`total_big = sum([1 for amount in [400, 1200, 800, 1500] if amount >= 1000])`
+
+Réécris cette ligne avec une expression génératrice, sans doubles parenthèses inutiles.
+
+<Solution>
+
+Remplace les crochets `[...]` par rien du tout, puisque l'expression est l'unique argument de `sum()` :
+
+```python title="mini_ex_1.py"
+total_big = sum(1 for amount in [400, 1200, 800, 1500] if amount >= 1000)
+print(total_big)
+```
+
+```text
+2
+```
+
+Comme l'expression génératrice est le seul argument positionnel de `sum()`, les parenthèses de `sum()` suffisent.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="expressions-generatrices-2">
+
+Observe ce code sans l'exécuter. Que va afficher chacun des deux `print()` ?
+
+{/* ne pas exécuter : code de l'énoncé dont la réponse est dans Solution */}
+```python title="mini_ex_2.py"
+items = (x + 100 for x in [200, 300])
+print(list(items))
+print(list(items))
+```
+
+<Solution>
+
+Le premier `print(list(items))` affiche `[300, 400]` et consomme toutes les valeurs de l'expression génératrice.
+
+Le second `print(list(items))` affiche `[]` car l'itérateur est désormais épuisé et ne peut plus produire de valeur.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une expression génératrice remplace les crochets `[...]` par des parenthèses `(...)`. Elle calcule ses valeurs une par une à la demande.
+- Elle économise de la RAM en évitant de construire une liste complète en mémoire pour un simple parcours.
+- Quand elle est le seul argument d'une fonction sans argument nommé, on omet ses parenthèses propres. Exemple : `sum(x for x in data)`.
+- Elle s'épuise après un seul parcours : si tu as besoin de relire les données, garde une liste.
+
+</Notion>
+
+<Notion id="protocole-iteration" titre="Rendre tes objets parcourables : __iter__ et __next__">
+
+Au marché de Sandaga à Dakar, Fatou prépare ses beignets par lots numérotés. Son neveu Ibrahima veut regrouper les données d'un lot dans un seul objet. Cet objet contiendra le nom du stand, la recette et les numéros des portions. Ibrahima voudrait ensuite écrire `for portion in lot:` ou `sum(carnet)`. Il veut éviter de fouiller dans une liste interne à chaque fois.
+
+Pour rendre tes objets compatibles avec `for`, `sum()` ou `list()`, Python suit une règle universelle. Tu as déjà vu comment `iter()` et `next()` pilotent une boucle. Tu vas maintenant découvrir les deux méthodes cachées derrière ces fonctions : `__iter__` et `__next__`.
+
+### Les coulisses de la boucle `for`
+
+Quand Python exécute `for element in objet:`, il ne devine pas comment parcourir `objet`. En arrière-plan, la boucle `for` appelle d'abord `iter(objet)` pour obtenir un itérateur[^python-tutorial-iterators-fr]. Elle appelle ensuite `next()` sur cet itérateur à chaque tour[^python-tutorial-iterators-fr]. Quand il n'y a plus de valeur, l'itérateur lève `StopIteration` pour arrêter la boucle[^python-tutorial-iterators-fr].
+
+En fait, une boucle `for` revient à écrire une boucle `while` cachée. Python récupère d'abord l'itérateur dans une variable temporaire invisible[^python-doc-glossary]. À chaque tour, il demande la valeur suivante et l'assigne à `element`. Dès que `StopIteration` survient, Python intercepte l'exception et sort proprement de la boucle.
+
+Mais que font vraiment `iter(objet)` et `next(it)` ? La fonction `iter(objet)` appelle `objet.__iter__()` pour obtenir un itérateur `it`. Ensuite, `next(it)` appelle `it.__next__()` sur cet itérateur[^python-doc-stdtypes].
+
+Les doubles tirets bas indiquent une méthode réservée au fonctionnement interne de Python. Tu ne les appelles pas directement au quotidien. Ensemble, `__iter__()` et `__next__()` forment le **protocole d'itération** (*iterator protocol*)[^python-doc-stdtypes].
+
+Pense au distributeur de tickets devant le stand de Fatou. Demander le rouleau avec `iter(objet)` revient à appeler `objet.__iter__()`. Tirer le ticket suivant avec `next(it)` revient à appeler `it.__next__()`[^python-tutorial-iterators-en]. Quand le rouleau est vide, le distributeur signale la fin en levant `StopIteration`[^python-doc-exceptions].
+
+Cette analogie a toutefois une limite importante. Un rouleau de tickets jetable s'épuise en un seul passage. À l'inverse, un carnet de comptes réutilisable peut être relu plusieurs fois depuis la première page[^python-doc-glossary]. Nous verrons juste après comment reproduire ces deux comportements en Python.
+
+![Schéma du protocole d'itération montrant la boucle for qui appelle __iter__ pour obtenir un itérateur, puis __next__ pour chaque élément jusqu'à StopIteration](./assets/protocole-iteration-schema.svg)
+
+### Le minimum à connaître sur `class`, `__init__` et `self`
+
+Pour créer ton propre objet parcourable, tu dois définir un nouveau type avec le mot-clé `class`. Nous étudierons les classes en détail au chapitre 15 (« Les classes »). Ici, trois éléments suffisent pour appliquer le protocole d'itération :
+
+- **`class NomObjet:`** crée un modèle (un moule) pour fabriquer tes objets.
+- **`def __init__(self, ...):`** prépare les valeurs de départ de chaque nouvel objet.
+- **`self`** représente l'objet lui-même à l'intérieur de ses méthodes. Écrire `self.total` permet à l'objet de garder sa propre variable `total` en mémoire.
+
+Python passe automatiquement l'objet courant dans `self`. Tu l'écris en premier paramètre dans `def`, jamais à l'appel. Ainsi, `BeignetBatch(3)` appelle `__init__(self, 3)`.
+
+Tu n'as pas besoin d'en savoir plus sur la programmation orientée objet pour cette leçon.
+
+### Créer un itérateur simple : `__iter__` renvoie `self`
+
+La méthode la plus simple consiste à faire jouer les deux rôles au même objet. L'objet est à la fois la source de données et son propre itérateur. Si ta classe définit `__next__()`, sa méthode `__iter__()` peut simplement renvoyer `self`[^python-tutorial-iterators-en]. Cette méthode `__iter__()` est obligatoire pour que l'itérateur fonctionne dans `for` ou `in`[^python-doc-stdtypes].
+
+Dans `__next__()`, tu vérifies d'abord s'il reste des éléments à produire. S'il n'y en a plus, tu arrêtes le parcours avec l'instruction `raise StopIteration` (sans parenthèses)[^python-tutorial-iterators-en]. Le mot-clé `raise` déclenche volontairement une exception pour stopper la boucle. Contrairement à `return None`, qui renverrait `None` comme élément suivant, `raise StopIteration` signale la fin sans rien produire. Sinon, tu mets à jour l'état de l'objet dans `self` et tu renvoies la valeur suivante.
+
+<Exemple titre="Un distributeur de numéros de beignets">
+
+```python title="beignet_batch.py"
+class BeignetBatch:
+    """Itérateur qui distribue les numéros de portions de 1 à total."""
+
+    def __init__(self, total):
+        # On enregistre le total et le numéro courant dans l'objet
+        self.total = total
+        self.current = 1
+
+    def __iter__(self):
+        # L'objet est son propre itérateur : il se renvoie lui-même
+        return self
+
+    def __next__(self):
+        if self.current > self.total:
+            raise StopIteration
+        number = self.current
+        self.current += 1
+        return number
+
+
+batch = BeignetBatch(3)
+for number in batch:
+    print(f"Portion n°{number} servie")
+```
+
+```text
+Portion n°1 servie
+Portion n°2 servie
+Portion n°3 servie
+```
+
+La boucle `for` appelle `batch.__iter__()` une fois au départ. Elle appelle ensuite `batch.__next__()` quatre fois de suite. Les trois premiers appels renvoient `1`, `2` et `3`. Le quatrième appel lève `StopIteration` et termine la boucle proprement.
+
+</Exemple>
+
+Suivons pas à pas ce qui se passe en mémoire dans `BeignetBatch`. Au départ, `self.total` vaut `3` et `self.current` vaut `1`. À chaque tour, l'instruction `self.current += 1` augmente le compteur interne de `batch`. L'objet retient donc exactement où il en est entre deux appels à `next()`.
+
+De plus, `batch` fonctionne maintenant partout où Python attend un itérable. Tu peux le passer à `list(BeignetBatch(4))` pour obtenir `[1, 2, 3, 4]`. Tu peux aussi le passer à `sum(BeignetBatch(4))` pour obtenir `10`, sans stocker toute la liste en mémoire.
+
+### Itérateur jetable ou conteneur réutilisable ?
+
+Un itérateur qui renvoie `self` dans `__iter__()` a une limite importante. Il ne fonctionne que pour un seul parcours. Une fois que `self.current` dépasse `self.total`, l'itérateur est épuisé. Si tu lances une deuxième boucle `for` sur `batch`, `batch.__iter__()` renvoie le même objet déjà vide[^python-doc-glossary]. La deuxième boucle n'affiche donc rien[^python-doc-glossary].
+
+À l'inverse, un conteneur comme une liste produit un *nouvel* itérateur à chaque boucle `for`[^python-doc-glossary]. Pour rendre ton objet réutilisable, tu dois séparer le conteneur de son itérateur[^python-doc-stdtypes]. Le conteneur garde les données, par exemple les montants des ventes d'Ibrahima. Sa méthode `__iter__()` fabrique et renvoie un itérateur tout neuf à chaque appel[^python-doc-glossary].
+
+<Exemple titre="Un carnet de ventes parcourable plusieurs fois">
+
+```python title="sales_book.py"
+class SalesIterator:
+    """Itérateur à usage unique qui parcourt une liste de montants."""
+
+    def __init__(self, amounts):
+        self.amounts = amounts
+        self.index = 0
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.index >= len(self.amounts):
+            raise StopIteration
+        value = self.amounts[self.index]
+        self.index += 1
+        return value
+
+
+class SalesBook:
+    """Conteneur réutilisable pour les ventes du stand de Fatou."""
+
+    def __init__(self, stand_name, amounts):
+        self.stand_name = stand_name
+        self.amounts = amounts
+
+    def __iter__(self):
+        # Chaque boucle for reçoit un nouvel itérateur qui repart à zéro
+        return SalesIterator(self.amounts)
+
+
+book = SalesBook("Sandaga", [1500, 2500, 1000])
+print("Total (FCFA) :", sum(book))
+print("Meilleure vente (FCFA) :", max(book))
+```
+
+```text
+Total (FCFA) : 5000
+Meilleure vente (FCFA) : 2500
+```
+
+`SalesBook.__iter__()` crée un nouvel itérateur à chaque parcours. Ainsi, `sum(book)` et `max(book)` lisent tous les deux l'ensemble des ventes. Le second appel ne voit jamais un objet vide.
+
+</Exemple>
+
+Compare bien les deux classes de cet exemple. `SalesIterator` gère uniquement la position courante avec `self.index` et s'épuise en un tour. `SalesBook` conserve les données du stand et crée un `SalesIterator` neuf à chaque boucle. C'est exactement le mécanisme utilisé par les listes, les tuples et les chaînes de Python.
+
+Cette séparation offre un autre avantage concret pour Ibrahima. Son objet `SalesBook` peut porter des informations utiles, comme `book.stand_name`, en plus des ventes. Pourtant, il s'utilise dans `for`, `sum()` ou `max()` aussi simplement qu'une liste ordinaire.
+
+<Note>
+
+Les dictionnaires ou les fichiers ouverts suivent aussi ce protocole. Chaque type choisit ce que renvoie `__next__()` à chaque tour. Un dictionnaire renvoie une clé, et un fichier renvoie une ligne.
+
+</Note>
+
+### Le contrat après `StopIteration`
+
+Le protocole d'itération impose une règle stricte à la fin du parcours. Une fois que `__next__()` a levé `StopIteration`, il doit continuer à lever `StopIteration` à chaque appel suivant[^python-doc-stdtypes]. Un itérateur qui repartirait de zéro ou renverrait `None` après la fin est considéré comme cassé[^python-doc-stdtypes].
+
+Vérifie toujours ce détail quand tu écris `__next__()`. Place le test d'arrêt tout au début de la méthode. Ne remets jamais le compteur à zéro après la limite. L'itérateur reste alors définitivement épuisé, comme le demande Python.
+
+<Exemple titre="Vérifier que l'itérateur reste épuisé">
+
+```python title="exhausted_check.py"
+class StepCounter:
+    def __init__(self, limit):
+        self.limit = limit
+        self.value = 1
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.value > self.limit:
+            raise StopIteration
+        current = self.value
+        self.value += 1
+        return current
+
+
+counter = StepCounter(2)
+print(next(counter))
+print(next(counter))
+print(next(counter, "terminé"))
+print(next(counter, "terminé"))
+```
+
+```text
+1
+2
+terminé
+terminé
+```
+
+Les deux derniers appels à `next()` affichent `"terminé"`. Le deuxième argument de `next()` fournit cette valeur par défaut quand `StopIteration` est levée. Cela prouve que `__next__()` continue bien à lever `StopIteration` après la limite.
+
+</Exemple>
+
+<Note>
+
+Pour un itérateur simple à usage unique, une fonction génératrice avec `yield` reste plus courte qu'une classe[^python-tutorial-iterators-en]. Python crée alors `__iter__()` et `__next__()` automatiquement pour toi[^python-tutorial-iterators-en]. Le protocole avec une classe devient surtout utile pour créer un conteneur réutilisable sur plusieurs boucles. Il sert aussi quand ton objet porte d'autres données ou méthodes utiles.
+
+</Note>
+
+### Erreurs fréquentes avec `__iter__` et `__next__`
+
+<Erreur titre="TypeError: '...' object is not iterable">
+
+**Symptôme :** Python affiche `TypeError: 'BeignetBatch' object is not iterable` pendant une boucle `for` ou `list(batch)`.
+
+**Cause :** Tu as défini `__next__`, mais tu as oublié `__iter__`. Il se peut aussi que ton `__iter__` ne contienne pas `return` et renvoie `None`.
+
+**Correction :** Ajoute `def __iter__(self): return self` dans la classe de ton itérateur. S'il s'agit d'un conteneur, renvoie un nouvel objet itérateur valide.
+
+</Erreur>
+
+<Erreur titre="Boucle infinie ou itérateur qui recommence tout seul">
+
+**Symptôme :** Ta boucle `for` ne s'arrête jamais. Parfois, `next(it)` renvoie à nouveau le premier élément après la fin.
+
+**Cause :** Tu as oublié de lever `raise StopIteration` quand la fin est atteinte. Ou bien tu as remis `self.index = 0` juste avant de lever l'exception.
+
+**Correction :** Place le test d'arrêt en tête de `__next__`. Lève `raise StopIteration` sans modifier le compteur une fois la limite dépassée.
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="protocole-iteration-1">
+
+Écris une classe `Countdown` qui prend un entier `start`. Elle doit permettre de compter à rebours de `start` jusqu'à `1` dans une boucle `for`. Par exemple, `list(Countdown(3))` doit renvoyer `[3, 2, 1]`.
+
+<Solution>
+
+```python
+class Countdown:
+    """Itérateur qui compte à rebours de start jusqu'à 1."""
+
+    def __init__(self, start):
+        self.current = start
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.current < 1:
+            raise StopIteration
+        value = self.current
+        self.current -= 1
+        return value
+
+
+print(list(Countdown(3)))
+```
+
+```text
+[3, 2, 1]
+```
+
+Dans `__next__`, on vérifie d'abord la condition d'arrêt `self.current < 1`. Si ce n'est pas fini, on garde la valeur dans `value`. On diminue ensuite `self.current` de `1`, puis on renvoie `value`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="protocole-iteration-2">
+
+Ibrahima teste le code suivant avec `BeignetBatch` (l'itérateur du premier exemple) :
+
+{/* ne pas exécuter : extrait de code réutilisant BeignetBatch de l'exemple 1 */}
+```python
+lot = BeignetBatch(2)
+premiere = list(lot)
+deuxieme = list(lot)
+```
+
+Que contient `deuxieme` à la fin, et pourquoi ? Comment modifier `BeignetBatch` pour obtenir `[1, 2]` dans les deux listes ?
+
+<Solution>
+
+`deuxieme` contient `[]`, c'est-à-dire une liste vide. Comme `BeignetBatch.__iter__()` renvoie `self`, le premier appel `list(lot)` épuise l'itérateur en montant `self.current` à `3`. Le second appel reçoit le même objet déjà épuisé. Sa méthode `__next__()` lève alors immédiatement `StopIteration`.
+
+Pour permettre plusieurs parcours, il faut séparer le conteneur de son itérateur. `BeignetBatch` garde `self.total`, et sa méthode `__iter__(self)` renvoie un nouvel itérateur à chaque appel.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le protocole d'itération repose sur deux méthodes : `__iter__()` et `__next__()`.
+- Une boucle `for` appelle `objet.__iter__()` pour obtenir un itérateur, puis `it.__next__()` jusqu'à `StopIteration`.
+- Un itérateur définit `__iter__` pour renvoyer `self` et ne se parcourt qu'une seule fois.
+- Un conteneur réutilisable renvoie un nouvel itérateur à chaque appel de `__iter__()`.
+- Une fois épuisé, `__next__()` doit toujours continuer à lever `StopIteration`.
+
+</Notion>
+
+<Notion id="pipelines-generateurs" titre="Enchaîner des générateurs pour traiter de gros fichiers">
+
+Au marché de Sandaga à Dakar, Ibrahima suit les ventes de beignets de Fatou sur son portable. Au début du mois, le relevé compte trente lignes. À la fin de l'année, le journal des caisses dépasse deux cent mille lignes. Ibrahima doit nettoyer chaque ligne et ignorer les annulations. Ensuite, il doit additionner tous les montants en FCFA.
+
+S'il range les lignes nettoyées dans une liste, Python garde tout en mémoire. S'il crée ensuite une liste filtrée, une deuxième copie remplit encore la RAM. Avec deux cent mille lignes, trois listes successives finissent par encombrer un portable de 8 Go. Si le fichier atteint plusieurs gigaoctets, le programme plante carrément. Comment traiter ces étapes une par une sans tout stocker ?
+
+### Assembler des générateurs en chaîne
+
+Tu sais déjà qu'un itérateur représente un **flux** (*stream*) de données[^python-doc-functional-en]. Il livre ses éléments un par un, sans tout charger d'un bloc[^python-doc-functional-en]. Tu sais aussi qu'un générateur produit une valeur avec `yield`, puis met son exécution en pause[^python-doc-tutorial-classes-en]. Il reprend ensuite au même endroit lors du prochain appel à `next()`[^python-doc-tutorial-classes-en].
+
+Les expressions génératrices ont généralement besoin de bien moins de mémoire que des listes complètes[^python-doc-tutorial-classes-en]. L'idée clé consiste à brancher plusieurs petites fonctions génératrices les unes derrière les autres[^python-doc-functional-en]. On appelle cet assemblage un **pipeline** (en français : chaîne de traitement).
+
+Chaque fonction du pipeline joue un rôle unique et court. Elle reçoit un itérable en paramètre. Elle lit un élément, le nettoie ou le filtre. Puis elle le transmet à l'étape suivante avec `yield`.
+
+Imagine une chaîne d'embouteillage de jus de bissap à Dakar. Une première personne rince une bouteille et la passe à la deuxième. La deuxième la remplit et la passe à la troisième, qui pose le bouchon. On n'attend pas d'avoir rincé dix mille bouteilles pour remplir la première.
+
+Cette analogie a une limite précise. Dans un atelier réel, trois personnes travaillent en même temps sur trois bouteilles différentes. En Python, un pipeline de générateurs ne traite qu'une seule ligne à la fois. Le traitement avance uniquement quand la fin de la chaîne réclame une valeur.
+
+Voici ce qui se passe étape par étape quand tu relies trois générateurs :
+
+1. Tu crées le premier générateur en lui passant la source de données.
+2. Tu passes ce premier générateur en argument au deuxième générateur.
+3. Tu passes le deuxième générateur au troisième, et ainsi de suite.
+4. À ce stade, aucune ligne n'est encore lue ni calculée. Python prépare simplement la chaîne.
+5. Le consommateur final (`for`, `sum()`, `list()`) appelle `next()` sur le dernier maillon.
+6. Chaque maillon demande alors un élément au maillon précédent. La lecture remonte ainsi jusqu'à une seule ligne à la source.
+
+Quand la source n'a plus de ligne, le premier maillon lève `StopIteration`. Chaque maillon suivant s'arrête aussitôt à son tour. La boucle `for` du dernier maillon termine proprement, sans aucune vérification manuelle. En mémoire, une seule ligne traverse donc toute la chaîne à la fois. Que le fichier contienne cent lignes ou dix millions, l'espace utilisé reste minuscule.
+
+![Pipeline de générateurs Python : une ligne tirée depuis sum() à travers 4 étapes](./assets/pipelines-generateurs-schema.svg)
+
+### Lire un flux texte ligne par ligne
+
+Dans un projet réel, les données vivent souvent dans un gros fichier texte ou CSV. Tu verras au chapitre 13 comment ouvrir un fichier avec `open()` et `with`. En Python, les flux de texte (comme les fichiers ouverts ou `io.StringIO`) suivent le protocole d'itération[^python-doc-io-en]. Une boucle `for` les parcourt donc ligne par ligne sans tout copier en RAM[^python-doc-io-en]. À chaque tour, le flux lit jusqu'au saut de ligne suivant et livre une chaîne. Quand la fin du flux arrive, il lève `StopIteration` comme tout itérateur.
+
+Pour tester tes pipelines dès maintenant sans créer de fichier, utilise `io.StringIO`[^python-doc-io-en]. Cet outil de la bibliothèque standard crée un flux texte en mémoire[^python-doc-io-en]. Tu lui donnes une chaîne de caractères au départ. Il se parcourt ensuite exactement comme un fichier ouvert. Ton pipeline restera donc identique au chapitre suivant, quand tu liras de vrais fichiers sur le disque.
+
+<Exemple titre="Observer le passage d'une ligne dans un pipeline">
+
+```python title="pipeline_trace.py"
+import io
+
+
+def clean_lines(lines):
+    """Nettoie chaque ligne reçue du flux."""
+    for raw_line in lines:
+        cleaned = raw_line.strip()
+        print(f"[clean] -> {cleaned!r}")
+        yield cleaned
+
+
+def parse_amounts(lines):
+    """Convertit chaque ligne nettoyée en montant entier."""
+    for line in lines:
+        product, amount_text = line.split(";")
+        amount = int(amount_text)
+        print(f"[parse] -> {product}: {amount} FCFA")
+        yield amount
+
+
+raw_data = "beignets;1500 \n bissap;800\n"
+stream = io.StringIO(raw_data)
+
+# Branchement du pipeline : rien ne s'exécute encore
+cleaned_stream = clean_lines(stream)
+amounts_stream = parse_amounts(cleaned_stream)
+print("Pipeline prêt.")
+
+# Le consommateur tire les valeurs une par une
+total = sum(amounts_stream)
+print(f"Total : {total} FCFA")
+```
+
+```text
+Pipeline prêt.
+[clean] -> 'beignets;1500'
+[parse] -> beignets: 1500 FCFA
+[clean] -> 'bissap;800'
+[parse] -> bissap: 800 FCFA
+Total : 2300 FCFA
+```
+
+</Exemple>
+
+Regarde l'ordre des messages dans la sortie. `Pipeline prêt.` s'affiche avant tout calcul. Ensuite, `sum()` tire le premier montant. `clean_lines` lit la première ligne et la passe aussitôt à `parse_amounts`. La deuxième ligne n'est lue qu'une fois la première terminée.
+
+### Filtrer et lire seulement le début avec islice
+
+Un pipeline devient très pratique quand tu ajoutes une étape de filtrage. Le relevé de Sandaga contient parfois des lignes vides ou des lignes annulées avec `#`. Une fonction `filter_valid_sales` ignore ces lignes. Elle fait `yield` uniquement pour les ventes valides.
+
+Tu veux parfois vérifier les deux premières ventes d'un flux immense. N'utilise surtout pas `list()` sur le pipeline entier. Utilise plutôt `itertools.islice(iterable, stop)`[^python-doc-itertools-en]. Cette fonction crée un itérateur qui s'arrête après `stop` éléments[^python-doc-itertools-en]. Le reste du flux n'est même pas lu.
+
+<Exemple titre="Filtrer un relevé et prévisualiser deux ventes avec islice">
+
+```python title="pipeline_filtre.py"
+import io
+import itertools
+
+
+def clean_lines(lines):
+    """Supprime les espaces autour de chaque ligne."""
+    for line in lines:
+        yield line.strip()
+
+
+def filter_valid_sales(lines):
+    """Écarte les lignes vides et les commentaires."""
+    for line in lines:
+        if line and not line.startswith("#"):
+            yield line
+
+
+def extract_amounts(lines):
+    """Extrait le montant en FCFA de chaque vente."""
+    for line in lines:
+        _, amount_text = line.split(";")
+        yield int(amount_text)
+
+
+def build_sales_pipeline(raw_text):
+    """Construit la chaîne complète depuis une chaîne texte."""
+    stream = io.StringIO(raw_text)
+    cleaned = clean_lines(stream)
+    valid = filter_valid_sales(cleaned)
+    return extract_amounts(valid)
+
+
+sales_log = """
+# Relevé Sandaga - matin
+beignets;1500
+
+# mangue;500 (vente annulée)
+bissap;800
+gingembre;1200
+fataya;2000
+"""
+
+# Aperçu des 2 premières ventes valides seulement
+preview = list(itertools.islice(build_sales_pipeline(sales_log), 2))
+print("Aperçu :", preview)
+
+# Nouveau pipeline pour le total complet
+total = sum(build_sales_pipeline(sales_log))
+print(f"Total des ventes : {total} FCFA")
+```
+
+```text
+Aperçu : [1500, 800]
+Total des ventes : 5500 FCFA
+```
+
+</Exemple>
+
+Remarque la fonction `build_sales_pipeline(sales_log)`. Un générateur s'épuise après un seul parcours. Regrouper le branchement dans une fonction permet de recréer un pipeline neuf pour `sum()`. De plus, `clean_lines`, `filter_valid_sales` et `extract_amounts` acceptent n'importe quel itérable de lignes. Au chapitre 13, tu remplaceras `io.StringIO(raw_text)` par un fichier ouvert, sans toucher à ces trois fonctions. Tu peux aussi combiner des fonctions génératrices et des expressions génératrices courtes.
+
+### Déléguer un sous-flux avec `yield from`
+
+Fatou vend parfois sur deux sites : Sandaga et le Plateau. Tu reçois alors deux flux séparés. Tu veux les envoyer l'un après l'autre dans le même pipeline. Sans outil spécial, tu dois écrire une boucle `for` interne pour relayer chaque élément avec `yield`. Ce code répétitif alourdit la lecture dès que tu combines plusieurs sources.
+
+Python propose la syntaxe **`yield from`** pour raccourcir ce relais[^python-doc-expressions-en]. Dans `yield from expression`, l'expression doit être un itérable[^python-doc-expressions-en]. Les valeurs produites par cet itérable passent directement à l'appelant du générateur courant[^python-doc-expressions-en]. Tu remplaces ainsi deux lignes de boucle interne par une seule instruction claire.
+
+<Exemple titre="Fusionner deux points de vente avec yield from">
+
+```python title="pipeline_yield_from.py"
+import io
+
+
+def read_non_empty(stream):
+    """Lit un flux et ignore les lignes vides."""
+    for line in stream:
+        cleaned = line.strip()
+        if cleaned:
+            yield cleaned
+
+
+def merge_streams(streams):
+    """Enchaîne plusieurs flux en déléguant avec yield from."""
+    for stream in streams:
+        yield from read_non_empty(stream)
+
+
+sandaga = io.StringIO("beignets;1500\n\nbissap;800\n")
+plateau = io.StringIO("fataya;2000\ngingembre;1000\n")
+
+all_lines = merge_streams([sandaga, plateau])
+amounts = (int(line.split(";")[1]) for line in all_lines)
+
+print(f"Total cumulé : {sum(amounts)} FCFA")
+```
+
+```text
+Total cumulé : 5300 FCFA
+```
+
+</Exemple>
+
+Ici, `merge_streams` délègue d'abord la lecture à `read_non_empty(sandaga)`. Quand ce premier sous-générateur se termine, la boucle `for` passe au flux `plateau`. La dernière étape extrait chaque montant avec une expression génératrice avant `sum()`.
+
+<Erreur titre="Le total vaut 0 après un aperçu sur le même maillon">
+
+**Symptôme :** Tu affiches quelques valeurs d'un maillon avec `list(valid)`. Ensuite, `sum(amounts)` renvoie `0` sans aucune erreur.
+
+**Cause :** Chaque maillon du pipeline est un générateur à usage unique. En appelant `list(valid)`, tu as consommé tout le flux jusqu'à `StopIteration`. Le maillon suivant reçoit donc un flux déjà vide.
+
+**Correction** : recrée un pipeline complet pour chaque nouveau parcours. Utilise une fonction dédiée comme `build_sales_pipeline()` dans l'exemple précédent.
+
+</Erreur>
+
+<Erreur titre="Le pipeline renvoie des objets generator au lieu des lignes">
+
+**Symptôme :** L'affichage montre `<generator object ... at 0x...>` au lieu du texte attendu.
+
+**Cause :** Tu as écrit `yield read_non_empty(stream)` sans le mot-clé `from`. Python renvoie alors l'objet générateur lui-même au lieu de parcourir ses valeurs.
+
+**Correction :** Ajoute `from` après `yield` pour déléguer la production des valeurs :
+
+```python
+def merge_streams(streams):
+    """Délègue la lecture de chaque flux."""
+    for stream in streams:
+        yield from read_non_empty(stream)
+```
+
+</Erreur>
+
+<MiniExercice id="pipelines-generateurs-1">
+
+Observe ce code qui lit une seule valeur avec `itertools.islice(..., 1)`. Sans exécuter le script, prédis les lignes affichées à l'écran. Explique pourquoi la deuxième ligne de `data` n'est pas lue.
+
+```python title="exo_trace.py"
+import io
+import itertools
+
+
+def step_read(stream):
+    for line in stream:
+        print("read:", line.strip())
+        yield line.strip()
+
+
+def step_double(lines):
+    for line in lines:
+        print("double:", line)
+        yield int(line) * 2
+
+
+data = io.StringIO("100\n200\n300\n")
+pipeline = step_double(step_read(data))
+print("Résultat :", list(itertools.islice(pipeline, 1)))
+```
+
+<Solution>
+
+Le code affiche :
+
+```text
+read: 100
+double: 100
+Résultat : [200]
+```
+
+**Raisonnement :** `itertools.islice(pipeline, 1)` ne demande qu'une seule valeur à `step_double`. Pour la fournir, `step_double` demande une seule ligne à `step_read`. Dès que `200` est produit, `islice` s'arrête. Les lignes `"200"` et `"300"` ne sont donc jamais lues.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pipelines-generateurs-2">
+
+Écris une fonction génératrice `flatten_batches(batches)` qui reçoit une liste de listes de prix (`[[500, 750], [], [1000]]`). Elle doit produire tous les prix un par un avec `yield from`. Teste ta fonction en affichant `list(flatten_batches([[500, 750], [], [1000]]))`.
+
+<Solution>
+
+```python title="exo_flatten.py"
+def flatten_batches(batches):
+    """Produit tous les prix de chaque lot un par un."""
+    for batch in batches:
+        yield from batch
+
+
+result = list(flatten_batches([[500, 750], [], [1000]]))
+print(result)
+```
+
+```text
+[500, 750, 1000]
+```
+
+**Raisonnement :** La boucle `for batch in batches:` parcourt chaque sous-liste, même la liste vide `[]`. L'instruction `yield from batch` délègue directement les éléments de chaque sous-liste vers l'appelant. On évite ainsi une boucle interne supplémentaire.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **pipeline** de générateurs relie de petites fonctions génératrices. Chacune lit un itérable, le transforme ou le filtre, puis transmet les valeurs avec `yield`.
+- Aucun calcul ne démarre au branchement. Le consommateur final (`for`, `sum()`, `itertools.islice()`) tire les valeurs une à une depuis la fin.
+- Un **flux** texte (`io.StringIO` ou un fichier au chapitre 13) se parcourt ligne par ligne sans saturer la RAM.
+- `yield from` délègue directement la production de valeurs à un autre itérable ou sous-générateur.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="StopIteration ou deuxième boucle vide sur un itérateur épuisé">
+
+**Symptôme** : `next(it)` lève `StopIteration` après le dernier élément (leçon 1). Ou bien un second `sum(gen)` renvoie `0`, `list(zip_obj)` renvoie `[]`, et `max(gen)` lève `ValueError: max() iterable argument is empty` (leçons 1, 2, 3 et 5).
+
+**Cause** : un itérateur ou un générateur ne sert que pour un seul parcours. Une fois qu'il a livré sa dernière valeur, il est épuisé et ne se rembobine jamais.
+
+**Correction** : passe une valeur par défaut à `next(it, None)` pour éviter `StopIteration`. Si tu dois relire les valeurs, utilise une liste ou recrée le générateur.
+
+</Erreur>
+
+<Erreur titre="Afficher « generator object » au lieu des valeurs">
+
+**Symptôme** : `print(generate_tickets(101, 3))` ou une étape mal reliée affiche `<generator object ... at 0x...>` (leçons 2 et 5).
+
+**Cause** : appeler une fonction contenant `yield` crée seulement l'objet générateur sans exécuter son corps. De même, `yield autre_generateur` sans `from` renvoie l'objet générateur au lieu de ses valeurs.
+
+**Correction** : parcours l'objet avec `for`, `next()` ou `list()`. Pour relayer les valeurs d'un sous-générateur, écris `yield from autre_generateur`.
+
+</Erreur>
+
+<Erreur titre="SyntaxError: Generator expression must be parenthesized">
+
+**Symptôme** : Python refuse de lancer le script et affiche `SyntaxError: Generator expression must be parenthesized` (leçon 3).
+
+**Cause** : tu as omis les parenthèses propres de l'expression génératrice. Or la fonction reçoit aussi un autre argument, comme `start=1000` dans `sum(...)`.
+
+**Correction** : garde les parenthèses autour de l'expression génératrice dès qu'il y a plusieurs arguments : `sum((x for x in sales), start=1000)`.
+
+</Erreur>
+
+<Erreur titre="TypeError: '...' object is not iterable">
+
+**Symptôme** : Python lève `TypeError: 'int' object is not iterable` ou `TypeError: 'BeignetBatch' object is not iterable` (leçons 1 et 4).
+
+**Cause** : l'objet n'est pas itérable, ou ta classe définit `__next__()` sans `__iter__()`. Il se peut aussi que `__iter__()` renvoie `None`.
+
+**Correction** : ne passe à `for` et `iter()` que des objets itérables. Dans une classe itérateur, ajoute `def __iter__(self): return self` (ou renvoie un nouvel itérateur).
+
+</Erreur>
+
+<Erreur titre="Boucle infinie dans une classe itérateur">
+
+**Symptôme** : la boucle `for` ne s'arrête jamais. Ou bien `next(it)` recommence au premier élément après la fin (leçon 4).
+
+**Cause** : la méthode `__next__()` oublie de lever `raise StopIteration` quand la limite est atteinte, ou réinitialise le compteur à zéro.
+
+**Correction** : place le test de fin au début de `__next__()`. Lève `raise StopIteration` à chaque appel dès que l'itérateur est épuisé.
+
+</Erreur>
+
+<Resume>
+
+- Un **itérable** (`list`, `str`, `dict`, `range`) crée un nouvel **itérateur** à chaque `iter()` ou boucle `for`. Un itérateur avance avec `next()`, lève `StopIteration` à la fin et ne sert qu'une fois.
+- Une **fonction génératrice** contient `yield` : son appel renvoie un générateur sans exécuter le code. Chaque `next()` avance jusqu'au `yield` suivant et garde les variables locales en pause.
+- Une **expression génératrice** `(expr for x in iterable)` calcule ses valeurs une par une à la demande. Ses parenthèses propres sont facultatives uniquement si elle est le seul argument d'une fonction.
+- Le **protocole d'itération** repose sur `__iter__()` et `__next__()`. Un itérateur simple renvoie `self` dans `__iter__()`, tandis qu'un conteneur réutilisable crée un nouvel itérateur à chaque boucle.
+- Un **pipeline** de générateurs traite un flux élément par élément en mémoire constante. Le consommateur final (`for`, `sum()`, `itertools.islice()`) tire les valeurs depuis la source.
+- L'instruction `yield from` délègue directement la production des valeurs à un autre itérable ou sous-générateur.
+- Passe maintenant aux exercices `0.1-ex52` à `0.1-ex54`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `__iter__` | *dunder iter* | Méthode spéciale appelée par `iter()` et `for` pour obtenir l'itérateur d'un objet | « deun-deur i-teur » |
+| `__next__` | *dunder next* | Méthode spéciale appelée par `next()` pour obtenir l'élément suivant d'un itérateur, ou lever `StopIteration` s'il est épuisé | « deun-deur nèkst » |
+| épuisé, épuisée | *exhausted* | État d'un itérateur ou d'un générateur qui a déjà fourni tous ses éléments et lève `StopIteration` au prochain appel à `next()` | — |
+| évaluation paresseuse (l', f.) | *lazy evaluation* | Stratégie qui calcule chaque valeur uniquement au moment où le programme la demande, sans tout stocker à l'avance | — |
+| expression génératrice (l', f.) | *generator expression* | Syntaxe proche d'une compréhension entre parenthèses qui produit ses valeurs une par une sans créer de liste en mémoire | — |
+| flux (le) | *stream* | Suite de données traitées élément par élément au fil de l'eau, sans tout charger en mémoire | — |
+| fonction génératrice (la) | *generator function* | Fonction contenant `yield` qui renvoie un objet générateur sans exécuter son corps immédiatement | — |
+| générateur (le) | *generator* | Itérateur produit par une fonction génératrice (`yield`) ou une expression génératrice, qui calcule chaque valeur à la demande et garde son état entre deux appels à `next()` | — |
+| `iter` | — | Fonction intégrée qui renvoie un itérateur à partir d'un itérable (en appelant `__iter__()`) | « i-teur » |
+| itérable (l', m.) | *iterable* | Objet capable de fournir ses éléments un par un dans une boucle `for` (chaîne, liste, tuple, `range`) | — |
+| itérateur (l', m.) | *iterator* | Objet qui produit les éléments d'un flux un par un à la demande et s'épuise après un seul parcours | — |
+| `next` | — | Fonction intégrée qui demande l'élément suivant à un itérateur (en appelant `__next__()`) et renvoie une valeur par défaut optionnelle au lieu de lever `StopIteration` | « nèkst » |
+| pipeline (le) | chaîne de traitement | Suite d'étapes enchaînées automatiquement, des données brutes au résultat | « paï-p-laïne » |
+| protocole d'itération (le) | *iterator protocol* | Contrat Python reposant sur `__iter__` et `__next__` qui permet à un objet d'être parcouru élément par élément par `for`, `iter()` et `next()` | — |
+| StopIteration (la) | — | Exception levée par un itérateur lorsqu'il n'a plus d'élément à fournir | « stop i-té-ré-cheune » |
+| `yield` | — | Mot-clé Python qui met en pause une fonction génératrice et renvoie une valeur, en reprenant juste après au prochain `next()` | « yild » |
+| `yield from` | *subgenerator delegation* | Syntaxe Python qui délègue directement la production des valeurs à un autre itérable ou sous-générateur | « yild from » |
+
+</Vocabulaire>
+
+[^python-doc-classes-en]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-stdtypes-en]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 6 décembre 2026.
+
+[^python-doc-glossary-en]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 6 décembre 2026.
+
+[^python-doc-tutorial-classes-en]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-expressions-en]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 6 décembre 2026.
+
+[^python-doc-simple-stmts-en]: Python Software Foundation, [« 7. Simple statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 6 décembre 2026.
+
+[^pep-0289]: Python Software Foundation, [« PEP 289 – Generator Expressions »](https://peps.python.org/pep-0289/) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-classes-fr]: Python Software Foundation, [« 9. Classes — Documentation Python 3.15.3 »](https://docs.python.org/fr/3/tutorial/classes.html) (français), consultée le 16 décembre 2026.
+
+[^python-ref-expressions]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-tutorial-iterators-en]: Python Software Foundation, [« 9. Classes — 9.8. Iterators »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-tutorial-iterators-fr]: Python Software Foundation, [« 9. Classes — 9.8. Itérateurs »](https://docs.python.org/fr/3/tutorial/classes.html) (français), consultée le 16 décembre 2026.
+
+[^python-doc-stdtypes]: Python Software Foundation, [« Built-in Types — Iteration-related types »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-glossary]: Python Software Foundation, [« Glossary — iterable / iterator »](https://docs.python.org/3/glossary.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-functional-en]: Python Software Foundation, [« Functional Programming HOWTO »](https://docs.python.org/3/howto/functional.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-io-en]: Python Software Foundation, [« io — Core tools for working with streams »](https://docs.python.org/3/library/io.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-itertools-en]: Python Software Foundation, [« itertools — Functions creating iterators for efficient looping »](https://docs.python.org/3/library/itertools.html) (anglais), consultée le 9 décembre 2026.
