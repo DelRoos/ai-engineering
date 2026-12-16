@@ -1,0 +1,2342 @@
+---
+id: "0.1"
+chapitre: 11
+titre: "Aller plus loin avec les fonctions"
+parcours: "00-fondations"
+objectifs: [O4]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-16
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O4** — découper un programme en fonctions typées et documentées.
+- Accepter un nombre variable d'arguments avec `*args` et `**kwargs`, et déballer des collections à l'appel avec `*` et `**`.
+- Restreindre certains paramètres avec `/` (seulement positionnels) et `*` (seulement nommés).
+- Écrire de courtes fonctions anonymes avec `lambda` et passer une fonction en argument (`sorted`, `min`, `max`, `map`, `filter`).
+- Comprendre et écrire des décorateurs avec `@`, `*args`, `**kwargs` et `@functools.wraps`.
+- Annoter les types simples (`int`, `float`, `str`, `bool`, `None`), les collections entre crochets (`list[T]`, `dict[K, V]`, `tuple[...]`) et les unions (`X | None`).
+- Rédiger des docstrings conformes à PEP 257 avec `"""`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 10 du module `0.1` (`def`, `return`, valeurs par défaut et portée LEGB).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+À Dakar, au marché de Sandaga, Fatou et Ibrahima gèrent déjà la caisse du soir avec des fonctions Python. Mais leurs scripts grandissent vite. Fatou veut parfois additionner deux produits, parfois dix, et ajouter des précisions libres sur un reçu. Ibrahima doit aussi trier les ventes, appliquer plusieurs règles de remise sans copier-coller les boucles, et journaliser chaque calcul. Pire : trois semaines plus tard, il relit son code. Il ne sait plus quels types attendent ses fonctions ni ce qu'elles renvoient.
+
+Ce onzième chapitre complète ta maîtrise des fonctions en huit leçons :
+
+- leçon 1 : accepter un nombre variable d'arguments avec `*args` et `**kwargs` ;
+- leçon 2 : imposer des arguments seulement positionnels (`/`) ou seulement nommés (`*`) ;
+- leçon 3 : écrire de courtes fonctions anonymes avec `lambda` ;
+- leçon 4 : passer une fonction en argument (`sorted`, `min`, `max`, `map`, `filter`) ;
+- leçon 5 : transformer une fonction avec un décorateur `@` et `@wraps` ;
+- leçon 6 : annoter les types simples (`int`, `float`, `str`, `bool`, `None`) ;
+- leçon 7 : annoter des listes, dictionnaires, tuples et valeurs optionnelles (`X | None`) ;
+- leçon 8 : documenter proprement tes fonctions avec une docstring PEP 257.
+
+</Pourquoi>
+
+<Notion id="args-kwargs" titre="Un nombre variable d'arguments : *args et **kwargs">
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets, du bissap et du gingembre. Un client achète parfois deux produits, parfois six. Son neveu Ibrahima veut écrire une fonction `total_basket` qui additionne tous les prix d'un panier. Avec une signature classique comme `def total_basket(p1, p2):`, la fonction bloque dès le troisième produit. Obliger l'appelant à créer une liste `[150, 200, 500]` avant chaque appel alourdit aussi le code. De plus, Ibrahima souhaite parfois ajouter des précisions libres sur un reçu. Il veut noter le prénom du client ou le mode de paiement. Comment écrire une fonction qui accepte autant d'arguments que l'appelant veut ?
+
+### Accepter un nombre variable d'arguments positionnels avec `*args`
+
+Python résout ce premier problème avec une étoile `*` placée devant un paramètre dans `def`. Par convention, les développeurs écrivent **`*args`**, abréviation de l'anglais *arguments*. Quand tu appelles la fonction, Python rassemble tous les arguments positionnels en surplus dans un seul **tuple**[^python-doc-controlflow-en]. Si l'appelant ne passe aucun argument supplémentaire, ce tuple est simplement vide, soit `()`[^python-doc-compound-stmts-en].
+
+L'étoile fait tout le travail, pas le mot `args`. Tu pourrais écrire `*prices` ou `*items` dans tes propres fonctions. Les développeurs gardent souvent `*args` dans les fonctions génériques. Ainsi, tout le monde reconnaît le mécanisme au premier coup d'œil.
+
+Tu peux placer zéro, un ou plusieurs paramètres normaux avant `*args`[^python-doc-controlflow-en]. Python remplit d'abord les paramètres normaux de gauche à droite. Ensuite, `*args` aspire tout le reste des arguments positionnels dans son tuple[^python-doc-controlflow-fr].
+
+En revanche, tout paramètre écrit après `*args` dans `def` change de comportement. `*args` a déjà absorbé toutes les valeurs données par position. Un paramètre placé après lui ne peut donc être rempli que par son nom[^python-doc-controlflow-en]. On l'appelle un paramètre uniquement nommé (*keyword-only*). Tu verras ce mécanisme en détail dans la prochaine leçon.
+
+Voici un premier exemple pour additionner les prix d'un panier au comptoir de Fatou.
+
+<Exemple titre="Additionner autant de prix que voulu avec *args">
+
+```python title="panier_sandaga.py"
+def total_basket(*prices):
+    # prices est un tuple contenant tous les prix reçus
+    print("Type reçu :", type(prices).__name__, "->", prices)
+    return sum(prices)
+
+
+print("Panier vide :", total_basket())
+print("Petit panier :", total_basket(150, 200))
+print("Grand panier :", total_basket(150, 200, 500, 300))
+```
+
+```text
+Type reçu : tuple -> ()
+Panier vide : 0
+Type reçu : tuple -> (150, 200)
+Petit panier : 350
+Type reçu : tuple -> (150, 200, 500, 300)
+Grand panier : 1150
+```
+
+La fonction `total_basket` reçoit `()` quand aucun prix n'est donné, et un tuple d'entiers sinon. La fonction intégrée `sum()` parcourt ensuite ce tuple directement, sans créer de liste intermédiaire.
+
+</Exemple>
+
+### Accepter un nombre variable d'arguments nommés avec `**kwargs`
+
+Additionner des prix ne suffit pas pour imprimer un reçu complet. Ibrahima veut parfois noter `client="Awa"`, parfois `payment="Wave"`, et parfois `delivery="Plateau"`. Il ne peut pas deviner à l'avance tous les champs possibles pour les écrire dans `def`.
+
+Python propose une double étoile `**` devant un paramètre en fin de signature. Par convention, ce paramètre s'appelle **`**kwargs`**, abréviation de *keyword arguments* (arguments nommés). Un appelant peut fournir des arguments nommés qui ne correspondent à aucun paramètre défini. Python les rassemble alors dans un nouveau dictionnaire[^python-doc-controlflow-en]. Chaque nom d'argument devient une clé texte, et chaque valeur devient la valeur associée dans ce dictionnaire[^python-doc-expressions-en].
+
+S'il n'y a aucun argument nommé supplémentaire, `**kwargs` reçoit un nouveau dictionnaire vide `{}`[^python-doc-expressions-en]. De plus, Python garantit l'ordre des clés. Elles restent rangées dans l'ordre exact où l'appelant les a écrites[^python-doc-controlflow-en].
+
+Tu peux combiner des paramètres normaux, `*args` et `**kwargs` dans la même fonction. Leur ordre dans `def` est alors strict : les paramètres normaux d'abord, puis `*args`, et `**kwargs` toujours en dernier[^python-doc-controlflow-en]. Si tu inverses `*args` et `**kwargs`, Python refuse de lancer le programme avec une `SyntaxError`.
+
+<Exemple titre="Construire un reçu avec vendeur, prix et options libres">
+
+```python title="recu_sandaga.py"
+def build_receipt(seller, *prices, **details):
+    # seller reçoit le premier argument, prices les autres positionnels, details les nommés
+    total = sum(prices)
+    print(f"Vendeur : {seller} | Total : {total} FCFA")
+    for key, value in details.items():
+        print(f"  - {key} : {value}")
+
+
+build_receipt("Fatou", 150, 300, 500, client="Awa", payment="Wave")
+print("---")
+build_receipt("Ibrahima")
+```
+
+```text
+Vendeur : Fatou | Total : 950 FCFA
+  - client : Awa
+  - payment : Wave
+---
+Vendeur : Ibrahima | Total : 0 FCFA
+```
+
+Dans le premier appel, `"Fatou"` remplit `seller` et les trois prix vont dans `prices`. Les options nommées forment quant à elles le dictionnaire `details`. Dans le second appel, `prices` vaut `()` et `details` vaut `{}`.
+
+</Exemple>
+
+### L'analogie du comptoir de marché
+
+Imagine Fatou derrière son étal à Sandaga. Un client pose des pièces en vrac sur la table. Fatou les glisse toutes dans un petit sachet transparent : c'est `*args`, qui emballe les valeurs en tuple. Ce client ajoute aussi des consignes écrites sur des fiches étiquetées. Fatou les range dans un classeur par étiquette : c'est `**kwargs`, qui emballe ces paires dans un dictionnaire.
+
+Fatou peut aussi confier une commande déjà préparée à un livreur. Elle ouvre alors le sachet et pose les pièces une par une sur le comptoir. Elle sort aussi les fiches du classeur et les étale devant lui. C'est exactement ce que font `*` et `**` lors d'un appel.
+
+Cette analogie a deux limites importantes. D'abord, un sachet réel reste souple, alors que le tuple créé par `*args` est immuable. Tu ne peux donc pas modifier ses éléments sur place. Ensuite, le classeur de `**kwargs` interdit deux fiches portant la même étiquette et exige des étiquettes en texte (`str`).
+
+![Les deux sens des étoiles : dans def, *args et **kwargs emballent les arguments en tuple et dictionnaire ; à l'appel, * et ** déballent une liste et un dictionnaire en arguments séparés.](./assets/args-kwargs-schema.svg)
+
+### Déballer une collection ou un dictionnaire lors d'un appel (`*` et `**`)
+
+Le schéma montre le second visage des étoiles : le déballage (*unpacking*) lors d'un appel. Supposons que les prix d'une commande soient déjà rangés dans une liste `basket = [150, 300, 500]`. Tu veux appeler une fonction classique qui attend trois paramètres séparés, ou bien `total_basket`. Si tu écris `total_basket(basket)`, Python passe la liste entière comme un seul argument.
+
+Pour ouvrir la liste, place `*` devant la variable lors de l'appel[^python-doc-controlflow-en]. Python passe alors chaque élément comme un argument positionnel distinct[^python-doc-controlflow-en]. Ce mécanisme fonctionne avec toute collection **itérable** (liste, tuple, ensemble ou `range`)[^python-doc-expressions-en].
+
+De la même façon, tes options peuvent déjà être dans un dictionnaire `options = {"client": "Awa", "discount": 50}`. Place `**` devant ce dictionnaire dans l'appel[^python-doc-controlflow-en]. Python déballe chaque paire clé-valeur comme un argument nommé[^python-doc-controlflow-en]. Chaque clé du dictionnaire doit impérativement être une chaîne de caractères (`str`)[^python-doc-expressions-en].
+
+Depuis Python 3.5, tu peux même utiliser plusieurs `*` et plusieurs `**` dans un même appel[^python-doc-expressions-en]. Tu peux aussi placer des arguments positionnels après `*liste`, ou des arguments nommés après `**dico`[^python-doc-expressions-en]. Ce déballage sert très souvent à relayer tous les arguments reçus par une fonction vers une autre fonction.
+
+### Deux subtilités à connaître
+
+Premier point : si un paramètre s'appelle `*args`, tu ne peux pas écrire `args=(1, 2)` lors de l'appel[^python-doc-expressions-en]. Python ne reconnaît pas `args` ni `kwargs` comme des noms de paramètres normaux[^python-doc-expressions-en]. Si la fonction possède `**kwargs`, cet argument `args=(1, 2)` entre alors dans `kwargs`. Sinon, Python lève une `TypeError`.
+
+Deuxième point : avec plusieurs déballages `**d1, **d2`, aucune clé ne doit apparaître deux fois[^python-doc-expressions-en]. Un paramètre ne peut pas non plus recevoir une valeur explicite et une valeur déballée en même temps[^python-doc-expressions-en]. Dans les deux cas, Python s'arrête aussitôt avec une `TypeError`.
+
+<Exemple titre="Déballer une liste et un dictionnaire, et relayer des arguments">
+
+```python title="deballage_appel.py"
+def compute_bill(beignets, bissap, discount=0):
+    # Fonction classique à paramètres fixes
+    return beignets * 150 + bissap * 300 - discount
+
+
+quantities = [4, 2]
+options = {"discount": 100}
+
+# Déballage d'une liste avec * et d'un dictionnaire avec **
+print("Direct :", compute_bill(*quantities, **options))
+
+
+def traced_bill(*args, **kwargs):
+    # Relais complet des arguments vers compute_bill
+    print("Appel avec args =", args, "et kwargs =", kwargs)
+    return compute_bill(*args, **kwargs)
+
+
+print("Relayé :", traced_bill(2, 1, discount=50))
+```
+
+```text
+Direct : 1100
+Appel avec args = (2, 1) et kwargs = {'discount': 50}
+Relayé : 550
+```
+
+Dans `compute_bill(*quantities, **options)`, Python transforme l'appel en `compute_bill(4, 2, discount=100)`. Dans `traced_bill`, `*args` et `**kwargs` emballent les arguments reçus, puis les déballent aussitôt pour `compute_bill`.
+
+</Exemple>
+
+### Deux erreurs fréquentes à surveiller
+
+Les deux erreurs ci-dessous surviennent souvent lorsqu'on débute avec `*args`, `**kwargs` et le déballage.
+
+<Erreur titre="TypeError: compute_bill() got multiple values for keyword argument 'discount'">
+
+**Symptôme :** Python lève une `TypeError`. Le message indique qu'un paramètre a reçu plusieurs valeurs, ou que les clés ne sont pas des chaînes.
+
+**Cause :** Une clé du dictionnaire déballé par `**dico` correspond à un paramètre déjà rempli[^python-doc-expressions-en]. Ou bien le dictionnaire contient une clé qui n'est pas de type `str` (par exemple un entier)[^python-doc-expressions-en].
+
+**Correction :** Retire la clé en double de l'appel ou du dictionnaire. Vérifie aussi que toutes les clés déballées par `**` sont du texte.
+
+```python title="correction_doublon.py"
+def compute_bill(beignets, bissap, discount=0):
+    return beignets * 150 + bissap * 300 - discount
+
+
+options = {"discount": 100}
+# Ne pas écrire aussi discount=50 dans le même appel
+print(compute_bill(4, 2, **options))
+```
+
+```text
+1100
+```
+
+</Erreur>
+
+<Erreur titre="TypeError ou SyntaxError avec l'ordre des étoiles">
+
+**Symptôme :** En oubliant `*` devant une liste à l'appel, Python affiche `TypeError: unsupported operand type(s) for +: 'int' and 'list'`. Si tu places `**kwargs` avant `*args` dans `def`, Python lève `SyntaxError`.
+
+**Cause :** Sans `*`, la liste entière compte comme un seul élément dans `args`, qui devient `([150, 200],)`. Dans `def`, `**kwargs` doit toujours fermer la liste des paramètres[^python-doc-controlflow-en].
+
+**Correction :** Ajoute `*` devant la liste à l'appel, et écris toujours `*args` avant `**kwargs` dans `def`.
+
+```python title="correction_ordre.py"
+def total_basket(*prices):
+    return sum(prices)
+
+
+day_prices = [150, 200, 300]
+# L'étoile * déballe chaque prix de la liste
+print(total_basket(*day_prices))
+```
+
+```text
+650
+```
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="args-kwargs-1">
+
+Lis le code suivant sans le lancer. Que va-t-il afficher exactement lors des deux appels ?
+
+```python title="deviner_sortie.py"
+def log_sale(vendor, *amounts, **notes):
+    print(vendor, "|", amounts, "|", notes)
+
+
+log_sale("Fatou", 500, 300, market="Sandaga", cash=True)
+log_sale("Ibrahima")
+```
+
+<Solution>
+
+```text
+Fatou | (500, 300) | {'market': 'Sandaga', 'cash': True}
+Ibrahima | () | {}
+```
+
+Au premier appel, `"Fatou"` remplit `vendor`. Les entiers `500` et `300` vont dans le tuple `amounts`. Les arguments nommés vont dans le dictionnaire `notes`. Au second appel, rien d'autre n'est fourni : `amounts` vaut `()` et `notes` vaut `{}`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="args-kwargs-2">
+
+Écris une fonction `average_price(*prices)` qui renvoie la moyenne des prix reçus, ou `0.0` si aucun prix n'est passé. Appelle-la ensuite en déballant la liste `morning_prices = [150, 200, 250]`, puis appelle-la sans argument.
+
+<Solution>
+
+```python title="moyenne_prix.py"
+def average_price(*prices):
+    # Si le tuple est vide, on évite la division par zéro
+    if not prices:
+        return 0.0
+    return sum(prices) / len(prices)
+
+
+morning_prices = [150, 200, 250]
+print("Matin :", average_price(*morning_prices))
+print("Vide :", average_price())
+```
+
+```text
+Matin : 200.0
+Vide : 0.0
+```
+
+On teste d'abord `if not prices:` car un tuple vide `()` est évalué à `False`, ce qui évite une `ZeroDivisionError`. Ensuite, `average_price(*morning_prices)` déballe les trois éléments de la liste pour les passer comme trois arguments séparés.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Dans `def`, `*args` rassemble les arguments positionnels en trop dans un **tuple** (`()` s'il est vide).
+- Dans `def`, `**kwargs` rassemble les arguments nommés en trop dans un **dictionnaire** (`{}` s'il est vide), dans l'ordre d'appel.
+- L'ordre dans `def` est strict : paramètres normaux, puis `*args`, puis éventuels paramètres uniquement nommés, puis `**kwargs` en dernier.
+- À l'appel, `*itérable` déballe des arguments positionnels et `**dictionnaire` (à clés `str`) déballe des arguments nommés.
+
+</Notion>
+
+<Notion id="parametres-speciaux" titre="Des arguments seulement positionnels ou seulement nommés">
+
+Au marché de Sandaga, à Dakar, Fatou et son neveu Ibrahima gèrent les ventes avec plusieurs fonctions Python. Un matin, Ibrahima relit une ligne écrite la veille : `apply_discount(5000, 10, True, False)`. Que signifient ces deux booléens à la fin de l'appel ? Impossible de le deviner sans ouvrir la définition de la fonction. Pire encore : s'il inverse `True` et `False`, le programme calcule un mauvais montant sans signaler d'erreur.
+
+Dans un autre fichier, Fatou rencontre le problème inverse. Elle a écrit une fonction `record_sale(product, **details)` pour enregistrer un produit et des détails libres. Quand un client commande un lot dont un détail porte aussi la clé `"product"`, Python s'arrête avec `TypeError`. Ces deux blocages ont une solution simple : restreindre comment l'appelant passe certains arguments.
+
+### Trois zones dans une signature
+
+Par défaut, en Python, un appelant passe chaque argument par position ou en écrivant son nom[^python-doc-controlflow-en]. Cette souplesse est pratique, mais elle devient parfois gênante. Deux symboles facultatifs, `/` et `*`, fixent des règles directement dans la ligne `def`[^python-doc-controlflow-en].
+
+Ces deux marqueurs découpent les paramètres en trois zones fixes, toujours dans le même ordre[^python-doc-controlflow-en] :
+
+```python
+def f(pos1, pos2, /, pos_or_kwd, *, kwd1, kwd2):
+    pass
+```
+
+Voici comment lire cette signature de gauche à droite[^python-doc-controlflow-en] :
+
+- Avant `/` : ce sont des **paramètres seulement positionnels** (*positional-only parameters*). L'appelant les passe dans l'ordre, sans écrire leur nom[^python-doc-controlflow-en].
+- Entre `/` et `*` : ces paramètres restent positionnels ou nommés. L'appelant choisit librement comment les fournir[^python-doc-controlflow-en].
+- Après `*` : ce sont des **paramètres seulement nommés** (*keyword-only parameters*). L'appelant doit écrire `nom=valeur`[^python-doc-controlflow-en].
+
+Tu n'es pas obligé d'utiliser les deux symboles en même temps. Une fonction peut contenir uniquement `/`, uniquement `*`, les deux, ou aucun des deux[^python-doc-controlflow-en]. Une zone peut aussi être vide. Par exemple, `def f(a, /, *, b):` ne contient aucun paramètre standard entre `/` et `*`.
+
+![Schéma montrant la signature def f(pos1, /, std, *, kwd1): découpée en trois zones : avant / les paramètres sont seulement positionnels (nom interdit), entre / et * ils sont positionnels ou nommés, et après * ils sont seulement nommés (nom exigé).](./assets/parametres-speciaux-schema.svg)
+
+Pense à un bordereau de transfert d'argent à Dakar. Au guichet, les deux premières informations (ton numéro et le montant) vont dans les deux premières cases. Tu les donnes dans l'ordre, sans étiquette particulière. En revanche, les options du bas (reçu papier, notification SMS) ont chacune un nom précis à cocher. L'analogie a une limite : un humain comprendrait si tu nommais le montant. Python, lui, bloque immédiatement l'appel dès qu'une barrière `/` ou `*` n'est pas respectée.
+
+### Imposer les noms d'options avec `*`
+
+Pour rendre des paramètres **seulement nommés**, place le symbole `*` seul dans le `def`. Il se met juste avant le premier paramètre concerné[^python-doc-controlflow-en]. Ce `*` agit comme une barrière : il interdit de passer les paramètres suivants par position[^pep-3102].
+
+Tu as déjà croisé ce principe dans la bibliothèque standard. Par exemple, `sorted(iterable, /, *, key=None, reverse=False)` t'oblige à nommer `key` et `reverse`[^python-doc-functions-en]. Tu ne peux pas écrire `sorted(items, len, True)` par erreur.
+
+Dans la leçon précédente, tu as vu `*args` pour accepter un nombre variable d'arguments positionnels. Tout paramètre écrit après `*args` devient lui aussi automatiquement seulement nommé[^python-doc-controlflow-en]. Mais si ta fonction n'accepte pas un nombre illimité d'arguments, `*args` serait trop large. Écrire `*` tout seul pose le même mur sans capturer d'arguments supplémentaires[^pep-3102].
+
+Un paramètre placé après `*` n'est pas forcément optionnel. S'il n'a pas de valeur par défaut, il devient un paramètre nommé obligatoire[^pep-3102]. L'appelant doit alors le fournir et doit écrire son nom[^pep-3102].
+
+Par exemple, imagine une fonction `compute_delivery(zone, /, weight, *, express)`. Elle calcule des frais de livraison à Dakar. Si `express` n'a pas de valeur par défaut, l'appelant ne peut ni l'oublier, ni le passer par position. Oublier `express=` provoque une `TypeError`. C'est très pratique pour forcer un choix explicite sur une option critique.
+
+<Exemple titre="Forcer des options lisibles avec *">
+
+```python title="remise.py"
+def apply_discount(price, rate, *, is_regular=False, show_detail=False):
+    # Calcule le prix final avec remise éventuelle pour client fidèle
+    extra = 5 if is_regular else 0
+    total_rate = rate + extra
+    final_price = price * (1 - total_rate / 100)
+    if show_detail:
+        print(f"Base : {price} FCFA, remise : {total_rate}%")
+    return int(final_price)
+
+
+# Appel clair : chaque booléen est nommé
+print(apply_discount(5000, 10, is_regular=True, show_detail=True))
+
+# Appel interdit : passer is_regular par position lève une TypeError
+try:
+    apply_discount(5000, 10, True, False)
+except TypeError as error:
+    print(f"Erreur capturée : {error}")
+```
+
+```text
+Base : 5000 FCFA, remise : 15%
+4250
+Erreur capturée : apply_discount() takes 2 positional arguments but 4 were given
+```
+
+La sortie montre que l'appel avec noms fonctionne et reste très lisible. Dès que l'appelant passe les deux booléens par position, Python lève une `TypeError`. Le message indique que la fonction attend 2 arguments positionnels, pas 4.
+
+</Exemple>
+
+### Protéger des paramètres avec `/`
+
+Pour rendre des paramètres **seulement positionnels**, place le symbole `/` juste après eux dans le `def`[^python-doc-controlflow-en]. Tout paramètre à gauche de `/` perd son nom vis-à-vis de l'appelant[^python-doc-controlflow-en]. S'il n'y a pas de `/` dans la signature, aucun paramètre n'est seulement positionnel[^python-doc-controlflow-en].
+
+Cette syntaxe existe depuis Python 3.8 grâce à la PEP 570[^pep-570]. Tu la vois souvent dans l'aide de fonctions intégrées comme `len(object, /)`[^python-doc-functions-en].
+
+Pourquoi interdire à quelqu'un de nommer un paramètre ? Il y a quatre raisons principales[^python-doc-controlflow-en] :
+
+1. Le nom n'apporte rien. Dans `round_fcfa(amount, /)`, écrire `round_fcfa(amount=1250)` rallonge l'appel sans rien clarifier.
+2. Tu veux garder la liberté de renommer le paramètre plus tard. Si personne ne peut écrire `amount=1250`, tu peux le renommer en `value` sans casser les anciens appels[^python-doc-controlflow-en].
+3. Tu veux imposer l'ordre naturel des arguments. L'appelant ne peut pas inverser les paramètres en utilisant leurs noms[^python-doc-controlflow-en].
+4. Tu veux éviter les collisions avec `**kwargs`[^python-doc-controlflow-en].
+
+Regardons ce quatrième cas de près. Suppose que tu écris `def record_sale(product, **details):`. L'appelant passe un dictionnaire déballé qui contient la clé `"product"`. Python essaie d'associer `"product"` au premier paramètre et à `**details`, puis plante avec `TypeError`[^python-doc-controlflow-en]. En ajoutant `/` après `product`, le premier paramètre devient invisible pour les mots-clés. La clé `"product"` peut alors entrer tranquillement dans `**details`[^python-doc-controlflow-en].
+
+<Exemple titre="Éviter une collision avec **kwargs grâce à /">
+
+```python title="caisse_sandaga.py"
+def record_sale(product, /, **details):
+    # Enregistre une vente sans bloquer les clés libres de details
+    print(f"Produit principal : {product}")
+    print(f"Détails reçus : {details}")
+
+
+# Le mot-clé product="beignets chauds" va dans details sans collision
+record_sale("beignets", quantity=10, product="beignets chauds")
+```
+
+```text
+Produit principal : beignets
+Détails reçus : {'quantity': 10, 'product': 'beignets chauds'}
+```
+
+Grâce au `/`, `"beignets"` remplit le paramètre `product` par position. Ensuite, `product="beignets chauds"` entre dans le dictionnaire `details` sans provoquer d'erreur.
+
+</Exemple>
+
+### Combiner les trois zones et choisir la bonne règle
+
+Dans une même fonction, tu peux combiner les trois zones[^python-doc-controlflow-en]. Tu places les seulement positionnels avant `/`, les standards au milieu, et les seulement nommés après `*`[^python-doc-controlflow-en]. Avec `*args` et `**kwargs`, l'ordre reste fixe : `def f(pos, /, std, *args, kwd, **kwargs):`[^python-doc-compound-stmts-en].
+
+Attention à deux règles d'écriture importantes. D'abord, on ne met jamais `*` après `*args`, car `*args` joue déjà le rôle de barrière[^python-doc-controlflow-en]. Ensuite, `*` doit être suivi d'au moins un paramètre, et `/` précédé d'au moins un paramètre[^python-doc-compound-stmts-en]. Python vérifie cet ordre dès la lecture du fichier et lève `SyntaxError` s'il est invalide.
+
+Voici une règle simple pour choisir entre `/`, standard et `*` quand tu conçois une fonction[^python-doc-controlflow-en] :
+
+- Place un paramètre avant `/` si son rôle est évident par sa position. Fais de même si son nom peut changer ou si tu utilises `**kwargs`.
+- Place un paramètre après `*` dès que c'est un booléen. Fais de même pour toute option secondaire dont le nom aide à relire l'appel.
+- Laisse les paramètres courants entre les deux quand l'appelant gagne à choisir librement entre position et nom.
+
+<Exemple titre="Combiner /, standard et * dans un reçu">
+
+```python title="recu.py"
+def format_receipt(order_id, /, amount, *, currency="FCFA", include_tax=False):
+    # Formate un reçu de vente pour la caisse de Fatou
+    tax_note = " (TVA incluse)" if include_tax else ""
+    return f"Commande #{order_id} : {amount} {currency}{tax_note}"
+
+
+# Appels valides : order_id par position, amount libre, options nommées
+print(format_receipt(104, 2500))
+print(format_receipt(105, amount=3000, include_tax=True))
+
+# Appel invalide : order_id ne peut pas être nommé
+try:
+    format_receipt(order_id=106, amount=1500)
+except TypeError as error:
+    print(f"Erreur sur / : {error}")
+```
+
+```text
+Commande #104 : 2500 FCFA
+Commande #105 : 3000 FCFA (TVA incluse)
+Erreur sur / : format_receipt() got some positional-only arguments passed as keyword arguments: 'order_id'
+```
+
+Dans le deuxième appel, `105` passe par position, `amount` par nom, et `include_tax` par nom. En revanche, nommer `order_id=106` échoue aussitôt car `order_id` précède `/`.
+
+</Exemple>
+
+<Erreur titre="TypeError: ... got some positional-only arguments passed as keyword arguments">
+
+Symptôme : Python lève `TypeError` en indiquant qu'un paramètre seulement positionnel a été passé comme argument nommé[^python-doc-controlflow-en].
+
+Cause : Tu as écrit `nom=valeur` à l'appel pour un paramètre placé avant `/` dans le `def`.
+
+Correction : Retire le nom et passe uniquement la valeur par position, au bon rang.
+
+```python
+# Incorrect : format_receipt(order_id=106, amount=1500)
+def format_receipt(order_id, /, amount):
+    return f"#{order_id} : {amount} FCFA"
+
+
+print(format_receipt(106, 1500))
+```
+
+</Erreur>
+
+<Erreur titre="TypeError: ... takes N positional arguments but M were given">
+
+Symptôme : Python lève `TypeError` en disant que la fonction attend moins d'arguments positionnels que tu n'en as donnés[^python-doc-controlflow-en].
+
+Cause : Tu as passé par position un argument destiné à un paramètre situé après `*` (ou après `*args`).
+
+Correction : Écris explicitement `nom=valeur` pour tous les paramètres situés après `*`.
+
+```python
+# Incorrect : compute_fee(2000, True)
+def compute_fee(amount, *, urgent=False):
+    return amount + (500 if urgent else 0)
+
+
+print(compute_fee(2000, urgent=True))
+```
+
+</Erreur>
+
+<MiniExercice id="parametres-speciaux-1">
+
+Observe cette signature :
+
+```python
+def compute(a, /, b, *, c=10):
+    return a + b + c
+```
+
+Sans lancer Python, indique pour chacun des quatre appels suivants s'il réussit (et sa valeur) ou s'il lève `TypeError` :
+
+1. `compute(1, 2, c=3)`
+2. `compute(1, b=2)`
+3. `compute(a=1, b=2)`
+4. `compute(1, 2, 3)`
+
+<Solution>
+
+1. `compute(1, 2, c=3)` réussit et renvoie `6`. `a` est passé par position, `b` par position, et `c` par nom.
+2. `compute(1, b=2)` réussit et renvoie `13`. `a` est passé par position, `b` par nom, et `c` prend `10` par défaut.
+3. `compute(a=1, b=2)` lève une `TypeError`. `a` est avant `/`, donc il est interdit de le nommer.
+4. `compute(1, 2, 3)` lève une `TypeError`. `c` est après `*`, donc il est interdit de le passer par position.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="parametres-speciaux-2">
+
+Écris une fonction `send_receipt(client, /, total, *, channel="sms", urgent=False)`. Elle renvoie `"[sms] Fatou : 3000 FCFA"`, avec `"[URGENT] "` devant si `urgent` vaut `True`.
+
+Appelle-la avec `client` par position, `total=3000` et `channel="whatsapp"`. Vérifie ensuite dans un `try/except TypeError` que `send_receipt(client="Fatou", total=3000)` est refusé.
+
+<Solution>
+
+```python title="envoi_recu.py"
+def send_receipt(client, /, total, *, channel="sms", urgent=False):
+    # Prépare le message de confirmation pour le client
+    prefix = "[URGENT] " if urgent else ""
+    return f"{prefix}[{channel}] {client} : {total} FCFA"
+
+
+print(send_receipt("Fatou", total=3000, channel="whatsapp"))
+
+try:
+    send_receipt(client="Fatou", total=3000)
+except TypeError as error:
+    print(f"Refusé : {error}")
+```
+
+`client` est avant `/`, donc `send_receipt("Fatou", ...)` passe mais `client="Fatou"` lève une `TypeError`. `channel` et `urgent` sont après `*`, ce qui oblige à les nommer.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Tout paramètre placé avant `/` est **seulement positionnel** : son nom est interdit à l'appel.
+- Tout paramètre placé après `*` (ou `*args`) est **seulement nommé** : son nom est obligatoire à l'appel.
+- Les deux marqueurs se combinent toujours dans cet ordre : `def f(pos, /, std, *, kwd):`.
+- Utilise `/` pour protéger une API ou éviter les collisions avec `**kwargs`, et `*` pour clarifier les options.
+
+</Notion>
+
+<Notion id="lambda" titre="Les fonctions anonymes : lambda">
+
+Au marché de Sandaga, Fatou vend des beignets, du bissap et du gingembre. Le soir, son neveu Ibrahima note chaque vente dans une liste de tuples. Chaque tuple contient le produit, la quantité et le prix unitaire en FCFA. Il veut classer ces ventes par recette totale pour voir ce qui rapporte le plus.
+
+Au chapitre 6, tu as vu que `sorted()` accepte une **clé de tri** (*key*) via `key=`. Ce paramètre attend une fonction, comme tu le verras aussi à la leçon suivante. Mais écrire une fonction complète avec `def` juste pour multiplier deux nombres semble lourd à Ibrahima. Cette fonction ne sert qu'une seule fois, à cet endroit précis. Ne peut-on pas écrire cette petite règle directement dans l'appel à `sorted()` ?
+
+### Qu'est-ce qu'une fonction anonyme ?
+
+Python propose le mot-clé **lambda** pour créer de petites fonctions sans nom. On les appelle des **fonctions anonymes** (*anonymous functions*)[^python-doc-controlflow-en][^python-doc-controlflow-fr]. Une fonction anonyme s'écrit en une seule ligne, directement là où tu en as besoin.
+
+Pense à un post-it collé sur un dossier du comptoir. Tu y notes une consigne courte pour une tâche immédiate, puis tu jettes le papier. À l'inverse, une fonction écrite avec `def` ressemble à une fiche officielle rangée dans un classeur avec un titre.
+
+Cette analogie a une limite importante. Contrairement à un bout de papier, une fonction `lambda` reste un véritable objet fonction en Python[^python-ref-expressions]. Elle vit en mémoire et accepte des paramètres. Elle peut aussi tourner des milliers de fois pendant un tri.
+
+### Comment fonctionne `lambda` ?
+
+La syntaxe suit toujours le même modèle. On écrit le mot-clé `lambda`, une liste optionnelle de paramètres, deux-points, puis une seule expression[^python-ref-expressions].
+
+En code, cela donne `lambda parametres: expression`. Regarde ce qui disparaît par rapport à `def`. Il n'y a ni nom de fonction, ni parenthèses obligatoires autour des paramètres, ni mot-clé `return`.
+
+Voici comment Python lit cette ligne étape par étape. D'abord, il crée un objet fonction en mémoire sans lui attacher de nom dans ton script. Ensuite, quand une autre fonction appelle cette `lambda`, Python lui passe les arguments demandés. Enfin, il évalue l'expression à droite des deux-points et renvoie automatiquement le résultat[^python-ref-expressions].
+
+Tu n'écris donc jamais `return` dans une `lambda`. Techniquement, c'est un raccourci d'écriture, appelé sucre syntaxique, pour une définition de fonction normale[^python-doc-controlflow-en].
+
+En interne, cette fonction sans nom se comporte comme une fonction `def` dont le nom générique serait `<lambda>`[^python-ref-expressions]. Elle peut recevoir zéro, un ou plusieurs paramètres séparés par des virgules. Par exemple, `lambda a, b: a + b` renvoie la somme de ses deux arguments. À l'inverse, `lambda: "Bonjour"` ne prend aucun paramètre et renvoie toujours la même chaîne. Comme une fonction imbriquée, elle peut aussi lire les variables définies dans la portée englobante[^python-doc-controlflow-en].
+
+Prenons un exemple concret de ce qui se passe pendant `sorted(sales, key=lambda sale: sale[1] * sale[2])`. Python parcourt la liste `sales` élément par élément. Pour le premier tuple, il appelle la `lambda`, obtient la recette, et la garde comme clé. Il répète l'opération pour chaque tuple, puis trie la liste selon ces clés calculées.
+
+![Flux d'exécution d'une fonction lambda : les paramètres entrent à gauche, passent dans une expression unique sans return au centre, et produisent un résultat renvoyé automatiquement à droite, sans nom ni instruction ni annotation](./assets/lambda-schema.svg)
+
+### Ce qu'une `lambda` interdit
+
+Cette concision a un prix strict. Une fonction `lambda` est limitée par la grammaire à une seule expression[^python-doc-controlflow-en]. Elle ne peut contenir aucune instruction (*statement*) ni aucune annotation de type[^python-ref-expressions].
+
+Tu ne peux donc pas y mettre de boucle `for` ni d'affectation avec `=`. Les blocs `if` sur plusieurs lignes et les instructions `try` ou `raise` sont aussi interdits. Tu peux seulement y placer une expression unique. Par exemple, un calcul, un appel de fonction ou une expression conditionnelle (`a if condition else b`) fonctionnent très bien.
+
+De même, tu ne peux pas écrire de **docstring** (chaîne de documentation, vue à la leçon 8) dans une `lambda`. Comme son corps ne contient qu'une expression, il n'y a pas de place pour documenter son rôle. Si ta logique demande plusieurs étapes ou une variable intermédiaire, `lambda` n'est pas le bon outil. Dans ce cas, écris une vraie fonction avec `def`.
+
+### Quand utiliser `lambda`, et quand utiliser `def` ?
+
+Tu peux utiliser une fonction `lambda` partout où Python attend un objet fonction. Son usage le plus courant consiste à passer une règle courte en argument à une autre fonction[^python-doc-controlflow-en]. On la retrouve très souvent avec `sorted()`, `min()` ou `max()`.
+
+Elle sert aussi quand tu veux trier sur plusieurs critères en une fois. Il suffit que l'expression renvoie un tuple, par exemple `(sale[0], sale[2])`. Python compare alors d'abord le premier critère, puis le second en cas d'égalité.
+
+En revanche, ne donne jamais de nom à une `lambda` en l'assignant à une variable. Le guide de style **PEP 8** interdit formellement d'écrire `compute = lambda x: x * 2` et demande d'utiliser `def`[^pep-0008].
+
+Pourquoi cette règle existe-t-elle ? Assigner une `lambda` à une variable efface son seul avantage sur `def`. Cet avantage est justement de pouvoir s'intégrer dans une expression plus grande. De plus, `def` garde le vrai nom dans les `tracebacks` (traces d'appels), au lieu de `<lambda>`[^pep-0008].
+
+<Exemple titre="Trier les ventes de Fatou par recette">
+
+Ibrahima veut trier les ventes de la journée par recette totale décroissante. Chaque vente est un tuple `(produit, quantite, prix_unitaire)`. Il passe une `lambda` à l'argument `key=` de `sorted()`[^python-howto-sorting].
+
+```python title="sort_sales.py"
+sales = [
+    ("beignets", 40, 100),
+    ("bissap", 15, 300),
+    ("gingembre", 12, 350),
+    ("arachides", 25, 200),
+]
+
+# Trier par recette décroissante (quantité * prix unitaire)
+by_revenue = sorted(sales, key=lambda sale: sale[1] * sale[2], reverse=True)
+
+for product, qty, price in by_revenue:
+    print(f"{product} : {qty * price} FCFA")
+```
+
+```text
+arachides : 5000 FCFA
+bissap : 4500 FCFA
+gingembre : 4200 FCFA
+beignets : 4000 FCFA
+```
+
+Pour chaque tuple `sale`, la fonction anonyme calcule `sale[1] * sale[2]`. La fonction `sorted()` compare ces montants. Elle classe les arachides en tête avec `5 000` FCFA, sans avoir écrit une fonction `def` séparée.
+
+</Exemple>
+
+<Exemple titre="Trouver la meilleure vente avec une condition et une portée englobante">
+
+Fatou applique une remise de `500` FCFA sur les commandes qui dépassent `10` unités. Ibrahima cherche la commande qui rapporte le plus net avec `max()`. La `lambda` lit `discount` depuis l'espace englobant et utilise une expression conditionnelle.
+
+```python title="best_order.py"
+orders = [
+    ("Dakar", "bissap", 8, 500),
+    ("Pikine", "beignets", 20, 300),
+    ("Rufisque", "gingembre", 12, 450),
+]
+discount = 500
+
+# Utiliser une expression conditionnelle et la variable englobante discount
+best_order = max(
+    orders,
+    key=lambda order: order[2] * order[3] - (discount if order[2] > 10 else 0),
+)
+
+city, product, qty, price = best_order
+net_total = qty * price - (discount if qty > 10 else 0)
+print(f"Meilleure commande : {city} ({product}) -> {net_total} FCFA")
+```
+
+```text
+Meilleure commande : Pikine (beignets) -> 5500 FCFA
+```
+
+La fonction `max()` appelle la `lambda` sur chacune des trois commandes. Elle retient celle de Pikine, qui atteint `5 500` FCFA après remise. Celle de Rufisque reste à `4 900` FCFA.
+
+</Exemple>
+
+<Exemple titre="Pourquoi PEP 8 interdit d'assigner une lambda à une variable">
+
+Comparons deux fonctions identiques : l'une écrite avec `def`, l'autre assignée avec `lambda` contre l'avis de PEP 8. Regardons le nom que Python affiche pour chacune.
+
+```python title="pep8_name.py"
+def divide_def(amount, count):
+    return amount / count
+
+
+# Mauvaise pratique selon PEP 8 : à éviter
+divide_lambda = lambda amount, count: amount / count
+
+print("Nom avec def :", divide_def.__name__)
+print("Nom avec lambda :", divide_lambda.__name__)
+```
+
+```text
+Nom avec def : divide_def
+Nom avec lambda : <lambda>
+```
+
+L'attribut `__name__` montre la différence immédiate. La fonction `def` porte son vrai nom `divide_def`, alors que l'autre affiche `<lambda>`. Dans un gros programme, un `traceback` plein de `<lambda>` ralentit le repérage d'un bug. Avec `def`, tu sais tout de suite quelle fonction a échoué.
+
+</Exemple>
+
+<Erreur titre="SyntaxError en écrivant return ou = dans une lambda">
+
+**Symptôme** : Python refuse de lancer le script et affiche `SyntaxError: invalid syntax` sur la ligne de ta `lambda`.
+
+**Cause** : tu as écrit le mot-clé `return` ou une affectation avec `=` après les deux-points. Une `lambda` n'accepte qu'une seule expression, jamais d'instruction[^python-ref-expressions].
+
+**Correction** : supprime `return` et garde uniquement le calcul. Si tu as besoin d'une variable intermédiaire, écris une fonction `def`.
+
+```python title="fix_syntax.py"
+items = [("bissap", 300), ("beignets", 100)]
+
+# Faux : lambda item: return item[1]
+# Correct : on écrit directement l'expression à renvoyer
+cheapest = min(items, key=lambda item: item[1])
+print(cheapest)
+```
+
+```text
+('beignets', 100)
+```
+
+</Erreur>
+
+<Erreur titre="TypeError: 'tuple' object is not callable dans sorted()">
+
+**Symptôme** : `sorted()` plante avec `TypeError: 'int' object is not callable` ou `TypeError: 'tuple' object is not callable`.
+
+**Cause** : tu as passé une valeur déjà calculée à `key=` au lieu de lui passer une fonction. Python essaie alors d'appeler cette valeur comme une fonction.
+
+**Correction** : enveloppe ton expression dans `lambda item: ...` pour fournir un objet fonction à `sorted()`.
+
+```python title="fix_key.py"
+prices = [("beignets", 100), ("bissap", 300), ("arachides", 200)]
+
+# Faux : sorted(prices, key=prices[0][1])
+# Correct : key reçoit une fonction lambda
+ordered = sorted(prices, key=lambda item: item[1])
+print(ordered)
+```
+
+```text
+[('beignets', 100), ('arachides', 200), ('bissap', 300)]
+```
+
+</Erreur>
+
+<MiniExercice id="lambda-1">
+
+Dans une épicerie de Cotonou, tu as la liste `stock = [("sucre", 20, 650), ("gari", 12, 400), ("huile", 5, 1200)]`. Chaque tuple contient `(produit, quantite, prix_unitaire)`. Écris un appel à `sorted()` avec une fonction `lambda` pour classer `stock` par valeur totale croissante (`quantite * prix_unitaire`). Affiche ensuite le résultat.
+
+<Solution>
+
+On passe `lambda item: item[1] * item[2]` à l'argument `key=` de `sorted()`. Le paramètre `item` reçoit tour à tour chaque tuple de la liste `stock`. `item[1]` lit la quantité et `item[2]` lit le prix unitaire. Python trie alors la liste selon ce produit.
+
+```python title="exo_lambda_1.py"
+stock = [("sucre", 20, 650), ("gari", 12, 400), ("huile", 5, 1200)]
+ordered_stock = sorted(stock, key=lambda item: item[1] * item[2])
+print(ordered_stock)
+```
+
+```text
+[('gari', 12, 400), ('huile', 5, 1200), ('sucre', 20, 650)]
+```
+
+Le gari vaut `4 800` FCFA. L'huile vaut `6 000` FCFA et le sucre vaut `13 000` FCFA. L'ordre croissant est donc bien respecté.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="lambda-2">
+
+Voici une ligne écrite par un collègue : `apply_fee = lambda amount: amount * 1.02`. Pourquoi enfreint-elle PEP 8, et comment la réécrire proprement ? Vérifie ta réponse en affichant l'attribut `__name__` de ta nouvelle fonction.
+
+<Solution>
+
+Selon PEP 8, il ne faut jamais assigner une `lambda` à une variable. Cela lui fait perdre son vrai nom dans les `tracebacks`. De plus, cela n'apporte aucun avantage par rapport à `def`, car la fonction est déjà nommée. On la remplace donc par une fonction `def` classique.
+
+```python title="exo_lambda_2.py"
+def apply_fee(amount):
+    return amount * 1.02
+
+
+print(apply_fee.__name__)
+print(apply_fee(10000))
+```
+
+```text
+apply_fee
+10200.0
+```
+
+La fonction porte maintenant son vrai nom `apply_fee` et respecte PEP 8.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le mot-clé `lambda` crée une petite fonction anonyme en une seule expression : `lambda parametres: expression`.
+- Python renvoie automatiquement la valeur de l'expression : tu n'écris jamais `return`.
+- Une `lambda` interdit les instructions (`for`, `=`, `return`), les docstrings et les annotations de type.
+- Utilise `lambda` surtout pour passer une règle courte en argument, comme `key=` dans `sorted()`, `min()` ou `max()`.
+- D'après PEP 8, n'assigne jamais une `lambda` à une variable : utilise `def` pour la nommer.
+
+</Notion>
+
+<Notion id="fonction-argument" titre="Passer une fonction à une autre fonction">
+
+Au marché de Sandaga, à Dakar, Fatou prépare ses comptes du soir. Certains jours, elle accorde une remise de 10 % aux clients fidèles. D'autres jours, elle ajoute 200 FCFA de livraison par commande. Parfois, elle applique une taxe de 5 % sur les gros paniers.
+
+Tu sais déjà écrire une boucle `for` pour modifier une liste de prix. Mais vas-tu copier la même boucle pour chaque nouvelle règle de calcul ? Non, car tu répéterais toujours la même logique de parcours. Et si tu trouves une erreur dans cette boucle, tu devras la corriger partout.
+
+La solution consiste à séparer le parcours de la règle de calcul. Tu écris une seule fonction qui parcourt la liste. Ensuite, tu lui donnes en argument la fonction qui contient le calcul voulu.
+
+### Une fonction est un objet en Python
+
+En Python, tout ce que tu manipules en mémoire est un objet. Un nombre entier est un objet, une chaîne de caractères aussi. Une fonction suit exactement la même règle.
+
+Quand tu écris `def apply_discount(price):`, Python fabrique un objet fonction en mémoire. Il attache ensuite le nom `apply_discount` à cet objet[^python-doc-controlflow-en]. Ce nom fonctionne donc comme une étiquette posée sur une boîte à outils.
+
+Tu peux coller une seconde étiquette sur cette même boîte. Si tu écris `promo = apply_discount`, Python n'exécute rien. Il fait simplement pointer la variable `promo` vers la même fonction[^python-doc-controlflow-en]. Tu peux alors appeler `promo(1000)` et obtenir `900`.
+
+Mieux encore, tu peux ranger ces objets fonction dans une liste ou dans un dictionnaire. Par exemple, Fatou peut créer un dictionnaire `rules = {"remise": apply_discount, "livraison": add_delivery}`. Quand un client choisit une option, le programme pioche la bonne fonction dans le dictionnaire et l'exécute.
+
+### Sans parenthèses ou avec parenthèses : tout change
+
+C'est le point le plus important de cette leçon. Le rôle des parenthèses `()` change complètement ce que Python fait à cet endroit du programme :
+
+- *Sans parenthèses* (`apply_discount`) : tu désignes l'objet fonction lui-même. Tu le passes comme une donnée, sans l'exécuter. Si tu l'affiches avec `print(apply_discount)`, Python écrit quelque chose comme `<function apply_discount at 0x...>`.
+- *Avec parenthèses* (`apply_discount(1000)`) : tu demandes à Python d'exécuter la fonction tout de suite. Python entre dans la fonction, fait le calcul, puis te renvoie le résultat (`900`).
+
+Imagine une presse à huile au marché. La machine fait toujours le même travail : elle presse les sacs qu'on lui donne. Mais tu peux glisser dedans différentes grilles selon le grain.
+
+La presse est la fonction principale qui gère la boucle. La grille interchangeable est la fonction passée en argument. Tu donnes la grille *sans la faire tourner* avant l'heure. Une fois dedans, la presse l'utilise sur chaque sac.
+
+Où cette image s'arrête-t-elle ? Une grille en métal est figée, alors qu'une fonction Python peut contenir n'importe quelle logique. Tu peux même passer une fonction anonyme `lambda` fabriquée sur place pour un besoin ponctuel.
+
+![Schéma en trois étapes : d'abord l'appel apply_rule(prices, discount) sans parenthèses sur discount, puis la réception dans def apply_rule(items, rule) où rule désigne discount, et enfin l'exécution rule(item) dans la boucle](./assets/fonction-argument-schema.svg)
+
+### Écrire sa propre fonction qui reçoit une fonction
+
+Une fonction qui accepte une autre fonction en paramètre porte un nom précis. On l'appelle une **fonction d'ordre supérieur** (*higher-order function*). La fonction que tu lui confies s'appelle souvent un **callback** (en français : fonction de rappel, prononcé « kôl-bak »).
+
+Pourquoi ce nom de rappel ? Parce que tu donnes ton outil à la fonction principale, puis elle « rappelle » cet outil au moment utile. Tu ne contrôles pas l'instant exact de chaque appel, c'est la boucle interne qui s'en charge.
+
+Comment l'écrire en pratique ? Tu crées un paramètre normal, par exemple `rule`. Pour Python, ce paramètre est une variable comme les autres. Dans le corps de ta fonction, tu ajoutes simplement `()` après `rule` pour l'appeler sur chaque élément.
+
+Python remplace alors `rule(item)` par la fonction reçue lors de l'appel. Si tu as passé `apply_discount`, il exécute `apply_discount(item)`. Si tu as passé `add_delivery`, il exécute `add_delivery(item)`.
+
+<Exemple titre="Appliquer différentes règles aux paniers de Fatou">
+
+```python title="regles_prix.py"
+def apply_discount(price):
+    # Appliquer une remise de 10 %
+    return int(price * 0.9)
+
+
+def add_delivery(price):
+    # Ajouter 200 FCFA de livraison
+    return price + 200
+
+
+def apply_rule(prices, rule):
+    # Parcourir les prix et appliquer la fonction reçue
+    updated = []
+    for price in prices:
+        updated.append(rule(price))
+    return updated
+
+
+orders = [1000, 2500, 4000]
+
+# On passe les fonctions sans parenthèses
+print("Remise :", apply_rule(orders, apply_discount))
+print("Livraison :", apply_rule(orders, add_delivery))
+print("Taxe 5 % :", apply_rule(orders, lambda p: int(p * 1.05)))
+```
+
+```text
+Remise : [900, 2250, 3600]
+Livraison : [1200, 2700, 4200]
+Taxe 5 % : [1050, 2625, 4200]
+```
+
+La fonction `apply_rule` reste identique pour les trois cas. Seule la fonction passée en second argument change le résultat produit. Tu peux aussi vérifier que `orders` n'a pas été modifiée : une nouvelle liste est renvoyée.
+
+</Exemple>
+
+### Des fonctions intégrées qui attendent une fonction : sorted, min et max
+
+Tu connais déjà `sorted()` pour trier une liste. Les fonctions `sorted()`, `min()` et `max()` sont elles aussi des fonctions d'ordre supérieur. Elles possèdent toutes un paramètre nommé `key`[^python-doc-sorting-en].
+
+Par défaut, `key` vaut `None` et Python compare les éléments directement[^python-doc-builtins-en]. Cela suffit pour trier des nombres ou des mots simples. Mais que faire si chaque élément est un dictionnaire de vente ou un tuple ? Python ne sait pas tout seul quel champ comparer.
+
+Si tu passes une fonction à `key=`, Python change sa façon de comparer. Il appelle ta fonction *exactement une fois* sur chaque élément pour obtenir sa clé de comparaison[^python-doc-sorting-en]. Ensuite, il trie ou cherche le minimum et le maximum d'après ces clés calculées.
+
+Attention à deux détails importants. D'abord, `sorted()`, `min()` et `max()` te renvoient toujours l'élément d'origine, jamais la clé calculée. Ensuite, le paramètre `key=` doit toujours être passé par son nom[^python-doc-builtins-en]. Écrire `sorted(sales, total_revenue)` sans `key=` déclenche une erreur.
+
+Pour `min()` et `max()`, pense aussi au paramètre nommé `default=`. Si la liste passée est vide et que `default=` manque, Python lève une erreur `ValueError`[^python-doc-builtins-en]. Donner une valeur de repli évite que ton script plante sur une journée sans vente.
+
+<Exemple titre="Classer les ventes quotidiennes avec sorted, min et max">
+
+```python title="bilan_ventes.py"
+def total_revenue(day_record):
+    # Calculer la recette : quantité multipliée par le prix unitaire
+    return day_record["qty"] * day_record["unit_price"]
+
+
+sales = [
+    {"day": "lundi", "qty": 40, "unit_price": 100},
+    {"day": "mardi", "qty": 25, "unit_price": 150},
+    {"day": "mercredi", "qty": 55, "unit_price": 100},
+]
+
+# Trier du plus petit chiffre d'affaires au plus grand
+ordered = sorted(sales, key=total_revenue)
+print("Ordre croissant :", [item["day"] for item in ordered])
+
+# Trouver la meilleure et la pire journée
+best = max(sales, key=total_revenue)
+worst = min(sales, key=total_revenue)
+print("Meilleur jour :", best["day"], total_revenue(best), "FCFA")
+print("Plus faible jour :", worst["day"], total_revenue(worst), "FCFA")
+```
+
+```text
+Ordre croissant : ['mardi', 'lundi', 'mercredi']
+Meilleur jour : mercredi 5500 FCFA
+Plus faible jour : mardi 3750 FCFA
+```
+
+Python compare `4000`, `3750` et `5500` en interne. Pourtant, `max()` et `min()` renvoient bien les dictionnaires complets de mercredi et mardi.
+
+</Exemple>
+
+### Transformer et filtrer avec map et filter
+
+Python propose deux autres fonctions intégrées qui prennent une fonction en premier argument. La fonction `map(func, iterable)` applique `func` à chaque élément d'un itérable[^python-doc-builtins-en]. Elle sert à transformer toute une série de valeurs avec la même règle.
+
+La fonction `filter(func, iterable)` sélectionne les éléments qui réussissent un test[^python-doc-builtins-en]. Elle garde uniquement ceux pour lesquels `func(element)` est vrai. Une fonction d'un seul argument qui renvoie `True` ou `False` s'appelle un **prédicat** (*predicate*)[^python-doc-functional-en].
+
+Contrairement à `sorted()`, `map()` et `filter()` ne construisent pas une liste tout de suite. Elles renvoient un itérateur, qui calcule chaque valeur au moment où tu la demandes[^python-doc-builtins-en]. Pour voir toutes les valeurs d'un coup, tu dois les entourer de `list(...)` ou les parcourir avec `for`.
+
+En Python, une compréhension de liste reproduit le même effet que `map()` et `filter()`[^python-doc-functional-en]. Quand choisir l'un ou l'autre ? Si tu veux appeler une fonction déjà prête comme `int` ou `str.strip`, `map(int, texts)` est très court et clair. En revanche, dès que tu dois combiner transformation et condition, une compréhension de liste reste plus lisible.
+
+<Exemple titre="Nettoyer et filtrer des montants saisis avec map et filter">
+
+```python title="nettoyage_montants.py"
+def is_large_order(amount):
+    # Garder uniquement les commandes d'au moins 2 000 FCFA
+    return amount >= 2000
+
+
+raw_amounts = [" 1500 ", "2500", " 800", "4200 "]
+
+# Nettoyer les espaces puis convertir en entiers avec map
+cleaned = list(map(str.strip, raw_amounts))
+numbers = list(map(int, cleaned))
+
+# Filtrer les grosses commandes avec filter
+large_orders = list(filter(is_large_order, numbers))
+print("Montants convertis :", numbers)
+print("Grosses commandes :", large_orders)
+
+# Équivalent en compréhension de liste
+same_result = [int(item.strip()) for item in raw_amounts if int(item.strip()) >= 2000]
+print("Avec compréhension :", same_result)
+```
+
+```text
+Montants convertis : [1500, 2500, 800, 4200]
+Grosses commandes : [2500, 4200]
+Avec compréhension : [2500, 4200]
+```
+
+Ici, `str.strip` désigne la méthode `.strip()` du type `str`, que `map()` applique sur chaque chaîne de `raw_amounts`. Ensuite, `map(int, cleaned)` évite d'écrire une `lambda`. La compréhension de liste en bas donne exactement le même résultat final en une seule ligne.
+
+</Exemple>
+
+### Pièges fréquents avec les fonctions en argument
+
+<Erreur titre="TypeError: 'int' object is not callable">
+
+**Symptôme :** Python affiche `TypeError: 'int' object is not callable` (ou `float`, ou `NoneType`).
+
+```python title="erreur_parentheses.py"
+def get_length(word):
+    return len(word)
+
+
+words = ["bissap", "mil", "gingembre"]
+print(sorted(words, key=get_length("bissap")))
+```
+
+```text
+TypeError: 'int' object is not callable
+```
+
+**Cause :** Tu as mis des parenthèses après `get_length` dans `key=get_length("bissap")`. Python a donc exécuté la fonction tout de suite. Il a passé l'entier `6` à `key=` au lieu de la fonction. Sans argument, `key=get_length()` lèverait une `TypeError` pour argument manquant.
+
+**Correction :** Retire les parenthèses quand tu passes la fonction :
+
+```python title="correction_parentheses.py"
+def get_length(word):
+    return len(word)
+
+
+words = ["bissap", "mil", "gingembre"]
+print(sorted(words, key=get_length))
+```
+
+```text
+['mil', 'bissap', 'gingembre']
+```
+
+</Erreur>
+
+<Erreur titre="Afficher un objet map ou filter au lieu des valeurs">
+
+**Symptôme :** `print(map(int, ["100", "200"]))` affiche `<map object at 0x...>` au lieu de `[100, 200]`.
+
+**Cause :** `map()` et `filter()` renvoient un itérateur paresseux, pas une liste construite en mémoire[^python-doc-builtins-en].
+
+**Correction :** Convertis le résultat avec `list(...)`, parcours-le avec `for`, ou utilise une compréhension de liste.
+
+```python title="correction_map.py"
+texts = ["100", "200", "350"]
+values = list(map(int, texts))
+print(values)
+```
+
+```text
+[100, 200, 350]
+```
+
+</Erreur>
+
+<MiniExercice id="fonction-argument-1">
+
+Écris une fonction `transform_sales(amounts, operation)` qui applique la fonction `operation` à chaque montant de `amounts` et renvoie une nouvelle liste. Teste-la avec une fonction `add_fee(amount)` qui ajoute `500` FCFA à un montant.
+
+<Solution>
+
+```python title="exo_transform.py"
+def add_fee(amount):
+    # Ajouter 500 FCFA de frais fixes
+    return amount + 500
+
+
+def transform_sales(amounts, operation):
+    # Construire une nouvelle liste en appelant operation sur chaque montant
+    return [operation(amount) for amount in amounts]
+
+
+sales = [1500, 3000, 4500]
+print(transform_sales(sales, add_fee))
+```
+
+```text
+[2000, 3500, 5000]
+```
+
+**Raisonnement :** `transform_sales` reçoit la fonction `add_fee` sans parenthèses dans le paramètre `operation`. Dans la compréhension, `operation(amount)` l'exécute sur chaque élément et crée la nouvelle liste.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="fonction-argument-2">
+
+On te donne une liste de tuples `(produit, prix_fcfa, quantite)`. Utilise `max()` avec le paramètre `key=` pour trouver le tuple qui génère le plus grand chiffre d'affaires (`prix_fcfa * quantite`).
+
+<Solution>
+
+```python title="exo_max_ca.py"
+items = [
+    ("beignet", 100, 80),
+    ("bissap", 500, 25),
+    ("pain", 150, 40),
+]
+
+best_item = max(items, key=lambda item: item[1] * item[2])
+print(best_item)
+```
+
+```text
+('bissap', 500, 25)
+```
+
+**Raisonnement :** La fonction `lambda` calcule `500 * 25 = 12500` pour le bissap, `8000` pour les beignets et `6000` pour le pain. `max()` compare ces montants et renvoie le tuple gagnant en entier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- En Python, une fonction est un objet : son nom sans `()` désigne la fonction, avec `()` il l'exécute.
+- Pour passer une fonction en argument, écris son nom sans parenthèses (ou une expression `lambda`).
+- Dans une fonction d'ordre supérieur, le paramètre reçu s'appelle ensuite avec des parenthèses : `rule(item)`.
+- `sorted()`, `min()` et `max()` acceptent une fonction via `key=` pour choisir le critère de comparaison.
+- `map()` et `filter()` prennent une fonction et un itérable, mais une compréhension de liste est souvent plus lisible.
+
+</Notion>
+
+<Notion id="decorateurs" titre="Les décorateurs : comprendre le @ devant une fonction">
+
+Au marché de Sandaga, Fatou utilise déjà dix fonctions pour gérer ses comptes. Elles calculent un total, appliquent une remise ou préparent un reçu. Pour vérifier la caisse du soir, Ibrahima veut afficher un journal avant et après chaque calcul. Copier deux `print()` dans dix fonctions serait long et pénible à retirer plus tard. Avec une solution centralisée, il suffit d'ajouter une seule ligne au-dessus de chaque fonction, puis de l'effacer le soir venu.
+
+Comment ajouter un comportement commun autour de plusieurs fonctions sans modifier leur code interne ?
+
+### Passer une fonction, puis en renvoyer une nouvelle
+
+Dans la leçon précédente, tu as vu qu'une fonction est un objet en mémoire. Tu peux la passer en argument à une autre fonction sans mettre de parenthèses.
+
+Tu peux aussi faire l'inverse. Tu peux écrire une fonction qui fabrique une nouvelle fonction et la renvoie avec `return`. En Python, un **décorateur** (*decorator*) est une fonction qui en reçoit une autre. Elle la transforme en renvoyant une nouvelle fonction[^python-doc-glossary-en].
+
+Pour y parvenir, on définit une fonction imbriquée à l'intérieur du décorateur. On l'appelle souvent **wrapper** (en français : une enveloppe).
+
+Quand Python exécute le décorateur, il crée cette fonction `wrapper` en mémoire. Grâce à la portée englobante que tu as vue au chapitre 10, `wrapper` retient la fonction d'origine `func`. La fonction d'origine n'est donc pas perdue : l'enveloppe la garde en mémoire pour pouvoir l'appeler.
+
+Pourquoi `wrapper` prend-il `*args` et `**kwargs` ? Parce que le décorateur doit fonctionner sur toutes les fonctions de Fatou. Certaines prennent un seul montant, d'autres deux nombres, d'autres encore un argument nommé. En écrivant `def wrapper(*args, **kwargs):`, l'enveloppe accepte n'importe quels arguments.
+
+À l'intérieur, `wrapper` suit presque toujours quatre étapes. Il exécute d'abord une action avant l'appel. Ensuite, il appelle `func(*args, **kwargs)` et stocke le résultat. Puis il exécute une action après l'appel. Enfin, il renvoie le résultat conservé.
+
+### L'analogie du paquet cadeau
+
+Imagine un plat de beignets chauds préparé par Fatou. Avant de le remettre au client, Ibrahima le place dans une boîte avec un ruban et une étiquette.
+
+La boîte entoure le plat sans changer la recette des beignets. Quand le client ouvre le paquet, il reçoit exactement les beignets promis. Il profite en plus de l'emballage et du contrôle autour.
+
+L'analogie a toutefois une limite. Un paquet cadeau ne s'ouvre qu'une seule fois. En Python, le décorateur emballe la fonction une fois à sa définition. Ensuite, le `wrapper` s'exécute à chaque nouvel appel de la fonction.
+
+### Que fait le symbole @ ?
+
+Lorsque tu écris `@my_decorator` juste au-dessus de `def my_function():`, tu utilises un **sucre syntaxique** (*syntactic sugar*). C'est une écriture courte pour quelque chose que Python sait déjà faire autrement[^python-doc-glossary-en].
+
+Il faut bien distinguer deux moments dans la vie du programme : la définition et l'appel.
+
+Au moment où Python lit `def my_function():`, il suit quatre étapes précises. D'abord, il crée l'objet fonction d'origine en mémoire. Ensuite, il évalue le décorateur et lui passe cet objet fonction comme unique argument[^python-doc-compound-stmts-en]. Puis le décorateur fabrique et renvoie son `wrapper`. Enfin, Python attache le nom `my_function` à ce `wrapper` à la place de l'objet d'origine[^python-doc-compound-stmts-en].
+
+Écrire `@log_call` au-dessus de `def add_sale():` revient donc au même que d'écrire `add_sale = log_call(add_sale)` juste après `def add_sale():`[^python-doc-glossary-en].
+
+![Schéma en quatre étapes montrant comment @log_call remplace add_sale par wrapper à la définition, puis exécute du code avant et après func(1500) lors de l'appel](./assets/decorateurs-schema.svg)
+
+Plus tard, quand ton programme appelle `add_sale(1500)`, il n'appelle plus directement l'ancienne fonction. Il appelle en réalité `wrapper(1500)`. C'est ce `wrapper` qui encadre l'appel à l'ancienne fonction.
+
+À noter : un décorateur s'exécute même si tu n'appelles jamais la fonction décorée. Il suffit que Python lise la définition `def`. C'est un point clé pour comprendre les messages affichés au démarrage d'un script.
+
+### Empiler plusieurs décorateurs
+
+Tu peux placer plusieurs décorateurs au-dessus d'une même fonction. Cela permet de combiner plusieurs comportements, comme ajouter un en-tête puis un pied de page.
+
+Dans ce cas, Python les applique de manière imbriquée, *de bas en haut*[^python-doc-compound-stmts-en]. Il commence toujours par le décorateur le plus proche de `def`[^python-doc-compound-stmts-en].
+
+Par exemple, `@d1` placé au-dessus de `@d2` et de `def func():` équivaut à `func = d1(d2(func))`[^python-doc-compound-stmts-en].
+
+À l'appel de `func()`, l'ordre s'inverse donc par rapport à la définition. L'enveloppe extérieure (`d1`) démarre en premier. Elle appelle celle de `d2`, qui appelle enfin la fonction `func` d'origine.
+
+Cet ordre a une vraie importance pratique. Si `d1` vérifie un accès et `d2` affiche un journal, le contrôle s'exécute avant le journal. Inverser les deux lignes `@d1` et `@d2` inverse aussi l'ordre des actions à l'appel.
+
+### Conserver le nom et la documentation avec wraps
+
+Quand un décorateur remplace `add_sale` par `wrapper`, un détail change en mémoire. Si tu inspectes `add_sale.__name__`, Python affiche `'wrapper'` au lieu de `'add_sale'`[^python-doc-functools-en]. La chaîne de documentation (`__doc__`) de la fonction d'origine est aussi perdue[^python-doc-functools-en].
+
+C'est très gênant pour débugger ou quand tu utilises `help(add_sale)`. Si tu décores vingt fonctions dans un projet, toutes semblent s'appeler `wrapper` dans les journaux. Tu ne sais plus quelle fonction a posé problème.
+
+La bibliothèque standard propose une solution simple dans le module `functools` : l'outil `@wraps(func)`[^python-doc-functools-en]. Placé juste au-dessus de `def wrapper(*args, **kwargs):`, il recopie le nom et la documentation d'origine sur l'enveloppe[^python-doc-functools-en].
+
+Avec `@wraps(func)`, `add_sale.__name__` redevient `'add_sale'` et son texte d'aide reste intact[^python-doc-functools-en]. C'est une bonne habitude à prendre dès ton premier décorateur.
+
+<Exemple titre="Exemple 1 : Sans @ puis avec @">
+
+Cet exemple montre que le décorateur s'exécute une fois à la définition. Le `wrapper` s'exécute ensuite à chaque appel.
+
+```python title="decorateur_simple.py"
+def log_call(func):
+    print(f"Préparation du décorateur pour {func.__name__}")
+
+    # Fonction interne qui enveloppe func
+    def wrapper():
+        print("Début du calcul")
+        func()
+        print("Fin du calcul")
+
+    return wrapper
+
+
+def show_banner():
+    print("Caisse de Sandaga prête")
+
+
+# Façon manuelle : on remplace show_banner par le wrapper
+show_banner = log_call(show_banner)
+show_banner()
+
+print("---")
+
+
+# Façon courte avec @ : même résultat
+@log_call
+def close_register():
+    print("Caisse fermée")
+
+
+close_register()
+```
+
+```text
+Préparation du décorateur pour show_banner
+Début du calcul
+Caisse de Sandaga prête
+Fin du calcul
+---
+Préparation du décorateur pour close_register
+Début du calcul
+Caisse fermée
+Fin du calcul
+```
+
+Les deux formes produisent exactement le même résultat. Le message `Préparation du décorateur...` s'affiche dès que `log_call` est appliqué. Les messages `Début` et `Fin` s'affichent au moment de l'appel.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : Un décorateur complet avec *args, **kwargs et wraps">
+
+Voici un décorateur réaliste pour la caisse de Fatou. Il accepte n'importe quels arguments, garde le résultat et préserve les métadonnées.
+
+```python title="decorateur_complet.py"
+from functools import wraps
+
+
+def trace_sale(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print(f"Appel de {func.__name__}...")
+        # On transmet tous les arguments et on garde le résultat
+        result = func(*args, **kwargs)
+        print(f"Résultat : {result} FCFA")
+        return result
+
+    return wrapper
+
+
+@trace_sale
+def apply_discount(amount, discount_rate=0.1):
+    """Calcule le montant après remise."""
+    return round(amount * (1 - discount_rate))
+
+
+total = apply_discount(5000, discount_rate=0.2)
+print("Total facturé :", total)
+print("Nom conservé :", apply_discount.__name__)
+print("Doc conservée :", apply_discount.__doc__)
+```
+
+```text
+Appel de apply_discount...
+Résultat : 4000 FCFA
+Total facturé : 4000
+Nom conservé : apply_discount
+Doc conservée : Calcule le montant après remise.
+```
+
+Grâce à `*args` et `**kwargs`, `wrapper` transmet `5000` et `discount_rate=0.2` sans erreur. Avec `@wraps(func)`, `apply_discount` garde son vrai nom et sa documentation. Sans `@wraps(func)`, `apply_discount.__name__` afficherait `'wrapper'` et `apply_discount.__doc__` afficherait `None`[^python-doc-functools-en]. Enfin, `return result` renvoie bien `4000` à la variable `total`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : Empiler deux décorateurs">
+
+Dans cet exemple, deux décorateurs encadrent l'affichage d'un reçu pour un client à Dakar.
+
+```python title="empiler_decorateurs.py"
+from functools import wraps
+
+
+def add_header(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print("=== Reçu Sandaga ===")
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+def add_footer(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        result = func(*args, **kwargs)
+        print("=== Merci et à bientôt ===")
+        return result
+
+    return wrapper
+
+
+@add_header
+@add_footer
+def print_total(amount):
+    print(f"À payer : {amount} FCFA")
+    return amount
+
+
+print_total(2500)
+```
+
+```text
+=== Reçu Sandaga ===
+À payer : 2500 FCFA
+=== Merci et à bientôt ===
+```
+
+À la définition, `@add_footer` enveloppe d'abord `print_total`. Ensuite, `@add_header` enveloppe le résultat. À l'appel de `print_total(2500)`, `add_header` affiche l'en-tête en premier. Puis l'enveloppe de `add_footer` exécute `print_total` et affiche le pied de page.
+
+</Exemple>
+
+<Erreur titre="La fonction décorée renvoie None au lieu du résultat">
+
+**Symptôme** : ta fonction décorée s'exécute et affiche ses messages, mais la variable qui reçoit son résultat vaut `None`.
+
+**Cause** : tu as appelé `func(*args, **kwargs)` dans `wrapper`, mais tu as oublié de renvoyer sa valeur avec `return`.
+
+**Correction** : stocke la valeur renvoyée dans une variable `result`, puis écris `return result` à la fin de `wrapper`.
+
+```python title="correction_return.py"
+from functools import wraps
+
+
+def log_step(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print("Vérification...")
+        result = func(*args, **kwargs)
+        return result
+
+    return wrapper
+
+
+@log_step
+def compute_bag(price, qty):
+    return price * qty
+
+
+print(compute_bag(200, 5))
+```
+
+```text
+Vérification...
+1000
+```
+
+</Erreur>
+
+<Erreur titre="TypeError: wrapper() takes 0 positional arguments">
+
+**Symptôme** : à l'appel de la fonction décorée avec un argument, Python lève `TypeError: wrapper() takes 0 positional arguments but 1 was given`.
+
+**Cause** : tu as écrit `def wrapper():` sans paramètres. L'enveloppe refuse donc les arguments passés à la fonction d'origine. Un autre piège fréquent est d'écrire `return wrapper()` avec des parenthèses à la fin du décorateur. Cela exécute le wrapper à la définition et renvoie `None` au lieu d'une fonction.
+
+**Correction** : écris toujours `def wrapper(*args, **kwargs):` et termine le décorateur par `return wrapper` sans parenthèses.
+
+```python title="correction_args.py"
+from functools import wraps
+
+
+def announce(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print("Calcul :", func.__name__)
+        return func(*args, **kwargs)
+
+    # Sans parenthèses : on renvoie l'objet fonction
+    return wrapper
+
+
+@announce
+def add_fee(amount):
+    return amount + 100
+
+
+print(add_fee(1500))
+```
+
+```text
+Calcul : add_fee
+1600
+```
+
+</Erreur>
+
+<MiniExercice id="decorateurs-1">
+
+Écris un décorateur `announce_fcfa(func)` qui utilise `@wraps(func)`. Il doit afficher `"Calcul en cours..."` avant d'appeler `func(*args, **kwargs)`, puis renvoyer le résultat. Applique-le avec `@announce_fcfa` sur une fonction `total_price(unit_price, quantity)` qui renvoie `unit_price * quantity`. Affiche enfin `total_price(150, 4)`.
+
+<Solution>
+
+```python title="solution_1.py"
+from functools import wraps
+
+
+def announce_fcfa(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print("Calcul en cours...")
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+@announce_fcfa
+def total_price(unit_price, quantity):
+    return unit_price * quantity
+
+
+print(total_price(150, 4))
+```
+
+```text
+Calcul en cours...
+600
+```
+
+Raisonnement : `wrapper(*args, **kwargs)` accepte les deux arguments `150` et `4` et affiche le message demandé. Il retourne ensuite directement le résultat de `func(*args, **kwargs)`. Grâce à `@wraps(func)`, `total_price` garde son nom et sa documentation. Enfin, `announce_fcfa` renvoie `wrapper` sans parenthèses.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="decorateurs-2">
+
+Observe ce code sans l'exécuter tout de suite, puis prédis l'ordre exact des lignes affichées.
+
+{/* ne pas exécuter : l'apprenant doit prédire la sortie avant d'ouvrir la solution */}
+```python title="prediction.py"
+def first(func):
+    def wrapper():
+        print("first")
+        func()
+
+    return wrapper
+
+
+def second(func):
+    def wrapper():
+        print("second")
+        func()
+
+    return wrapper
+
+
+@first
+@second
+def greet():
+    print("Bonjour Sandaga")
+
+
+greet()
+```
+
+Dans quel ordre les décorateurs s'appliquent-ils à la définition ? Pourquoi `"first"` s'affiche-t-il avant `"second"` lors de l'appel ?
+
+<Solution>
+
+```text
+first
+second
+Bonjour Sandaga
+```
+
+À la définition, Python applique d'abord `@second` sur `greet`, puis `@first` sur le résultat (`greet = first(second(greet))`). Quand on appelle `greet()`, l'enveloppe extérieure créée par `first` s'exécute en premier. Elle affiche `"first"`, puis appelle l'enveloppe de `second`. Celle-ci affiche `"second"` avant d'appeler la fonction `greet` d'origine (`"Bonjour Sandaga"`).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **décorateur** est une fonction qui reçoit une fonction et renvoie une nouvelle fonction qui l'enveloppe (`wrapper`).
+- Écrire `@dec` au-dessus de `def f():` est un **sucre syntaxique** équivalent à `f = dec(f)`, évalué à la définition.
+- Le `wrapper(*args, **kwargs)` ajoute des actions avant ou après `func(*args, **kwargs)` et renvoie le résultat.
+- `@functools.wraps(func)` sur `wrapper` préserve `__name__` et `__doc__` de la fonction d'origine.
+- Plusieurs décorateurs empilés s'appliquent du plus proche de `def` vers le haut.
+
+</Notion>
+
+<Notion id="annotations" titre="Annoter les types">
+
+Au marché de Sandaga, Fatou et son neveu Ibrahima utilisent plusieurs fonctions pour gérer la caisse. Deux semaines plus tard, Ibrahima relit la fonction `compute_discount(amount, rate)`. Il hésite tout de suite. Faut-il passer `rate` en pourcentage entier, comme `15`, ou en décimal, comme `0.15` ? Et que renvoie la fonction : la remise ou le prix final ?
+
+Pour le savoir, Ibrahima doit lire tout le corps de la fonction. Dans un petit script, cela prend dix secondes. Dans un projet de cinquante fonctions, cette lecture devient lente et risquée. Il manque une information simple dès la première ligne : le type attendu pour chaque valeur.
+
+C'est le rôle d'un **type hint** (en français : annotation de type). Un type hint est une indication facultative écrite dans le code pour préciser le type d'une donnée[^python-doc-typing][^pep-0484]. Tu vas voir comment annoter les paramètres, le retour et les variables. Tu vas utiliser uniquement les types simples : `int`, `float`, `str`, `bool` et `None`.
+
+### Annoter les paramètres d'une fonction
+
+En Python, tu écris une fonction avec `def` suivi du nom et des paramètres entre parenthèses. Pour annoter un paramètre, tu ajoutes deux points (`:`) juste après son nom. Tu écris ensuite un espace et le nom du type attendu[^python-doc-controlflow-en].
+
+Par exemple, tu peux indiquer que `amount` est un entier (`int`) et `rate` un décimal (`float`). Tu écris alors `def compute_discount(amount: int, rate: float):`. Par convention, tu ne mets aucun espace avant les deux points, et un espace après. Ce petit ajout lève le doute d'Ibrahima en une seconde.
+
+Tu utilises ici les noms de types de base que tu connais déjà :
+- `int` pour un entier, comme un prix unitaire (`unit_price: int`) ou une quantité (`quantity: int`) ;
+- `float` pour un nombre décimal, comme un taux de remise (`rate: float`) ou un poids en kilogrammes ;
+- `str` pour du texte, comme le nom d'un produit (`product: str`) ou d'un client ;
+- `bool` pour un booléen (`True` ou `False`), comme un statut de paiement (`is_paid: bool`).
+
+Que faire si un paramètre a une valeur par défaut ? Tu places toujours l'annotation de type avant le signe `=`. La valeur par défaut vient après, comme dans `rate: float = 0.1`. Par convention, tu mets un espace de chaque côté du signe `=`, comme dans une affectation classique.
+
+### Annoter la valeur de retour
+
+Connaître les entrées d'une fonction ne suffit pas toujours. Tu veux aussi savoir ce qu'elle renvoie au code qui l'appelle. Pour annoter le retour, tu écris une flèche `->` après la parenthèse fermante des paramètres. Tu places ensuite le type renvoyé, juste avant les deux points de `def`[^python-doc-controlflow-en].
+
+Ainsi, `def compute_discount(amount: int, rate: float = 0.1) -> float:` donne trois informations. La fonction attend un entier `amount` et un décimal `rate` (qui vaut `0.1` par défaut). Elle renvoie ensuite un nombre décimal `float`.
+
+Certaines fonctions ne renvoient rien. Elles affichent un reçu ou enregistrent une ligne, sans `return` explicite, donc Python renvoie `None`. Dans ce cas, tu annotes le retour avec `-> None`[^pep-0484]. Cela signale au lecteur que la fonction agit sans produire de valeur à récupérer.
+
+### Annoter une variable
+
+Les annotations ne se limitent pas aux fonctions. Tu peux aussi annoter une variable locale ou globale avec `nom: type = valeur`[^pep-0526].
+
+Par exemple, `daily_goal: int = 25000` indique que l'objectif du jour est un entier. C'est utile quand tu initialises une variable à `0` et que tu veux montrer son rôle.
+
+Tu peux même annoter une variable sans valeur initiale en écrivant `status: str`[^pep-0526]. C'est parfois pratique avant un `if` / `else` qui remplit `status` dans chaque branche. Mais attention : écrire `status: str` ne crée pas la variable en mémoire[^pep-0526]. Sans affectation préalable avec `=`, la lire déclenche une `NameError`[^pep-0526].
+
+À l'intérieur d'une fonction, une annotation locale sans `=` a un autre effet. Python considère aussitôt ce nom comme une variable locale à la fonction[^pep-0526]. Si tu essaies de la lire avant de lui donner une valeur, Python lève `UnboundLocalError`[^pep-0526]. Il ne va pas chercher une variable globale du même nom.
+
+![Schéma montrant les quatre emplacements d'une annotation de type : paramètre simple avec deux points, paramètre avec valeur par défaut après le type, retour avec la flèche -> avant les deux points de def, et variable annotée avec deux points puis égal.](./assets/annotations-schema.svg)
+
+### Une étiquette, pas un cadenas
+
+Tu pourrais croire que `amount: int` bloque la fonction si quelqu'un passe `"mille"` au lieu d'un nombre. C'est faux. C'est même la règle la plus importante à retenir sur les annotations en Python.
+
+Pense à une étiquette collée sur un bidon au marché de Sandaga. L'étiquette indique « Huile d'arachide — 5 L ». Elle aide Fatou et Ibrahima à savoir ce qui est attendu dans le bidon. Mais l'étiquette en papier n'empêche personne d'y verser de l'eau par erreur.
+
+En Python, les annotations fonctionnent comme cette étiquette. Quand Python définit une fonction, il range ses annotations dans un dictionnaire nommé `__annotations__`[^python-doc-controlflow-en]. Ce dictionnaire associe chaque nom de paramètre à son type, et la clé `'return'` au type de retour. Mais Python n'effectue aucune vérification de type pendant l'exécution[^python-doc-typing]. Même si tu écris `price: int = "cinq cents"`, Python exécute le programme sans erreur[^pep-0526]. Python reste un langage à typage dynamique, et les annotations sont facultatives[^pep-0484].
+
+### À quoi servent les annotations alors ?
+
+Une étiquette en papier reste passive. Au contraire, une annotation Python est lue par tes outils de développement[^python-doc-typing]. C'est là que l'analogie s'arrête, et que le gain devient concret.
+
+D'abord, ton éditeur de code (comme VS Code) lit les annotations. Il t'offre ainsi une meilleure **autocomplétion** (*autocompletion*), la liste des propositions affichées pendant la frappe[^pep-0484]. Si tu annotes `product: str`, l'éditeur sait que `product` est une chaîne. Quand tu tapes `product.`, il te propose aussitôt `.upper()`, `.strip()` ou `.replace()`. Cela évite les fautes de frappe et fait gagner du temps.
+
+Ensuite, tu peux lancer un **type checker** (en français : vérificateur de types), comme `mypy`[^python-doc-typing][^pep-0484]. Cet outil analyse ton code sans l'exécuter. Il repère si tu passes un `str` là où la fonction attend un `int`. Il signale aussi un `return` oublié quand la fonction promet `-> int`. Tu détectes ainsi des bugs avant même de lancer ton script. Enfin, un collègue ou toi-même relis la signature et comprends tout de suite comment appeler la fonction.
+
+Ici, tu utilises uniquement les types simples (`int`, `float`, `str`, `bool`, `None`). Dans la leçon suivante, tu verras comment annoter des listes, des dictionnaires et des valeurs optionnelles.
+
+<Exemple titre="Exemple 1 : annoter un calcul et un affichage">
+
+```python title="caisse_sandaga.py"
+# Fonction qui calcule le total d'une vente et renvoie un entier
+def compute_total(unit_price: int, quantity: int) -> int:
+    return unit_price * quantity
+
+
+# Fonction qui affiche un reçu sans rien renvoyer
+def print_receipt(product: str, total: int) -> None:
+    print(f"Produit : {product} | Total : {total} FCFA")
+
+
+total_beignets: int = compute_total(150, 12)
+print_receipt("Beignets", total_beignets)
+```
+
+```text
+Produit : Beignets | Total : 1800 FCFA
+```
+
+La signature de `compute_total` montre tout de suite les types attendus et renvoyés. La flèche `-> None` sur `print_receipt` confirme que cette fonction ne fait qu'afficher le reçu.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : valeur par défaut, variable et attribut __annotations__">
+
+```python title="remise_sandaga.py"
+def apply_discount(price: int, rate: float = 0.1, is_loyal: bool = False) -> float:
+    # Variable locale annotée avant un calcul conditionnel
+    final_rate: float = rate
+    if is_loyal:
+        final_rate = rate + 0.05
+    return price * (1 - final_rate)
+
+
+discounted: float = apply_discount(2000, is_loyal=True)
+print(f"Prix après remise : {discounted:.0f} FCFA")
+print("Annotations :", apply_discount.__annotations__)
+```
+
+```text
+Prix après remise : 1700 FCFA
+Annotations : {'price': <class 'int'>, 'rate': <class 'float'>, 'is_loyal': <class 'bool'>, 'return': <class 'float'>}
+```
+
+La sortie montre deux choses. D'abord, la valeur par défaut (`= 0.1` ou `= False`) se place après le type. Ensuite, Python stocke les annotations dans `__annotations__`, avec la clé `'return'` pour le retour.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège de l'exécution sans vérification">
+
+```python title="piege_types.py"
+def double_price(price: int) -> int:
+    return price * 2
+
+
+# Erreur volontaire : on passe une chaîne alors que int est annoncé
+result = double_price("500")
+print("Résultat :", result)
+```
+
+```text
+Résultat : 500500
+```
+
+Python exécute l'appel sans lever d'erreur. Il n'impose pas les annotations à l'exécution. Comme `price` contient le texte `"500"`, `* 2` répète la chaîne au lieu de multiplier le nombre.
+
+</Exemple>
+
+<Erreur titre="SyntaxError quand la valeur par défaut précède le type">
+
+**Symptôme :** Python refuse de lancer le script et affiche `SyntaxError: invalid syntax` sur la ligne `def`.
+
+**Cause :** La valeur par défaut a été écrite avant les deux points de l'annotation, comme ceci :
+
+{/* ne pas exécuter : provoque volontairement une SyntaxError */}
+```python
+def apply_discount(price: int, rate = 0.1: float) -> float:
+    return price * (1 - rate)
+```
+
+**Correction :** Place d'abord `: type` juste après le nom du paramètre, puis `= valeur` à la fin :
+
+```python title="correction_defaut.py"
+def apply_discount(price: int, rate: float = 0.1) -> float:
+    return price * (1 - rate)
+
+
+print(apply_discount(1000))
+```
+
+```text
+900.0
+```
+
+</Erreur>
+
+<Erreur titre="NameError sur une variable annotée sans valeur initiale">
+
+**Symptôme :** Python lève `NameError: name 'message' is not defined` quand tu essaies d'utiliser la variable.
+
+**Cause :** Écrire `message: str` indique le type prévu, mais ne crée pas la variable en mémoire.
+
+**Correction :** Donne une valeur initiale à la variable, ou affecte-lui une valeur avant de la lire :
+
+```python title="correction_variable.py"
+total: int = 3500
+message: str
+if total >= 3000:
+    message = "Remise accordée"
+else:
+    message = "Tarif normal"
+
+print(message)
+```
+
+```text
+Remise accordée
+```
+
+</Erreur>
+
+<MiniExercice id="annotations-1">
+
+Écris la définition complète d'une fonction `format_sale` avec trois paramètres. Elle reçoit `product` (chaîne), `quantity` (entier) et `paid` (booléen, `False` par défaut). Elle renvoie une chaîne au format `"3 x Beignets (payé : False)"`.
+
+<Solution>
+
+```python title="mini_ex_1.py"
+def format_sale(product: str, quantity: int, paid: bool = False) -> str:
+    return f"{quantity} x {product} (payé : {paid})"
+
+
+print(format_sale("Beignets", 3))
+```
+
+```text
+3 x Beignets (payé : False)
+```
+
+Chaque paramètre reçoit son type après deux points (`:`). Pour `paid`, le type `bool` est placé avant `= False`. Enfin, `-> str` indique que la fonction renvoie une chaîne de caractères.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="annotations-2">
+
+Sans lancer le code, prédis ce que va afficher ce script Python :
+
+{/* ne pas exécuter : l'apprenant doit deviner la sortie avant d'ouvrir la solution */}
+```python title="mini_ex_2.py"
+def add_stock(current: int, added: int) -> int:
+    return current + added
+
+
+qty: int = 10
+print(add_stock(qty, 5))
+print(add_stock("10", "5"))
+```
+
+Explique pourquoi la deuxième ligne s'exécute malgré les annotations `int`.
+
+<Solution>
+
+```python title="mini_ex_2_sol.py"
+def add_stock(current: int, added: int) -> int:
+    return current + added
+
+
+qty: int = 10
+print(add_stock(qty, 5))
+print(add_stock("10", "5"))
+```
+
+```text
+15
+105
+```
+
+Le script affiche `15`, puis `105`. Python ne vérifie pas les type hints à l'exécution. Il exécute donc `add_stock("10", "5")` comme une concaténation de deux chaînes. Un type checker lancé avant l'exécution aurait signalé cette erreur, mais pas l'interpréteur Python.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Tu annotes un paramètre avec `nom: type`, toujours avant `= valeur` s'il a une valeur par défaut.
+- Tu annotes le retour avec `-> type` avant les deux points de `def`, et `-> None` sans valeur renvoyée.
+- Tu annotes une variable avec `nom: type = valeur` (sans `=`, la variable n'existe pas encore).
+- Python stocke les annotations dans `__annotations__` mais ne les vérifie jamais à l'exécution.
+
+</Notion>
+
+<Notion id="types-avances" titre="Annoter des listes, des dictionnaires et des valeurs optionnelles">
+
+Au marché de Sandaga, à Dakar, Ibrahima aide sa tante Fatou à tenir ses comptes en Python. Il sait déjà annoter une fonction simple avec `int`, `float` ou `str`. Mais son cahier contient aussi des listes de ventes quotidiennes et un dictionnaire de prix par produit. S'il écrit seulement `sales: list` ou `catalog: dict`, personne ne sait ce que ces collections contiennent. Une fonction attend-elle une liste de nombres ou une liste de noms ? Et comment prévenir qu'une recherche de produit peut renvoyer `None` quand l'article manque ?
+
+Pour résoudre ce problème, Python permet de préciser le contenu des collections entre crochets. Il permet aussi d'indiquer plusieurs types possibles avec une barre verticale.
+
+### Préciser le contenu d'une liste ou d'un ensemble
+
+Imagine les caisses en bois au stand de Fatou. Écrire seulement « caisse » sur une étiquette n'aide pas Ibrahima à ranger les livraisons. Écrire « caisse [mangues] » ou « registre [produit -> prix] » lui indique tout de suite quoi mettre dedans. En Python, les annotations avancées jouent exactement ce rôle d'étiquette précise.
+
+Depuis Python 3.9, les collections intégrées acceptent des crochets pour décrire le type de leurs éléments[^pep-585]. On appelle cette forme un **alias générique** (*generic alias*)[^python-doc-stdtypes-en]. Pour une liste de prix entiers en FCFA, tu écris `list[int]`[^python-doc-stdtypes-en]. Pour un ensemble de noms de produits sans doublon, tu écris `set[str]`[^python-doc-stdtypes-en].
+
+Pourquoi Python ajoute-t-il cette syntaxe alors qu'il connaît déjà `list` ? Sans crochets, une fonction qui reçoit `list` pourrait recevoir des nombres, des textes ou des booléens. Avec `list[int]`, ton éditeur de code sait immédiatement que chaque élément extrait de la liste est un entier. Il peut alors te proposer les bonnes opérations et repérer une erreur avant même le lancement du script[^python-doc-typing-en].
+
+La règle pour `list` et `set` est simple : ils n'acceptent qu'un seul type entre crochets[^python-doc-typing-en]. Python suppose que tous les éléments d'une même liste partagent ce type[^python-doc-typing-en]. Si tu essaies d'écrire `list[int, str]`, un outil d'analyse statique signale une erreur[^python-doc-typing-en].
+
+Mais attention à la limite de notre analogie du marché. Sur un étal, une étiquette « mangues » n'empêche pas quelqu'un de glisser un oignon dans la caisse. En Python, c'est pareil : l'interpréteur n'impose pas les annotations de type pendant l'exécution[^python-doc-typing-en]. Si tu passes une chaîne dans une liste annotée `list[int]`, Python ne bloque pas le programme. L'objet créé reste une simple `list` ordinaire, sans vérification sur ses éléments[^python-doc-stdtypes-en]. Ces annotations servent d'abord aux développeurs, aux éditeurs de code et aux vérificateurs de types[^python-doc-typing-en].
+
+Dans du vieux code écrit avant Python 3.9, tu verras parfois `List[int]` ou `Set[str]` importés depuis `typing`[^python-doc-typing-en]. Ces alias en majuscules sont aujourd'hui dépréciés, mais ils restent équivalents aux formes modernes en minuscules[^python-doc-typing-en].
+
+<Exemple titre="Exemple 1 : annoter une liste de ventes et un ensemble de produits">
+
+```python title="ventes_sandaga.py"
+def total_sales(amounts: list[int]) -> int:
+    # Calcule la recette totale en FCFA à partir d'une liste d'entiers.
+    return sum(amounts)
+
+
+def unique_products(products: list[str]) -> set[str]:
+    # Renvoie les noms de produits sans doublon.
+    return set(products)
+
+
+morning_sales = [1500, 2000, 750]
+sold_items = ["beignet", "bissap", "beignet", "gingembre"]
+
+print("Total :", total_sales(morning_sales), "FCFA")
+print("Produits distincts :", sorted(unique_products(sold_items)))
+```
+
+```text
+Total : 4250 FCFA
+Produits distincts : ['beignet', 'bissap', 'gingembre']
+```
+
+La fonction `total_sales` annonce clairement qu'elle attend une liste d'entiers et renvoie un entier. La fonction `unique_products` transforme une liste de textes en ensemble de textes.
+
+</Exemple>
+
+### Annoter un dictionnaire et un tuple
+
+Un dictionnaire associe des clés à des valeurs. Pour le décrire, un seul type ne suffit plus. Le type `dict` attend donc deux types entre crochets : celui des clés, puis celui des valeurs[^python-doc-stdtypes-en]. Par exemple, `dict[str, int]` décrit un catalogue où chaque clé est un nom de produit et chaque valeur un prix entier[^python-doc-stdtypes-en].
+
+Tu peux aussi imbriquer les types entre crochets pour décrire des structures complexes. Si Fatou note plusieurs ventes par jour pour chaque produit, tu écris `dict[str, list[int]]`. Chaque clé est une chaîne, et chaque valeur est une liste d'entiers. De la même façon, une liste de paires produit-prix s'annote `list[tuple[str, int]]`. Cette lecture de l'extérieur vers l'intérieur te permet de comprendre n'importe quelle structure en un coup d'œil.
+
+Le tuple fonctionne différemment des autres collections. Souvent, ses éléments n'ont pas tous le même type. Pour un tuple de taille fixe, tu listes chaque type dans l'ordre entre crochets[^python-doc-typing-en]. Par exemple, `tuple[str, int]` décrit une paire avec d'abord un nom de produit, puis son prix[^python-doc-typing-en].
+
+Mais que faire si un tuple contient un nombre variable d'éléments du même type ? Tu ajoutes trois points (`...`) après le type : `tuple[int, ...]`[^python-doc-typing-en]. Cette syntaxe indique un tuple d'entiers de n'importe quelle longueur, même vide[^python-doc-typing-en]. Pour un tuple toujours vide, on écrit `tuple[()]`[^python-doc-typing-en].
+
+![Quatre formes d'annotations avancées : list[int], dict[str, int], tuple[str, int] et int | None](./assets/types-avances-schema.svg)
+
+<Exemple titre="Exemple 2 : annoter un catalogue et des tuples">
+
+```python title="catalogue_tuples.py"
+def build_receipt_line(
+    catalog: dict[str, int],
+    product: str,
+    quantity: int,
+) -> tuple[str, int]:
+    # Renvoie une paire fixe : (nom du produit, montant total).
+    unit_price = catalog.get(product, 0)
+    return (product, unit_price * quantity)
+
+
+def sum_lot(lot_prices: tuple[int, ...]) -> int:
+    # Additionne un tuple d'entiers de longueur quelconque.
+    return sum(lot_prices)
+
+
+prices = {"beignet": 150, "bissap": 300, "bouye": 500}
+print(build_receipt_line(prices, "bissap", 4))
+print("Lot :", sum_lot((150, 300, 500)))
+```
+
+```text
+('bissap', 1200)
+Lot : 950
+```
+
+Dans `build_receipt_line`, le retour `tuple[str, int]` garantit à la lecture que la fonction renvoie toujours un texte suivi d'un entier. Dans `sum_lot`, `tuple[int, ...]` accepte aussi bien deux prix que dix prix.
+
+</Exemple>
+
+### Exprimer plusieurs types ou une valeur absente : `X | None`
+
+Parfois, une fonction peut accepter deux types différents, ou ne rien trouver et renvoyer `None`. Depuis Python 3.10, la barre verticale `|` permet d'écrire un **type union** (*union type*)[^python-doc-typing-en]. L'annotation `int | float` signifie que la valeur peut être soit un entier, soit un nombre décimal[^python-doc-stdtypes-en].
+
+Pour indiquer qu'une valeur peut être absente, on écrit `X | None`, par exemple `int | None`[^python-doc-stdtypes-en]. Avant Python 3.10, on utilisait `Union[int, float]` et **Optional** (`Optional[int]`) depuis le module `typing`[^python-doc-typing-en]. La syntaxe moderne avec `|` est aujourd'hui recommandée car elle est plus courte et évite tout import[^python-doc-typing-en].
+
+Attention à une confusion très fréquente sur le mot `Optional`. Un paramètre qui possède une valeur par défaut, comme `discount: int = 0`, est facultatif à l'appel, mais son type reste `int`[^python-doc-typing-en]. Tu n'as pas besoin d'écrire `int | None` juste parce qu'il a une valeur par défaut[^python-doc-typing-en]. On utilise `X | None` uniquement quand `None` lui-même est une valeur acceptée ou renvoyée[^python-doc-typing-en].
+
+Un autre détail important concerne `isinstance()` à l'exécution. Tu ne peux pas appeler `isinstance(x, list[int])`, car Python lève une erreur `TypeError`[^python-doc-stdtypes-en]. En revanche, `isinstance(x, int | None)` ou `isinstance(x, int | str)` fonctionne directement depuis Python 3.10[^pep-604].
+
+<Exemple titre="Exemple 3 : recherche pouvant renvoyer None et remise optionnelle">
+
+```python title="recherche_prix.py"
+def find_price(catalog: dict[str, int], product: str) -> int | None:
+    # Renvoie le prix entier si le produit existe, sinon None.
+    return catalog.get(product)
+
+
+def apply_discount(price: int, discount: int | None = None) -> int:
+    # Applique une remise seulement si une valeur entière est fournie.
+    if discount is not None:
+        return max(0, price - discount)
+    return price
+
+
+stall = {"mil": 450, "arachide": 600}
+found = find_price(stall, "cajou")
+print("Prix cajou :", found)
+print("Prix après remise :", apply_discount(600, 100))
+print("Test isinstance :", isinstance(found, int | None))
+```
+
+```text
+Prix cajou : None
+Prix après remise : 500
+Test isinstance : True
+```
+
+Ici, `find_price` prévient clairement que le résultat peut être `None`. Dans `apply_discount`, `discount` accepte `None` par défaut, et `isinstance(found, int | None)` renvoie `True` sans erreur.
+
+</Exemple>
+
+### Pièges fréquents avec les annotations avancées
+
+Deux erreurs reviennent souvent quand on commence à annoter des collections. La première consiste à tester un type générique paramétré avec `isinstance()` pendant l'exécution.
+
+<Erreur titre="TypeError avec isinstance() et list[int]">
+
+Si tu exécutes le code suivant pour vérifier le contenu d'une liste, Python s'arrête :
+
+```python title="erreur_isinstance.py"
+sales = [500, 1000]
+print(isinstance(sales, list[int]))
+```
+
+```text
+TypeError: isinstance() argument 2 cannot be a parameterized generic
+```
+
+**Cause :** Python ne vérifie pas le type des éléments d'une liste avec `isinstance()`[^python-doc-stdtypes-en]. Les crochets dans `list[int]` servent uniquement aux outils d'analyse avant l'exécution[^python-doc-stdtypes-en].
+
+**Correction :** teste d'abord `isinstance(sales, list)`, puis vérifie chaque élément avec une boucle ou `all()` si nécessaire.
+
+</Erreur>
+
+<Erreur titre="Mettre deux types dans list[] ou confondre valeur par défaut et None">
+
+Un débutant écrit parfois `items: list[str, int]` en pensant décrire une liste qui mélange textes et entiers. De même, il écrit parfois `tax: float | None = 0.0` alors que `None` n'est jamais passé.
+
+**Cause :** `list` n'accepte qu'un seul type entre crochets, contrairement à `dict` ou `tuple`[^python-doc-typing-en]. Et `| None` ne sert pas à signaler une valeur par défaut comme `0.0`, mais à autoriser la valeur `None`[^python-doc-typing-en].
+
+**Correction :** écris `list[str | int]` pour une liste mixte, et garde `tax: float = 0.0` si `None` n'est pas autorisé.
+
+</Erreur>
+
+<MiniExercice id="types-avances-1">
+
+Choisis l'annotation exacte pour ces trois cas du stand de Fatou :
+
+1. Une liste contenant les prénoms des clientes du jour.
+2. Un dictionnaire associant chaque nom de marché (texte) au nombre de caisses livrées (entier).
+3. Le retour d'une fonction qui cherche le prénom d'un livreur disponible, ou renvoie `None` si aucun n'est libre.
+
+<Solution>
+
+1. `list[str]` : une liste dont tous les éléments sont des chaînes de caractères.
+2. `dict[str, int]` : un dictionnaire avec des clés de type `str` et des valeurs de type `int`.
+3. `str | None` : le résultat est soit une chaîne de caractères, soit `None`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="types-avances-2">
+
+Écris et annote une fonction `top_product(catalog)` qui reçoit un dictionnaire associant un nom de produit à son prix entier. Si le dictionnaire est vide, elle renvoie `None`. Sinon, elle renvoie un tuple fixe contenant le nom du produit le plus cher et son prix. Teste-la sur `{"bissap": 300, "bouye": 500}` et sur `{}`.
+
+<Solution>
+
+Il faut annoter `catalog` avec `dict[str, int]` et le retour avec `tuple[str, int] | None`. On traite d'abord le cas vide avec `if not catalog: return None`. Ensuite, on cherche la paire de prix maximal avec `max()` et une fonction `lambda`.
+
+```python title="top_product.py"
+def top_product(catalog: dict[str, int]) -> tuple[str, int] | None:
+    # Renvoie le produit le plus cher, ou None si le catalogue est vide.
+    if not catalog:
+        return None
+    return max(catalog.items(), key=lambda item: item[1])
+
+
+print(top_product({"bissap": 300, "bouye": 500}))
+print(top_product({}))
+```
+
+```text
+('bouye', 500)
+None
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Utilise les crochets sur les collections intégrées depuis Python 3.9 : `list[T]`, `set[T]` et `dict[K, V]`.
+- Pour un tuple, liste les types fixes (`tuple[str, int]`) ou utilise `tuple[T, ...]` pour une longueur quelconque.
+- Utilise la barre verticale `|` depuis Python 3.10 pour un choix de types (`int | float`).
+- Écris `X | None` quand une valeur peut être absente.
+- N'utilise `X | None` que si `None` est vraiment autorisé, pas simplement parce qu'un paramètre a une valeur par défaut.
+- Python n'impose pas ces annotations à l'exécution, et `isinstance()` refuse les types paramétrés comme `list[int]`.
+
+</Notion>
+
+<Notion id="docstrings" titre="Documenter avec une docstring">
+
+Trois mois après avoir écrit les scripts du stand de Fatou à Sandaga, Ibrahima rouvre son code. Il retrouve une fonction nommée `apply_discount(total, rate)`. Il hésite tout de suite. Le paramètre `rate` attend-il un nombre comme `0.15` ou un pourcentage comme `15` ? Sans explication claire, Ibrahima doit lire toute la fonction pour comprendre comment l'appeler.
+
+Tu connais déjà les commentaires précédés de `#`. Ils expliquent une ligne précise à l'intérieur du code. Mais personne ne veut ouvrir chaque fichier et lire chaque ligne juste pour utiliser une fonction. Il faut un texte placé au bon endroit, que Python lui-même sait retrouver et afficher.
+
+C'est le rôle d'une **docstring** (en français : chaîne de documentation). Elle est une chaîne de texte placée tout au début d'une fonction pour décrire son usage[^pep-0257].
+
+### Comment Python enregistre une docstring
+
+Lorsque Python lit la définition d'une fonction avec `def`, il regarde sa toute première instruction. Si cette instruction est une simple chaîne de caractères isolée, Python la reconnaît comme sa docstring[^python-doc-glossary].
+
+Le compilateur n'exécute pas cette chaîne pendant l'appel de la fonction. Il la range directement dans un attribut spécial de la fonction nommé `__doc__`[^python-doc-glossary]. La documentation reste ainsi attachée à la fonction en mémoire pendant tout le programme.
+
+On peut comparer la docstring à l'étiquette collée sur un bocal d'épices dans la cuisine de Fatou. Tu n'as pas besoin d'ouvrir le bocal ni de goûter la poudre pour savoir quoi en faire. L'analogie a toutefois une limite. Une étiquette papier reste vraie même si tu vides le bocal. En Python, le programme ne vérifie jamais si ta docstring correspond encore au code. Si tu modifies la fonction, tu dois aussi mettre à jour sa docstring.
+
+Que se passe-t-il si tu n'écris aucune docstring ? Tu le verras dans le troisième exemple : l'attribut `__doc__` vaut alors `None`.
+
+La convention officielle **PEP 257** recommande d'entourer toute docstring avec trois guillemets doubles (`"""`)[^pep-0257]. On garde ces triples guillemets même quand le texte tient sur une seule ligne. Ainsi, il devient facile d'ajouter d'autres lignes plus tard sans changer de délimiteurs[^pep-0257].
+
+Si ta docstring contient des antislashs (`\`), écris `r"""` devant le texte[^pep-0257]. C'est utile pour citer un chemin Windows comme `C:\Users\fatou\ventes.csv`. Le préfixe `r` crée une **raw string** (en français : chaîne brute) où `\` reste un caractère ordinaire.
+
+### Différence avec un commentaire `#`
+
+Un commentaire `#` sert à expliquer *pourquoi* une ligne de code existe à un endroit précis. Python l'ignore complètement dès qu'il lit le fichier. Impossible de le consulter depuis un autre script ou depuis l'éditeur sans ouvrir le code source.
+
+La docstring s'adresse au contraire à la personne qui va *appeler* la fonction. Elle explique *quoi* faire avec cette fonction, quels arguments lui donner et ce qu'elle renvoie. Comme Python la garde dans `__doc__`, la fonction intégrée `help()` peut la lire et afficher une page d'aide propre[^python-doc-functions].
+
+Tu peux d'ailleurs utiliser les deux ensemble dans une même fonction. La docstring résume l'usage externe juste sous `def`. Les commentaires `#` restent à l'intérieur du corps pour éclairer un calcul délicat ou un choix technique.
+
+### Docstring sur une ligne ou sur plusieurs lignes
+
+La norme PEP 257 distingue deux formes de docstrings selon la complexité de la fonction[^pep-0257].
+
+Pour une fonction courte et évidente, une docstring sur une seule ligne suffit[^pep-0257]. Les guillemets ouvrants et fermants restent sur la même ligne, sans ligne vide avant ni après[^pep-0257]. La phrase commence par une majuscule et se termine par un point[^python-doc-controlflow-en]. Elle emploie l'impératif pour donner un ordre court, comme « Calcule le total » plutôt que « Cette fonction calcule le total »[^pep-0257]. Elle ne répète ni le nom de la fonction[^python-doc-controlflow-en] ni ses paramètres, car les outils les connaissent déjà[^pep-0257].
+
+Pour une fonction plus riche, on utilise une docstring sur plusieurs lignes[^pep-0257]. La première ligne reste un résumé court sur une seule ligne. Elle est suivie d'une ligne vide pour la séparer visuellement du reste[^pep-0257].
+
+Après cette ligne vide, tu détailles ce qui s'applique à ta fonction[^pep-0257] :
+
+- Arguments : le rôle de chaque paramètre, son unité (FCFA, grammes, pourcentage) et s'il est optionnel.
+- Valeur de retour : ce que `return` renvoie, ou `None` si la fonction ne renvoie rien.
+- Effets de bord : si la fonction modifie une liste, écrit dans un fichier ou affiche un texte.
+- Erreurs et conditions : les exceptions que la fonction peut lever, ou les limites sur les valeurs attendues.
+
+On termine toujours une docstring sur plusieurs lignes en plaçant les trois guillemets fermants seuls sur leur propre ligne[^pep-0257].
+
+Tu peux indenter ta docstring comme le reste du bloc de la fonction. Python supprime automatiquement l'indentation uniforme des lignes suivantes lorsqu'il lit la docstring[^python-doc-controlflow-en]. Le texte affiché reste ainsi bien aligné à gauche.
+
+Note aussi que les docstrings ne servent pas qu'aux fonctions. Tu peux en placer une en haut d'un fichier `.py` pour documenter un module[^pep-0257]. On en met aussi sous `class` pour documenter une classe. Tu verras ces usages dans les prochains chapitres.
+
+![Schéma montrant la structure d'une docstring sur plusieurs lignes sous def : ligne de résumé à l'impératif, ligne vide de séparation, détails des arguments et du retour, guillemets fermants seuls sur leur ligne, puis stockage dans __doc__ et affichage par help()](./assets/docstrings-schema.svg)
+
+<Exemple titre="Une docstring sur une ligne pour un calcul simple">
+
+Fatou veut une petite fonction qui calcule le montant total d'une commande de beignets. Le calcul tient en une multiplication, donc une docstring sur une ligne suffit.
+
+```python title="commande_simple.py"
+def compute_order_total(quantity: int, unit_price: int) -> int:
+    """Calcule et renvoie le montant total d'une commande en FCFA."""
+    # Multiplie la quantité par le prix unitaire
+    return quantity * unit_price
+
+
+print(compute_order_total(5, 100))
+print(compute_order_total.__doc__)
+```
+
+```text
+500
+Calcule et renvoie le montant total d'une commande en FCFA.
+```
+
+La fonction renvoie `500` comme prévu. L'attribut `compute_order_total.__doc__` affiche exactement la phrase écrite entre `"""`, sans les guillemets.
+
+</Exemple>
+
+<Exemple titre="Une docstring sur plusieurs lignes et help()">
+
+Pour la fonction `apply_discount`, Ibrahima veut éviter toute confusion sur `rate`. Il précise que `rate` est un nombre décimal entre `0` et `1`, et non un pourcentage. Il écrit une docstring sur plusieurs lignes et la consulte avec `help()`.
+
+```python title="remise_sandaga.py"
+def apply_discount(total: int, rate: float = 0.0) -> float:
+    """Applique une remise sur un montant et renvoie le prix final.
+
+    Arguments :
+    total -- montant initial de la commande en FCFA
+    rate -- taux de remise décimal entre 0.0 et 1.0 (défaut 0.0)
+
+    Retour :
+    Le montant après remise sous forme de nombre flottant.
+    """
+    # Calcule la part conservée après la remise
+    return total * (1 - rate)
+
+
+help(apply_discount)
+```
+
+```text
+Help on function apply_discount in module __main__:
+
+apply_discount(total: int, rate: float = 0.0) -> float
+    Applique une remise sur un montant et renvoie le prix final.
+
+    Arguments :
+    total -- montant initial de la commande en FCFA
+    rate -- taux de remise décimal entre 0.0 et 1.0 (défaut 0.0)
+
+    Retour :
+    Le montant après remise sous forme de nombre flottant.
+
+```
+
+La fonction `help()` affiche d'abord la signature complète avec les annotations de type, puis le texte de la docstring. Python retire l'indentation d'origine quand il range la chaîne dans `__doc__`. Ensuite, `help()` décale proprement tout le bloc de quatre espaces sous la signature.
+
+</Exemple>
+
+<Exemple titre="Le piège de la chaîne placée en deuxième ligne">
+
+Un oubli fréquent consiste à écrire une instruction ou une variable avant la docstring. Voyons ce que Python range dans `__doc__` dans ce cas.
+
+```python title="piege_ordre.py"
+def compute_daily_gain(revenue: int, cost: int) -> int:
+    # Une affectation placée avant la chaîne casse la docstring
+    gain = revenue - cost
+    """Calcule et renvoie le bénéfice de la journée en FCFA."""
+    return gain
+
+
+print(compute_daily_gain(12000, 7500))
+print(compute_daily_gain.__doc__)
+```
+
+```text
+4500
+None
+```
+
+Le calcul fonctionne et affiche `4500`, mais `compute_daily_gain.__doc__` vaut `None`. Comme la chaîne n'était pas la toute première instruction de la fonction, Python ne l'a pas reconnue comme une docstring.
+
+</Exemple>
+
+<Erreur titre="ma_fonction.__doc__ vaut None alors que j'ai écrit un texte">
+
+**Symptôme :** `print(ma_fonction.__doc__)` affiche `None`, et `help(ma_fonction)` n'affiche aucune documentation.
+
+**Cause :** Tu as utilisé un commentaire `#` au lieu de `"""`. Ou bien tu as placé une instruction (comme `total = 0`) avant la chaîne.
+
+**Correction :** Place la chaîne entre `"""` en toute première instruction, juste après la ligne `def`.
+
+```python
+def compute_tax(amount: int) -> float:
+    """Calcule et renvoie la taxe de 18 % sur un montant."""
+    tax = amount * 0.18
+    return tax
+```
+
+</Erreur>
+
+<Erreur titre="La docstring répète la signature ou colle tout sur un bloc">
+
+**Symptôme :** La première ligne contient `compute_tax(amount) -> float`, ou les détails collent directement au résumé sans ligne vide.
+
+**Cause :** La docstring recopie des informations que Python connaît déjà, ou oublie la ligne vide séparatrice demandée par PEP 257.
+
+**Correction :** Écris une phrase courte à l'impératif avec un point. Saute une ligne, puis décris les arguments et le retour.
+
+</Erreur>
+
+<MiniExercice id="docstrings-1">
+
+Écris une fonction `compute_margin(selling_price: int, cost_price: int) -> int` qui calcule la marge en FCFA. Ajoute-lui une docstring sur une ligne conforme à PEP 257, puis affiche `compute_margin.__doc__`.
+
+<Solution>
+
+La docstring tient sur une seule ligne avec les triples guillemets doubles ouvrants et fermants sur la même ligne. La phrase commence par une majuscule, emploie l'impératif et finit par un point.
+
+```python
+def compute_margin(selling_price: int, cost_price: int) -> int:
+    """Calcule et renvoie la marge unitaire en FCFA."""
+    # Soustrait le coût d'achat au prix de vente
+    return selling_price - cost_price
+
+
+print(compute_margin.__doc__)
+```
+
+```text
+Calcule et renvoie la marge unitaire en FCFA.
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="docstrings-2">
+
+Complète la fonction `format_receipt(item: str, quantity: int, unit_price: int) -> str`. Elle renvoie une ligne de reçu comme `"Beignet x3 : 300 FCFA"`. Ajoute une docstring sur plusieurs lignes qui résume l'action et décrit les trois arguments et le retour. Appelle ensuite `help(format_receipt)`.
+
+<Solution>
+
+On place la ligne de résumé à l'impératif en premier. On saute une ligne, puis on décrit les arguments et le retour. Les guillemets fermants se mettent seuls sur la dernière ligne.
+
+```python
+def format_receipt(item: str, quantity: int, unit_price: int) -> str:
+    """Formate et renvoie une ligne de reçu de vente.
+
+    Arguments :
+    item -- nom du produit vendu
+    quantity -- nombre d'unités achetées
+    unit_price -- prix d'une unité en FCFA
+
+    Retour :
+    Une chaîne prête à afficher sur le ticket de caisse.
+    """
+    total = quantity * unit_price
+    return f"{item} x{quantity} : {total} FCFA"
+
+
+help(format_receipt)
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une **docstring** se place en toute première instruction d'une fonction, entourée de trois guillemets doubles (`"""`).
+- Python la range dans l'attribut `__doc__` ; `help()` l'affiche automatiquement sous la signature.
+- Une docstring courte tient sur une ligne ; une docstring détaillée sépare le résumé du reste par une ligne vide.
+- La première ligne emploie l'impératif, finit par un point et ne répète pas la signature.
+- Contrairement au commentaire `#`, la docstring explique comment appeler la fonction depuis l'extérieur.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="TypeError : un argument nommé entre en collision ou reçoit plusieurs valeurs">
+
+**Symptôme** : Python lève `TypeError: compute_bill() got multiple values for keyword argument 'discount'` (leçon 1). Il peut aussi signaler que les clés d'un dictionnaire déballé par `**` ne sont pas des chaînes.
+
+**Cause** : une clé du dictionnaire déballé par `**` correspond à un paramètre déjà rempli. Ou bien une clé n'est pas de type `str`.
+
+**Correction** : supprime la clé en double de l'appel ou du dictionnaire. Vérifie aussi que toutes les clés déballées par `**` sont du texte.
+
+</Erreur>
+
+<Erreur titre="TypeError sur un paramètre protégé par / ou *">
+
+**Symptôme** : Python lève `TypeError: ... got some positional-only arguments passed as keyword arguments` ou `TypeError: ... takes N positional arguments but M were given` (leçon 2).
+
+**Cause** : tu as nommé un paramètre placé avant `/`. Ou bien tu as passé par position un paramètre placé après `*` (ou `*args`).
+
+**Correction** : passe par position tout paramètre placé avant `/`, et écris `nom=valeur` pour tout paramètre placé après `*`.
+
+</Erreur>
+
+<Erreur titre="TypeError: 'int' object is not callable dans sorted() ou un appel">
+
+**Symptôme** : Python lève `TypeError: 'int' object is not callable` quand tu passes une fonction à `sorted(..., key=...)` (leçons 3 et 4). Le même message apparaît avec `'tuple'` ou `'NoneType'`.
+
+**Cause** : tu as mis des parenthèses après le nom de la fonction, comme `key=get_length("bissap")`. Ou bien tu as passé une valeur déjà calculée au lieu d'une fonction.
+
+**Correction** : passe le nom de la fonction **sans parenthèses** (`key=get_length`) ou enveloppe l'expression dans `lambda item: ...`.
+
+</Erreur>
+
+<Erreur titre="La fonction décorée renvoie None ou perd son nom">
+
+**Symptôme** : avec un décorateur `@dec`, la fonction renvoie `None` au lieu du résultat attendu (leçon 5). Sinon, `func.__name__` affiche `'wrapper'`.
+
+**Cause** : le `wrapper` appelle `func(*args, **kwargs)` sans renvoyer sa valeur avec `return`, ou le décorateur n'utilise pas `@wraps(func)` du module `functools`.
+
+**Correction** : stocke le résultat dans `result = func(*args, **kwargs)`, termine le `wrapper` par `return result`, et place `@wraps(func)` juste au-dessus de `def wrapper(*args, **kwargs):`.
+
+</Erreur>
+
+<Erreur titre="TypeError: isinstance() argument 2 cannot be a parameterized generic">
+
+**Symptôme** : Python lève `TypeError: isinstance() argument 2 cannot be a parameterized generic` quand tu testes `isinstance(sales, list[int])` (leçons 6 et 7).
+
+**Cause** : les annotations comme `list[int]` ou `dict[str, int]` servent uniquement aux éditeurs et aux vérificateurs de types. `isinstance()` ne vérifie pas chaque élément.
+
+**Correction** : teste `isinstance(sales, list)` puis vérifie les éléments si besoin (ou utilise `isinstance(x, int | None)` pour un type union simple).
+
+</Erreur>
+
+<Erreur titre="ma_fonction.__doc__ vaut None alors que j'ai écrit un texte">
+
+**Symptôme** : `print(ma_fonction.__doc__)` affiche `None` et `help(ma_fonction)` n'affiche aucune documentation (leçon 8).
+
+**Cause** : tu as utilisé un commentaire `#` au lieu de `"""`. Ou bien tu as placé une instruction avant la chaîne.
+
+**Correction** : place la chaîne entourée de trois guillemets doubles (`"""`) en toute première instruction juste sous la ligne `def`.
+
+</Erreur>
+
+<Resume>
+
+- `*args` rassemble les arguments positionnels en surplus dans un `tuple`, et `**kwargs` rassemble les arguments nommés dans un `dict`. À l'appel, `*` et `**` déballent une collection ou un dictionnaire.
+- Dans `def`, `/` rend les paramètres précédents seulement positionnels et `*` rend les suivants seulement nommés (`def f(pos, /, std, *, kwd):`).
+- `lambda parametres: expression` crée une petite fonction anonyme en une seule expression sans `return`, idéale pour `key=` dans `sorted()`, `min()` et `max()`. N'assigne jamais une `lambda` à une variable (PEP 8).
+- En Python, une fonction est un objet : sans parenthèses on la passe comme donnée, avec parenthèses on l'exécute.
+- Un décorateur `@dec` remplace la fonction par une enveloppe (`wrapper(*args, **kwargs)`). Utilise `@functools.wraps(func)` et pense à `return result`.
+- Les annotations de type (`nom: type`, `-> type`, `list[int]`, `dict[K, V]`, `X | None`) aident l'éditeur et les *type checkers* comme `mypy`. Python ne les vérifie pas à l'exécution.
+- Une **docstring** (`"""..."""`) placée en première instruction sous `def` alimente `__doc__` et `help()`.
+- Passe maintenant aux exercices `0.1-ex47` à `0.1-ex51`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `*args` | *arbitrary positional arguments* | Paramètre précédé d'une étoile dans `def` qui rassemble tous les arguments positionnels supplémentaires dans un `tuple` (`()` s'il n'y en a aucun) | « star-argz » |
+| `**kwargs` | *keyword arguments* | Paramètre précédé de deux étoiles en fin de `def` qui rassemble tous les arguments nommés supplémentaires dans un dictionnaire (`{}` s'il n'y en a aucun) | « dabeul-star-ké-ouargz » |
+| alias générique (l', m.) | *generic alias* | Annotation de type paramétrée entre crochets pour préciser le contenu d'une collection (`list[int]`, `dict[str, int]`, `set[str]`) | — |
+| autocomplétion (l', f.) | *autocompletion*, complétion automatique | Fonction de l'éditeur de code qui propose automatiquement la suite d'un nom ou les méthodes d'un type pendant la frappe | — |
+| callback (le) | fonction de rappel | Fonction passée en argument à une autre fonction pour que celle-ci l'appelle au moment voulu | « kôl-bak » |
+| décorateur (le) | *decorator* | Fonction qui reçoit une fonction et renvoie une nouvelle fonction pour la transformer, appliquée avec la syntaxe `@decorateur` | « dé-co-ra-teur » |
+| docstring (la) | *documentation string*, chaîne de documentation | Chaîne littérale placée en première instruction d'une fonction, d'une classe ou d'un module, stockée dans `__doc__` | « dok-string » |
+| fonction anonyme (la) | *anonymous function* | Petite fonction sans nom définie en une seule expression avec `lambda`, souvent passée en argument | — |
+| fonction d'ordre supérieur (la) | *higher-order function* | Fonction qui reçoit une autre fonction en paramètre ou renvoie une fonction en résultat | — |
+| lambda | expression lambda (*lambda expression*) | Mot-clé Python qui crée une fonction anonyme limitée à une seule expression sans `return` (`lambda x: x * 2`) | « lam-da » |
+| Optional | `X \| None` | Ancienne annotation du module `typing` (`Optional[int]`) indiquant qu'une valeur peut être de type `X` ou valoir `None`, remplacée depuis Python 3.10 par `X \| None` | « op-cheu-neul » |
+| paramètre seulement nommé (le) | *keyword-only parameter* | Paramètre placé après `*` (ou `*args`) dans une définition `def`, qui doit obligatoirement être passé par nom (`nom=valeur`) à l'appel | — |
+| paramètre seulement positionnel (le) | *positional-only parameter* | Paramètre placé avant `/` dans une définition `def`, qui ne peut être passé que par position et jamais par nom à l'appel | — |
+| prédicat (le) | *predicate* | Fonction d'un seul argument qui renvoie un booléen (`True` ou `False`) pour tester une condition, par exemple avec `filter()` | — |
+| raw string (la) | chaîne brute | Chaîne préfixée par `r` ou `R` où l'antislash `\` est traité comme un caractère ordinaire | « rô string » |
+| sucre syntaxique (le) | *syntactic sugar* | Écriture courte et plus lisible d'une syntaxe que le langage sait déjà exprimer autrement (comme `@dec` pour `f = dec(f)`) | — |
+| type checker (le) | vérificateur de types | Outil qui analyse le code sans l'exécuter pour vérifier que les types utilisés correspondent aux type hints (`mypy`, etc.) | « taïp tchè-keur » |
+| type hint (le) | annotation de type, *type annotation* | Indication facultative écrite dans le code (`prix: int`, `-> str`) pour préciser le type attendu d'une variable, d'un paramètre ou d'un retour | « taïp hint » |
+| type union (le) | *union type* | Annotation combinant plusieurs types possibles avec la barre verticale (`int \| float`, `str \| None`), équivalente à `typing.Union` | — |
+| unpacking (l', m.) | déballage (*sequence unpacking*) | Déballage d'une collection (`*liste`) ou d'un dictionnaire (`**dico`) en arguments séparés lors d'un appel, ou affectation en une ligne | « eun-pa-king » |
+| wrapper (le) | enveloppe, fonction enveloppe | Fonction imbriquée définie à l'intérieur d'un décorateur pour encadrer l'appel de la fonction d'origine (`*args`, `**kwargs`) | « ra-peur » |
+
+</Vocabulaire>
+
+[^python-doc-controlflow-en]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-controlflow-fr]: Python Software Foundation, [« 4. D'autres outils de contrôle de flux — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/controlflow.html) (français), consultée le 16 décembre 2026.
+
+[^python-doc-compound-stmts-en]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-expressions-en]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-functions-en]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 16 décembre 2026.
+
+[^pep-570]: Python Software Foundation, [« PEP 570 – Python Positional-Only Parameters »](https://peps.python.org/pep-0570/) (anglais), consultée le 16 décembre 2026.
+
+[^pep-3102]: Python Software Foundation, [« PEP 3102 – Keyword-Only Arguments »](https://peps.python.org/pep-3102/) (anglais), consultée le 16 décembre 2026.
+
+[^python-ref-expressions]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 16 décembre 2026.
+
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 16 décembre 2026.
+
+[^python-howto-sorting]: Python Software Foundation, [« Sorting Techniques — Python 3.15.3 documentation »](https://docs.python.org/3/howto/sorting.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-sorting-en]: Python Software Foundation, [« Sorting Techniques »](https://docs.python.org/3/howto/sorting.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-builtins-en]: Python Software Foundation, [« Built-in functions »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 3 décembre 2026.
+
+[^python-doc-functional-en]: Python Software Foundation, [« Functional Programming HOWTO »](https://docs.python.org/3/howto/functional.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-glossary-en]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 6 décembre 2026.
+
+[^python-doc-functools-en]: Python Software Foundation, [« functools — Higher-order functions and operations on callable objects — Python 3.15.3 documentation »](https://docs.python.org/3/library/functools.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-typing]: Python Software Foundation, [« typing — Support for type hints — Python 3.15.3 documentation »](https://docs.python.org/3/library/typing.html) (anglais), consultée le 16 décembre 2026.
+
+[^pep-0484]: Python Software Foundation, [« PEP 484 – Type Hints »](https://peps.python.org/pep-0484/) (anglais), consultée le 16 décembre 2026.
+
+[^pep-0526]: Python Software Foundation, [« PEP 526 – Syntax for Variable Annotations »](https://peps.python.org/pep-0526/) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-stdtypes-en]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-typing-en]: Python Software Foundation, [« typing — Support for type hints — Python 3.15.3 documentation »](https://docs.python.org/3/library/typing.html) (anglais), consultée le 16 décembre 2026.
+
+[^pep-585]: Python Software Foundation, [« PEP 585 – Type Hinting Generics In Standard Collections »](https://peps.python.org/pep-0585/) (anglais), consultée le 16 décembre 2026.
+
+[^pep-604]: Python Software Foundation, [« PEP 604 – Allow writing union types as X | Y »](https://peps.python.org/pep-0604/) (anglais), consultée le 16 décembre 2026.
+
+[^pep-0257]: Python Software Foundation, [« PEP 257 – Docstring Conventions »](https://peps.python.org/pep-0257/) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 16 décembre 2026.
