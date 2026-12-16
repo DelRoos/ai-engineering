@@ -7,8 +7,8 @@ question_saut: "Tu sais déjà coder en Python ?"
 qcm: true
 prerequis: ["0.0"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 0.1 — Python pour l'ingénieur
@@ -25,7 +25,7 @@ mise_a_jour: 2026-11-25
 | O1 | Écrire un script qui manipule des nombres, du texte et des valeurs saisies par l'utilisateur. | ex01 à ex05, ex06 à ex09, ex10 à ex14, qcm |
 | O2 | Contrôler un programme avec des conditions et des boucles. | ex15 à ex19, ex20 à ex24, qcm |
 | O3 | Choisir la bonne collection (liste, tuple, dictionnaire, ensemble) et la parcourir. | ex25 à ex29, ex30 à ex34, ex35 à ex37, ex38 à ex41, qcm |
-| O4 | Découper un programme en fonctions typées et documentées. | ex42 à ex46, ex47 à ex51, ex52 à ex54, qcm |
+| O4 | Découper un programme en fonctions typées et documentées. | ex42 à ex46, ex47 à ex51, ex52 à ex54, ex64, qcm |
 | O5 | Lire et écrire des fichiers texte et CSV, et gérer les erreurs avec des exceptions. | ex55 à ex59, ex60 à ex64, qcm |
 | O6 | Représenter un problème avec des classes et organiser son code en modules. | ex38 à ex41, ex65 à ex69, ex70 à ex73, ex74 à ex76, ex77 à ex80, qcm |
 | O7 | Isoler un projet dans un environnement virtuel et écrire du code conforme à PEP 8. | ex81 à ex84, qcm |
@@ -265,7 +265,8 @@ mise_a_jour: 2026-11-25
 | 0.1-ex47 à ex51 | Aller plus loin avec les fonctions | O4 | 2 | non |
 | 0.1-ex52 à ex54 | Itérateurs et générateurs | O4 | 2 | non |
 | 0.1-ex55 à ex59 | Les fichiers | O5 | 2–3 | non |
-| 0.1-ex60 à ex64 | Les erreurs | O5 | 2–3 | non |
+| 0.1-ex60 à ex63 | Les erreurs | O5 | 2–3 | non |
+| 0.1-ex64 | Programmer le diagnostic d’installation de 0.0 | O4, O5 | 3 | non |
 | 0.1-ex65 à ex69 | Les classes | O6 | 2–3 | non |
 | 0.1-ex70 à ex73 | Concevoir avec des objets | O6 | 2–3 | non |
 | 0.1-ex74 à ex76 | Modules et paquets | O6 | 2–3 | non |
@@ -321,6 +322,7 @@ Sans objet. Une seule règle, rappelée dans la notion `input` : ne jamais utili
 | 2026-12-09 | 2-8 (chapitre 7) | `cours/07-tuples-dictionnaires-et-ensembles.mdx`, `exercices/30..34`, `qcm/07-tuples-dictionnaires-ensembles.yaml` | 8 leçons (1 241 à 1 487 mots, 8 schémas SVG) relues par expert et par Awa (0 bloquant, 5 gênants corrigés, 16/16 mini-exercices) ; 5 exercices (`0.1-ex30` à `ex34`, difficulté 2, 100 % mutants) ; QCM 16 questions | Corrections appliquées, 15 termes ajoutés au glossaire, chapitre assemblé (`contenu.py` 0 bloquant / 0 alerte, `visuel.py` 0 bloquant / 0 alerte, `qcm.py` 0 bloquant / 0 alerte) |
 | 2026-12-09 | 2-8 (chapitre 8) | `cours/08-les-comprehensions.mdx`, `exercices/35..37`, `qcm/08-les-comprehensions.yaml` | 5 leçons (1 278 à 1 477 mots, 5 schémas SVG) relues par expert et par Awa (2 bloquants corrigés dans `comprehensions-imbriquees` et `comprehensions-dict`, 10/10 mini-exercices) ; 3 exercices (`0.1-ex35` à `ex37`, difficulté 2, 100 % mutants) ; QCM 10 questions | Corrections appliquées, 12 termes ajoutés au glossaire, chapitre assemblé (`contenu.py` 0 bloquant / 0 alerte, `visuel.py` 0 bloquant / 0 alerte, `qcm.py` 0 bloquant / 0 alerte) |
 | 2026-12-09 | 2-8 (chapitre 9) | `cours/09-des-collections-bien-outillees.mdx`, `exercices/38..41`, `qcm/09-des-collections-bien-outillees.yaml` | 6 leçons (1 296 à 1 613 mots, 6 schémas SVG) relues par expert et par Awa (0 bloquant, 4 gênants corrigés, 12/12 mini-exercices) ; 4 exercices (`0.1-ex38` à `ex41`, difficulté 2, 100 % mutants) ; QCM 12 questions | Corrections appliquées, 15 termes ajoutés au glossaire, chapitre assemblé (`contenu.py` 0 bloquant / 0 alerte, `visuel.py` 0 bloquant / 0 alerte, `qcm.py` 0 bloquant / 0 alerte) |
+| 2026-12-16 | 2-8 (chapitre 10) | `cours/10-les-fonctions.mdx`, `exercices/42..46`, `qcm/10-les-fonctions.yaml` | 8 leçons (1 289 à 1 610 mots, 8 schémas SVG) relues par expert et par Awa (0 bloquant, 8 gênants corrigés, 16/16 mini-exercices) ; 5 exercices (`0.1-ex42` à `ex46`, difficulté 2, 100 % mutants) ; QCM 16 questions | Corrections appliquées, 17 termes ajoutés au glossaire, chapitre assemblé (`contenu.py` 0 bloquant / 0 alerte, `visuel.py` 0 bloquant, `qcm.py` 0 bloquant / 0 alerte) |
 
 ## Points à vérifier
 

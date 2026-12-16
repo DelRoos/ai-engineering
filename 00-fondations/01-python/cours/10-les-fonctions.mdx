@@ -1,0 +1,2350 @@
+---
+id: "0.1"
+chapitre: 10
+titre: "Les fonctions"
+parcours: "00-fondations"
+objectifs: [O4]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-16
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O4** — découper un programme en fonctions documentées (les annotations de type arrivent au chapitre 11).
+- Éviter la duplication de code en regroupant un traitement dans une fonction nommée en `snake_case`.
+- Définir une fonction avec `def`, ses paramètres et sa docstring, puis renvoyer un résultat avec `return`.
+- Utiliser des valeurs par défaut et des arguments nommés.
+- Éviter le piège des valeurs par défaut modifiables grâce à `None`.
+- Comprendre la portée des variables (règle LEGB) pour éviter `UnboundLocalError` et l'usage de `global`.
+- Écrire des fonctions pures sans effet de bord et assembler de petites briques testables.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 9 du module `0.1` (variables, conditions, boucles, collections et bibliothèque standard).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Au marché de Sandaga, à Dakar, les scripts d'Ibrahima pour la caisse de sa tante Fatou s'allongent. Dès qu'il copie le même calcul pour le matin, le midi et le soir, un changement de tarif devient risqué. Oublier une copie suffit pour facturer le mauvais prix.
+
+Python te permet de regrouper chaque traitement dans une **fonction**. Ce dixième chapitre te fait passer du script linéaire au code modulaire en huit leçons :
+
+- leçon 1 : comprendre pourquoi écrire des fonctions supprime le copier-coller ;
+- leçon 2 : définir une fonction, ses paramètres et sa docstring avec `def` ;
+- leçon 3 : renvoyer un ou plusieurs résultats exploitables avec `return` ;
+- leçon 4 : alléger et clarifier les appels avec des valeurs par défaut et des arguments nommés ;
+- leçon 5 : éviter le piège des valeurs par défaut modifiables (`[]`, `{}`) avec `None` ;
+- leçon 6 : comprendre la portée des variables (règle LEGB) et éviter `UnboundLocalError` ;
+- leçon 7 : écrire des fonctions pures sans effet de bord, faciles à tester ;
+- leçon 8 : découper un problème complet en petites fonctions composables.
+
+</Pourquoi>
+
+<Notion id="pourquoi-fonctions" titre="Pourquoi écrire des fonctions">
+
+Au marché de Sandaga, à Dakar, Fatou prépare trois lots de commandes chaque jour. Le matin, elle vend aux bureaux voisins. À midi, elle sert les clients de passage. Le soir, elle prépare les paniers réservés par téléphone.
+
+Son neveu Ibrahima tient les comptes dans un script Python. Pour chaque moment de la journée, il applique la même règle de calcul. Il additionne les prix de la commande. Si le total atteint 5 000 FCFA, il retire une remise de 10 %.
+
+Pendant une semaine, le script fonctionne bien. Puis Fatou change sa règle : la remise s'applique désormais dès 4 000 FCFA. Ibrahima ouvre le fichier, corrige le calcul du matin, puis celui de midi. Pressé par le temps, il oublie le bloc du soir.
+
+Résultat : le soir, le programme facture trop cher aux clients réguliers. Ce genre d'erreur arrive dès que tu recopies le même calcul à plusieurs endroits. Pour l'éviter, Python propose un outil central : la **fonction** (*function*).
+
+### Le problème du copier-coller
+
+Recopier plusieurs fois le même morceau de code s'appelle la **duplication de code** (*code duplication*). Au début, ce réflexe semble rapide. Tu sélectionnes cinq lignes, tu les colles plus bas, et tu changes juste le nom d'une variable.
+
+Pourtant, ce raccourci crée trois problèmes dès que le programme grandit. D'abord, ton fichier s'allonge inutilement. Ensuite, chaque modification devient risquée. Il faut retrouver toutes les copies sans en oublier une seule. Enfin, un lecteur doit relire trois fois les mêmes lignes pour vérifier qu'elles sont identiques.
+
+Une fonction règle ce problème à la racine. Tu écris la règle de calcul une seule fois, dans un bloc séparé et nommé. Partout ailleurs dans ton script, tu te contentes d'appeler ce nom avec les données du moment.
+
+### Comment fonctionne une fonction, étape par étape
+
+En Python, une définition de fonction commence par le mot-clé `def`[^python-tutorial-controlflow]. Ce mot est suivi du nom de la fonction, puis de parenthèses. Elles listent les noms attendus en entrée, appelés **paramètres** (détaillés à la leçon suivante)[^python-tutorial-controlflow]. Le bloc d'instructions qui suit est décalé vers la droite par une indentation[^python-tutorial-controlflow].
+
+Quand Python lit cette définition, il n'exécute pas encore le calcul. Il associe simplement le nom choisi à cette nouvelle fonction dans sa mémoire[^python-tutorial-controlflow]. Le travail commence seulement au moment où tu appelles la fonction par son nom, suivi de parenthèses.
+
+À la fin de son calcul, la fonction utilise `return` pour renvoyer son résultat au reste du script[^python-tutorial-controlflow]. Sans `return`, ou avec un `return` sans valeur, elle renvoie automatiquement `None`[^python-tutorial-controlflow]. Tu verras en détail la syntaxe de `def` et de `return` dans les deux leçons suivantes.
+
+Pense à une fiche recette plastifiée dans un atelier de cuisine. Sur chaque bon de commande, l'équipe écrit simplement « préparer la pâte » au lieu de réécrire dix étapes. Si Fatou ajuste la dose de sucre sur la fiche, toutes les fournées suivantes profitent du changement.
+
+Cette image a une limite importante. Un cuisinier humain peut interpréter une fiche papier ou improviser s'il manque un ingrédient. Une fonction Python, elle, exécute exactement les mêmes instructions à chaque appel, sans jamais deviner ni improviser.
+
+![Schéma comparant un script avec trois blocs copiés-collés où le bloc du soir est oublié lors d'une mise à jour, et un script utilisant une seule fonction appelée trois fois pour le matin, le midi et le soir](./assets/pourquoi-fonctions-schema.svg)
+
+### Quatre raisons concrètes d'écrire des fonctions
+
+Regrouper un traitement dans une fonction apporte quatre gains immédiats dans ton travail quotidien.
+
+#### 1. Nommer une intention pour gagner en lisibilité
+
+Le guide PEP 8 rappelle que le code est lu plus souvent qu'il n'est écrit[^pep-8]. Le Zen de Python (PEP 20), un recueil de bonnes pratiques Python, résume cette priorité : la **lisibilité** (*readability*) compte[^pep-20].
+
+Regarde une boucle `for` avec un `sum()` et un `if` au milieu d'un long fichier. Pour savoir ce qu'elle calcule, tu dois lire chaque ligne. Au contraire, `compute_order_total(morning_prices)` dit tout de suite ce que le programme veut faire.
+
+Pour rester clair, PEP 8 recommande des noms en minuscules avec des tirets bas[^pep-8]. C'est la convention **snake_case**. Choisis toujours un verbe d'action précis en anglais, comme `compute_total` ou `format_receipt`.
+
+#### 2. Réutiliser le même outil partout
+
+Une fois ta fonction écrite, tu peux l'appeler dix fois ou cent fois. Tu lui donnes à chaque fois des données différentes en **argument** (*argument*), soit les valeurs entre parenthèses. Le code principal reste court et aéré. Sépare aussi les fonctions par des lignes vides pour aider la lecture[^python-tutorial-controlflow].
+
+#### 3. Corriger un bug à un seul endroit
+
+Un **bug** (en français : bogue) est une erreur dans un programme. Si tu trouves une erreur dans un calcul copié trois fois, tu dois réparer trois endroits. Avec une fonction, tu corriges une seule ligne dans son bloc. Tous les appels deviennent justes d'un coup, sans risquer d'oublier une copie.
+
+#### 4. Tester une pièce isolée avant d'assembler
+
+Le Zen de Python indique que si une solution est facile à expliquer, c'est peut-être une bonne idée[^pep-20]. Découper un script en petites fonctions te permet de vérifier chaque morceau séparément. Tu peux tester ta fonction sur un panier normal, au seuil exact, ou sur une liste vide. Tu n'as pas besoin de lancer tout le reste du programme. Tu n'as pas non plus à saisir des données à chaque essai.
+
+Ce découpage facilite aussi la lecture à plusieurs. Si Ibrahima relit le fichier de Fatou, les noms des fonctions montrent le rôle de chaque étape. Il n'ouvre le détail d'une fonction que lorsqu'il veut vérifier ou modifier cette règle précise.
+
+<Exemple titre="Exemple 1 : remplacer trois copies par une seule fonction">
+
+Voici d'abord comment Ibrahima écrivait le calcul avant d'utiliser une fonction, puis la version avec une fonction `compute_order_total`. Les deux versions affichent exactement les mêmes montants.
+
+```python title="commandes_avant_apres.py"
+# Données des trois moments de la journée (en FCFA)
+morning = [1500, 2000, 1800]
+noon = [1200, 1500]
+evening = [2500, 2000]
+
+# Version sans fonction : le calcul est copié trois fois
+total_morning = sum(morning)
+if total_morning >= 5000:
+    total_morning = round(total_morning * 0.9)
+
+total_noon = sum(noon)
+if total_noon >= 5000:
+    total_noon = round(total_noon * 0.9)
+
+total_evening = sum(evening)
+if total_evening >= 5000:
+    total_evening = round(total_evening * 0.9)
+
+print("Sans fonction :", total_morning, total_noon, total_evening)
+
+
+# Version avec fonction : la règle est écrite une seule fois
+def compute_order_total(prices):
+    # Additionner les articles puis appliquer la remise si besoin
+    total = sum(prices)
+    if total >= 5000:
+        total = round(total * 0.9)
+    return total
+
+
+print(
+    "Avec fonction :",
+    compute_order_total(morning),
+    compute_order_total(noon),
+    compute_order_total(evening),
+)
+```
+
+```text
+Sans fonction : 4770 2700 4500
+Avec fonction : 4770 2700 4500
+```
+
+Dans ce code, `def compute_order_total(prices):` crée la fonction qui attend une liste `prices`. La ligne `return total` renvoie le montant final à l'endroit de l'appel. La seconde partie est plus courte et exprime clairement son intention.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : changer la règle et tester des cas précis">
+
+Fatou abaisse le seuil de remise à 4 000 FCFA. Ibrahima modifie une seule ligne dans la fonction. Il teste ensuite trois cas isolés : sans remise, au seuil exact, et panier vide.
+
+```python title="tester_fonction.py"
+def compute_order_total(prices):
+    # Calculer le total avec 10 % de remise dès 4 000 FCFA
+    total = sum(prices)
+    if total >= 4000:
+        total = round(total * 0.9)
+    return total
+
+
+# Appels pour la journée
+morning = [1500, 2000, 1800]
+noon = [1200, 1500]
+evening = [2500, 2000]
+
+print("Matin :", compute_order_total(morning))
+print("Midi :", compute_order_total(noon))
+print("Soir :", compute_order_total(evening))
+
+# Tests isolés sur des cas simples et limites
+print("Test seuil exact (4000 -> 3600) :", compute_order_total([4000]))
+print("Test panier vide ([] -> 0) :", compute_order_total([]))
+```
+
+```text
+Matin : 4770
+Midi : 2700
+Soir : 4050
+Test seuil exact (4000 -> 3600) : 3600
+Test panier vide ([] -> 0) : 0
+```
+
+La modification du seuil à 4 000 FCFA s'applique automatiquement au matin, au midi et au soir. Les deux dernières lignes vérifient que la fonction gère aussi bien le seuil exact que le cas d'une liste vide.
+
+</Exemple>
+
+<Erreur titre="Modifier une copie et oublier les autres">
+
+**Symptôme :** deux parties du programme appliquent des tarifs différents pour la même règle métier. Par exemple, le client du soir paie 4 500 FCFA au lieu de 4 050 FCFA.
+
+**Cause :** le calcul a été copié-collé à plusieurs endroits. Une des copies n'a pas été mise à jour lors du changement de règle.
+
+**Correction :** regroupe le calcul dans une fonction unique et remplace chaque bloc copié par un appel à cette fonction.
+
+</Erreur>
+
+<Erreur titre="Afficher avec print() au lieu de renvoyer avec return">
+
+**Symptôme :** tu essaies d'additionner les résultats de deux appels de fonction, et Python lève une erreur `TypeError`.
+
+**Cause :** la fonction affiche le résultat avec `print()`, mais n'a pas d'instruction `return`. Sans `return`, une fonction Python renvoie `None`[^python-tutorial-controlflow].
+
+```python title="erreur_sans_return.py"
+def show_order_total(prices):
+    total = sum(prices)
+    print("Sous-total :", total)
+
+
+# Erreur : chaque appel renvoie None, pas un nombre
+day_total = show_order_total([1500, 2000]) + show_order_total([4000])
+```
+
+```text
+TypeError: unsupported operand type(s) for +: 'NoneType' and 'NoneType'
+```
+
+**Correction :** utilise `return` pour renvoyer la valeur calculée, puis utilise `print()` à l'extérieur si tu veux l'afficher.
+
+```python title="return_vs_print.py"
+def compute_order_total(prices):
+    total = sum(prices)
+    if total >= 4000:
+        total = round(total * 0.9)
+    return total
+
+
+# On peut maintenant additionner deux résultats
+day_total = compute_order_total([1500, 2000]) + compute_order_total([4000])
+print("Total cumulé :", day_total)
+```
+
+```text
+Total cumulé : 7100
+```
+
+</Erreur>
+
+<MiniExercice id="pourquoi-fonctions-1">
+
+Lis ce court script écrit par un vendeur de jus de bissap à Abidjan. Repère le problème de structure dans ce code. Explique ensuite en deux phrases le risque si la livraison passe de 500 FCFA à 750 FCFA.
+
+```python title="bissap_duplique.py"
+# Commande de Mariam
+subtotal_1 = 2000
+if subtotal_1 < 5000:
+    total_1 = subtotal_1 + 500
+else:
+    total_1 = subtotal_1
+
+# Commande de Moussa
+subtotal_2 = 6000
+if subtotal_2 < 5000:
+    total_2 = subtotal_2 + 500
+else:
+    total_2 = subtotal_2
+
+print(total_1, total_2)
+```
+
+```text
+2500 6000
+```
+
+<Solution>
+
+Le bloc `if / else` qui ajoute 500 FCFA de livraison est copié deux fois à l'identique. C'est une duplication de code.
+
+Si les frais de livraison passent à 750 FCFA, le vendeur devra modifier les deux blocs à la main. Il risque d'en oublier un et d'appliquer deux tarifs différents selon le client.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pourquoi-fonctions-2">
+
+En t'inspirant de l'exemple 1 ci-dessus, reprends le calcul des frais de livraison. Écris une fonction `add_delivery_fee(subtotal)` qui renvoie le total. Elle ajoute 750 FCFA seulement si `subtotal` est inférieur à 5 000 FCFA. Appelle ensuite cette fonction pour Mariam (2 000 FCFA) et pour Moussa (6 000 FCFA), puis affiche les résultats.
+
+<Solution>
+
+```python title="bissap_fonction.py"
+def add_delivery_fee(subtotal):
+    # Ajouter 750 FCFA de livraison sous 5 000 FCFA d'achats
+    total = subtotal
+    if subtotal < 5000:
+        total = subtotal + 750
+    return total
+
+
+print("Mariam :", add_delivery_fee(2000))
+print("Moussa :", add_delivery_fee(6000))
+```
+
+```text
+Mariam : 2750
+Moussa : 6000
+```
+
+La règle de livraison est écrite une seule fois dans `add_delivery_fee`. Les deux appels réutilisent exactement la même logique et produisent les bons montants.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Écrire une fonction évite la duplication de code (le copier-coller) en centralisant une règle à un seul endroit.
+- Un nom de fonction clair en `snake_case` exprime l'intention du code et améliore la lisibilité.
+- Modifier ou corriger une fonction met à jour tous ses appels d'un seul coup, sans risque d'oubli.
+- Une fonction s'écrit avec `def`, renvoie son résultat avec `return`, et peut être testée isolément sur plusieurs cas.
+
+</Notion>
+
+<Notion id="def" titre="Définir une fonction et ses paramètres">
+
+Chaque soir au marché de Sandaga, à Dakar, Fatou prépare les tickets de caisse de ses clientes. Pour chaque commande de beignets, son neveu Ibrahima calcule le montant et affiche une ligne propre. Jusqu'ici, tu as copié-collé les mêmes lignes pour chaque cliente. Si le format du ticket change, tu dois corriger chaque copie une par une.
+
+Pour éviter ces répétitions, Python te permet de créer ta propre **fonction** (*function*) avec le mot-clé **def**[^python-doc-controlflow-en]. Tu écris la recette une seule fois. Tu lui donnes un nom clair, puis tu l'appelles autant de fois que tu veux.
+
+### Comment définir une fonction pas à pas
+
+Une définition de fonction commence toujours par une ligne d'en-tête. Tu écris d'abord `def`, suivi du nom de la fonction et de parenthèses[^python-doc-controlflow-fr]. Tu termines ensuite cette ligne par deux-points (`:`). Selon le guide de style PEP 8, ce nom s'écrit en `snake_case`, en minuscules avec des tirets bas[^python-doc-controlflow-en]. Choisis un verbe d'action précis, comme `display_receipt` ou `show_sale`. Ainsi, toute personne qui lit ton script comprend vite ce que fait ta fonction.
+
+Entre les parenthèses, tu places la liste des paramètres de la fonction, séparés par des virgules[^python-doc-controlflow-en]. Un **paramètre** (*parameter*) est un nom réservé dans la définition pour recevoir une valeur plus tard[^python-faq-programming]. Une fonction peut avoir zéro, un ou plusieurs paramètres. Même sans aucun paramètre, les parenthèses et les deux-points restent obligatoires.
+
+À la ligne suivante, tu écris les instructions qui forment le corps de la fonction. Toutes ces lignes doivent être décalées vers la droite par une indentation de quatre espaces[^python-doc-controlflow-en]. Ce décalage indique à Python où commence et où s'arrête le bloc de la fonction. Dès qu'une ligne revient au bord gauche, la définition est terminée.
+
+### Pourquoi utiliser des paramètres plutôt que des valeurs fixes ?
+
+Imagine que la fonction de Fatou calcule toujours le même prix pour une commande fixe. Cette fonction ne servirait qu'à une seule commande précise. Avec des paramètres comme `quantity` et `unit_price`, la même fonction devient réutilisable pour n'importe quelle cliente. Chaque paramètre agit comme une case vide que tu remplis au moment de l'appel.
+
+Le nombre de paramètres dépend de ce dont la fonction a besoin pour travailler. Une fonction qui affiche simplement un titre de bienvenue n'a besoin d'aucun paramètre. Une fonction qui salue une cliente a besoin d'un seul paramètre, son prénom. Une fonction qui affiche une ligne de ticket a besoin de la quantité et du prix unitaire. Garde cette liste courte pour que la fonction reste facile à lire et à appeler.
+
+### Ajouter une docstring pour documenter la fonction
+
+La toute première instruction du corps peut être une chaîne de caractères entre triples guillemets doubles (`"""`)[^python-doc-controlflow-en][^pep-0257]. On l'appelle une **docstring** (chaîne de documentation)[^python-doc-controlflow-en]. Pour une fonction simple, PEP 257 recommande de la faire tenir sur une seule ligne, terminée par un point[^pep-0257]. Cette phrase décrit l'action à l'impératif, par exemple `"Affiche le montant d'une vente."`[^pep-0257].
+
+Python range automatiquement ce texte dans `__doc__`, une donnée attachée à la fonction que tu peux lire sans parenthèses[^pep-0257]. Des outils d'aide, comme `help()`, lisent `__doc__` pour afficher la notice de ta fonction. Tu n'as même pas besoin d'ouvrir le fichier source pour savoir à quoi elle sert. Écrire une docstring claire aide tes futurs relecteurs, et toi-même quand tu relis ton programme plus tard.
+
+### Ce qui se passe en mémoire : définition vs appel
+
+Quand Python lit un bloc `def`, il n'exécute pas encore les instructions à l'intérieur. Il associe simplement le nom de la fonction à ce bloc d'instructions dans sa table des noms[^python-doc-controlflow-en]. Le code du corps ne tourne que lorsque tu appelles la fonction par son nom suivi de parenthèses. Si tu oublies les parenthèses, Python désigne l'objet fonction lui-même sans l'exécuter.
+
+Lors de l'appel, tu fournis des valeurs entre les parenthèses : ce sont les arguments[^python-faq-programming]. Il faut bien distinguer les deux mots. Les paramètres sont les noms écrits dans l'en-tête `def`[^python-faq-programming]. Les arguments sont les valeurs concrètes que tu envoies lors de l'appel[^python-faq-programming]. Python associe chaque argument au paramètre correspondant, dans l'ordre, puis exécute le corps ligne par ligne.
+
+Pense à une fiche de recette de jus de bissap affichée dans une cuisine. Les ingrédients notés en haut de la fiche (« litres d'eau », « grammes de sucre ») sont les paramètres. Quand tu prépares une commande avec deux litres d'eau et trois cents grammes de sucre, ces quantités sont les arguments. La recette ne se prépare pas toute seule sur le mur. Elle ne sert que lorsque quelqu'un la suit pour une commande réelle.
+
+Cette analogie a toutefois une limite importante. Sur une fiche papier, tu pourrais rayer une quantité pour la changer partout. En Python, chaque appel crée son propre espace isolé pour ses variables. Si tu modifies un paramètre numérique dans la fonction, la variable extérieure passée en argument ne change pas.
+
+![Schéma montrant une définition de fonction avec def, ses paramètres, sa docstring, son corps indenté de 4 espaces, puis l'appel avec ses arguments](./assets/def-schema.svg)
+
+### Que renvoie une fonction sans `return` ?
+
+Certaines fonctions affichent seulement un texte avec `print()` et n'ont pas d'instruction `return`. En Python, même une fonction sans `return` renvoie quand même une valeur à la fin : `None`[^python-doc-controlflow-en]. Si tu appelles la fonction seule sur une ligne, `None` n'apparaît pas. En revanche, si tu places cet appel dans `print(...)`, tu verras `None` s'afficher juste après. Tu verras dans la leçon suivante comment renvoyer un vrai résultat calculé avec `return`.
+
+<Exemple titre="Exemple 1 : une fonction sans paramètre, puis avec un paramètre">
+
+```python title="accueil_sandaga.py"
+def greet_market():
+    """Affiche le message d'ouverture du stand."""
+    print("Bienvenue au stand de Fatou !")
+
+
+def greet_client(client_name):
+    """Salue une cliente par son prénom."""
+    print(f"Bonjour {client_name}, que voulez-vous aujourd'hui ?")
+
+
+# On appelle chaque fonction par son nom suivi de parenthèses
+greet_market()
+greet_client("Mariama")
+greet_client("Aïssatou")
+```
+
+```text
+Bienvenue au stand de Fatou !
+Bonjour Mariama, que voulez-vous aujourd'hui ?
+Bonjour Aïssatou, que voulez-vous aujourd'hui ?
+```
+
+La fonction `greet_market` ne prend aucun paramètre. Elle garde pourtant des parenthèses vides à la définition et à l'appel. La fonction `greet_client` reçoit successivement `"Mariama"` puis `"Aïssatou"` comme arguments dans `client_name`. Tu peux ainsi réutiliser le même bloc de code pour chaque nouvelle cliente.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : deux paramètres pour afficher une ligne de ticket">
+
+```python title="ticket_beignets.py"
+def display_sale(quantity, unit_price):
+    """Affiche le détail et le total d'une vente en FCFA."""
+    total = quantity * unit_price
+    print(f"{quantity} beignets x {unit_price} FCFA = {total} FCFA")
+
+
+# Premier appel : 5 beignets à 100 FCFA
+display_sale(5, 100)
+
+# Deuxième appel avec des variables existantes
+boxes_sold = 12
+price_per_box = 150
+display_sale(boxes_sold, price_per_box)
+```
+
+```text
+5 beignets x 100 FCFA = 500 FCFA
+12 beignets x 150 FCFA = 1800 FCFA
+```
+
+Au premier appel, `quantity` vaut `5` et `unit_price` vaut `100`. Au second appel, Python passe les valeurs contenues dans `boxes_sold` et `price_per_box`. L'ordre compte : la première valeur va dans le premier paramètre, et la seconde dans le deuxième. Si tu inverses les deux arguments, le ticket affiche une quantité et un prix inversés.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : observer la docstring et le retour None par défaut">
+
+```python title="verifier_docstring.py"
+def show_stock(product, count):
+    """Affiche la quantité restante pour un produit."""
+    print(f"Stock de {product} : {count} unités")
+
+
+# Lire la docstring stockée dans __doc__
+print(show_stock.__doc__)
+
+# Récupérer la valeur renvoyée par la fonction révèle None
+result = show_stock("bissap", 18)
+print("Valeur renvoyée :", result)
+```
+
+```text
+Affiche la quantité restante pour un produit.
+Stock de bissap : 18 unités
+Valeur renvoyée : None
+```
+
+`__doc__` contient exactement la phrase écrite entre triples guillemets doubles. Quand `show_stock` se termine sans `return`, Python stocke `None` dans `result`. C'est le comportement normal d'une fonction qui ne fait qu'afficher.
+
+</Exemple>
+
+### Les erreurs fréquentes
+
+<Erreur titre="Oublier un argument lors de l'appel">
+
+**Symptôme :** Python s'arrête avec `TypeError: display_sale() missing 1 required positional argument: 'unit_price'`.
+
+**Cause :** La définition `def display_sale(quantity, unit_price):` demande deux paramètres. Or, tu n'as donné qu'un seul argument lors de l'appel.
+
+**Correction :** Donne autant d'arguments que de paramètres prévus, dans le bon ordre :
+
+```python title="correction_arguments.py"
+def display_sale(quantity, unit_price):
+    """Affiche le montant total d'une vente."""
+    print(f"Total : {quantity * unit_price} FCFA")
+
+
+# Deux paramètres = deux arguments à l'appel
+display_sale(4, 250)
+```
+
+```text
+Total : 1000 FCFA
+```
+
+</Erreur>
+
+<Erreur titre="Oublier l'indentation du corps ou les deux-points">
+
+**Symptôme :** Python refuse de lancer le script. Il affiche `IndentationError: expected an indented block after function definition` ou `SyntaxError: expected ':'`.
+
+**Cause :** Tu as oublié le `:` après `def`. Tu as peut-être aussi oublié l'indentation de 4 espaces.
+
+**Correction :** Termine toujours la ligne `def` par `:` et décale chaque ligne du corps de 4 espaces :
+
+```python title="correction_indentation.py"
+def show_daily_goal(target):
+    """Affiche l'objectif de vente du jour."""
+    print(f"Objectif du jour : {target} FCFA")
+
+
+show_daily_goal(25000)
+```
+
+```text
+Objectif du jour : 25000 FCFA
+```
+
+</Erreur>
+
+<Erreur titre="Oublier les parenthèses lors de l'appel">
+
+**Symptôme :** Le programme ne plante pas, mais rien ne s'affiche à l'écran. Si tu passes le nom dans `print()`, Python écrit `<function greet_market at 0x...>`.
+
+**Cause :** Sans parenthèses, `greet_market` désigne l'objet fonction en mémoire, sans le lancer.
+
+**Correction :** Ajoute toujours les parenthèses après le nom pour exécuter la fonction : `greet_market()`.
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="def-1">
+
+Lis le script ci-dessous sans l'exécuter. Identifie quels noms sont des paramètres et quelles valeurs sont des arguments. Prédis ensuite exactement ce qui s'affiche à l'écran.
+
+```python
+def show_delivery(city, fee):
+    """Affiche les frais de livraison."""
+    print(f"Livraison à {city} : {fee} FCFA")
+
+
+show_delivery("Abidjan", 1500)
+```
+
+<Solution>
+
+- `city` et `fee` sont les **paramètres**, car ils figurent dans l'en-tête `def`.
+- `"Abidjan"` et `1500` sont les **arguments**, car ce sont les valeurs passées lors de l'appel.
+- L'appel `show_delivery("Abidjan", 1500)` affiche `Livraison à Abidjan : 1500 FCFA`.
+- Comme la fonction n'a pas de `return`, elle renvoie `None`. Rien n'affiche ce `None`, car l'appel n'est pas dans un `print()`. Une seule ligne s'affiche donc :
+
+```text
+Livraison à Abidjan : 1500 FCFA
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="def-2">
+
+Écris une fonction `display_order(item, quantity, unit_price)` avec une docstring d'une ligne entre triples guillemets doubles. Elle doit calculer le total et afficher `<quantity> <item> : <total> FCFA`. Appelle-la ensuite deux fois avec des produits et prix fictifs (inventés pour l'exemple), comme des mangues et des ananas.
+
+<Solution>
+
+```python title="commande_marche.py"
+def display_order(item, quantity, unit_price):
+    """Affiche le récapitulatif d'une commande."""
+    total = quantity * unit_price
+    print(f"{quantity} {item} : {total} FCFA")
+
+
+display_order("mangues", 3, 400)
+display_order("ananas", 2, 600)
+```
+
+```text
+3 mangues : 1200 FCFA
+2 ananas : 1200 FCFA
+```
+
+La fonction utilise le nom et les paramètres demandés en `snake_case`. Elle commence par une docstring d'une ligne et reçoit trois arguments dans le même ordre à chaque appel.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le mot-clé `def` suivi d'un nom en `snake_case`, de parenthèses et de `:` définit une fonction sans l'exécuter.
+- Les paramètres sont les noms écrits dans la définition ; les arguments sont les valeurs transmises à l'appel.
+- Le corps de la fonction est indenté de 4 espaces et commence par une docstring entre triples guillemets doubles.
+- Une fonction sans instruction `return` renvoie automatiquement `None`.
+
+</Notion>
+
+<Notion id="return" titre="Renvoyer un résultat avec return">
+
+Au marché de Sandaga à Dakar, Fatou prépare des commandes de beignets pour des bureaux voisins. Elle demande à son neveu Ibrahima d'écrire une fonction qui calcule le prix d'un lot. Ibrahima écrit `print(quantity * unit_price)` à la fin de sa fonction. Le montant s'affiche bien à l'écran. Pourtant, quand il veut ajouter 500 FCFA de livraison à ce résultat, Python bloque avec une erreur.
+
+Pourquoi ? Parce que afficher une valeur à l'écran et la transmettre au reste du programme sont deux actions différentes. Pour qu'une fonction donne son résultat au code qui l'appelle, tu dois utiliser l'instruction **`return`**[^python-doc-simple-stmts].
+
+### Comment fonctionne `return`
+
+Dans une fonction, le mot-clé **`return`** sert de porte de sortie avec un résultat. Quand Python exécute `return expression`, il réalise trois actions précises dans l'ordre[^python-doc-simple-stmts] :
+
+1. Il calcule d'abord la valeur de l'expression placée après `return`.
+2. Il quitte immédiatement la fonction en cours, sans exécuter les lignes suivantes.
+3. Il transmet cette **valeur de retour** (*return value*) à l'endroit exact où la fonction a été appelée.
+
+Tu peux ensuite ranger cette valeur dans une variable. Tu peux aussi l'additionner à un autre nombre ou la passer à une autre fonction. L'instruction `return` ne peut apparaître qu'à l'intérieur d'une définition de fonction `def`[^python-doc-simple-stmts]. Si tu l'écris en dehors d'une fonction, Python rejette le script[^python-doc-simple-stmts].
+
+Imagine un guichet de mobile money à Dakar. L'agent lit parfois ton solde à voix haute sans rien te donner. Tu entends le chiffre, mais tu repars les mains vides. C'est ce que fait `print()`. À l'inverse, `return` ressemble à un reçu chiffré que l'agent te tend par la fenêtre. Tu peux le garder dans ta poche et l'utiliser plus tard pour payer un fournisseur.
+
+Cette analogie a une limite importante. Au guichet, l'agent continue parfois de ranger ses papiers après t'avoir parlé. En Python, dès que `return` s'exécute, la fonction s'arrête net. Elle rend aussitôt la main au code appelant[^python-doc-simple-stmts].
+
+### Différence entre `return` et `print()`
+
+Un débutant confond souvent `print()` et `return` car les deux montrent parfois un nombre dans le terminal. Leur rôle est pourtant opposé :
+
+- `print()` convertit ses arguments en texte et les écrit sur l'écran[^python-doc-functions]. Elle ne renvoie aucun calcul exploitable.
+- `return` ne produit aucun affichage à l'écran. Elle renvoie la valeur brute (un entier, une chaîne, une liste…) au code appelant[^python-doc-simple-stmts].
+
+Dans un script, `compute_order(5, 100)` calcule `500` sans rien afficher. Si tu veux voir ce résultat à l'écran, écris `print(compute_order(5, 100))`. La fonction renvoie `500`, puis `print()` l'affiche.
+
+### Le retour implicite `None`
+
+Que se passe-t-il si tu écris une fonction sans aucune instruction `return` ? En Python, même une fonction sans `return` renvoie toujours une valeur[^python-tutorial-controlflow]. Quand Python atteint la fin du bloc d'une fonction sans avoir croisé `return`, il renvoie automatiquement `None`[^python-tutorial-controlflow].
+
+Deux autres situations produisent exactement le même résultat `None` :
+
+- Tu écris `return` tout seul, sans aucune expression après lui[^python-doc-simple-stmts][^python-tutorial-controlflow].
+- Tu appelles seulement `print()` dans ta fonction. `print()` affiche le texte et ne renvoie pas de résultat, puis ta fonction se termine sur `None`[^python-tutorial-controlflow].
+
+Dans le mode interactif, Python masque `None` quand c'est le seul résultat d'une ligne[^python-tutorial-controlflow]. Tu peux toutefois voir cette valeur en entourant l'appel avec `print()`[^python-tutorial-controlflow].
+
+Quand tu appelles une fonction qui peut renvoyer `None`, pense à tester ce cas avant de calculer. Écris par exemple `if result is not None:` dans le programme appelant. Tu évites ainsi qu'une opération suivante échoue sur `None`.
+
+![Comparaison entre print() qui affiche à l'écran et renvoie None, return qui transmet une valeur réutilisable et sort de la fonction, et le renvoi de plusieurs valeurs par tuple](./assets/return-schema.svg)
+
+<Exemple titre="Réutiliser un résultat avec return plutôt que print">
+
+```python title="commande_sandaga.py"
+# Mauvaise approche : la fonction affiche mais ne renvoie rien
+def show_order(quantity, unit_price):
+    print(quantity * unit_price)
+
+
+# Bonne approche : la fonction renvoie le montant calculé
+def compute_order(quantity, unit_price):
+    return quantity * unit_price
+
+
+# Avec show_order, la variable reçoit None
+displayed = show_order(6, 100)
+print("Valeur reçue après show_order :", displayed)
+
+# Avec compute_order, on peut ajouter la livraison
+subtotal = compute_order(6, 100)
+total_with_delivery = subtotal + 500
+print("Total avec livraison (FCFA) :", total_with_delivery)
+```
+
+```text
+600
+Valeur reçue après show_order : None
+Total avec livraison (FCFA) : 1100
+```
+
+La fonction `show_order` affiche `600` pendant son appel, mais `displayed` reçoit `None`. Avec `compute_order`, `subtotal` vaut `600` et le calcul `subtotal + 500` fonctionne sans erreur.
+
+</Exemple>
+
+### Sortir tôt : le retour anticipé (*early return*)
+
+Puisque `return` arrête immédiatement la fonction[^python-doc-simple-stmts], tu peux placer plusieurs `return` dans une même fonction. Cette technique s'appelle un **early return** (en français : retour anticipé).
+
+L'idée est simple. Sans retour anticipé, tu dois enfermer tout ton code dans de grands blocs `if` / `else` imbriqués. Avec lui, tu traites d'abord les cas particuliers ou les erreurs dès le début. Si une donnée est invalide ou si la réponse est déjà connue, tu sors tout de suite avec `return`.
+
+Le reste de la fonction garde alors un seul niveau d'indentation. Le code devient plus court, plus plat et plus facile à relire.
+
+### `return` dans une boucle : plus fort que `break`
+
+Tu connais déjà `break`, qui interrompt une boucle `for` ou `while` pour passer aux lignes situées après la boucle. Quand tu places `return` dans une boucle, l'effet va plus loin. Python ne sort pas seulement de la boucle : il quitte immédiatement toute la fonction[^python-doc-simple-stmts].
+
+C'est très pratique pour chercher un élément dans une liste. Dès que tu le trouves, `return` renvoie le résultat sans parcourir la suite. Si la boucle finit sans succès, place `return None` juste après elle. Écrire `return None` explicitement montre que l'absence de résultat est prévue.
+
+<Exemple titre="Appliquer une remise avec un retour anticipé">
+
+```python title="remise_beignets.py"
+def compute_discount(quantity, unit_price):
+    # Cas invalide : on sort tout de suite avec 0
+    if quantity <= 0:
+        return 0
+
+    total = quantity * unit_price
+
+    # Remise de 10 % à partir de 20 beignets
+    if quantity >= 20:
+        return int(total * 0.9)
+
+    return total
+
+
+print("Commande invalide :", compute_discount(0, 100))
+print("Petite commande (8) :", compute_discount(8, 100))
+print("Grosse commande (25) :", compute_discount(25, 100))
+```
+
+```text
+Commande invalide : 0
+Petite commande (8) : 800
+Grosse commande (25) : 2250
+```
+
+Chaque cas spécial quitte la fonction dès que la réponse est prête. Aucun `else` n'est nécessaire après un `return`, car Python n'exécute pas la suite si la condition est vraie.
+
+</Exemple>
+
+<Attention>
+
+Tout code placé après un `return` dans le même bloc d'indentation est ignoré quand ce `return` s'exécute. On appelle cela du code mort. Place toujours tes calculs et tes vérifications avant le `return` qui clôt ce chemin.
+
+</Attention>
+
+### Renvoyer plusieurs valeurs avec un tuple
+
+En fin de journée, Ibrahima veut une fonction très pratique. Elle doit calculer à la fois le total à payer et la monnaie à rendre au client. Une instruction `return` ne renvoie qu'un seul objet à la fois[^python-doc-simple-stmts]. Comment faire pour transmettre deux nombres ensemble ?
+
+Il suffit de séparer les valeurs par des virgules après `return`, par exemple `return total, change`. Python empaquette alors automatiquement ces valeurs dans un **tuple** (*tuple packing*)[^python-tutorial-datastructures]. À l'endroit de l'appel, tu peux déballer ce tuple en plusieurs variables d'un seul coup (*unpacking*)[^python-tutorial-datastructures]. Veille à placer autant de variables à gauche du `=` que de valeurs renvoyées[^python-tutorial-datastructures]. Sinon, Python lève une `ValueError`.
+
+<Exemple titre="Renvoyer le total et la monnaie à rendre">
+
+```python title="caisse_sandaga.py"
+def settle_order(quantity, unit_price, paid_amount):
+    total = quantity * unit_price
+    change = paid_amount - total
+    # Python crée un tuple (total, change) automatiquement
+    return total, change
+
+
+# On déballe les deux valeurs dans deux variables
+bill, money_back = settle_order(12, 100, 2000)
+print("Facture :", bill, "FCFA")
+print("Monnaie à rendre :", money_back, "FCFA")
+
+# On peut aussi garder le tuple entier dans une seule variable
+result = settle_order(12, 100, 2000)
+print("Tuple complet :", result)
+```
+
+```text
+Facture : 1200 FCFA
+Monnaie à rendre : 800 FCFA
+Tuple complet : (1200, 800)
+```
+
+Le premier appel range `1200` dans `bill` et `800` dans `money_back`. Le second montre que la fonction a bien renvoyé un tuple `(1200, 800)`[^python-tutorial-datastructures].
+
+</Exemple>
+
+<Erreur titre="TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'">
+
+**Symptôme** : Python s'arrête avec `TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'` quand tu additionnes le résultat de ta fonction à un nombre.
+
+**Cause** : Ta fonction utilise `print()` au lieu de `return`, ou oublie `return` dans un `if`. Elle renvoie donc `None`[^python-tutorial-controlflow].
+
+**Correction** : Remplace `print()` par `return` dans la fonction, et fais l'affichage à l'extérieur.
+
+```python title="correction_none.py"
+def compute_price(quantity, unit_price):
+    # Correct : on renvoie le nombre au lieu de l'afficher
+    return quantity * unit_price
+
+
+price = compute_price(4, 150)
+print("Prix avec sac :", price + 50)
+```
+
+```text
+Prix avec sac : 650
+```
+
+</Erreur>
+
+<Erreur titre="Instructions ignorées après return">
+
+**Symptôme** : Un calcul ou un `print()` écrit dans la fonction n'a aucun effet et n'apparaît jamais.
+
+**Cause** : La ligne fautive se trouve juste après un `return` déjà exécuté. Comme `return` quitte immédiatement la fonction[^python-doc-simple-stmts], Python ne lit jamais les lignes qui suivent dans ce bloc.
+
+**Correction** : Déplace les instructions utiles avant le `return`.
+
+```python title="correction_ordre.py"
+def make_receipt(client_name, amount):
+    message = f"{client_name} : {amount} FCFA"
+    # On renvoie la chaîne construite à la toute fin
+    return message
+
+
+print(make_receipt("Moussa", 1500))
+```
+
+```text
+Moussa : 1500 FCFA
+```
+
+</Erreur>
+
+<MiniExercice id="return-1">
+
+Lis attentivement ce script sans lancer Python. Qu'affiche-t-il exactement ligne par ligne, et pourquoi ?
+
+```python title="prediction_return.py"
+def check_stock(boxes):
+    if boxes == 0:
+        return "Rupture"
+        print("Vérification terminée")
+    print("Stock disponible :", boxes)
+
+
+status = check_stock(0)
+print("Statut :", status)
+second = check_stock(3)
+print("Second :", second)
+```
+
+<Solution>
+
+Le script affiche ces trois lignes :
+
+```text
+Statut : Rupture
+Stock disponible : 3
+Second : None
+```
+
+Voici le raisonnement étape par étape :
+
+1. `check_stock(0)` entre dans `if boxes == 0:` et exécute `return "Rupture"`. La fonction s'arrête aussitôt[^python-doc-simple-stmts], donc `print("Vérification terminée")` ne s'exécute jamais.
+2. `status` reçoit `"Rupture"`, ce qui affiche `Statut : Rupture`.
+3. `check_stock(3)` saute le `if`, affiche `Stock disponible : 3`, puis atteint la fin de la fonction sans `return`.
+4. Une fonction qui atteint sa fin sans `return` renvoie `None`[^python-tutorial-controlflow]. `second` vaut donc `None`, ce qui affiche `Second : None`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="return-2">
+
+Écris une fonction `compute_change(paid, total)` qui prend le montant payé et le prix total en FCFA.
+
+- Si `paid < total`, utilise un **early return** pour renvoyer `False, 0` (paiement insuffisant, zéro monnaie).
+- Sinon, renvoie `True, paid - total`.
+
+Teste ta fonction avec `compute_change(1000, 1500)` et `compute_change(2000, 1500)` en déballant le résultat dans deux variables `is_enough` et `change`.
+
+<Solution>
+
+```python title="exo_monnaie.py"
+def compute_change(paid, total):
+    # Retour anticipé si le client n'a pas assez payé
+    if paid < total:
+        return False, 0
+
+    return True, paid - total
+
+
+is_enough_1, change_1 = compute_change(1000, 1500)
+print("Assez (1000 / 1500) :", is_enough_1, "| Monnaie :", change_1)
+
+is_enough_2, change_2 = compute_change(2000, 1500)
+print("Assez (2000 / 1500) :", is_enough_2, "| Monnaie :", change_2)
+```
+
+```text
+Assez (1000 / 1500) : False | Monnaie : 0
+Assez (2000 / 1500) : True | Monnaie : 500
+```
+
+Quand `paid < total` est vrai, le premier `return` renvoie le tuple `(False, 0)` et quitte la fonction. Sinon, Python passe à la ligne suivante et renvoie `(True, paid - total)`, déballé en deux variables à l'appel.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `return` calcule une expression, la renvoie à l'appelant et quitte aussitôt la fonction.
+- `print()` affiche du texte à l'écran et renvoie `None` ; seul `return` transmet une valeur réutilisable.
+- Une fonction sans `return`, avec `return` seul ou qui atteint sa fin renvoie automatiquement `None`.
+- Un **early return** sort tôt dès qu'une condition est remplie et évite d'imbriquer des `if` / `else`.
+- `return a, b` renvoie un tuple que l'appelant peut déballer en `x, y = ma_fonction()`.
+
+</Notion>
+
+<Notion id="arguments" titre="Valeurs par défaut et arguments nommés">
+
+Fatou vend ses beignets presque toujours au même tarif : `150` FCFA pièce, sans remise. Son neveu Ibrahima écrit une fonction `calculate_total` pour calculer le montant de chaque commande. Devoir écrire `calculate_total(5, 150, 0)` pour un client ordinaire rallonge le code inutilement. De plus, quand Ibrahima relit `calculate_total(5, 150, 10)`, il hésite. Ce `10` désigne-t-il une remise de `10` % ou `10` FCFA de moins ? Comment rendre certains réglages optionnels et nommer les valeurs à l'appel ?
+
+### Les arguments positionnels et les valeurs par défaut
+
+Quand tu appelles `calculate_total(5, 150)`, Python lit les valeurs de gauche à droite. Il associe chaque valeur au **paramètre** (*parameter*) placé au même rang dans l'en-tête `def`. La première valeur va dans le premier paramètre. La deuxième va dans le second. On parle d'**argument positionnel** (*positional argument*). L'ordre compte donc entièrement.
+
+Pour éviter de répéter les valeurs habituelles, tu peux définir une **valeur par défaut** (*default value*). Dans la ligne `def`, écris `nom_du_parametre=valeur` entre les parenthèses. Ce paramètre devient alors optionnel. Si tu l'omets à l'appel, Python utilise la valeur prévue par défaut[^python-doc-controlflow-en]. Tu peux donc appeler la fonction avec moins d'arguments que sa définition n'en prévoit[^python-doc-controlflow-en].
+
+Python impose cependant une règle d'ordre stricte dans la définition `def`. En Python, si un paramètre a une valeur par défaut, tous les suivants doivent en avoir une[^python-doc-compound-stmts-en]. Si tu places un paramètre obligatoire après un paramètre optionnel, Python refuse le code. Il lève immédiatement une `SyntaxError` avant même d'exécuter le script.
+
+### Les arguments nommés et l'ordre à l'appel
+
+Tu peux aussi appeler une fonction en écrivant `nom=valeur`, comme `discount=10`. On appelle cela un **argument nommé** (*keyword argument*)[^python-doc-controlflow-en]. Cette syntaxe rend l'appel facile à relire, même des semaines plus tard. Elle permet aussi de sauter des paramètres optionnels pour n'en modifier qu'un seul.
+
+Avec des arguments nommés, leur ordre entre eux n'a aucune importance[^python-doc-controlflow-en]. Tu peux même passer un paramètre obligatoire par son nom, comme `calculate_total(qty=5)`[^python-doc-controlflow-en]. En revanche, les arguments positionnels doivent toujours précéder les arguments nommés dans un appel[^python-doc-controlflow-en]. De plus, chaque nom utilisé doit correspondre à un paramètre défini par la fonction[^python-doc-controlflow-en].
+
+Pour comprendre ce qui se passe, imagine que Python prépare une case vide par paramètre[^python-doc-expressions-en]. D'abord, il place les `N` arguments positionnels dans les `N` premières cases[^python-doc-expressions-en]. Ensuite, pour chaque argument nommé, il cherche la case du même nom et y range la valeur[^python-doc-expressions-en]. Enfin, il remplit les cases encore vides avec les valeurs par défaut du `def`[^python-doc-expressions-en].
+
+Ce système de cases explique quatre erreurs fréquentes :
+
+- En cas de doublon : aucun paramètre ne peut recevoir deux valeurs à la fois[^python-doc-controlflow-en]. Si une case déjà remplie par position reçoit aussi un argument nommé, Python lève `TypeError`[^python-doc-expressions-en].
+- En cas d'oubli : s'il reste une case vide sans valeur par défaut, Python lève `TypeError`[^python-doc-expressions-en].
+- En cas d'excès : si tu passes plus d'arguments positionnels qu'il n'y a de cases, Python lève `TypeError`[^python-doc-expressions-en].
+- En cas de nom inconnu : si un argument nommé ne correspond à aucun paramètre, Python lève `TypeError`[^python-doc-expressions-en].
+
+Attention aussi à `None` lors d'un appel. Si tu passes explicitement `None` pour un paramètre optionnel, Python place `None` dans la case[^python-doc-expressions-en]. Il n'utilise pas la valeur par défaut, car la case n'est plus vide[^python-doc-expressions-en]. Pour déclencher la valeur par défaut, il faut vraiment omettre l'argument[^python-doc-controlflow-en].
+
+Tu peux comparer ce mécanisme au carnet de commandes de Fatou au marché. Dicter « 5, 150, 10 » dans l'ordre des colonnes correspond aux arguments positionnels. Les tarifs déjà pré-imprimés sur le carnet jouent le rôle des valeurs par défaut. Dire « quantité 5, remise 10 » revient à passer des arguments nommés.
+
+Cette analogie a toutefois une limite. Sur un carnet papier, on peut rayer une case pour la corriger deux fois. On peut aussi modifier un tarif pré-imprimé au stylo avant d'additionner. Python, lui, interdit de remplir deux fois une même case. Il fige aussi chaque valeur par défaut dès la définition `def`.
+
+![Remplissage des trois paramètres de calculate_total lors de l'appel calculate_total(4, discount=10) : qty reçoit 4 par position, unit_price garde sa valeur par défaut 150 et discount reçoit 10 par son nom.](./assets/arguments-schema.svg)
+
+<Astuce>
+
+Quand ta fonction dépasse deux ou trois paramètres, privilégie les arguments nommés pour les options. Écrire `calculate_total(4, discount=10)` est bien plus clair que `calculate_total(4, 150, 10)`. C'est encore plus vrai pour les booléens comme `is_vip=True`, dont le sens est invisible sans le nom. Tu peux aussi garder les valeurs par défaut pour les réglages les plus fréquents. Ainsi, les appels simples restent courts, et les cas particuliers restent lisibles.
+
+</Astuce>
+
+### Quand Python évalue la valeur par défaut
+
+À quel moment Python calcule-t-il l'expression placée après `=` dans `def` ? Il l'évalue une seule fois, de gauche à droite, lorsqu'il exécute l'instruction `def`[^python-doc-compound-stmts-en]. Cette évaluation se fait à l'endroit du script où la fonction est définie[^python-doc-controlflow-en]. Tu verras la règle complète à la leçon 6.
+
+La valeur obtenue reste ensuite stockée sur la fonction et réutilisée à chaque appel[^python-doc-compound-stmts-en]. Si tu utilises une variable comme valeur par défaut, sa valeur est figée lors du `def`. Modifier cette variable plus tard ne change pas la valeur par défaut de la fonction[^python-doc-controlflow-en].
+
+Ce mécanisme a aussi un effet particulier pour les objets modifiables, comme une liste ou un dictionnaire[^python-doc-controlflow-en]. Comme l'objet n'est créé qu'une fois, tous les appels partagent le même objet. Nous étudierons ce piège classique en détail dans la leçon suivante.
+
+<Exemple titre="Exemple 1 : rendre des paramètres optionnels avec des valeurs par défaut">
+
+```python title="beignets_defaut.py"
+def calculate_total(qty, unit_price=150, discount=0):
+    # Calcul du montant brut puis application de la remise en pourcentage
+    gross = qty * unit_price
+    return gross - (gross * discount // 100)
+
+
+# Appel avec le seul paramètre obligatoire : prix 150 et remise 0 par défaut
+print(calculate_total(4))
+
+# Appel avec un prix spécial de 200 FCFA, remise toujours à 0 par défaut
+print(calculate_total(4, 200))
+
+# Appel complet avec une remise de 10 %
+print(calculate_total(4, 200, 10))
+```
+
+```text
+600
+800
+720
+```
+
+Le premier appel ne fournit que `qty`. Python remplit donc `unit_price` avec `150` et `discount` avec `0`. Le deuxième appel remplace `unit_price` par `200`, tout en gardant `discount` à `0`. Le troisième appel fournit les trois valeurs par position.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : clarifier les appels avec les arguments nommés">
+
+```python title="facture_nommee.py"
+def format_receipt(customer, qty, unit_price=150, discount=0, currency="FCFA"):
+    gross = qty * unit_price
+    total = gross - (gross * discount // 100)
+    return f"{customer} : {qty} beignets -> {total} {currency}"
+
+
+# Sauter unit_price et discount pour changer uniquement la devise
+print(format_receipt("Awa", 6, currency="XOF"))
+
+# Mélanger positionnel et nommés dans un ordre différent de def
+print(format_receipt("Moussa", 10, discount=10, unit_price=125))
+
+# Passer même les paramètres obligatoires par leur nom
+print(format_receipt(qty=3, customer="Aminata"))
+```
+
+```text
+Awa : 6 beignets -> 900 XOF
+Moussa : 10 beignets -> 1125 FCFA
+Aminata : 3 beignets -> 450 FCFA
+```
+
+Pour Awa, `currency="XOF"` évite de retaper `150` et `0` juste pour atteindre le dernier paramètre. Pour Moussa, l'ordre entre `discount` et `unit_price` est inversé sans aucun problème. Pour Aminata, même les paramètres obligatoires sont passés par leur nom.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : une valeur par défaut est figée au moment du def">
+
+```python title="tarif_fige.py"
+standard_price = 150
+
+
+def compute_order(qty, unit_price=standard_price):
+    return qty * unit_price
+
+
+# Fatou augmente le tarif affiché après la définition de la fonction
+standard_price = 200
+
+# L'appel sans argument nommé garde 150, évalué lors du def
+print(compute_order(4))
+
+# Pour utiliser le nouveau tarif, il faut le passer explicitement
+print(compute_order(4, unit_price=standard_price))
+```
+
+```text
+600
+800
+```
+
+La variable `standard_price` passe à `200` après le `def`. Pourtant, `compute_order(4)` affiche `600`, car Python a figé `150` à la définition. Pour appliquer le nouveau tarif, il faut passer `unit_price=standard_price` à l'appel.
+
+</Exemple>
+
+<Erreur titre="TypeError: got multiple values for argument">
+
+**Symptôme :** Python affiche `TypeError: calculate_total() got multiple values for argument 'unit_price'`.
+
+**Cause :** Tu as rempli la même case deux fois : par position et par nom. Dans `calculate_total(4, 200, unit_price=150)`, `200` occupe déjà la case `unit_price`. Ensuite, `unit_price=150` tente d'y écrire une seconde valeur.
+
+**Correction :** Passe chaque paramètre une seule fois, soit par position, soit par nom : `calculate_total(4, unit_price=150)`.
+
+</Erreur>
+
+<Erreur titre="SyntaxError : erreur d'ordre dans def ou dans l'appel">
+
+**Symptôme :** Python s'arrête avant de lancer le script. Il affiche `SyntaxError: positional argument follows keyword argument` ou `SyntaxError: parameter without a default follows parameter with a default`.
+
+**Cause :** Deux erreurs d'ordre déclenchent ce blocage. À l'appel, tu as mis un argument positionnel après un argument nommé, comme `calculate_total(qty=4, 150)`. Dans `def`, tu as placé un paramètre obligatoire après un paramètre optionnel.
+
+**Correction :** Dans `def`, place toujours les paramètres obligatoires avant ceux avec valeur par défaut. À l'appel, place toujours les arguments positionnels avant les arguments nommés.
+
+</Erreur>
+
+<MiniExercice id="arguments-1">
+
+Sans lancer Python, prédis ce que va afficher ce script. Vérifie ensuite ta réponse dans un terminal.
+
+```python
+base_price = 100
+
+
+def ticket_price(qty, price=base_price, fee=0):
+    return qty * price + fee
+
+
+base_price = 150
+print(ticket_price(3, fee=50))
+print(ticket_price(3, price=base_price))
+```
+
+<Solution>
+
+Le premier `print` affiche `350` et le second affiche `450`. Lors du `def`, Python a figé `price` à `100`, qui était la valeur de `base_price`. Dans le premier appel, `qty` reçoit `3` par position. Ensuite, `price` garde `100` par défaut et `fee` reçoit `50` par nom. Le calcul donne `3 * 100 + 50 = 350`. Dans le second appel, `price=base_price` transmet la nouvelle valeur `150`, et `fee` garde `0`. Le calcul donne `3 * 150 + 0 = 450`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="arguments-2">
+
+Écris une fonction `deliver_order` pour Ibrahima avec quatre paramètres. Le paramètre `customer` est obligatoire. Les autres ont des valeurs par défaut : `qty=1`, `unit_price=150` et `delivery_fee=500`. La fonction renvoie une phrase avec le nom du client et le total `qty * unit_price + delivery_fee`. Appelle ensuite `deliver_order` pour facturer `4` beignets à `"Koffi"` avec une livraison gratuite (`0` FCFA). N'écris pas `unit_price` dans cet appel.
+
+<Solution>
+
+```python
+def deliver_order(customer, qty=1, unit_price=150, delivery_fee=500):
+    total = qty * unit_price + delivery_fee
+    return f"{customer} : {total} FCFA"
+
+
+print(deliver_order("Koffi", 4, delivery_fee=0))
+```
+
+Ici, `"Koffi"` et `4` sont passés par position pour `customer` et `qty`. L'argument nommé `delivery_fee=0` permet de sauter `unit_price`. Ce dernier garde sa valeur par défaut `150`. Le programme affiche `Koffi : 600 FCFA`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une valeur par défaut (`param=valeur`) rend un paramètre optionnel. Dans `def`, les paramètres avec défaut suivent les paramètres obligatoires.
+- Un argument nommé (`nom=valeur`) clarifie l'appel et permet de sauter des options ou de changer leur ordre.
+- Python remplit les paramètres par position, puis par nom, puis par défaut. Un doublon ou un manque lève `TypeError`.
+- Python évalue chaque valeur par défaut une seule fois au moment du `def`, jamais à chaque appel.
+
+</Notion>
+
+<Notion id="defaut-modifiable" titre="Le piège des valeurs par défaut modifiables">
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets et du bissap. Son neveu Ibrahima tient les comptes sur son ordinateur portable. Pour noter les achats de chaque client, il écrit une fonction qui ajoute un article à une commande. Quand un client arrive sans panier déjà commencé, la fonction doit créer une nouvelle liste vide.
+
+Ibrahima choisit d'écrire `def add_sale(item, order=[]):`. Au premier client, tout fonctionne comme prévu. Mais un deuxième client arrive sans liste existante. Ses beignets s'ajoutent alors à la commande du premier client. Pourquoi deux clients se retrouvent-ils dans la même liste ?
+
+Ce comportement vient du piège du **mutable default** (en français : valeur par défaut modifiable). Python évalue les valeurs par défaut au moment du `def`, et non à chaque appel[^python-doc-controlflow-en]. Quand cette valeur est un nombre ou une chaîne, cela passe inaperçu. Quand c'est une liste ou un dictionnaire, ce détail provoque un bug silencieux.
+
+### Pourquoi la liste est partagée entre les appels
+
+Beaucoup de programmeurs pensent que Python fabrique une liste neuve à chaque appel[^python-doc-faq-en]. En réalité, il ne le fait pas[^python-doc-faq-en]. Quand il exécute la ligne `def`, Python crée l'objet par défaut une seule fois[^python-doc-compound-stmts-en]. Il attache ensuite cet objet directement à la fonction.
+
+Chaque appel qui omet le deuxième argument reçoit une référence vers ce même objet[^python-doc-faq-en]. Si la fonction appelle `.append()`, elle modifie cet objet unique[^python-doc-compound-stmts-en]. Au prochain appel, Python ne repart pas de zéro. Il réutilise cette liste qui contient déjà les anciens éléments[^python-doc-faq-en].
+
+Voici le déroulé exact en mémoire, étape par étape :
+
+1. Au chargement du script, Python lit `def add_sale(item, order=[]):`. Il crée une liste vide `[]` et l'attache au paramètre `order`[^python-doc-compound-stmts-en].
+2. Au premier appel `add_sale("mil")`, aucun deuxième argument n'est donné. Python pointe `order` vers cette liste unique et ajoute `"mil"`.
+3. Au deuxième appel `add_sale("bissap")`, `order` manque encore. Python pointe `order` vers la même liste, qui contient déjà `"mil"`[^python-doc-faq-en].
+4. L'ajout de `"bissap"` donne `['mil', 'bissap']` dans cet objet partagé.
+
+En revanche, si tu passes ta propre liste `add_sale("mil", my_list)`, tout change. Python n'utilise pas la valeur par défaut. Il travaille uniquement sur `my_list`, et la liste cachée du `def` reste intacte.
+
+C'est exactement ce qui arrive au stand de Fatou. Imagine un seul panier posé à la caisse, étiqueté « panier par défaut ». Un client arrive sans sac et Fatou oublie de vider ce panier. Le client suivant repart alors avec les beignets du précédent. En Python, ce panier reste caché dans la définition de la fonction.
+
+Cette analogie a tout de même une limite. Sur un étal, Fatou voit tout de suite que le panier contient déjà des beignets. Dans un programme, la liste partagée ne se voit pas à l'écran. Le code ne lève aucune erreur et continue de tourner. Tu découvres le problème quand des données d'un client apparaissent chez un autre.
+
+### Modifiable contre immuable
+
+Ce piège touche uniquement tout objet **modifiable** (*mutable*), dont le contenu change en place[^python-doc-faq-en]. Les listes (`[]`) et les dictionnaires (`{}`) en font partie[^python-doc-faq-en]. Les ensembles (`set()`) sont aussi modifiables. Si tu modifies l'objet par défaut, tous les appels suivants verront ce changement[^python-doc-compound-stmts-en].
+
+À l'inverse, un objet **immuable** (*immutable*) comme un entier, une chaîne, un tuple ou `None` est protégé[^python-doc-faq-en]. Tu ne peux pas modifier son contenu en place[^python-doc-faq-en]. Si tu écris `qty = qty + 1`, tu crées seulement un nouvel entier local. La valeur par défaut reste intacte.
+
+Une même fonction peut mélanger plusieurs valeurs par défaut. Par exemple, dans `def add_sale(item, order=None, shop="Sandaga"):`, `shop` est une chaîne immuable. Tu peux donc garder `"Sandaga"` directement après `=`. Tous les objets modifiables (`list`, `dict`, `set`, ou tout autre objet modifiable) demandent la méthode avec `None`[^python-doc-faq-en].
+
+Attention aussi aux alias : écrire `new_order = order` ne copie pas la liste. Et un tuple qui contient une liste, comme `([],)`, reste risqué si tu modifies la liste interne. En pratique, retiens cette règle simple : ne mets jamais une collection modifiable en défaut.
+
+![Schéma comparant une liste par défaut partagée entre deux appels et le patron avec None qui crée une liste neuve à chaque appel](./assets/defaut-modifiable-schema.svg)
+
+Le schéma montre la règle à retenir. Le piège disparaît si la liste est créée dans la fonction, et non sur la ligne `def`. Python propose pour cela une écriture standard dans sa documentation officielle[^python-doc-controlflow-en].
+
+### La solution officielle : `None` comme valeur sentinelle
+
+La bonne pratique consiste à mettre `None` comme valeur par défaut[^python-doc-faq-en]. Ici, `None` sert de **valeur sentinelle** (*sentinel value*). C'est un signal neutre qui signifie « aucune collection fournie ». Comme `None` est un **singleton** immuable, aucun appel ne peut le modifier. L'objet `None` est toujours sûr comme valeur par défaut[^python-doc-faq-en].
+
+Au début de la fonction, tu testes donc `if order is None:`[^python-doc-controlflow-en]. Si le test est vrai, tu crées une nouvelle liste vide `order = []`[^python-doc-controlflow-en]. Chaque appel qui omet `order` exécute cette ligne et reçoit sa propre liste.
+
+Et si l'appelant passe une liste existante, comme `add_sale("bissap", client_order)` ? Alors `order` ne vaut pas `None`. Le test `order is None` est faux, et la fonction complète `client_order`. Au marché, `None` signifie « aucun panier fourni », et Fatou prend un sachet neuf.
+
+<Exemple titre="Exemple 1 : le piège en action au marché de Sandaga">
+
+```python title="piege_commande.py"
+def add_sale(item, order=[]):
+    # Ajoute un article dans la liste par défaut (piège !)
+    order.append(item)
+    return order
+
+
+# Premier client : il commande du mil sans passer de liste
+client_1 = add_sale("mil")
+print("Client 1 :", client_1)
+
+# Deuxième client : il commande du bissap sans passer de liste
+client_2 = add_sale("bissap")
+print("Client 2 :", client_2)
+
+# Les deux variables pointent vers la même liste en mémoire
+print("Même objet ?", client_1 is client_2)
+```
+
+```text
+Client 1 : ['mil']
+Client 2 : ['mil', 'bissap']
+Même objet ? True
+```
+
+</Exemple>
+
+La sortie montre que `client_2` contient aussi `"mil"`. Le test `client_1 is client_2` renvoie `True` : les deux clients partagent exactement la même liste en mémoire. C'est la preuve que la liste `[]` a été créée une seule fois lors du `def`[^python-doc-controlflow-en].
+
+<Exemple titre="Exemple 2 : corriger avec order=None et is None">
+
+```python title="commande_sure.py"
+def add_sale(item, order=None):
+    # Crée une nouvelle liste seulement si rien n'est fourni
+    if order is None:
+        order = []
+    order.append(item)
+    return order
+
+
+# Deux clients sans liste existante reçoivent chacun leur liste
+client_1 = add_sale("mil")
+client_2 = add_sale("bissap")
+print("Client 1 :", client_1)
+print("Client 2 :", client_2)
+print("Même objet ?", client_1 is client_2)
+
+# Un client avec une liste déjà commencée la complète bien
+existing_order = ["beignets"]
+add_sale("jus de gingembre", existing_order)
+print("Commande existante :", existing_order)
+```
+
+```text
+Client 1 : ['mil']
+Client 2 : ['bissap']
+Même objet ? False
+Commande existante : ['beignets', 'jus de gingembre']
+```
+
+</Exemple>
+
+Chaque client sans liste obtient maintenant son propre panier, et `client_1 is client_2` vaut `False`. De plus, la liste `existing_order` passée en argument est bien complétée sans être remplacée. Cette écriture fonctionne aussi bien pour les nouveaux appels que pour les appels avec une collection déjà prête[^python-doc-controlflow-en].
+
+<Exemple titre="Exemple 3 : le même piège avec un dictionnaire">
+
+```python title="stock_piege_et_corrige.py"
+def register_stock_bad(product, qty, stock={}):
+    # Dictionnaire par défaut partagé entre les appels
+    stock[product] = stock.get(product, 0) + qty
+    return stock
+
+
+def register_stock_good(product, qty, stock=None):
+    # Dictionnaire neuf créé à chaque appel sans stock fourni
+    if stock is None:
+        stock = {}
+    stock[product] = stock.get(product, 0) + qty
+    return stock
+
+
+print("Piège jour 1 :", register_stock_bad("beignets", 40))
+print("Piège jour 2 :", register_stock_bad("bissap", 15))
+
+print("Sûr jour 1 :", register_stock_good("beignets", 40))
+print("Sûr jour 2 :", register_stock_good("bissap", 15))
+```
+
+```text
+Piège jour 1 : {'beignets': 40}
+Piège jour 2 : {'beignets': 40, 'bissap': 15}
+Sûr jour 1 : {'beignets': 40}
+Sûr jour 2 : {'bissap': 15}
+```
+
+</Exemple>
+
+Dans `register_stock_bad`, le stock du jour 2 hérite des 40 beignets du jour 1. Avec `register_stock_good`, le stock du jour 2 repart proprement d'un dictionnaire vide. La règle est donc identique pour les dictionnaires et pour les ensembles (`set`).
+
+### Un cas particulier : quand ce partage est voulu
+
+Tu te demandes peut-être pourquoi Python autorise encore cette écriture. La documentation explique que cela vient directement de l'évaluation au `def`[^python-doc-faq-en]. Ce comportement peut même servir volontairement[^python-doc-faq-en].
+
+Pour une fonction lente, certains développeurs placent un dictionnaire privé par défaut pour garder les résultats déjà calculés[^python-doc-faq-en]. Si les mêmes arguments reviennent plus tard, la fonction renvoie la réponse enregistrée sans tout recalculer[^python-doc-faq-en]. Cette technique s'appelle la mise en cache (*memoizing*)[^python-doc-faq-en].
+
+Dans la majorité des scripts, tu n'en auras pas besoin. Retiens donc cette règle simple : n'utilise jamais `[]`, `{}` ou `set()` comme valeur par défaut.
+
+<Erreur titre="La liste vide passée en argument reste vide après l'appel">
+
+**Symptôme :** tu passes une liste vide `my_items = []` à ta fonction. Après l'appel, `my_items` reste pourtant vide.
+
+**Cause :** tu as écrit `if not order:` au lieu de `if order is None:`. En Python, une liste vide `[]` compte comme fausse dans une condition. `if not order:` croit donc qu'aucune liste n'a été fournie et crée une nouvelle liste locale.
+
+**Correction :** teste toujours l'identité avec `is None`, jamais la valeur booléenne :
+
+```python title="test_is_none.py"
+def add_sale(item, order=None):
+    # Teste bien is None et non if not order
+    if order is None:
+        order = []
+    order.append(item)
+    return order
+
+
+my_items = []
+add_sale("arachides", my_items)
+print(my_items)
+```
+
+```text
+['arachides']
+```
+
+</Erreur>
+
+<Erreur titre="Des données d'un ancien appel apparaissent dans un nouveau dictionnaire">
+
+**Symptôme :** tu as corrigé tes listes. Pourtant, un dictionnaire `{}` ou un ensemble `set()` mis par défaut mélange encore les résultats.
+
+**Cause :** tous les conteneurs modifiables suivent la même règle que les listes[^python-doc-faq-en]. Mettre `tags=set()` ou `prices={}` dans un `def` partage ce conteneur entre tous les appels.
+
+**Correction :** applique la même écriture `=None` suivi de `if param is None:` pour les dictionnaires et les ensembles (`stock = {}` ou `tags = set()`).
+
+</Erreur>
+
+<MiniExercice id="defaut-modifiable-1">
+
+Lis ce code attentivement et prédis exactement les trois lignes qu'il va afficher. Vérifie ensuite ta réponse en l'exécutant.
+
+```python title="exercice_tags.py"
+def add_tag(tag, tags=[]):
+    tags.append(tag)
+    return tags
+
+
+print(add_tag("urgent"))
+print(add_tag("frais", ["beignets"]))
+print(add_tag("paye"))
+```
+
+<Solution>
+
+Le code affiche :
+
+```text
+['urgent']
+['beignets', 'frais']
+['urgent', 'paye']
+```
+
+Au premier appel, `add_tag("urgent")` utilise la liste par défaut et ajoute `"urgent"`. Au deuxième appel, tu passes une nouvelle liste `["beignets"]`. La liste par défaut n'est donc pas touchée et l'appel renvoie `['beignets', 'frais']`. Au troisième appel, aucun deuxième argument n'est fourni. Python réutilise la liste par défaut, qui contenait déjà `"urgent"`, et affiche `['urgent', 'paye']`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="defaut-modifiable-2">
+
+Ibrahima a écrit cette fonction pour additionner les dépenses du marché par catégorie. Elle mélange les comptes d'un jour à l'autre. Corrige-la avec `None` et `is None`. Vérifie ensuite que deux appels sans troisième argument restent bien séparés.
+
+```python title="depenses.py"
+def record_expense(category, amount, ledger={}):
+    ledger[category] = ledger.get(category, 0) + amount
+    return ledger
+
+
+day_1 = record_expense("huile", 2500)
+day_2 = record_expense("farine", 4000)
+print("Jour 1 :", day_1)
+print("Jour 2 :", day_2)
+```
+
+<Solution>
+
+Il faut remplacer `ledger={}` par `ledger=None`, puis créer un dictionnaire neuf avec `if ledger is None:`:
+
+```python title="depenses_corrige.py"
+def record_expense(category, amount, ledger=None):
+    # Crée un nouveau dictionnaire si aucun carnet n'est fourni
+    if ledger is None:
+        ledger = {}
+    ledger[category] = ledger.get(category, 0) + amount
+    return ledger
+
+
+day_1 = record_expense("huile", 2500)
+day_2 = record_expense("farine", 4000)
+print("Jour 1 :", day_1)
+print("Jour 2 :", day_2)
+```
+
+```text
+Jour 1 : {'huile': 2500}
+Jour 2 : {'farine': 4000}
+```
+
+Chaque appel sans troisième argument crée maintenant son propre dictionnaire.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Python évalue les valeurs par défaut une seule fois, au moment où il exécute `def`.
+- Tout objet modifiable (`[]`, `{}`, `set()`) mis par défaut est partagé entre les appels.
+- Pour éviter ce piège, mets `None` par défaut et crée l'objet avec `if param is None:`.
+- Teste toujours `is None` et non `if not param:`, pour préserver une collection vide passée en argument.
+
+</Notion>
+
+<Notion id="portee" titre="La portée des variables">
+
+Au marché de Sandaga, Ibrahima aide sa tante Fatou à tenir le cahier des ventes. Il écrit une fonction pour appliquer une remise de fidélité sur une commande. Dans son script, une variable `daily_total` stocke la recette du jour. Pourtant, quand il appelle sa fonction, la recette affichée à la fin ne change pas. Pire encore : lorsqu'il tente d'additionner directement dans la fonction, Python s'arrête avec une erreur `UnboundLocalError`.
+
+Pourquoi une fonction ne voit-elle pas toujours les variables comme le reste du fichier ? Parce que Python isole chaque appel de fonction dans une zone séparée. Comprendre cette règle évite des bugs silencieux et rend ton code prévisible.
+
+### Espace local et espace global : deux tiroirs séparés
+
+Pour ranger les noms, Python utilise un **espace de nommage** (*namespace*)[^python-doc-classes-en]. C'est une correspondance qui relie chaque nom à un objet en mémoire[^python-doc-classes-en]. La zone du code où cet espace est directement accessible s'appelle la **portée** (*scope*)[^python-doc-classes-en].
+
+En dehors de toute fonction, la portée locale et la portée globale désignent le même espace[^python-doc-classes-en]. C'est l'espace du fichier Python, appelé le module[^python-doc-classes-en]. Quand tu crées `daily_total = 15000` au début de ton script, cette variable vit dans l'espace global.
+
+Tout change dès que Python exécute une fonction. À chaque appel, il crée un nouvel espace de nommage local[^python-doc-controlflow-en]. Cet espace est réservé aux paramètres et aux variables créées dans cette fonction[^python-doc-controlflow-en]. Dès que la fonction se termine (`return` ou fin de bloc) ou lève une erreur non gérée, cet espace disparaît[^python-doc-classes-en]. Les variables créées à l'intérieur n'existent donc plus après l'appel.
+
+Imagine la cuisine d'un restaurant à Dakar. Au milieu de la salle, un grand sac de riz est visible par toute l'équipe : c'est l'espace global. Chaque cuisinier dispose aussi d'un petit bol sur son plan de travail : c'est l'espace local. Il y prépare une commande précise. Une fois le plat servi, on lave et on range le bol. Mais cette image a une limite. En cuisine, un cuisinier peut verser du riz directement dans le grand sac. En Python, une fonction ne modifie pas une variable globale simplement en lui affectant une valeur.
+
+![Les quatre portées imbriquées de la règle LEGB : 1 Local, 2 Enclosing, 3 Global, 4 Built-in](./assets/portee-schema.svg)
+
+### Comment Python cherche un nom : la règle LEGB
+
+Quand ton code lit une variable dans une fonction, Python ne devine pas au hasard. Il parcourt jusqu'à quatre portées imbriquées, toujours dans le même ordre[^python-doc-classes-en]. On résume cet ordre par la **règle LEGB** (*LEGB rule*), formée de quatre initiales anglaises :
+
+1. L — Local : Python regarde d'abord dans l'espace local de la fonction en cours[^python-doc-controlflow-en].
+2. E — Enclosing (englobante) : s'il ne trouve pas le nom, il monte vers les fonctions englobantes[^python-doc-controlflow-en]. Ce cas arrive quand une fonction est définie dans une autre fonction.
+3. G — Global : ensuite, il vérifie l'espace global du module courant[^python-doc-controlflow-en].
+4. B — Built-in (intégré) : en dernier recours, il cherche dans les noms intégrés de Python, comme `len` ou `print`[^python-doc-controlflow-en].
+
+Si le nom reste introuvable après ces quatre étapes, Python lève une `NameError`[^python-ref-executionmodel].
+
+Cette règle explique un point important. Une fonction peut lire sans problème une variable globale qu'elle ne modifie pas[^python-faq-programming]. Par exemple, si tu définis un tarif fixe `DELIVERY_FEE = 500` en haut du fichier, chaque fonction peut le lire. Python cherche dans Local, ne trouve rien, passe à Enclosing, puis trouve `DELIVERY_FEE` dans Global.
+
+<Exemple titre="Exemple 1 : variable locale isolée et variable globale intacte">
+
+```python title="caisse_sandaga.py"
+daily_total = 12000  # Variable globale du module
+
+
+def apply_discount(amount):
+    # Nouvelle variable locale : elle ne touche pas au module
+    discount = 500
+    daily_total = amount - discount
+    print("Dans la fonction :", daily_total)
+    return daily_total
+
+
+ticket = apply_discount(4500)
+print("Ticket retourné :", ticket)
+print("Total du jour :", daily_total)
+```
+
+```text
+Dans la fonction : 4000
+Ticket retourné : 4000
+Total du jour : 12000
+```
+
+La fonction crée sa propre variable locale `daily_total` qui vaut `4000`. À la fin de l'appel, la variable globale `daily_total` du module vaut toujours `12000`.
+
+</Exemple>
+
+L'exemple suivant montre les quatre niveaux de la règle LEGB dans un même script. La fonction interne lit quatre noms différents. Chacun provient d'une portée distincte : locale, englobante, globale et intégrée.
+
+<Exemple titre="Exemple 2 : la règle LEGB avec une fonction imbriquée">
+
+```python title="legb_beignets.py"
+market_name = "Sandaga"  # G : Global (module)
+
+
+def prepare_order(client_name):
+    unit_price = 150  # E : Enclosing (fonction englobante)
+
+    def format_line(quantity):
+        subtotal = quantity * unit_price  # L : Local (unit_price vient de E)
+        # len() vient de B (Built-in), market_name vient de G (Global)
+        label_length = len(client_name)
+        return f"{client_name} ({label_length} lettres) à {market_name} : {subtotal} FCFA"
+
+    return format_line(4)
+
+
+print(prepare_order("Awa"))
+```
+
+```text
+Awa (3 lettres) à Sandaga : 600 FCFA
+```
+
+Dans `format_line`, Python trouve `subtotal` en Local et `unit_price` en Enclosing. Il trouve ensuite `market_name` en Global et `len` en Built-in. Aucune de ces variables externes n'est modifiée.
+
+</Exemple>
+
+### Affecter une variable la rend locale (et le piège UnboundLocalError)
+
+Lire une variable globale depuis une fonction marche sans effort[^python-faq-programming]. Mais une autre règle s'applique dès qu'il y a une affectation (`=` ou `+=`). Si un nom reçoit une valeur n'importe où dans la fonction, Python le classe par défaut comme local[^python-faq-programming]. Ce classement vaut pour tout le corps de la fonction[^python-faq-programming]. Cette variable locale masque alors toute variable du même nom dans une portée extérieure[^python-faq-programming].
+
+Python repère les variables locales en parcourant tout le bloc avant l'exécution[^python-ref-executionmodel]. Ce choix protège ton programme contre des modifications cachées d'une variable globale[^python-faq-programming].
+
+Mais ce mécanisme provoque souvent une surprise quand tu écris `daily_total += amount`. Décomposons ce qui se passe étape par étape :
+
+1. Avant l'exécution, Python repère l'affectation `+=` dans le corps de la fonction.
+2. Il décide donc que `daily_total` est une variable locale à cette fonction[^python-faq-programming].
+3. Au moment d'exécuter `daily_total += amount`, Python doit d'abord lire `daily_total` pour ajouter `amount`.
+4. Comme `daily_total` est locale mais n'a encore reçu aucune valeur, la lecture échoue[^python-faq-programming].
+
+Python lève alors une **UnboundLocalError** (erreur de variable locale non liée)[^python-faq-programming].
+
+### Le mot-clé global : pourquoi l'éviter en général
+
+Python propose le mot-clé `global` pour réaffecter une variable du module depuis une fonction[^python-doc-classes-en]. Il existe aussi `nonlocal` pour réaffecter une variable d'une fonction englobante (tu le croiseras rarement)[^python-doc-classes-en]. Exiger `global` sert de garde-fou[^python-faq-programming]. Tu signales ainsi clairement que la fonction modifie l'état du module[^python-faq-programming].
+
+En pratique, évite `global` dans tes programmes. Modifier une variable globale à distance rend le code difficile à lire et à tester. Si trois fonctions modifient `daily_total` en secret, trouver l'origine d'un bug devient pénible. L'ordre des appels change alors tout le comportement du script.
+
+La bonne méthode est simple : passe la valeur en paramètre et renvoie le résultat avec `return`. La fonction ne dépend plus d'un état caché.
+
+<Exemple titre="Exemple 3 : reproduire UnboundLocalError puis corriger proprement">
+
+Ce premier bloc reproduit l'erreur fréquente quand on essaie d'augmenter une variable globale directement avec `+=`.
+
+```python title="bug_portee.py"
+daily_total = 10000
+
+
+def add_sale(amount):
+    daily_total += amount  # Lit puis réaffecte : Python classe daily_total en local
+
+
+add_sale(2500)
+```
+
+```text
+UnboundLocalError: cannot access local variable 'daily_total' where it is not associated with a value
+```
+
+Voici la version propre. On passe le total actuel en paramètre et on renvoie le nouveau total avec `return`, sans `global`.
+
+```python title="portee_propre.py"
+daily_total = 10000
+
+
+def add_sale(current_total, amount):
+    # Calcul pur à partir des paramètres, puis renvoi du résultat
+    return current_total + amount
+
+
+daily_total = add_sale(daily_total, 2500)
+print("Nouveau total :", daily_total)
+```
+
+```text
+Nouveau total : 12500
+```
+
+Avec cette écriture, la signature de `add_sale` montre clairement ses entrées et sa sortie.
+
+</Exemple>
+
+<Erreur titre="UnboundLocalError lors d'une mise à jour avec +=">
+
+**Symptôme :** Python affiche `UnboundLocalError: cannot access local variable 'daily_total' where it is not associated with a value`.
+
+**Cause :** La fonction lit la variable puis la réaffecte dans le même corps, par exemple avec `+=`. Python la traite donc comme locale avant même qu'elle ait une valeur[^python-faq-programming].
+
+**Correction :** Passe la valeur en paramètre à la fonction et renvoie le résultat avec `return`. Mets ensuite à jour la variable appelante : `daily_total = add_sale(daily_total, amount)`.
+
+</Erreur>
+
+<Erreur titre="NameError après la fin d'une fonction">
+
+**Symptôme :** Python affiche `NameError: name 'discount' is not defined` après l'appel d'une fonction.
+
+**Cause :** La variable `discount` a été créée dans la fonction. Son espace de nommage local a été supprimé à la fin de l'appel[^python-doc-classes-en].
+
+**Correction :** Renvoie `discount` avec `return discount` et récupère la valeur à l'extérieur de la fonction.
+
+</Erreur>
+
+<MiniExercice id="portee-1">
+
+Lis le script suivant et prédis exactement les trois lignes qu'il va afficher, sans l'exécuter.
+
+```python
+bissap_price = 500
+
+
+def promo_day():
+    bissap_price = 350
+    print("Pendant la promo :", bissap_price)
+
+
+print("Avant :", bissap_price)
+promo_day()
+print("Après :", bissap_price)
+```
+
+<Solution>
+
+Le programme affiche :
+
+```text
+Avant : 500
+Pendant la promo : 350
+Après : 500
+```
+
+**Raisonnement :** `bissap_price = 500` est une variable globale du module. Dans `promo_day()`, l'affectation `bissap_price = 350` crée une variable locale distincte. Elle masque temporairement la variable globale. Quand `promo_day()` se termine, son espace local est détruit. La variable globale vaut donc toujours `500`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="portee-2">
+
+Le script ci-dessous plante avec une `UnboundLocalError` quand Fatou compte les clients servis. Corrige `register_client` sans utiliser `global`, puis vérifie que le compteur final vaut `2`.
+
+```python
+clients_served = 0
+
+
+def register_client():
+    clients_served += 1
+```
+
+<Solution>
+
+Il faut passer le compteur en paramètre et renvoyer la nouvelle valeur avec `return` :
+
+```python
+clients_served = 0
+
+
+def register_client(current_count):
+    # On renvoie le compteur augmenté sans toucher à l'espace global
+    return current_count + 1
+
+
+clients_served = register_client(clients_served)
+clients_served = register_client(clients_served)
+print(clients_served)
+```
+
+```text
+2
+```
+
+**Raisonnement :** en recevant `current_count` en paramètre, la fonction n'affecte plus de variable globale. Elle renvoie `current_count + 1` et reste facile à tester.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Chaque appel de fonction crée un espace de nommage local neuf, détruit à la fin de l'appel.
+- En lecture, Python suit la règle LEGB : Local, Enclosing (englobant), Global (module), puis Built-in (intégré).
+- Toute affectation dans une fonction rend la variable locale et masque une variable extérieure du même nom.
+- Lire puis réaffecter une variable globale dans une fonction sans `global` lève une `UnboundLocalError`.
+- Évite `global` : transmets les données par paramètres et renvoie le résultat avec `return`.
+
+</Notion>
+
+<Notion id="fonctions-pures" titre="Des fonctions sans effet de bord">
+
+Au marché de Sandaga, Fatou prépare une promotion de fin de mois sur ses beignets et ses jus. Elle demande à son neveu Ibrahima de calculer les nouveaux prix avec une remise. Elle veut aussi garder l'ancienne liste de prix pour comparer ses recettes sur son cahier.
+
+Ibrahima écrit une fonction qui modifie directement la liste reçue. Sa fonction affiche aussi le résultat avec `print()`. Quand Fatou veut relire les anciens prix, ils ont disparu. Elle ne peut pas non plus réutiliser le résultat ailleurs, car `print()` ne renvoie rien.
+
+Pour éviter ces surprises, écris des fonctions qui calculent sans rien modifier autour d'elles. C'est le principe d'une **fonction pure** (*pure function*).
+
+### Qu'est-ce qu'un effet de bord ?
+
+Tu appelles une fonction avec des arguments. Tu attends qu'elle fasse un calcul et renvoie un résultat avec `return`. Mais parfois, une fonction agit en plus sur le reste du programme. Elle modifie une liste reçue, change une variable globale ou affiche du texte à l'écran.
+
+Toute action visible hors de la fonction, en dehors de son `return`, est un **effet de bord** (*side effect*)[^python-doc-functional-en]. Même `print()` produit un effet de bord. Il envoie du texte à l'écran et ne renvoie aucune valeur utile[^python-doc-functional-en].
+
+À l'inverse, une fonction pure suit deux règles simples. D'abord, son résultat dépend uniquement des arguments que tu lui donnes[^python-doc-functional-en]. Ensuite, elle ne produit aucun effet de bord[^python-doc-functional-en]. À entrées identiques, une fonction pure renvoie toujours la même sortie.
+
+Imagine une calculatrice de poche. Quand tu tapes `500 * 0.9`, l'écran affiche `450`. Les chiffres écrits sur ton cahier de comptes ne changent pas. Une fonction avec effet de bord agit autrement. Elle prend ton cahier, raye les anciens prix au stylo et écrit les nouveaux par-dessus. L'information de départ est perdue.
+
+Cette image a une limite. Un vrai programme finit toujours par interagir avec l'extérieur. Il affiche un ticket avec `print()` ou enregistre des ventes dans un fichier. Le but n'est pas de supprimer tout effet de bord. Il faut plutôt les garder à la fin, hors des fonctions de calcul.
+
+### Pourquoi une fonction peut modifier une liste
+
+Tu te demandes sûrement comment une fonction modifie une liste créée dehors. En Python, une variable est un nom qui pointe vers un objet en mémoire[^python-doc-faq-en]. Lors d'un appel, Python passe une **référence** (*reference*) vers cet objet, et non une copie[^python-doc-controlflow-en].
+
+Le paramètre et la variable d'origine pointent alors vers le même objet en mémoire[^python-doc-faq-en]. La suite dépend du type de cet objet :
+
+- Un objet **immuable** (*immutable*), comme `int`, `str` ou `tuple`, ne peut pas changer[^python-doc-faq-en]. Toute opération qui transforme la valeur crée un nouvel objet sans toucher à l'original[^python-doc-faq-en].
+- Un objet **modifiable** (*mutable*), comme `list`, `dict` ou `set`, peut changer **en place** (*in-place*)[^python-doc-faq-en]. Toutes les variables qui pointent vers lui voient alors la modification[^python-doc-faq-en].
+
+C'est ce qui arrive avec `.append()`, `.sort()` ou `prices[0] = 450`. La liste d'origine est modifiée dans le dos du code appelant.
+
+De même, une fonction peut lire une variable globale définie hors de son bloc. Si elle la modifie avec `global`, elle crée un autre effet de bord[^python-doc-functional-en]. Une fonction pure évite cela : elle travaille uniquement avec ses paramètres et ses variables locales[^python-doc-functional-en].
+
+### Renvoyer une nouvelle valeur au lieu de modifier
+
+Pour garder tes fonctions pures, ne modifie pas les collections reçues en argument. Construis une nouvelle liste ou un nouveau dictionnaire dans la fonction. Renvoie ensuite ce nouvel objet avec `return`.
+
+Dans une fonction pure, tu peux tout à fait utiliser des variables locales et des boucles[^python-doc-functional-en]. Tant que ces changements restent internes à la fonction, elle reste pure[^python-doc-functional-en].
+
+Python donne déjà un bon exemple avec le tri. La méthode `list.sort()` modifie la liste sur place et renvoie `None` pour éviter toute confusion[^python-doc-sorting-en]. À l'opposé, `sorted()` ne touche pas à l'original et construit une nouvelle liste triée[^python-doc-sorting-en].
+
+Parfois, tu dois partir d'une liste ou d'un dictionnaire existant. Fais d'abord une copie avant de modifier quoi que ce soit. Copie une liste avec `[:]` et un dictionnaire avec `.copy()`[^python-doc-faq-en]. Cette copie superficielle suffit pour des valeurs simples. Si la collection contient d'autres listes ou dictionnaires, ces sous-objets restent partagés. Et pour renvoyer plusieurs résultats sans toucher aux arguments, renvoie un `tuple`[^python-doc-faq-en]. L'appelant peut ensuite déballer ce tuple dans plusieurs variables.
+
+![Comparaison entre une fonction avec effet de bord qui modifie la liste en place et une fonction pure qui renvoie une nouvelle liste sans toucher à l'original](./assets/fonctions-pures-schema.svg)
+
+<Exemple titre="Exemple 1 : modifier en place contre fonction pure">
+
+Voici la première version écrite par Ibrahima, puis sa version corrigée et pure.
+
+```python title="remise.py"
+# Version avec effet de bord : modifie la liste reçue
+def apply_discount_in_place(prices, rate):
+    for i in range(len(prices)):
+        prices[i] = round(prices[i] * (1 - rate))
+
+
+# Version pure : crée et renvoie une nouvelle liste
+def compute_discounted_prices(prices, rate):
+    # On construit une nouvelle liste locale sans toucher à prices
+    return [round(price * (1 - rate)) for price in prices]
+
+
+original_prices = [500, 750, 1000]
+promo_prices = compute_discounted_prices(original_prices, 0.10)
+print("Prix d'origine :", original_prices)
+print("Prix en promo  :", promo_prices)
+
+apply_discount_in_place(original_prices, 0.10)
+print("Après appel en place :", original_prices)
+```
+
+```text
+Prix d'origine : [500, 750, 1000]
+Prix en promo  : [450, 675, 900]
+Après appel en place : [450, 675, 900]
+```
+
+Avec `compute_discounted_prices()`, `original_prices` garde ses valeurs de départ. Avec `apply_discount_in_place()`, la liste d'origine est écrasée dès l'appel.
+
+</Exemple>
+
+### Séparer le calcul pur de l'affichage
+
+Un autre réflexe courant consiste à mettre `print()` à la fin d'une fonction de calcul. C'est une mauvaise habitude pour deux raisons.
+
+D'abord, une fonction sans `return` renvoie automatiquement `None`[^python-doc-controlflow-en]. Si tu essaies d'additionner ce `None` avec un nombre, ton programme plante.
+
+Ensuite, tu mélanges deux tâches différentes : calculer un nombre et l'afficher à l'écran. Demain, Fatou voudra peut-être enregistrer ses totaux dans un fichier. Une fonction qui affiche directement dans le terminal devient alors inutilisable.
+
+La bonne pratique est simple. La fonction pure calcule la valeur et la renvoie avec `return`. Le code principal récupère ce résultat, puis l'affiche avec `print()`.
+
+<Exemple titre="Exemple 2 : séparer calcul, copie de dictionnaire et affichage">
+
+Fatou ajoute un produit au tarif du vendredi sans changer la carte habituelle. Elle calcule ensuite le total d'une commande.
+
+```python title="tarifs_sandaga.py"
+def add_daily_item(menu, item_name, price):
+    # On copie le dictionnaire pour ne pas modifier la carte habituelle
+    updated_menu = menu.copy()
+    updated_menu[item_name] = price
+    return updated_menu
+
+
+def compute_order_total(menu, order):
+    # Calcul pur : on additionne sans rien afficher
+    total = 0
+    for item_name, quantity in order.items():
+        total += menu[item_name] * quantity
+    return total
+
+
+base_menu = {"beignet": 100, "bissap": 300}
+friday_menu = add_daily_item(base_menu, "thiakry", 500)
+customer_order = {"beignet": 4, "thiakry": 2}
+
+order_total = compute_order_total(friday_menu, customer_order)
+
+# L'affichage se fait uniquement à l'extérieur des fonctions de calcul
+print("Carte habituelle :", base_menu)
+print("Carte du vendredi :", friday_menu)
+print(f"Total à payer : {order_total} FCFA")
+```
+
+```text
+Carte habituelle : {'beignet': 100, 'bissap': 300}
+Carte du vendredi : {'beignet': 100, 'bissap': 300, 'thiakry': 500}
+Total à payer : 1400 FCFA
+```
+
+La carte habituelle `base_menu` reste intacte après l'ajout du thiakry. De plus, `order_total` est un entier réutilisable pour d'autres calculs.
+
+</Exemple>
+
+### Des fonctions faciles à tester et à déboguer
+
+Écrire des fonctions pures te fait gagner beaucoup de temps quand ton programme grandit. En effet, une fonction pure est bien plus simple à tester[^python-doc-functional-en]. Un test unitaire vérifie automatiquement qu'une fonction renvoie le bon résultat.
+
+Pour tester une fonction pure, tu ne prépares aucune variable globale ni aucun fichier[^python-doc-functional-en]. Tu lui donnes une entrée précise. Tu vérifies ensuite que sa sortie correspond à la valeur attendue[^python-doc-functional-en].
+
+Le débogage devient lui aussi plus rapide[^python-doc-functional-en]. Si le calcul final est faux, chaque fonction forme une étape claire. Tu contrôles ses entrées et ses sorties pour isoler vite l'erreur[^python-doc-functional-en].
+
+<Exemple titre="Exemple 3 : vérifier une fonction pure avec des tests simples">
+
+Ibrahima écrit quelques vérifications rapides pour sa fonction de remise.
+
+```python title="test_remise.py"
+def compute_discounted_prices(prices, rate):
+    return [round(price * (1 - rate)) for price in prices]
+
+
+# Tests simples : on vérifie les sorties et l'absence d'effet de bord
+sample = [500, 1000]
+result = compute_discounted_prices(sample, 0.20)
+
+print("Calcul correct :", result == [400, 800])
+print("Liste intacte  :", sample == [500, 1000])
+print("Liste vide     :", compute_discounted_prices([], 0.20) == [])
+```
+
+```text
+Calcul correct : True
+Liste intacte  : True
+Liste vide     : True
+```
+
+Chaque vérification affiche `True`. Tu vois tout de suite que le calcul est juste, même sur une liste vide. Tu confirmes aussi que `sample` n'a pas bougé.
+
+</Exemple>
+
+<Erreur titre="La liste d'origine change après l'appel de la fonction">
+
+**Symptôme** : après un appel à `sort_prices(prices)` ou `add_fee(prices)`, la liste `prices` a changé dehors.
+
+**Cause** : la fonction a utilisé une opération en place (`.sort()`, `.append()`, `prices[i] = ...`) sur la référence reçue.
+
+**Correction** : crée une nouvelle liste ou utilise `sorted()`, puis renvoie le résultat avec `return`.
+
+```python title="correction_liste.py"
+def sorted_prices(prices):
+    # sorted() renvoie une nouvelle liste sans modifier l'originale
+    return sorted(prices)
+
+
+prices = [750, 500, 1000]
+ordered = sorted_prices(prices)
+print("Originale :", prices)
+print("Triée     :", ordered)
+```
+
+```text
+Originale : [750, 500, 1000]
+Triée     : [500, 750, 1000]
+```
+
+</Erreur>
+
+<Erreur titre="TypeError en réutilisant le résultat d'une fonction qui fait print()">
+
+**Symptôme** : Python lève `TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'` après l'appel.
+
+**Cause** : la fonction affiche avec `print()` au lieu de `return` et renvoie donc `None` (comme vu à la leçon 3).
+
+**Correction** : remplace `print()` par `return` dans la fonction, puis affiche le résultat à l'extérieur.
+
+</Erreur>
+
+<MiniExercice id="fonctions-pures-1">
+
+Lis les deux fonctions ci-dessous et réponds aux questions sans exécuter le code :
+
+```python title="analyse_caisse.py"
+def record_sale(sales, amount):
+    sales.append(amount)
+    print("Vente ajoutée :", amount)
+
+
+def compute_average(sales):
+    return sum(sales) / len(sales)
+```
+
+1. Laquelle de ces deux fonctions est pure ?
+2. Quels sont les deux effets de bord présents dans `record_sale` ?
+3. Que renvoie `record_sale(day_sales, 500)` (en supposant `day_sales` déjà défini comme une liste) ?
+
+<Solution>
+
+1. La fonction `compute_average` est pure. Elle lit `sales`, calcule la moyenne et la renvoie avec `return` sans rien modifier ni afficher.
+2. `record_sale` produit deux effets de bord : elle modifie `sales` en place avec `.append(amount)` et affiche avec `print()`.
+3. Comme `record_sale` n'a pas d'instruction `return`, elle renvoie `None`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="fonctions-pures-2">
+
+Réécris la fonction `apply_tax_in_place(prices, tax_rate)` en une fonction pure nommée `compute_prices_with_tax(prices, tax_rate)`. Elle doit renvoyer une nouvelle liste d'entiers arrondis avec `round()`, sans modifier `prices`. Écris ensuite deux vérifications qui affichent `True`. La première teste `[1000, 2000]` avec un taux de `0.18`. La seconde vérifie que la liste d'origine reste intacte.
+
+```python title="exercice_taxe.py"
+def apply_tax_in_place(prices, tax_rate):
+    for i in range(len(prices)):
+        prices[i] = round(prices[i] * (1 + tax_rate))
+```
+
+<Solution>
+
+```python title="solution_taxe.py"
+def compute_prices_with_tax(prices, tax_rate):
+    return [round(price * (1 + tax_rate)) for price in prices]
+
+
+base_prices = [1000, 2000]
+taxed_prices = compute_prices_with_tax(base_prices, 0.18)
+
+print("Calcul correct :", taxed_prices == [1180, 2360])
+print("Liste intacte  :", base_prices == [1000, 2000])
+```
+
+```text
+Calcul correct : True
+Liste intacte  : True
+```
+
+La compréhension de liste crée une nouvelle liste au lieu de modifier `prices` par indice. La liste `base_prices` garde donc ses valeurs d'origine.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une fonction pure dépend uniquement de ses arguments et ne produit aucun effet de bord.
+- En Python, une fonction reçoit une référence vers les objets : modifier une liste en place change l'objet d'origine dehors.
+- Pour rester pur, crée et renvoie une nouvelle valeur (ou une copie avec `[:]` ou `.copy()`) via `return`.
+- Sépare toujours le calcul pur (`return`) de l'affichage (`print()`) pour réutiliser et tester tes fonctions.
+
+</Notion>
+
+<Notion id="decouper" titre="Découper un problème en petites fonctions">
+
+Au marché de Sandaga, à Dakar, Fatou veut maintenant éditer un bilan complet chaque soir. Son neveu Ibrahima reçoit une liste de montants bruts notés pendant la journée. Certains montants sont négatifs ou nuls à cause d'erreurs de saisie.
+
+Pour produire le reçu final, son programme doit enchaîner quatre opérations. Il doit d'abord écarter les montants invalides. Il doit ensuite calculer le sous-total des ventes. Il applique après cela une remise de 10 % si le sous-total atteint 10 000 FCFA. Enfin, il met en forme un résumé lisible pour Fatou.
+
+Ibrahima pourrait tout écrire dans une seule grande fonction de 40 lignes. Mais si le total est faux, il devra relire tout le bloc pour trouver l'erreur. Pire encore : il ne pourra pas réutiliser la remise ailleurs sans la recopier. Pour éviter ce bloc compact et fragile, il faut apprendre à découper un problème en petites fonctions.
+
+### Qu'est-ce que découper un problème ?
+
+Découper un problème consiste à séparer un grand traitement en plusieurs petites étapes simples[^python-howto-functional]. Chaque étape devient une fonction courte qui reçoit des données en entrée et renvoie un seul résultat clair en sortie[^python-howto-functional].
+
+Cette façon d'organiser un programme s'appelle la **modularité** (*modularity*). Au lieu d'écrire une grosse fonction qui fait tout en même temps, tu construis plusieurs petites briques spécialisées[^python-howto-functional]. Chaque brique accomplit une seule tâche bien définie[^python-howto-functional].
+
+Le Zen de Python (PEP 20) résume cette philosophie en deux principes célèbres[^pep-20]. Simple vaut mieux que complexe, et plat vaut mieux qu'imbriqué[^pep-20]. Une fonction de six lignes avec une seule boucle se lit d'un coup d'œil. Une fonction de quarante lignes avec trois boucles imbriquées oblige ton cerveau à retenir trop de détails à la fois.
+
+Pense à une cuisine de préparation de beignets bien organisée. Une personne tamise la farine. Une deuxième prépare la pâte. Une troisième surveille la friture et une quatrième emballe les sachets. Chaque poste a un rôle précis et passe son résultat au poste suivant.
+
+Cette image a toutefois une limite. Dans une cuisine réelle, plusieurs personnes travaillent parfois en même temps et se parlent à voix haute. En Python, tes fonctions s'exécutent l'une après l'autre, dans un ordre strict. Elles ne communiquent que par les arguments qu'elles reçoivent et par la valeur qu'elles renvoient avec `return`.
+
+![Schéma comparant une grosse fonction monolithique qui mélange quatre tâches et quatre petites fonctions spécialisées assemblées dans une fonction principale](./assets/decouper-schema.svg)
+
+### Comment découper étape par étape
+
+Pour découper un problème sans hésiter, suis toujours la même démarche en quatre temps.
+
+#### 1. Repérer les étapes indépendantes
+
+Lis l'énoncé de ton problème et cherche les verbes d'action distincts. Dans le bilan de Fatou, on voit quatre verbes : nettoyer, additionner, remiser, formater. Chaque verbe correspond à une tâche qui a ses propres entrées et sa propre sortie.
+
+Demande-toi ensuite ce dont chaque étape a besoin. Pour nettoyer, il faut la liste brute, et l'on obtient une liste propre. Pour additionner, il faut la liste propre, et l'on obtient un nombre. Ce fil conducteur te donne déjà le squelette de ton programme.
+
+#### 2. Donner une seule responsabilité par fonction
+
+Une petite fonction doit faire une seule chose, et la faire bien[^python-howto-functional]. Elle est plus facile à spécifier, à écrire et à lire qu'une longue fonction complexe[^python-howto-functional].
+
+Le guide PEP 8 rappelle que le code est lu bien plus souvent qu'il n'est écrit[^pep-8]. Choisis donc un nom en `snake_case`, en minuscules avec des tirets bas[^pep-8]. Par exemple, `clean_amounts` et `apply_discount` annoncent tout de suite leur rôle. Le Zen de Python ajoute que si une fonction est facile à expliquer, c'est souvent une bonne piste[^pep-20].
+
+Sépare aussi chaque fonction par des lignes vides, comme le conseille le tutoriel officiel Python[^python-tutorial-controlflow]. Cet espace visuel aide l'œil à voir où commence et où finit chaque brique.
+
+#### 3. Isoler les calculs purs de l'affichage
+
+Une fonction qui calcule un montant ne doit pas appeler `print()`. Tu l'as vu dans la leçon précédente : `print()` affiche à l'écran au lieu de transmettre une donnée.
+
+Garde tes fonctions de calcul pures : elles reçoivent des données et renvoient un résultat avec `return`[^python-howto-functional]. Réserve le formatage à une petite fonction dédiée. Garde `print()` tout en bas du script pour l'affichage final.
+
+#### 4. Assembler les briques dans une fonction principale
+
+Une fois tes petites fonctions prêtes, tu peux les assembler. Cette capacité à combiner des briques simples pour bâtir un programme plus grand s'appelle la **composabilité** (*composability*)[^python-howto-functional].
+
+Tu écris alors une fonction orchestratrice, par exemple `build_daily_report(raw_amounts)`. Cette fonction n'effectue aucun calcul compliqué elle-même. Elle appelle chaque petite fonction dans l'ordre et passe la sortie de l'une comme entrée de la suivante. En lisant cette fonction principale, tu comprends toute l'histoire du programme en cinq lignes.
+
+### Pourquoi ce découpage te fait gagner du temps
+
+Au début, écrire quatre petites fonctions semble plus long qu'écrire un seul bloc. En pratique, ce découpage t'économise beaucoup d'efforts dès que le programme vit un peu.
+
+D'abord, tu repères les bugs beaucoup plus vite. Chaque petite fonction forme un point de contrôle clair entre ses entrées et sa sortie[^python-howto-functional]. Si le bilan final est faux, tu vérifies chaque résultat intermédiaire. Tu isoles ainsi tout de suite la fonction coupable[^python-howto-functional].
+
+Ensuite, tu peux écrire un test unitaire pour chaque fonction[^python-howto-functional]. Tu donnes à une fonction isolée une entrée choisie et tu contrôles sa sortie[^python-howto-functional]. Tu n'as pas besoin de simuler tout le programme pour tester si la remise s'applique bien à 10 000 FCFA[^python-howto-functional].
+
+Enfin, tu te constitues peu à peu une boîte à outils réutilisable[^python-howto-functional]. Tu pourras reprendre `clean_amounts` ou `apply_discount` dans le bilan de la semaine ou du mois sans réécrire une seule ligne[^python-howto-functional].
+
+<Exemple titre="Exemple 1 : passer d'une grosse fonction à quatre briques assemblées">
+
+Voici comment Ibrahima transforme son premier brouillon compact en un jeu de quatre petites fonctions claires, pilotées par `build_daily_report`.
+
+```python title="bilan_decoupe.py"
+def clean_amounts(raw_amounts):
+    # Garder uniquement les montants strictement positifs
+    valid = []
+    for amount in raw_amounts:
+        if amount > 0:
+            valid.append(amount)
+    return valid
+
+
+def compute_subtotal(amounts):
+    # Calculer la somme des montants valides
+    return sum(amounts)
+
+
+def apply_discount(subtotal, threshold=10000, rate=0.10):
+    # Appliquer la remise si le seuil est atteint
+    if subtotal >= threshold:
+        return round(subtotal * (1 - rate))
+    return subtotal
+
+
+def format_summary(count, subtotal, final_total):
+    # Mettre en forme le résumé texte pour Fatou
+    return (
+        f"Ventes valides : {count} | "
+        f"Brut : {subtotal} FCFA | "
+        f"Net : {final_total} FCFA"
+    )
+
+
+def build_daily_report(raw_amounts):
+    # Orchestrer les quatre étapes dans l'ordre
+    valid_amounts = clean_amounts(raw_amounts)
+    subtotal = compute_subtotal(valid_amounts)
+    final_total = apply_discount(subtotal)
+    return format_summary(len(valid_amounts), subtotal, final_total)
+
+
+sales_day = [3500, -500, 4200, 0, 2800]
+print(build_daily_report(sales_day))
+```
+
+```text
+Ventes valides : 3 | Brut : 10500 FCFA | Net : 9450 FCFA
+```
+
+Regarde `build_daily_report` : ses cinq lignes se lisent comme un plan d'action. Chaque petite fonction reste courte, plate, séparée par deux lignes vides et facile à vérifier seule.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : tester chaque brique puis réutiliser pour la semaine">
+
+Grâce au découpage, Ibrahima vérifie d'abord chaque brique sur des cas précis, y compris des cas limites. Il assemble ensuite `compute_subtotal` et `apply_discount` dans une nouvelle fonction pour le bilan hebdomadaire.
+
+```python title="tests_et_reutilisation.py"
+def clean_amounts(raw_amounts):
+    # Garder uniquement les montants strictement positifs
+    return [amount for amount in raw_amounts if amount > 0]
+
+
+def compute_subtotal(amounts):
+    # Additionner les montants d'une liste
+    return sum(amounts)
+
+
+def apply_discount(subtotal, threshold=10000, rate=0.10):
+    # Appliquer la remise si le seuil est atteint
+    if subtotal >= threshold:
+        return round(subtotal * (1 - rate))
+    return subtotal
+
+
+# Tests unitaires rapides sur chaque brique isolée
+print("Nettoyage mixte :", clean_amounts([1000, -200, 0, 500]) == [1000, 500])
+print("Nettoyage vide  :", clean_amounts([]) == [])
+print("Sous seuil      :", apply_discount(9900) == 9900)
+print("Au seuil        :", apply_discount(10000) == 9000)
+
+
+def build_weekly_total(daily_totals):
+    # Réutiliser les briques existantes avec un seuil hebdomadaire plus haut
+    week_subtotal = compute_subtotal(daily_totals)
+    return apply_discount(week_subtotal, threshold=50000, rate=0.15)
+
+
+week_sales = [12000, 9500, 14000, 11000, 8500]
+print("Total semaine net :", build_weekly_total(week_sales), "FCFA")
+```
+
+```text
+Nettoyage mixte : True
+Nettoyage vide  : True
+Sous seuil      : True
+Au seuil        : True
+Total semaine net : 46750 FCFA
+```
+
+Aucune ligne de calcul n'a été dupliquée pour la semaine. Chaque ligne de test affiche `True` quand la brique renvoie la valeur attendue. Tu découvriras au chapitre 14 le mot-clé `assert` pour automatiser ces vérifications.
+
+</Exemple>
+
+### Savoir s'arrêter : éviter le découpage excessif
+
+Découper est utile, mais créer trop de micro-fonctions nuit aussi à la lecture. Une fonction d'une seule ligne qui fait `return a + b` ajoute un nom à retenir pour une opération déjà évidente. Tu obliges alors la personne qui lit ton code à sauter sans cesse d'un endroit à l'autre du fichier.
+
+Crée une nouvelle fonction si elle répond à un de ces trois critères :
+- elle nomme une étape métier claire ;
+- elle évite de copier un calcul ;
+- elle simplifie un bloc trop long ou trop imbriqué.
+
+<Erreur titre="Tout mélanger dans une fonction fourre-tout">
+
+**Symptôme :** Tu as écrit `process_day(sales)` qui filtre, calcule la remise et affiche avec `print()`. Tu ne peux pas réutiliser le calcul de la remise pour le bilan de la semaine. L'affichage du jour s'exécute à chaque appel.
+
+**Cause :** Plusieurs responsabilités sont collées ensemble, et l'effet de bord `print()` remplace la valeur de retour.
+
+**Correction :** Sépare le calcul pur (avec `return`) de l'affichage, et découpe chaque étape en une petite fonction dédiée.
+
+```python title="separation_calcul_affichage.py"
+# À éviter : calcul et affichage mélangés
+def process_day_bad(sales):
+    total = sum([x for x in sales if x > 0])
+    if total >= 10000:
+        total = round(total * 0.9)
+    print(f"Total : {total} FCFA")
+
+
+# Correct : une fonction pure qui calcule, une autre qui affiche
+def compute_net_total(sales):
+    valid = [x for x in sales if x > 0]
+    total = sum(valid)
+    if total >= 10000:
+        return round(total * 0.9)
+    return total
+
+
+print(f"Total : {compute_net_total([6000, 5000])} FCFA")
+```
+
+```text
+Total : 9900 FCFA
+```
+
+</Erreur>
+
+<Erreur titre="Créer des fonctions inutiles d'une ligne triviale">
+
+**Symptôme :** Ton script contient dix fonctions de deux lignes comme `def add_prices(a, b): return a + b`, ce qui rend la lecture hachée.
+
+**Cause :** Tu as voulu découper chaque opérateur Python en fonction séparée au lieu de regrouper des tâches métier cohérentes.
+
+**Correction :** Garde les opérations élémentaires directement dans le code, et réserve les fonctions aux vraies étapes du problème.
+
+</Erreur>
+
+<MiniExercice id="decouper-1">
+
+Ibrahima a écrit cette fonction de 15 lignes pour préparer les étiquettes de prix :
+
+```python
+def make_labels(items):
+    # items est une liste de tuples (nom, prix)
+    lines = []
+    for name, price in items:
+        if price > 0:
+            clean_name = name.strip().title()  # met une majuscule à chaque mot
+            final_price = round(price * 1.18)
+            lines.append(f"{clean_name} : {final_price} FCFA")
+    for line in lines:
+        print(line)
+```
+
+Propose un découpage en trois petites fonctions en `snake_case`. Donne leur nom et leur rôle en une phrase. Indique ensuite ce que fait la fonction principale.
+
+<Solution>
+
+On sépare d'abord le nettoyage d'un article, puis le calcul avec taxe, puis la mise en forme :
+
+1. `format_item_name(name)` : nettoie les espaces et met les majuscules initiales (`name.strip().title()`).
+2. `apply_tax(price, rate=0.18)` : calcule et renvoie le prix arrondi avec la taxe.
+3. `format_label(name, final_price)` : renvoie la chaîne `"Nom : Prix FCFA"`.
+
+La fonction principale `build_labels(items)` filtre les prix positifs et appelle ces trois fonctions. Elle renvoie la liste des étiquettes sans appeler `print()`. L'affichage se fait ensuite à l'extérieur.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="decouper-2">
+
+Écris deux petites fonctions puis assemble-les dans une fonction principale :
+
+1. `compute_cart_subtotal(items)` : reçoit une liste de tuples `(nom, prix)` et renvoie la somme des prix positifs.
+2. `apply_delivery(subtotal, free_above=5000, fee=500)` : ajoute `fee` si `subtotal` est strictement positif et inférieur à `free_above`, sinon renvoie `subtotal`.
+3. `compute_final_bill(items)` : appelle les deux fonctions précédentes et renvoie le montant final.
+
+Teste `compute_final_bill([("Beignet", 1500), ("Bissap", 1000)])` et `compute_final_bill([("Plateau", 6000)])`.
+
+<Solution>
+
+```python title="facture_decoupee.py"
+def compute_cart_subtotal(items):
+    # Additionner uniquement les prix positifs des articles
+    total = 0
+    for name, price in items:
+        if price > 0:
+            total += price
+    return total
+
+
+def apply_delivery(subtotal, free_above=5000, fee=500):
+    # Ajouter la livraison pour les paniers non vides sous le seuil
+    if 0 < subtotal < free_above:
+        return subtotal + fee
+    return subtotal
+
+
+def compute_final_bill(items):
+    # Assembler le calcul du sous-total puis la règle de livraison
+    subtotal = compute_cart_subtotal(items)
+    return apply_delivery(subtotal)
+
+
+print(compute_final_bill([("Beignet", 1500), ("Bissap", 1000)]))
+print(compute_final_bill([("Plateau", 6000)]))
+```
+
+```text
+3000
+6000
+```
+
+Chaque fonction a un seul rôle : `compute_cart_subtotal` gère les articles, et `apply_delivery` gère la livraison. La fonction `compute_final_bill` les enchaîne clairement.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Découper un problème crée une petite fonction par tâche précise, au lieu d'une longue fonction.
+- La modularité rend le code plus facile à lire, à débugger et à tester unitairement.
+- Garde les fonctions de calcul pures (avec `return`) et sépare-les de l'affichage avec `print()`.
+- Assemble tes briques dans une fonction principale lisible qui décrit l'enchaînement des étapes.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'">
+
+**Symptôme** : Python s'arrête avec `TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'` quand tu calcules avec le retour d'une fonction (leçons 1 et 3).
+
+**Cause** : la fonction affiche avec `print()` au lieu de renvoyer avec `return`. Une fonction sans `return` renvoie `None`.
+
+**Correction** : renvoie la valeur calculée avec `return` dans la fonction, et garde `print()` à l'extérieur pour l'affichage.
+
+</Erreur>
+
+<Erreur titre="TypeError sur le nombre ou le nom des arguments à l'appel">
+
+**Symptôme** : Python lève `TypeError: display_sale() missing 1 required positional argument: 'unit_price'` ou `TypeError: calculate_total() got multiple values for argument 'unit_price'` (leçons 2 et 4).
+
+**Cause** : un paramètre obligatoire manque à l'appel. Ou bien un paramètre reçoit deux valeurs (par position puis par nom).
+
+**Correction** : fournis tous les arguments obligatoires. Passe chaque argument une seule fois, par position ou par nom.
+
+</Erreur>
+
+<Erreur titre="SyntaxError : erreur d'ordre dans def ou dans l'appel">
+
+**Symptôme** : Python refuse de lancer le script avec `SyntaxError: positional argument follows keyword argument` ou `SyntaxError: parameter without a default follows parameter with a default` (leçon 4).
+
+**Cause** : dans `def`, un paramètre obligatoire suit un paramètre avec défaut. À l'appel, un argument positionnel suit un argument nommé.
+
+**Correction** : dans `def`, mets les paramètres obligatoires avant ceux avec défaut. À l'appel, mets les arguments positionnels avant les nommés.
+
+</Erreur>
+
+<Erreur titre="Des données d'un ancien appel apparaissent dans une liste ou un dictionnaire">
+
+**Symptôme** : deux appels successifs sans deuxième argument partagent la même liste ou le même dictionnaire (leçon 5).
+
+**Cause** : tu as écrit `order=[]` ou `ledger={}` dans `def`. Python évalue les valeurs par défaut une seule fois au `def`. Il réutilise ensuite le même objet modifiable à chaque appel.
+
+**Correction** : utilise `None` comme valeur sentinelle (`order=None`), puis crée une collection neuve dans la fonction avec `if order is None: order = []`.
+
+</Erreur>
+
+<Erreur titre="UnboundLocalError lors d'une mise à jour avec +=">
+
+**Symptôme** : Python lève `UnboundLocalError: cannot access local variable 'daily_total' where it is not associated with a value` (leçon 6).
+
+**Cause** : la fonction lit une variable puis la réaffecte dans le même corps (par exemple `daily_total += amount`). Python la classe alors comme variable locale avant même qu'elle ait reçu une valeur.
+
+**Correction** : passe la valeur en paramètre (`current_total`). Renvoie ensuite le nouveau total avec `return` au lieu de modifier une variable globale.
+
+</Erreur>
+
+<Erreur titre="La liste d'origine change après l'appel de la fonction">
+
+**Symptôme** : la liste ou le dictionnaire passé en argument change à l'extérieur après l'appel (leçon 7).
+
+**Cause** : la fonction modifie la collection en place (`.append()`, `.sort()`). Cela crée un effet de bord sur la référence reçue.
+
+**Correction** : renvoie une nouvelle collection (compréhension, `sorted()`, `.copy()`). Garde les affichages hors des fonctions de calcul.
+
+</Erreur>
+
+<Resume>
+
+- Une fonction regroupe un traitement réutilisable sous un nom clair en `snake_case` pour supprimer la duplication de code.
+- `def` définit la fonction, ses paramètres et sa docstring (`"""..."""`) sans l'exécuter. Le code tourne lors de l'appel avec parenthèses.
+- `return` quitte la fonction et transmet un résultat (ou un tuple). Sans `return`, la fonction renvoie `None`.
+- Les valeurs par défaut (`param=valeur`) et les arguments nommés (`nom=valeur`) rendent les appels plus courts et plus lisibles.
+- N'utilise jamais `[]`, `{}` ou `set()` comme valeur par défaut : passe `None` et teste `if param is None:`.
+- Python suit la règle LEGB (Local, Enclosing, Global, Built-in). Préfère les paramètres et `return` à `global`.
+- Une fonction pure dépend uniquement de ses arguments. Elle n'a aucun effet de bord (pas de modification en place ni de `print()`).
+- Découpe un problème en petites fonctions à responsabilité unique. Assemble-les ensuite dans une fonction principale lisible et testable.
+- Passe maintenant aux exercices `0.1-ex42` à `0.1-ex46`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| argument (l', m.) | *argument* | Valeur donnée à une fonction entre ses parenthèses : dans `print("Prix :", 100)`, deux arguments | « ar-guiou-mènt » |
+| argument nommé (l', m.) | *keyword argument* | Argument donné avec son nom, un signe `=` et sa valeur : `sep=" \| "` | « ki-weurd ar-guiou-mènt » |
+| argument positionnel (l', m.) | *positional argument* | Argument passé à une fonction sans son nom, associé au paramètre selon sa position dans l'appel | — |
+| composabilité (la) | *composability* | Capacité à assembler de petites fonctions existantes pour construire un traitement plus grand | — |
+| def | — | Mot-clé Python qui introduit la définition d'une fonction (`def nom():`) | « dèf » |
+| docstring (la) | *documentation string*, chaîne de documentation | Chaîne littérale placée en première instruction d'une fonction, d'une classe ou d'un module, stockée dans `__doc__` | « dok-string » |
+| duplication de code (la) | *code duplication* | Répétition d'un même bloc d'instructions à plusieurs endroits d'un programme | — |
+| early return (l', m.) | retour anticipé | Technique qui consiste à quitter tôt une fonction avec `return` dès qu'une condition particulière ou d'erreur est vérifiée, afin d'éviter les blocs imbriqués | « eur-li ri-teurne » |
+| effet de bord (l', m.) | *side effect* | Action produite par un code en plus de renvoyer une valeur (afficher à l'écran, écrire dans un fichier, modifier une variable ou une collection existante) | — |
+| espace de nommage (l', m.) | *namespace* | Espace où Python associe les noms (variables, fonctions, modules) aux objets correspondants pour éviter les collisions | « nèïm-spèïss » |
+| fonction (la) | *function* | Bloc de code nommé qu'on peut appeler plusieurs fois | — |
+| fonction pure (la) | *pure function* | Fonction dont le résultat dépend uniquement de ses arguments et qui ne produit aucun effet de bord (elle ne modifie rien à l'extérieur et n'affiche rien) | — |
+| immuable | *immutable* | Qui ne peut pas être modifié après sa création (comme les chaînes `str` en Python) | — |
+| modifiable | *mutable* | Qui peut être modifié sur place après sa création, comme une liste en Python (contraire d'immuable) | — |
+| modularité (la) | *modularity* | Découpage d'un programme en petites fonctions indépendantes qui ont chacune un rôle précis | — |
+| mutable default (le) | valeur par défaut modifiable | Objet modifiable (`[]`, `{}`, `set()`) placé comme valeur par défaut dans un `def`, évalué une seule fois et partagé entre les appels qui omettent cet argument | « miou-ta-beul di-folt » |
+| paramètre (de fonction) (le) | *parameter* | Nom écrit entre les parenthèses d'une définition `def` pour recevoir un argument lors de l'appel | — |
+| portée (la) | *scope* | Zone textuelle d'un programme Python où un espace de nommage est directement accessible sans préfixe | — |
+| règle LEGB (la) | *LEGB rule* | Ordre suivi par Python pour chercher un nom : Local, Enclosing (englobant), Global (module), puis Built-in (intégré) | « èl-e-djé-bé » |
+| return (le) | — | Mot-clé Python qui évalue une expression, quitte immédiatement la fonction en cours et transmet la valeur obtenue au code appelant | « ri-teurne » |
+| singleton (le) | — | Objet dont il n'existe qu'une seule instance en mémoire dans tout le programme (`None`) | « sin-gle-tonne » |
+| snake_case (le) | — | Convention de nommage PEP 8 en minuscules avec des tirets bas entre les mots (`unit_price`) | « snèïk-kèïss » |
+| test unitaire (le) | *unit test* | Test qui vérifie le comportement d'une seule fonction isolée à partir d'entrées choisies | — |
+| UnboundLocalError (l', f.) | erreur de variable locale non liée | Exception (sous-classe de `NameError`) levée quand une fonction lit une variable locale avant qu'une valeur lui soit associée | « eun-baound-lo-keul-è-reur » |
+| valeur de retour (la) | *return value* | Valeur transmise par une fonction au code qui l'a appelée via `return` (`None` par défaut si aucun résultat n'est précisé) | — |
+| valeur par défaut (la) | *default value* | Valeur de secours renvoyée par une fonction ou prise par un paramètre quand rien d'autre n'est fourni | — |
+| valeur sentinelle (la) | *sentinel value* | Valeur neutre (souvent `None` en Python) utilisée comme signal pour indiquer qu'aucune valeur ou collection n'a été fournie lors de l'appel | — |
+
+</Vocabulaire>
+
+[^python-tutorial-controlflow]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 9 décembre 2026.
+
+[^pep-8]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 9 décembre 2026.
+
+[^pep-20]: Python Software Foundation, [« PEP 20 – The Zen of Python »](https://peps.python.org/pep-0020/) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-controlflow-en]: Python Software Foundation, [« 4. More Control Flow Tools — Defining Functions »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-controlflow-fr]: Python Software Foundation, [« 4. D'autres outils de contrôle de flux — Définir des fonctions »](https://docs.python.org/fr/3/tutorial/controlflow.html) (français), consultée le 9 décembre 2026.
+
+[^python-faq-programming]: Python Software Foundation, [« Programming FAQ — What is the difference between arguments and parameters? »](https://docs.python.org/3/faq/programming.html) (anglais), consultée le 9 décembre 2026.
+
+[^pep-0257]: Python Software Foundation, [« PEP 257 – Docstring Conventions »](https://peps.python.org/pep-0257/) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-simple-stmts]: Python Software Foundation, [« 7. Simple statements »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-tutorial-datastructures]: Python Software Foundation, [« 5. Data Structures — The Python Tutorial »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-compound-stmts-en]: Python Software Foundation, [« 8. Compound statements »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-expressions-en]: Python Software Foundation, [« 6. Expressions »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-faq-en]: Python Software Foundation, [« Programming FAQ — Python 3.15.3 documentation »](https://docs.python.org/3/faq/programming.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-classes-en]: Python Software Foundation, [« 9. Classes — Python Scopes and Namespaces »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-ref-executionmodel]: Python Software Foundation, [« 4. Execution model »](https://docs.python.org/3/reference/executionmodel.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-functional-en]: Python Software Foundation, [« Functional Programming HOWTO — Python 3.15.3 documentation »](https://docs.python.org/3/howto/functional.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-sorting-en]: Python Software Foundation, [« Sorting Techniques — Python 3.15.3 documentation »](https://docs.python.org/3/howto/sorting.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-howto-functional]: Python Software Foundation, [« Functional Programming HOWTO — Python 3.15.3 documentation »](https://docs.python.org/3/howto/functional.html) (anglais), consultée le 9 décembre 2026.
