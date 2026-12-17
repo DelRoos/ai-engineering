@@ -1,0 +1,2628 @@
+---
+id: "0.1"
+chapitre: 15
+titre: "Les classes"
+parcours: "00-fondations"
+objectifs: [O6]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-17
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O6** — modéliser des données et des comportements avec des classes simples et des `dataclass`.
+- Définir une classe en `CapWords`, créer des instances indépendantes et vérifier un type avec `isinstance()`.
+- Initialiser et valider chaque objet dès sa création avec `__init__` et `self`, sans valeur par défaut modifiable.
+- Regrouper des actions dans des méthodes d'instance et éviter qu'un attribut ne masque une méthode.
+- Distinguer les variables de classe partagées des variables d'instance propres à chaque objet.
+- Écrire des constructeurs alternatifs avec `@classmethod` (`cls`) et des utilitaires avec `@staticmethod`.
+- Appliquer la convention du simple tiret bas (`_`) pour les membres non publics et comprendre le `name mangling` (`__`).
+- Personnaliser l'affichage (`__str__`, `__repr__`), la comparaison (`__eq__`, `NotImplemented`) et la longueur (`__len__`).
+- Générer `__init__`, `__repr__` et `__eq__` avec `@dataclass`, ainsi que `field(default_factory=...)`, `asdict()` et `frozen=True`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 14 du module `0.1` (variables, collections, fonctions, `namedtuple`, exceptions et `raise`).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Jusqu'ici, tu as rangé tes données dans des dictionnaires et écrit tes traitements dans des fonctions séparées. À Dakar, Moussa gère son épicerie et Fatou tient son étal de beignets à Sandaga. À Bamako, Mariam suit les commandes de mangues séchées, tandis qu'à Abidjan, Kouassi enregistre les colis à la gare d'Adjamé. Quand leurs programmes grandissent, séparer les données et les fonctions multiplie les oublis et les erreurs.
+
+Les classes réunissent données et actions dans un même type sur mesure. Ce quinzième chapitre te guide en huit leçons :
+
+- leçon 1 : créer une classe en `CapWords`, fabriquer des instances et tester leur type ;
+- leçon 2 : initialiser et valider chaque objet dès sa création avec `__init__` et `self` ;
+- leçon 3 : écrire des méthodes d'instance pour agir sur les attributs de l'objet ;
+- leçon 4 : séparer les variables de classe partagées des variables d'instance ;
+- leçon 5 : ajouter des constructeurs alternatifs (`@classmethod`) et des utilitaires (`@staticmethod`) ;
+- leçon 6 : protéger les détails internes avec `_` et comprendre le `name mangling` (`__`) ;
+- leçon 7 : personnaliser `__str__`, `__repr__`, `__eq__` et `__len__` ;
+- leçon 8 : simplifier les classes de données avec `@dataclass`, `field`, `asdict` et `frozen=True`.
+
+</Pourquoi>
+
+<Notion id="classes" titre="Créer une classe et ses objets">
+
+Moussa tient une épicerie de quartier à Dakar. Dans son script Python, il représente chaque produit avec un dictionnaire. Un produit possède un nom, un prix en FCFA et une quantité en stock. Des fonctions séparées calculent ensuite le total d'une vente ou mettent à jour le stock.
+
+Au bout de quelques semaines, le code devient difficile à suivre. Les données d'un produit vivent dans un dictionnaire, tandis que les fonctions vivent ailleurs. De plus, Python ne distingue pas un dictionnaire de produit d'un dictionnaire quelconque. Comment créer un vrai type `Product`, propre et reconnaissable partout dans le programme ?
+
+### Regrouper données et comportements dans une classe
+
+En Python, la solution s'appelle une **classe** (*class*). Une classe rassemble dans un même endroit des données et des fonctionnalités liées. Quand tu définis une classe, tu crées en réalité un nouveau **type** (*type*) d'objet en Python[^python-doc-classes].
+
+Jusqu'ici, tu as utilisé les types fournis par le langage, comme `int`, `str` ou `dict`. Avec une classe, tu inventes tes propres types adaptés à ton métier. Tu peux créer un type `Product` pour une épicerie ou un type `Client` pour un portefeuille mobile.
+
+Chaque objet créé avec cette classe porte ses propres **attributs** (*attribute*) pour retenir son état. Plus tard, il pourra aussi porter des **méthodes** (*method*). Ce sont des fonctions attachées à l'objet pour agir sur son état[^python-doc-classes]. Dans cette leçon, tu poses les fondations : créer la classe, fabriquer des objets et lire leurs attributs.
+
+### Définir une classe avec `class`
+
+Pour déclarer une classe minimale, écris `class`, le nom de la classe et deux-points. Le corps de la classe est un bloc indenté de quatre espaces. Si la classe est encore vide, écris simplement `pass` dedans.
+
+```python title="modele_produit.py"
+class Product:
+    """Représente un produit de l'épicerie."""
+    pass
+```
+
+Comme une fonction définie avec `def`, une définition de classe doit être exécutée par Python avant de produire son effet. Quand Python finit d'exécuter le bloc `class`, il fabrique un objet classe en mémoire et l'associe au nom `Product`[^python-doc-classes].
+
+Regarde bien la façon d'écrire le nom `Product`. En règle générale, la norme officielle **CapWords** demande de commencer chaque mot par une majuscule, sans tiret bas[^pep8]. On écrit donc `Product` ou `MobilePayment`, et non `product` ou `mobile_payment`. Cette habitude permet de reconnaître une classe au premier coup d'œil dans un fichier.
+
+### La classe et ses instances : le moule et les briques
+
+Il est essentiel de ne pas confondre la classe avec les objets qu'elle fabrique. Pense à un chantier à Thiès où un maçon utilise un moule à briques en métal. Le moule est unique : il décrit la forme générale d'une brique. Avec ce seul moule, le maçon fabrique des dizaines de briques concrètes, posées côte à côte au soleil.
+
+En Python, le moule est la **classe** (*class*), et chaque brique fabriquée est une **instance** (*instance*). Tu définis la classe `Product` une seule fois. Ensuite, tu fabriques autant d'instances que tu veux. Par exemple : une pour le lait caillé, une pour le riz parfumé, une pour le bissap.
+
+Si tu peins ou pèses une brique, les autres briques ne changent pas et le moule reste identique. De la même façon, modifier les données d'une instance ne touche ni à la classe, ni aux autres instances.
+
+Attention toutefois à la limite de cette analogie. Un moule en métal fixe tous les détails de la brique dès le départ. En Python, une classe minimale comme `class Product: pass` fabrique d'abord un objet vide[^python-doc-classes]. Tu peux ensuite y attacher des données librement après sa création.
+
+### Fabriquer un objet : l'instanciation
+
+Comment passer du plan à l'objet concret ? L'action de créer un objet à partir d'une classe s'appelle l'**instanciation** (*instantiation*). En Python, tu écris le nom de la classe suivi de parenthèses[^python-doc-classes]. Pour une classe minimale, cela ressemble à un appel de fonction sans argument.
+
+Quand tu écris `milk = Product()`, Python appelle l'objet classe `Product` et crée une nouvelle instance vide en mémoire[^python-doc-classes]. La variable `milk` pointe désormais vers cette instance toute neuve. Si tu écris ensuite `rice = Product()`, Python crée une deuxième instance indépendante.
+
+![Une classe Product sert de modèle pour créer deux instances indépendantes milk et rice avec leurs propres attributs](./assets/classes-schema.svg)
+
+Sur le schéma ci-dessus, `class Product:` reste au sommet comme modèle unique. Les deux flèches montrent deux appels à `Product()`. Chaque appel produit un bloc séparé en mémoire : `milk` à gauche et `rice` à droite.
+
+### Ajouter et lire des attributs avec le point
+
+Une fois l'instance créée, que peux-tu faire avec elle ? Les opérations sur une instance passent par des références d'attributs avec un point[^python-doc-classes]. Par exemple, `milk.price` désigne l'attribut `price` de l'objet `milk`.
+
+En Python, tu n'as pas besoin de déclarer les attributs de données à l'avance dans la classe. Comme une variable ordinaire, un attribut apparaît dès sa première affectation[^python-doc-classes].
+
+Tu écris donc `milk.name = "Lait caillé"` puis `milk.price = 650`. Python accroche ces deux valeurs directement à l'instance `milk`. L'instance `rice` ne possède pas ces attributs tant que tu ne les as pas affectés sur `rice`.
+
+<Exemple titre="Exemple 1 : créer une classe et deux instances indépendantes">
+
+```python title="epicerie_base.py"
+class Product:
+    """Modèle simple pour un produit d'épicerie."""
+
+    pass
+
+
+# Création de deux instances distinctes
+milk = Product()
+rice = Product()
+
+# Ajout d'attributs sur chaque instance
+milk.name = "Lait caillé"
+milk.price = 650
+
+rice.name = "Riz parfumé"
+rice.price = 1200
+
+print(milk.name, ":", milk.price, "FCFA")
+print(rice.name, ":", rice.price, "FCFA")
+print("Même objet ?", milk is rice)
+```
+
+```text
+Lait caillé : 650 FCFA
+Riz parfumé : 1200 FCFA
+Même objet ? False
+```
+
+</Exemple>
+
+La sortie affiche bien deux produits différents avec leurs propres prix. L'opérateur `is` renvoie `False` parce que chaque appel à `Product()` a réservé un emplacement distinct en mémoire.
+
+### Vérifier le type d'un objet avec `isinstance()`
+
+Comment vérifier qu'une variable contient bien un `Product` et non un dictionnaire ? Python fournit la fonction intégrée `isinstance(objet, Classe)` pour tester le type d'une instance[^python-doc-classes].
+
+Elle renvoie `True` si l'objet est une instance de la classe demandée ou d'une classe dérivée. Si l'objet n'est pas de ce type, elle renvoie `False`[^python-doc-functions]. L'exemple suivant utilise `isinstance()` avant de calculer le montant d'un article vendu à Dakar.
+
+<Exemple titre="Exemple 2 : calculer une vente et contrôler le type">
+
+```python title="calcul_vente.py"
+class Product:
+    """Produit vendu au détail."""
+
+    pass
+
+
+def line_total(item, quantity):
+    """Calcule le montant d'une ligne de vente en FCFA."""
+    if not isinstance(item, Product):
+        raise TypeError("Un objet Product est attendu.")
+    return item.price * quantity
+
+
+milk = Product()
+milk.name = "Lait caillé"
+milk.price = 650
+milk.stock = 12
+
+sugar = Product()
+sugar.name = "Sucre en poudre"
+sugar.price = 800
+sugar.stock = 5
+
+# Vente de 3 sachets de lait
+total = line_total(milk, 3)
+milk.stock = milk.stock - 3
+
+print(f"{milk.name} : {total} FCFA (stock restant : {milk.stock})")
+print("Stock de sucre :", sugar.stock)
+print("sugar est un Product :", isinstance(sugar, Product))
+print("Un dict est un Product :", isinstance({"price": 650}, Product))
+```
+
+```text
+Lait caillé : 1950 FCFA (stock restant : 9)
+Stock de sucre : 5
+sugar est un Product : True
+Un dict est un Product : False
+```
+
+</Exemple>
+
+La sortie confirme que `sugar` est reconnu comme un `Product`, tandis qu'un simple dictionnaire renvoie `False`. De plus, la baisse du stock sur `milk` laisse `sugar.stock` intact à `5`.
+
+Tu as peut-être remarqué une limite pratique dans ces deux exemples. Ajouter `.name`, `.price` et `.stock` à la main après chaque `Product()` reste long. Cela expose aussi aux oublis et aux fautes de frappe. Dans la prochaine leçon, tu verras la méthode spéciale `__init__`. Elle remplit et sécurise ces attributs dès la création de l'objet.
+
+### Le piège des parenthèses oubliées
+
+Lorsque tu crées une instance, les parenthèses après le nom de la classe sont obligatoires. Si tu écris `bissap = Product` sans parenthèses, tu n'instancies rien du tout. Python se contente de copier une référence vers la classe `Product` elle-même dans la variable `bissap`.
+
+Conséquence directe : `isinstance(bissap, Product)` renvoie `False`, car `bissap` est la classe et non une instance. Pire encore, `bissap.price = 500` modifie alors directement l'objet classe `Product`.
+
+<Exemple titre="Exemple 3 : oublier les parenthèses à l'instanciation">
+
+```python title="piege_parentheses.py"
+class Product:
+    pass
+
+
+# Erreur : oubli des parenthèses
+wrong_item = Product
+# Correct : appel avec parenthèses
+good_item = Product()
+
+print("wrong_item est une instance :", isinstance(wrong_item, Product))
+print("good_item est une instance :", isinstance(good_item, Product))
+print("wrong_item est la classe :", wrong_item is Product)
+```
+
+```text
+wrong_item est une instance : False
+good_item est une instance : True
+wrong_item est la classe : True
+```
+
+</Exemple>
+
+La sortie montre clairement l'écart entre `Product` et `Product()`. La variable `wrong_item` pointe vers la classe elle-même, alors que seule `good_item` est une vraie instance.
+
+<Erreur titre="isinstance(item, Product) renvoie False">
+
+**Symptôme** : `isinstance(item, Product)` vaut `False`, ou les attributs posés sur `item` modifient la classe elle-même au lieu d'un objet isolé.
+
+**Cause** : tu as oublié les parenthèses lors de la création (`item = Product` au lieu de `item = Product()`). Sans parenthèses, `item` désigne la classe et non une instance.
+
+**Correction** : ajoute toujours les parenthèses pour instancier la classe :
+
+```python title="correction_instanciation.py"
+class Product:
+    pass
+
+
+item = Product()
+item.name = "Bissap"
+print(isinstance(item, Product))
+```
+
+```text
+True
+```
+
+</Erreur>
+
+<Erreur titre="AttributeError: 'Product' object has no attribute 'price'">
+
+**Symptôme** : Python lève `AttributeError` au moment où tu veux lire `item.price`.
+
+**Cause** : l'attribut `price` n'a pas encore été affecté sur cette instance. Une faute de frappe lors de l'affectation produit aussi cette erreur.
+
+**Correction** : vérifie l'orthographe exacte de l'attribut et affecte-le avant toute lecture :
+
+```python title="correction_attribut.py"
+class Product:
+    pass
+
+
+item = Product()
+item.price = 500
+print(item.price)
+```
+
+```text
+500
+```
+
+</Erreur>
+
+<MiniExercice id="classes-1">
+
+Crée une classe `Client` qui respecte la convention **CapWords**, avec `pass` dans son corps. Fabrique ensuite deux instances `customer_1` et `customer_2`. Donne à chacune un attribut `name` et un attribut `balance` (solde en FCFA). Affiche enfin le résultat de `isinstance(customer_1, Client)`.
+
+<Solution>
+
+Déclare la classe avec une majuscule, puis appelle `Client()` deux fois pour obtenir deux objets séparés. Affecte ensuite les attributs avec le point :
+
+```python title="exo_client.py"
+class Client:
+    pass
+
+
+customer_1 = Client()
+customer_1.name = "Aïssatou"
+customer_1.balance = 15000
+
+customer_2 = Client()
+customer_2.name = "Ousmane"
+customer_2.balance = 8500
+
+print(customer_1.name, ":", customer_1.balance, "FCFA")
+print(isinstance(customer_1, Client))
+```
+
+```text
+Aïssatou : 15000 FCFA
+True
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="classes-2">
+
+Lis le code suivant sans l'exécuter tout de suite :
+
+```python title="exo_copie_reference.py"
+class Product:
+    pass
+
+
+a = Product()
+a.name = "Bissap"
+b = a
+b.name = "Gingembre"
+print(a.name)
+```
+
+Que va afficher `print(a.name)`, et pourquoi ? Quelle ligne faut-il modifier pour que `b` soit un deuxième produit indépendant de `a` ?
+
+<Solution>
+
+Le code affiche `Gingembre`. L'instruction `b = a` ne crée pas une nouvelle instance. Elle copie seulement la référence vers le même objet en mémoire (`a is b` vaut `True`). Modifier `b.name` change donc aussi `a.name`.
+
+Pour créer un deuxième produit indépendant, il faut remplacer `b = a` par une nouvelle instanciation : `b = Product()`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une **classe** (*class*) définit un nouveau type d'objet avec la syntaxe `class NomEnCapWords:`.
+- Appeler la classe avec des parenthèses (`Product()`) réalise l'**instanciation** et crée une nouvelle **instance** indépendante, d'abord vide.
+- On attache et on lit les attributs d'une instance avec le point (`milk.price = 650`).
+- `isinstance(objet, Classe)` renvoie `True` si `objet` est une instance de `Classe`.
+- À la leçon suivante, `__init__` automatisera l'ajout des attributs dès la création de chaque instance.
+
+</Notion>
+
+<Notion id="init-self" titre="Le constructeur __init__ et self">
+
+À Dakar, Fatou gère les stocks de beignets de son étal au marché Sandaga. Dans la leçon précédente, tu as créé une classe vide puis ajouté des attributs à la main. Imagine maintenant que Fatou enregistre cinquante lots de beignets chaque matin. Si elle doit taper `lot.flavor = "mil"` et `lot.price = 100` après chaque création, elle va vite oublier un champ. Pire encore, rien n'empêche d'enregistrer un prix négatif par erreur.
+
+Tu as besoin d'un mécanisme qui remplit et vérifie chaque nouvel objet dès sa naissance. En Python, ce rôle revient à la **méthode** (*method*) spéciale **`__init__`**, souvent appelée **constructeur** (*constructor*). Par convention, son premier paramètre s'appelle **`self`**[^python-doc-classes].
+
+### Ce qui se passe quand tu crées un objet
+
+Quand tu appelles le nom d'une classe comme une fonction, par exemple `Product("Bissap", 500)`, Python effectue une **instanciation** (*instantiation*)[^python-doc-classes-fr]. Il fabrique d'abord un **objet** (*object*) vide en mémoire[^python-doc-classes]. Cet objet appartient à la classe `Product`, mais il ne contient encore aucune donnée personnelle.
+
+Si la classe définit une méthode nommée `__init__`, Python l'appelle aussitôt sur ce nouvel objet[^python-doc-classes]. Les doubles tirets bas (underscore) de chaque côté signalent une méthode spéciale réservée par Python[^python-ref-datamodel]. Tous les arguments que tu écris entre les parenthèses de `Product(...)` sont transmis directement à `__init__`[^python-doc-classes]. L'**instance** (*instance*) n'est renvoyée à ton programme qu'une fois `__init__` terminée[^python-ref-datamodel].
+
+Pense à une fiche d'arrivée à l'entrée d'un entrepôt au port de Lomé. À l'arrivée d'un sac de cacao, le magasinier remplit son poids et son prix sur l'étiquette. Ensuite, il le range. Sans cette étape obligatoire à l'entrée, des sacs sans étiquette finiraient en rayon.
+
+Cette image a une limite importante. Un magasinier fatigué peut oublier une ligne ou écrire un poids négatif sur du papier. En Python, `__init__` peut bloquer la création de l'objet dès qu'une règle est enfreinte.
+
+![Fonctionnement de __init__ et passage implicite de self : 1. Appel Product("Bissap", 500), 2. Python crée un objet vide self, 3. Python appelle __init__(self, "Bissap", 500) qui valide puis fixe self.name et self.price, 4. L'instance prête est renvoyée](./assets/init-self-schema.svg)
+
+### Le rôle de `self` et son passage implicite
+
+Regarde attentivement la signature d'un constructeur : `def __init__(self, name, price):`. Tu remarques un décalage. À l'appel `Product("Bissap", 500)`, tu passes deux arguments. Pourtant, la définition de `__init__` attend trois paramètres : `self`, `name` et `price`.
+
+Pourquoi Python ne lève-t-il pas une erreur ? Parce que pour toute méthode d'instance, Python insère automatiquement l'objet concerné tout devant la liste des arguments[^python-doc-classes]. L'appel `Product("Bissap", 500)` transmet donc l'objet vide en premier, suivi de `"Bissap"`, puis de `500`[^python-doc-classes]. Le paramètre `self` reçoit cet objet tout neuf.
+
+Le mot `self` n'est pas un mot-clé réservé par le langage Python[^python-doc-classes]. Tu pourrais techniquement l'appeler `this` ou `objet`, et ton code fonctionnerait quand même[^python-doc-classes]. En pratique, toute la communauté Python utilise `self` par convention[^python-doc-classes]. Changer ce nom peut rendre ton code moins lisible pour d'autres développeurs. Certains outils d'analyse risquent aussi de s'y perdre[^python-doc-classes].
+
+À l'intérieur de `__init__`, il n'existe aucun raccourci pour désigner les données de l'objet[^python-doc-classes]. Tu dois toujours écrire `self.` devant chaque nom d'attribut[^python-doc-classes]. Quand tu écris `self.name = name`, Python crée l'**attribut** (*attribute*) `name` sur cette instance précise et y range la valeur reçue[^python-doc-classes]. Sans `self.`, `name` resterait une simple variable locale qui disparaît à la fin de `__init__`.
+
+### Chaque instance garde ses propres données
+
+Pourquoi `self` est-il indispensable ? Parce qu'une même classe sert souvent à fabriquer des dizaines d'objets différents. Si Fatou crée `morning_lot = BeignetBatch("mil", 100)` et `evening_lot = BeignetBatch("banane", 150)`, chaque variable désigne une instance distincte en mémoire.
+
+Lors du premier appel, `self` représente `morning_lot`. Lors du second appel, `self` représente `evening_lot`. Les attributs attachés à `self` appartiennent uniquement à cette instance précise[^python-doc-classes]. Modifier `morning_lot.price` plus tard ne change donc jamais `evening_lot.price`.
+
+<Exemple titre="Exemple 1 : initialiser des lots de beignets">
+
+```python title="beignet_batch.py"
+class BeignetBatch:
+    """Représente un lot de beignets préparé pour la vente."""
+
+    def __init__(self, flavor: str, unit_price: int, quantity: int = 12) -> None:
+        # Chaque attribut est attaché à l'instance en cours via self
+        self.flavor = flavor
+        self.unit_price = unit_price
+        self.quantity = quantity
+
+
+morning_lot = BeignetBatch("mil", 100)
+special_lot = BeignetBatch("banane", 150, quantity=24)
+
+print(f"{morning_lot.flavor} : {morning_lot.quantity} pièces à {morning_lot.unit_price} FCFA")
+print(f"{special_lot.flavor} : {special_lot.quantity} pièces à {special_lot.unit_price} FCFA")
+```
+
+```text
+mil : 12 pièces à 100 FCFA
+banane : 24 pièces à 150 FCFA
+```
+
+</Exemple>
+
+Regarde l'annotation de retour `-> None` sur `__init__`. Le constructeur ne doit renvoyer aucune valeur autre que `None`[^python-ref-datamodel]. Un `return` sans valeur (ou `return None`) reste autorisé. En revanche, écrire `return self` à la fin déclenche une `TypeError` lors de l'instanciation[^python-ref-datamodel]. L'instanciation renvoie déjà l'objet tout seul.
+
+Sur `morning_lot`, l'argument `quantity` est omis. Il prend donc sa valeur par défaut `12`. Sur `special_lot`, la valeur `24` remplace ce défaut.
+
+### Valeurs par défaut et piège des objets modifiables
+
+Comme n'importe quelle fonction Python, `__init__` accepte des paramètres avec une valeur par défaut. C'est très pratique pour rendre certains réglages optionnels, comme une quantité standard ou une remise à zéro. En revanche, méfie-toi des objets modifiables. Une liste `[]` ou un dictionnaire `{}` en valeur par défaut cache un piège[^python-doc-controlflow].
+
+Python évalue la valeur par défaut une seule fois. Il le fait quand il lit la définition de `__init__`[^python-doc-controlflow]. Elle n'est pas recréée à chaque nouvelle instance. Si tu écris `def __init__(self, name, tags=[]):` et `self.tags = tags`, toutes les instances qui omettent `tags` reçoivent exactement la même liste en mémoire[^python-doc-controlflow].
+
+C'est le piège du **mutable default** (en français : valeur par défaut modifiable) que tu as déjà croisé dans les fonctions. Dans une classe, ses conséquences sont encore plus trompeuses. Ajouter une note sur le lot de Fatou l'ajoute aussi sur le lot de Moussa, sans aucun message d'erreur.
+
+Pour éviter ce partage invisible, utilise toujours `None` comme valeur sentinelle dans la signature[^python-doc-controlflow]. Puis, à l'intérieur de `__init__`, crée une nouvelle liste si le paramètre vaut `None`[^python-doc-controlflow]. Si une liste est fournie, copie-la avec `list(tags)` pour que l'instance garde sa propre copie indépendante.
+
+### Valider les arguments dans `__init__`
+
+Initialiser un objet est aussi le meilleur moment pour protéger ton programme contre les données absurdes. À Bobo-Dioulasso, Mariam gère des caisses de karité. Un lot ne peut pas avoir un poids nul ou un prix négatif. Si tu acceptes `-500` à la création, l'objet semble valide. Le bug n'éclate que plus tard, au moment de faire la caisse.
+
+Pour bloquer ces erreurs tôt, vérifie chaque argument au tout début de `__init__`, avant d'affecter `self.attribut`. Ainsi, aucune donnée partielle n'est écrite si un test échoue. Si une valeur a le bon type mais viole une règle métier, lève une `ValueError` avec `raise ValueError(...)`. Si un texte est vide après `.strip()`, refuse-le de la même façon.
+
+Quand `raise ValueError(...)` s'exécute dans `__init__`, la création de l'objet s'interrompt immédiatement. Aucune instance invalide n'est renvoyée au code appelant. Le programmeur qui appelle ta classe voit tout de suite quel argument pose problème et pourquoi.
+
+<Exemple titre="Exemple 2 : valeurs par défaut sûres et validation">
+
+```python title="karite_crate.py"
+class KariteCrate:
+    """Caisse de beurre de karité validée dès sa création."""
+
+    def __init__(
+        self,
+        origin: str,
+        weight_kg: float,
+        notes: list[str] | None = None,
+    ) -> None:
+        # Validation avant de créer les attributs sur self
+        clean_origin = origin.strip()
+        if not clean_origin:
+            raise ValueError("L'origine de la caisse ne peut pas être vide.")
+        if weight_kg <= 0:
+            raise ValueError("Le poids en kilogrammes doit être strictement positif.")
+
+        self.origin = clean_origin
+        self.weight_kg = weight_kg
+        # Nouvelle liste à chaque instance si notes vaut None
+        self.notes = [] if notes is None else list(notes)
+
+
+crate_a = KariteCrate("Bobo-Dioulasso", 25.0)
+crate_b = KariteCrate("Korhogo", 18.5)
+crate_a.notes.append("Qualité export")
+
+print(crate_a.origin, crate_a.notes)
+print(crate_b.origin, crate_b.notes)
+
+try:
+    bad_crate = KariteCrate("Sikasso", -4.0)
+except ValueError as err:
+    print(f"Création refusée : {err}")
+```
+
+```text
+Bobo-Dioulasso ['Qualité export']
+Korhogo []
+Création refusée : Le poids en kilogrammes doit être strictement positif.
+```
+
+</Exemple>
+
+Regarde les deux premières lignes de la sortie : modifier `crate_a.notes` laisse `crate_b.notes` complètement vide. Et quand le poids vaut `-4.0`, le bloc `except ValueError` intercepte le refus proprement. L'objet `bad_crate` n'existe même pas en mémoire.
+
+<Erreur titre="TypeError : ... takes 2 positional arguments but 3 were given">
+
+**Symptôme :** tu appelles `Spice("Poivre", 500)` et Python lève `TypeError: Spice.__init__() takes 2 positional arguments but 3 were given`.
+
+**Cause :** tu as écrit `def __init__(name, price):` en oubliant `self` en premier paramètre. Comme Python passe toujours la nouvelle instance en premier argument, il compte trois arguments envoyés pour deux attendus.
+
+**Correction :** ajoute `self` tout au début des paramètres :
+
+```python title="fix_self.py"
+class Spice:
+    def __init__(self, name: str, price: int) -> None:
+        self.name = name
+        self.price = price
+
+
+item = Spice("Poivre", 500)
+print(item.name, item.price)
+```
+
+```text
+Poivre 500
+```
+
+</Erreur>
+
+<Erreur titre="Deux objets partagent la même liste">
+
+**Symptôme :** tu ajoutes un article au panier d'Aminata à Abidjan. Aussitôt, cet article apparaît aussi chez Koffi.
+
+**Cause :** tu as écrit `def __init__(self, owner, items=[]):` puis `self.items = items`. La liste `[]` est créée une seule fois à la lecture de la classe. Toutes les instances la partagent ensuite.
+
+**Correction :** utilise `None` comme valeur par défaut et crée une nouvelle liste dans `__init__`.
+
+```python title="fix_mutable_default.py"
+class Basket:
+    def __init__(self, owner: str, items: list[str] | None = None) -> None:
+        self.owner = owner
+        self.items = [] if items is None else list(items)
+
+
+aminata = Basket("Aminata")
+koffi = Basket("Koffi")
+aminata.items.append("Attiéké")
+
+print(aminata.owner, aminata.items)
+print(koffi.owner, koffi.items)
+```
+
+```text
+Aminata ['Attiéké']
+Koffi []
+```
+
+</Erreur>
+
+<MiniExercice id="init-self-1">
+
+Écris une classe `SpiceJar` qui représente un bocal d'épices vendu par Fatou. Son constructeur `__init__` accepte `name` (texte), `weight_grams` (entier) et `unit_price` (entier, `500` par défaut). Il lève `ValueError` si `name.strip()` est vide. Il lève aussi `ValueError` si `weight_grams` ou `unit_price` est nul ou négatif. Crée ensuite deux bocaux valides et affiche leurs attributs.
+
+<Solution>
+
+Il faut d'abord nettoyer `name` avec `.strip()`, vérifier les trois conditions d'erreur avec `raise ValueError(...)`, puis attacher chaque valeur à `self`.
+
+```python title="spice_jar.py"
+class SpiceJar:
+    """Bocal d'épices avec poids et prix validés à la création."""
+
+    def __init__(self, name: str, weight_grams: int, unit_price: int = 500) -> None:
+        clean_name = name.strip()
+        if not clean_name:
+            raise ValueError("Le nom de l'épice ne peut pas être vide.")
+        if weight_grams <= 0:
+            raise ValueError("Le poids doit être strictement positif.")
+        if unit_price <= 0:
+            raise ValueError("Le prix unitaire doit être strictement positif.")
+
+        self.name = clean_name
+        self.weight_grams = weight_grams
+        self.unit_price = unit_price
+
+
+jar_ginger = SpiceJar("Gingembre", 250)
+jar_pepper = SpiceJar("Piment doux", 100, unit_price=750)
+print(jar_ginger.name, jar_ginger.weight_grams, jar_ginger.unit_price)
+print(jar_pepper.name, jar_pepper.weight_grams, jar_pepper.unit_price)
+```
+
+```text
+Gingembre 250 500
+Piment doux 100 750
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="init-self-2">
+
+Lis le code suivant sans l'exécuter. Que va afficher `print(order_2.items)` ? Explique pourquoi, puis écris la version corrigée de la classe.
+
+```python title="buggy_order.py"
+class Order:
+    def __init__(self, client: str, items: list[str] = []) -> None:
+        self.client = client
+        self.items = items
+
+
+order_1 = Order("Moussa")
+order_2 = Order("Awa")
+order_1.items.append("Café Touba")
+print(order_2.items)
+```
+
+<Solution>
+
+`print(order_2.items)` affiche `['Café Touba']`, même si `order_2` appartient à Awa et n'a rien commandé. La liste `[]` est créée une seule fois à la lecture de `def __init__`. Ensuite, `order_1` et `order_2` la partagent. Pour corriger ce bug, remplace `items=[]` par `items=None` :
+
+```python title="fixed_order.py"
+class Order:
+    def __init__(self, client: str, items: list[str] | None = None) -> None:
+        self.client = client
+        self.items = [] if items is None else list(items)
+
+
+order_1 = Order("Moussa")
+order_2 = Order("Awa")
+order_1.items.append("Café Touba")
+print(order_1.items)
+print(order_2.items)
+```
+
+```text
+['Café Touba']
+[]
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'appel `ClassName(...)` crée une instance vide et exécute aussitôt la méthode spéciale `__init__`.
+- Python passe toujours la nouvelle instance en tout premier argument, nommé `self` par convention.
+- Écris `self.attribut = valeur` dans `__init__` pour stocker des données propres à chaque instance.
+- N'utilise jamais `[]` ou `{}` comme valeur par défaut dans `__init__` : mets `None`, puis crée la collection dans le corps.
+- Valide les arguments avec `raise ValueError(...)` avant d'écrire sur `self`. Aucun objet invalide ne sera créé.
+
+</Notion>
+
+<Notion id="methodes" titre="Attributs et méthodes">
+
+Fatou a déjà créé une classe pour son étal de beignets au marché de Sandaga, à Dakar. Grâce à `__init__`, chaque objet garde son stock et son prix unitaire. Pourtant, à chaque vente, Ibrahima modifie encore `stand.stock` et `stand.revenue` à la main depuis l'extérieur. Il risque d'oublier le chiffre d'affaires ou de noter un stock négatif. Pour éviter ces erreurs, l'objet doit porter ses propres actions.
+
+En Python, toute action sur une instance passe par le point pour lire ou modifier ses membres[^python-doc-classes]. Ces membres se rangent en deux familles : un **attribut** (*attribute*) de données ou une **méthode** (*method*). Un attribut de données contient une valeur propre à l'objet, comme `stand.stock` ou `stand.unit_price`. Ces attributs n'ont pas besoin d'être déclarés d'avance : ils existent dès qu'on leur affecte une valeur. Une méthode, elle, est une fonction définie dans la classe qui appartient à l'objet et agit sur lui.
+
+Tu connais déjà ce principe avec les listes de Python. Quand tu écris `items.append("beignet")`, `append` est une méthode qui modifie la liste `items`[^python-ref-datamodel]. Sur une classe que tu écris toi-même, le mécanisme est exactement le même. Certaines méthodes modifient l'objet sur place et ne renvoient rien (`None`), comme `sell` ou `restock`. D'autres méthodes lisent simplement les attributs pour calculer et renvoyer un résultat avec `return`.
+
+Pour bien distinguer les deux, pense à un compte Mobile Money sur ton téléphone. Ton numéro et ton solde sont des attributs : ils décrivent l'état actuel du compte. Envoyer de l'argent ou payer une facture sont des méthodes. Ce sont des actions qui vérifient les règles et mettent à jour ton solde.
+
+L'analogie a toutefois une limite. Sur un téléphone, l'application t'empêche de changer ton solde à la main. En Python, rien ne permet de bloquer l'accès direct aux attributs depuis l'extérieur[^python-doc-classes]. Modifier un attribut sans passer par les méthodes risque donc de casser les règles de l'objet.
+
+Que se passe-t-il quand tu appelles `stand.sell(5)` sur un étal `stand` qui contient `40` beignets ? Python suit un ordre précis en deux temps[^python-doc-classes]. D'abord, il cherche le nom `sell` sur l'instance `stand` elle-même. Comme `sell` n'est pas un attribut de données de `stand`, Python cherche ensuite dans la classe `BeignetStand`. Il y trouve la fonction `sell`, qui attend deux paramètres : `self` et `quantity`.
+
+Pourtant, tu ne donnes qu'un seul argument entre parenthèses : le nombre `5`. En réalité, la particularité d'une méthode est que Python passe l'instance comme premier argument. L'appel `stand.sell(5)` est donc exactement équivalent à `BeignetStand.sell(stand, 5)`. De façon générale, appeler une méthode avec *n* arguments revient à appeler la fonction de la classe. Python insère simplement l'objet en premier, avant les éventuels arguments[^python-doc-classes].
+
+Ce mécanisme explique aussi pourquoi deux étals différents ne mélangent jamais leurs données. Imagine que Fatou gère un stand à Sandaga et un autre à Tilène. Les deux objets partagent les mêmes méthodes dans la classe `BeignetStand`. Quand tu appelles `sandaga.sell(5)`, `self` désigne l'objet `sandaga`. Seul son stock diminue, tandis que celui de `tilene` reste intact.
+
+![Schéma en 5 étapes montrant comment Python traduit stand.sell(5) en BeignetStand.sell(stand, 5) : 1. Appel stand.sell(5), 2. Cherche sell dans BeignetStand, 3. Devient BeignetStand.sell(stand, 5), 4. self reçoit stand et quantity reçoit 5, 5. self.stock passe de 40 à 35](./assets/methodes-schema.svg)
+
+Dans la définition d'une méthode, ce premier paramètre s'appelle `self` par convention. Ce nom n'a aucun statut spécial pour Python, mais le respecter rend ton code clair[^python-doc-classes]. Si tu le remplaces par un autre mot, Python fonctionnera, mais ton code peut être moins lisible pour d'autres développeurs.
+
+À l'intérieur d'une méthode, il n'existe aucun raccourci implicite pour accéder aux membres de l'objet. Tu dois toujours écrire `self.` devant un attribut ou une autre méthode[^python-doc-classes]. Cette règle évite de confondre une variable locale temporaire, comme `quantity`, avec un attribut durable, comme `self.stock`. Une méthode peut aussi appeler une autre méthode du même objet grâce à `self.autre_methode()`.
+
+Tu n'es même pas obligé d'appeler une méthode tout de suite après l'avoir lue[^python-doc-classes]. Si tu écris `stand.sell` sans parenthèses, Python cherche la fonction `sell` dans la classe `BeignetStand`. Il fabrique ensuite un objet méthode lié qui associe l'instance `stand` et cette fonction[^python-ref-datamodel]. Cet objet garde l'instance dans son attribut `__self__` et la fonction d'origine dans `__func__`. Tu peux donc le ranger dans une variable et l'appeler plus tard avec des parenthèses.
+
+Enfin, deux précautions t'éviteront bien des bugs avec les attributs et les méthodes. D'abord, même si Python autorise d'ajouter un nouvel attribut à tout moment, initialise-les tous dans `__init__`. Ainsi, chaque objet de la classe possède exactement les mêmes données dès sa création.
+
+Ensuite, choisis avec soin les noms de tes attributs et de tes méthodes. Si un attribut d'instance porte le même nom qu'une méthode, Python s'arrête à l'instance lors de la recherche[^python-doc-classes]. L'attribut masque alors la méthode de la classe. Utilise donc des noms ou adjectifs pour les attributs (`stock`, `unit_price`) et des verbes pour les méthodes (`sell`, `restock`).
+
+<Exemple titre="Exemple 1 : attributs et méthodes sur l'étal de Fatou">
+
+Dans ce premier exemple, la classe `BeignetStand` regroupe les attributs de l'étal et deux méthodes : `sell` et `restock`. Regarde comment l'appel normal et l'appel via le nom de la classe donnent le même résultat.
+
+```python title="beignet_stand.py"
+class BeignetStand:
+    """Étal de beignets avec gestion du stock et des recettes."""
+
+    def __init__(self, product, unit_price, stock):
+        # Attributs de données propres à chaque étal
+        self.product = product
+        self.unit_price = unit_price
+        self.stock = stock
+        self.revenue = 0
+
+    def sell(self, quantity):
+        # Vérifier le stock avant de modifier les attributs
+        if quantity > self.stock:
+            print(f"Stock insuffisant : il reste {self.stock} {self.product}.")
+            return
+        self.stock -= quantity
+        self.revenue += quantity * self.unit_price
+
+    def restock(self, quantity):
+        self.stock += quantity
+
+
+stand = BeignetStand("beignets haricot", 100, 40)
+
+# Appel classique : Python passe stand en premier argument (self)
+stand.sell(5)
+print(f"Stock : {stand.stock}, recette : {stand.revenue} FCFA")
+
+# Appel équivalent en passant l'instance explicitement
+BeignetStand.sell(stand, 3)
+stand.restock(10)
+print(f"Stock : {stand.stock}, recette : {stand.revenue} FCFA")
+```
+
+```text
+Stock : 35, recette : 500 FCFA
+Stock : 42, recette : 800 FCFA
+```
+
+La première ligne montre que `stand.sell(5)` a bien réduit le stock et augmenté la recette. La deuxième ligne confirme que `BeignetStand.sell(stand, 3)` fait la même opération sur `stand`. Enfin, `restock(10)` remonte le stock disponible.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : appeler une autre méthode avec self et ranger une méthode">
+
+Dans un stand de jus au marché d'Adjamé, à Abidjan, une méthode peut appeler une autre méthode via `self`. On peut aussi garder une méthode liée dans une variable pour l'appeler plus tard.
+
+```python title="beverage_stand.py"
+class BeverageStand:
+    """Stand de jus frais avec calcul de remise et bilan."""
+
+    def __init__(self, drink, unit_price, bottles):
+        self.drink = drink
+        self.unit_price = unit_price
+        self.bottles = bottles
+        self.revenue = 0
+
+    def compute_amount(self, quantity, discount=0):
+        # Calcule le prix net après remise en pourcentage
+        gross = quantity * self.unit_price
+        return int(gross * (100 - discount) / 100)
+
+    def sell(self, quantity, discount=0):
+        if quantity > self.bottles:
+            print("Pas assez de bouteilles en stock.")
+            return
+        # Appelle une autre méthode du même objet via self
+        amount = self.compute_amount(quantity, discount)
+        self.bottles -= quantity
+        self.revenue += amount
+
+    def summary(self):
+        return f"{self.drink} : {self.bottles} bouteilles, {self.revenue} FCFA"
+
+
+bissap = BeverageStand("bissap", 500, 20)
+
+# On range l'objet méthode dans une variable sans l'appeler
+sell_bissap = bissap.sell
+print(sell_bissap.__self__ is bissap)
+
+# Appel différé de la méthode liée
+sell_bissap(4, discount=10)
+print(bissap.summary())
+```
+
+```text
+True
+bissap : 16 bouteilles, 1800 FCFA
+```
+
+La valeur `True` prouve que `sell_bissap` retient bien l'instance `bissap` dans son attribut `__self__`. Ensuite, `sell_bissap(4, discount=10)` appelle `compute_amount` via `self` et met à jour les attributs de `bissap`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : ajouter un attribut dynamique et garder les règles intactes">
+
+En Python, tu peux ajouter un attribut sur une instance à tout moment. Cependant, modifier directement les attributs gérés par les méthodes casse la cohérence de l'objet.
+
+```python title="dynamic_attribute.py"
+class BeignetStand:
+    def __init__(self, stock, unit_price):
+        self.stock = stock
+        self.unit_price = unit_price
+        self.revenue = 0
+
+    def sell(self, quantity):
+        if quantity <= self.stock:
+            self.stock -= quantity
+            self.revenue += quantity * self.unit_price
+
+
+stand = BeignetStand(20, 100)
+stand.sell(5)
+
+# Attribut ajouté à la volée : légal en Python, mais risqué si mal suivi
+stand.note = "Beignets chauds"
+print(f"{stand.note} - stock : {stand.stock}, recette : {stand.revenue}")
+
+# Mauvaise pratique : modifier le stock sans passer par sell()
+stand.stock -= 10
+print(f"Stock modifié à la main : {stand.stock}, recette inchangée : {stand.revenue}")
+```
+
+```text
+Beignets chauds - stock : 15, recette : 500
+Stock modifié à la main : 5, recette inchangée : 500
+```
+
+La deuxième ligne montre le danger d'une modification directe. Le stock a baissé sans que la recette soit mise à jour, ce qui fausse les comptes de Fatou.
+
+</Exemple>
+
+<Erreur titre="TypeError quand on oublie self dans la méthode">
+
+Une erreur fréquente avec les méthodes est d'oublier `self` dans la ligne `def`. Comme Python envoie l'instance en premier argument, la fonction reçoit un argument de trop[^python-doc-classes], ce qui lève une `TypeError` :
+
+```python title="oubli_self.py"
+class BeignetStand:
+    def __init__(self, stock):
+        self.stock = stock
+
+    def sell(quantity):  # Erreur : il manque self en premier paramètre
+        print(f"Vente de {quantity}")
+
+
+stand = BeignetStand(30)
+stand.sell(5)
+```
+
+```text
+TypeError: BeignetStand.sell() takes 1 positional argument but 2 were given
+```
+
+Python signale que `sell` attend 1 argument positionnel, mais en a reçu 2 (`stand` et `5`). Si la méthode n'avait aucun paramètre (`def show():`), le message dirait `takes 0 positional arguments but 1 was given`.
+
+Pour corriger, ajoute toujours `self` comme premier paramètre :
+
+```python title="oubli_self_corrige.py"
+class BeignetStand:
+    def __init__(self, stock):
+        self.stock = stock
+
+    def sell(self, quantity):
+        self.stock -= quantity
+        print(f"Vente de {quantity}, reste {self.stock}")
+
+
+stand = BeignetStand(30)
+stand.sell(5)
+```
+
+```text
+Vente de 5, reste 25
+```
+
+</Erreur>
+
+<Erreur titre="Un attribut qui masque une méthode">
+
+Si un attribut de données porte le même nom qu'une méthode, Python trouve l'attribut d'instance en premier[^python-doc-classes]. Quand tu essaies d'appeler la méthode, Python tente d'appeler la valeur de l'attribut. Cela lève une `TypeError` si cette valeur n'est pas appelable (comme un nombre ou un texte).
+
+```python title="masquage_methode.py"
+class BeignetStand:
+    def __init__(self, total):
+        self.total = total  # Même nom que la méthode ci-dessous
+
+    def total(self):
+        return self.total
+
+
+stand = BeignetStand(1500)
+print(stand.total())
+```
+
+```text
+TypeError: 'int' object is not callable
+```
+
+Comme `stand.total` vaut l'entier `1500`, écrire `stand.total()` revient à exécuter `1500()`, ce qui est impossible. Pour éviter ce conflit, nomme l'attribut `total_amount` et la méthode `get_total` ou `compute_total`.
+
+</Erreur>
+
+<MiniExercice id="methodes-1">
+
+Complète la classe `StockBatch` ci-dessous qui gère les cartons de farine de Fatou. Écris une méthode `deliver(self, boxes)` qui vérifie si `boxes` est inférieur ou égal à `self.boxes`. Si oui, elle retire `boxes` de `self.boxes` et affiche `Livraison effectuée, reste X cartons.` (avec le vrai nombre). Sinon, elle affiche `Stock insuffisant.`.
+
+```python title="exo1_depart.py"
+class StockBatch:
+    def __init__(self, product, boxes):
+        self.product = product
+        self.boxes = boxes
+
+
+batch = StockBatch("farine", 12)
+# Doit afficher : Livraison effectuée, reste 7 cartons.
+# Doit afficher : Stock insuffisant.
+```
+
+<Solution>
+
+Définis `deliver` dans `StockBatch` avec `self` en premier paramètre, puis utilise `self.boxes` pour lire et mettre à jour le stock. À chaque appel `batch.deliver(...)`, Python passe automatiquement `batch` dans `self`. Sans `self`, la méthode ne saurait pas quel lot modifier et lèverait une `TypeError`.
+
+```python title="exo1_solution.py"
+class StockBatch:
+    def __init__(self, product, boxes):
+        self.product = product
+        self.boxes = boxes
+
+    def deliver(self, boxes):
+        if boxes <= self.boxes:
+            self.boxes -= boxes
+            print(f"Livraison effectuée, reste {self.boxes} cartons.")
+        else:
+            print("Stock insuffisant.")
+
+
+batch = StockBatch("farine", 12)
+batch.deliver(5)
+batch.deliver(10)
+```
+
+```text
+Livraison effectuée, reste 7 cartons.
+Stock insuffisant.
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="methodes-2">
+
+Ajoute une méthode `daily_report(self)` à la classe `MarketSale` ci-dessous. Elle doit appeler `self.total_amount()` pour récupérer le total, puis afficher `Article : <item>, total : <total> FCFA`. Ne recopie pas le calcul dans `daily_report`.
+
+```python title="exo2_depart.py"
+class MarketSale:
+    def __init__(self, item, quantity, unit_price):
+        self.item = item
+        self.quantity = quantity
+        self.unit_price = unit_price
+
+    def total_amount(self):
+        return self.quantity * self.unit_price
+
+
+sale = MarketSale("beignets coco", 15, 100)
+```
+
+<Solution>
+
+Dans `daily_report(self)`, appelle `self.total_amount()` avec des parenthèses pour obtenir le montant calculé, puis affiche `self.item` et ce total. Réutiliser `self.total_amount()` évite de dupliquer le calcul de multiplication. Si Fatou ajoute plus tard une remise dans `total_amount`, `daily_report` en profitera aussitôt sans aucune modification.
+
+```python title="exo2_solution.py"
+class MarketSale:
+    def __init__(self, item, quantity, unit_price):
+        self.item = item
+        self.quantity = quantity
+        self.unit_price = unit_price
+
+    def total_amount(self):
+        return self.quantity * self.unit_price
+
+    def daily_report(self):
+        total = self.total_amount()
+        print(f"Article : {self.item}, total : {total} FCFA")
+
+
+sale = MarketSale("beignets coco", 15, 100)
+sale.daily_report()
+```
+
+```text
+Article : beignets coco, total : 1500 FCFA
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Les attributs gardent les données de l'objet ; les méthodes sont les fonctions de la classe.
+- Appeler `obj.methode(x)` revient exactement à appeler `Classe.methode(obj, x)` : Python passe l'instance comme premier argument.
+- Dans une méthode, passe toujours par `self` pour lire un attribut, le modifier ou appeler une autre méthode (`self.autre()`).
+- Oublier `self` dans la définition d'une méthode provoque une `TypeError` lors de l'appel.
+- Ne donne jamais le même nom à un attribut et à une méthode : l'attribut d'instance masque la méthode.
+
+</Notion>
+
+<Notion id="variables-classe" titre="Variables de classe et variables d'instance">
+
+Au marché Sandaga à Dakar, Fatou gère maintenant plusieurs plateaux de beignets. Chaque plateau a son propre parfum, comme le mil ou le niébé. Chaque plateau possède aussi son propre stock.
+
+En revanche, tous ses plateaux partagent la même devise, le franc CFA. Ils partagent aussi la même remise du jour. Si son neveu Ibrahima copie cette remise dans chaque objet, il devra modifier tous les plateaux un par un.
+
+À l'inverse, que se passe-t-il s'il met une liste de ventes dans la classe ? Tous les plateaux risquent de mélanger leurs recettes. Tu as besoin de séparer ce qui appartient à chaque objet de ce qui est commun.
+
+### Deux espaces pour ranger les données
+
+En Python, les données liées à une classe se répartissent en deux familles. Une **variable d'instance** (*instance variable*) stocke une donnée propre à un seul objet[^python-doc-classes]. Par exemple, le parfum et le stock changent d'un plateau à l'autre.
+
+Une **variable de classe** (*class variable*) stocke une donnée partagée par toutes les instances[^python-doc-classes]. La devise `"FCFA"` et la remise du jour sont identiques pour tous les plateaux.
+
+Pourquoi cette différence ? Quand Python exécute un bloc `class`, il crée l'objet classe. Toute variable écrite directement dans ce bloc entre dans l'espace de nommage de la classe[^python-doc-classes]. Toutes les instances créées ensuite partagent ce même espace.
+
+À l'opposé, la méthode `__init__` s'exécute à chaque nouvel appel de la classe. Chaque écriture sur `self`, comme `self.flavor = flavor`, crée une donnée sur cet objet précis. Deux plateaux ne partagent donc jamais leurs variables d'instance.
+
+Pense au tableau des prix accroché au-dessus de l'étal de Fatou. Tous les vendeurs et les clients lisent la même affiche commune : c'est la variable de classe. À côté, chaque vendeur tient son propre carnet de stock : c'est la variable d'instance.
+
+L'analogie s'arrête dès que l'on modifie ou que l'on partage un carnet. Si un vendeur colle une étiquette sur son carnet, il ne lit plus le tableau commun. Pire encore, si un cahier commun pend au tableau, chaque vendeur modifie les notes des autres.
+
+### Comment Python cherche et modifie un attribut
+
+Quand tu écris `stand.discount` pour lire un attribut, Python suit un ordre précis. Il regarde d'abord si `discount` existe sur l'instance `stand` elle-même[^python-doc-classes]. S'il trouve cet attribut sur l'instance, il renvoie cette valeur tout de suite.
+
+Si l'instance ne possède pas cet attribut, Python remonte vers sa classe. Chaque objet retient en effet sa classe dans son attribut `__class__`. Python lit alors `discount` dans l'espace de nommage de la classe[^python-doc-classes]. Les instances sans `discount` propre partagent donc toutes la valeur de la classe.
+
+![Schéma montrant la recherche de l'attribut discount de l'instance vers la classe et le masquage par une variable d'instance](./assets/variables-classe-schema.svg)
+
+Pour changer la valeur commune à tous les objets, modifie la variable sur la classe[^python-doc-classes]. Tu écris par exemple `BeignetStand.discount = 25`. Toutes les instances qui lisent encore la classe voient aussitôt cette nouvelle remise.
+
+En revanche, sur un attribut ordinaire, une affectation sur une instance ne modifie pas la classe. Quand tu écris `stand_2.discount = 50`, Python crée un attribut d'instance sur `stand_2`. Il n'a pas besoin d'être déclaré avant : il naît à sa première affectation[^python-doc-classes].
+
+Pour un attribut ordinaire, l'instance passe avant la classe lors de la lecture[^python-doc-classes]. Cet attribut d'instance masque donc la variable de classe pour `stand_2`. Pendant ce temps, `stand_1` et la classe `BeignetStand` gardent leur ancienne valeur.
+
+Si tu supprimes ensuite `stand_2.discount` avec `del stand_2.discount`, l'attribut local disparaît. Python recommence alors à lire la valeur commune dans la classe `BeignetStand`. Attention : si l'instance n'a pas cet attribut local, `del` lève une `AttributeError`.
+
+Ce comportement explique aussi comment écrire tes méthodes. Si une méthode lit `self.discount`, elle profite de la règle de recherche. Elle prend la remise locale si l'instance en possède une. Sinon, elle lit la remise commune de la classe.
+
+À l'inverse, si une méthode lit `BeignetStand.discount`, elle ignore toute remise locale. Elle force alors l'usage de la valeur partagée pour tous les plateaux.
+
+### Comment choisir entre classe et instance
+
+Avant d'ajouter un attribut, pose-toi deux questions simples. La première : cette donnée décrit-elle toute la catégorie ou un objet précis ? Une devise (`"FCFA"`) ou un taux de TVA vaut pour tous les plateaux : utilise une variable de classe. Un parfum ou un stock change selon le plateau : utilise une variable d'instance.
+
+La deuxième question concerne les données modifiables. Est-ce que chaque objet doit garder son propre historique ou sa propre liste ? Si oui, crée cette liste dans `__init__` avec `self`. N'utilise une liste ou un dictionnaire en variable de classe que s'il doit vraiment être partagé par tous les objets.
+
+<Exemple titre="Exemple 1 : partager la devise et masquer la remise">
+
+```python title="beignet_stand.py"
+class BeignetStand:
+    # Variables de classe partagées par tous les plateaux
+    currency = "FCFA"
+    discount = 0
+
+    def __init__(self, flavor, stock):
+        # Variables d'instance propres à chaque plateau
+        self.flavor = flavor
+        self.stock = stock
+
+
+stand_1 = BeignetStand("mil", 30)
+stand_2 = BeignetStand("niébé", 25)
+
+print(stand_1.flavor, stand_1.currency, stand_1.discount)
+print(stand_2.flavor, stand_2.currency, stand_2.discount)
+
+# Modification globale sur la classe
+BeignetStand.discount = 25
+print("Après remise globale :", stand_1.discount, stand_2.discount)
+
+# Masquage local sur stand_2 uniquement
+stand_2.discount = 50
+print("Après remise locale :", stand_1.discount, stand_2.discount)
+print("Valeur de la classe :", BeignetStand.discount)
+
+# Retour à la valeur de la classe après suppression
+del stand_2.discount
+print("Après del :", stand_2.discount)
+```
+
+```text
+mil FCFA 0
+niébé FCFA 0
+Après remise globale : 25 25
+Après remise locale : 25 50
+Valeur de la classe : 25
+Après del : 25
+```
+
+Au début, `stand_1` et `stand_2` lisent `discount` dans la classe `BeignetStand`. Quand tu modifies `BeignetStand.discount`, les deux plateaux voient `25`. Ensuite, `stand_2.discount = 50` crée un attribut sur `stand_2` seul. Après `del stand_2.discount`, `stand_2` lit de nouveau `25` dans la classe.
+
+</Exemple>
+
+### Attention au raccourci `+=` sur une instance
+
+Une écriture courante trompe souvent les débutants : `stand_1.discount += 10`. Tu pourrais croire que cette ligne augmente la remise commune de `10`. En réalité, sur un nombre, Python découpe cette opération en deux temps : une lecture, puis une affectation.
+
+D'abord, il lit `stand_1.discount` et trouve `25` dans la classe. Ensuite, il calcule `25 + 10` et affecte `35` à `stand_1.discount`. Cette affectation crée un attribut d'instance sur `stand_1` et masque la classe.
+
+<Exemple titre="Exemple 2 : lire et masquer avec +=">
+
+```python title="counter_trap.py"
+class TicketMachine:
+    # Compteur commun à toute la classe
+    total_issued = 0
+
+    def __init__(self, stand_name):
+        self.stand_name = stand_name
+
+
+machine_a = TicketMachine("Sandaga")
+machine_b = TicketMachine("Kermel")
+
+# Piège : += crée un attribut sur machine_a seulement
+machine_a.total_issued += 1
+print("machine_a :", machine_a.total_issued)
+print("machine_b :", machine_b.total_issued)
+print("Classe :", TicketMachine.total_issued)
+
+# Correct : modifier directement la variable de classe
+TicketMachine.total_issued += 1
+print("Après incrément classe :", machine_b.total_issued)
+```
+
+```text
+machine_a : 1
+machine_b : 0
+Classe : 0
+Après incrément classe : 1
+```
+
+La ligne `machine_a.total_issued += 1` laisse `TicketMachine.total_issued` à `0`. Pour mettre à jour un compteur partagé, passe par le nom de la classe.
+
+</Exemple>
+
+### Le piège des variables de classe mutables
+
+Tu connais déjà le danger des valeurs par défaut modifiables dans les fonctions. Le même piège existe avec les variables de classe. Une liste ou un dictionnaire défini dans la classe reste un objet unique partagé par toutes les instances[^python-doc-classes].
+
+Pourquoi ce piège est-il si discret ? Quand tu appelles `self.sales_log.append(amount)`, tu n'écris pas de signe `=`. Python lit d'abord `self.sales_log`, ne le trouve pas sur l'instance, puis remonte à la classe. Il récupère ainsi la liste commune.
+
+Ensuite, `.append(...)` modifie cette liste sur place. Comme toutes les instances pointent vers la même liste, la vente ajoutée sur un plateau apparaît partout. Réserve donc les variables de classe aux valeurs immuables ou aux collections volontairement partagées. Crée toute liste ou tout dictionnaire propre à chaque objet dans `__init__` avec `self`[^python-doc-classes].
+
+<Exemple titre="Exemple 3 : éviter le journal de ventes partagé">
+
+```python title="sales_log.py"
+class BrokenStand:
+    # Piège : cette liste unique est partagée par toutes les instances
+    sales_log = []
+
+    def __init__(self, flavor):
+        self.flavor = flavor
+
+    def record_sale(self, amount):
+        self.sales_log.append(amount)
+
+
+bad_1 = BrokenStand("mil")
+bad_2 = BrokenStand("niébé")
+bad_1.record_sale(500)
+bad_2.record_sale(750)
+print("BrokenStand bad_1 :", bad_1.sales_log)
+print("Même liste ? :", bad_1.sales_log is bad_2.sales_log)
+
+
+class SafeStand:
+    def __init__(self, flavor):
+        self.flavor = flavor
+        # Correct : chaque instance reçoit sa propre liste vide
+        self.sales_log = []
+
+    def record_sale(self, amount):
+        self.sales_log.append(amount)
+
+
+good_1 = SafeStand("mil")
+good_2 = SafeStand("niébé")
+good_1.record_sale(500)
+good_2.record_sale(750)
+print("SafeStand good_1 :", good_1.sales_log)
+print("SafeStand good_2 :", good_2.sales_log)
+```
+
+```text
+BrokenStand bad_1 : [500, 750]
+Même liste ? : True
+SafeStand good_1 : [500]
+SafeStand good_2 : [750]
+```
+
+Dans `BrokenStand`, `bad_1.sales_log is bad_2.sales_log` vaut `True`. Les deux objets pointent vers la même liste en mémoire. Dans `SafeStand`, écrire `self.sales_log = []` dans `__init__` sépare bien les deux historiques.
+
+</Exemple>
+
+### Erreurs fréquentes
+
+<Erreur titre="Toutes les instances partagent la même liste ou le même dictionnaire">
+
+**Symptôme** : tu ajoutes une vente sur un seul objet, mais elle apparaît sur tous les autres objets.
+
+**Cause** : la liste ou le dictionnaire a été déclaré dans le bloc `class`. Les méthodes comme `.append()` ou `.update()` modifient cet objet partagé sur place.
+
+**Correction** : déplace l'initialisation dans `__init__` sur `self`, par exemple `self.sales_log = []`. Chaque nouvelle instance reçoit alors sa propre collection vide.
+
+</Erreur>
+
+<Erreur titre="Modifier la variable de classe ne change plus une instance précise">
+
+**Symptôme** : tu changes la classe (`BeignetStand.discount = 100`), mais `stand_2.discount` garde `50`.
+
+**Cause** : une affectation précédente (`stand_2.discount = 50`) a créé un attribut d'instance sur `stand_2`. Lors de la lecture, Python s'arrête sur l'instance et ne consulte plus la classe.
+
+**Correction** : modifie la valeur commune via `BeignetStand.discount`. Pour annuler le masquage sur `stand_2`, supprime son attribut local avec `del stand_2.discount`.
+
+</Erreur>
+
+### À toi de jouer
+
+<MiniExercice id="variables-classe-1">
+
+Écris une classe `MobileMoneyAgent` avec une variable de classe `fee_rate = 0.01`. Ajoute deux variables d'instance : `name` et `city`. Crée `agent_1` (Moussa à Dakar) et `agent_2` (Awa à Abidjan).
+
+Applique un taux local `0.005` à `agent_2`, puis change `MobileMoneyAgent.fee_rate` à `0.015`. Prédis les deux taux affichés pour `agent_1` et `agent_2`, puis vérifie.
+
+<Solution>
+
+```python title="mobile_money_agent.py"
+class MobileMoneyAgent:
+    fee_rate = 0.01
+
+    def __init__(self, name, city):
+        self.name = name
+        self.city = city
+
+
+agent_1 = MobileMoneyAgent("Moussa", "Dakar")
+agent_2 = MobileMoneyAgent("Awa", "Abidjan")
+
+# Création d'un attribut d'instance sur agent_2 qui masque la classe
+agent_2.fee_rate = 0.005
+
+# Modification de la variable de classe
+MobileMoneyAgent.fee_rate = 0.015
+
+print(agent_1.name, agent_1.fee_rate)
+print(agent_2.name, agent_2.fee_rate)
+```
+
+```text
+Moussa 0.015
+Awa 0.005
+```
+
+`agent_1` n'a pas d'attribut `fee_rate` propre, donc Python lit la variable de classe (`0.015`). `agent_2` possède son propre attribut `fee_rate = 0.005`, qui masque la classe.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="variables-classe-2">
+
+Le code suivant mélange les commandes de deux tables d'un restaurant à Cotonou. Repère la cause du bug, puis corrige `OrderBook` pour séparer les plats de chaque table.
+
+```python title="order_book_bug.py"
+class OrderBook:
+    items = []
+
+    def __init__(self, table_name):
+        self.table_name = table_name
+
+    def add_item(self, dish):
+        self.items.append(dish)
+
+
+table_1 = OrderBook("Table 1")
+table_2 = OrderBook("Table 2")
+table_1.add_item("Atassi")
+table_2.add_item("Amiwo")
+print(table_1.items)
+```
+
+```text
+['Atassi', 'Amiwo']
+```
+
+<Solution>
+
+Le bug vient de `items = []` placé dans la classe : les deux tables partagent la même liste. Il faut initialiser `self.items = []` dans `__init__`.
+
+```python title="order_book_fixed.py"
+class OrderBook:
+    def __init__(self, table_name):
+        self.table_name = table_name
+        # Chaque table reçoit sa propre liste de plats
+        self.items = []
+
+    def add_item(self, dish):
+        self.items.append(dish)
+
+
+table_1 = OrderBook("Table 1")
+table_2 = OrderBook("Table 2")
+table_1.add_item("Atassi")
+table_2.add_item("Amiwo")
+print(table_1.items)
+print(table_2.items)
+```
+
+```text
+['Atassi']
+['Amiwo']
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une variable de classe (dans le bloc `class`) est partagée par toutes les instances.
+- Une variable d'instance (sur `self`) appartient à un seul objet.
+- Quand tu lis `obj.attribut`, Python cherche d'abord sur l'instance, puis dans sa classe.
+- Écrire `obj.attribut = valeur` crée un attribut d'instance qui masque la variable de classe pour cet objet.
+- Initialise toujours les listes et dictionnaires propres à chaque objet dans `__init__` avec `self`.
+
+</Notion>
+
+<Notion id="methodes-classe-statiques" titre="Méthodes de classe et méthodes statiques">
+
+À Bamako, Mariam gère les commandes de mangues séchées de sa coopérative avec une classe `Order`. Elle reçoit souvent des commandes sous forme de ligne CSV ou de dictionnaire. Elle veut créer un objet `Order` directement depuis ces formats. Elle veut aussi vérifier si une quantité est valide avant même de créer une commande.
+
+Avec une méthode ordinaire, Mariam est bloquée. Une méthode d'instance attend toujours un objet déjà créé via `self`. Or, quand Mariam lit une ligne CSV, l'objet `Order` n'existe pas encore. Faut-il alors sortir ces fonctions de la classe ?
+
+Non, Python propose deux décorateurs intégrés pour garder ces fonctions dans la classe[^python-doc-functions]. Le premier est `@classmethod`, pour écrire une méthode de classe. Le second est `@staticmethod`, pour écrire une méthode statique.
+
+### Ce que Python passe en premier argument
+
+Tu sais déjà comment fonctionne une méthode d'instance classique. Quand tu écris `order.total()`, Python passe automatiquement l'instance `order` comme premier argument. Par convention, tu nommes ce premier paramètre `self`. Sans instance déjà créée, une telle méthode ne peut pas tourner toute seule.
+
+Une **méthode de classe** (*class method*) fonctionne sur le même principe, mais à l'étage au-dessus. Au lieu de recevoir l'instance, elle reçoit la classe elle-même comme premier argument implicite[^python-doc-functions]. Par convention, ce premier paramètre se nomme **`cls`** (abréviation de *class*, la classe). Grâce à `cls`, la méthode connaît la classe qui l'appelle sans avoir besoin d'un objet existant.
+
+Une **méthode statique** (*static method*) suit une troisième règle. Elle ne reçoit aucun premier argument automatique : ni `self`, ni `cls`[^python-doc-functions]. Python te rend simplement la fonction d'origine, sans la transformer en méthode liée[^python-doc-descriptors][^python-ref-datamodel]. Elle se comporte donc comme une fonction classique, mais rangée à l'intérieur de la classe.
+
+![Schéma du passage automatique du premier argument : order.total() envoie order dans self, ExpressOrder.from_dict(data) envoie ExpressOrder dans cls, et Order.is_valid_quantity(5) n'envoie aucun argument caché.](./assets/methodes-classe-statiques-schema.svg)
+
+Pense à un atelier de couture à Bamako. Retoucher un boubou déjà cousu demande ce boubou précis : c'est la méthode d'instance avec `self`. Le comptoir des patrons coupe un nouveau boubou depuis une fiche de mesures. C'est la méthode de classe avec `cls`. Le tableau qui convertit les yards en mètres sert à tout l'atelier sans toucher aucun boubou. C'est la méthode statique.
+
+Cette image a une limite importante. Dans l'atelier, on ne demande pas à un boubou fini de lire le tableau du mur. En Python, tu peux appeler une méthode de classe ou statique sur la classe *et* sur une instance[^python-doc-functions]. Sur une instance, Python ignore ses données et ne garde que sa classe pour `@classmethod`[^python-doc-functions]. Pour `@staticmethod`, Python ignore totalement l'instance et appelle juste la fonction[^python-doc-descriptors].
+
+### `@classmethod` et les constructeurs alternatifs
+
+Pour déclarer une méthode de classe, place `@classmethod` juste au-dessus de `def`[^python-doc-functions]. Par convention, son premier paramètre s'appelle `cls`. À l'intérieur de la méthode, `cls` désigne la classe qui a reçu l'appel. Tu peux alors accéder à ses attributs de classe ou créer de nouveaux objets.
+
+À quoi sert `cls` concrètement ? L'un de ses usages courants est de créer un **constructeur alternatif** (*alternate constructor*)[^python-doc-functions][^python-doc-descriptors]. Le constructeur habituel `__init__` attend des arguments déjà séparés, comme `Order("mangue", 4, 2500)`. Mais tes données arrivent souvent en texte brut, en ligne CSV ou en dictionnaire JSON.
+
+Une méthode de classe comme `from_csv_line(cls, line)` découpe la ligne et convertit les nombres. Ensuite, elle appelle `cls(product, quantity, unit_price)`. Cet appel revient exactement à écrire `Order(product, quantity, unit_price)` et renvoie un nouvel objet `Order`. Ainsi, `__init__` reste simple et chaque format d'entrée a sa propre porte d'entrée claire.
+
+Pourquoi passer par `cls(...)` plutôt que d'écrire `Order(...)` en dur ? Imagine que tu crées plus tard une sous-classe `ExpressOrder` qui hérite de `Order`. Si tu appelles `ExpressOrder.from_csv_line(...)`, Python passe `ExpressOrder` dans `cls`[^python-doc-functions]. L'appel `cls(...)` fabrique donc un objet `ExpressOrder`, et non un simple `Order`.
+
+Tu peux aussi utiliser `@classmethod` pour lire ou modifier un attribut de classe partagé. La méthode n'a besoin que de la classe, jamais des données d'une instance précise[^python-doc-descriptors]. C'est utile par exemple pour ajuster un tarif commun ou un taux de remise global.
+
+<Exemple titre="Exemple 1 : constructeur alternatif et validation dans Order">
+
+```python title="order_csv.py"
+class Order:
+    def __init__(self, product: str, quantity: int, unit_price: int) -> None:
+        if not self.is_valid_quantity(quantity):
+            raise ValueError("La quantité doit être positive.")
+        self.product = product
+        self.quantity = quantity
+        self.unit_price = unit_price
+
+    def total(self) -> int:
+        # Méthode d'instance : lit self.quantity et self.unit_price
+        return self.quantity * self.unit_price
+
+    @classmethod
+    def from_csv_line(cls, line: str) -> "Order":
+        # Reçoit la classe (cls) pour construire une nouvelle instance
+        product, raw_qty, raw_price = line.strip().split(",")
+        return cls(product, int(raw_qty), int(raw_price))
+
+    @staticmethod
+    def is_valid_quantity(quantity: int) -> bool:
+        # Utilitaire sans self ni cls
+        return quantity > 0
+
+
+# Vérifier une donnée avant même de créer un objet
+print(Order.is_valid_quantity(5))
+print(Order.is_valid_quantity(-2))
+
+# Créer une commande depuis une ligne CSV
+order = Order.from_csv_line("mangues séchées,4,2500")
+print(order.product, order.total())
+```
+
+```text
+True
+False
+mangues séchées 10000
+```
+
+Dans `from_csv_line`, l'annotation de retour `-> "Order"` est entre guillemets. En effet, la classe `Order` est encore en cours de définition à cette ligne. La sortie confirme trois comportements clés. `Order.is_valid_quantity` s'exécute sans aucune instance et renvoie `True` ou `False`. `Order.from_csv_line` découpe la chaîne, convertit les nombres et renvoie un objet `Order` prêt à calculer son total.
+
+</Exemple>
+
+### `@staticmethod` pour les utilitaires liés à la classe
+
+Pour déclarer une méthode statique, place `@staticmethod` juste au-dessus de `def`[^python-doc-functions]. N'ajoute ni `self` ni `cls` dans les parenthèses. La fonction prend uniquement les paramètres dont elle a besoin pour son calcul[^python-doc-functions].
+
+Une méthode statique est une fonction normale rangée dans l'espace de la classe[^python-doc-descriptors]. Elle ne peut ni lire les attributs d'une instance, ni accéder à la classe via `cls`. Elle convient quand une petite fonction appartient au thème de la classe, mais n'utilise pas `self`[^python-doc-descriptors].
+
+Par exemple, convertir une unité ou formater un prix appartient logiquement à `Order`. En la rangeant avec `@staticmethod`, tu évites d'éparpiller ces aides dans tout ton fichier. N'importe qui peut l'appeler via `Order.is_valid_quantity(5)` ou via `order.is_valid_quantity(5)`[^python-doc-functions]. Le code appelant reste ainsi plus lisible et mieux organisé.
+
+Dans l'exemple suivant, Mariam ajoute `from_dict` et crée une variante `ExpressOrder` pour les livraisons rapides vers Ségou. La syntaxe `class ExpressOrder(Order):` crée une sous-classe qui hérite de `Order` (chapitre 16) tout en changeant `delivery_fee`. Regarde comment `cls` s'adapte à la classe utilisée lors de l'appel (`type(objet).__name__` affiche le nom de cette classe).
+
+<Exemple titre="Exemple 2 : from_dict, classe dérivée et appel depuis une instance">
+
+```python title="order_dict.py"
+class Order:
+    delivery_fee = 1000
+
+    def __init__(self, product: str, quantity: int, unit_price: int) -> None:
+        self.product = product
+        self.quantity = quantity
+        self.unit_price = unit_price
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Order":
+        # cls vaut Order ou ExpressOrder selon la classe appelée
+        return cls(data["product"], data["quantity"], data["unit_price"])
+
+    @classmethod
+    def get_delivery_fee(cls) -> int:
+        # Lit l'attribut de classe sur la classe appelante
+        return cls.delivery_fee
+
+    @staticmethod
+    def format_fcfa(amount: int) -> str:
+        # Remplace la virgule anglaise par une espace pour les milliers
+        return f"{amount:,}".replace(",", " ") + " FCFA"
+
+    def total_with_delivery(self) -> int:
+        return self.quantity * self.unit_price + self.delivery_fee
+
+
+class ExpressOrder(Order):
+    delivery_fee = 2500
+
+
+payload = {"product": "beurre de karité", "quantity": 3, "unit_price": 4000}
+
+standard = Order.from_dict(payload)
+express = ExpressOrder.from_dict(payload)
+
+print(type(standard).__name__, Order.get_delivery_fee(), standard.format_fcfa(standard.total_with_delivery()))
+print(type(express).__name__, ExpressOrder.get_delivery_fee(), express.format_fcfa(express.total_with_delivery()))
+```
+
+```text
+Order 1000 13 000 FCFA
+ExpressOrder 2500 14 500 FCFA
+```
+
+Grâce à `cls`, `ExpressOrder.from_dict(payload)` crée un objet `ExpressOrder` avec ses propres frais de livraison. `ExpressOrder.get_delivery_fee()` lit `cls.delivery_fee` et renvoie bien `2500`. La méthode statique `format_fcfa` fonctionne aussi bien depuis une instance que depuis la classe.
+
+</Exemple>
+
+### Comment choisir entre les trois méthodes
+
+Face à une nouvelle fonction dans une classe, pose-toi toujours la question dans cet ordre précis.
+
+1. La méthode doit-elle lire ou modifier les données d'un objet précis (`self.stock`, `self.product`) ? Écris une méthode d'instance avec `self`.
+2. La méthode doit-elle créer une instance (constructeur alternatif) ou utiliser la classe (`cls.delivery_fee`) ? Écris une méthode de classe avec `@classmethod` et `cls`.
+3. La méthode n'a-t-elle besoin ni d'une instance ni de la classe, tout en restant liée au sujet ? Écris une méthode statique avec `@staticmethod`[^python-doc-descriptors].
+
+Si ta fonction n'a aucun lien particulier avec la classe, laisse-la simplement en dehors, au niveau du module. En cas de doute entre fonction libre et `@staticmethod`, demande-toi si quelqu'un chercherait cet outil sous `Order`.
+
+<Erreur titre="Oublier cls dans une méthode @classmethod">
+
+```python title="erreur_cls.py"
+class Order:
+    def __init__(self, product: str, quantity: int) -> None:
+        self.product = product
+        self.quantity = quantity
+
+    @classmethod
+    def from_csv_line(line: str) -> "Order":
+        product, raw_qty = line.split(",")
+        return Order(product, int(raw_qty))
+
+
+order = Order.from_csv_line("mil,10")
+```
+
+```text
+TypeError: Order.from_csv_line() takes 1 positional argument but 2 were given
+```
+
+**Cause** : le décorateur `@classmethod` envoie toujours la classe en premier argument implicite[^python-doc-functions]. Comme `cls` manque dans `def`, Python envoie deux arguments (`Order` et `"mil,10"`) à une fonction qui n'en attend qu'un.
+
+**Correction** : ajoute `cls` comme premier paramètre : `def from_csv_line(cls, line: str) -> "Order":` et appelle `cls(product, int(raw_qty))`.
+
+</Erreur>
+
+<Erreur titre="Oublier @staticmethod sur une méthode utilitaire">
+
+```python title="erreur_static.py"
+class Order:
+    def __init__(self, product: str, quantity: int) -> None:
+        self.product = product
+        self.quantity = quantity
+
+    def is_valid_quantity(quantity: int) -> bool:
+        return quantity > 0
+
+
+order = Order("niébé", 5)
+print(order.is_valid_quantity(5))
+```
+
+```text
+TypeError: Order.is_valid_quantity() takes 1 positional argument but 2 were given
+```
+
+**Cause** : sans `@staticmethod`, Python traite `is_valid_quantity` comme une méthode d'instance ordinaire. Un appel sur la classe (`Order.is_valid_quantity(5)`) réussirait par hasard. Mais sur l'instance `order`, Python passe `order` devant `5`.
+
+**Correction** : place `@staticmethod` juste au-dessus de `def is_valid_quantity(quantity: int) -> bool:`. Python ne passe alors plus aucun argument automatique[^python-doc-functions].
+
+</Erreur>
+
+<MiniExercice id="methodes-classe-statiques-1">
+
+À Lomé, Koffi gère des colis vers Kara avec la classe `Parcel`. Il reçoit parfois les données d'un colis dans un dictionnaire comme `{"recipient": "Afi", "weight_kg": 4.5}`.
+
+Ajoute à `Parcel` un constructeur alternatif `from_dict` avec `@classmethod` qui lit ce dictionnaire et renvoie un nouvel objet `Parcel`. Vérifie ton code en affichant le destinataire et le poids du colis créé.
+
+<Solution>
+
+```python title="parcel_solution.py"
+class Parcel:
+    def __init__(self, recipient: str, weight_kg: float) -> None:
+        self.recipient = recipient
+        self.weight_kg = weight_kg
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Parcel":
+        # Utilise cls pour créer une instance depuis le dictionnaire
+        return cls(data["recipient"], data["weight_kg"])
+
+
+parcel = Parcel.from_dict({"recipient": "Afi", "weight_kg": 4.5})
+print(parcel.recipient, parcel.weight_kg)
+```
+
+```text
+Afi 4.5
+```
+
+`from_dict` reçoit la classe `Parcel` dans `cls`. Elle extrait ensuite les deux clés du dictionnaire. Enfin, elle appelle `cls(...)` pour créer et renvoyer l'objet.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="methodes-classe-statiques-2">
+
+À Abidjan, Aminata modélise des transferts mobile money avec une classe `MobileTransfer(recipient, amount)`.
+
+1. Pour chacune des trois opérations suivantes, indique si elle doit être une méthode d'instance, une `@classmethod` ou une `@staticmethod` :
+   - `apply_fee(rate)` : modifie `self.amount` pour ajouter des frais.
+   - `from_sms(text)` : crée un `MobileTransfer` à partir d'un message texte reçu.
+   - `is_valid_amount(amount)` : vérifie si un montant entier est compris entre `100` et `500_000` FCFA inclus.
+2. Écris la classe `MobileTransfer` avec `__init__` et la méthode `is_valid_amount`, puis teste-la avec `25000` et `50`.
+
+<Solution>
+
+1. Choix du type de méthode :
+   - `apply_fee(self, rate)` : méthode d'instance, car elle modifie `self.amount`.
+   - `from_sms(cls, text)` : `@classmethod`, car c'est un constructeur alternatif qui fabrique un objet.
+   - `is_valid_amount(amount)` : `@staticmethod`, car elle vérifie un nombre sans lire `self` ni `cls`.
+
+2. Code complet :
+
+```python title="transfer_solution.py"
+class MobileTransfer:
+    def __init__(self, recipient: str, amount: int) -> None:
+        self.recipient = recipient
+        self.amount = amount
+
+    @staticmethod
+    def is_valid_amount(amount: int) -> bool:
+        # Aucun accès à self ou cls nécessaire pour vérifier les bornes
+        return 100 <= amount <= 500_000
+
+
+print(MobileTransfer.is_valid_amount(25_000))
+print(MobileTransfer.is_valid_amount(50))
+```
+
+```text
+True
+False
+```
+
+`is_valid_amount` ne dépend d'aucun transfert précis ni d'attribut de classe. Le décorateur `@staticmethod` permet de l'appeler directement sur `MobileTransfer` avant de créer l'objet.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une méthode d'instance reçoit `self`, et une méthode de classe (`@classmethod`) reçoit `cls`.
+- Une méthode statique (`@staticmethod`) ne reçoit aucun argument automatique.
+- Utilise `@classmethod` pour créer des constructeurs alternatifs (`from_csv_line`, `from_dict`) qui retournent `cls(...)`.
+- Sur une sous-classe, `@classmethod` reçoit la sous-classe dans `cls` et construit donc le bon type d'objet.
+- Utilise `@staticmethod` pour ranger dans la classe une fonction utilitaire qui n'a besoin ni de `self` ni de `cls`.
+
+</Notion>
+
+<Notion id="prive" titre="Le privé en Python : la convention du _">
+
+À Dakar, Fatou développe une classe `MobileWallet` pour gérer le solde en FCFA et les opérations de ses clients. Un matin, elle découvre un bug gênant. Un collègue a écrit `wallet.balance = -5000` directement dans son script.
+
+Cette ligne contourne les vérifications prévues dans les méthodes `deposit()` et `withdraw()`. Le solde devient négatif sans aucune erreur. Fatou veut donc protéger les données internes de sa classe.
+
+Dans certains langages comme Java ou C++, un mot-clé bloque tout accès depuis l'extérieur. En Python, il n'existe pas de variables d'instance véritablement privées inaccessibles hors de l'objet[^python-doc-classes]. Python mise sur une règle simple de confiance : la convention du tiret bas (`_`).
+
+### Public ou non public : la règle du simple tiret bas
+
+En Python, un attribut ou une méthode sans tiret bas au début est *public*. Tu l'exposes aux utilisateurs externes de ta classe, avec l'engagement d'éviter les changements incompatibles avec l'existant[^pep-0008].
+
+À l'inverse, un nom préfixé par un seul tiret bas, comme `_balance`, doit être traité comme non public. Ce préfixe avertit les autres développeurs que cet élément est un détail interne, susceptible de changer sans préavis[^python-doc-classes].
+
+Concrètement, Python n'interdit pas d'écrire `wallet._balance` depuis l'extérieur. Ce simple tiret bas est un indicateur faible d'usage interne. Il a tout de même un effet technique. Quand on importe tout un module avec `from mon_module import *` (chapitre 17), Python ignore les noms commençant par `_`[^pep-0008].
+
+Pense à une boutique de transfert d'argent à Dakar. Le guichet avec le tarif et le bordereau est l'interface publique, ouverte aux clients. L'arrière-boutique avec le coffre porte une pancarte « Réservé au personnel » : c'est le préfixe `_`.
+
+La porte de l'arrière-boutique n'est pas blindée. Un collègue curieux peut quand même l'ouvrir s'il insiste. Mais la pancarte lui rappelle clairement qu'il ne doit pas y toucher.
+
+### Quand choisir public ou non public ?
+
+Au moment de créer une classe, pose-toi la question pour chaque attribut et chaque méthode. Si tu hésites entre public et non public, choisis non public. Il est plus facile de rendre un attribut public plus tard que de faire l'inverse[^pep-0008].
+
+Pour les données publiques simples, PEP 8 conseille d'exposer directement l'attribut, sans écrire de méthodes d'accès compliquées. En effet, Python permet de cacher plus tard une logique de calcul derrière la même syntaxe d'accès[^pep-0008]. Par exemple, le nom du propriétaire `wallet.owner` peut rester un simple attribut public.
+
+En revanche, une donnée soumise à des règles, comme le solde `_balance`, gagne à rester non publique. Les clients passent alors par `deposit()` et `withdraw()`, qui valident chaque montant avant de modifier `_balance`. Cette convention du `_` s'applique aussi hors des classes : une fonction `_compute_tax()` dans un module signale un usage interne[^python-doc-classes].
+
+![Les trois niveaux de visibilité dans MobileWallet : public (owner), non public avec un tiret bas (_balance) et name mangling avec deux tirets bas (__fee_rate).](./assets/prive-schema.svg)
+
+<Exemple titre="Exemple 1 : protéger _balance et _transactions dans MobileWallet">
+
+```python title="mobile_wallet.py"
+class MobileWallet:
+    def __init__(self, owner: str, initial_balance: int = 0) -> None:
+        # Attribut public : simple lecture sans règle cachée
+        self.owner = owner
+        # Attributs internes : modifiés uniquement via les méthodes
+        self._balance = initial_balance
+        self._transactions: list[int] = []
+
+    def deposit(self, amount: int) -> None:
+        if amount <= 0:
+            raise ValueError("Le montant du dépôt doit être positif.")
+        self._balance += amount
+        self._transactions.append(amount)
+
+    def current_balance(self) -> int:
+        return self._balance
+
+
+wallet = MobileWallet("Aissatou", 10_000)
+wallet.deposit(5_000)
+print(wallet.owner, wallet.current_balance())
+# Techniquement possible, mais déconseillé par convention
+print(wallet._balance)
+```
+
+```text
+Aissatou 15000
+15000
+```
+
+La sortie montre que `wallet.current_balance()` renvoie bien `15000` après le dépôt. La dernière ligne prouve aussi que `wallet._balance` reste lisible depuis l'extérieur : Python fait confiance au développeur.
+
+</Exemple>
+
+### Le double tiret bas et le name mangling
+
+Parfois, une classe est prévue pour être étendue par des sous-classes (vues au chapitre 16). Imagine que la classe parente définisse `_fee_rate`, et qu'une sous-classe écrive aussi `_fee_rate`. Leurs noms entrent en collision et la sous-classe écrase la valeur du parent.
+
+Pour éviter ce conflit, Python propose le **name mangling** (en français : altération de nom)[^python-doc-classes]. Ne le confonds pas avec un décorateur `@` : ici, Python modifie juste le nom. Tu nommes un attribut ou une méthode avec au moins deux tirets bas au début, comme `__fee_rate`. Python réécrit alors ce nom automatiquement à l'intérieur de la classe[^python-doc-classes].
+
+Cette réécriture suit une règle précise. Tout identifiant de la forme `__spam`, avec au moins deux tirets bas devant et au plus un derrière, devient `_NomClasse__spam`. Si le nom de la classe commence lui-même par des tirets bas, Python les retire dans le préfixe[^python-doc-classes].
+
+Grâce à ce renommage automatique, une sous-classe peut utiliser le même nom `__fee_rate` sans écraser celui de la classe mère[^python-doc-classes]. Dans la classe mère `MobileWallet`, l'attribut devient `_MobileWallet__fee_rate`. Dans la sous-classe `MerchantWallet`, il devient `_MerchantWallet__fee_rate`.
+
+C'est ici que notre analogie de la boutique s'arrête. Le double tiret bas ressemble à un coffre fermé, mais ce n'en est pas un. Le name mangling vise surtout à éviter les accidents de noms dans les sous-classes[^python-doc-classes].
+
+N'importe qui peut toujours lire ou modifier cet attribut avec son nom altéré, comme `wallet._MobileWallet__fee_rate`. Cet accès reste même utile dans un débogueur pour inspecter l'état interne d'un objet. De plus, ce renommage ne s'applique pas à `getattr()`. Cette fonction lit un attribut depuis son nom en texte. Il ne s'applique pas non plus au dictionnaire interne `__dict__` de l'objet[^python-doc-classes].
+
+PEP 8 recommande donc, en règle générale, de réserver le double tiret bas aux classes pensées pour l'héritage[^pep-0008]. Son but est d'éviter les conflits de noms avec des sous-classes. Dans tous les autres cas courants, préfère un seul tiret bas `_`.
+
+<Exemple titre="Exemple 2 : éviter une collision avec __fee_rate">
+
+```python title="wallet_inheritance.py"
+class MobileWallet:
+    def __init__(self, owner: str) -> None:
+        self.owner = owner
+        # Devient _MobileWallet__fee_rate en interne
+        self.__fee_rate = 0.02
+
+    def base_fee(self, amount: int) -> int:
+        return int(amount * self.__fee_rate)
+
+
+class MerchantWallet(MobileWallet):
+    def __init__(self, owner: str) -> None:
+        super().__init__(owner)
+        # Devient _MerchantWallet__fee_rate : aucune collision
+        self.__fee_rate = 0.01
+
+    def merchant_fee(self, amount: int) -> int:
+        return int(amount * self.__fee_rate)
+
+
+shop = MerchantWallet("Boutique Plateau")
+print("Frais base :", shop.base_fee(10_000))
+print("Frais marchand :", shop.merchant_fee(10_000))
+print("Accès direct au nom altéré :", shop._MobileWallet__fee_rate)
+```
+
+```text
+Frais base : 200
+Frais marchand : 100
+Accès direct au nom altéré : 0.02
+```
+
+La syntaxe `class MerchantWallet(MobileWallet):` crée une sous-classe qui hérite de `MobileWallet` (chapitre 16). L'appel `super().__init__(owner)` appelle le constructeur du parent pour initialiser `self.owner` sans le passer à la main. Les deux classes cohabitent sans s'écraser, et la dernière ligne montre que l'attribut reste lisible via `_MobileWallet__fee_rate`.
+
+</Exemple>
+
+### Les deux autres formes avec tiret bas
+
+Tu croiseras aussi deux autres usages du tiret bas dans du code Python conforme à PEP 8. Le premier place un seul tiret bas *à la fin* du nom, comme `class_` ou `from_`. Cette forme sert par convention à éviter un conflit avec un mot-clé réservé de Python[^pep-0008]. Elle n'a aucun lien avec le caractère privé ou interne de l'attribut.
+
+Le second usage entoure le nom de deux tirets bas de chaque côté, comme `__init__` ou `__file__`[^pep-0008]. On appelle ces identifiants des noms **dunder** (abréviation de *double underscore*, double tiret bas).
+
+Ces noms sont réservés aux mécanismes spéciaux de Python[^pep-0008]. Ils ne déclenchent pas de name mangling, car ils se terminent par deux tirets bas[^python-doc-classes]. N'invente jamais tes propres noms dunder : utilise uniquement ceux documentés par Python[^pep-0008].
+
+<Erreur titre="AttributeError lors de l'accès à __fee_rate">
+
+Quand un débutant voit `self.__fee_rate` dans une classe, il essaie souvent de le lire depuis l'extérieur avec `wallet.__fee_rate`. Python lève alors une `AttributeError`, car l'attribut s'appelle en réalité `_MobileWallet__fee_rate`.
+
+```python title="erreur_mangling.py"
+class MobileWallet:
+    def __init__(self) -> None:
+        self.__fee_rate = 0.02
+
+
+wallet = MobileWallet()
+print(wallet.__fee_rate)
+```
+
+```text
+AttributeError: 'MobileWallet' object has no attribute '__fee_rate'
+```
+
+Pour corriger cela, utilise un simple tiret bas `_fee_rate` si l'attribut est juste interne, ou expose une méthode publique dédiée :
+
+```python title="correction_mangling.py"
+class MobileWallet:
+    def __init__(self) -> None:
+        self.__fee_rate = 0.02
+
+    def fee_rate(self) -> float:
+        return self.__fee_rate
+
+
+wallet = MobileWallet()
+print(wallet.fee_rate())
+```
+
+```text
+0.02
+```
+
+</Erreur>
+
+<Erreur titre="Croire que _balance empêche la modification">
+
+Une autre erreur fréquente consiste à croire que `_balance` bloque toute modification externe. Un programme appelant peut toujours écraser `wallet._balance = -5000` sans erreur de syntaxe ni exception.
+
+```python title="correction_convention.py"
+class MobileWallet:
+    def __init__(self, initial_balance: int = 0) -> None:
+        self._balance = initial_balance
+
+    def deposit(self, amount: int) -> None:
+        if amount <= 0:
+            raise ValueError("Le montant doit être positif.")
+        self._balance += amount
+
+
+wallet = MobileWallet(1_000)
+wallet.deposit(500)
+print(wallet._balance)
+```
+
+```text
+1500
+```
+
+Le simple tiret bas est une convention de lecture et de maintenance, pas une barrière technique. Documente l'interface publique (`deposit()`) et valide les valeurs à l'entrée de ces méthodes.
+
+</Erreur>
+
+<MiniExercice id="prive-1">
+
+À Abidjan, un service de livraison entre Abidjan et Bouaké utilise une classe `Parcel`. Associe chacun des quatre noms suivants à son rôle selon PEP 8 : `tracking_code`, `_internal_note`, `from_` et `__init__`.
+
+<Solution>
+
+- `tracking_code` : attribut *public*, il fait partie de l'interface normale de la classe.
+- `_internal_note` : attribut *non public*, réservé à l'usage interne et susceptible de changer sans préavis.
+- `from_` : nom public avec un tiret bas final, choisi pour éviter un conflit avec le mot-clé réservé `from`.
+- `__init__` : nom *dunder* (méthode spéciale documentée de Python), qui ne doit pas être confondu avec du privé.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="prive-2">
+
+À Yaoundé, une tontine gère les cotisations en FCFA avec une classe `TontineMember`. Écris cette classe avec un attribut public `name` et un attribut non public `_total_paid` initialisé à `0`. Ajoute une méthode `pay(amount)` qui lève `ValueError` si `amount <= 0` avant d'ajouter `amount` à `_total_paid`.
+
+<Solution>
+
+```python
+class TontineMember:
+    def __init__(self, name: str) -> None:
+        # Nom public et total interne protégé par la convention _
+        self.name = name
+        self._total_paid = 0
+
+    def pay(self, amount: int) -> None:
+        if amount <= 0:
+            raise ValueError("Le montant doit être strictement positif.")
+        self._total_paid += amount
+```
+
+L'attribut `name` reste public sans tiret bas, car il n'exige aucune vérification particulière. L'attribut `_total_paid` commence par `_` pour signaler qu'il doit être modifié uniquement via `pay()`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- En Python, aucun attribut n'est techniquement inaccessible depuis l'extérieur d'un objet.
+- Un simple tiret bas (`_nom`) signale un attribut ou une méthode non public, réservé à l'usage interne.
+- Un double tiret bas (`__nom`) déclenche le name mangling (`_Classe__nom`) pour éviter les collisions avec des sous-classes.
+- Un tiret bas final (`class_`) évite un conflit avec un mot-clé. Les noms `__nom__` (dunder) sont réservés aux noms spéciaux documentés.
+- En cas de doute selon PEP 8, choisis non public (`_`). Expose les données publiques simples sans méthodes d'accès inutiles.
+
+</Notion>
+
+<Notion id="methodes-speciales" titre="Les méthodes spéciales : __str__ et __eq__">
+
+À Abidjan, Kouassi gère les expéditions de colis entre Adjamé, Bouaké et Korhogo avec une classe `Parcel`. Quand il écrit `print(parcel)`, Python affiche `<__main__.Parcel object at 0x000001...>`, un texte illisible pour ses clients. De plus, lorsqu'il compare deux colis créés avec les mêmes informations (`p1 == p2`), Python répond `False`.
+
+Pourtant, Python sait déjà afficher joliment une liste ou comparer deux chaînes avec `==`. Tes propres classes peuvent adopter exactement les mêmes réflexes. Il suffit d'y écrire des méthodes aux noms particuliers que Python appelle en coulisses.
+
+### Comment fonctionnent les méthodes spéciales
+
+Une **méthode spéciale** (*special method*, aussi appelée *dunder method*) porte un nom entouré de deux tirets bas, comme `__init__`. Tu en connais déjà une, puisque Python exécute `__init__` tout seul à la création d'un objet. En Python, une classe peut personnaliser des opérations déclenchées par une syntaxe précise grâce à ces méthodes[^python-ref-datamodel].
+
+Tu n'appelles presque jamais `objet.__str__()` directement dans ton code. À la place, tu écris `print(objet)`, `str(objet)`, `objet_1 == objet_2` ou `len(objet)`. Python traduit alors automatiquement cette écriture en un appel vers la méthode spéciale correspondante[^python-ref-datamodel].
+
+Pense au guichet d'une gare routière à Adjamé. Pour le client, l'agent colle une étiquette claire sur le sac : « Colis Bouaké - 2 500 FCFA ». Dans le registre interne, il note une fiche technique complète pour retrouver ce colis sans erreur. Enfin, pour vérifier si deux fiches parlent du même envoi, il compare leur contenu. Il ne regarde pas le numéro de la feuille.
+
+Une méthode spéciale reste une méthode normale de ta classe : elle reçoit `self` en premier paramètre. Tu peux donc y lire tous les attributs de l'instance avec `self.attribut`. La seule différence est que Python la déclenche tout seul au bon moment.
+
+L'analogie s'arrête sur un point précis : un collègue humain tolère une fiche un peu vague. Python, lui, exige des types de retour stricts pour chaque méthode spéciale et applique des règles automatiques sur le hachage.
+
+![Correspondance entre les appels Python et les méthodes spéciales : print et str appellent __str__, repr appelle __repr__, l'opérateur == appelle __eq__, et len appelle __len__.](./assets/methodes-speciales-schema.svg)
+
+### Afficher un objet : `__str__` et `__repr__`
+
+Quand tu passes un objet à `print()`, Python convertit d'abord cet objet en texte comme le fait `str()`[^python-doc-functions]. La fonction `str(objet)` appelle ensuite la méthode **`__str__`** de l'objet. Cette méthode doit renvoyer une chaîne de caractères (`str`) facile à lire pour un humain[^python-ref-datamodel].
+
+Contrairement à `__repr__`, `__str__` n'a pas besoin de ressembler à du code Python valide. Un texte court et clair, comme `"Colis vers Bouaké (2500 FCFA)"`, est parfait pour un écran client. Tu peux aussi utiliser une f-string pour construire cette phrase proprement[^python-ref-datamodel].
+
+À côté de `__str__`, Python propose la méthode **`__repr__`**, appelée par la fonction intégrée `repr()`. Son rôle est différent : elle fournit la représentation officielle de l'objet, surtout utile pour le débogage. Elle doit donc rester précise, complète et sans ambiguïté[^python-ref-datamodel]. Tu la vois aussi dans le mode interactif ou en affichant une liste d'objets.
+
+Idéalement, `__repr__` renvoie un texte qui ressemble à un appel Python capable de recréer le même objet. Par exemple, `Parcel('Bouaké', 2500)` indique tout de suite la classe et ses arguments exacts. Si ce n'est pas possible, la documentation recommande une description entourée de chevrons, comme `<Parcel Bouaké>`[^python-ref-datamodel].
+
+Que se passe-t-il si tu définis seulement l'une des deux méthodes ? Si une classe définit `__repr__` sans définir `__str__`, Python utilise `__repr__` pour `str()` et `print()`. En effet, la version par défaut de `__str__` héritée de `object` appelle simplement `__repr__`[^python-ref-datamodel]. À l'inverse, définir `__str__` seul laisse `repr()` afficher l'adresse mémoire par défaut. Si tu n'écris qu'une seule méthode d'affichage, commence donc par `__repr__`.
+
+<Exemple titre="Exemple 1 : __str__ pour l'utilisateur, __repr__ pour le débogage">
+
+```python title="parcel_display.py"
+class Parcel:
+    def __init__(self, city: str, fee: int) -> None:
+        self.city = city
+        self.fee = fee
+
+    def __repr__(self) -> str:
+        # !r applique repr() pour garder les guillemets autour du texte
+        return f"Parcel({self.city!r}, {self.fee!r})"
+
+    def __str__(self) -> str:
+        return f"Colis vers {self.city} ({self.fee} FCFA)"
+
+
+parcel = Parcel("Bouaké", 2500)
+print(parcel)
+print(str(parcel))
+print(repr(parcel))
+print([parcel])
+```
+
+```text
+Colis vers Bouaké (2500 FCFA)
+Colis vers Bouaké (2500 FCFA)
+Parcel('Bouaké', 2500)
+[Parcel('Bouaké', 2500)]
+```
+
+Les deux premières lignes passent par `__str__`, car `print(parcel)` convertit l'objet avec `str()`. La troisième ligne appelle `repr(parcel)`, qui affiche la forme technique `Parcel('Bouaké', 2500)`. La quatrième montre qu'une liste utilise `__repr__` pour chacun de ses éléments. Dans la f-string de `__repr__`, le suffixe `!r` appelle `repr()` sur chaque attribut. Cela garde les guillemets autour de `'Bouaké'`.
+
+</Exemple>
+
+### Comparer par valeur : `__eq__` et `NotImplemented`
+
+Par défaut, `==` passe par `object.__eq__`, qui ne compare que l'**identité** (*identity*) des objets (`a is b`). Deux instances créées séparément sont donc considérées comme différentes, même avec des valeurs identiques[^python-ref-datamodel].
+
+Pour comparer deux colis selon leurs données, tu écris la méthode **`__eq__`** avec les paramètres `(self, other)`. Quand tu évalues `p1 == p2`, Python appelle `p1.__eq__(p2)`. Quand tu écris `p1 != p2`, Python appelle `__ne__`, qui inverse `__eq__` par défaut sauf si celui-ci vaut `NotImplemented`[^python-ref-datamodel]. Tu n'as donc pas besoin d'écrire `__ne__` dans la plupart des cas.
+
+Mais que faire si quelqu'un compare ton colis à une chaîne de caractères (`p1 == "Bouaké"`) ? Ta méthode `__eq__` doit d'abord vérifier avec `isinstance()` que `other` est bien un `Parcel`. Si ce n'est pas le cas, renvoie le **singleton** **`NotImplemented`**[^python-ref-datamodel].
+
+`NotImplemented` signale à Python que ta classe ne sait pas comparer ces deux types ensemble[^python-ref-datamodel]. Python essaie alors la comparaison dans l'autre sens, en demandant à l'autre objet s'il sait se comparer au tien[^python-doc-constants]. Si aucune méthode ne répond, `==` se replie sur `is` et renvoie donc `False` si les deux objets sont distincts[^python-ref-datamodel].
+
+Attention à ne pas confondre `NotImplemented` et `NotImplementedError`. `NotImplemented` est une valeur à renvoyer avec `return`, tandis que `NotImplementedError` est une exception différente. Tu ne dois jamais non plus tester `NotImplemented` dans un contexte booléen[^python-doc-constants].
+
+<Exemple titre="Exemple 2 : comparer deux colis avec __eq__ et NotImplemented">
+
+```python title="parcel_compare.py"
+class Parcel:
+    def __init__(self, city: str, fee: int) -> None:
+        self.city = city
+        self.fee = fee
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Parcel):
+            return NotImplemented
+        return self.city == other.city and self.fee == other.fee
+
+
+p1 = Parcel("Korhogo", 3500)
+p2 = Parcel("Korhogo", 3500)
+p3 = Parcel("Daloa", 2000)
+
+print(p1 == p2)
+print(p1 != p3)
+print(p2 in [p1, p3])
+print(p1 == "Korhogo")
+```
+
+```text
+True
+True
+True
+False
+```
+
+Ici, `p1` et `p2` sont deux objets distincts en mémoire, mais `p1 == p2` renvoie `True` grâce à `__eq__`. L'expression `p1 != p3` inverse le résultat de `p1 == p3` (`False`) et donne `True`. De plus, `p2 in [p1, p3]` renvoie `True`, car `in` s'appuie sur l'égalité. Enfin, `p1 == "Korhogo"` renvoie `False` sans planter, car `Parcel.__eq__` retourne `NotImplemented`.
+
+</Exemple>
+
+### L'effet de `__eq__` sur le hachage et le cas de `__len__`
+
+Définir `__eq__` a une conséquence importante souvent oubliée. Par défaut, une classe sans `__eq__` est **hachable** (*hashable*), donc utilisable dans un ensemble (`set`) ou comme clé de dictionnaire. Mais dès que tu redéfinis `__eq__` sans définir `__hash__`, Python met automatiquement `__hash__` à `None`[^python-ref-datamodel].
+
+Tes objets deviennent alors non hachables : les placer dans un `set` ou un `dict` lève une **TypeError**. Python impose cette règle par sécurité. En effet, deux objets égaux doivent toujours garder la même valeur de hachage[^python-ref-datamodel]. Si leurs attributs peuvent changer, cette empreinte risquerait de changer aussi.
+
+D'autres méthodes spéciales fonctionnent selon le même principe d'appel automatique. Prenons un lot de colis `ParcelBatch`. Tu peux y écrire **`__len__`** avec `(self)` pour que `len(lot)` renvoie le nombre de colis. Cette méthode doit toujours renvoyer un entier supérieur ou égal à `0`. Sans méthode `__bool__`, Python appelle aussi `__len__` dans un test `if lot:` et considère un lot vide (`0`) comme faux[^python-ref-datamodel].
+
+<Exemple titre="Exemple 3 : __len__ sur un lot et effet de __eq__ sur un ensemble">
+
+```python title="parcel_batch.py"
+class Parcel:
+    def __init__(self, city: str, fee: int) -> None:
+        self.city = city
+        self.fee = fee
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Parcel):
+            return NotImplemented
+        return (self.city, self.fee) == (other.city, other.fee)
+
+
+class ParcelBatch:
+    def __init__(self, parcels: list[Parcel]) -> None:
+        self.parcels = list(parcels)
+
+    def __len__(self) -> int:
+        return len(self.parcels)
+
+
+batch = ParcelBatch([Parcel("Bouaké", 2500), Parcel("Korhogo", 3500)])
+print("Nombre de colis :", len(batch))
+
+try:
+    unique_parcels = {Parcel("Bouaké", 2500)}
+except TypeError as error:
+    print("Erreur de hachage :", error)
+```
+
+```text
+Nombre de colis : 2
+Erreur de hachage : unhashable type: 'Parcel'
+```
+
+L'appel `len(batch)` déclenche `ParcelBatch.__len__()` et renvoie `2`. En revanche, créer l'ensemble `{Parcel("Bouaké", 2500)}` échoue avec `TypeError`. `Parcel` définit en effet `__eq__` sans `__hash__`. Pour comparer des colis par valeur sans doublons, utilise plutôt une liste avec `if parcel not in list_parcels:`.
+
+</Exemple>
+
+### Deux erreurs fréquentes à éviter
+
+<Erreur titre="TypeError: __str__ returned non-string (type NoneType)">
+
+```python title="erreur_str_print.py"
+class Parcel:
+    def __init__(self, city: str) -> None:
+        self.city = city
+
+    def __str__(self) -> str:
+        # Erreur : print() affiche puis renvoie None
+        print(f"Colis vers {self.city}")
+
+
+p = Parcel("San-Pédro")
+print(p)
+```
+
+```text
+TypeError: __str__ returned non-string (type NoneType)
+```
+
+**Cause** : tu as écrit `print(...)` à l'intérieur de `__str__` au lieu de `return`. Python affiche d'abord `Colis vers San-Pédro`, puis la méthode renvoie `None`. Python refuse ce retour, car `__str__` et `__repr__` doivent toujours renvoyer une `str`[^python-ref-datamodel].
+
+**Correction** : remplace `print(...)` par `return f"Colis vers {self.city}"`.
+
+</Erreur>
+
+<Erreur titre="AttributeError dans __eq__ face à un autre type">
+
+```python title="erreur_eq_type.py"
+class Parcel:
+    def __init__(self, city: str) -> None:
+        self.city = city
+
+    def __eq__(self, other: object) -> bool:
+        # Erreur : suppose que other a toujours un attribut city
+        return self.city == other.city
+
+
+p = Parcel("Yamoussoukro")
+print(p == "Yamoussoukro")
+```
+
+```text
+AttributeError: 'str' object has no attribute 'city'
+```
+
+**Cause** : `other` peut être n'importe quel objet (une chaîne, `None`, un entier). Lire `other.city` sans vérifier son type provoque une **AttributeError**.
+
+**Correction** : commence toujours `__eq__` par `if not isinstance(other, Parcel): return NotImplemented`.
+
+</Erreur>
+
+### À toi de jouer
+
+<MiniExercice id="methodes-speciales-1">
+
+Écris une classe `BusTicket` avec `__init__(self, route: str, price: int)`. Ajoute :
+
+1. `__str__` qui renvoie `"Ticket Abidjan-Yamoussoukro : 5000 FCFA"` (avec les attributs de l'instance) ;
+2. `__repr__` qui renvoie `"BusTicket('Abidjan-Yamoussoukro', 5000)"` ;
+3. `__eq__` qui compare `route` et `price`, et renvoie `NotImplemented` si `other` n'est pas un `BusTicket`.
+
+Teste ensuite `print(ticket)`, `repr(ticket)` et la comparaison entre deux tickets identiques.
+
+<Solution>
+
+```python title="solution_bus_ticket.py"
+class BusTicket:
+    def __init__(self, route: str, price: int) -> None:
+        self.route = route
+        self.price = price
+
+    def __str__(self) -> str:
+        return f"Ticket {self.route} : {self.price} FCFA"
+
+    def __repr__(self) -> str:
+        return f"BusTicket({self.route!r}, {self.price!r})"
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, BusTicket):
+            return NotImplemented
+        return (self.route, self.price) == (other.route, other.price)
+
+
+t1 = BusTicket("Abidjan-Yamoussoukro", 5000)
+t2 = BusTicket("Abidjan-Yamoussoukro", 5000)
+print(t1)
+print(repr(t1))
+print(t1 == t2)
+```
+
+```text
+Ticket Abidjan-Yamoussoukro : 5000 FCFA
+BusTicket('Abidjan-Yamoussoukro', 5000)
+True
+```
+
+Le tuple `(self.route, self.price) == (other.route, other.price)` compare les deux attributs en une ligne claire. La garde `isinstance` protège contre un objet d'un autre type en renvoyant `NotImplemented`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="methodes-speciales-2">
+
+Observe cette classe écrite par une collègue à Cotonou :
+
+```python title="exercice_depot.py"
+class MobileAgent:
+    def __init__(self, name: str, city: str) -> None:
+        self.name = name
+        self.city = city
+
+    def __repr__(self) -> str:
+        return f"MobileAgent({self.name!r}, {self.city!r})"
+
+    def __eq__(self, other: object) -> bool:
+        return self.name == other.name and self.city == other.city
+```
+
+1. Qu'affiche `print(MobileAgent("Amina", "Cotonou"))` même sans `__str__` ?
+2. Que se passe-t-il si tu exécutes `agent == "Amina"`, puis `{agent}` ?
+3. Corrige `__eq__` pour qu'elle gère proprement les autres types.
+
+<Solution>
+
+1. `print()` affiche `MobileAgent('Amina', 'Cotonou')` car, sans `__str__`, Python se replie sur `__repr__`.
+2. `agent == "Amina"` lève une `AttributeError` car `"Amina"` n'a pas d'attribut `.name`. Quant à `{agent}`, il lève une `TypeError` car définir `__eq__` sans `__hash__` rend `MobileAgent` non hachable.
+3. Il faut ajouter la vérification de type avec `NotImplemented` :
+
+```python title="solution_agent.py"
+class MobileAgent:
+    def __init__(self, name: str, city: str) -> None:
+        self.name = name
+        self.city = city
+
+    def __repr__(self) -> str:
+        return f"MobileAgent({self.name!r}, {self.city!r})"
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, MobileAgent):
+            return NotImplemented
+        return (self.name, self.city) == (other.name, other.city)
+
+
+agent = MobileAgent("Amina", "Cotonou")
+print(agent)
+print(agent == "Amina")
+```
+
+```text
+MobileAgent('Amina', 'Cotonou')
+False
+```
+
+Avec `return NotImplemented`, la comparaison `agent == "Amina"` renvoie proprement `False` au lieu de planter.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Python appelle automatiquement `__str__` pour `print()` et `str()`, et `__repr__` pour `repr()` (ou en secours si `__str__` manque).
+- `__str__` produit un texte lisible pour l'humain ; `__repr__` produit une description technique précise et sans ambiguïté pour le débogage.
+- Par défaut, `==` compare l'identité (`is`). Écris `__eq__` pour comparer par valeur et renvoie `NotImplemented` si le type diffère.
+- Redéfinir `__eq__` sans `__hash__` rend tes instances non hachables (`TypeError` dans un `set` ou comme clé de `dict`).
+- D'autres fonctions intégrées suivent le même mécanisme, comme `len(objet)` qui appelle `__len__`.
+
+</Notion>
+
+<Notion id="dataclasses" titre="Des classes de données en une ligne : dataclass">
+
+À la gare routière d'Adjamé à Abidjan, Kouassi gère des colis, des trajets et des reçus. Pour chaque nouvelle classe, il réécrit à la main les mêmes méthodes spéciales. Il écrit `__init__` pour ranger les attributs, `__repr__` pour afficher l'objet, puis `__eq__` pour comparer deux objets.
+
+Ce code répétitif prend du temps et cache des oublis fréquents. Si Kouassi ajoute un attribut dans `__init__`, il peut oublier de l'ajouter dans `__repr__` ou `__eq__`. Python propose un outil dans sa bibliothèque standard pour éviter cette corvée : le module `dataclasses`[^python-doc-dataclasses].
+
+Une **dataclass** (en français : classe de données) est une classe décorée avec `@dataclass`. Elle génère automatiquement les méthodes spéciales courantes à partir de ses attributs typés[^python-doc-dataclasses].
+
+### Comment `@dataclass` génère les méthodes
+
+Pour transformer une classe en dataclass, tu importes le décorateur `dataclass` depuis le module `dataclasses`. Tu places ensuite `@dataclass` juste au-dessus de `class`. Un décorateur est une fonction qui reçoit ta classe et l'enrichit sans changer son nom.
+
+Le décorateur `@dataclass` inspecte ta classe pour repérer chaque **champ** (*field*)[^python-doc-dataclasses]. Un champ s'écrit dans le corps de la classe avec un type hint (annotation de type), comme `city: str`. Contrairement à une variable de classe classique, `@dataclass` en fait un attribut d'**instance** propre à chaque objet. Sans annotation de type, `@dataclass` ignore l'attribut.
+
+À partir de ces champs, `@dataclass` génère trois méthodes dans l'ordre où tu écris les champs[^python-doc-dataclasses] :
+
+- `__init__()` reçoit un paramètre par champ et affecte chaque valeur sur `self` ;
+- `__repr__()` renvoie une chaîne claire avec le nom de la classe et la valeur `repr()` de chaque champ ;
+- `__eq__()` compare deux instances champ par champ dans l'ordre.
+
+La méthode `__eq__()` vérifie aussi que les deux objets ont exactement le même type. Un colis et un ticket avec les mêmes valeurs ne seront donc jamais égaux. De plus, si tu écris toi-même `__init__()`, `__repr__()` ou `__eq__()`, `@dataclass` garde ta version et ne la remplace pas[^python-doc-dataclasses].
+
+Une dataclass reste une vraie classe Python. Tu peux donc lui ajouter tes propres méthodes de calcul ou d'affichage, exactement comme dans une classe classique[^python-doc-dataclasses]. Si tu ajoutes un nouveau champ plus tard, les trois méthodes générées se mettent à jour toutes seules. Tu évites ainsi d'oublier un champ dans `__repr__()` ou dans `__eq__()`.
+
+Tu as déjà vu `namedtuple` au chapitre 9. Un `namedtuple` crée un tuple nommé qui reste toujours immuable. Une dataclass offre plus de souplesse : ses champs sont modifiables par défaut, mais tu peux la figer au besoin[^python-doc-dataclasses].
+
+Tu peux voir `@dataclass` comme un formulaire administratif pré-imprimé au guichet d'Adjamé. Tu indiques seulement les cases à remplir (`city: str`, `price: int`). L'imprimerie fabrique aussitôt la fiche de saisie (`__init__`), le résumé imprimé (`__repr__`) et la règle de comparaison (`__eq__`). Cette image a toutefois une limite. Sur papier, tu peux changer l'ordre des cases ou gribouiller une liste partagée. En Python, `@dataclass` impose un ordre strict aux champs et interdit les valeurs par défaut mutables.
+
+![Schéma du fonctionnement de @dataclass : une classe avec des champs typés et éventuellement field(default_factory=...) ou frozen=True génère __init__, __repr__ et __eq__ pour créer des instances, qu'on peut ensuite convertir en dictionnaire avec asdict().](./assets/dataclasses-schema.svg)
+
+<Exemple titre="Exemple 1 : une classe Parcel avec @dataclass">
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Parcel:
+    # Chaque champ porte un type hint obligatoire
+    city: str
+    price: int
+    express: bool = False
+
+
+p1 = Parcel("Bouaké", 2500)
+p2 = Parcel("Bouaké", 2500, express=False)
+p3 = Parcel("Korhogo", 4000, express=True)
+
+print(p1)
+print(p1 == p2)
+print(p1 == p3)
+```
+
+```text
+Parcel(city='Bouaké', price=2500, express=False)
+True
+False
+```
+
+Avec trois lignes de champs, `Parcel` possède un constructeur, un affichage lisible et une comparaison par valeur. Ici, `p1` et `p2` ont les mêmes valeurs pour chaque champ. L'expression `p1 == p2` vaut donc `True`.
+
+</Exemple>
+
+### L'ordre des champs et les valeurs par défaut
+
+Tu peux donner une valeur par défaut à un champ, comme `express: bool = False`. Mais une règle d'ordre s'applique comme pour les fonctions. Les champs sans valeur par défaut doivent toujours précéder ceux qui en ont une[^python-doc-dataclasses].
+
+Sinon, Python ne saurait pas à quel champ associer un argument positionnel lors de l'appel à `__init__()`. Si un champ obligatoire suit un champ avec valeur par défaut, Python lève une `TypeError`[^python-doc-dataclasses].
+
+### Le piège des valeurs par défaut mutables : `field(default_factory=...)`
+
+Imagine maintenant que Kouassi crée une classe `DeliveryBatch` pour regrouper une liste de colis. S'il écrit `parcels: list[str] = []`, Python stocke cette liste vide dans la classe[^python-doc-dataclasses]. Si `@dataclass` l'acceptait, tous les lots créés sans argument partageraient la même liste en mémoire. Ajouter un colis dans le lot de Bouaké le ferait apparaître dans le lot de San-Pédro.
+
+Pour éviter ce bug, `@dataclass` interdit les valeurs par défaut non hachables comme une liste, un dictionnaire ou un ensemble. Il lève aussitôt une `ValueError` dès que tu écris `= []` ou `= {}`[^python-doc-dataclasses].
+
+Pour résoudre ce problème, importe la fonction `field` depuis `dataclasses` et passe-lui l'argument `default_factory`[^python-doc-dataclasses]. Tu donnes à `default_factory` une fonction sans argument, par exemple `list` ou `dict`, sans parenthèses. À chaque nouvelle instance, Python appelle cette fonction pour créer un objet neuf et indépendant.
+
+Fais attention à ne pas mélanger les deux options. Il est interdit de passer à la fois `default` et `default_factory` dans le même appel à `field()`[^python-doc-dataclasses].
+
+### Convertir une dataclass en dictionnaire avec `asdict()`
+
+Quand Kouassi veut exporter un lot au format JSON ou l'afficher en tableau, il a besoin d'un dictionnaire Python. La fonction `asdict()` du module `dataclasses` convertit une instance de dataclass en dictionnaire[^python-doc-dataclasses]. Chaque clé correspond au nom du champ et chaque valeur à son contenu.
+
+Mieux encore : `asdict()` agit de façon récursive[^python-doc-dataclasses]. Chaque dataclass imbriquée dans une liste, un tuple ou un dictionnaire est convertie en dictionnaire. En revanche, si tu passes à `asdict()` un objet qui n'est pas une instance de dataclass, elle lève une `TypeError`.
+
+<Exemple titre="Exemple 2 : listes indépendantes avec field et export avec asdict">
+
+```python
+from dataclasses import asdict, dataclass, field
+
+
+@dataclass
+class Parcel:
+    city: str
+    price: int
+
+
+@dataclass
+class DeliveryBatch:
+    driver: str
+    # list est passée sans parenthèses : une nouvelle liste par lot
+    parcels: list[Parcel] = field(default_factory=list)
+
+
+morning = DeliveryBatch("Awa")
+evening = DeliveryBatch("Moussa")
+
+morning.parcels.append(Parcel("Bouaké", 2500))
+
+print(morning)
+print(evening)
+print(asdict(morning))
+```
+
+```text
+DeliveryBatch(driver='Awa', parcels=[Parcel(city='Bouaké', price=2500)])
+DeliveryBatch(driver='Moussa', parcels=[])
+{'driver': 'Awa', 'parcels': [{'city': 'Bouaké', 'price': 2500}]}
+```
+
+Le lot `evening` garde une liste vide alors que `morning` contient un colis. Ensuite, `asdict(morning)` convertit aussi le `Parcel` imbriqué en dictionnaire Python standard.
+
+</Exemple>
+
+### Protéger une dataclass en lecture seule : `frozen=True`
+
+Une fois un ticket de bus imprimé et payé, son montant et son trajet ne doivent plus changer. En passant `frozen=True` à `@dataclass(frozen=True)`, tu émules une classe immuable en lecture seule[^python-doc-dataclasses].
+
+Concrètement, `@dataclass` ajoute les méthodes `__setattr__()` et `__delattr__()` (qui contrôlent la modification et la suppression d'attributs) à ta classe[^python-doc-dataclasses]. Elles bloquent toute modification ou suppression d'attribut après la création de l'objet. Toute tentative lève l'exception **FrozenInstanceError** (erreur d'instance figée), une sous-classe d'`AttributeError`.
+
+Garde toutefois une nuance en tête. L'option `frozen=True` empêche de réaffecter un champ comme `ticket.price = 0`[^python-doc-dataclasses]. En revanche, elle ne rend pas immuable une liste rangée dans un champ : son contenu reste modifiable. Pour éviter ce cas, utilise des types immuables comme `str`, `int` ou un `tuple` d'immuables.
+
+Ce mode en lecture seule convient très bien aux données qui représentent un fait passé. Par exemple, un reçu ou un billet déjà payé ne doit plus changer. Personne dans le reste du programme ne pourra modifier son montant par inadvertance. Si tu as besoin d'une variante corrigée, tu crées une nouvelle instance de `Ticket` avec les nouvelles valeurs.
+
+De plus, `asdict()` fonctionne aussi sur une dataclass figée avec `frozen=True`. Tu peux donc protéger tes données tout en gardant un export simple vers un dictionnaire.
+
+<Exemple titre="Exemple 3 : ticket figé avec frozen=True">
+
+```python
+from dataclasses import FrozenInstanceError, dataclass
+
+
+@dataclass(frozen=True)
+class Ticket:
+    reference: str
+    route: str
+    price: int
+
+
+ticket = Ticket("ADJ-042", "Abidjan-Bouaké", 5000)
+print(ticket)
+
+try:
+    ticket.price = 0
+except FrozenInstanceError as error:
+    print(f"Modification refusée : {error}")
+```
+
+```text
+Ticket(reference='ADJ-042', route='Abidjan-Bouaké', price=5000)
+Modification refusée : cannot assign to field 'price'
+```
+
+L'affichage fonctionne normalement, mais tenter de changer `ticket.price` lève `FrozenInstanceError`. Le bloc `try`/`except` attrape cette erreur et protège le programme contre un changement accidentel.
+
+</Exemple>
+
+<Erreur titre="ValueError : mutable default for field parcels is not allowed">
+
+Si tu écris directement une liste ou un dictionnaire comme valeur par défaut, `@dataclass` refuse de créer la classe[^python-doc-dataclasses] :
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class DeliveryBatch:
+    driver: str
+    parcels: list[str] = []
+```
+
+```text
+ValueError: mutable default <class 'list'> for field parcels is not allowed: use default_factory
+```
+
+**Cause** : une valeur par défaut écrite avec `= []` serait partagée entre toutes les instances de `DeliveryBatch`[^python-doc-dataclasses].
+
+**Correction** : utilise `field(default_factory=list)` pour créer une nouvelle liste à chaque instance[^python-doc-dataclasses] :
+
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass
+class DeliveryBatch:
+    driver: str
+    parcels: list[str] = field(default_factory=list)
+
+
+batch = DeliveryBatch("Awa")
+print(batch)
+```
+
+```text
+DeliveryBatch(driver='Awa', parcels=[])
+```
+
+</Erreur>
+
+<Erreur titre="TypeError : non-default argument follows default argument">
+
+Si tu places un champ obligatoire après un champ avec valeur par défaut, Python lève une `TypeError`[^python-doc-dataclasses] :
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Parcel:
+    city: str
+    express: bool = False
+    price: int
+```
+
+```text
+TypeError: non-default argument 'price' follows default argument 'express'
+```
+
+**Cause** : dans le `__init__()` généré, un paramètre obligatoire ne peut pas suivre un paramètre avec valeur par défaut[^python-doc-dataclasses].
+
+**Correction** : place tous les champs obligatoires en haut de la classe, puis ceux avec valeur par défaut en bas :
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Parcel:
+    city: str
+    price: int
+    express: bool = False
+
+
+print(Parcel("San-Pédro", 3500))
+```
+
+```text
+Parcel(city='San-Pédro', price=3500, express=False)
+```
+
+</Erreur>
+
+<MiniExercice id="dataclasses-1">
+
+Écris une dataclass `Product` pour un étal du marché de Dantokpa à Cotonou. Elle contient trois champs : `name` (`str`), `price` (`int`) et `tags` (`list[str]`, vide par défaut). Utilise `field(default_factory=list)` pour `tags`. Crée deux produits `p1` et `p2` sans préciser `tags`, ajoute `"bio"` à `p1.tags`, puis affiche `p1` et `p2`.
+
+<Solution>
+
+On importe `dataclass` et `field`. On passe ensuite `list` (sans parenthèses) à `default_factory` pour que chaque produit reçoive sa propre liste.
+
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Product:
+    name: str
+    price: int
+    tags: list[str] = field(default_factory=list)
+
+
+p1 = Product("Mangues", 1500)
+p2 = Product("Ignames", 2000)
+p1.tags.append("bio")
+
+print(p1)
+print(p2)
+```
+
+```text
+Product(name='Mangues', price=1500, tags=['bio'])
+Product(name='Ignames', price=2000, tags=[])
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="dataclasses-2">
+
+Crée une dataclass `Payment` en lecture seule avec `frozen=True`. Elle contient deux champs : `reference` (`str`) et `amount` (`int`). Vérifie avec `try`/`except` ce qui se passe quand tu essaies d'écrire `payment.amount = 0`. Convertis ensuite `payment` en dictionnaire avec `asdict()`.
+
+<Solution>
+
+Avec `frozen=True`, toute réaffectation lève `FrozenInstanceError`. Ensuite, `asdict(payment)` renvoie un dictionnaire avec les clés `'reference'` et `'amount'`.
+
+```python
+from dataclasses import FrozenInstanceError, asdict, dataclass
+
+
+@dataclass(frozen=True)
+class Payment:
+    reference: str
+    amount: int
+
+
+payment = Payment("OM-2026-01", 12500)
+
+try:
+    payment.amount = 0
+except FrozenInstanceError as error:
+    print(f"Erreur capturée : {error}")
+
+print(asdict(payment))
+```
+
+```text
+Erreur capturée : cannot assign to field 'amount'
+{'reference': 'OM-2026-01', 'amount': 12500}
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `@dataclass` lit les champs typés d'une classe et génère `__init__()`, `__repr__()` et `__eq__()` dans leur ordre d'apparition.
+- Les champs sans valeur par défaut doivent toujours précéder ceux qui en ont une.
+- Utilise `field(default_factory=...)` sans parenthèses pour les valeurs par défaut mutables, afin d'éviter le partage entre instances.
+- `@dataclass(frozen=True)` rend les champs en lecture seule (`FrozenInstanceError` à la modification), et `asdict()` convertit une dataclass en dictionnaire.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="Oublier les parenthèses à l'instanciation : isinstance(...) vaut False">
+
+**Symptôme** : `isinstance(item, Product)` renvoie `False`, ou modifier `item.price` change la valeur pour toute la classe.
+
+**Cause** : tu as écrit `item = Product` sans parenthèses. Tu as copié une référence vers la classe elle-même au lieu de créer une instance (leçon 1).
+
+**Correction** : ajoute toujours les parenthèses lors de la création : `item = Product(...)`.
+
+</Erreur>
+
+<Erreur titre="TypeError: ... takes 2 positional arguments but 3 were given">
+
+**Symptôme** : Python lève `TypeError` dès que tu appelles `obj.methode(...)`, `Classe(...)` ou une méthode `@classmethod` (leçons 2, 3 et 5).
+
+**Cause** : tu as oublié `self` dans une méthode d'instance, ou `cls` dans `@classmethod`. Python passe toujours l'instance ou la classe en premier, donc il compte un argument de trop.
+
+**Correction** : ajoute `self` en premier paramètre des méthodes d'instance, et `cls` pour `@classmethod`. Utilise `@staticmethod` si la fonction n'a besoin ni de l'un ni de l'autre.
+
+</Erreur>
+
+<Erreur titre="Toutes les instances partagent la même liste ou le même dictionnaire">
+
+**Symptôme** : tu ajoutes un article sur un seul objet. Aussitôt, il apparaît aussi dans tous les autres objets de la classe.
+
+**Cause** : tu as mis `items = []` dans le bloc `class` (leçon 4), ou `items=[]` dans `__init__` (leçon 2). Python crée cette collection une seule fois et la partage entre toutes les instances.
+
+**Correction** : utilise `None` comme valeur sentinelle dans `__init__`. Crée ensuite la liste dans le corps (`self.items = [] if items is None else list(items)`).
+
+</Erreur>
+
+<Erreur titre="AttributeError lors de l'accès à un attribut avec __">
+
+**Symptôme** : tu lis `wallet.__fee_rate` depuis l'extérieur et Python lève `AttributeError: 'MobileWallet' object has no attribute '__fee_rate'`.
+
+**Cause** : un nom commençant par deux tirets bas (sans deux tirets bas à la fin) déclenche le `name mangling` (leçon 6). Python le renomme en interne `_MobileWallet__fee_rate`.
+
+**Correction** : préfère un simple tiret bas (`_fee_rate`) pour signaler un attribut interne, ou expose une méthode publique dédiée.
+
+</Erreur>
+
+<Erreur titre="ValueError: mutable default for field parcels is not allowed">
+
+**Symptôme** : Python lève `ValueError` dès la définition d'une `@dataclass` qui contient un champ comme `parcels: list[str] = []`.
+
+**Cause** : `@dataclass` interdit les valeurs par défaut modifiables pour empêcher leur partage entre instances (leçon 8).
+
+**Correction** : importe `field` depuis `dataclasses` et écris `parcels: list[str] = field(default_factory=list)` (sans parenthèses après `list`).
+
+</Erreur>
+
+<Resume>
+
+- Une **classe** (`class NomEnCapWords:`) définit un nouveau type ; `NomClasse()` crée une **instance** indépendante, vérifiable avec `isinstance()`.
+- `__init__(self, ...)` initialise et valide les attributs dès la création. Évite `[]` ou `{}` en valeur par défaut.
+- Les méthodes reçoivent `self` en premier argument ; évite de donner le même nom à un attribut et à une méthode.
+- Les variables de classe sont partagées entre toutes les instances ; les variables d'instance (`self.x`) sont propres à chaque objet.
+- Utilise `@classmethod` (`cls`) pour les constructeurs alternatifs et `@staticmethod` pour les fonctions utilitaires liées à la classe.
+- Préfixe les membres internes par `_` par convention. Réserve `__` au `name mangling` pour éviter les collisions en héritage.
+- Implémente `__repr__`, `__str__`, `__eq__` (avec `NotImplemented`) et `__len__` pour intégrer tes objets aux syntaxes Python.
+- Décore tes classes de données avec `@dataclass` pour éviter le code répétitif. Utilise `field(default_factory=...)`, `asdict()` et `frozen=True` selon tes besoins.
+- Passe maintenant aux exercices `0.1-ex65` à `0.1-ex69`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `__eq__` | *dunder eq* | Méthode spéciale appelée par l'opérateur `==` pour comparer deux objets par valeur (renvoie un booléen ou `NotImplemented`) | « deun-deur i-kiou » |
+| `__init__` | *dunder init* | Méthode spéciale appelée automatiquement à l'instanciation pour initialiser les attributs de l'objet | « deun-deur i-nit » |
+| `__len__` | *dunder len* | Méthode spéciale appelée par `len()` (et par `bool()` si `__bool__` manque) qui renvoie la longueur d'un objet (entier `>= 0`) | « deun-deur lène » |
+| `__repr__` | *dunder repr* | Méthode spéciale appelée par `repr()` pour renvoyer la représentation officielle et sans ambiguïté d'un objet, utile au débogage | « deun-deur rèp-reur » |
+| `__str__` | *dunder str* | Méthode spéciale appelée par `str()`, `format()` et `print()` pour renvoyer une représentation textuelle lisible d'un objet | « deun-deur ès-té-èr » |
+| attribut (l', m.) | *attribute* | Donnée attachée à un objet en Python, lue avec un point (`sale.price`) | — |
+| `AttributeError` (l', f.) | erreur d'attribut | Exception levée par Python quand on tente d'accéder à un attribut inexistant ou de modifier un attribut en lecture seule | « a-tri-biout-è-reur » |
+| `CapWords` | *PascalCase*, *CamelCase* | Convention de nommage PEP 8 qui met une majuscule au début de chaque mot sans tiret bas, utilisée pour les noms de classes (`Product`) | « kap-weurdz » |
+| classe (la) | *class* | Modèle qui définit un nouveau type d'objet en Python en regroupant ses données et ses méthodes | — |
+| `cls` | *class parameter* | Paramètre passé par convention en premier argument d'une méthode de classe (`@classmethod`) pour recevoir la classe appelante | « cé-èl-èss » |
+| constructeur (le) | *constructor* | Méthode spéciale `__init__` qui initialise une nouvelle instance lors de sa création | — |
+| constructeur alternatif (le) | *alternate constructor* | Méthode de classe (`@classmethod`, souvent nommée `from_...`) qui fabrique et renvoie une instance à partir d'un autre format que `__init__` | — |
+| `dataclass` (la) | classe de données | Classe décorée par `@dataclass` (module `dataclasses`) qui génère automatiquement `__init__`, `__repr__` et `__eq__` à partir de ses champs typés | « dé-ta-klass » |
+| décorateur (le) | *decorator* | Fonction qui reçoit une fonction ou une classe et la transforme, appliquée avec la syntaxe `@decorateur` | « dé-co-ra-teur » |
+| `dunder` | *double underscore* | Identifiant entouré de deux tirets bas de chaque côté (`__init__`, `__str__`), réservé aux attributs et méthodes spéciaux documentés de Python | « deun-deur » |
+| espace de nommage (l', m.) | *namespace* | Espace où Python associe les noms (variables, fonctions, classes) aux objets correspondants pour éviter les collisions | « nèïm-spèïss » |
+| hachable | *hashable* | Se dit d'un objet dont l'empreinte numérique calculée par `hash()` ne change pas pendant sa vie, ce qui l'autorise comme clé de dictionnaire ou élément d'ensemble | — |
+| identité (l', f.) | *identity* | Fait pour deux variables de désigner exactement le même objet en mémoire, testé avec `is` et `is not` | — |
+| instance (l', f.) | *instance* | Objet concret fabriqué à partir d'une classe (`milk = Product()`) | — |
+| instanciation (l', f.) | *instantiation* | Action de créer une nouvelle instance en appelant une classe avec des parenthèses (`Product()`) | — |
+| `isinstance` | — | Fonction intégrée qui renvoie `True` si un objet est une instance d'une classe donnée ou d'une de ses sous-classes | « iz-inn-steunss » |
+| méthode (la) | *method* | Fonction attachée à un type d'objet, appelée avec un point (`stand.sell(5)`) | — |
+| méthode de classe (la) | *class method* | Méthode décorée par `@classmethod` qui reçoit la classe (`cls`) comme premier argument implicite, qu'elle soit appelée sur la classe ou sur une instance | — |
+| méthode spéciale (la) | *special method*, *dunder method* | Méthode au nom entouré de deux tirets bas (`__str__`, `__eq__`, `__len__`) appelée automatiquement par Python via une syntaxe ou une fonction intégrée | — |
+| méthode statique (la) | *static method* | Méthode décorée par `@staticmethod` qui ne reçoit aucun argument implicite (`self` ni `cls`) et sert de fonction utilitaire rattachée à une classe | — |
+| mutable default (le) | valeur par défaut modifiable | Objet modifiable (`[]`, `{}`) placé comme valeur par défaut dans un `def`, évalué une seule fois et partagé entre les appels | « miou-ta-beul di-folt » |
+| `name mangling` (le) | altération de nom | Mécanisme Python qui réécrit dans une classe tout identifiant commençant par au moins deux tirets bas (`__nom`, sans deux tirets bas à la fin) en `_NomClasse__nom` | « nèïm man-gling » |
+| `NotImplemented` | — | Singleton renvoyé par une méthode spéciale binaire (comme `__eq__`) pour indiquer qu'elle ne sait pas traiter le type de l'autre opérande | « not im-pleu-mèn-tid » |
+| `self` | — | Premier paramètre d'une méthode d'instance par convention, qui reçoit automatiquement l'objet concerné | « sèlf » |
+| singleton (le) | — | Objet dont il n'existe qu'une seule instance en mémoire dans tout le programme (`None`, `NotImplemented`) | « sin-gle-tonne » |
+| sous-classe (la) | *subclass* | Classe plus précise qui hérite du comportement d'une classe parente (par exemple `ExpressOrder` qui dérive de `Order`) | — |
+| type hint (le) | annotation de type | Indication facultative écrite dans le code (`city: str`, `-> None`) pour préciser le type attendu ; obligatoire sur les champs d'une `dataclass` | « taïp hint » |
+| valeur sentinelle (la) | *sentinel value* | Valeur neutre (souvent `None` en Python) utilisée comme signal pour indiquer qu'aucune valeur ou collection n'a été fournie | — |
+| variable de classe (la) | *class variable* | Variable définie directement dans le bloc `class`, stockée dans l'espace de nommage de la classe et partagée par toutes ses instances | — |
+| variable d'instance (la) | *instance variable* | Variable attachée à un objet précis via `self` (souvent dans `__init__`), propre à cette instance | — |
+
+</Vocabulaire>
+
+[^python-doc-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 17 décembre 2026.
+
+[^pep8]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-classes-fr]: Python Software Foundation, [« 9. Classes — Documentation Python 3.15.3 »](https://docs.python.org/fr/3/tutorial/classes.html) (français), consultée le 17 décembre 2026.
+
+[^python-doc-controlflow]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-ref-datamodel]: Python Software Foundation, [« 3. Data model — Python 3.15.2 documentation »](https://docs.python.org/3/reference/datamodel.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-descriptors]: Python Software Foundation, [« Descriptor guide — Python 3.15.3 documentation »](https://docs.python.org/3/howto/descriptor.html) (anglais), consultée le 17 décembre 2026.
+
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-constants]: Python Software Foundation, [« Built-in Constants — Python 3.15.2 documentation »](https://docs.python.org/3/library/constants.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-dataclasses]: Python Software Foundation, [« dataclasses — Data Classes »](https://docs.python.org/3/library/dataclasses.html) (anglais), consultée le 17 décembre 2026.

@@ -72,8 +72,13 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `**kwargs` | A | *keyword arguments* | Paramètre précédé de deux étoiles en fin de `def` qui rassemble tous les arguments nommés supplémentaires dans un dictionnaire (`{}` s'il n'y en a aucun) | « dabeul-star-ké-ouargz » | 0.1 |
 | `__cause__` | A | *dunder cause* | Attribut d'une exception contenant la cause directe définie explicitement avec `raise ... from err` | « deun-deur kôz » | 0.1 |
 | `__context__` | A | *dunder context* | Attribut d'une exception contenant l'erreur précédente qui était en cours de traitement (`except`, `finally`, `with`) lorsqu'une nouvelle exception a été levée | « deun-deur kon-tèkst » | 0.1 |
+| `__eq__` | A | *dunder eq* | Méthode spéciale appelée par l'opérateur `==` pour comparer deux objets par valeur (renvoie un booléen ou `NotImplemented`) | « deun-deur i-kiou » | 0.1 |
+| `__init__` | A | *dunder init* | Méthode spéciale appelée automatiquement à l'instanciation pour initialiser les attributs de l'objet | « deun-deur i-nit » | 0.1 |
 | `__iter__` | A | *dunder iter* | Méthode spéciale appelée par `iter()` et `for` pour obtenir l'itérateur d'un objet | « deun-deur i-teur » | 0.1 |
+| `__len__` | A | *dunder len* | Méthode spéciale appelée par `len()` (et par `bool()` si `__bool__` manque) qui renvoie la longueur d'un objet (entier `>= 0`) | « deun-deur lène » | 0.1 |
 | `__next__` | A | *dunder next* | Méthode spéciale appelée par `next()` pour obtenir l'élément suivant d'un itérateur, ou lever `StopIteration` s'il est épuisé | « deun-deur nèkst » | 0.1 |
+| `__repr__` | A | *dunder repr* | Méthode spéciale appelée par `repr()` pour renvoyer la représentation officielle et sans ambiguïté d'un objet, utile au débogage | « deun-deur rèp-reur » | 0.1 |
+| `__str__` | A | *dunder str* | Méthode spéciale appelée par `str()`, `format()` et `print()` pour renvoyer une représentation textuelle lisible d'un objet | « deun-deur ès-té-èr » | 0.1 |
 | action de nettoyage (l', f.) | B | *clean-up action* | Opération placée dans `finally` (ou gérée par `with`) pour libérer une ressource ou remettre un état au propre à la fin d'un traitement | — | 0.1 |
 | accumulateur (l', m.) | B | *accumulator* | Variable initialisée avant une boucle et mise à jour à chaque tour pour construire un résultat progressif (somme, produit, texte) | — | 0.1 |
 | affectation (l', f.) | B | *assignment* | Opération qui associe un nom de variable à une valeur en mémoire avec le signe `=` | — | 0.1 |
@@ -118,15 +123,21 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | casse (la) | B | *case* | Distinction entre lettres majuscules et minuscules dans un nom ou un texte | — | 0.1 |
 | chaîne de caractères (la) | B | *string* | Texte manipulé en Python (type `str`), entouré de guillemets simples ou doubles | — | 0.1 |
 | chaînage d'exceptions (le) | B | *exception chaining* | Mécanisme par lequel Python relie une nouvelle exception à l'erreur précédente via `__context__` (implicite) ou `__cause__` (`raise ... from err`), ou masque l'affichage du contexte (`raise ... from None`) | — | 0.1 |
+| champ (le) | B | *field* | Dans une dataclass, variable de classe dotée d'un type hint qui devient un attribut géré par `@dataclass` | — | 0.1 |
+| classe (la) | B | *class* | Modèle qui définit un nouveau type d'objet en Python en regroupant ses données et ses méthodes | — | 0.1 |
 | clause (la) | B | *clause* | Partie d'une instruction composée formée d'un en-tête (mot-clé + deux-points) et d'un bloc indenté | — | 0.1 |
 | cloner | B | *clone* | Copier un dépôt Git distant sur ton ordinateur avec tout son historique (`git clone`) | « klô-né » | 0.0 |
+| `cls` | A | *class parameter* | Paramètre passé par convention en premier argument d'une méthode de classe (`@classmethod`) pour recevoir la classe appelante | « cé-èl-èss » | 0.1 |
 | code review (la) | A | revue de code | Relecture du code par une autre personne (ou par soi-même) avant de l'intégrer | « code ri-viou » | 0.2 |
 | commentaire (le) | B | *comment* | Note précédée de `#` dans le code, ignorée par Python, pour expliquer le pourquoi aux humains | — | 0.1 |
 | commit (le) | A | — | Enregistrement d'un ensemble de modifications dans Git, avec un message, signé du nom et de l'adresse de son auteur | — | 0.0 |
 | comparaison enchaînée (la) | B | *chained comparison* | Écriture de plusieurs comparaisons sur une même ligne, comme `100 <= price <= 500` | — | 0.1 |
 | composabilité (la) | B | *composability* | Capacité à assembler de petites fonctions existantes pour construire un traitement plus grand | — | 0.1 |
 | concaténation (la) | B | *concatenation* | Collage de deux chaînes de caractères bout à bout avec l'opérateur `+` | — | 0.1 |
+| constructeur (le) | B | *constructor* | Méthode spéciale `__init__` qui initialise une nouvelle instance lors de sa création | — | 0.1 |
+| constructeur alternatif (le) | B | *alternate constructor* | Méthode de classe (`@classmethod`, souvent nommée `from_...`) qui fabrique et renvoie une instance à partir d'un autre format que `__init__` | — | 0.1 |
 | `context manager` (le) | A | gestionnaire de contexte | Objet qui implémente `__enter__()` et `__exit__()` pour encadrer l'exécution d'un bloc `with` et libérer automatiquement une ressource à la sortie | « kon-tèkst ma-na-djeur » | 0.1 |
+| `dataclass` (la) | A | classe de données, *data class* | Classe décorée avec `@dataclass` qui génère automatiquement `__init__()`, `__repr__()` et `__eq__()` à partir de ses champs typés | « da-ta-klass » | 0.1 |
 | debug (le), débugger | A | débogage, déboguer | Chercher et corriger un bug. « Débugger » est le seul verbe francisé admis | « di-beug » | 0.3 |
 | décorateur (le) | A | *decorator* | Fonction qui reçoit une fonction et renvoie une nouvelle fonction pour la transformer, appliquée avec la syntaxe `@decorateur` | « dé-co-ra-teur » | 0.1 |
 | def | A | — | Mot-clé Python qui introduit la définition d'une fonction (`def nom():`) | « dèf » | 0.1 |
@@ -141,6 +152,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | donnée imbriquée (la) | B | *nested data* | Collection placée à l'intérieur d'une autre collection (par exemple une liste de dictionnaires) | — | 0.1 |
 | double authentification (la) | B | *two-factor authentication*, 2FA | Vérification d'identité en deux étapes : mot de passe plus code temporaire sur téléphone | « tou-fak-teur » | 0.0 |
 | duplication de code (la) | B | *code duplication* | Répétition d'un même bloc d'instructions à plusieurs endroits d'un programme | — | 0.1 |
+| `dunder` | A | *double underscore* | Identifiant entouré de deux tirets bas de chaque côté (`__init__`, `__file__`), réservé aux attributs et méthodes spéciaux documentés de Python | « deun-deur » | 0.1 |
 | complétion (la) | B | *completion*, *tab completion* | Le shell termine un nom (commande, fichier, dossier) quand tu appuies sur `Tab` | — | 0.0 |
 | compréhension de dictionnaire (la) | B | *dict comprehension*, *dictionary comprehension* | Syntaxe concise entre accolades `{cle: valeur for ...}` qui construit un dictionnaire en une expression | — | 0.1 |
 | compréhension de liste (la) | B | *list comprehension*, liste en compréhension | Syntaxe concise entre crochets (`[expr for x in it]`) qui crée une nouvelle liste en transformant et éventuellement en filtrant un itérable | — | 0.1 |
@@ -191,6 +203,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | fonction génératrice (la) | B | *generator function* | Fonction contenant `yield` qui renvoie un objet générateur sans exécuter son corps immédiatement | — | 0.1 |
 | fonction intégrée (la) | B | *built-in function* | Fonction fournie directement par Python et disponible partout sans rien importer (`len()`, `min()`, `max()`, `sum()`) | — | 0.1 |
 | fonction pure (la) | B | *pure function* | Fonction dont le résultat dépend uniquement de ses arguments et qui ne produit aucun effet de bord (elle ne modifie rien à l'extérieur et n'affiche rien) | — | 0.1 |
+| `FrozenInstanceError` (la) | A | erreur d'instance figée | Exception (sous-classe d'`AttributeError`) levée lorsqu'on tente de modifier ou supprimer un champ d'une dataclass définie avec `frozen=True` | « fro-zeune inn-steunss è-reur » | 0.1 |
 | générateur (le) | B | *generator* | Itérateur produit par une fonction génératrice (`yield`) ou une expression génératrice, qui calcule chaque valeur à la demande et garde son état entre deux appels à `next()` | — | 0.1 |
 | gestionnaire d'exception (le) | B | *exception handler* | Clause `except` et son bloc de code chargés de réagir à un type d'exception précis | — | 0.1 |
 | gestionnaire de mots de passe (le) | B | *password manager* | Coffre-fort numérique qui crée et retient des mots de passe uniques et aléatoires | — | 0.0 |
@@ -214,11 +227,14 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | IndentationError (l', f.) | A | erreur d'indentation | Exception (sous-classe de `SyntaxError`) levée avant l'exécution quand l'indentation d'un script est invalide | — | 0.1 |
 | IndexError (la) | A | erreur d'indice | Exception levée par Python quand on demande un indice hors des limites d'une chaîne ou d'une liste | « in-dèks-è-reur » | 0.1 |
 | indice (l', m.) | B | *index* | Position numérique d'un élément dans une chaîne ou une liste, en commençant à `0` | — | 0.1 |
+| instance (l', f.) | B | *instance* | Objet concret fabriqué à partir d'une classe (`milk = Product()`) | — | 0.1 |
+| instanciation (l', f.) | B | *instantiation* | Action de créer une nouvelle instance en appelant une classe avec des parenthèses (`Product()`) | — | 0.1 |
 | instruction (l', f.) | B | *statement* | Ordre complet exécuté par Python qui réalise une action (`for`, `if`, `break`, affectation), à la différence d'une expression qui s'évalue en une valeur | — | 0.1 |
 | instruction conditionnelle (l', f.) | B | *conditional statement* | Instruction (`if`, `elif`, `else`) qui exécute un bloc de code seulement si une condition est vraie | — | 0.1 |
 | int | A | — | Type des nombres entiers en Python, sans virgule et à précision illimitée | « int » | 0.1 |
 | interpréteur (l', m.) | B | *interpreter* | Programme qui lit ton code Python, vérifie son écriture, puis exécute ses ordres un par un | — | 0.0 |
 | intersection (l', f.) | B | *intersection* | Opération sur deux ensembles (`&` ou `.intersection()`) qui garde uniquement les éléments communs aux deux | — | 0.1 |
+| `isinstance` | A | — | Fonction intégrée qui renvoie `True` si un objet est une instance d'une classe donnée ou d'une de ses sous-classes | « iz-inn-steunss » | 0.1 |
 | issue (la) | A | ticket | Tâche, bug ou idée enregistré dans GitHub | « i-chou » | 0.2 |
 | `iter` | A | — | Fonction intégrée qui renvoie un itérateur à partir d'un itérable (en appelant `__iter__()`) | « i-teur » | 0.1 |
 | itérable (l', m.) | B | *iterable* | Objet capable de fournir ses éléments un par un dans une boucle `for` (chaîne, liste, tuple, `range`) | — | 0.1 |
@@ -236,6 +252,9 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | merge (le) | A | fusion | Intégration des modifications d'une branche dans une autre | « meurdj » | 0.2 |
 | métadonnées (les, f.) | B | *metadata* | Informations annexes attachées à un fichier (dates de modification, permissions) en plus de son contenu | — | 0.1 |
 | méthode (la) | B | *method* | Fonction attachée à un type d'objet, appelée avec un point (`texte.strip()`, `texte.upper()`) | — | 0.1 |
+| méthode de classe (la) | B | *class method* | Méthode décorée par `@classmethod` qui reçoit la classe (`cls`) comme premier argument implicite, qu'elle soit appelée sur la classe ou sur une instance | — | 0.1 |
+| méthode spéciale (la) | B | *special method*, *dunder method* | Méthode au nom entouré de deux tirets bas (`__str__`, `__eq__`, `__len__`) appelée automatiquement par Python via une syntaxe ou une fonction intégrée (`print()`, `==`, `len()`) | — | 0.1 |
+| méthode statique (la) | B | *static method* | Méthode décorée par `@staticmethod` qui ne reçoit aucun argument implicite (`self` ni `cls`) et sert de fonction utilitaire rattachée à une classe | — | 0.1 |
 | mode d'ouverture (le) | B | *file mode* | Chaîne passée en second argument à `open()` pour indiquer l'opération autorisée (`"r"` lecture, `"w"` écriture avec effacement, `"a"` ajout en fin de fichier, `"x"` création exclusive) | — | 0.1 |
 | mode interactif (le) | B | *interactive mode* | Mode dans lequel l'interpréteur Python lit et exécute tes instructions ligne par ligne après l'invite `>>>` | — | 0.1 |
 | modularité (la) | B | *modularity* | Découpage d'un programme en petites fonctions indépendantes qui ont chacune un rôle précis | — | 0.1 |
@@ -244,10 +263,12 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | multiset (le) | A | multi-ensemble (*bag*) | Collection proche d'un ensemble où un même élément peut apparaître plusieurs fois avec un effectif positif | « meul-ti-sèt » | 0.1 |
 | mutable | B | *mutable*, modifiable | Qui peut être modifié sur place après sa création (comme une liste en Python), à l'inverse d'un objet immuable | « miou-ta-beul » | 0.1 |
 | mutable default (le) | A | valeur par défaut modifiable | Objet modifiable (`[]`, `{}`, `set()`, instance de classe) placé comme valeur par défaut dans un `def`, évalué une seule fois et partagé entre les appels qui omettent cet argument | « miou-ta-beul di-folt » | 0.1 |
+| `name mangling` (le) | A | altération de nom | Mécanisme Python qui réécrit dans une classe tout identifiant commençant par au moins deux tirets bas (`__nom`, sans deux tirets bas à la fin) en `_NomClasse__nom` pour éviter les collisions avec des sous-classes | « nèïm man-gling » | 0.1 |
 | NameError (la) | A | erreur de nom | Erreur que Python lève quand il ne connaît pas un nom, par exemple un texte sans guillemets | « neïm-è-reur » | 0.1 |
 | namedtuple (le) | A | n-uplet nommé | Fonction de `collections` qui crée un type de tuple immuable dont chaque position est accessible par un nom d'attribut (`sale.price`) en plus de son indice | « nèïmd-tiou-peul » | 0.1 |
 | None | A | — | Constante intégrée et mot-clé de Python représentant l'absence de valeur | « nonne » | 0.1 |
 | NoneType | A | — | Type unique dont `None` est la seule instance | « nonne-taïp » | 0.1 |
+| `NotImplemented` | A | — | Singleton renvoyé par une méthode spéciale binaire (comme `__eq__`) pour indiquer qu'elle ne sait pas traiter le type de l'autre opérande | « not im-pleu-mèn-tid » | 0.1 |
 | module (le) | B | *module* | Partie de Python qu'on appelle par son nom (`venv`, `ensurepip`), ou fichier `.py` qu'on importe | — | 0.0 |
 | mot-clé (le) | B | *keyword* | Mot réservé du langage Python (`if`, `for`, `class`, `True`, `None`…) qu'on ne peut pas utiliser comme nom de variable | — | 0.1 |
 | mot-clé contextuel (le) | B | *soft keyword* | Mot réservé uniquement dans un contexte précis (`match`, `case`, `_`), utilisable ailleurs comme nom | — | 0.1 |
@@ -297,6 +318,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | saisie utilisateur (la) | B | *user input* | Donnée tapée au clavier par la personne qui utilise le programme, lue avec `input()` | — | 0.1 |
 | saut de ligne (le) | B | *newline* | Caractère invisible qui fait passer à la ligne suivante ; `print` en ajoute un à la fin | « niou-laïne » | 0.1 |
 | script (le) | B | *script* | Programme enregistré dans un fichier (`.py` pour Python), qu'on lance d'un coup | « skript » | 0.1 |
+| `self` | A | — | Premier paramètre d'une méthode d'instance par convention, qui reçoit automatiquement l'objet concerné | « sèlf » | 0.1 |
 | séparateur (le) | B | *delimiter*, *separator* | Caractère ou texte utilisé pour découper ou joindre des morceaux (`split(",")`, `";".join(...)`) | — | 0.1 |
 | séquence (la) | B | *sequence* | Suite ordonnée de valeurs accessibles par position entière (`str`, `range`, `list`, `tuple`) | — | 0.1 |
 | séquence d'échappement (la) | B | *escape sequence* | Suite commençant par `\` qui représente un caractère spécial (`\n`, `\t`, `\\`, `\'`) | — | 0.1 |
@@ -343,6 +365,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | validation de saisie (la) | B | *input validation* | Vérification du format et des bornes d'une donnée saisie au clavier avant de la convertir ou de l'utiliser | — | 0.1 |
 | ValueError (la) | A | erreur de valeur | Exception levée quand un argument a le bon type mais une valeur invalide (`int("12.5")`) | « va-liou-è-reur » | 0.1 |
 | variable (la) | B | *variable* | Nom qui désigne une valeur gardée en mémoire | — | 0.1 |
+| variable de classe (la) | B | *class variable* | Variable définie directement dans le bloc `class`, stockée dans l'espace de nommage de la classe et partagée par toutes ses instances | — | 0.1 |
+| variable d'instance (la) | B | *instance variable* | Variable attachée à un objet précis via `self` (souvent dans `__init__`), propre à cette instance | — | 0.1 |
 | VS Code | A | Visual Studio Code | Éditeur de code gratuit de Microsoft, avec un terminal intégré et des extensions | « vi-èss code » | 0.0 |
 | vue (de dictionnaire) (la) | B | *dictionary view*, *view object* | Objet dynamique renvoyé par `keys()`, `values()` ou `items()` qui reflète en direct le contenu du dictionnaire sans le copier | — | 0.1 |
 | `with` | A | — | Mot-clé Python qui exécute un bloc de code sous le contrôle d'un context manager pour garantir le nettoyage (comme la fermeture d'un fichier) | « ouiss » | 0.1 |
