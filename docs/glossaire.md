@@ -70,8 +70,11 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | --- | --- | --- | --- | --- | --- |
 | `*args` | A | *arbitrary positional arguments* | Paramètre précédé d'une étoile dans `def` qui rassemble tous les arguments positionnels supplémentaires dans un `tuple` (`()` s'il n'y en a aucun) | « star-argz » | 0.1 |
 | `**kwargs` | A | *keyword arguments* | Paramètre précédé de deux étoiles en fin de `def` qui rassemble tous les arguments nommés supplémentaires dans un dictionnaire (`{}` s'il n'y en a aucun) | « dabeul-star-ké-ouargz » | 0.1 |
+| `__cause__` | A | *dunder cause* | Attribut d'une exception contenant la cause directe définie explicitement avec `raise ... from err` | « deun-deur kôz » | 0.1 |
+| `__context__` | A | *dunder context* | Attribut d'une exception contenant l'erreur précédente qui était en cours de traitement (`except`, `finally`, `with`) lorsqu'une nouvelle exception a été levée | « deun-deur kon-tèkst » | 0.1 |
 | `__iter__` | A | *dunder iter* | Méthode spéciale appelée par `iter()` et `for` pour obtenir l'itérateur d'un objet | « deun-deur i-teur » | 0.1 |
 | `__next__` | A | *dunder next* | Méthode spéciale appelée par `next()` pour obtenir l'élément suivant d'un itérateur, ou lever `StopIteration` s'il est épuisé | « deun-deur nèkst » | 0.1 |
+| action de nettoyage (l', f.) | B | *clean-up action* | Opération placée dans `finally` (ou gérée par `with`) pour libérer une ressource ou remettre un état au propre à la fin d'un traitement | — | 0.1 |
 | accumulateur (l', m.) | B | *accumulator* | Variable initialisée avant une boucle et mise à jour à chaque tour pour construire un résultat progressif (somme, produit, texte) | — | 0.1 |
 | affectation (l', f.) | B | *assignment* | Opération qui associe un nom de variable à une valeur en mémoire avec le signe `=` | — | 0.1 |
 | affectation augmentée (l', f.) | B | *augmented assignment* | Raccourci qui combine une opération et une affectation sur la même variable (`+=`, `-=`, `*=`) | — | 0.1 |
@@ -85,11 +88,15 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | argument (l', m.) | B | *argument* | Valeur donnée à une fonction entre ses parenthèses : dans `print("Prix :", 100)`, deux arguments | « ar-guiou-mènt » | 0.1 |
 | argument nommé (l', m.) | B | *keyword argument* | Argument donné avec son nom, un signe `=` et sa valeur : `sep=" \| "` | « ki-weurd ar-guiou-mènt » | 0.1 |
 | argument positionnel (l', m.) | B | *positional argument* | Argument passé à une fonction sans son nom, associé au paramètre selon sa position dans l'appel | — | 0.1 |
+| `assert` | A | — | Instruction Python qui vérifie une condition interne et lève `AssertionError` si elle est fausse (ignorée avec l'option `-O`) | « a-seurt » | 0.1 |
+| assertion (l', f.) | B | *assertion* | Condition qu'un programme tient pour vraie à un point précis de son exécution pour détecter un bug interne | — | 0.1 |
+| `AssertionError` (la) | A | échec d'assertion | Exception levée par Python lorsqu'une instruction `assert` échoue en mode normal | « a-seur-cheune-è-reur » | 0.1 |
 | associativité (l', f.) | B | *associativity* | Règle qui fixe l'ordre d'évaluation de deux opérateurs de même priorité (de gauche à droite, sauf `**` de droite à gauche) | — | 0.1 |
 | attribut (l', m.) | B | *attribute* | Donnée attachée à un objet en Python, lue avec un point (`sale.price`) | — | 0.1 |
 | AttributeError (l', f.) | A | erreur d'attribut | Exception levée par Python quand on tente d'accéder à un attribut inexistant ou de modifier un attribut en lecture seule (comme sur un `namedtuple`) | « a-tri-biout-è-reur » | 0.1 |
 | autocomplétion (l', f.) | B | *autocompletion*, complétion automatique | Fonction de l'éditeur de code qui propose automatiquement la suite d'un nom ou les méthodes d'un type pendant la frappe | — | 0.1 |
 | barre d'état (la) | B | *status bar* | Bande tout en bas de VS Code qui affiche l'état en cours, par exemple `WSL: Ubuntu` | — | 0.0 |
+| `BaseException` (la) | A | — | Classe de base de toutes les exceptions en Python, dont dérivent `Exception` ainsi que des cas spéciaux comme `KeyboardInterrupt` et `SystemExit` | « béïss-èk-sèp-cheune » | 0.1 |
 | bibliothèque (la) | B | *library* | Code écrit par d'autres, qu'on importe pour s'en servir | « laï-brè-ri » | 0.1 |
 | bibliothèque standard (la) | B | *standard library* | Ensemble des modules fournis directement avec Python (`math`, `statistics`, `collections`), utilisables sans installation ni connexion | — | 0.1 |
 | binaire (le) | B | *binary* | Système de numération en base 2 (uniquement `0` et `1`) utilisé en mémoire par les ordinateurs | — | 0.1 |
@@ -107,8 +114,10 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | build (le) | A | — | Étape qui prépare le code pour qu'il puisse être lancé ou livré. Pour le numéro de version de Windows, voir « build de Windows » | « bild » | 0.2 |
 | `bytes` | A | — | Type Python immuable représentant une suite brute d'octets (`0` à `255`), obtenu avec `str.encode()` ou en mode binaire | « baïts » | 0.1 |
 | callback (le) | A | fonction de rappel | Fonction passée en argument à une autre fonction pour que celle-ci l'appelle au moment voulu | « kôl-bak » | 0.1 |
+| `CapWords` | A | *PascalCase*, *CamelCase* | Convention de nommage PEP 8 qui met une majuscule au début de chaque mot sans tiret bas, utilisée pour les noms de classes et d'exceptions (`InsufficientBalanceError`) | « kap-weurdz » | 0.1 |
 | casse (la) | B | *case* | Distinction entre lettres majuscules et minuscules dans un nom ou un texte | — | 0.1 |
 | chaîne de caractères (la) | B | *string* | Texte manipulé en Python (type `str`), entouré de guillemets simples ou doubles | — | 0.1 |
+| chaînage d'exceptions (le) | B | *exception chaining* | Mécanisme par lequel Python relie une nouvelle exception à l'erreur précédente via `__context__` (implicite) ou `__cause__` (`raise ... from err`), ou masque l'affichage du contexte (`raise ... from None`) | — | 0.1 |
 | clause (la) | B | *clause* | Partie d'une instruction composée formée d'un en-tête (mot-clé + deux-points) et d'un bloc indenté | — | 0.1 |
 | cloner | B | *clone* | Copier un dépôt Git distant sur ton ordinateur avec tout son historique (`git clone`) | « klô-né » | 0.0 |
 | code review (la) | A | revue de code | Relecture du code par une autre personne (ou par soi-même) avant de l'intégrer | « code ri-viou » | 0.2 |
@@ -158,7 +167,11 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | épuisé, épuisée | B | *exhausted* | État d'un itérateur ou d'un générateur qui a déjà fourni tous ses éléments et lève `StopIteration` au prochain appel à `next()` | — | 0.1 |
 | espace de nommage (l', m.) | B | *namespace* | Espace où Python associe les noms (variables, fonctions, modules) aux objets correspondants pour éviter les collisions | « nèïm-spèïss » | 0.1 |
 | évaluation paresseuse (l', f.) | B | *lazy evaluation* | Stratégie qui calcule chaque valeur uniquement au moment où le programme la demande, sans tout stocker à l'avance | — | 0.1 |
+| `except` | A | — | Mot-clé Python qui introduit un bloc exécuté lorsqu'une exception du type indiqué survient dans le `try` qui précède | « èk-sèpt » | 0.1 |
 | exception (l', f.) | B | *exception* | Erreur détectée pendant l'exécution d'un programme Python (`TypeError`, `NameError`, `ZeroDivisionError`) | — | 0.0 |
+| `Exception` (la) | A | — | Classe de base de toutes les exceptions non fatales en Python (dont dérivent `OSError`, `LookupError`, `ValueError`), à distinguer de `BaseException` | « èk-sèp-cheune » | 0.1 |
+| exception active (l', f.) | B | *active exception* | Exception en cours de traitement dans un bloc `except`, qui peut être relancée telle quelle avec `raise` sans argument | — | 0.1 |
+| exception personnalisée (l', f.) | B | *user-defined exception*, *custom exception* | Classe d'erreur créée par le programmeur en dérivant d'`Exception` pour signaler et attraper un cas métier précis | — | 0.1 |
 | expression (l', f.) | B | *expression* | Morceau de code Python qui s'évalue pour produire une valeur (`1500 * 3`) | — | 0.1 |
 | expression conditionnelle (l', f.) | B | *conditional expression*, opérateur ternaire | Expression de la forme `a if cond else b` qui évalue `cond` en premier et renvoie `a` si elle est vraie, sinon `b` | — | 0.1 |
 | expression génératrice (l', f.) | B | *generator expression* | Syntaxe proche d'une compréhension entre parenthèses qui produit ses valeurs une par une sans créer de liste en mémoire | — | 0.1 |
@@ -166,6 +179,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `FileExistsError` (la) | A | erreur de fichier déjà existant | Exception (sous-classe d'`OSError`) levée lorsqu'on tente de créer un fichier ou un dossier qui existe déjà (notamment avec le mode `"x"` de `open()`) | « faïl-ég-zists-è-reur » | 0.1 |
 | `FileNotFoundError` (la) | A | erreur de fichier introuvable | Exception (sous-classe d'`OSError`) levée quand un fichier ou dossier demandé n'existe pas | « faïl-not-faound-è-reur » | 0.1 |
 | filtre (le) | B | *filter* | Clause `if` placée après un `for` dans une compréhension pour ne garder que les éléments qui vérifient une condition | — | 0.1 |
+| `finally` | A | — | Mot-clé Python qui introduit une clause de nettoyage toujours exécutée à la sortie d'un bloc `try`, qu'une exception ou un `return` survienne ou non | « faï-na-li » | 0.1 |
 | flag (le) | A | drapeau, variable témoin | Variable booléenne (`True` ou `False`) utilisée pour retenir si un événement s'est produit pendant une boucle | « flag » | 0.1 |
 | float | A | — | Type des nombres à virgule flottante (décimaux) en Python, écrits avec un point et stockés en binaire | « flôt » | 0.1 |
 | flux (le) | B | *stream* | Suite de données traitées élément par élément au fil de l'eau, sans tout charger en mémoire | — | 0.1 |
@@ -178,8 +192,10 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | fonction intégrée (la) | B | *built-in function* | Fonction fournie directement par Python et disponible partout sans rien importer (`len()`, `min()`, `max()`, `sum()`) | — | 0.1 |
 | fonction pure (la) | B | *pure function* | Fonction dont le résultat dépend uniquement de ses arguments et qui ne produit aucun effet de bord (elle ne modifie rien à l'extérieur et n'affiche rien) | — | 0.1 |
 | générateur (le) | B | *generator* | Itérateur produit par une fonction génératrice (`yield`) ou une expression génératrice, qui calcule chaque valeur à la demande et garde son état entre deux appels à `next()` | — | 0.1 |
+| gestionnaire d'exception (le) | B | *exception handler* | Clause `except` et son bloc de code chargés de réagir à un type d'exception précis | — | 0.1 |
 | gestionnaire de mots de passe (le) | B | *password manager* | Coffre-fort numérique qui crée et retient des mots de passe uniques et aléatoires | — | 0.0 |
 | fork (le) | A | — | Copie d'un dépôt dans ton propre compte, pour le modifier librement | — | 0.2 |
+| `frame` (la) | A | cadre d'appel | Bloc d'un traceback correspondant à un appel de fonction (ou au module), indiquant le fichier, le numéro de ligne, le nom de la fonction et la ligne exécutée | « frèïm » | 0.1 |
 | git pull | A | — | Commande Git qui télécharge les nouveautés d'un dépôt distant et les intègre dans ton dossier local | « guit poul » | 0.0 |
 | framework (le) | A | cadriciel (rare) | Ensemble d'outils qui impose une structure pour construire une application | « frème-weurk » | 4.2 |
 | garde (la) | B | *guard* | Condition `if` placée après un motif dans un `case` pour affiner la correspondance | — | 0.1 |
@@ -216,6 +232,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | lisibilité (la) | B | *readability* | Facilité avec laquelle un humain comprend un code en le lisant ; priorité n° 1 de PEP 8 et PEP 20 | — | 0.1 |
 | list | A | — | Type Python des listes : collection ordonnée et modifiable de valeurs entre crochets (`[1, 2, 3]`) | « list » | 0.1 |
 | liste (la) | B | *list* | Suite ordonnée de valeurs, en Python `[1, 2, 3]` | — | 0.1 |
+| `LookupError` (la) | A | erreur de recherche | Exception de base dont héritent `KeyError` et `IndexError` quand une clé ou un indice est introuvable | « louk-eup-è-reur » | 0.1 |
 | merge (le) | A | fusion | Intégration des modifications d'une branche dans une autre | « meurdj » | 0.2 |
 | métadonnées (les, f.) | B | *metadata* | Informations annexes attachées à un fichier (dates de modification, permissions) en plus de son contenu | — | 0.1 |
 | méthode (la) | B | *method* | Fonction attachée à un type d'objet, appelée avec un point (`texte.strip()`, `texte.upper()`) | — | 0.1 |
@@ -252,6 +269,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | path-like | A | objet chemin | Objet accepté comme chemin par `os` et `shutil` (chaîne `str`, `bytes` ou `pathlib.Path`) | « pass-laïk » | 0.1 |
 | pattern matching (le) | A | filtrage par motif | Mécanisme qui compare une valeur à une suite de motifs (`match` / `case`) et peut en extraire des parties | « pa-teurne ma-tching » | 0.1 |
 | PEP 8 | A | — | Guide de style officiel du code Python (espaces, noms, commentaires, lisibilité) | « pèp huit » | 0.1 |
+| `PermissionError` (la) | A | erreur de permission | Exception (sous-classe d'`OSError`) levée lorsqu'une opération échoue faute de droits d'accès suffisants (par exemple sur un fichier ou dossier) | « peur-mi-cheune-è-reur » | 0.1 |
+| pile d'appels (la) | B | *call stack* | Suite ordonnée des appels de fonctions en cours d'exécution, affichée dans un traceback de l'appel le plus ancien (en haut) au plus récent (en bas) | — | 0.1 |
 | pip | A | — | Gestionnaire de packages de Python : il télécharge les bibliothèques ; venv l'installe dans chaque environnement virtuel | « pip » | 0.0 |
 | placeholder (le) | A | espace réservé | Élément provisoire (`pass`) placé dans un bloc en attendant d'y écrire le vrai code | « plèïss-hôl-deur » | 0.1 |
 | portée (la) | B | *scope* | Zone textuelle d'un programme Python où un espace de nommage est directement accessible sans préfixe | — | 0.1 |
@@ -265,6 +284,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | Python | A | — | Langage de programmation de la formation, et programme (l'interpréteur) qui exécute ce langage | « païe-tone » | 0.0 |
 | pull request (la) | A | PR | Demande d'intégrer ses modifications dans un dépôt, avec relecture | « poul ri-kouest » | 0.2 |
 | push (le) | A | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » | 0.2 |
+| `raise` | A | — | Mot-clé Python qui interrompt l'exécution en cours pour lever une exception (ou relancer l'exception active dans un bloc `except`) | « rèïz » | 0.1 |
 | range | A | — | Type de séquence immuable qui génère une suite d'entiers à la demande selon `start`, `stop` et `step` | « réndj » | 0.1 |
 | raw string (la) | A | chaîne brute | Chaîne préfixée par `r` ou `R` où l'antislash `\` est traité comme un caractère ordinaire | « rô string » | 0.1 |
 | README (le) | A | — | Fichier qui présente un projet : ce qu'il fait, comment l'installer, comment l'utiliser | « rid-mi » | 0.2 |
@@ -284,6 +304,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | singleton (le) | A | — | Objet dont il n'existe qu'une seule instance en mémoire dans tout le programme (`None`) | « sin-gle-tonne » | 0.1 |
 | slicing (le) | A | découpage par tranches | Extraction d'une partie d'une séquence (`liste[debut:fin:pas]`) qui renvoie une nouvelle séquence | « slaï-sing » | 0.1 |
 | snake_case (le) | A | — | Convention de nommage PEP 8 en minuscules avec des tirets bas entre les mots (`unit_price`) | « snèïk-kèïss » | 0.1 |
+| sous-classe (la) | B | *subclass* | Classe plus précise qui hérite du comportement d'une classe parente (par exemple `DailyLimitError` qui dérive de `MobileMoneyError`) | — | 0.1 |
 | sous-chaîne (la) | B | *substring* | Suite de caractères contenue dans une chaîne plus grande | — | 0.1 |
 | spécificateur de format (le) | B | *format specifier* | Code placé après `:` dans une f-string pour régler l'arrondi, l'alignement ou les séparateurs (`:,.2f`) | — | 0.1 |
 | StopIteration (la) | A | — | Exception levée par un itérateur lorsqu'il n'a plus d'élément à fournir | « stop i-té-ré-cheune » | 0.1 |
@@ -291,7 +312,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | sucre syntaxique (le) | B | *syntactic sugar* | Écriture courte et plus lisible d'une syntaxe que le langage sait déjà exprimer autrement (comme `@dec` pour `f = dec(f)`) | — | 0.1 |
 | suffixe (le) | B | *suffix* | Morceau de texte placé tout à la fin d'une chaîne de caractères | — | 0.1 |
 | syntaxe (la) | B | *syntax* | Règles d'écriture d'un langage de programmation | — | 0.1 |
-| SyntaxError (la) | A | erreur de syntaxe | Erreur que Python lève quand le code ne respecte pas la syntaxe ; rien ne s'exécute | « sin-taks-è-reur » | 0.1 |
+| `SyntaxError` (la) | A | erreur de syntaxe | Erreur que Python lève quand le code ne respecte pas la syntaxe ; rien ne s'exécute | « sin-taks-è-reur » | 0.1 |
+| `SystemExit` (la) | A | sortie système | Exception (sous-classe de `BaseException`) levée quand un programme demande son arrêt avec `sys.exit()` | « sis-tèm-èg-zit » | 0.1 |
 | TabError (la) | A | erreur de tabulation | Exception (sous-classe d'`IndentationError`) levée quand un fichier mélange tabulations et espaces de façon ambiguë | — | 0.1 |
 | test (le) | B | *test* | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
 | test d'appartenance (le) | B | *membership test* | Opération qui vérifie avec `in` ou `not in` si une valeur appartient à un conteneur ou apparaît comme sous-chaîne dans un texte | — | 0.1 |
@@ -300,6 +322,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | tri en place (le) | B | *in-place sort* | Tri qui modifie directement la liste existante en mémoire sans en créer une nouvelle, comme `list.sort()` qui renvoie `None` | — | 0.1 |
 | tri stable (le) | B | *stable sort* | Propriété d'un tri (comme `sorted()` en Python) qui conserve l'ordre d'origine des éléments ayant une même clé de comparaison | — | 0.1 |
 | troncature (la) | B | *truncation* | Suppression de la partie décimale vers zéro sans arrondir (`int(3.9)` donne `3`) | — | 0.1 |
+| `try` | A | — | Mot-clé Python qui délimite le bloc de code surveillé dont les exceptions peuvent être attrapées par `except` | « traï » | 0.1 |
 | tuple (le) | A | — | Suite ordonnée de valeurs entre parenthèses, non modifiable après sa création | « tiou-peul » | 0.1 |
 | tuple packing (le) | A | emballage en tuple | Création implicite d'un tuple en séparant plusieurs valeurs par des virgules (`a, b` à droite de `=`) | « tiou-peul pa-king » | 0.1 |
 | type (le) | B | *type* | Catégorie d'une valeur Python (`int`, `float`, `str`, `bool`, `NoneType`) qui fixe ses valeurs possibles et les opérations autorisées | — | 0.1 |

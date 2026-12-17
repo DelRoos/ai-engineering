@@ -1,0 +1,2441 @@
+---
+id: "0.1"
+chapitre: 14
+titre: "Les erreurs"
+parcours: "00-fondations"
+objectifs: [O5]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-17
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O5** — gérer les erreurs et les cas limites avec des exceptions (après les fichiers au chapitre 13).
+- Lire un traceback Python de bas en haut en exploitant la pile d'appels et les repères `~` et `^`.
+- Attraper une erreur précise avec `try` et `except` sans jamais écrire de `except:` nu.
+- Enchaîner plusieurs clauses `except` du plus spécifique au plus général ou les regrouper entre parenthèses.
+- Séparer la suite du traitement avec `else` et garantir le nettoyage avec `finally`.
+- Signaler une donnée invalide dès l'entrée avec `raise` et relancer une exception active après journalisation.
+- Relier ou masquer l'erreur d'origine avec `raise ... from err` et `raise ... from None`.
+- Créer tes propres exceptions métier en dérivant d'`Exception` et poser des assertions internes avec `assert`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 13 du module `0.1` (conditions, boucles, collections, fonctions, fichiers et `with`).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Jusqu'ici, la moindre erreur de saisie ou de donnée arrêtait ton script d'un coup. À Bobo-Dioulasso, Mariam gère les lots d'une coopérative de karité. À Dakar, Abidjan, Bouaké et Lomé, Fatou, Aminata, Moussa et Koffi tiennent des caisses, des stocks et des livraisons. Dans leurs programmes, un client tape parfois du texte au lieu d'un nombre. Un produit manque dans un dictionnaire, ou un solde Mobile Money ne couvre pas le retrait.
+
+Tu ne peux pas empêcher ces imprévus d'arriver, mais tu peux décider comment ton code y réagit. Ce quatorzième chapitre t'apprend à maîtriser les erreurs en huit leçons :
+
+- leçon 1 : lire un traceback de bas en haut pour trouver la vraie cause ;
+- leçon 2 : attraper une erreur attendue avec `try` et `except` ;
+- leçon 3 : gérer plusieurs exceptions et les ordonner du plus précis au plus général ;
+- leçon 4 : isoler le succès avec `else` et garantir le nettoyage avec `finally` ;
+- leçon 5 : lever une exception tôt avec `raise` ou la relancer après journalisation ;
+- leçon 6 : enchaîner deux erreurs avec `from err` ou masquer l'origine avec `from None` ;
+- leçon 7 : créer tes propres exceptions métier en héritant d'`Exception` ;
+- leçon 8 : vérifier tes invariants internes avec `assert` sans remplacer la validation des entrées.
+
+</Pourquoi>
+
+<Notion id="lire-erreur" titre="Quand ça plante : lire un message d'erreur">
+
+Mariam tient les comptes d'une coopérative de karité à Bobo-Dioulasso. Son script Python est maintenant découpé en plusieurs fonctions qui s'appellent entre elles. Quand il plante, Python affiche quinze lignes d'un coup dans le terminal. Tu as déjà croisé quelques messages simples comme `SyntaxError` ou `NameError`. Ici, tu vas apprendre à lire un message complet sur plusieurs appels sans paniquer.
+
+Face à un long message, beaucoup de débutants lisent la première ligne en haut. Ils cherchent ensuite au hasard dans tout le fichier. En réalité, Python suit un ordre précis pour te montrer où le programme s'est arrêté. Il suffit de savoir dans quel sens lire ce message.
+
+### Deux grandes familles : syntaxe ou exécution
+
+Python distingue deux sortes d'erreurs très différentes : les erreurs de syntaxe et les exceptions[^python-doc-tutorial-errors]. Une erreur de syntaxe (`SyntaxError`, ou sa variante `IndentationError`) arrive avant le démarrage du programme[^python-doc-tutorial-errors][^python-doc-exceptions]. L'analyseur relit ton fichier avant toute exécution. Il bloque s'il trouve une parenthèse oubliée, un deux-points manquant ou un mauvais décalage.
+
+Dans ce cas, Python affiche le fichier, le numéro de ligne et la ligne fautive[^python-doc-tutorial-errors]. Il place aussi des flèches `^` sous l'endroit détecté[^python-doc-tutorial-errors]. Il n'affiche pas de liste d'appels, car aucune fonction n'a encore tourné.
+
+À l'inverse, un code bien écrit sur le plan grammatical peut échouer pendant qu'il tourne[^python-doc-tutorial-errors]. Par exemple, tu divises par zéro, ou tu cherches une clé absente dans un dictionnaire. Une erreur détectée pendant l'exécution s'appelle une **exception** (*exception*)[^python-doc-tutorial-errors]. Quand une exception n'est pas gérée, Python arrête le programme. Il affiche alors un **traceback** (en français : trace d'appels)[^python-doc-tutorial-errors].
+
+### Lire un traceback de bas en haut
+
+Un traceback montre le contexte complet du plantage[^python-doc-tutorial-errors]. Imagine une chaîne de postes dans un atelier d'emballage. Si un carton arrive cassé au dernier poste, tu regardes d'abord le dégât. Ensuite, tu inspectes ce dernier poste. Si le carton était déjà abîmé avant, tu remontes la chaîne poste par poste jusqu'au responsable. Cette image a une limite simple : avec une `SyntaxError`, la chaîne ne démarre même pas. Le contrôleur bloque à l'entrée, donc il n'y a aucun poste à remonter.
+
+![Ordre de lecture d'un traceback Python de bas en haut : étape 1 lire la dernière ligne avec le type d'exception et le message, étape 2 lire la dernière frame avec le fichier, la ligne, la fonction et les repères tilde et accent circonflexe, étape 3 remonter les frames vers l'appelant sous l'en-tête Traceback](./assets/lire-erreur-schema.svg)
+
+Voici la méthode en trois étapes, illustrée par le schéma ci-dessus.
+
+**1. Commence par la toute dernière ligne.** C'est elle qui indique *ce qui* s'est passé[^python-doc-tutorial-errors]. Elle commence par le nom du type d'exception (`ZeroDivisionError`, `KeyError`, `ValueError` ou `TypeError`). Le plus souvent, un deux-points suit avec un détail précis[^python-doc-tutorial-errors]. S'il y a des notes d'exception (expliquées plus bas), cette ligne se trouve juste au-dessus[^python-doc-exceptions].
+
+**2. Regarde ensuite le dernier bloc juste au-dessus.** Python appelle l'ensemble des appels en cours la **pile d'appels** (*call stack*). L'en-tête tout en haut dit `Traceback (most recent call last):`[^python-doc-traceback]. Cela signifie que l'appel le plus ancien est en haut. Le plus récent se trouve tout en bas. Chaque bloc de cette liste s'appelle une **frame** (en français : cadre d'appel). Une frame donne quatre repères : le fichier, la ligne, la fonction et le code exécuté[^python-doc-traceback]. Si le code tourne hors d'une fonction, la frame affiche `in <module>`[^python-doc-tutorial-errors]. En mode interactif, le fichier s'affiche `<stdin>` (ou `<python-input-0>` depuis Python 3.13)[^python-doc-tutorial-errors].
+
+**3. Remonte les frames si la cause vient d'ailleurs.** La dernière frame montre l'endroit exact où Python a bloqué. Mais la vraie faute vient souvent de la fonction du dessus. Elle a peut-être envoyé une mauvaise valeur. Tu remontes alors d'une ou deux frames pour voir quel appel a transmis cette donnée.
+
+### Les repères fins de Python 3.11 et plus
+
+Une même ligne contient parfois plusieurs calculs ou plusieurs accès à un dictionnaire. Autrefois, savoir quelle partie avait échoué restait difficile. Depuis Python 3.11, l'interpréteur ajoute des signes `~` et `^` sous la ligne fautive[^python-doc-311]. Ils soulignent exactement la sous-expression qui a provoqué l'exception[^python-doc-311].
+
+Prends l'expression `sale["client"]["city"]`, où deux recherches de clé se suivent. Si Python affiche `KeyError: 'city'` et place les `^` sous `["city"]`, tu sais deux choses. La clé `"client"` existait bien, mais la clé `"city"` manquait. À l'inverse, si `sale["client"]` vaut `None`, Python place les mêmes repères mais lève `TypeError`. Tu gagnes ainsi un temps précieux sur les lignes complexes.
+
+### Cas particuliers : erreurs enchaînées et notes
+
+Parfois, deux tracebacks se suivent, séparés par une phrase en anglais. Python écrit `During handling of the above exception, another exception occurred:` quand une erreur éclate pendant le traitement d'une autre[^python-doc-tutorial-errors]. Il écrit `The above exception was the direct cause of the following exception:` quand une erreur en provoque directement une autre[^python-doc-tutorial-errors]. Dans les deux cas, l'erreur d'origine apparaît en haut. La dernière ligne d'exception reste toujours celle tout en bas[^python-doc-exceptions].
+
+Enfin, depuis Python 3.11, un programme peut ajouter des notes textuelles à une exception[^python-doc-exceptions]. Ces notes s'affichent juste sous le message de l'exception[^python-doc-exceptions]. Elles donnent du contexte[^python-doc-tutorial-errors]. Par exemple, elles précisent le numéro de lot ou le nom du client. Voici à quoi ressemble une exception enrichie d'une note :
+
+```text
+Traceback (most recent call last):
+  File "lots.py", line 4, in <module>
+    process_lot(lot)
+TypeError: bad type
+Lot concerné : Bobo-04
+```
+
+<Exemple titre="Exemple 1 : un traceback sur trois appels">
+
+Mariam calcule le prix au kilogramme d'un lot de karité. Un lot avec un poids nul déclenche une erreur à travers trois fonctions.
+
+```python title="karite_lot.py"
+def compute_unit_price(total_fcfa: int, weight_kg: int) -> float:
+    # Calcule le prix moyen par kilogramme
+    return total_fcfa / weight_kg
+
+
+def summarize_lot(lot: dict) -> str:
+    # Prépare la ligne de résumé pour un lot
+    unit_price = compute_unit_price(lot["total"], lot["weight"])
+    return f"{lot['name']} : {unit_price:.0f} FCFA/kg"
+
+
+def main() -> None:
+    lot = {"name": "Lot Bobo-04", "total": 45000, "weight": 0}
+    print(summarize_lot(lot))
+
+
+main()
+```
+
+```text
+ZeroDivisionError: division by zero
+```
+
+Cette ligne est la dernière du message d'erreur. Voici le traceback complet relevé le 17 décembre 2026 sous Python 3.13 :
+
+```text
+Traceback (most recent call last):
+  File "karite_lot.py", line 17, in <module>
+    main()
+    ~~~~^^
+  File "karite_lot.py", line 14, in main
+    print(summarize_lot(lot))
+          ~~~~~~~~~~~~~^^^^^
+  File "karite_lot.py", line 8, in summarize_lot
+    unit_price = compute_unit_price(lot["total"], lot["weight"])
+  File "karite_lot.py", line 3, in compute_unit_price
+    return total_fcfa / weight_kg
+           ~~~~~~~~~~~^~~~~~~~~~~
+ZeroDivisionError: division by zero
+```
+
+La dernière ligne indique `ZeroDivisionError: division by zero`. La dernière frame pointe vers `compute_unit_price`, à la ligne 3. Python affiche des `~` sous les opérandes et un `^` sous `/` (`~~~~~~~~~~~^~~~~~~~~~~`). En remontant vers `summarize_lot` puis `main`, tu vois que `weight` vaut `0`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : cibler la bonne clé grâce aux repères">
+
+Dans un rapport de ventes à Dakar, chaque commande contient un dictionnaire imbriqué. Une des deux clés attendues manque sur une ligne à deux accès.
+
+```python title="commandes_dakar.py"
+def get_city_label(order: dict) -> str:
+    # Lit la ville du client dans la fiche imbriquée
+    return order["client"]["city"].upper()
+
+
+order = {"id": 102, "client": {"name": "Fatou"}}
+print(get_city_label(order))
+```
+
+```text
+KeyError: 'city'
+```
+
+Cette ligne est la dernière du message d'erreur. Voici le traceback complet relevé le 17 décembre 2026 sous Python 3.13 :
+
+```text
+Traceback (most recent call last):
+  File "commandes_dakar.py", line 7, in <module>
+    print(get_city_label(order))
+          ~~~~~~~~~~~~~~^^^^^^^
+  File "commandes_dakar.py", line 3, in get_city_label
+    return order["client"]["city"].upper()
+           ~~~~~~~~~~~~~~~^^^^^^^^
+KeyError: 'city'
+```
+
+Sous `return order["client"]["city"].upper()`, Python souligne `order["client"]` avec des `~` et pointe `["city"]` avec des `^`. Tu n'as pas à deviner si le problème vient de `"client"` ou de `"city"`. Les repères et la dernière ligne désignent `'city'` sans doute possible.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : quand la vraie cause est plus haut dans la pile">
+
+Mariam lit des montants saisis au clavier ou issus d'un fichier texte. Une chaîne vide arrive dans une fonction de conversion et fait planter le calcul.
+
+```python title="conversion_montant.py"
+def parse_amount(raw_text: str) -> int:
+    # Convertit une chaîne nettoyée en entier
+    return int(raw_text.strip())
+
+
+def compute_weekly_total(amounts: list[str]) -> int:
+    # Additionne tous les montants de la semaine
+    total = 0
+    for item in amounts:
+        total += parse_amount(item)
+    return total
+
+
+weekly_entries = ["12500", "8000", "", "15000"]
+print(compute_weekly_total(weekly_entries))
+```
+
+```text
+ValueError: invalid literal for int() with base 10: ''
+```
+
+Cette ligne est la dernière du message d'erreur. Voici le traceback complet relevé le 17 décembre 2026 sous Python 3.13 :
+
+```text
+Traceback (most recent call last):
+  File "conversion_montant.py", line 15, in <module>
+    print(compute_weekly_total(weekly_entries))
+          ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "conversion_montant.py", line 10, in compute_weekly_total
+    total += parse_amount(item)
+             ~~~~~~~~~~~~^^^^^^
+  File "conversion_montant.py", line 3, in parse_amount
+    return int(raw_text.strip())
+ValueError: invalid literal for int() with base 10: ''
+```
+
+La dernière frame indique `parse_amount`, sur `int(raw_text.strip())`. Pourtant, le code de `parse_amount` n'a pas de bug. Cette fonction ne sait simplement pas convertir `''` en entier. En remontant vers `compute_weekly_total` puis `<module>`, tu vois que `weekly_entries` contient une chaîne vide. Il faudra donc la filtrer avant la conversion.
+
+</Exemple>
+
+<Erreur titre="Lire le traceback par le haut">
+
+Tu vois d'abord `File "karite_lot.py", line 17, in <module>` tout en haut du message. Tu cherches alors une erreur à la ligne 17 alors qu'elle est valide.
+
+**Cause** : Python place l'appel le plus ancien en haut et le point de rupture en bas (`most recent call last`).
+
+**Correction** : commence toujours par la dernière ligne, puis lis la frame juste au-dessus. Remonte seulement si besoin.
+
+</Erreur>
+
+<Erreur titre="Chercher une SyntaxError uniquement sur la ligne du curseur">
+
+Python affiche `SyntaxError` sur une ligne qui te semble pourtant bien écrite.
+
+**Cause** : l'analyseur signale l'endroit où il voit que la syntaxe ne colle plus[^python-doc-tutorial-errors]. Par exemple, tu oublies parfois une virgule entre deux éléments d'une liste multi-ligne. Le curseur `^` pointe alors un élément alors que la virgule manquait juste au-dessus.
+
+**Correction** : inspecte toujours la ligne indiquée par `^` **et** la ligne juste au-dessus.
+
+</Erreur>
+
+<MiniExercice id="lire-erreur-1">
+
+Lis ce traceback relevé le 17 décembre 2026 sous Python 3.13. Réponds ensuite aux trois questions sans lancer Python :
+1. Quel est le type d'exception et son message ?
+2. Dans quelle fonction et à quelle ligne l'exécution s'est-elle arrêtée ?
+3. Quelle fonction a appelé celle qui a planté ?
+
+```text
+Traceback (most recent call last):
+  File "marche.py", line 14, in <module>
+    print(format_summary(sales))
+          ~~~~~~~~~~~~~~^^^^^^^
+  File "marche.py", line 9, in format_summary
+    total = sum_prices(sales)
+  File "marche.py", line 4, in sum_prices
+    total += item["price_fcfa"]
+             ~~~~^^^^^^^^^^^^^^
+KeyError: 'price_fcfa'
+```
+
+<Solution>
+
+1. Le type est `KeyError` et le message est `'price_fcfa'` (clé absente de `item`). On le lit sur la toute dernière ligne.
+2. L'exécution s'est arrêtée dans `sum_prices`, à la ligne 4 du fichier `marche.py`. La dernière frame juste au-dessus de `KeyError` montre `item["price_fcfa"]`.
+3. C'est la fonction `format_summary` (frame précédente, ligne 9) qui a appelé `sum_prices(sales)`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="lire-erreur-2">
+
+Exécute ce script de facturation pour une boutique d'Abidjan. Observe le traceback produit et repère pourquoi l'erreur apparaît dans `apply_discount`. Corrige ensuite le code pour afficher le total final (`14000`).
+
+```python title="facture_abidjan.py"
+def apply_discount(price: int, discount: int) -> int:
+    # Retire la remise du prix initial
+    return price - discount
+
+
+def compute_bill(prices: list[int], discount: int) -> int:
+    # Calcule le montant total après remise
+    subtotal = sum(prices)
+    return apply_discount(subtotal, discount)
+
+
+items = [6500, 7500]
+print(compute_bill(items, None))
+```
+
+```text
+TypeError: unsupported operand type(s) for -: 'int' and 'NoneType'
+```
+
+<Solution>
+
+La dernière ligne indique `TypeError: unsupported operand type(s) for -: 'int' and 'NoneType'`. La dernière frame montre `return price - discount` dans `apply_discount`. Python ne peut pas soustraire `None` à un entier. En remontant vers `compute_bill` puis `<module>`, tu vois que `compute_bill(items, None)` a transmis `None`.
+
+Pour corriger l'appel sans remise, passe `0` au lieu de `None` :
+
+```python title="facture_abidjan_corrige.py"
+def apply_discount(price: int, discount: int) -> int:
+    # Retire la remise du prix initial
+    return price - discount
+
+
+def compute_bill(prices: list[int], discount: int) -> int:
+    # Calcule le montant total après remise
+    subtotal = sum(prices)
+    return apply_discount(subtotal, discount)
+
+
+items = [6500, 7500]
+print(compute_bill(items, 0))
+```
+
+```text
+14000
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une `SyntaxError` bloque avant l'exécution et n'affiche pas de traceback ; une exception survient pendant l'exécution.
+- Lis toujours un traceback de bas en haut : d'abord la dernière ligne, puis la dernière frame juste au-dessus.
+- Chaque frame indique le fichier, la ligne, la fonction et le code. Depuis Python 3.11, des repères `~` et `^` soulignent l'expression fautive.
+- Remonte la pile d'appels vers l'appelant lorsque la dernière fonction a reçu une mauvaise valeur.
+
+</Notion>
+
+<Notion id="try-except" titre="Attraper une erreur avec try et except">
+
+Au marché de Sandaga à Dakar, Fatou vend des beignets chaque matin. Son neveu Ibrahima écrit un script pour suivre la recette du jour. Le script demande le nombre de beignets vendus, puis calcule le prix moyen d'une pièce.
+
+Si Fatou tape une lettre par erreur, `int()` échoue aussitôt. Python lève une **exception** (*exception*), une erreur détectée pendant l'exécution[^python-doc-errors]. Le programme s'arrête d'un coup et affiche un message d'erreur. Comment éviter cet arrêt brutal et afficher plutôt un message clair ?
+
+Avec `if`, tu devrais vérifier chaque cas avant d'agir. Par exemple, `isdigit()` refuse `"-5"` et `" 12 "`, alors que `int()` les accepte. Tester tous les formats possibles avec des conditions devient vite long et fragile.
+
+Python propose une approche plus directe avec deux mots-clés : **try** (essayer) et **except** (en cas d'erreur). Tu places l'opération risquée dans un bloc surveillé par `try`. Tu écris ensuite le plan de secours dans le bloc `except`. On résume souvent cette idée ainsi : il vaut mieux essayer d'abord, puis gérer l'erreur si elle survient.
+
+Pense à un disjoncteur dédié sur la prise d'un moulin électrique dans un atelier. Si le moulin force trop, ce disjoncteur réagit aussitôt. Il protège cet appareil sans couper l'électricité de tout le bâtiment. L'analogie s'arrête là : un disjoncteur coupe le courant jusqu'au réarmement manuel. Un bloc `except`, lui, exécute un code de secours puis laisse le programme continuer.
+
+Voici comment Python exécute `try` et `except`, dans l'ordre du schéma ci-dessous :
+
+1. Bloc `try` : Python exécute d'abord la **clause** (*clause*) `try`, le bloc indenté entre `try:` et `except`[^python-doc-errors].
+2. Exception levée ? : si aucune erreur ne survient, Python saute tout le bloc `except` et passe à l'étape 5[^python-doc-errors].
+3. Type correspond ? : si une exception survient, Python arrête le bloc `try` sur-le-champ. La clause `except` et son bloc forment un **gestionnaire d'exception** (*exception handler*). Python vérifie si le type de l'erreur correspond au type nommé après `except` ; sinon, l'erreur se propage hors du bloc[^python-doc-errors].
+4. Bloc `except` : si le type correspond, Python exécute les instructions du bloc `except`[^python-doc-errors].
+5. Continuer : le programme reprend son cours juste après toute la structure `try` / `except`[^python-doc-errors].
+
+![Schéma du déroulement de try et except : 1. Bloc try ; 2. Exception levée ? Si non, 5. Continuer ; si oui, 3. Type correspond ? Si oui, 4. Bloc except puis 5. Continuer ; si non, propager l'erreur.](./assets/try-except-schema.svg)
+
+Un bloc `try` ne surveille pas seulement ses propres lignes. Il attrape aussi les exceptions levées dans les fonctions appelées depuis ce bloc[^python-doc-errors]. Suppose que `compute_total()` appelle `parse_price()`, et que `parse_price()` échoue sur un texte invalide. Si l'appel à `compute_total()` se trouve dans un `try`, Python remonte la pile d'appels. Il quitte `parse_price()`, puis `compute_total()`, et rejoint aussitôt le bloc `except` correspondant.
+
+Il arrive aussi qu'un bloc `except` ne corresponde pas au type de l'erreur levée. Dans ce cas, Python ignore ce gestionnaire et cherche plus haut dans le programme. Si un autre `try` englobe cet appel, il peut encore attraper l'erreur. Sinon, l'exception reste non gérée et affiche le traceback (en français : trace d'appels) habituel[^python-doc-errors].
+
+<Exemple titre="Exemple 1 : convertir une saisie sans planter">
+
+```python
+# Cas 1 : la saisie est valide
+raw_valid = "12"
+
+try:
+    quantity = int(raw_valid)
+    print(f"Quantité enregistrée : {quantity}")
+except ValueError:
+    print("Saisie invalide : entre un nombre entier.")
+
+# Cas 2 : la saisie contient des lettres
+raw_invalid = "dix"
+
+try:
+    quantity = int(raw_invalid)
+    print(f"Quantité enregistrée : {quantity}")
+except ValueError:
+    print("Saisie invalide : entre un nombre entier.")
+
+print("Fin de l'enregistrement.")
+```
+
+```text
+Quantité enregistrée : 12
+Saisie invalide : entre un nombre entier.
+Fin de l'enregistrement.
+```
+
+Dans le premier cas, `int("12")` réussit : Python saute le bloc `except`. Dans le second cas, `int("dix")` lève une `ValueError`. Le `print` situé juste après dans `try` est sauté. Le bloc `except ValueError:` affiche le message de secours, puis le programme continue.
+
+</Exemple>
+
+Souvent, tu veux connaître la cause précise d'une erreur. C'est utile pour journaliser un incident ou aider l'utilisateur. Tu peux ranger l'objet exception dans une variable avec `as`, par exemple `except ValueError as err:`[^python-doc-errors].
+
+Cet objet contient les détails de l'erreur, souvent rangés dans son attribut `args`. Les exceptions intégrées savent aussi s'afficher directement avec `print(err)`. Tu n'as donc pas besoin de fouiller dans `err.args` pour lire le message[^python-doc-errors].
+
+Attention : cette variable `err` vit uniquement dans le bloc `except`. Quand Python sort du bloc `except`, il efface automatiquement `err`. Cela évite de retenir en mémoire les variables locales liées à la trace d'appels[^python-ref-try]. Si tu lis `err` après le bloc `except`, Python lèvera une `NameError`. Pour garder ce message après le bloc, copie son texte avec `str(err)` dans une autre variable.
+
+<Exemple titre="Exemple 2 : récupérer le détail avec as err et voir une erreur non attrapée">
+
+```python
+def parse_quantity(raw_quantity: str) -> int | None:
+    """Convertit une quantité texte en entier."""
+    try:
+        return int(raw_quantity)
+    except ValueError as err:
+        # On affiche le message technique fourni par Python
+        print(f"Impossible de lire la quantité ({err}).")
+        return None
+
+
+print(parse_quantity("10"))
+print(parse_quantity("douze"))
+```
+
+```text
+10
+Impossible de lire la quantité (invalid literal for int() with base 10: 'douze').
+None
+```
+
+Dans le premier appel, `int("10")` réussit et renvoie `10`. Dans le second appel, `err` contient le détail exact de la `ValueError`. Tu vois tout de suite que `"douze"` a causé l'échec.
+
+Que se passe-t-il si la saisie vaut `"0"` et qu'on divise ensuite la recette par cette quantité ? Comme `int("0")` réussit, `except ValueError:` ne se déclenche pas. La division par zéro lève une `ZeroDivisionError` qui n'est pas attrapée ici :
+
+```python
+def compute_unit_price(revenue: int, raw_quantity: str) -> float:
+    """Calcule le prix moyen à partir d'une quantité texte."""
+    try:
+        quantity = int(raw_quantity)
+        return revenue / quantity
+    except ValueError as err:
+        print(f"Quantité invalide : {err}")
+        return 0.0
+
+
+print(compute_unit_price(1500, "0"))
+```
+
+```text
+ZeroDivisionError: division by zero
+```
+
+La `ZeroDivisionError` ne correspond pas à `ValueError`. Elle traverse donc le gestionnaire sans être bloquée et arrête le script.
+
+</Exemple>
+
+Pourquoi faut-il toujours écrire un type précis après `except`, comme `except ValueError:` ? Python permet techniquement d'écrire `except:` tout seul, sans nom d'exception. On appelle cela un `except` nu (*bare except*). Cette clause sans expression attrape absolument toutes les exceptions[^python-ref-try].
+
+Pourtant, le guide officiel PEP 8 déconseille fortement cette écriture[^pep8]. En Python, les erreurs courantes appartiennent à une grande famille nommée `Exception`. Au-dessus d'elle se trouve `BaseException`, la famille mère de toutes les exceptions[^python-doc-errors].
+
+Certains signaux d'arrêt viennent directement de `BaseException`, et non de `Exception`. C'est le cas de `SystemExit` quand un programme demande son arrêt avec `sys.exit()`. C'est aussi le cas de `KeyboardInterrupt` quand tu appuies sur `Ctrl+C` pour stopper un script[^python-doc-errors].
+
+Un `except:` nu équivaut à écrire `except BaseException:`[^pep8]. Il attrape donc aussi `KeyboardInterrupt`, ce qui rend difficile l'interruption d'un programme avec `Ctrl+C`. Pire encore, un `except:` nu avale tes propres fautes de frappe, comme une `NameError`. Au lieu de repérer le bug tout de suite, tu vois un faux message de secours.
+
+La bonne pratique consiste donc à nommer uniquement les exceptions attendues. Ainsi, les erreurs imprévues remontent et te montrent le vrai problème[^python-doc-errors]. Pour la même raison, garde toujours le bloc `try` le plus court possible. Ne place sous `try:` que la ou les lignes qui risquent vraiment de lever cette exception[^pep8].
+
+<Exemple titre="Exemple 3 : isoler la seule ligne risquée dans try">
+
+```python
+raw_price = "250"
+
+try:
+    # Seule la conversion risquée est dans le bloc try
+    unit_price = int(raw_price)
+except ValueError:
+    print("Prix invalide.")
+    unit_price = 0
+
+total = unit_price * 4
+print(f"Total pour 4 beignets : {total} FCFA")
+```
+
+```text
+Total pour 4 beignets : 1000 FCFA
+```
+
+En isolant `int(raw_price)` dans le bloc `try`, tu protèges uniquement la conversion. Le calcul de `total` reste dehors. Suppose maintenant que tu écrives une faute de frappe, comme `unit_pric * 4`. Python signale aussitôt cette `NameError` et te montre la ligne fautive.
+
+Avec un bloc `try` trop large et un `except:` nu, ce bug serait resté caché. Tu aurais lu « Prix invalide. » alors que `raw_price` valait bien `"250"`. C'est la règle d'or : tu cibles l'erreur que tu sais réparer et tu laisses les autres erreurs remonter.
+
+</Exemple>
+
+<Erreur titre="Écrire un except: nu qui complique l'arrêt par Ctrl+C et cache les bugs">
+
+**Symptôme :** Ton programme résiste à `Ctrl+C` dans une boucle. Ou bien il affiche « Erreur de saisie » alors que ton code contient une faute de frappe.
+
+**Cause :** Une clause `except:` sans nom d'exception attrape tout, y compris `KeyboardInterrupt` et `NameError`[^pep8].
+
+**Correction :** Écris toujours le type précis d'exception attendu après `except` :
+
+```python
+# À éviter : attrape KeyboardInterrupt et masque les fautes de frappe
+# except:
+#     print("Une erreur est survenue.")
+
+# Correct : cible uniquement l'erreur prévue
+raw_count = "cinq"
+try:
+    count = int(raw_count)
+except ValueError:
+    print("Entre un nombre entier valide.")
+```
+
+```text
+Entre un nombre entier valide.
+```
+
+</Erreur>
+
+<Erreur titre="Mettre trop de code dans le bloc try">
+
+**Symptôme :** Le message d'erreur prévu pour la saisie s'affiche alors que la saisie était bonne. Un vrai bug passe inaperçu.
+
+**Cause :** Trop d'opérations sont regroupées dans le même `try`. Le gestionnaire `except` attrape alors une erreur venue d'une autre ligne[^pep8].
+
+**Correction :** Réduis le bloc `try` au minimum nécessaire, autour de l'instruction qui peut lever l'exception attendue :
+
+```python
+raw_price = "100"
+
+# On protège uniquement la conversion
+try:
+    price = int(raw_price)
+except ValueError:
+    price = 0
+
+# Le calcul suivant reste en dehors du try
+print(f"Lot de 3 beignets : {price * 3} FCFA")
+```
+
+```text
+Lot de 3 beignets : 300 FCFA
+```
+
+</Erreur>
+
+<MiniExercice id="try-except-1">
+
+Lis le script ci-dessous sans le lancer. Prédis ensuite les lignes exactes qui s'affichent à l'écran :
+
+```python
+print("Début du calcul")
+try:
+    print("Lecture en cours")
+    donuts = int("vingt")
+    print(f"Nombre lu : {donuts}")
+except ValueError:
+    print("Erreur de format")
+print("Programme terminé")
+```
+
+<Solution>
+
+Les lignes affichées sont :
+
+```text
+Début du calcul
+Lecture en cours
+Erreur de format
+Programme terminé
+```
+
+**Raisonnement :** Python affiche d'abord `"Début du calcul"`, puis entre dans `try` et affiche `"Lecture en cours"`. Juste après, `int("vingt")` lève une `ValueError`. Python saute aussitôt la ligne `print(f"Nombre lu : {donuts}")`. Il exécute le bloc `except ValueError:`, puis poursuit avec `"Programme terminé"`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="try-except-2">
+
+Ibrahima lit des lignes d'un carnet au format `"produit:quantite"`, comme `"beignets:15"` ou `"beignets:inconnu"`. Écris une fonction `parse_stock_line(line: str) -> int` qui découpe la ligne sur `":"`. Convertis ensuite la deuxième partie en entier dans un bloc `try` / `except ValueError as err:`. Si la conversion échoue, affiche `err` et renvoie `0`.
+
+<Solution>
+
+```python
+def parse_stock_line(line: str) -> int:
+    """Extrait la quantité entière d'une ligne 'produit:quantite'."""
+    parts = line.split(":")
+    raw_qty = parts[1]
+    try:
+        return int(raw_qty)
+    except ValueError as err:
+        print(f"Quantité illisible : {err}")
+        return 0
+
+
+print(parse_stock_line("beignets:15"))
+print(parse_stock_line("beignets:inconnu"))
+```
+
+```text
+15
+Quantité illisible : invalid literal for int() with base 10: 'inconnu'
+0
+```
+
+**Raisonnement :** Le découpage `line.split(":")` reste en dehors du `try` pour garder le bloc surveillé le plus court possible. Seule la conversion `int(raw_qty)` est protégée. En cas de `ValueError`, `except ValueError as err:` affiche le détail et renvoie `0`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'instruction `try` surveille un bloc de code risqué. Dès qu'une exception survient, le reste du bloc `try` est sauté.
+- La clause `except TypeErreur:` exécute un plan de secours si le type correspond, puis le programme continue après le bloc.
+- Ajouter `as err` après le type permet de lire l'erreur dans le bloc `except`. La variable `err` est effacée juste après.
+- N'écris jamais de `except:` nu : il rend difficile l'arrêt par `Ctrl+C` et cache les bugs. Cible un type précis et garde le bloc `try` court.
+
+</Notion>
+
+<Notion id="plusieurs-exceptions" titre="Attraper plusieurs sortes d'erreurs">
+
+À Bouaké, Aminata tient une petite boutique d'alimentation et un point mobile money. Elle écrit un script Python pour calculer le total d'une commande client en FCFA. Son programme cherche d'abord le prix d'un produit dans un dictionnaire, puis convertit la quantité saisie en nombre entier. Dans la leçon précédente, tu as vu comment attraper une seule erreur avec un bloc `try` et une clause `except`.
+
+Mais dans un vrai programme, un même morceau de code peut échouer pour plusieurs raisons très différentes. Le produit demandé peut manquer dans le dictionnaire, ce qui lève une `KeyError`. La quantité saisie peut aussi être du texte invalide, ce qui lève une `ValueError`. Si Aminata n'attrape que `ValueError`, son script plante dès qu'un client demande un article inconnu. Et si elle écrivait un seul message vague pour tout, elle ne saurait plus quelle panne corriger.
+
+Python te permet de gérer chaque problème avec une réponse claire. Tu peux enchaîner plusieurs clauses `except`, regrouper des erreurs proches et choisir le bon ordre.
+
+### Enchaîner plusieurs clauses except
+
+Une même instruction `try` peut contenir plusieurs clauses `except` placées les unes sous les autres[^python-doc-errors]. Chaque clause indique le nom d'une exception précise et le code à exécuter pour ce cas. Quand une erreur survient dans le bloc `try`, Python arrête le reste de ce bloc immédiatement. Il parcourt ensuite les clauses `except` de haut en bas, dans l'ordre où tu les as écrites.
+
+Dès qu'une clause correspond à l'erreur survenue, Python exécute son bloc et s'arrête là. Pour un même `try`, une seule clause `except` au maximum est exécutée. Les clauses placées en dessous sont ignorées, même si elles pourraient aussi correspondre. Une clause `except` surveille uniquement le bloc `try` d'origine, jamais les autres clauses `except` de la même instruction `try`[^python-doc-errors].
+
+Si aucune clause ne correspond à l'erreur, celle-ci sort du `try` et continue de remonter le programme. Sans autre `try` autour pour l'arrêter, Python affiche le message d'erreur habituel et stoppe le script.
+
+<Exemple titre="Gérer un produit absent et une quantité invalide">
+
+```python title="commande_boutique.py"
+PRICES = {
+    "attieke": 500,
+    "poisson": 1500,
+    "bissap": 300,
+}
+
+
+def compute_order(product: str, raw_quantity: str) -> int | None:
+    """Calcule le montant en FCFA ou renvoie None si une donnée est invalide."""
+    try:
+        # Peut lever KeyError si le produit n'existe pas
+        unit_price = PRICES[product]
+        # Peut lever ValueError si le texte n'est pas un entier
+        quantity = int(raw_quantity)
+        return unit_price * quantity
+    except KeyError:
+        print(f"Produit inconnu : {product}.")
+        return None
+    except ValueError:
+        print(f"Quantité invalide : {raw_quantity!r}.")
+        return None
+
+
+print("Cas 1 :", compute_order("attieke", "3"))
+print("Cas 2 :", compute_order("riz", "2"))
+print("Cas 3 :", compute_order("bissap", "deux"))
+```
+
+```text
+Cas 1 : 1500
+Produit inconnu : riz.
+Cas 2 : None
+Quantité invalide : 'deux'.
+Cas 3 : None
+```
+
+</Exemple>
+
+Dans cet exemple, chaque appel teste une situation différente dans la fonction `compute_order`. Pour `"riz"`, `PRICES["riz"]` échoue avant même d'atteindre `int("2")`. Python saute directement à `except KeyError:`, affiche le message adapté et renvoie `None`. Pour `"deux"`, le produit `"bissap"` existe bien, mais `int("deux")` lève une `ValueError` attrapée par la deuxième clause.
+
+### Regrouper plusieurs exceptions dans une même clause
+
+Parfois, deux ou trois erreurs différentes demandent exactement la même réaction de la part du programme. Recopier trois fois le même `print` ou le même `return` alourdit le code inutilement. Python autorise alors une même clause `except` à nommer plusieurs exceptions à la fois[^python-doc-errors].
+
+Pour regrouper ces exceptions, entoure-les avec des parenthèses, comme un tuple : `except (KeyError, IndexError):`. Sépare simplement les types par des virgules entre parenthèses. Si l'une des exceptions listées survient dans le `try`, cette clause unique l'attrape.
+
+Tu peux aussi récupérer l'objet erreur avec `as err` après la parenthèse fermante : `except (ValueError, TypeError) as err:`. Cela te permet d'afficher le détail exact de la panne tout en gardant un seul bloc de gestion.
+
+<Exemple titre="Regrouper KeyError et IndexError dans une seule clause">
+
+```python title="recherche_catalogue.py"
+CATALOG = {"riz": 750, "huile": 1200}
+DAILY_PROMOS = ["riz", "bissap"]
+
+
+def read_promo_price(promo_index: int) -> int | None:
+    """Lit le prix d'une promotion du jour selon sa position."""
+    try:
+        # Peut lever IndexError si l'indice dépasse la liste
+        product_name = DAILY_PROMOS[promo_index]
+        # Peut lever KeyError si le produit manque dans CATALOG
+        return CATALOG[product_name]
+    except (IndexError, KeyError) as err:
+        print(f"Impossible de trouver cette promotion ({type(err).__name__}).")
+        return None
+
+
+print("Promo 0 :", read_promo_price(0))
+print("Promo 1 :", read_promo_price(1))
+print("Promo 5 :", read_promo_price(5))
+```
+
+```text
+Promo 0 : 750
+Impossible de trouver cette promotion (KeyError).
+Promo 1 : None
+Impossible de trouver cette promotion (IndexError).
+Promo 5 : None
+```
+
+</Exemple>
+
+Ici, l'indice `5` sort de la liste et `"bissap"` manque dans `CATALOG`. Dans les deux cas, la promotion est indisponible. L'expression `type(err).__name__` affiche le nom exact de l'erreur (`KeyError` ou `IndexError`). Tu évites ainsi de dupliquer le bloc `except`.
+
+### La hiérarchie des exceptions en Python
+
+Pour bien ordonner tes clauses `except`, tu dois savoir comment Python range ses erreurs. Les exceptions ne forment pas une simple liste plate. Elles sont organisées en hiérarchie, des catégories générales vers des cas particuliers[^python-doc-exceptions]. Une catégorie générale joue le rôle de parent, et les erreurs précises en dessous sont ses enfants.
+
+Lorsqu'une clause `except` nomme une catégorie parente, elle attrape cette exception mais aussi toutes ses exceptions enfants. En revanche, l'inverse est faux : nommer une exception enfant n'attrape jamais sa catégorie parente[^python-doc-errors]. Voici les familles que tu croiseras le plus souvent en Python :
+
+- `OSError` regroupe les erreurs liées au système et aux fichiers, comme un disque plein. Elle contient `FileNotFoundError` (fichier absent) et **PermissionError** (droits d'accès insuffisants)[^python-doc-exceptions].
+- **LookupError** regroupe les erreurs de recherche quand une clé ou une position manque. Elle contient `KeyError` (clé absente) et `IndexError` (indice hors limites)[^python-doc-exceptions].
+- `ValueError` signale une valeur invalide malgré un bon type, comme `int("abc")`[^python-doc-exceptions].
+- **Exception** est la catégorie générale qui coiffe toutes les erreurs non fatales d'un programme[^python-doc-errors].
+
+Tout au sommet de l'arbre se trouve `BaseException`. Elle contient `Exception`, mais aussi des cas spéciaux placés à part, comme `KeyboardInterrupt` (touche `Ctrl+C`) et `SystemExit` (fermeture du programme). Python sépare ces cas d'`Exception` exprès. Un bloc `except Exception:` ne bloque donc pas l'arrêt du script au clavier[^python-doc-errors].
+
+Pense au tri du courrier au guichet postal de Bouaké. Les agents regardent d'abord les étiquettes précises (« Colis fragile », « Lettre recommandée »). Ils utilisent le bac général « Autre courrier » ensuite. Si le bac « Autre courrier » était devant l'entrée, tous les envois tomberaient dedans. Les bacs spécialisés resteraient alors vides.
+
+L'analogie a une limite. À la poste, un agent peut sortir un colis d'un mauvais bac. En Python, dès qu'une clause `except` correspond, les suivantes sont définitivement ignorées.
+
+![Hiérarchie simplifiée des exceptions Python avec BaseException au sommet, KeyboardInterrupt à part, Exception contenant OSError, LookupError et ValueError, et en bas l'ordre except du plus précis au plus général](./assets/plusieurs-exceptions-schema.svg)
+
+### Ordonner les clauses du plus spécifique au plus général
+
+Python s'arrête à la première clause `except` compatible, et un parent attrape ses enfants[^python-doc-errors]. L'ordre des clauses est donc capital. Écris toujours les exceptions précises en premier, puis leurs familles générales. Place `Exception` tout en bas seulement si tu en as besoin.
+
+Si tu inverses cet ordre, la clause générale capture l'erreur avant la clause précise. Le code écrit dans la clause précise en dessous ne s'exécute alors jamais.
+
+La documentation officielle recommande de rester le plus précis possible sur les exceptions attrapées[^python-doc-errors]. Attraper `Exception` tout en haut masque de vrais bugs, comme une faute de frappe. Le programme ne signale plus ces problèmes graves. Garde `except Exception as err:` uniquement en dernier recours pour journaliser une erreur imprévue.
+
+<Exemple titre="Comparer un mauvais ordre et le bon ordre des clauses">
+
+```python title="ordre_clauses.py"
+def load_bad_order(path: str) -> None:
+    """Exemple piégé : OSError masque FileNotFoundError."""
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            print(file.read())
+    except OSError:
+        print("Mauvais ordre : attrapé par OSError.")
+    except FileNotFoundError:
+        print("Ce message ne s'affichera jamais.")
+
+
+def load_good_order(path: str) -> None:
+    """Bon ordre : du plus spécifique au plus général."""
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            print(file.read())
+    except FileNotFoundError:
+        print(f"Bon ordre : fichier absent ({path}).")
+    except PermissionError:
+        print(f"Bon ordre : accès refusé ({path}).")
+    except OSError as err:
+        print(f"Bon ordre : autre erreur système ({err}).")
+    except Exception as err:
+        print(f"Erreur imprévue : {type(err).__name__} - {err}")
+
+
+load_bad_order("tarifs_absents.txt")
+load_good_order("tarifs_absents.txt")
+```
+
+```text
+Mauvais ordre : attrapé par OSError.
+Bon ordre : fichier absent (tarifs_absents.txt).
+```
+
+</Exemple>
+
+Les deux fonctions ouvrent le même fichier inexistant `"tarifs_absents.txt"`, ce qui lève une `FileNotFoundError`. Dans `load_bad_order`, `except OSError:` passe en premier. Il attrape l'erreur car `FileNotFoundError` est un enfant d'`OSError`. La clause `except FileNotFoundError:` placée dessous devient inutile. Dans `load_good_order`, `FileNotFoundError` est testée avant `OSError`, ce qui affiche le diagnostic exact.
+
+<Erreur titre="La clause précise ne s'exécute jamais">
+
+**Symptôme :** Tu as écrit `except FileNotFoundError:` ou `except KeyError:`, mais ton message personnalisé n'apparaît jamais quand l'erreur se produit.
+
+**Cause :** Une clause parente (`OSError`, `LookupError` ou `Exception`) est placée plus haut dans le même `try`. Comme Python exécute la première clause compatible de haut en bas, la clause générale intercepte l'erreur en premier[^python-doc-errors].
+
+**Correction :** Remonte les exceptions précises avant leur famille : `FileNotFoundError` et `PermissionError` avant `OSError`. Place `KeyError` et `IndexError` avant `LookupError`, et `Exception` en dernier.
+
+</Erreur>
+
+<Erreur titre="Oublier les parenthèses autour de plusieurs exceptions">
+
+**Symptôme :** Python lève une `SyntaxError` sur une ligne comme `except ValueError, KeyError as err:`.
+
+**Cause :** Tu dois regrouper plusieurs types d'exceptions entre parenthèses sous forme de tuple avant `as err`.
+
+**Correction :** Ajoute des parenthèses autour des noms d'exceptions :
+
+```python title="parentheses_except.py"
+try:
+    total = int("abc")
+except (ValueError, KeyError) as err:
+    print(f"Donnée invalide ou introuvable ({type(err).__name__}).")
+```
+
+```text
+Donnée invalide ou introuvable (ValueError).
+```
+
+</Erreur>
+
+<MiniExercice id="plusieurs-exceptions-1">
+
+Observe le code ci-dessous et prédis exactement ce qu'il affiche quand `product` vaut `"sucre"`. Explique pourquoi, puis propose la correction.
+
+```python
+stock = {"riz": 12, "huile": 5}
+product = "sucre"
+
+try:
+    print(stock[product])
+except LookupError:
+    print("Erreur de recherche.")
+except KeyError:
+    print("Produit absent du stock.")
+```
+
+<Solution>
+
+Le code affiche `Erreur de recherche.`.
+
+Raisonnement : `stock["sucre"]` lève une `KeyError`, qui est un enfant de la famille `LookupError`. Python parcourt les clauses `except` de haut en bas et s'arrête à la première qui correspond. `except LookupError:` intercepte donc l'erreur avant `except KeyError:`. Pour corriger, il faut placer `except KeyError:` avant `except LookupError:`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="plusieurs-exceptions-2">
+
+Écris une fonction `compute_share(orders, index, raw_people)` qui lit le montant `orders[index]`. Elle convertit `raw_people` en `int`, puis renvoie `amount // people`. Protège la fonction avec un bloc `try` et des clauses `except` adaptées. Affiche un message clair et renvoie `None` si une erreur survient : `IndexError`, `ValueError` ou `ZeroDivisionError`. Teste-la sur un cas valide et sur chacune des trois erreurs.
+
+<Solution>
+
+```python title="partage_commande.py"
+def compute_share(orders: list[int], index: int, raw_people: str) -> int | None:
+    """Calcule la part par personne ou renvoie None si une donnée échoue."""
+    try:
+        amount = orders[index]
+        people = int(raw_people)
+        return amount // people
+    except IndexError:
+        print(f"Aucune commande à la position {index}.")
+        return None
+    except ValueError:
+        print(f"Nombre de personnes invalide : {raw_people!r}.")
+        return None
+    except ZeroDivisionError:
+        print("Impossible de partager par zéro personne.")
+        return None
+
+
+sample_orders = [6000, 4500]
+print(compute_share(sample_orders, 0, "3"))
+print(compute_share(sample_orders, 4, "2"))
+print(compute_share(sample_orders, 1, "abc"))
+print(compute_share(sample_orders, 1, "0"))
+```
+
+```text
+2000
+Aucune commande à la position 4.
+None
+Nombre de personnes invalide : 'abc'.
+None
+Impossible de partager par zéro personne.
+None
+```
+
+Raisonnement : chaque opération risquée (`orders[index]`, `int(raw_people)`, `amount // people`) peut lever une exception différente. Trois clauses `except` distinctes affichent un message précis pour chaque panne et renvoient `None`. Pour un message unique sur `ValueError` et `ZeroDivisionError`, regroupe-les avec `except (ValueError, ZeroDivisionError):`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un bloc `try` peut avoir plusieurs clauses `except` : Python exécute au plus la première qui correspond.
+- Utilise `except (TypeA, TypeB):` avec des parenthèses pour appliquer le même traitement à plusieurs exceptions.
+- `OSError` regroupe `FileNotFoundError` et `PermissionError` ; `LookupError` regroupe `KeyError` et `IndexError`.
+- Place toujours les exceptions spécifiques avant leur famille générale, et garde `except Exception:` pour le dernier recours.
+
+</Notion>
+
+<Notion id="else-finally" titre="Les blocs else et finally">
+
+Au marché de Sandaga, à Dakar, Fatou termine sa journée. Son neveu Ibrahima saisit la recette du soir dans un script Python. Il veut convertir le texte saisi en nombre entier, puis calculer le bénéfice par sac de farine.
+
+S'il place toute cette logique dans un seul bloc `try`, un problème apparaît vite. Une erreur de division par zéro risque de se mélanger avec l'erreur de saisie. De plus, Ibrahima veut afficher un message de clôture à la fin. Il veut aussi verrouiller la caisse, même si le programme plante. Python propose deux clauses optionnelles pour ces besoins : `else` et `finally`.
+
+### Isoler le succès avec `else`
+
+Tu peux ajouter une clause `else` facultative après toutes les clauses `except`[^python-doc-errors]. Python exécute ce bloc `else` si `try` se termine sans lever d'exception ni sortir plus tôt[^python-doc-errors][^python-ref-try].
+
+Plus précisément, Python saute le bloc `else` si `try` exécute un `return`, un `break` ou un `continue`[^python-ref-try]. En clair, `else` ne tourne que lorsque `try` va jusqu'au bout normalement.
+
+Pourquoi ne pas mettre ces lignes directement à la fin du bloc `try` ? Si tu ajoutes du code dans `try`, tes clauses `except` protègent aussi ce code. Tu risques alors d'attraper par accident une exception venue d'ailleurs[^python-doc-errors].
+
+Garder le bloc `try` très court rend ton code plus sûr et plus lisible. Tu sais exactement quelle ligne peut échouer. Si une erreur survient dans `else`, les clauses `except` qui le précèdent ne l'attrapent pas[^python-ref-try]. L'erreur remonte alors normalement dans le programme.
+
+### Garantir le nettoyage avec `finally`
+
+La clause `finally` sert à définir une **action de nettoyage** (*clean-up action*)[^python-doc-errors-fr]. Cette action doit s'exécuter dans toutes les circonstances[^python-doc-errors]. En Python, **`finally`** est le mot-clé qui introduit ce bloc de fin garanti. Il se place toujours en dernier dans l'instruction `try`[^python-ref-try].
+
+Quand une clause `finally` est présente, Python l'exécute en dernier avant de quitter `try`[^python-doc-errors]. Peu importe le chemin emprunté avant elle. Quatre situations peuvent se présenter :
+
+- Le bloc `try` réussit sans erreur : Python exécute `else` (s'il existe), puis `finally`.
+- Le bloc `try` lève une erreur attrapée : Python exécute le bloc `except` correspondant, puis `finally`.
+- Une erreur n'est pas attrapée : Python la met de côté, exécute `finally`, puis la relance[^python-doc-errors][^python-ref-try].
+- Le bloc `try` atteint `return`, `break` ou `continue` : Python exécute `finally` juste avant de sortir[^python-doc-errors].
+
+Même si une nouvelle erreur survient dans `except` ou dans `else`, Python exécute d'abord `finally`[^python-doc-errors][^python-ref-try]. L'erreur est ensuite relancée juste après ce nettoyage[^python-doc-errors]. Ainsi, aucune sortie imprévue ne peut contourner le bloc `finally`.
+
+Tu peux aussi écrire `try` suivi directement de `finally`, sans aucune clause `except`[^python-ref-try]. Cette forme sert quand tu ne veux pas gérer l'erreur ici. Elle garantit tout de même le nettoyage avant que l'erreur remonte.
+
+Voici un récapitulatif des quatre clauses et de leur ordre obligatoire :
+
+| Clause | Ordre | Quand elle s'exécute | Rôle principal |
+| --- | --- | --- | --- |
+| `try` | 1 | Toujours en premier | Isoler l'opération qui peut échouer |
+| `except` | 2 | Si `try` lève une erreur correspondante | Gérer l'erreur sans planter |
+| `else` | 3 | Si `try` finit sans erreur ni sortie anticipée | Exécuter la suite en cas de succès |
+| `finally` | 4 | Toujours en dernier, quoi qu'il arrive | Nettoyer les ressources ou l'état |
+
+Dans les programmes réels, `finally` libère des ressources externes, comme un fichier ou une connexion réseau. Cette clause le fait que l'opération ait réussi ou échoué[^python-doc-errors].
+
+Pour les fichiers, tu as vu au chapitre 13 que `with` est plus court et plus sûr. Un bloc `with` remplace en fait un `try ... finally` caché qui appelle `close()` à la sortie. En revanche, `finally` reste indispensable pour nettoyer une variable d'état en mémoire. Il sert aussi pour tout outil qui ne propose pas de `context manager` (gestionnaire de contexte).
+
+Attention à un détail technique pendant l'exécution de `finally`. Les informations de l'exception mise en attente ne sont pas accessibles dans ce bloc[^python-ref-try]. Si tu as besoin de journaliser l'erreur, fais-le dans `except`, pas dans `finally`.
+
+En résumé, retiens une règle simple pour choisir la bonne clause. Mets dans `try` uniquement ce qui peut casser. Mets dans `else` ce qui dépend du succès de `try`. Mets dans `finally` ce qui doit être rangé à la fin, succès ou échec.
+
+### L'analogie du comptage de caisse
+
+Imagine le rituel d'Ibrahima au comptoir de Sandaga le soir, devant le tiroir-caisse.
+
+1. Le bloc `try` : Ibrahima ouvre le tiroir et compte les billets.
+2. Le bloc `except` : s'il trouve un billet déchiré, il le met de côté et note l'incident.
+3. Le bloc `else` : si le comptage réussit sans erreur, il valide la somme dans le grand registre.
+4. Le bloc `finally` : dans tous les cas, il referme le tiroir-caisse à clé avant de partir.
+
+Cette image montre bien la séparation des rôles. Tu ne valides la somme dans le registre (`else`) que si le comptage (`try`) a réussi. Par contre, fermer le tiroir (`finally`) se fait dans tous les cas.
+
+L'analogie a tout de même une limite. Au marché, si le téléphone sonne, Ibrahima peut oublier de fermer le tiroir. En Python, l'interpréteur exécute `finally` automatiquement, même après une erreur imprévue ou un `return`. Attention toutefois au `return` dans `finally`. Le bloc s'exécute bien, mais ce `return` écrase le résultat du `try` et masque les erreurs en attente.
+
+![Chemin d'exécution d'un bloc try : selon l'issue, Python passe par else (succès), except (erreur gérée) ou met l'erreur en attente (erreur non gérée), puis exécute toujours finally avant de continuer ou de relancer l'erreur.](./assets/else-finally-schema.svg)
+
+<Exemple titre="Exemple 1 : séparer la saisie et le calcul avec else et finally">
+
+Ibrahima écrit une fonction qui lit la recette du jour (en texte) et le nombre de sacs de farine utilisés. Il isole la conversion dans `try`, place le calcul dans `else`, et affiche la clôture dans `finally`.
+
+```python title="caisse_sandaga.py"
+def compute_profit_per_bag(raw_revenue: str, bags: int) -> None:
+    # On ne protège que la conversion risquée dans try
+    try:
+        revenue = int(raw_revenue)
+    except ValueError:
+        print("Saisie invalide : entre un nombre entier.")
+    else:
+        # Exécuté seulement si int(raw_revenue) a réussi
+        profit_per_bag = revenue // bags
+        print(f"Recette par sac : {profit_per_bag} FCFA")
+    finally:
+        # Toujours exécuté, même en cas d'erreur
+        print("Clôture de l'opération de caisse.")
+
+
+print("--- Cas 1 : saisie valide ---")
+compute_profit_per_bag("18000", 3)
+
+print("--- Cas 2 : texte invalide ---")
+compute_profit_per_bag("dix-huit mille", 3)
+```
+
+```text
+--- Cas 1 : saisie valide ---
+Recette par sac : 6000 FCFA
+Clôture de l'opération de caisse.
+--- Cas 2 : texte invalide ---
+Saisie invalide : entre un nombre entier.
+Clôture de l'opération de caisse.
+```
+
+Dans le premier cas, la conversion réussit : Python exécute `else`, puis `finally`. Dans le second cas, `int("dix-huit mille")` lève une `ValueError`. Python exécute `except`, saute `else`, puis affiche quand même la ligne du `finally`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : finally avec un return et avec une erreur non attrapée">
+
+Que se passe-t-il si `try` contient un `return`, ou si une `ZeroDivisionError` survient quand `bags` vaut `0` ? Vérifions ces deux cas avec un code complet.
+
+```python title="nettoyage_garanti.py"
+def close_register(raw_revenue: str, bags: int) -> int:
+    # On utilise try ... finally sans except pour garantir le nettoyage
+    try:
+        revenue = int(raw_revenue)
+        if bags == 1:
+            print("Un seul sac : retour rapide.")
+            return revenue
+        return revenue // bags
+    finally:
+        print("Tiroir-caisse verrouillé.")
+
+
+print("Résultat :", close_register("15000", 1))
+
+try:
+    close_register("15000", 0)
+except ZeroDivisionError:
+    print("Erreur attrapée dehors : division par zéro.")
+```
+
+```text
+Un seul sac : retour rapide.
+Tiroir-caisse verrouillé.
+Résultat : 15000
+Tiroir-caisse verrouillé.
+Erreur attrapée dehors : division par zéro.
+```
+
+Regarde l'ordre d'affichage dans les deux appels. Lors du premier appel, `return revenue` est atteint. Python exécute `finally` juste avant de quitter la fonction et renvoie bien `15000`. Lors du second appel, `revenue // 0` lève une `ZeroDivisionError`. Python verrouille la caisse dans `finally`, puis relance l'erreur qui est attrapée dehors.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège du return dans finally">
+
+Si tu places `return` dans `finally`, sa valeur remplace celle du `return` de `try`[^python-doc-errors]. Pire encore, si une exception était en attente, ce `return` l'efface silencieusement[^python-doc-errors].
+
+```python title="piege_finally.py"
+def buggy_total(amount_text: str) -> int:
+    try:
+        return int(amount_text)
+    finally:
+        # Piège : ce return écrase celui du try et masque les erreurs
+        return 0
+
+
+print("Avec '5000' :", buggy_total("5000"))
+print("Avec 'abc'  :", buggy_total("abc"))
+```
+
+```text
+Avec '5000' : 0
+Avec 'abc'  : 0
+```
+
+Dans les deux cas, la fonction renvoie `0` (sortie relevée sans avertissement en Python 3.11 à 3.13). La valeur `5000` est écrasée, et la `ValueError` provoquée par `"abc"` disparaît sans trace. Depuis Python 3.14, écrire `return`, `break` ou `continue` dans `finally` émet en plus un `SyntaxWarning`[^python-doc-errors][^python-ref-try]. Un `SyntaxWarning` est un avertissement qui signale ce piège sans bloquer l'exécution.
+
+</Exemple>
+
+<Erreur titre="Faux message d'erreur affiché par except">
+
+**Symptôme :** un bloc `except` attrape une erreur qui ne vient pas de l'étape protégée. Le programme affiche alors un faux message de saisie invalide.
+
+**Cause :** tout le code a été écrit dans `try` au lieu d'être placé dans `else`. Avec un `except` trop large, tu ne sais plus quelle ligne a échoué.
+
+**Correction :** ne garde dans `try` que la ligne qui peut lever l'erreur attendue. Déplace la suite dans `else`.
+
+```python title="else_cible.py"
+raw_revenue = "12000"
+bags = 3
+
+try:
+    revenue = int(raw_revenue)
+except ValueError:
+    print("Saisie invalide.")
+else:
+    print(f"Moyenne : {revenue // bags} FCFA")
+```
+
+```text
+Moyenne : 4000 FCFA
+```
+
+</Erreur>
+
+<Erreur titre="La fonction renvoie toujours la valeur du finally">
+
+**Symptôme :** ta fonction renvoie toujours la même valeur. Cela arrive même quand `try` a réussi ou qu'une erreur devait tout stopper.
+
+**Cause :** un `return` a été placé dans `finally`. Comme `finally` s'exécute en dernier, son `return` écrase le `return` de `try` et toute exception en attente[^python-doc-errors].
+
+**Correction :** ne mets jamais `return`, `break` ni `continue` dans `finally`. Garde uniquement le nettoyage dans `finally` et place le `return` dans `try` ou `else`.
+
+```python title="return_propre.py"
+def parse_revenue(amount_text: str) -> int:
+    try:
+        amount = int(amount_text)
+    except ValueError:
+        return 0
+    else:
+        return amount
+    finally:
+        print("Vérification terminée.")
+
+
+print(parse_revenue("5000"))
+```
+
+```text
+Vérification terminée.
+5000
+```
+
+</Erreur>
+
+<MiniExercice id="else-finally-1">
+
+Lis la fonction suivante sans l'exécuter. Qu'affiche chacun des trois appels `check_bag("8000", 2)`, `check_bag("huit mille", 2)` et `check_bag("8000", 0)` ?
+
+```python title="exo1_lecture.py"
+def check_bag(raw_price: str, count: int) -> None:
+    try:
+        price = int(raw_price)
+    except ValueError:
+        print("Format invalide")
+    else:
+        print("Prix par sac :", price // count)
+    finally:
+        print("Fin du contrôle")
+```
+
+<Solution>
+
+1. `check_bag("8000", 2)` : `int("8000")` réussit, donc Python exécute `else` puis `finally`. Affichage :
+   `Prix par sac : 4000` puis `Fin du contrôle`.
+2. `check_bag("huit mille", 2)` : `int("huit mille")` lève `ValueError`, attrapée par `except`. Python saute `else` et exécute `finally`. Affichage :
+   `Format invalide` puis `Fin du contrôle`.
+3. `check_bag("8000", 0)` : `int("8000")` réussit, donc Python entre dans `else`. Là, `8000 // 0` lève `ZeroDivisionError`, non attrapée par `except ValueError`. Python exécute d'abord `finally` (`Fin du contrôle`), puis relance `ZeroDivisionError`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="else-finally-2">
+
+Fatou veut calculer sa marge journalière à partir d'un texte saisi et du coût de la farine. Le code ci-dessous met trop de lignes dans `try` et contient un `return` piégé dans `finally`. Corrige la fonction `compute_margin(raw_revenue, flour_cost)` pour qu'elle renvoie la marge si la saisie est valide, ou `0` sinon. Elle doit aussi toujours afficher `"Caisse vérifiée."` sans écraser le résultat.
+
+```python title="exo2_depart.py"
+def compute_margin(raw_revenue: str, flour_cost: int) -> int:
+    try:
+        revenue = int(raw_revenue)
+        margin = revenue - flour_cost
+        return margin
+    except ValueError:
+        print("Recette invalide.")
+        return 0
+    finally:
+        print("Caisse vérifiée.")
+        return 0
+```
+
+<Solution>
+
+Garde uniquement `int(raw_revenue)` dans `try`. Déplace le calcul de marge dans `else`, puis retire `return 0` de `finally`.
+
+```python title="exo2_solution.py"
+def compute_margin(raw_revenue: str, flour_cost: int) -> int:
+    try:
+        revenue = int(raw_revenue)
+    except ValueError:
+        print("Recette invalide.")
+        return 0
+    else:
+        return revenue - flour_cost
+    finally:
+        print("Caisse vérifiée.")
+
+
+print(compute_margin("25000", 11000))
+print(compute_margin("inconnu", 11000))
+```
+
+```text
+Caisse vérifiée.
+14000
+Recette invalide.
+Caisse vérifiée.
+0
+```
+
+Dans les deux appels, `"Caisse vérifiée."` s'affiche avant la sortie de la fonction. La vraie valeur (`14000` puis `0`) est renvoyée sans être écrasée.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- La clause `else` tourne seulement si `try` finit sans erreur ni `return`, `break` ou `continue`.
+- Placer la suite dans `else` garde `try` court et évite d'attraper une erreur venue d'ailleurs.
+- La clause `finally` s'exécute toujours en dernier, même après un `return` ou une erreur non attrapée.
+- Ne mets jamais `return`, `break` ou `continue` dans `finally`, sinon tu écrases le résultat et masques les erreurs.
+
+</Notion>
+
+<Notion id="raise" titre="Lever ta propre exception">
+
+À Dakar, Moussa écrit un module de caisse pour une boutique. Sa fonction applique une remise sur le prix d'un article. Parfois, un autre bout du programme lui envoie un taux négatif ou un texte au lieu d'un nombre.
+
+Si la fonction renvoie simplement `None` ou affiche un message, le bug passe inaperçu. Le total de la facture devient faux sans que personne ne le voie. Pour refuser une donnée invalide dès l'entrée, Python fournit l'instruction **`raise`**.
+
+### Pourquoi bloquer tôt au lieu de renvoyer `None`
+
+Une fonction reçoit des arguments et promet un résultat précis. Quand une donnée viole ses règles, continuer le calcul produit des chiffres absurdes. Renvoyer `None` ou `-1` ne règle rien si le code appelant oublie de tester cette valeur.
+
+Au contraire, déclencher une exception arrête immédiatement la fonction en cours. Le programme ne peut plus ignorer le problème. Soit l'appelant attrape l'erreur avec `try ... except`, soit Python s'arrête et affiche un traceback clair.
+
+Tu connais déjà les exceptions levées par Python lui-même, comme `ValueError` lors d'un `int("abc")`. L'instruction `raise` te permet de forcer l'apparition d'une exception précise depuis ton propre code[^python-doc-errors]. En français, la documentation officielle parle de lever une exception, et de la propager lorsqu'on la relance[^python-doc-errors-fr].
+
+### Comment fonctionne l'instruction `raise`
+
+En Python, tu écris `raise` suivi d'une exception à déclencher[^python-doc-errors]. La règle est stricte : `raise` attend un objet erreur déjà créé (une instance)[^python-doc-errors]. Il accepte aussi un type d'erreur (une classe) dérivé de `BaseException`[^python-doc-errors].
+
+En pratique, toutes les erreurs courantes que tu lèves dérivent de `Exception`, qui dérive elle-même de `BaseException`. Tu crées l'objet erreur avec des parenthèses et un message texte, par exemple `raise ValueError("Le prix doit être positif")`. La plupart des exceptions intégrées acceptent ainsi une chaîne qui explique la cause précise de l'erreur[^python-lib-exceptions].
+
+Il est aussi possible d'écrire le type sans parenthèses, comme `raise ValueError`. Python crée alors l'objet erreur automatiquement sans argument[^python-doc-errors]. Évite ce raccourci dans ton code applicatif : sans message explicite, l'erreur devient plus dure à diagnostiquer.
+
+Évite aussi de lever `Exception("...")` de façon trop générale. L'appelant serait obligé d'écrire `except Exception`, au risque de masquer d'autres pannes imprévues. Choisis plutôt un type précis qui décrit la nature du problème.
+
+### Choisir entre `TypeError` et `ValueError`
+
+Tu peux lever les exceptions intégrées de Python pour signaler une erreur comme le ferait l'interpréteur lui-même. Dans la majorité des validations, tu hésiteras entre `TypeError` et `ValueError`. La documentation officielle fixe une règle simple pour les distinguer[^python-lib-exceptions] :
+
+| Exception | Quand la lever | Exemple concret |
+| --- | --- | --- |
+| `TypeError` | L'argument n'a pas le bon type | Une liste ou une chaîne à la place d'un `int` |
+| `ValueError` | L'argument a le bon type, mais une valeur interdite | Un entier négatif pour un prix en FCFA |
+
+Vérifie toujours le type en premier avec `isinstance()`. Si quelqu'un passe `"5000"` ou `None` là où tu attends un entier, comparer `"5000" < 0` provoquerait déjà une erreur confuse. Lever `TypeError` d'abord donne un message net à la personne qui appelle ta fonction.
+
+Un piège existe en Python avec les booléens : comme vu au chapitre 4, `bool` hérite de `int`. Donc `isinstance(True, int)` vaut `True`. Si tu veux refuser `True` et `False` pour un prix, teste `isinstance(price, bool)` avant `not isinstance(price, int)`.
+
+### Relancer l'erreur avec `raise` nu dans `except`
+
+Parfois, tu veux savoir qu'une erreur s'est produite, mais tu ne veux pas l'étouffer. Tu souhaites par exemple écrire une ligne dans un journal technique. Ensuite, tu veux laisser le code appelant décider comment réagir à la panne.
+
+Pour cela, tu attrapes l'exception dans un bloc `except` et tu fais ton action. Puis tu écris `raise` tout seul sur une ligne, sans aucun argument. Ce motif courant sert à journaliser l'exception avant de la relancer[^python-doc-errors].
+
+En Python, l'exception en cours de traitement s'appelle une **exception active** (*active exception*). L'instruction `raise` sans expression relance exactement cette exception active telle quelle[^python-ref-simple]. Elle garde son type, son message et son traceback d'origine.
+
+Attention : ce `raise` nu ne fonctionne que pendant le traitement d'une exception. Si tu l'exécutes en dehors d'un bloc `except` actif, Python lève une `RuntimeError`[^python-ref-simple].
+
+Si ton code contient aussi un bloc `finally`, Python exécute d'abord ce nettoyage (comme vu dans la leçon précédente). Ensuite seulement, l'exception levée ou relancée remonte vers le code appelant.
+
+### L'analogie du contrôleur qualité à Abidjan
+
+Imagine un contrôleur qualité à l'entrée d'un entrepôt au port d'Abidjan. Un camion arrive avec des caisses de mangues destinées à l'exportation.
+
+Le contrôleur vérifie d'abord la nature du chargement. Si le camion livre du gravier au lieu de fruits, il le refuse tout de suite. C'est le rôle de `TypeError`.
+
+Si ce sont bien des mangues, il contrôle ensuite le poids et l'état des caisses. Si une caisse pèse zéro kilo ou est abîmée, il la refuse aussi. Il note alors le motif précis sur le bon de refus : c'est `ValueError`. Il ne range jamais une mauvaise marchandise en rayon en espérant que personne ne le voie.
+
+Cette image a une limite. À l'entrepôt, un chauffeur têtu peut ignorer le bon de refus et forcer le passage. En Python, `raise` coupe net l'exécution de la fonction. Aucune ligne suivante ne peut tourner tant que l'exception n'est pas attrapée.
+
+![Les deux usages de raise : en haut, valider une donnée invalide (type ou valeur) mène à raise TypeError ou ValueError ; en bas, un bloc except journalise ou nettoie puis exécute raise nu pour relancer l'erreur vers l'appelant.](./assets/raise-schema.svg)
+
+<Exemple titre="Exemple 1 : valider le prix et la remise avec TypeError et ValueError">
+
+Moussa écrit la fonction `apply_discount(price, discount_percent)` pour sa boutique à Dakar. Elle vérifie d'abord les types, puis les bornes des valeurs avant de calculer le prix final.
+
+```python title="caisse_dakar.py"
+def apply_discount(price: int, discount_percent: int) -> int:
+    # Vérifier d'abord le type (en excluant bool, sous-classe de int)
+    if isinstance(price, bool) or not isinstance(price, int):
+        raise TypeError("Le prix doit être un entier.")
+    if isinstance(discount_percent, bool) or not isinstance(discount_percent, int):
+        raise TypeError("La remise doit être un entier.")
+
+    # Vérifier ensuite les valeurs autorisées
+    if price < 0:
+        raise ValueError("Le prix ne peut pas être négatif.")
+    if not 0 <= discount_percent <= 100:
+        raise ValueError("La remise doit être comprise entre 0 et 100.")
+
+    return price - (price * discount_percent) // 100
+
+
+print("Prix remisé :", apply_discount(5000, 10))
+
+for test_args in [("5000", 10), (5000, 120)]:
+    try:
+        apply_discount(*test_args)
+    except (TypeError, ValueError) as err:
+        print(f"Erreur attrapée ({type(err).__name__}) : {err}")
+```
+
+```text
+Prix remisé : 4500
+Erreur attrapée (TypeError) : Le prix doit être un entier.
+Erreur attrapée (ValueError) : La remise doit être comprise entre 0 et 100.
+```
+
+Pour `(5000, 10)`, tout est valide et la fonction renvoie `4500`. Pour `("5000", 10)`, `raise TypeError(...)` coupe la fonction avant même de tester `price < 0`. Pour `(5000, 120)`, le type est bon mais la valeur dépasse `100`, donc `ValueError` est levée.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : journaliser puis relancer avec raise nu">
+
+Dans le système de caisse, une fonction `parse_amount(raw_text)` convertit une saisie et la valide. Si la saisie est mauvaise, la fonction écrit une trace technique. Ensuite, elle relance l'erreur avec `raise` pour prévenir l'écran de caisse.
+
+```python title="journal_caisse.py"
+def parse_amount(raw_text: str) -> int:
+    try:
+        amount = int(raw_text)
+        if amount <= 0:
+            raise ValueError("Le montant doit être strictement positif.")
+        return amount
+    except ValueError as err:
+        # Journaliser l'incident avant de le transmettre plus haut
+        print(f"[JOURNAL] Échec sur '{raw_text}' : {err}")
+        raise
+
+
+for entry in ["2500", "-300", "mille"]:
+    try:
+        validated = parse_amount(entry)
+        print(f"Saisie acceptée : {validated} FCFA")
+    except ValueError:
+        print("Caisse : saisie refusée, merci de recommencer.")
+```
+
+```text
+Saisie acceptée : 2500 FCFA
+[JOURNAL] Échec sur '-300' : Le montant doit être strictement positif.
+Caisse : saisie refusée, merci de recommencer.
+[JOURNAL] Échec sur 'mille' : invalid literal for int() with base 10: 'mille'
+Caisse : saisie refusée, merci de recommencer.
+```
+
+Dans les deux cas invalides (`"-300"` et `"mille"`), `parse_amount` écrit d'abord la ligne `[JOURNAL]`. Grâce au `raise` nu, la fonction ne renvoie pas `None` en silence. Le bloc `except ValueError` de l'appelant reçoit l'exception et refuse la saisie.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : deux erreurs classiques avec raise">
+
+Voyons ce que fait Python si on passe une simple chaîne à `raise`. Voyons aussi ce qui arrive si on appelle `raise` nu hors d'un bloc `except`.
+
+```python title="pieges_raise.py"
+# Piège 1 : passer une chaîne au lieu d'une exception
+try:
+    raise "Prix invalide"
+except TypeError as err:
+    print("Piège 1 :", err)
+
+# Piège 2 : raise nu sans exception active
+try:
+    raise
+except RuntimeError as err:
+    print("Piège 2 :", err)
+```
+
+```text
+Piège 1 : exceptions must derive from BaseException
+Piège 2 : No active exception to reraise
+```
+
+Dans le premier cas, Python rejette `"Prix invalide"` avec une `TypeError`, car une chaîne ne dérive pas de `BaseException`. Dans le second cas, aucune exception n'est active dans le `try`, donc `raise` nu lève `RuntimeError`.
+
+</Exemple>
+
+<Erreur titre="TypeError: exceptions must derive from BaseException">
+
+Tu essaies de lever une erreur avec `raise "Montant trop élevé"` et Python affiche `TypeError: exceptions must derive from BaseException` au lieu de ton message.
+
+La cause est simple : `raise` exige une classe ou une instance d'exception, jamais une chaîne de caractères brute.
+
+Pour corriger, enveloppe ton message dans la classe adaptée, le plus souvent `ValueError` ou `TypeError` :
+
+```python title="correction_type.py"
+def check_price(price: int) -> None:
+    if price < 0:
+        raise ValueError("Montant négatif interdit.")
+
+
+try:
+    check_price(-500)
+except ValueError as err:
+    print("Erreur capturée :", err)
+```
+
+```text
+Erreur capturée : Montant négatif interdit.
+```
+
+</Erreur>
+
+<Erreur titre="La fonction affiche un message d'erreur puis renvoie None">
+
+Une fonction attrape une erreur dans `except`, affiche `"Erreur de saisie"`, et l'appelant continue comme si tout allait bien avec `None`.
+
+Tu as oublié de relancer l'exception à la fin du bloc `except`. Sans `raise` nu, Python considère que l'erreur est réglée et sort normalement de la fonction.
+
+Ajoute `raise` seul sur la dernière ligne du bloc `except` après ton message :
+
+```python title="correction_relance.py"
+def read_quantity(raw_text: str) -> int:
+    try:
+        return int(raw_text)
+    except ValueError:
+        print("Journal : saisie invalide")
+        raise
+
+
+try:
+    read_quantity("trois")
+except ValueError:
+    print("Appelant : impossible de valider la commande.")
+```
+
+```text
+Journal : saisie invalide
+Appelant : impossible de valider la commande.
+```
+
+</Erreur>
+
+<MiniExercice id="raise-1">
+
+Écris une fonction `validate_quantity(quantity)` qui vérifie une quantité de sacs de riz commandés. Elle lève `TypeError` si `quantity` n'est pas un `int` (y compris pour `True` et `False`). Elle lève `ValueError` si `quantity` est inférieur ou égal à `0`. Sinon, elle renvoie `quantity`. Teste-la ensuite sur `3`, `True` et `0` dans un bloc `try ... except`.
+
+<Solution>
+
+Il faut tester le type avant la valeur, en excluant `bool` qui hérite de `int`.
+
+```python title="exo1_solution.py"
+def validate_quantity(quantity: int) -> int:
+    # Exclure bool car isinstance(True, int) vaut True
+    if isinstance(quantity, bool) or not isinstance(quantity, int):
+        raise TypeError("La quantité doit être un entier.")
+    if quantity <= 0:
+        raise ValueError("La quantité doit être supérieure à zéro.")
+    return quantity
+
+
+for value in [3, True, 0]:
+    try:
+        print("Valide :", validate_quantity(value))
+    except (TypeError, ValueError) as err:
+        print(f"{type(err).__name__} : {err}")
+```
+
+```text
+Valide : 3
+TypeError : La quantité doit être un entier.
+ValueError : La quantité doit être supérieure à zéro.
+```
+
+L'appel avec `True` est arrêté par `TypeError` avant le test `<= 0`. L'appel avec `0` passe le test de type et déclenche `ValueError`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="raise-2">
+
+Complète la fonction `record_payment(raw_amount)` ci-dessous. Elle convertit `raw_amount` en entier et vérifie qu'il est positif. En cas de `ValueError`, elle doit afficher `"[LOG] Paiement invalide"` puis relancer l'exception pour que l'appelant la voie.
+
+```python title="exo2_depart.py"
+def record_payment(raw_amount: str) -> int:
+    try:
+        amount = int(raw_amount)
+        if amount <= 0:
+            raise ValueError("Montant non positif.")
+        return amount
+    except ValueError:
+        print("[LOG] Paiement invalide")
+        # Complète ici
+```
+
+<Solution>
+
+Ajoute simplement `raise` nu après l'affichage du journal pour propager l'exception active vers l'appelant.
+
+```python title="exo2_solution.py"
+def record_payment(raw_amount: str) -> int:
+    try:
+        amount = int(raw_amount)
+        if amount <= 0:
+            raise ValueError("Montant non positif.")
+        return amount
+    except ValueError:
+        print("[LOG] Paiement invalide")
+        raise
+
+
+try:
+    print("Payé :", record_payment("-1000"))
+except ValueError as err:
+    print("Appelant prévenu :", err)
+```
+
+```text
+[LOG] Paiement invalide
+Appelant prévenu : Montant non positif.
+```
+
+La fonction journalise bien l'incident, puis `raise` transmet la `ValueError` d'origine au bloc `try ... except` extérieur.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'instruction `raise` interrompt immédiatement la fonction et signale une exception au code appelant.
+- Choisis `TypeError` pour un mauvais type d'argument et `ValueError` pour une valeur invalide du bon type.
+- Passe toujours une exception dérivée de `BaseException` avec un message explicite, comme `raise ValueError("...")`.
+- Dans un bloc `except`, `raise` sans argument relance l'exception active après journalisation ou nettoyage.
+
+</Notion>
+
+<Notion id="chainer-exceptions" titre="Enchaîner les erreurs : raise from">
+
+À Lomé, Koffi écrit un script pour calculer le tarif de livraison d'un colis selon le quartier. Son programme lit les tarifs dans un dictionnaire. Si un quartier manque, Python lève une `KeyError`. Koffi veut transformer cette erreur technique en une `ValueError` avec un message clair pour l'utilisateur.
+
+Il écrit donc `raise ValueError("Quartier inconnu")` dans son bloc `except`. Mais à l'exécution, Python affiche deux erreurs et ajoute un message inquiétant sur un incident pendant le traitement. On dirait que le gestionnaire d'erreur lui-même a planté. Pour relier proprement une nouvelle erreur à celle qui l'a provoquée, Python propose le **chaînage d'exceptions** (*exception chaining*)[^python-doc-errors-fr].
+
+### L'enchaînement implicite et `__context__`
+
+Une **exception** (*exception*) est une erreur détectée par Python pendant l'exécution d'un programme. Quand une erreur n'est pas attrapée, Python affiche un **traceback** (en français : trace d'appels). Ce rapport montre où le code a cassé.
+
+Que se passe-t-il si une nouvelle exception est levée alors qu'une autre est déjà en cours de traitement ? Cette situation arrive dans un bloc `except`, dans un bloc `finally`, ou dans un bloc `with`[^python-ref-raise]. Python ne jette pas la première erreur à la poubelle[^python-doc-errors].
+
+Il attache automatiquement l'erreur précédente à la nouvelle exception, dans un attribut nommé **`__context__`**[^python-ref-raise]. Un **attribut** (*attribute*) est une donnée rangée à l'intérieur d'un objet, lue avec un point. On appelle ce mécanisme l'enchaînement implicite, car tu n'as rien demandé de spécial[^python-ref-raise].
+
+Si cette nouvelle exception remonte jusqu'au sommet sans être attrapée, Python affiche les deux tracebacks l'un après l'autre[^python-doc-errors]. Entre les deux, il écrit cette phrase exacte en anglais : « During handling of the above exception, another exception occurred: »[^python-doc-errors]. Cela veut dire qu'une autre erreur est survenue pendant la gestion de la première.
+
+Ce message est très utile pour repérer un vrai bug dans un bloc `except` ou `finally`. Par exemple, si tu fais une faute de frappe dans `except`, Python te montre les deux pannes. En revanche, ce message devient trompeur quand tu remplaces une erreur par une autre volontairement.
+
+### L'enchaînement explicite avec `raise ... from err`
+
+Quand tu transformes une erreur technique en une erreur plus claire, la seconde est la conséquence directe de la première[^python-doc-errors]. Pour le dire à Python, tu ajoutes la clause `from` à ton instruction `raise`[^python-doc-errors]. Tu écris alors `raise NouvelleErreur(...) from err`[^python-doc-errors].
+
+Python attend après `from` une autre instance d'exception, ou une classe d'exception[^python-ref-raise]. Si tu donnes une classe, Python crée l'instance sans argument avant de l'attacher[^python-ref-raise]. Dans les deux cas, il range cette cause dans l'attribut **`__cause__`** de la nouvelle exception[^python-ref-raise].
+
+En pratique, préfère passer l'instance attrapée (`except KeyError as err:` puis `from err`). Cette instance conserve le message précis et le traceback complet de la panne. Donner seulement le nom d'une classe crée une instance vide sans historique.
+
+Si la nouvelle exception n'est pas attrapée, Python affiche encore les deux tracebacks[^python-ref-raise]. Mais le message entre les deux change complètement[^python-doc-errors]. Il écrit cette fois : « The above exception was the direct cause of the following exception: »[^python-doc-errors].
+
+Un collègue qui lit ce rapport comprend tout de suite la situation. La première erreur n'est pas un accident caché dans `except`. Elle est la cause directe de l'erreur finale[^python-doc-errors]. Tu gardes ainsi la piste complète pour débugger, tout en présentant une erreur adaptée au reste du programme.
+
+### Masquer l'erreur d'origine avec `from None`
+
+Parfois, l'erreur technique d'origine n'aide personne. Elle peut même encombrer l'écran ou exposer un détail interne inutile. Par exemple, un utilisateur qui tape un mauvais nom de quartier n'a pas besoin de voir une `KeyError` interne.
+
+Python permet alors de désactiver l'affichage de la chaîne avec l'écriture `raise NouvelleErreur(...) from None`[^python-doc-errors][^python-ref-raise]. Depuis Python 3.3, la valeur `None` est autorisée après `from`[^python-ref-raise]. Elle active un indicateur interne nommé `__suppress_context__` sur la nouvelle exception[^python-ref-raise].
+
+Lorsque `__suppress_context__` est actif sans `__cause__` (cas de `from None`), Python cache le traceback précédent. Seule la nouvelle exception apparaît à l'écran[^python-ref-raise]. L'ancienne erreur reste tout de même rangée dans `__context__` en mémoire, mais elle ne pollue plus la sortie.
+
+Voici un tableau qui résume les trois comportements dans un bloc `except` :
+
+| Écriture dans `except` | Attribut rempli | `__suppress_context__` | Message affiché entre les traces |
+| --- | --- | --- | --- |
+| `raise NouvelleErreur()` | `__context__` | `False` | `During handling of the above exception...` |
+| `raise NouvelleErreur() from err` | `__cause__` (et `__context__`) | `True` | `The above exception was the direct cause...` |
+| `raise NouvelleErreur() from None` | `__context__` seul | `True` | Aucun (seule la nouvelle erreur s'affiche) |
+
+Utilise `from None` avec prudence. Si tu masques une erreur d'entrée-sortie ou de réseau, tu perds des indices précieux en cas de panne réelle. Garde `from err` dès que le diagnostic compte, et réserve `from None` aux erreurs de validation simples.
+
+### L'analogie du bon de réclamation
+
+Imagine le guichet d'un transporteur de colis à Lomé. Un client vient chercher un paquet, mais la boîte est mouillée à cause d'une bâche trouée sur le camion. Le guichetier rédige un bon de réclamation officiel pour le service client.
+
+1. Sans `from`, le guichetier fait tomber son stylo et ouvre un deuxième dossier par erreur. Le responsable croit à deux incidents séparés.
+2. Avec `from err`, le guichetier rédige le bon de réclamation et y agrafe le constat de la bâche trouée. Le service client voit tout de suite la cause directe du problème.
+3. Avec `from None`, le guichetier remet au client un bon propre, sans y agrafer les notes internes du garage.
+
+Cette image a une limite importante. Sur papier, si le guichetier retire le constat du dossier, il n'existe plus dans la chemise. En Python, avec `from None`, l'attribut `__context__` garde toujours l'erreur d'origine en mémoire, mais `__suppress_context__` cache simplement son affichage[^python-ref-raise].
+
+![Schéma des trois modes de chaînage d'exceptions dans un bloc except : levée simple (remplit __context__ avec le message During handling), raise from err (remplit __cause__ avec le message direct cause) et raise from None (active __suppress_context__, contexte masqué, et n'affiche que la nouvelle erreur)](./assets/chainer-exceptions-schema.svg)
+
+<Exemple titre="Comparer les trois façons de lever une erreur">
+
+Ce script compare la levée simple, `from err` et `from None` en inspectant directement `__context__`, `__cause__` et `__suppress_context__`.
+
+```python title="inspecter_chainage.py"
+TARIFS_LOME = {
+    "Tokoin": 1000,
+    "Be": 1200,
+    "Adidogome": 1500,
+}
+
+
+def get_fee_simple(district: str) -> int:
+    # Levée simple dans except : enchaînement implicite
+    try:
+        return TARIFS_LOME[district]
+    except KeyError:
+        raise ValueError(f"Quartier inconnu : {district}")
+
+
+def get_fee_from_err(district: str) -> int:
+    # Enchaînement explicite avec from err
+    try:
+        return TARIFS_LOME[district]
+    except KeyError as err:
+        raise ValueError(f"Quartier inconnu : {district}") from err
+
+
+def get_fee_from_none(district: str) -> int:
+    # Suppression de l'affichage avec from None
+    try:
+        return TARIFS_LOME[district]
+    except KeyError:
+        raise ValueError(f"Quartier inconnu : {district}") from None
+
+
+for name, func in [
+    ("simple", get_fee_simple),
+    ("from err", get_fee_from_err),
+    ("from None", get_fee_from_none),
+]:
+    try:
+        func("Baguida")
+    except ValueError as exc:
+        print(
+            f"{name} -> context={type(exc.__context__).__name__}, "
+            f"cause={exc.__cause__!r}, suppress={exc.__suppress_context__}"
+        )
+```
+
+```text
+simple -> context=KeyError, cause=None, suppress=False
+from err -> context=KeyError, cause=KeyError('Baguida'), suppress=True
+from None -> context=KeyError, cause=None, suppress=True
+```
+
+Dans les trois cas, `__context__` contient la `KeyError` d'origine. Seul `from err` remplit `__cause__`. Et `from err` comme `from None` passent `__suppress_context__` à `True` pour remplacer l'affichage par défaut.
+
+</Exemple>
+
+<Exemple titre="Transformer une erreur lors d'une conversion en FCFA">
+
+Voici une fonction réaliste qui lit un taux de change depuis un dictionnaire de configuration. Quand la devise manque, `from err` lève une `ValueError` claire tout en gardant la `KeyError` comme cause directe.
+
+```python title="convertir_fcfa.py"
+RATES_TO_XOF = {
+    "EUR": 655.96,
+    "GHS": 45.0,
+}
+
+
+def convert_to_xof(amount: float, currency: str) -> float:
+    # Convertit un montant étranger en francs CFA (XOF)
+    try:
+        rate = RATES_TO_XOF[currency]
+    except KeyError as err:
+        raise ValueError(f"Devise non prise en charge : {currency}") from err
+    return round(amount * rate, 2)
+
+
+print(convert_to_xof(10, "EUR"))
+convert_to_xof(10, "NGN")
+```
+
+```text
+ValueError: Devise non prise en charge : NGN
+```
+
+Dans un terminal (seule la dernière ligne est reproduite ci-dessus), Python affiche d'abord `6559.6`, puis le traceback de `KeyError: 'NGN'`. Il ajoute ensuite la phrase `The above exception was the direct cause of the following exception:`, puis termine par `ValueError: Devise non prise en charge : NGN`. Le développeur connaît la clé manquante, et l'appelant reçoit une `ValueError` propre.
+
+</Exemple>
+
+<Exemple titre="Enchaînement implicite dans un bloc finally">
+
+L'enchaînement implicite ne se produit pas seulement dans `except`. Si une erreur survient dans `finally` pendant qu'une autre remonte, Python attache aussi la première dans `__context__`.
+
+```python title="chainage_finally.py"
+def process_parcel() -> None:
+    # Une erreur dans finally s'enchaîne avec celle du bloc try
+    try:
+        int("poids_invalide")
+    finally:
+        # Bug involontaire pendant le nettoyage
+        _ = 1 / 0
+
+
+process_parcel()
+```
+
+```text
+ZeroDivisionError: division by zero
+```
+
+Lors de l'exécution, Python affiche d'abord la `ValueError` déclenchée par `int("poids_invalide")`. Il écrit ensuite `During handling of the above exception, another exception occurred:`, puis affiche `ZeroDivisionError: division by zero`. Aucune des deux erreurs n'est perdue.
+
+</Exemple>
+
+<Erreur titre="Message « During handling... » après un raise volontaire">
+
+**Symptôme** : Python affiche `During handling of the above exception, another exception occurred:` alors que tu voulais simplement transformer une erreur en `ValueError`.
+
+**Cause** : tu as écrit `raise ValueError(...)` sans clause `from` à l'intérieur du bloc `except`. Python considère alors qu'un nouvel incident s'est produit pendant la gestion de l'erreur.
+
+**Correction** : capture l'erreur avec `as err`, puis ajoute `from err` (ou `from None` si tu veux masquer l'origine) :
+
+```python title="correction_from.py"
+try:
+    int("douze")
+except ValueError as err:
+    raise RuntimeError("Montant invalide dans le formulaire") from err
+```
+
+```text
+RuntimeError: Montant invalide dans le formulaire
+```
+
+</Erreur>
+
+<Erreur titre="Perdre la cause d'une panne à cause de from None">
+
+**Symptôme** : ton programme plante avec un message générique comme `Impossible de charger les tarifs`, sans aucune trace du fichier manquant ni de l'erreur système.
+
+**Cause** : tu as ajouté `from None` sur une erreur technique (`OSError`, `FileNotFoundError`). En masquant le contexte, tu caches si le fichier manque ou si l'accès est refusé.
+
+**Correction** : remplace `from None` par `from err` pour garder la cause directe dans le traceback. Réserve `from None` aux erreurs de saisie ou de validation simples.
+
+{/* ne pas exécuter : le fichier tarifs_lome.csv n'existe pas */}
+
+```python title="garder_cause_oserror.py"
+try:
+    with open("tarifs_lome.csv", encoding="utf-8") as file:
+        content = file.read()
+except OSError as err:
+    raise RuntimeError("Impossible de charger les tarifs") from err
+```
+
+</Erreur>
+
+<MiniExercice id="chainer-exceptions-1">
+
+Lis le code suivant sans l'exécuter. Quelle phrase de liaison Python va-t-il afficher entre les deux tracebacks ? Comment corriger la ligne `raise` pour indiquer que `ZeroDivisionError` est la cause directe ?
+
+{/* ne pas exécuter : erreur volontaire non attrapée pour l'exercice de lecture */}
+
+```python title="mini_exo_1.py"
+try:
+    share = 10000 / 0
+except ZeroDivisionError:
+    raise ValueError("Nombre de parts nul")
+```
+
+<Solution>
+
+Python va afficher : `During handling of the above exception, another exception occurred:`. En effet, `raise ValueError(...)` est écrit sans `from` dans le bloc `except`, donc Python utilise l'enchaînement implicite via `__context__`.
+
+Pour marquer la cause directe, il faut capturer l'exception avec `as err` et ajouter `from err` :
+
+{/* ne pas exécuter : erreur volontaire non attrapée pour l'exercice de lecture */}
+
+```python title="mini_exo_1_solution.py"
+try:
+    share = 10000 / 0
+except ZeroDivisionError as err:
+    raise ValueError("Nombre de parts nul") from err
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="chainer-exceptions-2">
+
+Écris une fonction `get_zone_fee(fees: dict[str, int], zone: str) -> int` qui renvoie le tarif associé à `zone`. Si `zone` manque dans `fees`, la fonction lève une `ValueError` avec le message `f"Zone inconnue : {zone}"`, en masquant la `KeyError` interne.
+
+<Solution>
+
+On attrape `KeyError` et on lève `ValueError` avec `from None` pour ne pas afficher le détail interne du dictionnaire :
+
+```python title="mini_exo_2_solution.py"
+def get_zone_fee(fees: dict[str, int], zone: str) -> int:
+    # Masque la KeyError interne avec from None
+    try:
+        return fees[zone]
+    except KeyError:
+        raise ValueError(f"Zone inconnue : {zone}") from None
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- En pleine gestion d'erreur (`except`, `finally` ou `with`), une nouvelle exception garde l'ancienne dans `__context__`. Elle affiche `During handling...`.
+- `raise Nouvelle(...) from err` attache `err` à `__cause__` et affiche `The above exception was the direct cause...`.
+- `raise Nouvelle(...) from None` active `__suppress_context__` pour n'afficher que la nouvelle exception.
+- Préfère `from err` dès que la cause aide à débugger ; réserve `from None` aux détails internes inutiles.
+
+</Notion>
+
+<Notion id="exceptions-perso" titre="Créer tes propres exceptions">
+
+Imagine que tu développes un service de paiement Mobile Money à Abidjan. Lors d'un retrait, deux incidents métier peuvent arriver : le solde est trop bas, ou le plafond du jour est dépassé. Tu sais déjà lever une erreur avec `raise` et `ValueError`. Mais si ta fonction lève `ValueError` dans les deux cas, le programme appelant ne peut pas les distinguer facilement. Il devrait analyser le texte du message, ce qui reste fragile dès qu'un mot change.
+
+Pour éviter ce piège, tu peux créer tes propres types d'erreurs avec des noms précis. En Python, un programme peut créer une nouvelle classe (une catégorie d'erreur) qui dérive d'`Exception`[^python-doc-errors]. On appelle cela une **exception personnalisée** (*user-defined exception*). Grâce à elle, ton bloc `try / except` cible exactement l'incident métier voulu.
+
+### Créer une exception en trois lignes
+
+Tu verras les classes en détail au chapitre suivant. Pour créer une exception, une écriture très courte suffit déjà. Tu utilises le mot-clé `class`, suivi du nom de ton erreur, puis `(Exception):` entre parenthèses. À l'intérieur du bloc indenté, le mot-clé `pass` indique à Python que la classe est prête sans code supplémentaire.
+
+Cette nouvelle exception s'utilise alors exactement comme `ValueError` ou `TypeError`. Tu peux la lever avec `raise` et l'attraper avec `except`. Python garde le message passé entre parenthèses et l'affiche avec `print(err)`.
+
+### Bien nommer et bien faire hériter
+
+Pour que ton code reste lisible par d'autres développeurs, Python fixe deux conventions simples. D'abord, la norme PEP 8 recommande d'écrire les noms de classes en **CapWords**. Chaque mot commence par une majuscule, sans tiret bas. Ensuite, le nom d'une exception qui signale une erreur devrait se terminer par `Error`, comme les erreurs intégrées de Python[^pep8][^python-doc-errors].
+
+Par exemple, préfère `InsufficientBalanceError` à `insufficient_balance` ou `ErreurSolde`. Ce nom indique tout de suite la nature du problème, même dans un long traceback. De nombreux modules de la bibliothèque standard créent ainsi leurs propres erreurs pour signaler les pannes propres à leurs fonctions[^python-doc-errors].
+
+Le choix de la classe parente entre parenthèses compte tout autant. Il est recommandé de faire dériver tes exceptions personnalisées d'`Exception` ou d'une de ses sous-classes[^python-doc-exceptions]. Une **sous-classe** (*subclass*) est une catégorie plus précise qui reprend le comportement d'une catégorie plus large.
+
+Par exemple, si une erreur signale une valeur métier invalide, tu peux choisir `(ValueError)` au lieu de `(Exception)`. Le code appelant pourra alors l'attraper soit par son nom précis, soit avec `except ValueError:`. Dans le doute, hériter directement d'`Exception` reste le choix le plus clair et le plus courant.
+
+Évite d'hériter de `BaseException`. En effet, `KeyboardInterrupt` (l'arrêt par `Ctrl+C`) dérive de `BaseException` pour éviter d'être attrapé par erreur par `except Exception:`[^python-doc-exceptions]. En héritant d'`Exception`, ton erreur reste une erreur métier non fatale. Un bloc `except Exception:` pourra la traiter sans bloquer l'arrêt normal du programme.
+
+De plus, il est recommandé de ne faire hériter ton exception que d'un seul type d'exception à la fois. Mélanger plusieurs parents peut créer des conflits internes sur la gestion des arguments ou en mémoire[^python-doc-exceptions].
+
+### Organiser une famille d'erreurs métier
+
+Pense aux formulaires papier dans une agence de transfert d'argent à Dakar ou à Abidjan. Le guichet utilise un formulaire rouge pour un solde insuffisant et un formulaire bleu pour un plafond dépassé. Les deux formulaires sont rangés dans un même classeur nommé « Incidents de transfert ». Si le responsable demande tous les incidents du jour, il prend tout le classeur. S'il cherche seulement les plafonds dépassés, il prend uniquement les formulaires bleus.
+
+En Python, tu obtiens le même résultat avec une exception parente commune :
+
+```python
+class MobileMoneyError(Exception):
+    pass
+
+
+class InsufficientBalanceError(MobileMoneyError):
+    pass
+
+
+class DailyLimitError(MobileMoneyError):
+    pass
+```
+
+Une clause `except` qui nomme une classe attrape aussi toutes les sous-classes qui en dérivent[^python-doc-exceptions]. Ainsi, `except MobileMoneyError:` attrape à la fois les deux erreurs précises. En revanche, l'inverse est faux : `except DailyLimitError:` n'attrape jamais `MobileMoneyError` ni `InsufficientBalanceError`.
+
+Fais donc attention à l'ordre de tes clauses `except`. Quand une erreur est levée, Python teste les blocs `except` de haut en bas. Il s'arrête sur le premier bloc qui correspond au type de l'erreur ou à l'un de ses parents.
+
+Place donc toujours la sous-classe la plus précise en premier, puis la classe parente ensuite. Si tu écris `except MobileMoneyError:` avant `except InsufficientBalanceError:`, le premier bloc attrape tout. La branche spécialisée ne s'exécutera jamais.
+
+Attention aussi à une limite importante de l'analogie du classeur. Deux classes créées séparément avec le même nom ne sont jamais équivalentes sans lien d'héritage[^python-doc-exceptions]. Tu dois donc définir chaque classe une seule fois et l'importer là où tu en as besoin.
+
+![Hiérarchie montrant BaseException au sommet, puis Exception, puis MobileMoneyError qui se sépare en InsufficientBalanceError et DailyLimitError, avec une note indiquant que except MobileMoneyError attrape les deux sous-classes](./assets/exceptions-perso-schema.svg)
+
+### Ajouter une donnée utile si besoin
+
+Dans la majorité des cas, `pass` suffit amplement. Pourtant, le code appelant a parfois besoin d'un chiffre précis. Par exemple, il veut lire le montant manquant pour proposer un dépôt. Les exceptions personnalisées restent souvent simples et se limitent à quelques attributs pour transmettre ces détails au gestionnaire[^python-doc-errors].
+
+Pour stocker une donnée, on ajoute une petite fonction spéciale appelée `__init__` dans la classe. Cette méthode spéciale prépare l'erreur au moment où tu la crées (juste après `raise`). À l'intérieur, `self` représente l'erreur en cours de création, et Python le remplit automatiquement lors de l'appel. Tu y ranges tes valeurs, par exemple `self.missing = amount - balance`.
+
+Enfin, tu appelles `super().__init__(message)` pour transmettre le texte descriptif à la classe parente `Exception`. Ici, `super()` désigne cette classe parente. Sans cet appel, `Exception` ne reçoit pas le message et `print(err)` affiche une chaîne vide. Tu reverras `self`, `__init__` et `super()` en détail au chapitre suivant.
+
+<Exemple titre="Exemple 1 : créer et lever une exception métier">
+
+```python title="retrait_simple.py"
+class InsufficientBalanceError(Exception):
+    pass
+
+
+def withdraw(balance, amount):
+    # Vérifier que le solde couvre le retrait demandé
+    if amount > balance:
+        raise InsufficientBalanceError(
+            f"Solde insuffisant : {balance} FCFA disponibles."
+        )
+    return balance - amount
+
+
+try:
+    new_balance = withdraw(15000, 25000)
+except InsufficientBalanceError as err:
+    print(f"Opération refusée : {err}")
+```
+
+```text
+Opération refusée : Solde insuffisant : 15000 FCFA disponibles.
+```
+
+La fonction `withdraw` lève `InsufficientBalanceError` dès que le montant dépasse le solde. Le bloc `except` cible uniquement cette erreur. Il laisse ainsi passer d'autres bugs éventuels, comme une division par zéro ou une erreur de type.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : regrouper plusieurs erreurs sous un parent commun">
+
+```python title="famille_mobile_money.py"
+class MobileMoneyError(Exception):
+    pass
+
+
+class InsufficientBalanceError(MobileMoneyError):
+    pass
+
+
+class DailyLimitError(MobileMoneyError):
+    pass
+
+
+def send_money(balance, amount, daily_limit=50000):
+    # Contrôler le plafond avant le solde
+    if amount > daily_limit:
+        raise DailyLimitError(f"Plafond de {daily_limit} FCFA dépassé.")
+    if amount > balance:
+        raise InsufficientBalanceError("Solde trop bas pour cet envoi.")
+    return balance - amount
+
+
+for amount in (60000, 30000):
+    try:
+        new_balance = send_money(20000, amount)
+        print(f"Nouveau solde : {new_balance} FCFA")
+    except InsufficientBalanceError as err:
+        print(f"Recharger le compte : {err}")
+    except MobileMoneyError as err:
+        print(f"Erreur Mobile Money : {err}")
+```
+
+```text
+Erreur Mobile Money : Plafond de 50000 FCFA dépassé.
+Recharger le compte : Solde trop bas pour cet envoi.
+```
+
+Au premier tour, `DailyLimitError` n'est pas attrapée par `InsufficientBalanceError`. Elle remonte alors jusqu'à sa classe parente `MobileMoneyError`, qui l'attrape. Au second tour, `InsufficientBalanceError` est attrapée tout de suite par le premier `except`, plus précis.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : attacher le montant manquant à l'exception">
+
+```python title="erreur_avec_montant.py"
+class InsufficientBalanceError(Exception):
+    def __init__(self, balance, amount):
+        self.balance = balance
+        self.amount = amount
+        self.missing = amount - balance
+        # Transmettre le message à Exception pour l'affichage standard
+        super().__init__(
+            f"Solde {balance} FCFA insuffisant pour {amount} FCFA."
+        )
+
+
+def pay_bill(balance, amount):
+    if amount > balance:
+        raise InsufficientBalanceError(balance, amount)
+    return balance - amount
+
+
+try:
+    pay_bill(8000, 12500)
+except InsufficientBalanceError as err:
+    print(err)
+    print(f"Montant manquant à déposer : {err.missing} FCFA")
+```
+
+```text
+Solde 8000 FCFA insuffisant pour 12500 FCFA.
+Montant manquant à déposer : 4500 FCFA
+```
+
+Le gestionnaire affiche le message complet grâce à `super().__init__()`. Il lit ensuite directement `err.missing` pour obtenir le montant exact. C'est bien plus fiable que d'extraire un nombre d'une phrase avec `split()`.
+
+</Exemple>
+
+<Erreur titre="L'exception hérite de BaseException au lieu d'Exception">
+
+Symptôme : un bloc `except BaseException:` avale `Ctrl+C`, ou ton exception personnalisée échappe à un bloc `except Exception:` qui devrait l'afficher ou l'enregistrer.
+
+Cause : la classe a été déclarée avec `(BaseException)` par confusion avec la racine de toutes les exceptions.
+
+Correction : remplace toujours `BaseException` par `Exception` dans la définition de ta classe.
+
+```python title="correction_heritage.py"
+# Mauvais : hérite de BaseException
+# class TicketError(BaseException):
+#     pass
+
+# Correct : hérite d'Exception
+class TicketError(Exception):
+    pass
+```
+
+</Erreur>
+
+<Erreur titre="except n'attrape pas une erreur qui porte pourtant le bon nom">
+
+Symptôme : le traceback affiche `InsufficientBalanceError`, mais ton bloc `except InsufficientBalanceError:` ne s'exécute pas et le script plante.
+
+Cause : tu as défini une classe `InsufficientBalanceError` à deux endroits différents, par exemple dans deux fonctions ou deux fichiers. Python considère deux définitions séparées sans lien d'héritage comme deux types différents[^python-doc-exceptions].
+
+Correction : définis `InsufficientBalanceError` une seule fois au niveau du module et réutilise exactement cette classe partout.
+
+</Erreur>
+
+<MiniExercice id="exceptions-perso-1">
+
+Une boutique de riz à Cotonou veut signaler une rupture de stock sans utiliser `ValueError`. Écris une exception `StockEmptyError` qui hérite d'`Exception` avec `pass`. Écris ensuite une fonction `sell_rice(stock, quantity)` qui lève `StockEmptyError` si `quantity` dépasse `stock`. Teste enfin un appel dans un bloc `try / except` qui affiche le message d'erreur.
+
+<Solution>
+
+```python title="stock_riz.py"
+class StockEmptyError(Exception):
+    pass
+
+
+def sell_rice(stock, quantity):
+    if quantity > stock:
+        raise StockEmptyError(
+            f"Stock insuffisant : {stock} sacs restants pour {quantity} demandés."
+        )
+    return stock - quantity
+
+
+try:
+    remaining = sell_rice(10, 15)
+except StockEmptyError as err:
+    print(f"Vente impossible : {err}")
+```
+
+On déclare `StockEmptyError(Exception)` en deux lignes avec `pass`, en respectant la casse CapWords et le suffixe `Error`. Quand `quantity` dépasse `stock`, la fonction lève cette erreur précise. Le bloc `except StockEmptyError` l'attrape proprement sans toucher aux autres erreurs.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="exceptions-perso-2">
+
+Un service de livraison de colis à Yaoundé gère deux pannes : une adresse introuvable et un marché fermé. Crée une exception parente `DeliveryError(Exception)` et deux sous-classes `AddressError(DeliveryError)` et `ClosedMarketError(DeliveryError)`. Écris une fonction `deliver_parcel(market_open)` qui lève `ClosedMarketError` quand le marché est fermé. Vérifie avec `try / except DeliveryError as err:` que cette erreur est bien attrapée.
+
+<Solution>
+
+```python title="livraison_yaounde.py"
+class DeliveryError(Exception):
+    pass
+
+
+class AddressError(DeliveryError):
+    pass
+
+
+class ClosedMarketError(DeliveryError):
+    pass
+
+
+def deliver_parcel(market_open):
+    if not market_open:
+        raise ClosedMarketError("Le marché Mokolo est fermé aujourd'hui.")
+    return "Colis livré"
+
+
+try:
+    deliver_parcel(False)
+except DeliveryError as err:
+    print(f"Livraison reportée : {err}")
+```
+
+Comme `ClosedMarketError` dérive de `DeliveryError`, la clause `except DeliveryError` l'attrape automatiquement. Ce mécanisme permet de traiter toute panne de livraison au même endroit ou de séparer chaque cas plus tard.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Crée une exception personnalisée avec `class MyCustomError(Exception): pass`.
+- Respecte la convention PEP 8 : nom en CapWords terminé par `Error`.
+- Hérite toujours d'`Exception` (ou d'une de ses sous-classes), jamais de `BaseException`, et d'un seul parent à la fois.
+- Une exception parente métier permet à `except` d'attraper soit toute la famille d'erreurs, soit un cas précis.
+- Place toujours les blocs `except` des sous-classes avant celui de leur classe parente.
+
+</Notion>
+
+<Notion id="assert" titre="Vérifier une hypothèse : assert">
+
+Au marché de Sandaga, à Dakar, Fatou vend des sachets de beignets à 500 FCFA. Son neveu Ibrahima écrit une fonction qui applique une remise puis calcule le prix d'un sachet. Si une erreur de calcul produit un total négatif, le programme continue quand même. Il fausse alors toute la caisse du soir.
+
+Pour repérer ce type de bug interne dès qu'il apparaît, Python propose l'instruction **assert**. Elle pose une **assertion** (*assertion*), c'est-à-dire une condition que ton programme tient pour vraie[^python-ref-assert].
+
+### Comment fonctionne `assert`
+
+L'instruction `assert` s'écrit avec une condition, ou toute expression évaluée comme vraie ou fausse[^python-ref-assert]. Tu peux ajouter une virgule et un message d'erreur après cette expression[^python-ref-assert]. Si la condition est vraie, Python passe à la ligne suivante sans rien faire. Si elle est fausse, Python arrête le flux normal. Il lève alors l'exception **AssertionError**, qui signale l'échec d'une assertion[^python-doc-exceptions].
+
+Dans sa forme simple, `assert condition` vérifie uniquement la vérité de `condition`[^python-ref-assert]. Si le test échoue, le traceback affiche la ligne de code en cause. Dans sa forme étendue, `assert condition, message` transmet `message` comme argument à `AssertionError`[^python-ref-assert].
+
+Tu obtiens ainsi une phrase claire dans le message d'erreur. Il est inutile de recopier la condition testée dans ce texte. Python affiche déjà le code de l'expression qui a échoué dans la trace d'appels[^python-ref-assert].
+
+En Python, toutes les exceptions intégrées non fatales héritent de `Exception`[^python-doc-exceptions]. `AssertionError` fait partie de ces exceptions. En pratique, tu ne dois presque jamais attraper `AssertionError` avec un bloc `try ... except`. Seuls des outils spécialisés, comme `pytest` pour lancer des tests automatiques, l'interceptent. Dans un script ordinaire, une assertion qui échoue signale un bug dans ton propre code, pas un imprévu normal.
+
+### Le mécanisme interne : `__debug__` et l'option `-O`
+
+Sous le capot, Python ne traite pas `assert` comme un simple `if ...: raise` ordinaire. L'instruction `assert condition, message` équivaut à tester d'abord la constante intégrée `__debug__`[^python-ref-assert]. Si `__debug__` vaut `True`, Python teste `if not condition:` et lève `AssertionError(message)` quand `condition` est fausse[^python-ref-assert].
+
+La valeur de `__debug__` est fixée une seule fois au démarrage de l'interpréteur[^python-ref-assert]. En fonctionnement normal, elle vaut `True`[^python-ref-assert]. Tu ne peux pas la modifier dans un script. Tenter de réaffecter `__debug__` déclenche une `SyntaxError`[^python-doc-constants].
+
+Si tu lances ton script avec l'option `-O` (`python -O script.py`), `__debug__` passe à `False`[^python-ref-assert]. Python n'émet alors aucun code pour les instructions `assert` quand il prépare le programme avant l'exécution[^python-ref-assert]. Elles disparaissent complètement de l'exécution. Un bloc placé sous `if __debug__:` disparaît aussi. Il sert par exemple à afficher des journaux de débogage détaillés[^python-doc-cmdline].
+
+Tu peux aussi activer ce mode optimisé avec `PYTHONOPTIMIZE`[^python-doc-cmdline]. Une variable d'environnement est un réglage du terminal transmis à Python avant son lancement. Par exemple, `PYTHONOPTIMIZE=1` équivaut à `-O`, et `PYTHONOPTIMIZE=2` équivaut à `-OO`[^python-doc-cmdline]. L'option `-OO` applique `-O` et supprime en plus les docstrings[^python-doc-cmdline].
+
+Par conséquent, une instruction `assert` ne doit jamais modifier une donnée, comme avec `assert items.pop() > 0`. Avec `-O`, l'appel à `pop()` ne serait même plus exécuté[^python-ref-assert].
+
+### `assert` ou `if ...: raise ValueError(...)` ?
+
+Cette suppression automatique avec `-O` impose une règle stricte. Tu ne dois jamais utiliser `assert` pour valider une donnée venue de l'extérieur. Une saisie au clavier, une ligne d'un fichier CSV ou un prix envoyé par un utilisateur peuvent être invalides. Si tu les vérifies avec `assert`, un lancement avec `python -O` supprime toute protection[^python-doc-cmdline].
+
+De la même façon, n'utilise jamais `assert` pour vérifier des droits d'accès ou une permission. En mode optimisé, n'importe qui pourrait contourner le contrôle sans déclencher d'erreur.
+
+Pour toute entrée externe, écris toujours une condition explicite : `if condition_invalide: raise ValueError("...")`. Ce contrôle reste actif dans tous les cas, en mode normal comme avec `-O`. En cas de donnée fausse, le programme rejette l'entrée proprement avec une `ValueError`. Il évite ainsi de planter plus loin ou de laisser passer une valeur absurde.
+
+Réserve donc `assert` aux invariants internes du programme. Un invariant est une propriété qui doit rester vraie à un endroit précis du code. Il suppose que les fonctions précédentes ont déjà fait leur travail. Par exemple, après avoir appliqué une remise déjà validée, le prix net ne peut jamais devenir négatif. Si cela arrive, ce n'est pas la faute de l'utilisateur : c'est un bug dans ton code.
+
+Pense aux traits de contrôle à la craie sur la planche d'un menuisier à Dakar. Pendant la fabrication, ces repères l'aident à voir tout de suite une coupe de travers. Avant de livrer l'armoire, il ponce la craie, mais laisse la serrure en place. En Python, `assert` joue le rôle de la craie, et `if ...: raise ValueError(...)` celui de la serrure. L'analogie s'arrête sur un point : l'option `-O` efface toutes les assertions d'un coup sans toucher au code source[^python-ref-assert].
+
+![Schéma à deux colonnes comparant les données externes, validées par if ...: raise ValueError(...) et toujours actives, aux invariants internes, vérifiés par assert et ignorés avec l'option -O](./assets/assert-schema.svg)
+
+<Exemple titre="Exemple 1 : vérifier un invariant interne avec assert">
+
+Ibrahima écrit une fonction qui calcule le prix net d'un lot de beignets après une remise. Il suppose que le prix net reste toujours positif ou nul. Il pose une assertion pour repérer tout bug de calcul.
+
+```python title="prix_net.py"
+def compute_net_total(gross_total: int, discount: int) -> int:
+    # Calcul interne du montant après remise
+    net_total = gross_total - discount
+    assert net_total >= 0, f"Montant net négatif : {net_total}"
+    return net_total
+
+
+print(compute_net_total(2500, 500))
+print(compute_net_total(1000, 1500))
+```
+
+```text
+2000
+AssertionError: Montant net négatif : -500
+```
+
+Le premier appel affiche `2000` sans aucun message supplémentaire. Au second appel, la remise dépasse le montant brut et `net_total` vaut `-500`. L'assertion échoue et Python lève `AssertionError` avec le message fourni (les lignes intermédiaires du traceback ne sont pas reproduites ici).
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : séparer validation externe et invariant interne">
+
+Dans le programme complet de la boutique, Fatou saisit le nombre de sachets vendus. L'entrée externe est contrôlée avec `if ...: raise ValueError(...)`. Ensuite, le calcul interne vérifie son invariant avec `assert`.
+
+```python title="caisse_sandaga.py"
+def compute_unit_price(total_fcfa: int, bags_count: int) -> float:
+    # Validation d'une donnée externe : toujours active, même avec -O
+    if bags_count <= 0:
+        raise ValueError("Le nombre de sachets doit être strictement positif.")
+    if total_fcfa < 0:
+        raise ValueError("Le total encaissé ne peut pas être négatif.")
+
+    unit_price = total_fcfa / bags_count
+    # Invariant interne : une division de montants positifs reste positive
+    assert unit_price >= 0
+    return unit_price
+
+
+print(compute_unit_price(3000, 6))
+print(compute_unit_price(3000, 0))
+```
+
+```text
+500.0
+ValueError: Le nombre de sachets doit être strictement positif.
+```
+
+Si quelqu'un passe `0` sachet, la fonction lève `ValueError` avant même le calcul. En lançant ce même script avec `python -O caisse_sandaga.py`, Python ignore `assert unit_price >= 0`, mais les deux blocs `if` continuent de protéger la caisse.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège des parenthèses autour d'assert">
+
+Quand un message est long, on est tenté d'entourer la condition et le message de parenthèses. En Python, cette écriture crée un tuple à deux éléments, qui est toujours vrai.
+
+```python title="piege_parentheses.py"
+total_fcfa = -500
+
+# Mauvaise écriture : Python évalue un tuple non vide (toujours vrai)
+assert (total_fcfa >= 0, "Total négatif")
+print("Cette ligne s'affiche malgré le total négatif !")
+```
+
+```text
+Cette ligne s'affiche malgré le total négatif !
+```
+
+Python affiche d'abord un avertissement `SyntaxWarning: assertion is always true, perhaps remove parentheses?` dans le terminal, puis exécute le `print` sans lever `AssertionError`. Le tuple `(-500 >= 0, "Total négatif")` contient deux éléments, donc il vaut toujours vrai dans un test booléen. Il ne faut jamais mettre de parenthèses autour de la paire condition-message.
+
+</Exemple>
+
+<Erreur titre="assert (condition, message) ne déclenche jamais d'erreur">
+
+**Symptôme** : l'instruction `assert (total >= 0, "Total invalide")` affiche un `SyntaxWarning`, puis laisse passer `total = -500` sans lever d'`AssertionError`.
+
+**Cause** : les parenthèses transforment la condition et le message en un tuple à deux éléments. Or, tout tuple non vide est évalué comme vrai en Python.
+
+**Correction** : retire les parenthèses extérieures et sépare la condition et le message par une virgule. Si le message est long, entoure le texte seul de parenthèses : `assert cond, ("...")`.
+
+```python title="correction_parentheses.py"
+total_fcfa = -500
+assert total_fcfa >= 0, (
+    "Total négatif"
+)
+```
+
+```text
+AssertionError: Total négatif
+```
+
+</Erreur>
+
+<Erreur titre="Une vérification de saisie disparaît en mode -O">
+
+**Symptôme** : une fonction accepte soudain une quantité nulle ou négative quand le script est exécuté avec `python -O`.
+
+**Cause** : l'instruction `assert quantity > 0` a été utilisée pour valider une donnée externe. Or l'option `-O` supprime toutes les assertions à la compilation[^python-ref-assert][^python-doc-cmdline].
+
+**Correction** : remplace `assert` par un test `if` qui lève `ValueError`. Ce contrôle reste actif quel que soit le mode de lancement de Python.
+
+```python title="correction_validation.py"
+def record_sale(quantity: int) -> int:
+    # Toujours valider les entrées externes avec if + raise
+    if quantity <= 0:
+        raise ValueError("La quantité doit être supérieure à zéro.")
+    return quantity * 500
+
+
+print(record_sale(0))
+```
+
+```text
+ValueError: La quantité doit être supérieure à zéro.
+```
+
+</Erreur>
+
+<MiniExercice id="assert-1">
+
+Pour chacun des trois contrôles suivants dans l'outil de caisse de Fatou, choisis entre `assert` et `if ...: raise ValueError(...)`. Justifie chaque réponse en une phrase.
+
+1. Vérifier que le prix saisi au clavier par l'utilisateur est supérieur à zéro.
+2. Vérifier le prix final dans une fonction interne après une remise déjà bornée entre 0 % et 50 %.
+3. Vérifier qu'une ligne lue dans un fichier CSV contient bien trois colonnes avant de la convertir.
+
+<Solution>
+
+1. **`if ...: raise ValueError(...)`** : une saisie utilisateur vient de l'extérieur. Elle peut être fausse même si le code n'a aucun bug. Il faut donc que ce contrôle reste actif avec `-O`.
+2. **`assert`** : la remise a déjà été bornée en amont. Un prix final négatif ne peut venir que d'un bug interne dans le calcul de la fonction.
+3. **`if ...: raise ValueError(...)`** : un fichier CSV est une donnée externe. Il peut être corrompu ou modifié à la main, donc il faut le valider sans `assert`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="assert-2">
+
+Ibrahima a écrit la fonction suivante pour calculer le prix moyen d'un beignet dans une boîte. On suppose que `box_price` vient déjà d'un calcul interne validé, mais que `count` est saisi par l'utilisateur. Corrige les deux erreurs de conception de cette fonction.
+
+```python title="exercice_assert.py"
+def average_beignet_price(box_price: int, count: int) -> float:
+    assert (count > 0, "Le nombre de beignets doit être positif")
+    average = box_price / count
+    assert (average >= 0, "Prix moyen négatif")
+    return average
+```
+
+<Solution>
+
+La première ligne valide `count`, qui est une donnée saisie par l'utilisateur. Il faut la remplacer par `if count <= 0: raise ValueError(...)` pour qu'elle reste active même avec `-O`. De plus, les deux instructions `assert` utilisent des parenthèses autour du couple condition-message. Python crée alors des tuples toujours vrais. Il faut donc retirer les parenthèses du second `assert`, qui vérifie l'invariant interne sur `average`.
+
+```python title="exercice_assert_solution.py"
+def average_beignet_price(box_price: int, count: int) -> float:
+    # Entrée externe : toujours vérifiée, même avec python -O
+    if count <= 0:
+        raise ValueError("Le nombre de beignets doit être positif.")
+    average = box_price / count
+    # Invariant interne : sans parenthèses autour du couple condition, message
+    assert average >= 0, "Prix moyen négatif"
+    return average
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `assert condition, message` lève `AssertionError` si `condition` est fausse, et ne fait rien si elle est vraie.
+- Avec `python -O`, `__debug__` vaut `False` et Python supprime toutes les instructions `assert` avant l'exécution.
+- Utilise `assert` uniquement pour vérifier des invariants internes et repérer des bugs du programme.
+- Utilise `if ...: raise ValueError(...)` pour valider toute donnée externe (saisie, fichier, argument d'utilisateur).
+- N'entoure jamais la condition et le message d'un `assert` par des parenthèses : cela forme un tuple non vide toujours vrai.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="Lire le traceback par le haut">
+
+**Symptôme** : tu vois `File "karite_lot.py", line 17, in <module>` tout en haut. Tu cherches alors un bug ligne 17, pourtant juste.
+
+**Cause** : Python affiche `Traceback (most recent call last):` avec l'appel ancien en haut. Le point exact du plantage est tout en bas (leçon 1).
+
+**Correction** : commence toujours par la toute dernière ligne (type et message). Lis ensuite la dernière frame juste au-dessus. Remonte seulement si la fonction a reçu une mauvaise valeur.
+
+</Erreur>
+
+<Erreur titre="Écrire un except: nu qui complique Ctrl+C et cache les bugs">
+
+**Symptôme** : ton programme ignore `Ctrl+C` dans une boucle. Ou bien il affiche « Saisie invalide » malgré une faute de frappe.
+
+**Cause** : une clause `except:` sans type équivaut à `except BaseException:`. Elle attrape tout, y compris `KeyboardInterrupt` et `NameError` (leçon 2).
+
+**Correction** : indique toujours le type précis attendu, comme `except ValueError:`. Garde aussi le bloc `try` le plus court possible.
+
+</Erreur>
+
+<Erreur titre="Une clause except précise ne s'exécute jamais">
+
+**Symptôme** : tu as écrit `except FileNotFoundError:` ou `except KeyError:`. Pourtant, ton bloc de secours ne tourne jamais quand l'erreur survient.
+
+**Cause** : une classe parente (`OSError`, `LookupError` ou `Exception`) est placée plus haut. Elle intercepte donc l'erreur en premier (leçon 3).
+
+**Correction** : classe les clauses `except` du plus spécifique au plus général (`FileNotFoundError` avant `OSError`, `KeyError` avant `LookupError`). Place `Exception` en dernier.
+
+</Erreur>
+
+<Erreur titre="Un return dans finally écrase le résultat et masque les erreurs">
+
+**Symptôme** : ta fonction renvoie toujours la valeur écrite dans `finally`. Cela arrive même quand `try` a réussi ou qu'une erreur devait remonter.
+
+**Cause** : `finally` s'exécute toujours avant de quitter la fonction. Son `return` remplace la valeur précédente et efface toute erreur en attente (leçon 4).
+
+**Correction** : ne mets jamais `return`, `break` ni `continue` dans `finally`. Réserve ce bloc au nettoyage et place `return` dans `try` ou `else`.
+
+</Erreur>
+
+<Erreur titre="assert (condition, message) ne déclenche jamais d'erreur">
+
+**Symptôme** : Python affiche `SyntaxWarning: assertion is always true, perhaps remove parentheses?`. Il laisse ensuite passer un test faux sans lever `AssertionError`.
+
+**Cause** : les parenthèses autour de `(condition, message)` créent un tuple à deux éléments. Tout tuple non vide est vrai en Python (leçon 8).
+
+**Correction** : retire les parenthèses extérieures et écris `assert condition, message`. Pour valider une entrée externe, utilise plutôt `if ...: raise ValueError(...)`.
+
+</Erreur>
+
+<Resume>
+
+- Lis un traceback de bas en haut : d'abord la dernière ligne, puis la dernière frame. Repère enfin les signes `~` et `^`.
+- Protège uniquement la ligne risquée dans `try`. Nomme l'exception précise après `except` et utilise `as err` pour lire le détail.
+- Enchaîne plusieurs `except` du plus précis au plus général (`FileNotFoundError` avant `OSError`), ou regroupe-les entre parenthèses.
+- Place la suite du cas normal dans `else` et le nettoyage dans `finally`, sans jamais mettre `return` dans `finally`.
+- Valide les entrées dès le début avec `raise TypeError(...)` ou `raise ValueError(...)`. Utilise `raise` nu dans `except` pour relancer l'erreur active.
+- Ajoute `from err` pour garder la cause directe dans `__cause__`, ou `from None` pour masquer une erreur interne inutile.
+- Crée des exceptions métier en héritant d'`Exception` (jamais `BaseException`), nommées en `CapWords` avec le suffixe `Error`.
+- Réserve `assert` aux invariants internes (supprimés avec `-O`) et garde `if ...: raise` pour toute donnée externe.
+- Passe maintenant aux exercices `0.1-ex60` à `0.1-ex63`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `__cause__` | *dunder cause* | Attribut d'une exception contenant la cause directe définie explicitement avec `raise ... from err` | « deun-deur kôz » |
+| `__context__` | *dunder context* | Attribut d'une exception contenant l'erreur précédente qui était en cours de traitement (`except`, `finally`, `with`) lorsqu'une nouvelle exception a été levée | « deun-deur kon-tèkst » |
+| action de nettoyage (l', f.) | *clean-up action* | Opération placée dans `finally` (ou gérée par `with`) pour libérer une ressource ou remettre un état au propre à la fin d'un traitement | — |
+| `assert` | — | Instruction Python qui vérifie une condition interne et lève `AssertionError` si elle est fausse (ignorée avec l'option `-O`) | « a-seurt » |
+| assertion (l', f.) | *assertion* | Condition qu'un programme tient pour vraie à un point précis de son exécution pour détecter un bug interne | — |
+| `AssertionError` (la) | échec d'assertion | Exception levée par Python lorsqu'une instruction `assert` échoue en mode normal | « a-seur-cheune-è-reur » |
+| attribut (l', m.) | *attribute* | Donnée attachée à un objet en Python, lue avec un point (`err.missing`) | — |
+| `BaseException` (la) | — | Classe de base de toutes les exceptions en Python, dont dérivent `Exception` ainsi que des cas spéciaux comme `KeyboardInterrupt` et `SystemExit` | « béïss-èk-sèp-cheune » |
+| `CapWords` | *PascalCase*, *CamelCase* | Convention de nommage PEP 8 qui met une majuscule au début de chaque mot sans tiret bas, utilisée pour les noms de classes et d'exceptions (`InsufficientBalanceError`) | « kap-weurdz » |
+| chaînage d'exceptions (le) | *exception chaining* | Mécanisme par lequel Python relie une nouvelle exception à l'erreur précédente via `__context__` (implicite) ou `__cause__` (`raise ... from err`), ou masque l'affichage du contexte (`raise ... from None`) | — |
+| clause (la) | *clause* | Partie d'une instruction composée formée d'un en-tête (mot-clé + deux-points) et d'un bloc indenté | — |
+| `context manager` (le) | gestionnaire de contexte | Objet qui implémente `__enter__()` et `__exit__()` pour encadrer l'exécution d'un bloc `with` et libérer automatiquement une ressource à la sortie | « kon-tèkst ma-na-djeur » |
+| `except` | — | Mot-clé Python qui introduit un bloc exécuté lorsqu'une exception du type indiqué survient dans le `try` qui précède | « èk-sèpt » |
+| exception (l', f.) | *exception* | Erreur détectée pendant l'exécution d'un programme Python (`TypeError`, `NameError`, `ZeroDivisionError`) | — |
+| `Exception` (la) | — | Classe de base de toutes les exceptions non fatales en Python (dont dérivent `OSError`, `LookupError`, `ValueError`), à distinguer de `BaseException` | « èk-sèp-cheune » |
+| exception active (l', f.) | *active exception* | Exception en cours de traitement dans un bloc `except`, qui peut être relancée telle quelle avec `raise` sans argument | — |
+| exception personnalisée (l', f.) | *user-defined exception*, *custom exception* | Classe d'erreur créée par le programmeur en dérivant d'`Exception` pour signaler et attraper un cas métier précis | — |
+| `finally` | — | Mot-clé Python qui introduit une clause de nettoyage toujours exécutée à la sortie d'un bloc `try`, qu'une exception ou un `return` survienne ou non | « faï-na-li » |
+| `frame` (la) | cadre d'appel | Bloc d'un traceback correspondant à un appel de fonction (ou au module), indiquant le fichier, le numéro de ligne, le nom de la fonction et la ligne exécutée | « frèïm » |
+| gestionnaire d'exception (le) | *exception handler* | Clause `except` et son bloc de code chargés de réagir à un type d'exception précis | — |
+| `IndentationError` (l', f.) | erreur d'indentation | Exception (sous-classe de `SyntaxError`) levée avant l'exécution quand l'indentation d'un script est invalide | — |
+| `IndexError` (la) | erreur d'indice | Exception levée par Python quand on demande un indice hors des limites d'une chaîne ou d'une liste | « in-dèks-è-reur » |
+| `KeyboardInterrupt` (la) | interruption clavier | Exception levée par Python quand l'utilisateur interrompt l'exécution au clavier (en général `Ctrl+C`) | « ki-bord in-teu-reupt » |
+| `KeyError` (la) | erreur de clé | Exception levée par Python quand on tente d'accéder à une clé absente dans un dictionnaire (`d[cle]`) | « ki-è-reur » |
+| `LookupError` (la) | erreur de recherche | Exception de base dont héritent `KeyError` et `IndexError` quand une clé ou un indice est introuvable | « louk-eup-è-reur » |
+| `OSError` (la) | erreur système | Exception levée par Python lorsqu'une opération système ou d'entrée/sortie échoue (fichier introuvable, permission refusée, disque plein) | « o-ès-è-reur » |
+| `PermissionError` (la) | erreur de permission | Exception (sous-classe d'`OSError`) levée lorsqu'une opération échoue faute de droits d'accès suffisants (par exemple sur un fichier ou dossier) | « peur-mi-cheune-è-reur » |
+| pile d'appels (la) | *call stack* | Suite ordonnée des appels de fonctions en cours d'exécution, affichée dans un traceback de l'appel le plus ancien (en haut) au plus récent (en bas) | — |
+| `raise` | — | Mot-clé Python qui interrompt l'exécution en cours pour lever une exception (ou relancer l'exception active dans un bloc `except`) | « rèïz » |
+| `RuntimeError` (la) | erreur d'exécution | Exception levée par Python quand une erreur survient pendant l'exécution d'une opération impossible, par exemple un `raise` nu sans exception active | « reune-taïm-è-reur » |
+| sous-classe (la) | *subclass* | Classe plus précise qui hérite du comportement d'une classe parente (par exemple `DailyLimitError` qui dérive de `MobileMoneyError`) | — |
+| `SyntaxError` (la) | erreur de syntaxe | Erreur que Python lève quand le code ne respecte pas la syntaxe ; rien ne s'exécute | « sin-taks-è-reur » |
+| `SystemExit` (la) | sortie système | Exception (sous-classe de `BaseException`) levée quand un programme demande son arrêt avec `sys.exit()` | « sis-tèm-èg-zit » |
+| traceback (le) | trace d'appels | Liste des appels de fonctions affichée par Python juste avant une erreur, à lire de bas en haut | « trèïss-bak » |
+| `try` | — | Mot-clé Python qui délimite le bloc de code surveillé dont les exceptions peuvent être attrapées par `except` | « traï » |
+| `TypeError` (la) | erreur de type | Exception levée par Python quand une opération ou une fonction reçoit une valeur d'un type incompatible | « taïp-è-reur » |
+| `ValueError` (la) | erreur de valeur | Exception levée quand un argument a le bon type mais une valeur invalide (`int("12.5")`) | « va-liou-è-reur » |
+| `ZeroDivisionError` (la) | division par zéro | Exception levée par Python quand on tente de diviser par zéro (`/`, `//` ou `%`) | « zi-ro di-vi-jeun è-reur » |
+
+</Vocabulaire>
+
+[^python-doc-tutorial-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-traceback]: Python Software Foundation, [« traceback — Print or retrieve a stack traceback — Python 3.15.3 documentation »](https://docs.python.org/3/library/traceback.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-311]: Python Software Foundation, [« What’s New In Python 3.11 — Python 3.15.3 documentation »](https://docs.python.org/3/whatsnew/3.11.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-ref-try]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 17 décembre 2026.
+
+[^pep8]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-errors-fr]: Python Software Foundation, [« 8. Erreurs et exceptions — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/errors.html) (français), consultée le 17 décembre 2026.
+
+[^python-ref-simple]: Python Software Foundation, [« 7. Simple statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-lib-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-ref-raise]: Python Software Foundation, [« 7. Simple statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-ref-assert]: Python Software Foundation, [« 7. Simple statements — The assert statement »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-cmdline]: Python Software Foundation, [« 1. Command line and environment »](https://docs.python.org/3/using/cmdline.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-constants]: Python Software Foundation, [« Built-in Constants »](https://docs.python.org/3/library/constants.html) (anglais), consultée le 17 décembre 2026.
