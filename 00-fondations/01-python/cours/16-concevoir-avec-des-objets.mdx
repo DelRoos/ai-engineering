@@ -1,0 +1,2131 @@
+---
+id: "0.1"
+chapitre: 16
+titre: "Concevoir avec des objets"
+parcours: "00-fondations"
+objectifs: [O6]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-17
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O6** — concevoir un programme modulaire en combinant héritage, composition, propriétés, contrats et polymorphisme.
+- Spécialiser une classe parente par héritage, redéfinir une méthode avec `super()` et tester avec `isinstance()` ou `issubclass()`.
+- Assembler des objets par composition (« a un ») et déléguer des tâches pour remplacer un composant facilement.
+- Exposer des attributs calculés en lecture seule ou validés à l'écriture avec `@property` et `@nom.setter`.
+- Définir un contrat explicite avec `abc.ABC` et `@abstractmethod`, ou structurel avec `typing.Protocol`.
+- Remplacer les cascades de `if isinstance(...)` par le polymorphisme, le *duck typing* et le style EAFP.
+- Découper un programme par responsabilité unique et isoler la logique métier des entrées/sorties.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 15 du module `0.1` (classes, `__init__`, `self`, méthodes spéciales et `dataclass`).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Tu sais maintenant écrire une classe isolée pour regrouper des données et des méthodes. Mais dès qu'une application grandit, une seule classe ne suffit plus. À la gare routière d'Adjamé à Abidjan, Kouassi gère des colis standards, express et réfrigérés sans copier-coller ses calculs. À Cotonou, Mireille veut combiner espèces, Mobile Money et remises dans sa boutique de tissus. À Dakar, Fatou et son neveu Ibrahima veulent fiabiliser la caisse de leur étal à Sandaga.
+
+Concevoir avec des objets, c'est choisir les bonnes relations entre tes classes. Ton code reste ainsi simple à faire évoluer et à tester. Ce seizième chapitre te guide en six leçons :
+
+- leçon 1 : réutiliser et spécialiser une classe par héritage avec `super()` et `issubclass()` ;
+- leçon 2 : assembler des objets indépendants par composition et délégation ;
+- leçon 3 : exposer des attributs calculés ou validés avec `@property` et `@nom.setter` ;
+- leçon 4 : imposer un contrat de méthodes avec les classes abstraites (`ABC`) et `Protocol` ;
+- leçon 5 : tirer parti du polymorphisme, du *duck typing* et du style EAFP ;
+- leçon 6 : donner une responsabilité unique à chaque brique et isoler la logique métier des entrées/sorties.
+
+</Pourquoi>
+
+<Notion id="heritage" titre="L'héritage">
+
+À la gare routière d'Adjamé, à Abidjan, Kouassi gère les envois de colis vers Bouaké et Korhogo. Son programme possède déjà une classe `Parcel` pour un colis ordinaire. Elle stocke un code de suivi et un poids en kilogrammes. Elle calcule aussi le tarif à 500 FCFA par kilogramme. Aujourd'hui, la gare lance deux nouveaux services : les colis réfrigérés et les colis express.
+
+Kouassi pourrait copier-coller la classe `Parcel` deux fois et changer le calcul du prix. Mais si le tarif de base passe à 600 FCFA, il devra corriger trois classes. Pire, chaque oubli créera une erreur de facturation au guichet.
+
+L'**héritage** (*inheritance*) résout ce problème de répétition. Il permet de créer une nouvelle classe à partir d'une classe existante. La nouvelle classe récupère automatiquement les attributs et les méthodes de la première. Elle peut aussi ajouter ses propres règles.
+
+### Classe parente et sous-classe
+
+En Python, la classe de départ s'appelle la **classe parente** (*parent class*, ou classe de base). La nouvelle classe qui en dérive s'appelle une **sous-classe** (*subclass*, ou classe enfant). Pour la créer, écris le nom de la classe parente entre parenthèses après le nom de la sous-classe[^python-doc-classes].
+
+```python title="syntaxe_heritage.py"
+class Parcel:
+    """Représente un colis standard."""
+
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+    def shipping_cost(self) -> int:
+        # Tarif de base : 500 FCFA par kilogramme
+        return int(self.weight_kg * 500)
+
+
+class ExpressParcel(Parcel):
+    """Représente un colis express qui hérite de Parcel."""
+
+
+express = ExpressParcel("ABJ-01", 4)
+print(express.shipping_cost())
+```
+
+```text
+2000
+```
+
+`ExpressParcel` est vide, mais elle fonctionne déjà comme `Parcel`. Python exige que la classe parente soit accessible dans la portée du bloc[^python-doc-classes]. Si la classe parente vient d'un autre module, tu peux écrire `module.ClasseParente` entre les parenthèses.
+
+Quand tu crées une instance de `ExpressParcel`, rien ne change dans l'écriture. Tu appelles `ExpressParcel("ABJ-01", 4)` comme n'importe quelle classe. Comment Python retrouve-t-il `__init__` et `shipping_cost` alors que `ExpressParcel` est vide ? Lorsqu'il construit la classe enfant, Python garde en mémoire le lien vers sa classe parente[^python-doc-classes].
+
+Quand tu appelles une méthode sur un objet, Python suit un chemin précis. Les données propres à l'objet (`tracking_id`, `weight_kg`) sont d'abord cherchées sur l'instance elle-même. Pour une méthode ou un attribut de classe, Python cherche d'abord dans la classe de l'objet. S'il ne trouve rien, il remonte dans la classe parente, de manière récursive. En Python, toutes les classes héritent finalement d'une classe racine appelée `object`[^python-doc-classes].
+
+Pense à une fiche d'envoi papier utilisée au guichet de la gare routière. La fiche standard comporte des cases pour le numéro, la destination et le poids. La fiche « colis réfrigéré » reprend exactement toutes ces cases de base. Elle ajoute seulement une case pour la température. Cette analogie a toutefois une limite : sur papier, la fiche reste passive. En Python, une méthode du parent qui appelle une méthode sur `self` peut exécuter la version redéfinie dans la sous-classe[^python-doc-classes].
+
+![Schéma montrant la classe parente Parcel avec tracking_id, weight_kg et shipping_cost(), et deux flèches d'héritage depuis les sous-classes RefrigeratedParcel et ExpressParcel qui adaptent shipping_cost()](./assets/heritage-schema.svg)
+
+### Redéfinir une méthode et appeler `super()`
+
+Hériter ne sert pas seulement à copier à l'identique. Une sous-classe peut aussi **redéfinir** (*override*) n'importe quelle méthode de sa classe parente[^python-doc-classes]. Il suffit d'écrire dans la sous-classe une méthode qui porte exactement le même nom.
+
+Deux choix s'offrent alors à toi. Si tu veux remplacer tout le comportement du parent, écris simplement la nouvelle méthode. Python ignorera celle du parent pour cette sous-classe. Note aussi qu'`__init__` est une méthode héritée comme les autres. Tu n'as besoin de la redéfinir que si la sous-classe ajoute de nouveaux attributs, comme `temp_c` pour un colis réfrigéré.
+
+Souvent, la sous-classe ne veut pas tout jeter : elle complète le travail du parent. Un colis réfrigéré garde le code de suivi et le poids. Il ajoute simplement une température cible `temp_c`. Son tarif reprend aussi le prix de base. Il y ajoute un supplément fixe de 2 000 FCFA pour le froid.
+
+Pour ne pas réécrire la logique du parent, Python fournit la classe intégrée **`super()`**, utilisée comme une fonction. Dans une méthode d'instance, `super()` renvoie un objet intermédiaire qui délègue l'appel à la classe parente. Tu peux l'appeler sans argument. Python retrouve alors seul la classe en cours et le premier paramètre (en général `self`). En héritage simple, `super()` évite de nommer la classe parente en dur, ce qui facilite la maintenance[^python-doc-functions].
+
+<Exemple titre="Exemple 1 : spécialiser __init__ et shipping_cost avec super()">
+
+```python title="colis_refrigeres.py"
+class Parcel:
+    """Colis standard facturé 500 FCFA le kilogramme."""
+
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+    def shipping_cost(self) -> int:
+        # Calcul du tarif standard en FCFA
+        return int(self.weight_kg * 500)
+
+
+class RefrigeratedParcel(Parcel):
+    """Colis réfrigéré avec température cible et supplément froid."""
+
+    def __init__(self, tracking_id: str, weight_kg: float, temp_c: float) -> None:
+        # Délègue l'initialisation commune à la classe parente
+        super().__init__(tracking_id, weight_kg)
+        self.temp_c = temp_c
+
+    def shipping_cost(self) -> int:
+        # Réutilise le tarif standard puis ajoute 2 000 FCFA
+        base_cost = super().shipping_cost()
+        return base_cost + 2000
+
+
+fish_box = RefrigeratedParcel("ABJ-FR-12", 8.0, 4.0)
+print(fish_box.tracking_id, fish_box.temp_c)
+print(fish_box.shipping_cost())
+```
+
+```text
+ABJ-FR-12 4.0
+6000
+```
+
+Le colis de poisson pèse 8 kg, soit 4 000 FCFA en tarif normal. `RefrigeratedParcel` ajoute 2 000 FCFA, ce qui donne 6 000 FCFA.
+
+</Exemple>
+
+### Vérifier la hiérarchie avec `isinstance()` et `issubclass()`
+
+Lorsque ton programme manipule des colis variés dans une liste, tu dois parfois vérifier leur type. Tu connais déjà `isinstance(objet, Classe)`. Avec l'héritage, `isinstance(objet, Parcel)` renvoie `True` pour un `Parcel` et pour toute sous-classe comme `RefrigeratedParcel`[^python-doc-functions]. Un colis réfrigéré *est* un colis.
+
+Pour tester directement la relation entre deux classes, Python propose **`issubclass()`** (`issubclass(SousClasse, ClasseParente)`). Cette fonction renvoie `True` si la première classe hérite de la seconde, directement ou indirectement. Petite subtilité : Python considère qu'une classe est toujours une sous-classe d'elle-même[^python-doc-functions].
+
+Comme `isinstance()`, `issubclass()` accepte aussi un tuple de classes en second argument. En revanche, si tu passes autre chose qu'une classe en premier argument, Python lève une `TypeError`[^python-doc-functions].
+
+<Exemple titre="Exemple 2 : trier les colis et tester leurs relations">
+
+```python title="verification_types.py"
+class Parcel:
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+    def shipping_cost(self) -> int:
+        return int(self.weight_kg * 500)
+
+
+class ExpressParcel(Parcel):
+    def shipping_cost(self) -> int:
+        return int(super().shipping_cost() * 1.5)
+
+
+class RefrigeratedParcel(Parcel):
+    def __init__(self, tracking_id: str, weight_kg: float, temp_c: float) -> None:
+        super().__init__(tracking_id, weight_kg)
+        self.temp_c = temp_c
+
+    def shipping_cost(self) -> int:
+        return super().shipping_cost() + 2000
+
+
+parcels = [
+    Parcel("ABJ-01", 4.0),
+    ExpressParcel("ABJ-02", 4.0),
+    RefrigeratedParcel("ABJ-03", 4.0, 2.0),
+]
+
+total = sum(item.shipping_cost() for item in parcels)
+cold_count = sum(1 for item in parcels if isinstance(item, RefrigeratedParcel))
+
+print("Total tournée :", total, "FCFA")
+print("Colis frais :", cold_count)
+print("Express est un Parcel :", issubclass(ExpressParcel, Parcel))
+print("Tous sont des Parcel :", all(isinstance(item, Parcel) for item in parcels))
+```
+
+```text
+Total tournée : 9000 FCFA
+Colis frais : 1
+Express est un Parcel : True
+Tous sont des Parcel : True
+```
+
+Tous les objets de la liste répondent à `shipping_cost()`. Ils sont tous reconnus comme des `Parcel` par `isinstance()`, ce qui simplifie le calcul du total.
+
+</Exemple>
+
+### Quand une méthode du parent appelle une méthode redéfinie
+
+Regardons maintenant un comportement très puissant de Python. Supposons que `Parcel` possède une méthode `summary()` qui appelle `self.shipping_cost()`. Si tu appelles `summary()` sur un `ExpressParcel`, quelle version de `shipping_cost()` Python va-t-il exécuter ?
+
+En Python, les méthodes d'une classe parente n'ont aucun privilège spécial. Quand l'une appelle une autre méthode sur `self`, elle passe par l'objet réel. Elle peut donc exécuter la version redéfinie dans la sous-classe[^python-doc-classes].
+
+<Exemple titre="Exemple 3 : summary() dans le parent utilise la méthode redéfinie">
+
+```python title="appel_self_herite.py"
+class Parcel:
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+    def shipping_cost(self) -> int:
+        return int(self.weight_kg * 500)
+
+    def summary(self) -> str:
+        # Appelle self.shipping_cost() : s'adapte à la sous-classe
+        return f"{self.tracking_id} : {self.shipping_cost()} FCFA"
+
+
+class ExpressParcel(Parcel):
+    def shipping_cost(self) -> int:
+        return int(super().shipping_cost() * 1.5)
+
+
+standard = Parcel("ABJ-10", 6.0)
+express = ExpressParcel("ABJ-11", 6.0)
+
+print(standard.summary())
+print(express.summary())
+```
+
+```text
+ABJ-10 : 3000 FCFA
+ABJ-11 : 4500 FCFA
+```
+
+Sans réécrire `summary()` dans `ExpressParcel`, le bordereau affiche 4 500 FCFA au lieu de 3 000 FCFA.
+
+</Exemple>
+
+### Quand éviter l'héritage profond
+
+L'héritage est utile, mais il devient vite un piège si tu en abuses. Imagine que Kouassi crée `Parcel`, puis `AirParcel`, puis `ExpressAirParcel`, puis `InsuredExpressAirParcel`. Avec quatre ou cinq niveaux, personne ne sait plus d'où vient un attribut ni ce que `super()` appelle.
+
+De plus, chaque modification dans `Parcel` ou `AirParcel` risque de casser une sous-classe tout en bas. Par exemple, changer un paramètre dans `__init__` oblige à vérifier toute la chaîne. Python autorise aussi l'héritage multiple en mettant plusieurs classes entre parenthèses. Il doit alors recalculer l'ordre de recherche des méthodes pour éviter les doublons[^python-doc-classes]. Cela rend le code beaucoup plus difficile à lire et à débugger.
+
+Pose-toi toujours une question simple avant d'hériter : est-ce une relation « est un » ? Un colis express *est un* colis : l'héritage a du sens. En revanche, un camion de livraison *n'est pas* un colis. Il *transporte* des colis. Dans ce cas, l'héritage serait une erreur de conception.
+
+<Attention>
+
+Garde tes hiérarchies simples : un ou deux niveaux d'héritage suffisent dans presque tous les projets. Utilise l'héritage uniquement pour une vraie relation « est un » (un colis express *est un* colis). Si un objet *a* un autre objet (un camion *a* des colis), préfère la composition, vue dans la prochaine leçon.
+
+</Attention>
+
+<Erreur titre="AttributeError après avoir oublié super().__init__()">
+
+Si tu redéfinis `__init__` sans appeler `super().__init__(...)`, les attributs du parent ne sont pas créés. Python lève alors une `AttributeError` dès que tu essaies de les lire.
+
+```python
+class Parcel:
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+
+class RefrigeratedParcel(Parcel):
+    def __init__(self, tracking_id: str, weight_kg: float, temp_c: float) -> None:
+        # Oubli de super().__init__(tracking_id, weight_kg)
+        self.temp_c = temp_c
+
+
+cold = RefrigeratedParcel("ABJ-05", 3.0, 4.0)
+print(cold.weight_kg)
+```
+
+```text
+AttributeError: 'RefrigeratedParcel' object has no attribute 'weight_kg'
+```
+
+**Correction** : appelle toujours `super().__init__(tracking_id, weight_kg)` au début du `__init__` de la sous-classe.
+
+</Erreur>
+
+<Erreur titre="TypeError en passant une instance à issubclass()">
+
+Il est fréquent de confondre `isinstance()` et `issubclass()`. `issubclass()` attend deux classes, jamais une instance créée avec des parenthèses.
+
+```python
+class Parcel:
+    pass
+
+
+class ExpressParcel(Parcel):
+    pass
+
+
+parcel = ExpressParcel()
+print(issubclass(parcel, Parcel))
+```
+
+```text
+TypeError: issubclass() arg 1 must be a class
+```
+
+**Correction** : utilise `isinstance(parcel, Parcel)` pour tester un objet. Réserve `issubclass(ExpressParcel, Parcel)` pour comparer deux classes.
+
+</Erreur>
+
+<MiniExercice id="heritage-1">
+
+À partir de la classe `Parcel` (500 FCFA/kg), écris une sous-classe `InsuredParcel(Parcel)`. Elle reçoit `tracking_id`, `weight_kg` et un entier `declared_value` en FCFA. Redéfinis `shipping_cost()` pour ajouter 2 % de `declared_value` au tarif standard (tronqué en entier avec `int()`). Teste avec un colis de 5 kg déclaré à 50 000 FCFA.
+
+<Solution>
+
+Appelle `super().__init__(tracking_id, weight_kg)` pour initialiser les attributs hérités. Ajoute ensuite `super().shipping_cost()` à 2 % de `self.declared_value`.
+
+```python title="exercice_assurance.py"
+class Parcel:
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+    def shipping_cost(self) -> int:
+        return int(self.weight_kg * 500)
+
+
+class InsuredParcel(Parcel):
+    def __init__(self, tracking_id: str, weight_kg: float, declared_value: int) -> None:
+        super().__init__(tracking_id, weight_kg)
+        self.declared_value = declared_value
+
+    def shipping_cost(self) -> int:
+        # 500 FCFA/kg + 2 % de la valeur déclarée
+        return super().shipping_cost() + int(self.declared_value * 0.02)
+
+
+gold_box = InsuredParcel("ABJ-INS-09", 5.0, 50000)
+print(gold_box.shipping_cost())
+```
+
+```text
+3500
+```
+
+Le tarif de base vaut 2 500 FCFA et l'assurance vaut 1 000 FCFA, soit 3 500 FCFA au total.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="heritage-2">
+
+On dispose des classes `Parcel`, `ExpressParcel(Parcel)` et `RefrigeratedParcel(Parcel)`. On a aussi l'instance `fast_parcel = ExpressParcel("ABJ-20", 2.0)`. Sans lancer Python, prédis ce que renvoient ces quatre expressions :
+
+1. `isinstance(fast_parcel, Parcel)`
+2. `issubclass(ExpressParcel, Parcel)`
+3. `issubclass(ExpressParcel, RefrigeratedParcel)`
+4. `issubclass(Parcel, Parcel)`
+
+<Solution>
+
+1. `True` : `fast_parcel` est une instance de `ExpressParcel`, qui est une sous-classe de `Parcel`.
+2. `True` : `ExpressParcel` hérite directement de `Parcel`.
+3. `False` : `ExpressParcel` et `RefrigeratedParcel` sont deux sous-classes sœurs ; aucune n'hérite de l'autre.
+4. `True` : en Python, toute classe est considérée comme une sous-classe d'elle-même.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'héritage (`class Enfant(Parent):`) permet à une sous-classe de réutiliser les attributs et méthodes d'une classe parente.
+- Une sous-classe peut redéfinir (*override*) une méthode du parent. Elle utilise `super()` pour réutiliser le code d'origine sans nommer la classe parente.
+- `isinstance(obj, Parent)` vaut `True` pour les sous-classes ; `issubclass(Enfant, Parent)` vérifie la relation entre deux classes.
+- Limite l'héritage à un ou deux niveaux pour garder un code simple et facile à maintenir.
+
+</Notion>
+
+<Notion id="composition" titre="Assembler des objets : la composition">
+
+À Cotonou, Mireille tient une boutique de tissus et gère ses commandes avec une classe `Order`. Au début, ses clients paient uniquement en espèces. Très vite, elle veut accepter MTN Mobile Money, Moov Money et appliquer des remises. Si elle crée une sous-classe pour chaque combinaison (`CashOrder`, `MobileMoneyOrder`, `DiscountedCashOrder`), le code devient impossible à maintenir.
+
+Plutôt que de multiplier les sous-classes par héritage, il existe une approche plus simple : assembler des objets indépendants. En Python, toutes les données sont des objets ou des relations entre objets[^python-doc-datamodel]. On peut donc placer un objet de paiement directement à l'intérieur d'une commande.
+
+### « Est un » contre « a un »
+
+À la leçon précédente, tu as découvert l'héritage. L'héritage modélise une relation « est un » (*is-a*) : une sous-classe (ou classe dérivée) étend une classe parente[^realpython-inheritance-composition]. Lorsqu'un attribut manque dans la sous-classe, Python le cherche dans sa classe parente[^python-doc-classes]. Par exemple, `PaymentError` hérite de `Exception` parce qu'une erreur de paiement *est une* exception[^python-doc-errors].
+
+La **composition** (*composition*) modélise une relation « a un » (*has-a*)[^realpython-inheritance-composition]. Une classe contient des objets d'autres classes dans ses attributs pour construire un comportement complet[^realpython-inheritance-composition]. Une commande n'est pas un moyen de paiement : elle *a un* moyen de paiement.
+
+Cette nuance change tout dans la conception. Quand tu hésites entre hériter et composer, pose-toi la question en français. Si la phrase « A est un B » sonne faux, n'utilise pas l'héritage : utilise la composition.
+
+### Assembler et déléguer
+
+Comment fonctionne la composition en pratique ? Tu crées d'abord une classe indépendante pour chaque rôle précis. Par exemple, `CashPayment` gère les espèces. De son côté, `MobileMoneyPayment` gère les paiements mobiles et calcule leurs frais.
+
+Ensuite, la classe principale `Order` reçoit l'objet de paiement en paramètre de son constructeur `__init__`. Elle le range dans un attribut, par exemple `self.payment_method = payment_method`. Ainsi, chaque commande possède son propre composant de paiement.
+
+Pourquoi passer `payment_method` en paramètre plutôt que d'écrire `self.payment_method = CashPayment()` dans `__init__` ? Si `Order` fabrique elle-même `CashPayment()`, elle reste bloquée sur les espèces. En recevant l'objet depuis l'extérieur, `Order` accepte n'importe quel moyen de paiement compatible.
+
+Quand tu appelles `order.checkout()`, la classe `Order` ne code pas les détails du paiement. Elle vérifie parfois une règle simple, comme un montant positif. Puis elle appelle `self.payment_method.pay(amount)` sur l'objet qu'elle contient. Ce mécanisme porte un nom précis : la **délégation** (*delegation*). La délégation est une technique où un objet confie une tâche à un autre objet qu'il garde en attribut[^python-faq-programming].
+
+En Python, certains objets contiennent des références vers d'autres objets : ce sont des conteneurs[^python-doc-datamodel]. Un objet peut ainsi contenir une liste d'autres objets, comme un panier avec plusieurs lignes d'achat. Le reste de cette leçon se concentre toutefois sur le cas d'un composant unique dans un attribut.
+
+De plus, `Order` n'a pas besoin de tester le type du paiement avec `isinstance()`. Un style orienté objet propre préfère définir une méthode de même nom sur chaque classe et l'appeler directement[^python-faq-programming]. Tant que le composant propose une méthode `pay(amount)`, `Order` fonctionne.
+
+Cette souplesse aide aussi à garder ton code lisible dans un grand projet. Avec la composition, tu peux inspecter directement l'attribut `self.payment_method` pour voir quel composant est branché[^python-patterns-composition].
+
+Imagine une moto-taxi à Cotonou. Le cadre de la moto *a un* moteur et *a deux* roues. Si le moteur tombe en panne, le mécanicien change le moteur sans reconstruire toute la moto. Cette image a toutefois une limite. Changer un vrai moteur demande des outils, alors qu'en Python tu passes juste un autre objet à `__init__`.
+
+![La classe Order contient un attribut self.payment_method et lui délègue le paiement via pay(amount), avec CashPayment ou MobileMoneyPayment interchangeables](./assets/composition-schema.svg)
+
+<Exemple titre="Exemple 1 : une commande qui délègue le paiement">
+
+```python
+class CashPayment:
+    """Paiement en espèces sans frais."""
+
+    def pay(self, amount: int) -> str:
+        # Retourne un reçu simple pour les espèces
+        return f"Paiement en espèces : {amount} FCFA"
+
+
+class MobileMoneyPayment:
+    """Paiement Mobile Money avec taux de frais."""
+
+    def __init__(self, operator: str, fee_rate: float) -> None:
+        self.operator = operator
+        self.fee_rate = fee_rate
+
+    def pay(self, amount: int) -> str:
+        # Calcule les frais et le total débité
+        fees = round(amount * self.fee_rate)
+        total = amount + fees
+        return f"Paiement {self.operator} : {total} FCFA (frais {fees} FCFA)"
+
+
+class Order:
+    """Commande composée avec un moyen de paiement."""
+
+    def __init__(self, item_name: str, amount: int, payment_method) -> None:
+        self.item_name = item_name
+        self.amount = amount
+        self.payment_method = payment_method
+
+    def checkout(self) -> str:
+        # Délègue l'encaissement au composant stocké
+        receipt = self.payment_method.pay(self.amount)
+        return f"{self.item_name} -> {receipt}"
+
+
+cash_order = Order("Pagne wax 6 yards", 18000, CashPayment())
+momo_order = Order("Bazin riche", 35000, MobileMoneyPayment("MTN", 0.01))
+print(cash_order.checkout())
+print(momo_order.checkout())
+```
+
+```text
+Pagne wax 6 yards -> Paiement en espèces : 18000 FCFA
+Bazin riche -> Paiement MTN : 35350 FCFA (frais 350 FCFA)
+```
+
+Dans cet exemple, `Order` ne connaît ni les espèces ni les frais Mobile Money. Elle appelle seulement `pay()` sur `self.payment_method`. Chaque classe reste courte et facile à lire.
+
+</Exemple>
+
+### Remplacer un composant et éviter l'explosion de classes
+
+Un principe classique de conception conseille de privilégier la composition d'objets plutôt que l'héritage de classes[^python-patterns-composition]. Ce choix protège ton programme quand de nouveaux besoins arrivent.
+
+Supposons que Mireille ajoute des remises en plus des moyens de paiement. Si elle utilise l'héritage pour combiner trois paiements et deux remises, elle doit écrire six sous-classes. Ce phénomène s'appelle l'explosion combinatoire de sous-classes[^python-patterns-composition]. Avec plus d'options, le nombre de classes grandit très vite.
+
+Avec la composition, chaque axe reste séparé dans sa propre classe. `Order` reçoit un composant de paiement et, si besoin, un composant de remise. Pour combiner trois paiements et deux remises, tu écris cinq petites classes indépendantes au lieu de six combinaisons figées.
+
+Autre avantage concret : tu peux remplacer un composant à tout moment, même après la création de l'objet[^python-patterns-composition]. Si un client change d'avis à la caisse et paie finalement en espèces, il suffit de réaffecter `order.payment_method`. La classe `Order` ne change pas d'une seule ligne.
+
+<Exemple titre="Exemple 2 : combiner remise et paiement, puis changer de paiement">
+
+```python
+class PercentageDiscount:
+    """Remise en pourcentage sur le montant."""
+
+    def __init__(self, rate: float) -> None:
+        self.rate = rate
+
+    def apply(self, amount: int) -> int:
+        # Déduit la remise et arrondit au franc près
+        return round(amount * (1 - self.rate))
+
+
+class MoovMoneyPayment:
+    """Paiement Moov Money avec frais fixes."""
+
+    def pay(self, amount: int) -> str:
+        # Ajoute les frais fixes de 200 FCFA
+        return f"Paiement Moov Money : {amount + 200} FCFA"
+
+
+class CashPayment:
+    """Paiement en espèces sans frais."""
+
+    def pay(self, amount: int) -> str:
+        return f"Paiement en espèces : {amount} FCFA"
+
+
+class Order:
+    """Commande combinant remise et paiement."""
+
+    def __init__(self, amount: int, payment_method, discount=None) -> None:
+        self.amount = amount
+        self.payment_method = payment_method
+        self.discount = discount
+
+    def checkout(self) -> str:
+        # Applique la remise éventuelle puis délègue le paiement
+        final_amount = self.discount.apply(self.amount) if self.discount else self.amount
+        return self.payment_method.pay(final_amount)
+
+
+order = Order(20000, MoovMoneyPayment(), PercentageDiscount(0.10))
+print("Premier essai :", order.checkout())
+order.payment_method = CashPayment()  # Remplacement du composant à chaud
+print("Après changement :", order.checkout())
+```
+
+```text
+Premier essai : Paiement Moov Money : 18200 FCFA
+Après changement : Paiement en espèces : 18000 FCFA
+```
+
+La même instance `order` change de comportement dès que tu remplaces `order.payment_method`. Le composant `PercentageDiscount` continue de fonctionner sans aucune modification. Note aussi le paramètre `discount=None` dans `__init__`. Il rend la remise facultative, ce qui évite de créer une classe spéciale pour les commandes sans remise.
+
+</Exemple>
+
+### Des classes simples et faciles à tester
+
+La composition garde chaque classe centrée sur un seul rôle clair. Une classe de paiement calcule des frais ; une classe de commande orchestre la vente. Quand tu modifies les règles de Mobile Money, tu n'as pas à relire le code des commandes.
+
+Cette séparation isole aussi les bugs. Dans un héritage profond, modifier une classe parente peut casser plusieurs sous-classes sans prévenir. Avec la composition, les classes communiquent uniquement par une méthode précise, comme `pay(amount)`. Si tu respectes cette méthode, le reste du programme continue de marcher.
+
+Cette structure rend également les tests automatiques beaucoup plus simples[^python-patterns-composition]. En conditions réelles, un paiement Mobile Money appelle un serveur distant sur Internet. Pour tester `Order` sans connexion ni argent réel, passe-lui un faux composant. Ce faux composant s'écrit en quelques lignes et reste en mémoire.
+
+<Exemple titre="Exemple 3 : tester Order avec un faux composant en mémoire">
+
+```python
+class FakePayment:
+    """Faux moyen de paiement pour tester Order sans réseau."""
+
+    def __init__(self) -> None:
+        self.charged_amounts: list[int] = []
+
+    def pay(self, amount: int) -> str:
+        # Enregistre le montant reçu pour le vérifier ensuite
+        self.charged_amounts.append(amount)
+        return f"Test OK : {amount} FCFA"
+
+
+class Order:
+    """Commande qui délègue le paiement."""
+
+    def __init__(self, amount: int, payment_method) -> None:
+        self.amount = amount
+        self.payment_method = payment_method
+
+    def checkout(self) -> str:
+        return self.payment_method.pay(self.amount)
+
+
+fake_payment = FakePayment()
+order = Order(12500, fake_payment)
+result = order.checkout()
+
+assert result == "Test OK : 12500 FCFA"
+assert fake_payment.charged_amounts == [12500]
+print("Tests réussis :", fake_payment.charged_amounts)
+```
+
+```text
+Tests réussis : [12500]
+```
+
+Grâce à `FakePayment`, tu vérifies que `Order.checkout()` transmet exactement `12500` à son composant. Ce test tourne en moins d'une seconde et sans accès réseau. Tu peux tester `CashPayment` et `MobileMoneyPayment` séparément, chacun de son côté. Ainsi, chaque brique est vérifiée isolément avant d'être assemblée dans l'application.
+
+</Exemple>
+
+L'héritage garde toutefois sa place quand la relation « est un » est vraie et stable. C'est le cas pour créer tes propres exceptions à partir de `Exception`[^python-doc-errors]. Dans tous les autres cas où tu assembles des capacités, préfère la composition.
+
+<Erreur titre="AttributeError: 'Order' object has no attribute 'pay'">
+
+Il arrive qu'on appelle directement la méthode du composant sur l'objet principal, comme `order.pay(5000)`. Python lève alors une `AttributeError`, car `pay` appartient à `order.payment_method`, pas à `Order`.
+
+```python
+class CashPayment:
+    def pay(self, amount: int) -> str:
+        return f"Payé : {amount} FCFA"
+
+
+class Order:
+    def __init__(self, amount: int, payment_method) -> None:
+        self.amount = amount
+        self.payment_method = payment_method
+
+    def checkout(self) -> str:
+        return self.payment_method.pay(self.amount)
+
+
+order = Order(5000, CashPayment())
+print(order.pay(5000))
+```
+
+```text
+AttributeError: 'Order' object has no attribute 'pay'
+```
+
+**Correction** : appelle la méthode exposée par `Order` (`order.checkout()`), qui délègue au composant interne.
+
+```python
+class CashPayment:
+    def pay(self, amount: int) -> str:
+        return f"Payé : {amount} FCFA"
+
+
+class Order:
+    def __init__(self, amount: int, payment_method) -> None:
+        self.amount = amount
+        self.payment_method = payment_method
+
+    def checkout(self) -> str:
+        # Délégation explicite depuis Order
+        return self.payment_method.pay(self.amount)
+
+
+order = Order(5000, CashPayment())
+print(order.checkout())
+```
+
+```text
+Payé : 5000 FCFA
+```
+
+</Erreur>
+
+<Erreur titre="Hériter d'un composant au lieu de le contenir">
+
+Une erreur fréquente consiste à écrire `class Order(MobileMoneyPayment):`. Une commande n'est pas un moyen de paiement. `Order` hérite alors d'attributs qui ne lui appartiennent pas, et elle reste bloquée sur ce seul paiement.
+
+**Correction** : retire la classe parente et passe `payment_method` en paramètre dans `__init__`.
+
+```python
+class MobileMoneyPayment:
+    def __init__(self, operator: str) -> None:
+        self.operator = operator
+
+    def pay(self, amount: int) -> str:
+        return f"Paiement {self.operator} : {amount} FCFA"
+
+
+class Order:
+    # Pas d'héritage : Order reçoit payment_method en paramètre
+    def __init__(self, amount: int, payment_method) -> None:
+        self.amount = amount
+        self.payment_method = payment_method
+
+    def checkout(self) -> str:
+        return self.payment_method.pay(self.amount)
+
+
+order = Order(7500, MobileMoneyPayment("Wave"))
+print(order.checkout())
+```
+
+```text
+Paiement Wave : 7500 FCFA
+```
+
+</Erreur>
+
+<MiniExercice id="composition-1">
+
+Pour ces trois paires, indique s'il faut choisir l'héritage (« est un ») ou la composition (« a un »). Justifie chaque réponse en une phrase.
+
+1. `Delivery` (livraison) et `Driver` (livreur)
+2. `InsufficientBalanceError` et `Exception`
+3. `Store` (boutique) et `CashRegister` (caisse)
+
+<Solution>
+
+1. Composition : une livraison *a un* livreur, elle n'est pas un livreur ; on peut ainsi changer de livreur facilement.
+2. Héritage : `InsufficientBalanceError` *est une* `Exception`, donc elle hérite directement ou indirectement de la classe `Exception`[^python-doc-errors].
+3. Composition : une boutique *a une* caisse (ou plusieurs), elle n'est pas une caisse.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="composition-2">
+
+Écris une classe `NotificationService` qui reçoit un objet `sender` dans `__init__`. Cet objet `sender` peut être `SmsSender` ou `EmailSender`, avec une méthode `send(message)`. Ajoute une méthode `notify(client_name, amount)` qui délègue à `self.sender.send(...)` le texte `f"{client_name} : paiement de {amount} FCFA confirmé"`. Teste-la avec `SmsSender`.
+
+<Solution>
+
+```python
+class SmsSender:
+    def send(self, message: str) -> str:
+        return f"[SMS] {message}"
+
+
+class NotificationService:
+    def __init__(self, sender) -> None:
+        self.sender = sender
+
+    def notify(self, client_name: str, amount: int) -> str:
+        text = f"{client_name} : paiement de {amount} FCFA confirmé"
+        return self.sender.send(text)
+
+
+service = NotificationService(SmsSender())
+print(service.notify("Amina", 15000))
+```
+
+```text
+[SMS] Amina : paiement de 15000 FCFA confirmé
+```
+
+`NotificationService` stocke `sender` dans `self.sender` et lui délègue l'envoi dans `notify()`. Tu peux remplacer `SmsSender` par `EmailSender` sans toucher à `NotificationService`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'héritage modélise « est un » (*is-a*) ; la composition modélise « a un » (*has-a*).
+- Composer, c'est stocker un objet composant dans un attribut et lui déléguer une tâche.
+- La composition permet de remplacer un composant sans modifier la classe qui l'utilise.
+- Garder des classes indépendantes évite l'explosion de sous-classes et simplifie les tests.
+
+</Notion>
+
+<Notion id="property" titre="Des attributs calculés : property">
+
+Au marché de Sandaga, à Dakar, Fatou suit ses fournées de beignets dans une classe `BeignetBatch`. Chaque lot possède une quantité (`quantity`) et un prix unitaire (`price`) en francs CFA. Si tu calcules `self.total = quantity * price` une seule fois dans `__init__`, un problème apparaît vite. Dès qu'Ibrahima ajuste la quantité après une nouvelle cuisson, `lot.total` reste figé à l'ancien montant. De plus, rien n'empêche d'écrire `lot.price = -150` par erreur.
+
+Tu pourrais remplacer `lot.total` par une méthode `lot.total()`. Mais si d'autres parties du programme lisent déjà `lot.total` comme un attribut, ce changement casse tout ce code. Python résout ce dilemme avec la fonction intégrée `property()`[^python-doc-functions]. Elle permet d'exposer un calcul ou un contrôle derrière une simple lecture ou écriture d'attribut[^python-doc-descriptor].
+
+### Transformer une méthode en attribut calculé
+
+Une **property** (en français : propriété gérée) associe des fonctions à un nom d'attribut. Pour créer un attribut calculé, tu places le décorateur `@property` (qui transforme une méthode) juste au-dessus de ta méthode. Cette méthode devient alors un **getter** (fonction de lecture)[^python-doc-functions].
+
+Sous le capot, Python passe ta méthode à la fonction `property()` comme fonction de lecture (`fget`). À la place d'une simple méthode, la classe reçoit un objet `property` capable d'intercepter l'accès par le point[^python-doc-functions].
+
+Quand tu écris `lot.total` sans parenthèses, Python appelle automatiquement cette méthode et renvoie son résultat[^python-doc-functions]. Si `quantity` ou `price` change entre deux lectures, `lot.total` renvoie toujours le montant exact. Tu gardes ainsi une seule source de vérité pour tes données. Rien n'est stocké en double, car le résultat est recalculé à chaque accès[^python-doc-descriptor].
+
+Une **property** copie aussi la docstring de sa méthode de lecture si tu n'en fournis pas d'autre[^python-doc-functions]. Un appel à `help(BeignetBatch.total)` affiche donc directement la documentation que tu as écrite.
+
+### Protéger un attribut en lecture seule
+
+Par défaut, `@property` ne définit que la lecture. La fonction interne d'écriture (`fset`) reste à `None`. Cet attribut devient donc un attribut en lecture seule[^python-doc-functions].
+
+Si quelqu'un essaie d'écrire `lot.total = 5000`, Python refuse et lève une exception `AttributeError`[^python-doc-descriptor]. Fatou garde ainsi la garantie que personne ne peut falsifier le total calculé d'un lot. Sans cette protection, une faute de frappe ou une affectation directe écraserait le montant calculé par une valeur incohérente.
+
+### Valider une affectation avec un setter
+
+Souvent, tu veux autoriser la modification d'un attribut, mais en contrôlant sa valeur. Par exemple, le prix unitaire d'un beignet doit rester strictement positif. Un objet **property** possède une méthode `setter` utilisable comme décorateur[^python-doc-functions].
+
+Tu ajoutes alors une seconde méthode décorée par `@price.setter` juste après la première. Ce décorateur crée une nouvelle copie de la property en y ajoutant la fonction d'écriture (`fset`). Cette fonction joue le rôle de **setter** (fonction d'écriture)[^python-doc-functions]. Elle reçoit l'instance `self` et la nouvelle valeur proposée.
+
+Attention à une règle stricte : la méthode du setter doit porter exactement le même nom que la property d'origine[^python-doc-functions]. Ici, les deux méthodes s'appellent donc `price`. Si la nouvelle valeur est négative ou nulle, le setter lève une `ValueError`. Cette exception signale un argument du bon type, mais avec une valeur invalide[^python-doc-exceptions].
+
+### Le stockage interne dans `_attribut`
+
+Où le setter range-t-il la valeur une fois qu'il l'a validée ? S'il écrivait `self.price = value`, Python rappellerait aussitôt le setter de `price`. Ce setter écrirait à nouveau `self.price = value`, en boucle infinie. L'interpréteur impose une profondeur maximale d'appels et plante alors avec une `RecursionError`[^python-doc-exceptions].
+
+Pour éviter ce piège, tu stockes la donnée réelle dans un attribut interne préfixé par un tiret bas, comme `self._price`. Comme vu au chapitre précédent, ce tiret bas signale un détail interne. Les autres développeurs ne doivent pas y toucher directement. Le getter lit `self._price` et le setter écrit dans `self._price`[^python-doc-descriptor].
+
+Dans le constructeur `__init__`, écris `self.price = price` au lieu de `self._price = price`. Ainsi, même la création de l'objet passe par le setter et profite de la validation dès le départ. Si quelqu'un tente de créer `BeignetBatch(10, -50)`, le setter lève `ValueError` et la création de l'objet échoue aussitôt.
+
+C'est comme une balance électronique posée sur l'étal de Fatou. Quand elle ajoute des beignets sur le plateau, l'écran recalcule et affiche le total en direct. Personne ne peut écrire un faux total à la main sur l'afficheur. L'analogie s'arrête au setter : en Python, une property peut aussi recevoir une nouvelle valeur et la vérifier avant de l'enregistrer.
+
+![Fonctionnement d'une property Python : lecture via getter, écriture validée via setter vers _price, et blocage en écriture sans setter](./assets/property-schema.svg)
+
+Le schéma ci-dessus résume les trois chemins possibles. La lecture passe par `@property`, l'écriture validée passe par `.setter` vers `_price`, et une property sans setter bloque l'écriture.
+
+### Quand utiliser `@property` selon PEP 8
+
+En Python, on n'écrit pas de getters et de setters pour chaque attribut par réflexe. Le guide de style PEP 8 conseille d'exposer directement les attributs simples sans accesseurs inutiles[^pep-0008]. Tu commences donc avec un attribut normal comme `self.quantity`. Tant qu'aucune règle de validation ne s'applique à lui, un attribut direct reste plus simple et plus lisible.
+
+Si un besoin de calcul ou de validation apparaît plus tard, tu transformes cet attribut en property[^pep-0008]. Le code qui utilise ta classe continue de fonctionner sans aucune modification[^python-doc-descriptor]. Tu n'as pas besoin de tout prévoir dès le premier jour. Tu peux aussi définir un `@nom.deleter` pour `del`[^python-doc-functions].
+
+<Attention titre="Évite les calculs lents dans une property">
+
+PEP 8 déconseille d'utiliser une property pour des opérations coûteuses. Quand quelqu'un lit `lot.total`, cette syntaxe lui laisse croire que la lecture est immédiate[^pep-0008]. Ton calcul doit lire un gros fichier ou parcourir des millions de lignes ? Écris plutôt une méthode explicite comme `compute_total()`.
+
+</Attention>
+
+<Exemple titre="Exemple 1 : attribut calculé à la volée et lecture seule">
+
+```python title="beignet_total.py"
+class BeignetBatch:
+    """Lot de beignets avec un total calculé à la volée."""
+
+    def __init__(self, quantity: int, price: int) -> None:
+        self.quantity = quantity
+        self.price = price
+
+    @property
+    def total(self) -> int:
+        """Renvoie la valeur totale du lot en FCFA."""
+        return self.quantity * self.price
+
+
+lot = BeignetBatch(20, 100)
+print(f"Total initial : {lot.total} FCFA")
+
+# Fatou ajoute 10 beignets au lot
+lot.quantity = 30
+print(f"Total après ajout : {lot.total} FCFA")
+
+# Tenter de modifier une property sans setter lève AttributeError
+try:
+    lot.total = 5000
+except AttributeError as error:
+    print(f"Modification refusée : {error}")
+```
+
+```text
+Total initial : 2000 FCFA
+Total après ajout : 3000 FCFA
+Modification refusée : property 'total' of 'BeignetBatch' object has no setter
+```
+
+Quand `lot.quantity` passe de `20` à `30`, la lecture de `lot.total` renvoie `3000` sans aucun recalcul manuel. L'affectation `lot.total = 5000` est bloquée et lève une `AttributeError`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : valider le prix avec un setter et _price">
+
+```python title="beignet_setter.py"
+class BeignetBatch:
+    """Lot de beignets avec validation du prix unitaire."""
+
+    def __init__(self, quantity: int, price: int) -> None:
+        self.quantity = quantity
+        # Passe par le setter pour valider dès la création
+        self.price = price
+
+    @property
+    def price(self) -> int:
+        """Prix unitaire d'un beignet en FCFA."""
+        return self._price
+
+    @price.setter
+    def price(self, value: int) -> None:
+        if value <= 0:
+            raise ValueError("Le prix doit être strictement positif.")
+        self._price = value
+
+    @property
+    def total(self) -> int:
+        return self.quantity * self._price
+
+
+lot = BeignetBatch(15, 100)
+print(f"Prix unitaire : {lot.price} FCFA, total : {lot.total} FCFA")
+
+lot.price = 150
+print(f"Nouveau prix : {lot.price} FCFA, total : {lot.total} FCFA")
+
+# Un prix négatif ou nul est rejeté immédiatement
+try:
+    lot.price = -50
+except ValueError as error:
+    print(f"Erreur capturée : {error}")
+```
+
+```text
+Prix unitaire : 100 FCFA, total : 1500 FCFA
+Nouveau prix : 150 FCFA, total : 2250 FCFA
+Erreur capturée : Le prix doit être strictement positif.
+```
+
+Le setter protège `lot.price` aussi bien à la création qu'à la modification. La valeur validée reste rangée dans `self._price` tandis que `lot.total` utilise ce nouvel état.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : ajouter une règle sans casser le code client">
+
+Au début, Ibrahima stocke simplement `price` et `quantity` en attributs publics. Plus tard, Fatou décide d'appliquer un prix minimum de `50` FCFA par beignet. Grâce à `@property`, tu ajoutes ce contrôle sans changer une seule ligne du code qui lit `lot.price`.
+
+```python title="evolution_sans_casse.py"
+class BeignetBatch:
+    def __init__(self, quantity: int, price: int) -> None:
+        self.quantity = quantity
+        self.price = price
+
+    @property
+    def price(self) -> int:
+        return self._price
+
+    @price.setter
+    def price(self, value: int) -> None:
+        if value < 50:
+            raise ValueError("Le prix minimum est de 50 FCFA.")
+        self._price = value
+
+
+def print_receipt(batch: BeignetBatch) -> None:
+    # Ce code n'a pas changé : il lit toujours batch.price
+    print(f"{batch.quantity} beignets à {batch.price} FCFA")
+
+
+morning_batch = BeignetBatch(25, 100)
+print_receipt(morning_batch)
+
+try:
+    BeignetBatch(25, 30)
+except ValueError as error:
+    print(f"Règle appliquée : {error}")
+```
+
+```text
+25 beignets à 100 FCFA
+Règle appliquée : Le prix minimum est de 50 FCFA.
+```
+
+La fonction `print_receipt()` continue d'utiliser `batch.price` comme un simple attribut. Elle profite pourtant de la nouvelle règle de validation ajoutée dans `BeignetBatch`.
+
+</Exemple>
+
+<Erreur titre="RecursionError : oublier le tiret bas devant l'attribut interne">
+
+Si tu écris `self.price = value` à l'intérieur du setter de `price`, le setter s'appelle lui-même indéfiniment. Python finit par interrompre le programme avec une `RecursionError`[^python-doc-exceptions].
+
+```python title="erreur_recursion.py"
+class BeignetBatch:
+    def __init__(self, price: int) -> None:
+        self.price = price
+
+    @property
+    def price(self) -> int:
+        return self._price
+
+    @price.setter
+    def price(self, value: int) -> None:
+        # Erreur : self.price rappelle ce même setter en boucle
+        self.price = value
+
+
+BeignetBatch(100)
+```
+
+```text
+RecursionError: maximum recursion depth exceeded
+```
+
+Pour corriger ce bug, utilise toujours `self._price` à l'intérieur du getter et du setter[^python-doc-descriptor]. Garde `self.price` uniquement pour les appels depuis l'extérieur et dans `__init__`.
+
+</Erreur>
+
+<Erreur titre="Donner un nom différent à la méthode du setter">
+
+Si la méthode décorée par `@price.setter` porte un autre nom que `price`, Python crée deux attributs distincts dans la classe. L'affectation `lot.price = 200` échoue alors avec `AttributeError` comme s'il n'y avait pas de setter[^python-doc-functions].
+
+```python title="mauvais_nom_setter.py"
+class BeignetBatch:
+    def __init__(self, price: int) -> None:
+        self._price = price
+
+    @property
+    def price(self) -> int:
+        return self._price
+
+    @price.setter
+    def set_price(self, value: int) -> None:
+        self._price = value
+
+
+lot = BeignetBatch(100)
+lot.price = 200
+```
+
+```text
+AttributeError: property 'price' of 'BeignetBatch' object has no setter
+```
+
+La correction consiste à nommer les deux méthodes exactement `price`[^python-doc-functions].
+
+</Erreur>
+
+<MiniExercice id="property-1">
+
+Dans une classe `MangoCrate` (caisse de mangues à Abidjan), `__init__` reçoit `weight_kg: float` et `price_per_kg: int`. Aujourd'hui, `weight_kg` est un attribut public simple. Ajoute une `@property` pour `weight_kg` avec un `@weight_kg.setter`. Ce setter lève une `ValueError` si le poids vaut `0` ou moins. Garde aussi une property `total_price` en lecture seule calculée avec `weight_kg * price_per_kg`.
+
+<Solution>
+
+```python title="mango_crate.py"
+class MangoCrate:
+    def __init__(self, weight_kg: float, price_per_kg: int) -> None:
+        self.weight_kg = weight_kg
+        self.price_per_kg = price_per_kg
+
+    @property
+    def weight_kg(self) -> float:
+        return self._weight_kg
+
+    @weight_kg.setter
+    def weight_kg(self, value: float) -> None:
+        if value <= 0:
+            raise ValueError("Le poids doit être strictement positif.")
+        self._weight_kg = value
+
+    @property
+    def total_price(self) -> float:
+        return self._weight_kg * self.price_per_kg
+```
+
+Le constructeur passe par `self.weight_kg = weight_kg` pour déclencher la validation dès l'instanciation. La donnée réelle est rangée dans `self._weight_kg` pour éviter la boucle infinie. Enfin, `total_price` n'a pas de setter et reste donc en lecture seule.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="property-2">
+
+Ibrahima veut suivre la caisse quotidienne d'un stand de jus de bissap. Écris une classe `DailyStand` avec un attribut `revenue` (recette en FCFA) validé comme positif ou nul (`>= 0`, sinon `ValueError`). Ajoute une property en lecture seule `net_profit`. Elle renvoie la recette moins `1500` FCFA de frais fixes, sans jamais descendre sous `0` (indice : utilise `max(0, ...)`).
+
+<Solution>
+
+```python title="daily_stand.py"
+class DailyStand:
+    def __init__(self, revenue: int) -> None:
+        self.revenue = revenue
+
+    @property
+    def revenue(self) -> int:
+        return self._revenue
+
+    @revenue.setter
+    def revenue(self, value: int) -> None:
+        if value < 0:
+            raise ValueError("La recette ne peut pas être négative.")
+        self._revenue = value
+
+    @property
+    def net_profit(self) -> int:
+        return max(0, self._revenue - 1500)
+```
+
+Ici, `revenue` peut valoir `0` si aucune vente n'a eu lieu, donc on rejette uniquement `value < 0`. La property `net_profit` se calcule à la volée à chaque lecture et bloque toute modification directe.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `@property` transforme une méthode en **getter** appelé automatiquement à la lecture d'un attribut, sans parenthèses.
+- Sans setter, une **property** est en lecture seule : toute affectation lève une `AttributeError`.
+- `@nom.setter` sur une méthode de même nom intercepte l'affectation pour valider la valeur et lever `ValueError` si besoin.
+- Range la valeur interne dans `self._attribut` pour éviter une boucle infinie (`RecursionError`), et passe par `self.attribut` dans `__init__`.
+- Selon PEP 8, garde des attributs publics simples tant qu'aucun calcul ni contrôle n'est nécessaire.
+
+</Notion>
+
+<Notion id="classes-abstraites" titre="Des interfaces : les classes abstraites">
+
+Au marché de Sandaga à Dakar, Fatou encaisse ses ventes de beignets de trois façons. Elle accepte les espèces, Wave et Orange Money. Son neveu Ibrahima crée une classe pour chaque moyen de paiement. Chaque classe doit proposer une méthode `pay(amount)` pour valider l'encaissement et afficher le reçu.
+
+Avec un héritage ordinaire, Ibrahima écrit une classe parente `PaymentMethod` avec une méthode `pay()` vide contenant `pass`. Il pourrait aussi y lever `NotImplementedError`. Mais rien n'empêche d'ajouter une classe `FreeMoneyPayment` en oubliant d'écrire `pay()`. Rien n'empêche non plus d'appeler `PaymentMethod()` directement.
+
+Dans les deux cas, Python crée l'objet sans aucune alerte. Le programme tourne pendant des heures sans erreur. Le bug n'éclate que plus tard, au moment précis où un client paie. Si ce moyen de paiement est rare, l'oubli peut passer inaperçu pendant des semaines.
+
+Pour détecter cet oubli tout de suite, Python propose les **classes abstraites** (*abstract base classes*, abrégées en **ABC**). Elles vivent dans le module standard `abc`[^python-doc-abc].
+
+### Définir un contrat avec `ABC` et `@abstractmethod`
+
+Une classe abstraite est un modèle incomplet qui sert uniquement de base à d'autres classes[^python-doc-abc]. Elle joue le rôle d'interface, c'est-à-dire la liste des méthodes publiques promises. Elle complète ainsi le typage souple de Python[^python-doc-glossary]. Elle fixe la liste des méthodes qu'une sous-classe doit obligatoirement fournir[^python-doc-abc].
+
+Pour créer une classe abstraite, importe `ABC` et `abstractmethod` depuis le module `abc`[^python-doc-abc]. Fais ensuite hériter ta classe parente de `ABC`[^python-doc-abc]. En coulisses, `ABC` donne à ta classe la métaclasse `ABCMeta`, c'est-à-dire la machinerie interne qui fabrique et contrôle la classe. Tu n'as donc pas besoin de manipuler de métaclasse à la main[^python-doc-abc].
+
+Place ensuite le décorateur `@abstractmethod` au-dessus de chaque méthode obligatoire[^python-doc-abc]. Une **méthode abstraite** (*abstract method*) fixe le nom et les paramètres attendus. Son corps reste souvent vide avec `pass`[^python-doc-abc]. Pour que `@abstractmethod` bloque une classe incomplète, la classe doit hériter de `ABC`, ou utiliser `ABCMeta` comme métaclasse[^python-doc-abc].
+
+Tu peux voir une classe abstraite comme un formulaire type d'agrément de la mairie de Dakar. Ce document fixe les rubriques obligatoires pour ouvrir un point de paiement. On ne peut pas encaisser un client avec le formulaire vierge lui-même. Il faut d'abord un dossier complet déposé par un opérateur réel.
+
+Cette image a une limite. Sur papier, un dossier incomplet passe parfois au guichet avant d'être rejeté. En Python, le contrôle bloque dès la création de l'objet[^python-doc-abc].
+
+![Schéma d'une classe abstraite PaymentMethod(ABC) : une instanciation directe ou une sous-classe sans pay() lève TypeError, tandis qu'une sous-classe complète qui redéfinit pay() crée un objet valide.](./assets/classes-abstraites-schema.svg)
+
+### Ce qui se passe à l'instanciation
+
+Quand Python exécute `MaClasse()`, il inspecte la classe. S'il reste au moins une méthode ou propriété abstraite non redéfinie, Python refuse l'instanciation[^python-doc-abc]. Comme on le verra dans l'exemple 2, ce refus lève une `TypeError` dans deux cas :
+
+- tu essaies d'instancier la classe abstraite elle-même, comme `PaymentMethod()` ;
+- tu essaies d'instancier une sous-classe qui n'a pas redéfini toutes les méthodes abstraites héritées[^python-doc-abc].
+
+Dès qu'une sous-classe redéfinit toutes les méthodes marquées `@abstractmethod`, elle devient concrète. Python autorise alors la création d'instances normalement[^python-doc-abc]. Une classe qui hérite de `ABC` sans aucune `@abstractmethod` est d'ailleurs déjà concrète et instanciable. De plus, chaque instance réussit le test `isinstance(objet, PaymentMethod)`. Une fonction qui reçoit un paiement peut donc vérifier ce type facilement avant d'encaisser.
+
+Ce contrôle précoce évite les mauvaises surprises en production. Avec une classe ordinaire qui lève `NotImplementedError`, le programme accepte de démarrer. Le crash n'arrive que si un utilisateur emprunte ce chemin précis. Avec `ABC`, l'oubli bloque dès la première instanciation de la classe fautive, pendant tes tests ou au démarrage.
+
+Si tu crées une sous-classe intermédiaire qui ne redéfinit pas tout, cette sous-classe reste abstraite. Elle peut même ajouter de nouvelles méthodes abstraites pour ses propres filles. Seules les classes concrètes qui implémentent tout le contrat deviennent instanciables[^python-doc-abc].
+
+### Méthodes concrètes et logique partagée
+
+Une classe abstraite ne contient pas uniquement des méthodes vides. Elle peut aussi inclure des méthodes concrètes ordinaires, sans `@abstractmethod`[^python-doc-abc]. Toutes les sous-classes héritent de ces méthodes communes. Elles n'ont pas besoin de les réécrire[^python-doc-abc].
+
+Python possède aussi une particularité utile par rapport à des langages comme Java. Une méthode abstraite peut contenir une implémentation de base[^python-doc-abc]. La sous-classe reste obligée de redéfinir cette méthode. Mais elle peut appeler la version parente avec `super()` pour réutiliser une vérification commune[^python-doc-abc].
+
+Par exemple, `PaymentMethod` peut vérifier que `amount` est positif avant d'encaisser. Chaque sous-classe appelle `super().pay(amount)` au début de sa propre méthode `pay()`. Tu utilises d'ailleurs déjà des classes abstraites dans la bibliothèque standard `collections.abc`, comme `Iterable` ou `Sequence`[^python-doc-glossary].
+
+<Exemple titre="Exemple 1 : contrat PaymentMethod(ABC) et méthode concrète partagée">
+
+```python
+from abc import ABC, abstractmethod
+
+
+class PaymentMethod(ABC):
+    # Méthode abstraite avec vérification commune via super()
+    @abstractmethod
+    def pay(self, amount: int) -> str:
+        if amount <= 0:
+            raise ValueError("Le montant doit être positif.")
+        return ""
+
+    # Méthode concrète : partagée telle quelle par toutes les sous-classes
+    def receipt(self, amount: int) -> str:
+        status = self.pay(amount)
+        return f"[Reçu Sandaga] {status}"
+
+
+class CashPayment(PaymentMethod):
+    def pay(self, amount: int) -> str:
+        super().pay(amount)
+        return f"Espèces reçues : {amount} FCFA"
+
+
+class WavePayment(PaymentMethod):
+    def __init__(self, phone: str) -> None:
+        self.phone = phone
+
+    def pay(self, amount: int) -> str:
+        super().pay(amount)
+        return f"Wave ({self.phone}) : {amount} FCFA"
+
+
+cash = CashPayment()
+wave = WavePayment("77 123 45 67")
+
+print(cash.receipt(1500))
+print(wave.receipt(2500))
+print(isinstance(wave, PaymentMethod))
+```
+
+```text
+[Reçu Sandaga] Espèces reçues : 1500 FCFA
+[Reçu Sandaga] Wave (77 123 45 67) : 2500 FCFA
+True
+```
+
+Les deux sous-classes implémentent `pay()` et réutilisent la vérification de `super().pay(amount)`. Elles héritent aussi gratuitement de `receipt()`. Fatou obtient un reçu uniforme pour chaque vente. L'appel à `isinstance(wave, PaymentMethod)` renvoie bien `True`.
+
+</Exemple>
+
+### Combiner `@abstractmethod` avec `@property` et vérifier les erreurs
+
+Tu as vu `@property` dans la leçon précédente pour créer des attributs calculés. On peut aussi rendre une propriété abstraite. Chaque sous-classe est alors obligée de fournir cet attribut[^python-doc-abc].
+
+Respecte simplement l'ordre des décorateurs. Place toujours `@abstractmethod` en dernier, juste au-dessus de `def`[^python-doc-abc]. Si tu mets `@property` sous `@abstractmethod`, Python lève aussitôt une `AttributeError` à la définition de la classe. La même règle vaut avec `@classmethod` ou `@staticmethod`[^python-doc-abc].
+
+Dans l'exemple suivant, vérifions le blocage immédiat avec `TypeError`.
+
+<Exemple titre="Exemple 2 : blocage TypeError et propriété abstraite">
+
+```python
+from abc import ABC, abstractmethod
+
+
+class PaymentMethod(ABC):
+    @property
+    @abstractmethod
+    def provider_name(self) -> str:
+        pass
+
+    @abstractmethod
+    def pay(self, amount: int) -> str:
+        pass
+
+
+class IncompleteWave(PaymentMethod):
+    # Oubli volontaire de pay() pour voir l'erreur
+    @property
+    def provider_name(self) -> str:
+        return "Wave"
+
+
+class OrangeMoneyPayment(PaymentMethod):
+    @property
+    def provider_name(self) -> str:
+        return "Orange Money"
+
+    def pay(self, amount: int) -> str:
+        return f"{self.provider_name} : {amount} FCFA validés"
+
+
+for cls in (PaymentMethod, IncompleteWave):
+    try:
+        cls()
+    except TypeError as error:
+        print(error)
+
+om = OrangeMoneyPayment()
+print(om.pay(3000))
+```
+
+```text
+Can't instantiate abstract class PaymentMethod without an implementation for abstract methods 'pay', 'provider_name'
+Can't instantiate abstract class IncompleteWave without an implementation for abstract method 'pay'
+Orange Money : 3000 FCFA validés
+```
+
+Python liste exactement les méthodes ou propriétés manquantes. Sous Python 3.11, le message affiche `with abstract method...` au lieu de `without an implementation...`. L'erreur survient dès l'instanciation, avant le moindre encaissement. Dès qu'une sous-classe complète tout le contrat, l'objet se crée sans erreur.
+
+</Exemple>
+
+### Contrat explicite (`ABC`) ou interface structurelle (`Protocol`) ?
+
+En Python, l'héritage explicite n'est pas la seule option pour définir une interface. Le module `typing` propose aussi `Protocol`[^python-doc-typing].
+
+Un **Protocol** (en français : protocole structurel) décrit les méthodes attendues sans imposer d'héritage[^python-doc-typing]. Un **type checker**, comme `mypy`, contrôle le code avant l'exécution. Il vérifie si la classe possède les méthodes demandées[^python-doc-typing]. On parle de sous-typage structurel : la forme de l'objet suffit[^python-doc-typing].
+
+On ne peut pas instancier directement un `Protocol` (cela lève `TypeError`). En revanche, comme les autres classes n'en héritent pas, Python ne contrôle pas à l'exécution si elles respectent le protocole. Elles ne récupèrent pas non plus de méthodes communes depuis ce `Protocol`, contrairement à une `ABC`.
+
+Sans le décorateur `@runtime_checkable` du module `typing`, un `Protocol` refuse aussi `isinstance()` et `issubclass()`[^python-doc-typing]. Même avec `@runtime_checkable`, il vérifie seulement la présence des noms, sans contrôler les signatures[^python-doc-typing].
+
+En pratique, choisis selon ton besoin :
+
+- utilise `ABC` pour une famille de classes qui partagent un tronc commun et des méthodes concrètes ;
+- utilise `Protocol` pour accepter des classes existantes ou tierces sans toucher à leur héritage[^python-doc-typing].
+
+<Exemple titre="Exemple 3 : un Protocol accepté sans héritage">
+
+```python
+from typing import Protocol
+
+
+class Payable(Protocol):
+    def pay(self, amount: int) -> str:
+        ...
+
+
+# Aucun héritage de Payable ici
+class MobileCredit:
+    def pay(self, amount: int) -> str:
+        return f"Crédit téléphonique : {amount} FCFA"
+
+
+def process_sale(method: Payable, amount: int) -> None:
+    print(method.pay(amount))
+
+
+credit = MobileCredit()
+process_sale(credit, 500)
+```
+
+```text
+Crédit téléphonique : 500 FCFA
+```
+
+Dans ce code, `MobileCredit` n'hérite pas de `Payable`. Dans un `Protocol`, les trois points `...` remplacent `pass` pour indiquer un corps vide et s'exécutent sans erreur. Un type checker valide `process_sale(credit, 500)`, car `MobileCredit` possède bien la méthode `pay(self, amount: int) -> str` attendue[^python-doc-typing].
+
+</Exemple>
+
+### Deux erreurs fréquentes à éviter
+
+<Erreur titre="Oublier d'hériter de ABC">
+
+**Symptôme :** tu places `@abstractmethod` sur une méthode. Pourtant, Python crée la classe mère et les sous-classes incomplètes sans lever `TypeError`.
+
+**Cause :** le décorateur `@abstractmethod` seul ne bloque rien si la classe n'a pas `ABCMeta` comme métaclasse[^python-doc-abc].
+
+**Correction :** fais toujours hériter ta classe abstraite de `ABC` avec `class PaymentMethod(ABC):`.
+
+</Erreur>
+
+<Erreur titre="Oublier une méthode abstraite dans une sous-classe">
+
+**Symptôme :** Python lève `TypeError: Can't instantiate abstract class ... without an implementation for abstract method ...`.
+
+**Cause :** tu instancies une classe abstraite ou une sous-classe qui n'a pas redéfini toutes les méthodes abstraites[^python-doc-abc].
+
+**Correction :** implémente chaque méthode ou propriété marquée `@abstractmethod` dans ta sous-classe, avec le même nom et les mêmes paramètres.
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="classes-abstraites-1">
+
+Fatou veut aussi gérer ses livraisons dans Dakar. Crée une classe abstraite `DeliveryMode(ABC)` avec une méthode abstraite `cost(self, distance_km: int) -> int`. Crée ensuite une sous-classe `MotoDelivery(DeliveryMode)` qui facture 500 FCFA fixes plus 200 FCFA par kilomètre.
+
+Vérifie avec `try/except TypeError` que `DeliveryMode()` est refusé. Affiche enfin le coût pour 4 km avec `MotoDelivery`.
+
+<Solution>
+
+```python
+from abc import ABC, abstractmethod
+
+
+class DeliveryMode(ABC):
+    @abstractmethod
+    def cost(self, distance_km: int) -> int:
+        pass
+
+
+class MotoDelivery(DeliveryMode):
+    def cost(self, distance_km: int) -> int:
+        return 500 + 200 * distance_km
+
+
+try:
+    DeliveryMode()
+except TypeError as error:
+    print(error)
+
+moto = MotoDelivery()
+print(f"Livraison 4 km : {moto.cost(4)} FCFA")
+```
+
+Il faut hériter de `ABC` et décorer `cost` avec `@abstractmethod`. Comme `MotoDelivery` redéfinit `cost`, son instanciation réussit et renvoie `1300` FCFA. En revanche, `DeliveryMode()` lève `TypeError`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="classes-abstraites-2">
+
+Pour chacun des deux besoins suivants, choisis entre `ABC` et `typing.Protocol`. Justifie ta réponse en une phrase :
+
+1. Tu crées trois classes d'export de ventes (`CsvExport`, `JsonExport`, `TextExport`). Elles doivent partager une méthode concrète `format_header()` et bloquer toute classe incomplète dès l'instanciation.
+2. Tu écris une fonction `notify_client(sender, message)`. Elle doit accepter ta classe `SmsSender` et une classe externe d'une bibliothèque que tu ne peux pas modifier. Les deux ont simplement une méthode `.send(message)`.
+
+<Solution>
+
+1. `ABC` : les trois classes partagent une méthode concrète (`format_header()`) et doivent bloquer l'instanciation tant que `export(rows)` manque.
+2. `typing.Protocol` : tu ne peux pas modifier l'héritage de la classe externe, et il suffit qu'elle possède `.send(message)`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une classe abstraite hérite de `abc.ABC` et déclare des méthodes abstraites avec `@abstractmethod`[^python-doc-abc].
+- Tant qu'il reste au moins une méthode abstraite non redéfinie, Python refuse l'instanciation avec une `TypeError`[^python-doc-abc].
+- Une classe abstraite peut contenir des méthodes concrètes partagées par ses sous-classes[^python-doc-abc].
+- Avec `@property`, `@classmethod` ou `@staticmethod`, `@abstractmethod` se place toujours au plus près de `def`[^python-doc-abc].
+- `ABC` impose un contrat par héritage à l'exécution, tandis que `typing.Protocol` décrit un contrat structurel sans héritage[^python-doc-typing].
+
+</Notion>
+
+<Notion id="polymorphisme" titre="Le polymorphisme : une même méthode, des comportements différents">
+
+Au marché de Sandaga à Dakar, Fatou encaisse ses ventes de beignets de plusieurs façons. Ses clients paient en espèces, par Wave, par Orange Money ou parfois avec un bon d'achat. Son neveu Ibrahima veut écrire une fonction `checkout(mode, amount)` qui encaisse une commande, quel que soit le moyen choisi.
+
+Sa première idée est d'écrire une suite de `if isinstance(...)` pour tester la classe de `mode`. Si `mode` est un `CashPayment`, il appelle `pay_cash()`. Si c'est un `WavePayment`, il appelle `pay_wave()`. Mais dès que Fatou ajoute un nouveau moyen de paiement, Ibrahima doit modifier `checkout()`. Il doit aussi mettre à jour chaque autre fonction qui teste le type de `mode`.
+
+Ce réflexe rend le code fragile et répétitif. Pour éviter ces cascades de conditions, la programmation orientée objet repose sur le **polymorphisme** (*polymorphism*).
+
+### Une même méthode, plusieurs comportements
+
+Le polymorphisme consiste à appeler la même méthode sur des objets de classes différentes. Chaque objet exécute alors le comportement propre à sa classe[^python-doc-tutorial-classes]. En Python, on évite ainsi de tester le type des objets avant d'agir[^python-doc-glossary]. Le mot vient du grec et signifie « plusieurs formes ». Une même interface prend plusieurs formes selon l'objet qui la reçoit.
+
+Ce principe apporte un avantage majeur : il sépare le code qui appelle du code qui exécute. La fonction `checkout()` sait seulement qu'elle doit appeler `pay(amount)`. Elle n'a pas besoin de connaître la liste de tous les moyens de paiement du marché. Demain, Ibrahima pourra créer une classe `FreeMoneyPayment` dans un nouveau fichier. La fonction `checkout()` continuera de fonctionner sans aucune modification.
+
+Tu peux voir ce principe comme une prise électrique murale à Dakar. Que tu branches un chargeur de téléphone, un ventilateur ou un fer à repasser, tu fais toujours le même geste. La prise fournit le courant sans savoir quel appareil est branché. Chaque appareil réagit ensuite selon sa propre fonction interne.
+
+Cette analogie a une limite importante. Une prise murale fournit simplement du courant sans vérifier de paramètres. En Python, les objets doivent partager le même nom de méthode. Ils doivent aussi accepter des arguments compatibles et renvoyer un résultat cohérent.
+
+![Schéma du polymorphisme : un seul appel mode.pay(1500) sans if isinstance(...) déclenche trois comportements différents selon la classe de l'objet (CashPayment, WavePayment et GiftVoucher).](./assets/polymorphisme-schema.svg)
+
+### Comment Python choisit la bonne méthode
+
+Lorsque Python exécute `mode.pay(1500)`, il ne regarde pas le nom de la variable `mode`. Il inspecte directement l'objet rangé dans `mode` à cet instant précis. Il cherche ensuite la méthode `pay` sur la classe réelle de cet objet.
+
+Dans une hiérarchie avec héritage, plusieurs sous-classes peuvent redéfinir une méthode héritée de leur classe parente. En Python, toutes les méthodes sont résolues dynamiquement à l'exécution. Même si une fonction manipule un objet via sa classe parente, Python exécute la version de la sous-classe réelle[^python-doc-tutorial-classes]. Ce choix se fait automatiquement à chaque appel, sans aucun `if` de ta part.
+
+Tu as déjà profité de ce mécanisme sans le nommer. Quand tu écris `len(collection)`, Python appelle la méthode spéciale `__len__()` de l'objet. Cela marche sur une chaîne `str`, une liste `list` ou un dictionnaire `dict`. De même, la boucle `for` parcourt n'importe quel itérable en appelant son protocole d'itération (`__iter__()`). Une seule syntaxe fonctionne sur des types très différents.
+
+<Exemple titre="Exemple 1 : remplacer if isinstance() par une fonction polymorphe">
+
+```python
+from abc import ABC, abstractmethod
+
+
+class PaymentMethod(ABC):
+    @abstractmethod
+    def pay(self, amount: int) -> str:
+        pass
+
+
+class CashPayment(PaymentMethod):
+    def pay(self, amount: int) -> str:
+        return f"Espèces reçues : {amount} FCFA"
+
+
+class WavePayment(PaymentMethod):
+    def __init__(self, phone: str) -> None:
+        self.phone = phone
+
+    def pay(self, amount: int) -> str:
+        return f"Wave ({self.phone}) : {amount} FCFA"
+
+
+class OrangeMoneyPayment(PaymentMethod):
+    def __init__(self, phone: str) -> None:
+        self.phone = phone
+
+    def pay(self, amount: int) -> str:
+        return f"Orange Money ({self.phone}) : {amount} FCFA"
+
+
+def checkout(payments: list[PaymentMethod], amount: int) -> None:
+    # Aucun if isinstance(...) : chaque objet exécute son propre pay()
+    for mode in payments:
+        print(mode.pay(amount))
+
+
+today_modes: list[PaymentMethod] = [
+    CashPayment(),
+    WavePayment("77 123 45 67"),
+    OrangeMoneyPayment("78 987 65 43"),
+]
+checkout(today_modes, 1500)
+```
+
+```text
+Espèces reçues : 1500 FCFA
+Wave (77 123 45 67) : 1500 FCFA
+Orange Money (78 987 65 43) : 1500 FCFA
+```
+
+La fonction `checkout()` contient une seule ligne dans sa boucle : `mode.pay(amount)`. Si Fatou accepte un quatrième moyen de paiement demain, Ibrahima crée une nouvelle sous-classe avec `pay()`. Il n'a rien à modifier dans `checkout()`.
+
+</Exemple>
+
+### Le *duck typing* : le polymorphisme sans héritage
+
+Dans de nombreux langages comme Java, deux objets doivent partager une classe parente ou une interface explicite. Sans ce lien, une fonction ne peut pas les traiter ensemble. En Python, l'héritage commun n'est même pas obligatoire.
+
+Python pratique le **duck typing** : ce style ne vérifie pas le type d'un objet avant d'agir[^python-doc-glossary]. L'expression vient d'un proverbe anglais bien connu. Si un objet ressemble à un canard et cancane comme un canard, on le traite comme un canard.
+
+Concrètement, si une classe possède une méthode `pay(amount)` compatible, `checkout()` l'accepte à l'exécution. Peu importe que cette classe hérite de `PaymentMethod` ou non. Cette souplesse évite les tests rigides avec `type()` ou `isinstance()`[^python-doc-glossary]. En effet, `isinstance(obj, Classe)` renvoie `True` uniquement pour cette classe ou ses sous-classes[^python-doc-tutorial-classes]. Un test `isinstance()` bloquerait donc des objets pourtant tout à fait capables de payer.
+
+Pour garder des *type hints* précis, tu peux combiner cette liberté avec `typing.Protocol`. Tu as vu cet outil dans la leçon sur les classes abstraites. Un `Protocol` décrit les méthodes attendues pour un *type checker* statique sans imposer d'héritage. C'est ce qu'on appelle le sous-typage structurel[^python-doc-typing]. Ainsi, une classe abstraite (`ABC`) impose un contrat explicite par héritage[^python-doc-glossary]. À l'inverse, `Protocol` vérifie le contrat uniquement par la forme de l'objet[^python-doc-typing].
+
+<Exemple titre="Exemple 2 : duck typing et Protocol sans héritage commun">
+
+```python
+from typing import Protocol
+
+
+class Payable(Protocol):
+    def pay(self, amount: int) -> str: ...
+
+
+class WavePayment:
+    def __init__(self, phone: str) -> None:
+        self.phone = phone
+
+    def pay(self, amount: int) -> str:
+        return f"Wave ({self.phone}) : {amount} FCFA"
+
+
+class GiftVoucher:
+    # Aucun héritage de PaymentMethod ni de Payable
+    def __init__(self, code: str) -> None:
+        self.code = code
+
+    def pay(self, amount: int) -> str:
+        return f"Bon d'achat {self.code} : {amount} FCFA"
+
+
+def process_all(payments: list[Payable], amount: int) -> None:
+    for mode in payments:
+        print(mode.pay(amount))
+
+
+modes: list[Payable] = [
+    WavePayment("77 123 45 67"),
+    GiftVoucher("SANDAGA-2026"),
+]
+process_all(modes, 2000)
+```
+
+```text
+Wave (77 123 45 67) : 2000 FCFA
+Bon d'achat SANDAGA-2026 : 2000 FCFA
+```
+
+`WavePayment` et `GiftVoucher` n'ont aucune classe parente commune (comme plus haut, `...` dans `Payable` remplace `pass`). Pourtant, la boucle `process_all()` les traite de manière identique grâce au *duck typing*. Les *type hints* avec `Payable` restent propres et vérifiables.
+
+</Exemple>
+
+### EAFP plutôt que LBYL : gérer les objets incompatibles
+
+Que se passe-t-il si quelqu'un glisse dans la liste un objet sans méthode `pay()` ? En Python, deux styles s'opposent face à ce risque[^python-doc-glossary].
+
+Le premier style s'appelle **LBYL** (*Look Before You Leap*, « regarder avant de sauter »). Il consiste à tester des préconditions avec de nombreux `if` avant d'appeler la méthode[^python-doc-glossary]. Par exemple, on vérifie `if isinstance(...)` ou `if hasattr(obj, "pay"):`. Ce style multiplie les conditions et alourdit la lecture.
+
+Le second style, typique de Python, s'appelle **EAFP** (*Easier to Ask for Forgiveness than Permission*). En français, cela signifie « demander pardon plutôt que la permission ». Tu appelles directement la méthode en supposant que l'objet respecte le contrat. Si la méthode manque, Python lève `AttributeError`, que tu attrapes avec `try` et `except`. Ce style reste plus lisible et rapide dans le cas normal où les objets sont valides[^python-doc-glossary].
+
+<Exemple titre="Exemple 3 : calculer des frais de livraison avec le style EAFP">
+
+```python
+class MotoDelivery:
+    def __init__(self, km: int) -> None:
+        self.km = km
+
+    def fee(self) -> int:
+        return 500 + 200 * self.km
+
+
+class WalkDelivery:
+    def fee(self) -> int:
+        return 300
+
+
+class InvalidEntry:
+    # Oubli volontaire de la méthode fee()
+    pass
+
+
+def total_delivery_cost(deliveries: list) -> int:
+    total = 0
+    for item in deliveries:
+        try:
+            # Style EAFP : on appelle directement fee()
+            total += item.fee()
+        except AttributeError:
+            print(f"Objet ignoré (pas de méthode fee) : {type(item).__name__}")
+    return total
+
+
+batch = [MotoDelivery(3), WalkDelivery(), InvalidEntry()]
+print(f"Total livraison : {total_delivery_cost(batch)} FCFA")
+```
+
+```text
+Objet ignoré (pas de méthode fee) : InvalidEntry
+Total livraison : 1400 FCFA
+```
+
+L'appel `item.fee()` réussit directement pour `MotoDelivery` et `WalkDelivery`. Lorsque `InvalidEntry` arrive dans la boucle, le bloc `except AttributeError` intercepte l'anomalie. L'attribut `type(item).__name__` affiche le nom exact de la classe fautive, et la tournée continue.
+
+</Exemple>
+
+### Respecter le contrat entre toutes les classes
+
+Pour que le polymorphisme reste fiable, toutes les classes doivent respecter la même signature de méthode. Si `CashPayment.pay(self, amount)` prend un entier et renvoie une chaîne, `WavePayment.pay()` doit faire pareil. Si une classe attend un second argument obligatoire comme `currency`, l'appel `mode.pay(1500)` lèvera une `TypeError`.
+
+La valeur de retour doit aussi garder le même sens. Si une fonction additionne les résultats de `mode.fee()`, chaque classe doit renvoyer un nombre, jamais `None` ni un texte. Lorsque plusieurs classes partagent un contrat important, utilise une `ABC` ou un `Protocol` pour figer cette signature clairement.
+
+<Erreur titre="Garder des cascades de if isinstance(...) par habitude">
+
+**Symptôme** : une fonction contient un long bloc `if isinstance(obj, A): ... elif isinstance(obj, B): ...` pour choisir quelle méthode appeler.
+
+**Cause** : tu appliques un réflexe procédural qui force ta fonction à connaître toutes les classes possibles. Chaque nouvelle classe oblige à modifier cette fonction.
+
+**Correction** : donne une méthode portant le même nom (par exemple `pay()` ou `fee()`) à chaque classe. Remplace ensuite tout le bloc `if/elif` par un seul appel `obj.pay()`.
+
+</Erreur>
+
+<Erreur titre="AttributeError ou TypeError sur une signature différente">
+
+**Symptôme** : Python lève `AttributeError: '...' object has no attribute 'pay'` ou `TypeError: pay() missing 1 required positional argument`.
+
+**Cause** : une classe a nommé sa méthode autrement (par exemple `charge()` au lieu de `pay()`). Ou bien elle attend un nombre de paramètres différent des autres classes.
+
+**Correction** : aligne exactement le nom de la méthode et ses paramètres sur toutes les classes concernées. Utilise une `ABC` ou un `Protocol` pour repérer ces écarts plus tôt.
+
+</Erreur>
+
+<MiniExercice id="polymorphisme-1">
+
+Ibrahima a écrit la fonction suivante pour calculer le tarif de livraison d'une commande à Dakar :
+
+```python
+class MotoDelivery:
+    def moto_cost(self) -> int:
+        return 1000
+
+
+class WalkDelivery:
+    def walk_cost(self) -> int:
+        return 300
+
+
+def delivery_fee(mode: object) -> int:
+    if isinstance(mode, MotoDelivery):
+        return mode.moto_cost()
+    if isinstance(mode, WalkDelivery):
+        return mode.walk_cost()
+    raise TypeError("Mode inconnu")
+```
+
+Réécris ces classes et la fonction `delivery_fee()` de façon polymorphe pour supprimer tous les `isinstance()`. Ajoute ensuite une classe `TricycleDelivery` facturant `1500` FCFA sans modifier `delivery_fee()`.
+
+<Solution>
+
+Il faut donner la même méthode `cost(self) -> int` aux trois classes. Ensuite, `delivery_fee()` appelle directement `mode.cost()`.
+
+```python
+class MotoDelivery:
+    def cost(self) -> int:
+        return 1000
+
+
+class WalkDelivery:
+    def cost(self) -> int:
+        return 300
+
+
+class TricycleDelivery:
+    def cost(self) -> int:
+        return 1500
+
+
+def delivery_fee(mode) -> int:
+    return mode.cost()
+
+
+for mode in [MotoDelivery(), WalkDelivery(), TricycleDelivery()]:
+    print(delivery_fee(mode))
+```
+
+```text
+1000
+300
+1500
+```
+
+Chaque classe expose désormais l'interface `cost()`. On peut ajouter `TricycleDelivery` (et n'importe quel autre transport) sans jamais toucher à `delivery_fee()`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="polymorphisme-2">
+
+On dispose de la fonction suivante :
+
+```python
+def collect_payment(mode, amount: int) -> str:
+    return mode.pay(amount)
+```
+
+Une nouvelle classe `LoyaltyCard` est écrite sans hériter de `PaymentMethod`. Elle définit `def pay(self, amount: int) -> str:`.
+
+1. L'appel `collect_payment(LoyaltyCard(), 500)` fonctionne-t-il à l'exécution ? Pourquoi ?
+2. Que se passe-t-il à l'exécution si la méthode de `LoyaltyCard` s'appelle `charge(self, amount: int)` à la place de `pay` ?
+
+<Solution>
+
+1. **Oui**, l'appel fonctionne à l'exécution. Grâce au *duck typing*, Python n'exige aucun lien d'héritage. Il lui suffit que l'objet passé à `collect_payment()` possède une méthode `pay()` compatible.
+2. Si la méthode s'appelle `charge`, Python lève une exception `AttributeError` lors de l'appel `mode.pay(amount)`. En effet, `LoyaltyCard` ne possède pas d'attribut `pay`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le **polymorphisme** permet d'appeler la même méthode sur des objets de classes différentes. Chaque objet exécute son propre comportement.
+- Remplace les cascades de `if isinstance(...)` par un appel direct à une méthode commune. Tu pourras ajouter de nouvelles classes sans modifier le code appelant.
+- Grâce au **duck typing**, Python accepte tout objet qui fournit la méthode et les paramètres attendus, même sans héritage commun.
+- Le style **EAFP** (`try` / `except AttributeError`) et les contrats (`ABC` ou `typing.Protocol`) rendent le polymorphisme sûr et lisible.
+
+</Notion>
+
+<Notion id="concevoir-classes" titre="Concevoir ses classes : responsabilités et modélisation">
+
+À Dakar, Ibrahima veut informatiser la caisse du stand de beignets de Fatou au marché de Sandaga. Il écrit d'abord une seule classe `StandManager` qui fait tout. Elle lit la saisie avec `input()` et calcule le prix. Ensuite, elle retire du stock, écrit le reçu dans un fichier et l'affiche avec `print()`.
+
+Au bout d'une semaine, Fatou veut ajouter une remise pour les gros clients. Ibrahima modifie sa classe, mais il casse l'écriture du fichier. Pour vérifier son calcul de remise, il doit aussi retaper des chiffres au clavier à chaque essai.
+
+Le problème ne vient pas de Python. Il vient de la façon dont le code est découpé avant même d'écrire la première ligne. Quand une seule classe mélange saisie, calcul, stock et affichage, chaque modification risque de casser le reste.
+
+### Une responsabilité claire par classe
+
+En Python, une **classe** (*class*) regroupe des données et des fonctions qui agissent sur ces données[^python-doc-classes]. Mais regrouper ne veut pas dire tout mélanger au même endroit. Le principe de **responsabilité unique** (*single responsibility*) donne un seul rôle clair à chaque brique du programme.
+
+Pose-toi cette question : « pour quelle raison cette classe doit-elle changer ? » Si tu trouves deux raisons différentes, découpe la classe. Par exemple, le format du reçu et la règle de remise n'évoluent jamais pour les mêmes motifs.
+
+Le guide de conception de Python rappelle que la simplicité vaut mieux que la complexité[^pep-0020]. Si une implémentation s'explique facilement, elle part souvent sur une bonne base[^pep-0020]. Une petite brique qui fait une seule chose reste plus facile à spécifier et à écrire qu'un gros bloc[^python-howto-functional].
+
+Pour le stand de Sandaga, on sépare quatre rôles distincts :
+
+- représenter une ligne de vente (produit, quantité, prix unitaire) ;
+- calculer un total ou une remise ;
+- suivre les quantités disponibles en stock ;
+- dialoguer avec l'utilisateur et enregistrer les reçus sur disque.
+
+### Fonction simple, dataclass ou vraie classe ?
+
+Python accepte la programmation orientée objet, mais il ne l'impose pas partout[^python-howto-functional]. Avant d'écrire `class`, pose-toi trois questions simples pour choisir l'outil le plus léger.
+
+Si tu dois juste faire un calcul sans état à retenir, écris une **fonction** (*function*). Calculer une remise ou une taxe dépend uniquement des arguments reçus. Une fonction suffit, et tu évites une classe inutile avec une seule méthode.
+
+Si tu veux seulement grouper plusieurs champs nommés, utilise une **dataclass** (classe de données). Le décorateur `@dataclass` génère automatiquement `__init__()` et `__repr__()` à partir de tes attributs typés[^python-doc-dataclasses]. Avec `frozen=True`, Python lève même une erreur si on tente de modifier un champ[^python-doc-dataclasses].
+
+Crée une vraie classe seulement quand un état interne et ses règles doivent vivre ensemble[^python-doc-classes]. C'est le cas d'un stock : il retient les quantités et bloque les retraits impossibles. Nomme tes classes en `CapWords` (une majuscule à chaque mot, comme `SaleLine`) selon PEP 8[^pep-0008]. Décide quels attributs sont publics, et expose directement les données simples sans accesseurs (méthodes `get_...` inutiles)[^pep-0008].
+
+### Préférer la composition à l'héritage
+
+Une fois tes classes identifiées, comment les relier entre elles ? Python propose deux chemins : l'héritage et la composition.
+
+L'héritage modélise une relation « est un ». Une sous-classe reprend les méthodes de sa classe de base et peut en redéfinir certaines[^python-doc-classes]. C'est utile pour spécialiser une exception métier ou une variante précise d'un même type d'objet.
+
+La composition modélise une relation « a un ». Une caisse n'est pas un stock : elle *a un* stock. Place un objet `Stock` dans un attribut de `CashRegister`. Tu pourras ainsi remplacer ce composant ou le tester à part sans réécrire la caisse.
+
+L'héritage excessif crée vite un piège. Imagine deux modes de paiement et deux formats de reçu. Avec l'héritage, il faudrait quatre sous-classes pour couvrir toutes les combinaisons. Avec la composition, tu assembles juste deux petits objets indépendants selon le besoin.
+
+Parfois, plusieurs composants doivent offrir les mêmes méthodes, comme deux façons d'enregistrer un reçu. Utilise alors le module `abc` pour définir une classe de base abstraite qui fixe le contrat[^python-doc-abc]. Python empêche d'instancier une sous-classe tant que ses méthodes abstraites ne sont pas toutes écrites[^python-doc-abc].
+
+### Isoler la logique métier des entrées/sorties
+
+Dans le stand de Fatou, les calculs, remises et contrôles de stock forment la **logique métier** (*business logic*). À l'opposé, `input()`, `print()` et les fichiers forment les **entrées/sorties** (*input/output*).
+
+Afficher à l'écran ou écrire sur disque sont des effets de bord qui touchent le monde extérieur[^python-howto-functional]. Si tu mets `input()` et `print()` dans tes calculs, tes tests devront simuler un clavier. Tu ne pourras pas non plus réutiliser ce code dans un autre contexte, comme une interface web.
+
+La bonne pratique consiste à isoler la logique métier au centre du programme. Tes fonctions et classes reçoivent des paramètres, renvoient des résultats ou lèvent `ValueError`. Tout en haut, une fine couche d'interface gère `input()`, `print()` et les fichiers. Une fonction isolée sans dépendance au système se teste ainsi facilement unitairement[^python-howto-functional]. Utilise par exemple `assert` pour vérifier chaque cas en une ligne.
+
+Pense à un étal bien organisé à Sandaga : Fatou prépare les beignets et Ibrahima tient la caisse. Un livreur assure les courses : s'il change de moto, Fatou ne change pas sa recette. En code, c'est pareil, mais chaque classe garde une frontière encore plus stricte qu'au marché.
+
+![Schéma de séparation entre la couche entrées/sorties (input, print, fichiers CSV) en haut et la logique métier testable au centre, avec CashRegister (record) qui contient un Stock (remove), SaleLine en dataclass et la fonction pure compute_discount()](./assets/concevoir-classes-schema.svg)
+
+<Exemple titre="Exemple 1 : fonction, dataclass et classe selon le rôle">
+
+```python title="sandaga_core.py"
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class SaleLine:
+    """Représente une ligne de vente immuable."""
+
+    item: str
+    quantity: int
+    unit_price: int
+
+
+def compute_discount(amount: int, rate: float) -> int:
+    """Calcule le montant net après remise (sans état interne)."""
+    if not 0 <= rate <= 1:
+        raise ValueError("Le taux doit être entre 0 et 1.")
+    return round(amount * (1 - rate))
+
+
+class Stock:
+    """Gère les quantités disponibles (état + règles métier)."""
+
+    def __init__(self, quantities: dict[str, int]) -> None:
+        # On copie le dictionnaire pour protéger l'état interne
+        self._quantities = dict(quantities)
+
+    def remove(self, item: str, quantity: int) -> None:
+        if quantity <= 0:
+            raise ValueError("La quantité doit être positive.")
+        available = self._quantities.get(item, 0)
+        if quantity > available:
+            raise ValueError(f"Stock insuffisant pour {item}.")
+        self._quantities[item] -= quantity
+
+    def remaining(self, item: str) -> int:
+        return self._quantities.get(item, 0)
+
+
+line = SaleLine(item="beignet", quantity=10, unit_price=100)
+stock = Stock({"beignet": 50})
+stock.remove(line.item, line.quantity)
+net = compute_discount(line.quantity * line.unit_price, 0.1)
+
+print(f"{line.item} : {net} FCFA, reste {stock.remaining('beignet')}")
+```
+
+```text
+beignet : 900 FCFA, reste 40
+```
+
+Chaque brique a un rôle précis : `SaleLine` porte les données et `compute_discount` calcule sans état. De son côté, `Stock` protège les quantités, et l'affichage final confirme le montant net (`900 FCFA`) et le reste (`40`).
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : composition et contrat abstrait pour tester sans fichier">
+
+```python title="sandaga_export.py"
+from abc import ABC, abstractmethod
+
+
+class ReceiptWriter(ABC):
+    """Contrat abstrait pour enregistrer un reçu."""
+
+    @abstractmethod
+    def write(self, text: str) -> None:
+        """Enregistre le texte du reçu."""
+
+
+class MemoryWriter(ReceiptWriter):
+    """Faux composant en mémoire pour les tests."""
+
+    def __init__(self) -> None:
+        self.saved: list[str] = []
+
+    def write(self, text: str) -> None:
+        self.saved.append(text)
+
+
+class CashRegister:
+    """Caisse qui délègue l'enregistrement par composition."""
+
+    def __init__(self, writer: ReceiptWriter) -> None:
+        self.writer = writer
+
+    def record(self, item: str, total: int) -> None:
+        self.writer.write(f"{item}: {total} FCFA")
+
+
+writer = MemoryWriter()
+register = CashRegister(writer)
+register.record("bissap", 1500)
+
+assert writer.saved == ["bissap: 1500 FCFA"]
+print("Reçus enregistrés :", writer.saved)
+```
+
+```text
+Reçus enregistrés : ['bissap: 1500 FCFA']
+```
+
+`CashRegister` possède un `ReceiptWriter` par composition et ignore où le texte part vraiment. Avec `MemoryWriter`, on vérifie la caisse en mémoire sans créer aucun fichier sur disque.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : isoler la logique métier des entrées/sorties">
+
+```python title="sandaga_separation.py"
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class OrderResult:
+    item: str
+    quantity: int
+    total: int
+
+
+def process_order(
+    stock: dict[str, int], item: str, quantity: int, unit_price: int
+) -> OrderResult:
+    """Logique métier : valide, met à jour le stock et renvoie le résultat."""
+    if quantity <= 0:
+        raise ValueError("La quantité doit être positive.")
+    available = stock.get(item, 0)
+    if quantity > available:
+        raise ValueError("Stock insuffisant.")
+    stock[item] = available - quantity
+    return OrderResult(item=item, quantity=quantity, total=quantity * unit_price)
+
+
+def format_receipt(result: OrderResult) -> str:
+    """Prépare le texte sans l'afficher directement."""
+    return f"Vente : {result.quantity} {result.item} = {result.total} FCFA"
+
+
+# Tests rapides de la logique métier sans input() ni print()
+inventory = {"beignet": 20}
+result = process_order(inventory, "beignet", 5, 100)
+assert result.total == 500
+assert inventory["beignet"] == 15
+
+# Couche d'affichage tout au bout
+print(format_receipt(result))
+```
+
+```text
+Vente : 5 beignet = 500 FCFA
+```
+
+La fonction `process_order` ne contient ni `input()` ni `print()`. Elle renvoie un `OrderResult` vérifié par les deux `assert`, tandis que `print()` reste tout en bas.
+
+</Exemple>
+
+<Erreur titre="Créer une classe pour un simple calcul sans état">
+
+Quand on débute, on transforme parfois chaque fonction en classe, même sans donnée à conserver :
+
+```python
+class DiscountCalculator:
+    def apply(self, amount: int, rate: float) -> int:
+        return round(amount * (1 - rate))
+```
+
+Cette classe n'a aucun attribut dans `__init__` et oblige à écrire `DiscountCalculator().apply(1000, 0.1)`. Remplace-la par une simple fonction :
+
+```python
+def apply_discount(amount: int, rate: float) -> int:
+    return round(amount * (1 - rate))
+```
+
+</Erreur>
+
+<Erreur titre="Mélanger input() ou print() dans la logique métier">
+
+Si tu écris `input()` ou `print()` dans une méthode de calcul, tu bloques tes tests automatiques :
+
+```python
+class Stock:
+    def sell(self, available: int) -> None:
+        qty = int(input("Quantité ? "))
+        if qty > available:
+            print("Pas assez de stock !")
+```
+
+Impossible ici de tester la règle avec `assert` sans bloquer sur le clavier. Passe `qty` en paramètre et lève `ValueError` si le stock manque :
+
+```python
+class Stock:
+    def check_available(self, qty: int, available: int) -> None:
+        if qty > available:
+            raise ValueError("Pas assez de stock.")
+```
+
+</Erreur>
+
+<MiniExercice id="concevoir-classes-1">
+
+À Abidjan, Aminata gère un kiosque de jus de bissap et de gingembre. Pour chaque besoin, choisis entre une fonction simple, une dataclass ou une classe avec méthodes. Justifie chaque choix en une phrase :
+
+1. Représenter un flacon vendu avec son parfum, son volume en millilitres et son prix.
+2. Calculer les frais de 2 % d'un paiement mobile à partir d'un montant donné.
+3. Suivre la caisse du jour en encaissant des ventes et en refusant un retrait trop grand.
+
+<Solution>
+
+1. Dataclass (`@dataclass(frozen=True)`) : il faut juste grouper des données nommées sans état complexe.
+2. Fonction simple : c'est un calcul pur sans état interne à mémoriser entre deux appels.
+3. Classe avec méthodes : il faut garder l'état du solde et protéger les règles d'encaissement et de retrait.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="concevoir-classes-2">
+
+Ibrahima a écrit cette fonction difficile à tester parce qu'elle lit le clavier et affiche le résultat :
+
+```python
+def ask_and_compute_fee() -> None:
+    amount = int(input("Montant en FCFA : "))
+    if amount <= 0:
+        print("Montant invalide")
+    else:
+        print("Frais :", round(amount * 0.02))
+```
+
+Écris une fonction `compute_fee(amount: int) -> int` qui lève `ValueError` si `amount` vaut zéro ou moins. Vérifie ensuite le cas normal et le cas d'erreur avec `assert`.
+
+<Solution>
+
+```python
+def compute_fee(amount: int) -> int:
+    """Calcule les frais de 2 % sur un montant positif."""
+    if amount <= 0:
+        raise ValueError("Le montant doit être positif.")
+    return round(amount * 0.02)
+
+
+assert compute_fee(1000) == 20
+
+try:
+    compute_fee(0)
+    assert False, "Une ValueError aurait dû être levée"
+except ValueError:
+    pass
+```
+
+En retirant `input()` et `print()`, `compute_fee` reçoit un entier, renvoie un entier ou lève `ValueError`. Les deux `assert` valident la règle métier automatiquement sans saisie clavier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Donne une responsabilité unique et facile à expliquer à chaque classe ou fonction.
+- Utilise une fonction pour un calcul pur et une `dataclass` pour grouper des données.
+- Réserve la classe complète aux cas qui lient un état interne et ses règles.
+- Préfère la composition (« a un ») à l'héritage (« est un ») pour échanger des composants sans casser le reste.
+- Isole la logique métier des entrées/sorties (`input()`, `print()`, fichiers) afin de la tester automatiquement avec `assert`.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="AttributeError après avoir oublié super().__init__()">
+
+**Symptôme** : Python lève `AttributeError: 'RefrigeratedParcel' object has no attribute 'weight_kg'` quand tu accèdes à un attribut du parent.
+
+**Cause** : tu as redéfini `__init__` dans la sous-classe sans appeler `super().__init__(...)` (leçon 1). Les attributs du parent n'ont donc jamais été créés.
+
+**Correction** : appelle `super().__init__(...)` avec les arguments attendus au tout début du `__init__` de la sous-classe.
+
+</Erreur>
+
+<Erreur titre="TypeError en passant une instance à issubclass()">
+
+**Symptôme** : Python lève `TypeError: issubclass() arg 1 must be a class` lors d'une vérification de type.
+
+**Cause** : tu as passé une instance (créée avec des parenthèses, comme `ExpressParcel()`) à `issubclass()` au lieu d'une classe (leçon 1).
+
+**Correction** : utilise `isinstance(objet, Classe)` pour tester une instance. Réserve `issubclass(SousClasse, ClasseParente)` pour comparer deux classes.
+
+</Erreur>
+
+<Erreur titre="RecursionError : oublier le tiret bas dans un setter">
+
+**Symptôme** : Python plante à la création ou à la modification de l'objet avec `RecursionError: maximum recursion depth exceeded`.
+
+**Cause** : dans la méthode décorée par `@price.setter`, tu as écrit `self.price = value` au lieu de `self._price = value` (leçon 3). Le setter s'appelle lui-même en boucle infinie.
+
+**Correction** : stocke toujours la donnée interne dans `self._attribut` dans le getter et le setter. Garde `self.attribut` dehors et dans `__init__`.
+
+</Erreur>
+
+<Erreur titre="AttributeError : property '...' of '...' object has no setter">
+
+**Symptôme** : tu modifies un attribut `@property` (comme `lot.total = 5000`) et Python lève `AttributeError: property 'total' of 'BeignetBatch' object has no setter`.
+
+**Cause** : la property est en lecture seule (aucun setter défini). Ou bien tu as donné au setter un autre nom que le getter (leçon 3).
+
+**Correction** : si l'attribut doit rester calculé, ne le modifie pas directement. Sinon, écris `@nom.setter` sur une méthode portant exactement le même nom.
+
+</Erreur>
+
+<Erreur titre="TypeError : Can't instantiate abstract class ...">
+
+**Symptôme** : Python lève `TypeError: Can't instantiate abstract class IncompleteWave without an implementation for abstract method 'pay'` (ou `with abstract method` en 3.11).
+
+**Cause** : tu instancies une classe abstraite (`ABC`) ou une sous-classe incomplète. Au moins une méthode ou propriété `@abstractmethod` manque encore (leçon 4).
+
+**Correction** : crée uniquement des instances de sous-classes concrètes. Implémente chaque méthode abstraite héritée avec la même signature.
+
+</Erreur>
+
+<Resume>
+
+- L'**héritage** (`class Enfant(Parent):`) modélise « est un » ; `super()` réutilise le parent et `issubclass()` vérifie le lien entre deux classes.
+- La **composition** modélise « a un » : une classe reçoit un composant dans `__init__` et lui délègue une tâche.
+- `@property` expose un attribut calculé en lecture seule ; `@nom.setter` valide l'écriture et stocke dans `self._nom`.
+- `abc.ABC` et `@abstractmethod` bloquent l'instanciation d'une classe incomplète ; `typing.Protocol` décrit un contrat sans héritage.
+- Le **polymorphisme** et le *duck typing* remplacent les cascades de `if isinstance(...)` par un appel direct, souvent en style EAFP.
+- Donne une responsabilité unique à chaque brique et isole la logique métier des entrées/sorties (`input()`, `print()`, fichiers).
+- Passe maintenant aux exercices `0.1-ex70` à `0.1-ex73`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `ABC` (l', f.) | *Abstract Base Class* | Abréviation usuelle de classe de base abstraite en Python (`abc.ABC`) | « a-bé-cé » |
+| `AttributeError` (l', f.) | erreur d'attribut | Exception levée par Python quand on tente d'accéder à un attribut inexistant ou de modifier un attribut en lecture seule | « a-tri-biout-è-reur » |
+| classe abstraite (la) | *abstract class*, *abstract base class*, `ABC` | Modèle incomplet héritant de `abc.ABC` qui définit un contrat de méthodes obligatoires et ne peut pas être instancié tant qu'il reste au moins une méthode abstraite non redéfinie | — |
+| classe parente (la) | *parent class*, *base class* | Classe dont une autre classe hérite des attributs et des méthodes | — |
+| composition (la) | *composition* | Conception où une classe contient des objets d'autres classes dans ses attributs (relation « a un ») pour leur déléguer des tâches | — |
+| délégation (la) | *delegation* | Technique orientée objet où une classe confie une tâche à un autre objet qu'elle conserve en attribut | — |
+| `duck typing` (le) | typage par comportement | Style de programmation qui ne vérifie pas le type d'un objet avant d'agir, mais appelle directement la méthode attendue en supposant qu'elle existe | « deuk taï-ping » |
+| `EAFP` | *Easier to Ask for Forgiveness than Permission* | Style Python consistant à exécuter directement une opération et à attraper l'exception (`try` / `except`) si elle échoue | « i-a-èf-pi » |
+| entrées/sorties (les, f.) | *input/output*, *I/O* | Échanges d'un programme avec l'extérieur (saisie clavier avec `input()`, affichage avec `print()`, lecture ou écriture de fichiers) | — |
+| `getter` (le) | accesseur, fonction de lecture | Méthode décorée par `@property` appelée automatiquement lors de la lecture d'un attribut | « gué-teur » |
+| héritage (l', m.) | *inheritance* | Mécanisme qui permet à une classe (sous-classe) de réutiliser et d'étendre les attributs et méthodes d'une classe parente | — |
+| `issubclass` | — | Fonction intégrée qui renvoie `True` si une classe est une sous-classe directe ou indirecte d'une autre classe (ou d'elle-même) | « iz-seub-klass » |
+| `LBYL` | *Look Before You Leap* | Style de programmation qui teste explicitement les préconditions avec des `if` avant d'exécuter une opération, à l'opposé d'EAFP | « èl-bi-waï-èl » |
+| logique métier (la) | *business logic* | Ensemble des règles, calculs et validations propres au problème traité, indépendants de l'affichage ou du stockage | — |
+| méthode abstraite (la) | *abstract method* | Méthode décorée par `@abstractmethod` dans une classe abstraite, que toute sous-classe concrète doit obligatoirement redéfinir | — |
+| polymorphisme (le) | *polymorphism* | Capacité d'appeler une même méthode sur des objets de classes différentes, chacun exécutant le comportement propre à sa classe | — |
+| `property` (la) | propriété gérée | Attribut géré par des méthodes de lecture (`@property`), d'écriture (`@nom.setter`) ou de suppression (`@nom.deleter`) via une syntaxe d'attribut simple | « pro-peur-ti » |
+| `Protocol` (le) | protocole structurel | Classe de base du module `typing` qui décrit une interface structurelle vérifiée par un type checker sans imposer d'héritage | « pro-to-kol » |
+| `RecursionError` (la) | erreur de récursion | Exception (sous-classe de `RuntimeError`) levée lorsque l'interpréteur dépasse la profondeur maximale d'appels récursifs | « ri-keur-cheune-è-reur » |
+| redéfinition (la) | *overriding* | Réécriture dans une sous-classe d'une méthode déjà définie dans sa classe parente pour en adapter le comportement | — |
+| responsabilité unique (la) | *single responsibility* | Principe selon lequel chaque classe ou fonction n'a qu'un seul rôle clair et une seule raison de changer | — |
+| `setter` (le) | mutateur, fonction d'écriture | Méthode décorée par `@nom.setter` appelée automatiquement lors de l'affectation d'un attribut pour valider ou transformer la valeur | « sé-teur » |
+| sous-classe (la) | *subclass* | Classe plus précise qui hérite du comportement d'une classe parente (par exemple `ExpressParcel` qui dérive de `Parcel`) | — |
+| `super` | — | Outil intégré appelé comme une fonction qui renvoie un objet intermédiaire pour appeler une méthode de la classe parente (`super().__init__(...)`) | « sou-peur » |
+| `type checker` (le) | vérificateur de types | Outil qui analyse le code sans l'exécuter pour vérifier que les types utilisés correspondent aux type hints (`mypy`, etc.) | « taïp tchè-keur » |
+
+</Vocabulaire>
+
+[^python-doc-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 9 décembre 2026.
+
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 3 décembre 2026.
+
+[^python-doc-datamodel]: Python Software Foundation, [« 3. Data model — Python 3.15.2 documentation »](https://docs.python.org/3/reference/datamodel.html) (anglais), consultée le 17 décembre 2026.
+
+[^realpython-inheritance-composition]: Real Python, [« Inheritance and Composition: A Python OOP Guide »](https://realpython.com/inheritance-composition-python/) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-faq-programming]: Python Software Foundation, [« Programming FAQ — Python 3.15.3 documentation »](https://docs.python.org/3/faq/programming.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-patterns-composition]: Brandon Rhodes, [« The Composition Over Inheritance Principle »](https://python-patterns.guide/gang-of-four/composition-over-inheritance/) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-descriptor]: Python Software Foundation, [« Descriptor guide — Python 3.15.3 documentation »](https://docs.python.org/3/howto/descriptor.html) (anglais), consultée le 17 décembre 2026.
+
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-abc]: Python Software Foundation, [« abc — Abstract Base Classes — Python 3.15.3 documentation »](https://docs.python.org/3/library/abc.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-typing]: Python Software Foundation, [« typing — Support for type hints — Python 3.15.3 documentation »](https://docs.python.org/3/library/typing.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-tutorial-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 17 décembre 2026.
+
+[^pep-0020]: Python Software Foundation, [« PEP 20 – The Zen of Python | peps.python.org »](https://peps.python.org/pep-0020/) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-dataclasses]: Python Software Foundation, [« dataclasses — Data Classes — Python 3.15.3 documentation »](https://docs.python.org/3/library/dataclasses.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-howto-functional]: Python Software Foundation, [« Functional Programming HOWTO — Python 3.15.3 documentation »](https://docs.python.org/3/howto/functional.html) (anglais), consultée le 17 décembre 2026.
