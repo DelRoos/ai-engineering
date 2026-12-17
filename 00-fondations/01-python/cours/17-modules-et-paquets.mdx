@@ -1,0 +1,1521 @@
+---
+id: "0.1"
+chapitre: 17
+titre: "Modules et paquets"
+parcours: "00-fondations"
+objectifs: [O6]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-17
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O6** — représenter un problème avec des classes et organiser son code en modules et paquets réutilisables.
+- Découper un programme en plusieurs fichiers (modules) avec `import`, `from ... import ...` et `as`, sans import circulaire.
+- Structurer un projet en packages et sous-packages avec `__init__.py`, imports absolus ou relatifs et `__all__`.
+- Comprendre comment Python résout un import via `sys.modules`, les modules intégrés et `sys.path`, et éviter le masquage (*shadowing*).
+- Séparer le code importable du lancement direct avec `if __name__ == "__main__":`, `main()` et `__main__.py`.
+- Décrire un paquet avec `pyproject.toml` en `src layout` et l'installer en mode développement (`pip install -e .`).
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 16 du module `0.1` (fonctions, classes, fichiers et exceptions).
+- Les leçons 1 à 4 tournent hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+- La leçon 5 télécharge `setuptools` une fois (environ 1 à 2 Mo) lors de `pip install -e .`.
+
+</Prerequis>
+
+<Pourquoi>
+
+Un seul fichier `.py` suffit pour un petit script. Mais dès qu'un logiciel grandit, tout garder dans un unique fichier devient vite ingérable. Au marché de Sandaga à Dakar, Ibrahima veut réutiliser le calcul de remise de Fatou dans un autre script. À Daloa, Mariam et Koffi doivent ranger dix fichiers de leur coopérative de cacao par thème. À Lomé et à Korhogo, Awa rencontre `ModuleNotFoundError` dès qu'elle lance ses scripts depuis un autre dossier.
+
+Organiser ton code en modules et en paquets évite le copier-coller et facilite les tests. Ce dix-septième chapitre te guide en cinq leçons :
+
+- leçon 1 : découper ton code en plusieurs fichiers et éviter les imports circulaires ;
+- leçon 2 : regrouper tes modules dans un package avec `__init__.py` et choisir entre import absolu et relatif ;
+- leçon 3 : suivre le chemin de recherche de Python (`sys.modules`, `sys.path`) et déjouer le masquage ;
+- leçon 4 : protéger le point d'entrée d'un script avec `if __name__ == "__main__":`, `main()` et `__main__.py` ;
+- leçon 5 : configurer `pyproject.toml` en `src layout` et installer ton paquet avec `pip install -e .`.
+
+</Pourquoi>
+
+<Notion id="plusieurs-fichiers" titre="Découper ton code en plusieurs fichiers">
+
+À Dakar, le stand de beignets de Fatou au marché de Sandaga prend de l'ampleur. Ibrahima a suivi les règles de conception et écrit le fichier `sandaga_core.py`. Mais avec les remises, le suivi du stock et la facturation, ce fichier dépasse maintenant 300 lignes.
+
+Fatou lance aussi un service de livraison par téléphone. Ibrahima veut réutiliser son calcul de remise dans un second script pour les livreurs. Copier-coller les mêmes fonctions dans deux fichiers créerait vite des oublis lors des mises à jour.
+
+Lorsque ton programme grandit, le découper en plusieurs fichiers facilite l'entretien et le partage de code[^python-doc-modules]. Chaque fonction vit alors à un seul endroit, et plusieurs scripts peuvent l'utiliser sans la dupliquer[^python-doc-modules].
+
+### Un fichier `.py` devient un module
+
+En Python, un **module** (*module*) est simplement un fichier contenant des définitions et des instructions Python[^python-doc-modules]. Le nom du module correspond au nom du fichier sans l'extension `.py`[^python-doc-modules]. Par exemple, le fichier `pricing.py` définit le module `pricing`.
+
+Pour nommer tes fichiers, suis la convention PEP 8. Choisis des noms courts et entièrement en minuscules[^pep-0008]. Tu peux ajouter un tiret bas (`_`) entre deux mots si cela rend le nom plus lisible, comme `mobile_money.py`[^pep-0008]. Évite les accents, les espaces et les majuscules dans les noms de fichiers Python.
+
+Chaque module possède son propre **espace de nommage** (*namespace*) privé[^python-doc-modules]. Cet espace sert d'environnement global pour toutes les fonctions écrites dans ce fichier[^python-doc-modules]. Grâce à cette séparation, `pricing.py` et `delivery.py` peuvent tous les deux définir une fonction `compute_total()` sans se gêner.
+
+Pense aux carnets de comptes du stand de Sandaga. Fatou garde un carnet pour les tarifs, un carnet pour le stock et un carnet pour les ventes du jour. Chaque carnet a ses propres colonnes, et Ibrahima ouvre uniquement celui dont il a besoin. En code, l'analogie s'arrête sur un point précis. Sur papier, tu feuillettes deux carnets dans n'importe quel ordre, alors que Python lit chaque fichier de haut en bas.
+
+### Trois façons d'importer depuis un autre fichier
+
+Pour que `main.py` utilise le code de `pricing.py`, place les deux fichiers dans le même dossier. Au chapitre 9, tu as déjà importé des modules de la bibliothèque standard comme `math` ou `collections`. La même instruction **import** fonctionne pour tes propres fichiers placés côte à côte.
+
+La première forme s'écrit `import pricing`. Elle ajoute uniquement le nom `pricing` dans l'espace de nommage du fichier courant, sans y verser directement les fonctions[^python-doc-modules]. Pour appeler une fonction, tu passes par le préfixe du module : `pricing.compute_discount()`. L'origine de chaque outil reste visible à la lecture.
+
+La deuxième forme s'écrit `from pricing import compute_discount`. Elle copie le nom choisi directement dans ton fichier, sans introduire le nom `pricing`[^python-doc-modules]. Tu appelles alors `compute_discount()` tout court. Cette écriture allège le code quand tu appelles souvent une classe ou une fonction précise.
+
+La troisième forme ajoute le mot-clé `as` pour créer un **alias** (*alias*) local, un nom plus court ou différent[^python-doc-modules]. Tu peux écrire `import pricing as pr` pour appeler `pr.compute_discount()`, ou `from pricing import compute_discount as discount`. C'est très utile quand deux modules différents proposent une fonction portant le même nom.
+
+En revanche, évite la syntaxe `from pricing import *`. Elle importe tous les noms du module sauf ceux qui commencent par un tiret bas (`_`)[^python-doc-modules]. Ce raccourci remplit ton fichier avec une liste de noms invisible et peut masquer un nom déjà défini[^python-doc-modules]. Il cache aussi quels noms existent dans l'espace de nommage, ce qui gêne les lecteurs et les outils d'analyse[^pep-0008].
+
+![Schéma montrant le découpage d'un programme en trois fichiers dans le même dossier : main.py en haut importe le module pricing.py avec import pricing et importe la classe Stock depuis stock.py avec from stock import Stock, chacun gardant son espace de nommage privé](./assets/plusieurs-fichiers-schema.svg)
+
+### Ranger tes imports selon PEP 8
+
+Place toujours tes imports tout en haut du fichier. Mets-les après la docstring du module et avant les variables globales[^pep-0008]. Écris un seul module par ligne avec `import`, même si `from ... import a, b` permet de lister plusieurs noms d'un même module[^pep-0008].
+
+PEP 8 recommande aussi de classer tes imports en trois groupes, séparés par une ligne vide[^pep-0008] :
+
+1. les modules de la bibliothèque standard (`csv`, `dataclasses`, `pathlib`) ;
+2. les bibliothèques tierces installées à part ;
+3. tes propres modules locaux (`pricing`, `stock`).
+
+Cet ordre aide toute personne qui ouvre ton fichier à voir d'un coup d'œil de quoi dépend ton programme.
+
+<Exemple titre="Exemple 1 : découper pricing.py et l'importer dans main.py">
+
+Voici d'abord le module `pricing.py`, qui regroupe uniquement la TVA par défaut et le calcul de remise.
+
+{/* ne pas exécuter : nécessite le fichier local pricing.py importé ensuite par main.py */}
+```python title="pricing.py"
+DEFAULT_TVA = 0.18
+
+
+def compute_discount(amount: int, rate: float) -> int:
+    """Calcule le montant net en FCFA après remise."""
+    return round(amount * (1 - rate))
+```
+
+Dans le même dossier, `main.py` importe ce module de deux façons pour comparer l'appel avec préfixe et l'appel direct.
+
+{/* ne pas exécuter : importe le module local pricing.py */}
+```python title="main.py"
+import pricing
+from pricing import compute_discount
+
+price = 5000
+print(pricing.compute_discount(price, 0.1))
+print(compute_discount(price, 0.2))
+print(pricing.DEFAULT_TVA)
+```
+
+```text
+4500
+4000
+0.18
+```
+
+Sortie relevée le 17 décembre 2026. Les deux appels calculent bien la remise, mais `pricing.compute_discount` montre tout de suite dans quel fichier la fonction est définie.
+
+</Exemple>
+
+### Ce que Python fait lors du premier import
+
+Un module contient des définitions de fonctions et de classes. Il peut aussi contenir des instructions ordinaires, comme `print()` ou l'ouverture d'une connexion[^python-doc-modules]. Ces instructions servent à initialiser le module. Python ne les exécute qu'une seule fois, lors du tout premier chargement du module dans la session[^python-doc-modules].
+
+Si `main.py` importe `config`, puis importe `display` qui importe aussi `config`, Python ne relit pas `config.py` une deuxième fois[^python-doc-modules]. Il réutilise le module déjà chargé en mémoire pour gagner du temps[^python-doc-modules].
+
+Ce fonctionnement explique deux règles pratiques. D'abord, tu peux créer un module `config.py` pour partager des constantes entre plusieurs fichiers. Ensuite, évite les affichages ou les calculs lourds au niveau global d'un module importé. Ils s'exécuteraient dès le premier import.
+
+<Exemple titre="Exemple 2 : alias et exécution unique d'un module">
+
+Créons trois fichiers dans le même dossier : `config.py` affiche un message au chargement. Ensuite, `display.py` l'importe avec un alias `cfg`, et `main.py` importe les deux.
+
+{/* ne pas exécuter : nécessite les fichiers locaux config.py et display.py */}
+```python title="config.py"
+print("Chargement de config")
+CURRENCY = "FCFA"
+```
+
+{/* ne pas exécuter : importe le fichier local config.py */}
+```python title="display.py"
+import config as cfg
+
+
+def format_price(amount: int) -> str:
+    """Formate un montant avec la devise définie dans config."""
+    return f"{amount} {cfg.CURRENCY}"
+```
+
+{/* ne pas exécuter : importe les fichiers locaux config.py et display.py */}
+```python title="main.py"
+import config
+import display
+
+print(display.format_price(2500))
+print(config.CURRENCY)
+```
+
+```text
+Chargement de config
+2500 FCFA
+FCFA
+```
+
+Sortie relevée le 17 décembre 2026. Ici, `config` est importé dans `main.py` puis dans `display.py`. Pourtant, `"Chargement de config"` ne s'affiche qu'une seule fois.
+
+</Exemple>
+
+### Éviter les imports circulaires
+
+Parfois, deux fichiers finissent par avoir besoin l'un de l'autre. Par exemple, `orders.py` importe une fonction depuis `billing.py`, pendant que `billing.py` importe la classe `Order` depuis `orders.py`. On appelle cette boucle un **import circulaire** (*circular import*).
+
+Voici pourquoi cela bloque quand les imports sont en haut du fichier. Python commence à lire `orders.py` de haut en bas. Dès la première ligne, il met `orders.py` en pause pour charger `billing.py`. À son tour, `billing.py` exécute `from orders import Order` tout en haut. Mais `orders.py` n'a pas encore atteint la ligne `class Order:` : Python s'arrête donc avec une `ImportError` (une erreur d'importation)[^python-faq-programming].
+
+La meilleure solution consiste à restructurer le code pour casser la boucle[^python-faq-programming]. Déplace la classe ou les constantes partagées dans un troisième fichier, par exemple `models.py`. Les deux autres modules importent alors `models.py`, sans jamais s'importer entre eux.
+
+Deux solutions de dépannage existent si tu ne peux pas encore découper un troisième fichier. Utiliser `import orders` au lieu de `from orders import Order` laisse souvent le module finir son chargement. Cela fonctionne tant que tu n'utilises pas `orders.Order` au niveau global pendant l'import[^python-faq-programming]. En dernier recours, déplace l'import fautif à l'intérieur de la fonction qui en a besoin. Il s'exécutera alors après le chargement complet des modules[^python-faq-programming].
+
+<Exemple titre="Exemple 3 : reproduire un import circulaire et le corriger">
+
+Dans cette première version fautive, `orders.py` et `billing.py` s'importent mutuellement avec `from ... import ...` tout en haut du fichier.
+
+{/* ne pas exécuter : reproduit volontairement un import circulaire entre trois fichiers */}
+```python title="orders.py"
+from billing import compute_total
+
+
+class Order:
+    """Représente une commande client."""
+
+    def __init__(self, amount: int) -> None:
+        self.amount = amount
+
+
+def format_order(amount: int) -> str:
+    """Formate le total TTC d'une commande."""
+    total = compute_total(Order(amount))
+    return f"Total TTC : {total} FCFA"
+```
+
+{/* ne pas exécuter : importe orders.py pendant que orders.py importe billing.py */}
+```python title="billing.py"
+from orders import Order
+
+
+def compute_total(order: Order) -> int:
+    """Calcule le montant TTC d'une commande."""
+    return round(order.amount * 1.18)
+```
+
+{/* ne pas exécuter : lance l'import circulaire */}
+```python title="main.py"
+from orders import format_order
+
+print(format_order(3000))
+```
+
+```text
+ImportError: cannot import name 'Order' from 'orders' (...)
+```
+
+Sortie relevée le 17 décembre 2026 avec Python 3.13 (dernière ligne abrégée pour la lisibilité). Selon la version de Python, le message peut préciser `partially initialized module 'orders' (most likely due to a circular import)`. Pour casser le cycle, déplace `Order` dans un troisième fichier `models.py`.
+
+{/* ne pas exécuter : fichier models.py autonome pour casser le cycle */}
+```python title="models.py"
+class Order:
+    """Représente une commande client."""
+
+    def __init__(self, amount: int) -> None:
+        self.amount = amount
+```
+
+{/* ne pas exécuter : importe le module local models.py */}
+```python title="billing.py"
+from models import Order
+
+
+def compute_total(order: Order) -> int:
+    """Calcule le montant TTC d'une commande."""
+    return round(order.amount * 1.18)
+```
+
+{/* ne pas exécuter : importe les modules locaux billing.py et models.py */}
+```python title="orders.py"
+from billing import compute_total
+from models import Order
+
+
+def format_order(amount: int) -> str:
+    """Formate le total TTC d'une commande."""
+    total = compute_total(Order(amount))
+    return f"Total TTC : {total} FCFA"
+
+
+print(format_order(3000))
+```
+
+```text
+Total TTC : 3540 FCFA
+```
+
+Sortie relevée le 17 décembre 2026. Aucun module ne dépend plus de l'autre en boucle, et chaque fichier garde un rôle clair.
+
+</Exemple>
+
+<Erreur titre="NameError après un import avec from">
+
+**Symptôme :** tu écris `from pricing import compute_discount`, puis plus bas `pricing.compute_discount(5000, 0.1)`. Python affiche `NameError: name 'pricing' is not defined`.
+
+**Cause :** la forme `from ... import ...` copie uniquement le nom demandé dans ton espace de nommage. Elle n'ajoute pas le nom du module `pricing` lui-même[^python-doc-modules].
+
+**Correction :** appelle directement `compute_discount(5000, 0.1)` sans préfixe, ou remplace la ligne d'import par `import pricing`.
+
+</Erreur>
+
+<Erreur titre="ImportError due à un import circulaire">
+
+**Symptôme :** au lancement, Python s'arrête avec `ImportError: cannot import name '...' from '...'` (ou `from partially initialized module '...'`). Pourtant, la classe ou la fonction existe bien dans le fichier cité.
+
+**Cause :** deux modules s'importent mutuellement au sommet du fichier avec `from ... import ...`. Le premier fichier n'a pas encore fini d'être lu quand le second réclame déjà un de ses noms[^python-faq-programming].
+
+**Correction :** extrais la classe ou les fonctions partagées dans un troisième module (comme `models.py`), importé par les deux autres.
+
+</Erreur>
+
+<MiniExercice id="plusieurs-fichiers-1">
+
+Dans un même dossier à Abidjan, tu crées `taxes.py`. Ce fichier définit `TVA_RATE = 0.18` et `add_tax(amount: int) -> int`. Tu crées ensuite `receipt.py` à côté.
+
+Écris les deux variantes pour importer `add_tax` en haut de `receipt.py` : une avec `import`, une avec `from ... import`. Montre ensuite comment appeler `add_tax(1000)` dans chaque cas.
+
+<Solution>
+
+Variante 1, avec `import` :
+
+{/* ne pas exécuter : importe le fichier local taxes.py */}
+```python
+import taxes
+
+print(taxes.add_tax(1000))
+```
+
+Variante 2, avec `from ... import` :
+
+{/* ne pas exécuter : importe la fonction add_tax depuis le fichier local taxes.py */}
+```python
+from taxes import add_tax
+
+print(add_tax(1000))
+```
+
+Raisonnement : `import taxes` rend le module accessible via le préfixe `taxes.`. Cela évite toute ambiguïté sur l'origine de la fonction. Au contraire, `from taxes import add_tax` importe seulement la fonction dans l'espace de nommage courant, sans définir le nom `taxes`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="plusieurs-fichiers-2">
+
+À Douala, un projet de livraison contient `couriers.py` et `routes.py` dans le même dossier. En haut de `couriers.py`, on lit `from routes import assign_route`, suivi de `class Courier:`. En haut de `routes.py`, on lit `from couriers import Courier`, suivi de `def assign_route(courier: Courier) -> str:`. Un troisième fichier `main.py` fait `from couriers import Courier`.
+
+Explique pourquoi `main.py` échoue à l'importation, puis propose une organisation en trois fichiers (avec leurs imports) qui supprime le blocage.
+
+<Solution>
+
+Explication : `main.py` lance l'exécution de `couriers.py` depuis la ligne 1. `couriers.py` met immédiatement sa lecture en pause pour charger `routes.py`, avant même d'atteindre `class Courier:`. Quand `routes.py` exécute `from couriers import Courier`, la classe `Courier` n'existe pas encore dans `couriers.py`, ce qui déclenche `ImportError`.
+
+Organisation corrigée en trois fichiers :
+
+1. Créer `models.py` contenant uniquement `class Courier:` (sans importer `routes`).
+2. Dans `routes.py`, écrire `from models import Courier` puis `def assign_route(courier: Courier) -> str:`.
+3. Dans `couriers.py`, importer `from models import Courier` et `from routes import assign_route`.
+
+Raisonnement : `models.py` ne dépend de personne, donc `routes.py` et `couriers.py` peuvent l'importer sans créer de boucle.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un fichier `.py` est un module doté de son propre espace de nommage. Nomme-le en minuscules selon PEP 8.
+- Choisis `import module` ou `from module import nom_precis`, utilise `as` pour créer un alias, et évite `from module import *`.
+- Range tes imports en haut du fichier en trois groupes : bibliothèque standard, bibliothèques tierces et modules locaux. Sépare-les par une ligne vide.
+- Python n'exécute le code d'un module qu'une seule fois lors de son premier import dans la session.
+- Casse les imports circulaires en déplaçant les définitions partagées dans un troisième fichier.
+
+</Notion>
+
+<Notion id="paquets" titre="Créer un paquet : __init__.py">
+
+À Daloa, Mariam et Koffi gèrent le logiciel de leur coopérative de cacao. Au début, tout tenait dans un seul script. Puis ils ont découpé leur code en plusieurs fichiers Python. Mais leur dossier racine compte maintenant dix fichiers mélangés : prix, taxes, reçus, sauvegarde CSV et alertes. Comment ranger ces modules dans des sous-dossiers par thème sans casser leurs imports ?
+
+### Ranger ses modules dans un package
+
+Pour organiser un projet qui grandit, Python propose le **package** (en français : paquet). Un package regroupe plusieurs modules dans un dossier. Il leur donne des noms séparés par des points, comme `coop_app.billing.pricing`[^python-tutorial-packages]. Les modules séparent déjà les variables globales de deux fichiers. De même, les noms pointés évitent les conflits entre modules de projets différents[^python-tutorial-packages].
+
+Tu peux voir un package comme un classeur à intercalaires sur le bureau de la coopérative. La couverture porte le nom du dossier principal. Chaque intercalaire porte le nom d'un sous-dossier, appelé **sous-package** (*subpackage*). Les fiches à l'intérieur sont les fichiers `.py`, c'est-à-dire les modules. Mais l'analogie s'arrête vite. Python ne lit pas seulement une étiquette : il exécute un fichier spécial dès qu'il ouvre le classeur.
+
+En fait, Python considère tout module muni d'un attribut `__path__` comme un package[^python-ref-import]. En pratique, Python définit deux sortes de packages[^python-ref-import]. Un **package régulier** (*regular package*) est un dossier qui contient un fichier nommé **`__init__.py`**[^python-ref-import]. Un **namespace package** (en français : package d'espace de nommage) n'a pas de `__init__.py` et peut regrouper plusieurs emplacements[^python-ref-import].
+
+### Le rôle clé du fichier `__init__.py`
+
+Le fichier `__init__.py` est nécessaire pour que Python traite un dossier comme un package régulier[^python-tutorial-packages]. Cette règle protège aussi ton projet contre un piège discret. Suppose que tu crées un simple dossier de données nommé `string` sans `__init__.py`. Python ne le prend pas pour un package. Ce dossier ne masque donc pas le vrai module `string`[^python-tutorial-packages]. À l'inverse, y placer un `__init__.py` le transformerait en package et masquerait le module `string` de Python.
+
+Lors du premier import d'un package régulier, Python exécute le code de `__init__.py`[^python-ref-import]. Les variables, fonctions ou classes définies dedans entrent alors dans l'espace de nommage du package[^python-ref-import]. Quand tu importes un sous-package comme `coop_app.billing`, Python avance étape par étape. Il exécute d'abord `coop_app/__init__.py`, puis `coop_app/billing/__init__.py`[^python-ref-import].
+
+Dans le cas le plus simple, `__init__.py` reste un fichier vide[^python-tutorial-packages]. Tu peux aussi y placer du code d'initialisation ou y indiquer les noms à exporter[^python-tutorial-packages]. Par exemple, beaucoup d'auteurs y réexportent les fonctions principales du package avec `from .billing.pricing import bag_total`. Cela permet aux utilisateurs d'écrire `from coop_app import bag_total` au lieu d'un long chemin. Chaque module garde son code rangé, tout en offrant une entrée simple.
+
+De son côté, un namespace package est une fonctionnalité avancée[^python-tutorial-packages]. Il permet de répartir les sous-dossiers d'un même package à plusieurs endroits sur le disque ou dans des archives[^python-ref-import]. Pour tes projets courants, crée toujours un fichier `__init__.py` dans chaque dossier de code. Ta structure reste explicite et évite les mauvaises surprises.
+
+![Structure du package coop_app avec __init__.py, ses sous-packages billing et storage, et les imports absolu et relatif](./assets/paquets-schema.svg)
+
+<Exemple titre="Exemple 1 : créer un mini-package avec __init__.py">
+
+Voici comment Python crée un package régulier dès qu'un dossier contient `__init__.py`, puis exécute ce fichier au premier import.
+
+```python title="demo_package.py"
+from pathlib import Path
+import sys
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    pkg = root / "coop_app"
+    pkg.mkdir()
+
+    # Création du fichier d'initialisation du package
+    (pkg / "__init__.py").write_text(
+        'COOP_CITY = "Daloa"\n'
+        'print("Initialisation de coop_app")\n',
+        encoding="utf-8",
+    )
+
+    sys.path.insert(0, str(root))
+    import coop_app
+
+    print("Ville :", coop_app.COOP_CITY)
+    print("A un __path__ :", hasattr(coop_app, "__path__"))
+```
+
+```text
+Initialisation de coop_app
+Ville : Daloa
+A un __path__ : True
+```
+
+Ici, `tempfile.TemporaryDirectory()` crée un dossier d'essai effacé à la fin du bloc `with`. Ensuite, `sys.path.insert(0, str(root))` ajoute ce dossier aux chemins où Python cherche les packages. Dès `import coop_app`, Python exécute `__init__.py`, affiche le message et attache `__path__` à `coop_app`.
+
+</Exemple>
+
+### Importer des sous-modules : absolu ou relatif
+
+Une fois ton package structuré, tu peux importer un sous-module de trois façons[^python-tutorial-packages] :
+
+- `import coop_app.billing.pricing` : charge le sous-module, mais oblige à écrire son nom complet à chaque appel[^python-tutorial-packages].
+- `from coop_app.billing import pricing` : charge le sous-module et permet d'écrire `pricing.bag_total(...)`[^python-tutorial-packages].
+- `from coop_app.billing.pricing import bag_total` : importe directement la fonction dans ton espace de nommage[^python-tutorial-packages].
+
+Quand tu écris `from package import item`, Python suit un ordre précis. Il vérifie d'abord si `item` est déjà défini dans `__init__.py`[^python-tutorial-packages]. Sinon, il cherche un sous-module ou un sous-package nommé `item`[^python-tutorial-packages]. Avec `import a.b.c`, chaque nom avant le dernier doit être un package[^python-tutorial-packages]. Le dernier élément peut être un module ou un package, mais jamais une fonction, une classe ou une variable[^python-tutorial-packages].
+
+À l'intérieur d'un même package, deux modules s'appellent souvent l'un l'autre. Tu as alors le choix entre deux styles :
+
+1. Un **import absolu** (*absolute import*) part du nom du package racine. Par exemple, tu écris `from coop_app.storage import csv_store`[^python-tutorial-packages]. PEP 8 recommande ce style par défaut. Il est plus lisible et donne de meilleurs messages d'erreur si les chemins d'import sont mal réglés[^pep-0008].
+2. Un **import relatif** (*relative import*) utilise des points en tête pour viser un module voisin ou parent[^python-ref-import]. PEP 8 accepte les imports relatifs explicites dans une arborescence profonde. Ils évitent alors de répéter un long chemin de package[^pep-0008]. Un seul point (`.`) désigne le package courant. Deux points (`..`) remontent d'un niveau vers le package parent[^python-ref-import]. Trois points (`...`) remontent de deux niveaux, et ainsi de suite[^python-ref-simple-stmts]. Ainsi, depuis `coop_app/billing/taxes.py`, `from . import pricing` importe le module voisin. Et `from ..storage import csv_store` remonte à `coop_app` avant d'ouvrir `storage`[^python-tutorial-packages].
+
+Respecte deux règles strictes pour les imports relatifs. D'abord, ils exigent la forme `from .module import nom` (ou `from .. import ...`). Écrire `import .pricing` est interdit par Python[^python-ref-import]. Ensuite, ils dépendent du nom du package auquel appartient le module[^python-tutorial-packages]. Un fichier lancé directement comme script principal n'a pas de package. Il doit donc toujours utiliser des imports absolus[^python-tutorial-packages].
+
+### Contrôler `from package import *` avec `__all__`
+
+Que fait Python si quelqu'un écrit `from coop_app.billing import *` ? Contrairement à une idée reçue, il ne scanne pas le dossier pour charger tous les fichiers `.py`[^python-tutorial-packages].
+
+Si **`__all__`** (la liste officielle des noms exportés) manque dans `__init__.py`, Python importe seulement le package. Il charge alors uniquement les noms publics déjà définis ou chargés dans le package[^python-tutorial-packages]. Un nom public est un nom qui ne commence pas par un tiret bas `_`[^python-ref-simple-stmts].
+
+Pour exporter certains sous-modules avec `*`, l'auteur définit la liste `__all__` dans `__init__.py`[^python-tutorial-packages]. Par exemple, il écrit `__all__ = ["pricing", "taxes"]`[^python-tutorial-packages]. Attention toutefois à un piège courant. Si `__init__.py` définit une fonction du même nom qu'un sous-module, ce nom local masque le sous-module[^python-tutorial-packages]. De plus, PEP 8 et la documentation Python déconseillent `from ... import *` en production[^python-tutorial-packages][^pep-0008]. Cette syntaxe cache l'origine des noms et gêne la lecture du code[^pep-0008].
+
+<Exemple titre="Exemple 2 : sous-packages, imports relatif et __all__">
+
+Ce script crée l'arborescence de `coop_app` avec deux sous-packages (`billing` et `storage`). Il teste un import relatif interne et vérifie l'effet réel de `__all__` lors de `from coop_app.billing import *`.
+
+```python title="demo_subpackages.py"
+from pathlib import Path
+import sys
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    billing = root / "coop_app" / "billing"
+    storage = root / "coop_app" / "storage"
+    billing.mkdir(parents=True)
+    storage.mkdir(parents=True)
+
+    (root / "coop_app" / "__init__.py").write_text("", encoding="utf-8")
+    (storage / "__init__.py").write_text("", encoding="utf-8")
+    (storage / "csv_store.py").write_text(
+        'def format_line(label: str, amount: int) -> str:\n    return f"{label};{amount}"\n',
+        encoding="utf-8",
+    )
+    (billing / "__init__.py").write_text('__all__ = ["pricing", "taxes"]\n', encoding="utf-8")
+    (billing / "pricing.py").write_text(
+        "def bag_total(count: int, unit_price: int) -> int:\n    return count * unit_price\n",
+        encoding="utf-8",
+    )
+    (billing / "taxes.py").write_text(
+        "from . import pricing\n"
+        "from ..storage import csv_store\n\n"
+        "def billed_line(label: str, count: int, unit_price: int) -> str:\n"
+        "    return csv_store.format_line(label, pricing.bag_total(count, unit_price))\n",
+        encoding="utf-8",
+    )
+
+    sys.path.insert(0, str(root))
+    from coop_app.billing import *
+
+    print(taxes.billed_line("Cacao Daloa", 10, 45_000))
+    print("pricing importé :", "pricing" in globals())
+```
+
+```text
+Cacao Daloa;450000
+pricing importé : True
+```
+
+Dans cet exemple, `taxes.py` importe `pricing` avec un point (`.`) car ils partagent `billing`. Il remonte d'un niveau avec deux points (`..`) pour atteindre `storage.csv_store`. Grâce à `__all__`, `from coop_app.billing import *` rend `taxes` et `pricing` disponibles et affiche `Cacao Daloa;450000`. La fonction intégrée `globals()` renvoie le dictionnaire des noms définis au niveau global.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège du masquage dans __init__.py">
+
+Tu définis parfois une variable ou une fonction dans `__init__.py` avec le nom d'un sous-module. Dans ce cas, Python utilise ce nom local et masque le fichier du sous-module.
+
+```python title="demo_shadowing.py"
+from pathlib import Path
+import sys
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    pkg = root / "coop_demo"
+    pkg.mkdir()
+
+    (pkg / "pricing.py").write_text(
+        "def bag_total(count: int) -> int:\n"
+        "    return count * 45_000\n",
+        encoding="utf-8",
+    )
+    # Cette fonction porte le même nom que le fichier pricing.py
+    (pkg / "__init__.py").write_text(
+        "def pricing() -> str:\n"
+        '    return "Fonction locale dans __init__.py"\n',
+        encoding="utf-8",
+    )
+
+    sys.path.insert(0, str(root))
+    from coop_demo import pricing
+
+    print(type(pricing))
+    print(pricing())
+```
+
+```text
+<class 'function'>
+Fonction locale dans __init__.py
+```
+
+Comme `pricing` existe déjà dans `coop_demo/__init__.py`, Python ne charge pas le fichier `pricing.py`. Il importe la fonction locale à la place.
+
+</Exemple>
+
+<Erreur titre="ImportError: attempted relative import with no known parent package">
+
+**Symptôme :** Python lève `ImportError: attempted relative import with no known parent package` quand tu lances `python coop_app/billing/taxes.py`.
+
+**Cause :** Ce fichier contient un import relatif (`from . import pricing`). Lancé directement comme script principal, il n'est rattaché à aucun package parent[^python-tutorial-packages].
+
+**Correction :** Utilise des imports absolus dans tout fichier lancé directement[^python-tutorial-packages]. Exécute plutôt ton code depuis un script externe qui importe le package, placé au-dessus du dossier `coop_app`.
+
+</Erreur>
+
+<Erreur titre="Un sous-module manque après from mon_package import *">
+
+**Symptôme :** Tu écris `from coop_app.storage import *`. Ensuite, Python lève `NameError: name 'csv_store' is not defined` quand tu appelles `csv_store.format_line(...)`.
+
+**Cause :** `storage/__init__.py` est vide et ne définit pas `__all__`. Python n'importe pas automatiquement les fichiers présents dans le dossier[^python-tutorial-packages].
+
+**Correction :** Évite `import *`[^pep-0008]. Écris un import explicite : `from coop_app.storage import csv_store`.
+
+</Erreur>
+
+<MiniExercice id="paquets-1">
+
+Un package `coop_app` contient un fichier `__init__.py` vide et deux sous-modules `pricing.py` et `receipts.py`. Un script neuf exécute uniquement `from coop_app import *`, puis tente d'utiliser `pricing`. Que se passe-t-il ?
+
+<Solution>
+
+Python lève une `NameError`. Le fichier `__init__.py` est vide et ne définit pas `__all__`. L'instruction `from coop_app import *` initialise seulement `coop_app` en interne. Elle ne lie ni `coop_app`, ni `pricing`, ni `receipts` dans ton espace courant[^python-tutorial-packages]. Remplace cette ligne par `from coop_app import pricing`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="paquets-2">
+
+Écris un script autonome qui crée un package `mini_coop`. Place dedans un `__init__.py` vide et un module `calc.py` avec `bag_total(count, price)`. Importe ensuite `calc` avec un import absolu et affiche le total pour `12` sacs à `45 000 FCFA`.
+
+<Solution>
+
+```python title="exo_paquet.py"
+from pathlib import Path
+import sys
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    pkg = root / "mini_coop"
+    pkg.mkdir()
+
+    # Package régulier avec __init__.py vide
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "calc.py").write_text(
+        "def bag_total(count: int, price: int) -> int:\n"
+        "    return count * price\n",
+        encoding="utf-8",
+    )
+
+    sys.path.insert(0, str(root))
+    from mini_coop import calc
+
+    print(calc.bag_total(12, 45_000))
+```
+
+```text
+540000
+```
+
+Le fichier `__init__.py` permet à Python de reconnaître `mini_coop` comme un package régulier. L'import absolu `from mini_coop import calc` charge le sous-module et affiche `540000`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un package régulier est un dossier muni d'un fichier `__init__.py` (même vide), exécuté au premier import[^python-tutorial-packages][^python-ref-import].
+- Un dossier sans `__init__.py` forme un namespace package pour répartir un package sur plusieurs emplacements[^python-tutorial-packages][^python-ref-import].
+- PEP 8 recommande les imports absolus (`from mon_package.sous_module import ...`), plus lisibles et plus clairs en cas d'erreur[^pep-0008].
+- Les imports relatifs (`from .` et `from ..`) fonctionnent uniquement dans un package, jamais dans le script principal[^python-tutorial-packages][^python-ref-import].
+- La liste `__all__` dans `__init__.py` contrôle `from package import *`, mais PEP 8 et la documentation déconseillent `import *` en production[^python-tutorial-packages][^pep-0008].
+
+</Notion>
+
+<Notion id="chemin-import" titre="Où Python cherche les modules">
+
+Awa gère le stock de sa boutique de tissus à Lomé avec plusieurs scripts Python. Elle range ses outils de calcul dans un dossier et ses scripts de vente dans un autre. Quand elle lance directement un script de vente, Python affiche `ModuleNotFoundError`. Plus étrange encore : elle crée un fichier `random.py` pour tirer un pagne au sort. Aussitôt, ses autres scripts qui utilisent `import random` cessent de fonctionner. Pour comprendre ces blocages, il faut savoir où Python cherche un module.
+
+### L'ordre de recherche lors d'un import
+
+Quand tu écris `import nom`, Python ne fouille pas tout ton disque dur au hasard. Il suit un ordre précis en trois étapes, toujours le même.
+
+D'abord, Python regarde dans `sys.modules`[^python-doc-import]. C'est un dictionnaire en mémoire qui associe chaque nom de module aux modules déjà chargés[^python-doc-sys]. Par efficacité, chaque module n'est importé qu'une seule fois pendant une session de l'interpréteur[^python-doc-modules]. Si le module s'y trouve déjà, Python le réutilise tout de suite sans relire le disque[^python-doc-import]. C'est pourquoi, si tu modifies un fichier pendant une session interactive, Python garde l'ancienne version en mémoire jusqu'au redémarrage[^python-doc-modules].
+
+Ensuite, si le module manque en mémoire, Python cherche parmi les modules intégrés directement dans l'interpréteur[^python-doc-modules]. Le tuple `sys.builtin_module_names` contient les noms de tous les modules compilés dans l'interpréteur, comme `sys`[^python-doc-modules][^python-doc-sys]. Aucun fichier `.py` séparé n'est donc nécessaire pour les charger.
+
+Enfin, si le module est absent, Python cherche un fichier `nom.py` ou un paquet `nom`. Il parcourt alors, un par un, les dossiers de **`sys.path`** (le chemin de recherche des modules)[^python-doc-modules]. Dès qu'il trouve une correspondance dans un dossier, il charge ce fichier et s'arrête.
+
+Tu peux imaginer cette recherche comme celle d'un carnet de commandes dans une boutique. Tu vérifies d'abord s'il est déjà ouvert sur le comptoir (`sys.modules`). Sinon, tu regardes dans le tiroir fixe de la caisse (les modules intégrés). Sinon, tu fouilles tes étagères dans l'ordre de ta liste (`sys.path`), en commençant par ton sac posé devant toi. Cette analogie a toutefois une limite. Un humain qui voit deux carnets portant le même nom hésite et vérifie l'auteur. Python, lui, prend toujours le premier fichier trouvé dans `sys.path` sans te prévenir.
+
+![Ordre de recherche d'un module lors d'un import : d'abord sys.modules en mémoire, puis les modules intégrés, puis chaque dossier de sys.path dans l'ordre (dossier du script ou courant, PYTHONPATH, bibliothèque standard et site-packages), ou ModuleNotFoundError si rien n'est trouvé](./assets/chemin-import-schema.svg)
+
+### Comment Python remplit `sys.path`
+
+Au démarrage, Python construit la liste de chaînes `sys.path` selon ta façon de le lancer[^python-doc-sys].
+
+En première position, Python place le dossier de départ :
+
+- Avec `python script.py`, il ajoute le dossier qui contient le fichier `script.py`[^python-doc-sys]. Si tu utilises Ubuntu sous WSL, la commande s'écrit souvent `python3 script.py`.
+- Avec `python -m module`, il ajoute ton dossier de travail courant[^python-doc-sys]. L'option `-m` demande à Python de localiser le module via le mécanisme d'import standard[^python-doc-cmdline].
+- Avec `python -c` ou le mode interactif, il ajoute une chaîne vide `""`, qui désigne aussi le dossier courant[^python-doc-sys].
+
+À partir de Python 3.11, l'option `-P` ou la variable `PYTHONSAFEPATH` empêche d'ajouter ce premier dossier[^python-doc-sys][^python-doc-cmdline]. En usage courant, il reste cependant en tête de `sys.path`.
+
+En deuxième position viennent les dossiers listés dans **`PYTHONPATH`**[^python-doc-sys][^python-doc-cmdline]. C'est une variable d'environnement, c'est-à-dire un réglage nommé transmis par le terminal au programme qu'il lance. Comme la variable `PATH` du shell, elle contient un ou plusieurs chemins de dossiers[^python-doc-cmdline]. Ils sont séparés par `:` sous Linux ou macOS, et par `;` sous Windows[^python-doc-cmdline]. Python ignore en silence les dossiers de `PYTHONPATH` qui n'existent pas[^python-doc-cmdline]. Sous Ubuntu dans WSL, tu lances par exemple :
+
+```bash
+PYTHONPATH=/home/awa/projet:/home/awa/outils python3 script.py
+```
+
+En fin de liste, Python ajoute les dossiers par défaut de ton installation[^python-doc-modules][^python-doc-sys]. On y trouve la bibliothèque standard, puis le dossier `site-packages` géré par le module `site`[^python-doc-modules]. C'est dans `site-packages` que vivent les packages externes installés dans ton environnement virtuel ou ton système.
+
+Tu peux aussi modifier `sys.path` depuis un programme Python avec `sys.path.append()` ou `sys.path.insert()`, car c'est une liste[^python-doc-sys]. Seules les chaînes de caractères y sont prises en compte lors d'un import[^python-doc-sys]. En pratique, mieux vaut structurer ton projet ou utiliser `PYTHONPATH` et `python -m` plutôt que bricoler `sys.path` dans chaque script.
+
+<Exemple titre="Inspecter sys.path et sys.modules en direct">
+
+```python title="inspecter_chemin.py"
+import sys
+from pathlib import Path
+
+# Vérifier si sys fait partie des modules intégrés
+print("sys intégré :", "sys" in sys.builtin_module_names)
+
+# Vérifier le cache sys.modules avant et après un import
+print("json en mémoire avant import :", "json" in sys.modules)
+
+import json
+
+print("json en mémoire après import :", "json" in sys.modules)
+
+# Comparer l'ordre du dossier de départ et de la bibliothèque standard
+stdlib_dir = Path(json.__file__).parent.parent.resolve()
+stdlib_index = [
+    index
+    for index, entry in enumerate(sys.path)
+    if entry and Path(entry).resolve() == stdlib_dir
+][0]
+print("Dossier de départ avant stdlib :", 0 < stdlib_index)
+```
+
+```text
+sys intégré : True
+json en mémoire avant import : False
+json en mémoire après import : True
+Dossier de départ avant stdlib : True
+```
+
+Le module `sys` est bien intégré à l'interpréteur. Avant `import json`, `json` est absent de `sys.modules`, puis il y apparaît aussitôt après l'import. Enfin, le dossier placé à l'indice `0` de `sys.path` précède bien celui de la bibliothèque standard.
+
+</Exemple>
+
+### Le piège du masquage (*shadowing*)
+
+Puisque le dossier du script passe avant la bibliothèque standard dans `sys.path`, un danger guette les débutants[^python-doc-modules]. Si tu crées un fichier `random.py` ou `csv.py` dans le dossier de ton script, Python le trouve en premier[^python-doc-modules]. Il charge ton fichier local à la place du module officiel de la bibliothèque standard[^python-doc-modules]. Ce phénomène s'appelle le masquage (*shadowing*).
+
+Dans la grande majorité des cas, ce remplacement est une erreur involontaire[^python-doc-modules]. Python ne te prévient pas et charge silencieusement le fichier local. Par exemple, Awa crée `random.py` pour tirer une cliente gagnante à Lomé. Si ce fichier ou un script voisin importe `random` pour appeler `random.choice`, Python charge le fichier local. Comme ce fichier ne définit pas `choice`, le programme plante.
+
+<Exemple titre="Observer le masquage selon l'ordre de sys.path">
+
+```python title="masquage_shadowing.py"
+import sys
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    local_dir = root / "boutique_lome"
+    std_dir = root / "bibliotheque"
+    local_dir.mkdir()
+    std_dir.mkdir()
+
+    # Deux fichiers portent exactement le même nom : tarifs.py
+    (local_dir / "tarifs.py").write_text('ORIGINE = "dossier local"', encoding="utf-8")
+    (std_dir / "tarifs.py").write_text('ORIGINE = "bibliotheque"', encoding="utf-8")
+
+    # Le dossier local passe avant la bibliothèque dans sys.path
+    sys.path.insert(0, str(std_dir))
+    sys.path.insert(0, str(local_dir))
+
+    import tarifs
+
+    print("Module chargé :", tarifs.ORIGINE)
+
+    # Nettoyage pour ne pas polluer le reste du script
+    sys.modules.pop("tarifs", None)
+    sys.path.remove(str(local_dir))
+    sys.path.remove(str(std_dir))
+```
+
+```text
+Module chargé : dossier local
+```
+
+Même si `bibliotheque` contient un fichier `tarifs.py`, Python s'arrête au premier dossier qui correspond dans `sys.path`. Ici, `boutique_lome` est à l'indice `0`, donc c'est le fichier local qui gagne.
+
+</Exemple>
+
+### Comprendre `ModuleNotFoundError` et `ImportError`
+
+Quand un import échoue, Python lève une exception précise. Il faut distinguer deux cas proches.
+
+L'exception `ImportError` survient si Python échoue à charger un module. Elle apparaît aussi quand un nom demandé dans `from ... import ...` est introuvable[^python-doc-exceptions]. L'exception **`ModuleNotFoundError`** (erreur de module introuvable) est une sous-classe d'`ImportError`[^python-doc-exceptions]. Python la lève quand le module demandé reste introuvable, par exemple après avoir parcouru tout `sys.path`[^python-doc-exceptions].
+
+Si tu obtiens `ModuleNotFoundError`, vérifie trois choses dans l'ordre. D'abord, relis l'orthographe du nom du module et respecte les minuscules et majuscules. Ensuite, vérifie le dossier de départ de ta commande (`python3 script.py` ou `python3 -m paquet.script`). Enfin, si c'est un package externe, vérifie que ton environnement virtuel est bien activé.
+
+<Exemple titre="Distinguer ModuleNotFoundError et ImportError">
+
+```python title="diagnostic_import.py"
+try:
+    import stock_pagnes
+except ModuleNotFoundError as error:
+    print("Module introuvable :", error.name)
+
+try:
+    from math import compute_discount
+except ModuleNotFoundError:
+    print("Le module math est introuvable")
+except ImportError as error:
+    print("Nom absent dans le module :", error.name)
+```
+
+```text
+Module introuvable : stock_pagnes
+Nom absent dans le module : math
+```
+
+Dans le premier bloc, aucun dossier de `sys.path` ne contient `stock_pagnes`, donc Python lève `ModuleNotFoundError`. Dans le second bloc, `math` est bien trouvé. En revanche, il ne contient pas `compute_discount` : Python lève alors `ImportError`. L'attribut `error.name` vaut `'math'` car il indique le module qui a déclenché l'erreur.
+
+</Exemple>
+
+<Erreur titre="AttributeError après avoir nommé son fichier comme un module standard">
+
+**Symptôme :** Python affiche `AttributeError: module 'random' has no attribute 'choice'` (ou `partially initialized module 'random'...` si ton fichier `random.py` importe lui-même `random`).
+
+**Cause :** Tu as créé un fichier nommé `random.py` (ou `csv.py`, `json.py`) dans le même dossier que ton script. Comme ce dossier est en tête de `sys.path`, Python importe ton fichier au lieu du module de la bibliothèque standard.
+
+**Correction :** Renomme ton fichier avec un nom métier précis, par exemple `tirage_clientes.py`.
+
+</Erreur>
+
+<Erreur titre="ModuleNotFoundError quand on lance un script directement depuis un sous-dossier">
+
+**Symptôme :** `import outils.prix` fonctionne quand tu lances `python3 -m scripts.facture` depuis la racine, mais lève `ModuleNotFoundError: No module named 'outils'` avec `python3 scripts/facture.py` ou `python3 facture.py` depuis `scripts/`.
+
+**Cause :** En lançant `python3 scripts/facture.py`, Python place le dossier `scripts/` en tête de `sys.path`, et non la racine du projet. Le dossier parent qui contient `outils/` est donc absent de `sys.path`.
+
+**Correction :** Place-toi à la racine du projet et lance le script en tant que module avec `python3 -m scripts.facture`. Sinon, ajoute le chemin de la racine du projet dans la variable `PYTHONPATH`.
+
+</Erreur>
+
+<MiniExercice id="chemin-import-1">
+
+Dans le dossier `atelier_kpalime/`, Awa a créé deux fichiers. Le premier s'appelle `json.py` et sauvegarde des factures. Le second s'appelle `caisse.py`, commence par `import json` et appelle `json.loads('{"prix": 500}')`. Elle lance `python3 caisse.py` depuis ce dossier. Que va charger Python, et comment corriger le problème ?
+
+<Solution>
+
+Python va charger le fichier local `json.py` au lieu du module `json` de la bibliothèque standard. En effet, le dossier qui contient `caisse.py` (`atelier_kpalime/`) est placé en tête de `sys.path`, avant la bibliothèque standard.
+
+Pour corriger le problème, il faut renommer `json.py` avec un nom précis. Choisis un nom absent de la bibliothèque standard, par exemple `sauvegarde_factures.py`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="chemin-import-2">
+
+Crée un dossier temporaire avec `tempfile.TemporaryDirectory()`. Écris dedans un fichier `remise.py` contenant `RATE = 0.10`. Ajoute ce dossier à la fin de `sys.path`, puis importe `remise`. Affiche `remise.RATE` et vérifie que `"remise"` est dans `sys.modules`.
+
+<Solution>
+
+```python title="exercice_chemin.py"
+import sys
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    folder = Path(tmp_dir)
+    # Créer le module dans le dossier temporaire
+    (folder / "remise.py").write_text("RATE = 0.10", encoding="utf-8")
+
+    # Ajouter le dossier à la fin de sys.path
+    sys.path.append(str(folder))
+
+    import remise
+
+    print("Taux :", remise.RATE)
+    print("En mémoire :", "remise" in sys.modules)
+
+    # Nettoyer l'état de l'interpréteur
+    sys.modules.pop("remise", None)
+    sys.path.remove(str(folder))
+```
+
+En ajoutant le dossier temporaire avec `sys.path.append()`, Python le parcourt lors de l'import. Il trouve alors `remise.py` et l'enregistre aussitôt dans `sys.modules`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Lors d'un import, Python cherche dans cet ordre : `sys.modules` en mémoire, les modules intégrés, puis chaque dossier de `sys.path`.
+- Au démarrage, `sys.path` place le dossier du script (ou le dossier courant avec `-m`) en premier. Viennent ensuite `PYTHONPATH`, la bibliothèque standard et `site-packages`.
+- Un fichier local nommé comme un module standard (`random.py`, `csv.py`, `json.py`) masque le module officiel. Donne toujours des noms métier à tes fichiers.
+- `ModuleNotFoundError` signale qu'aucun dossier de `sys.path` ne contient le module demandé. `ImportError` couvre aussi un nom absent dans un module trouvé.
+
+</Notion>
+
+<Notion id="main" titre='Lancer un script : if __name__ == "__main__"'>
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets et du bissap chaque matin. Son neveu Ibrahima a rangé ses fonctions de calcul dans un **module** (*module*), le fichier `billing.py`. Pour vérifier ses formules, il a laissé deux appels `print()` tout en bas du fichier.
+
+Le soir, Ibrahima écrit `daily_report.py` et importe `billing` pour préparer le bilan. Dès qu'il lance son bilan, les anciens messages de test s'affichent à l'écran. Comment garder `billing.py` à la fois réutilisable par **import** et lançable directement comme **script** (*script*) ?
+
+### Pourquoi un module exécute-t-il du code lors d'un import ?
+
+Un fichier `.py` ne contient pas seulement des définitions de fonctions ou de classes. Il peut aussi contenir des instructions placées au niveau racine, en dehors de toute fonction[^python-doc-modules]. Lorsque Python charge un module pour la première fois, il exécute toutes ces instructions pour l'initialiser[^python-doc-modules].
+
+Si tu laisses un `print()` hors fonction dans `billing.py`, Python l'exécute dès le premier `import billing`. Le même problème arrive quand tu lances un **test unitaire** (*unit test*), un code qui vérifie une fonction[^python-doc-main]. Tes tests déclenchent alors le script entier sans le vouloir[^python-doc-main].
+
+Python exécute ces instructions uniquement lors du premier chargement du module[^python-doc-modules]. Si un autre module importe `billing` à son tour, Python réutilise le module déjà chargé. Le problème vient donc uniquement de ce premier chargement.
+
+### Comment Python sait-il si un fichier est importé ou lancé ?
+
+Dans chaque module, Python crée automatiquement une variable globale spéciale nommée **`__name__`**[^python-doc-modules]. Cette variable contient une chaîne de caractères. Elle indique comment Python a chargé le fichier[^python-doc-modules][^python-doc-main].
+
+En cas d'importation, `__name__` prend le nom du module, en général le nom du fichier sans `.py`[^python-doc-main]. Un **package** (en français : paquet) est un dossier qui regroupe plusieurs modules. Si le fichier en fait partie, `__name__` inclut le chemin du package parent[^python-doc-main]. Par exemple, pour `billing` dans un package `sandaga`, `__name__` vaut `'sandaga.billing'`.
+
+En cas de lancement direct, Python exécute le fichier dans l'environnement principal, appelé environnement de premier niveau[^python-doc-main]. Dans cette situation, `__name__` vaut la chaîne spéciale **`"__main__"`**[^python-doc-modules][^python-doc-main].
+
+Cet environnement de premier niveau est le **point d'entrée** (*entry point*) du programme[^python-doc-main]. C'est le premier module qui démarre et importe tous les autres modules utiles[^python-doc-main]. Python attribue `"__main__"` à `__name__` notamment dans cinq situations courantes[^python-doc-main] :
+
+- un fichier lancé avec la commande `python3 mon_script.py` ;
+- un module ou un package lancé avec l'option `-m`, comme `python3 -m sandaga` ;
+- le **mode interactif** (*interactive mode*), c'est-à-dire l'invite `>>>` ;
+- du code envoyé à l'interpréteur sur l'entrée standard ;
+- du code passé directement en ligne de commande avec l'option `-c`.
+
+Imagine la fiche de recette de Fatou dans sa cuisine. Quand Ibrahima consulte la fiche pour vérifier le prix du sucre, il lit une information sans allumer le feu. Quand Fatou ouvre cette même fiche le matin, elle démarre la fournée complète. La limite de cette image est simple. Lors du premier import, Python exécute quand même les définitions placées hors du bloc de lancement[^python-doc-modules].
+
+![Comparaison entre le lancement direct de billing.py où __name__ vaut '__main__' et le bloc s'exécute, et son import où __name__ vaut 'billing' et le bloc est ignoré](./assets/main-schema.svg)
+
+### Protéger le point d'entrée avec `if __name__ == "__main__":`
+
+Pour séparer le code réutilisable du code de lancement, place ce dernier à la fin du fichier. Encadre-le sous la condition `if __name__ == "__main__":`[^python-doc-modules].
+
+Lorsque tu lances le fichier directement, `__name__` vaut `"__main__"`. La condition est vraie et le bloc s'exécute[^python-doc-modules]. Lorsque tu importes le module, `__name__` vaut le nom du module, donc Python ignore ce bloc[^python-doc-modules][^python-doc-main].
+
+<Exemple titre="Exemple 1 : inspecter __name__ et protéger un affichage de test">
+
+```python title="billing.py"
+def compute_total(unit_price: int, quantity: int) -> int:
+    # Calcule le montant total en FCFA
+    return unit_price * quantity
+
+
+print(f"Valeur de __name__ : {__name__}")
+
+if __name__ == "__main__":
+    # Ce bloc ne tourne que si billing.py est lancé directement
+    sample_total = compute_total(250, 4)
+    print(f"Test direct : {sample_total} FCFA")
+```
+
+```text
+Valeur de __name__ : __main__
+Test direct : 1000 FCFA
+```
+
+</Exemple>
+
+Ici, `__name__` vaut `"__main__"` parce que le script est exécuté directement. Les deux lignes s'affichent donc l'une après l'autre. Si un autre fichier faisait `import billing`, la première ligne afficherait `Valeur de __name__ : billing`. Le bloc `if` ne tournerait pas.
+
+### Isoler le lancement dans une fonction `main()`
+
+La documentation officielle conseille de garder le bloc sous `if __name__ == "__main__":` le plus court possible[^python-doc-main]. La bonne pratique consiste à regrouper le comportement principal dans une fonction `main()`. Tu appelles ensuite cette fonction depuis le bloc conditionnel[^python-doc-main].
+
+Pourquoi ne pas laisser tes variables directement sous le `if` ? En Python, une variable créée dans un `if` au niveau du module devient globale à tout le module[^python-doc-main]. Les autres fonctions du fichier risquent alors de lire cette variable globale par erreur[^python-doc-main]. Enfermer ce code dans `main()` garde ces variables locales et isole tes autres fonctions pour les tests[^python-doc-main].
+
+Tu verras souvent l'écriture `sys.exit(main())` en bas des scripts Python[^python-doc-main]. Cette convention transmet un code de fin au système d'exploitation[^python-doc-main]. Elle devient très utile si tu transformes plus tard ton programme en commande installée avec `pip`[^python-doc-main]. Dans ce cas, `main()` doit renvoyer un entier (comme `0` pour un succès) ou `None`[^python-doc-main].
+
+<Attention>
+
+Ne renvoie jamais une chaîne de caractères depuis `main()` avec `sys.exit(main())`[^python-doc-main]. La fonction `sys.exit()` traite toute chaîne comme un message d'erreur[^python-doc-main]. Elle l'affiche sur la sortie d'erreur (le canal réservé aux erreurs) et quitte avec le code `1`[^python-doc-main].
+
+</Attention>
+
+<Exemple titre="Exemple 2 : structurer un script avec main() et sys.exit()">
+
+```python title="daily_report.py"
+import sys
+
+
+def format_receipt(vendor: str, amount: int) -> str:
+    # Met en forme une ligne de reçu en FCFA
+    return f"{vendor} : {amount} FCFA"
+
+
+def main() -> int:
+    # Point d'entrée principal du script
+    receipt = format_receipt("Fatou", 12500)
+    print(receipt)
+    return 0
+
+
+if __name__ == "__main__":
+    # Transmet le code de retour au système
+    try:
+        sys.exit(main())
+    except SystemExit as exit_signal:
+        print(f"Code de sortie : {exit_signal.code}")
+```
+
+```text
+Fatou : 12500 FCFA
+Code de sortie : 0
+```
+
+</Exemple>
+
+Dans cet exemple, `main()` affiche le reçu et renvoie `0`. L'exception `SystemExit` attrapée ici montre que `sys.exit(0)` demande bien l'arrêt avec le code `0`. Un code `0` signale toujours au système que le programme s'est terminé sans erreur. Dans un vrai script, tu écris simplement `sys.exit(main())` sans bloc `try`.
+
+### Lancer un package complet avec `__main__.py`
+
+Quand ton projet grandit, tu ranges plusieurs modules dans un dossier qui forme un package, par exemple `sandaga/`. Python te permet de lancer tout le package depuis le terminal avec l'option `-m`, via `python3 -m sandaga`.
+
+Pour que cette commande fonctionne, place un fichier nommé `__main__.py` dans le dossier `sandaga/`[^python-doc-main]. Python exécute automatiquement ce fichier lorsque tu appelles le package avec `-m`[^python-doc-main]. Ce fichier sert le plus souvent à offrir une interface en ligne de commande à ton package[^python-doc-main].
+
+À la différence d'un module ordinaire, `__main__.py` ne contient en général pas de bloc `if __name__ == "__main__":`[^python-doc-main]. Il reste très court et importe les fonctions utiles depuis les autres modules du package[^python-doc-main]. Par exemple, dans `sandaga/__main__.py`, tu écris `from .billing import compute_total`, puis tu appelles `compute_total`. Les autres modules du package restent ainsi faciles à importer et à tester[^python-doc-main].
+
+Dans un package en dossier, un test `if __name__ == "__main__":` fonctionne pourtant lors d'un import[^python-doc-main]. En revanche, il échoue lors d'un import si `__main__.py` est placé à la racine d'une archive `.zip`[^python-doc-main]. Garder un fichier `__main__.py` minimal sans ce test reste donc plus cohérent[^python-doc-main].
+
+<Exemple titre="Exemple 3 : lancer un package complet grâce à __main__.py">
+
+```python title="demo_package_main.py"
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    pkg = root / "sandaga"
+    pkg.mkdir()
+
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "billing.py").write_text(
+        "def compute_beignet_revenue(count: int, price: int = 100) -> int:\n"
+        "    return count * price\n",
+        encoding="utf-8",
+    )
+    (pkg / "__main__.py").write_text(
+        "from .billing import compute_beignet_revenue\n\n"
+        "revenue = compute_beignet_revenue(30)\n"
+        'print(f"Recette du matin : {revenue} FCFA")\n',
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-m", "sandaga"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    print(result.stdout.strip())
+```
+
+```text
+Recette du matin : 3000 FCFA
+```
+
+</Exemple>
+
+Ce script crée un package `sandaga/` avec `billing.py` et `__main__.py`. La commande `python -m sandaga` (lancée ici via `subprocess.run`) exécute automatiquement `__main__.py` et affiche `Recette du matin : 3000 FCFA`.
+
+<Erreur titre="Des affichages ou calculs partent tous seuls pendant un import">
+
+**Symptôme** : tu importes `billing` dans un autre fichier ou dans `pytest`, et des messages s'affichent immédiatement.
+
+**Cause** : des appels de fonctions ou des `print()` sont restés au niveau racine du fichier, sans protection.
+
+**Correction** : déplace ces appels dans une fonction `main()` appelée uniquement sous `if __name__ == "__main__":`.
+
+```python title="billing_fixed.py"
+def compute_total(unit_price: int, quantity: int) -> int:
+    # Calcule le total sans effet de bord
+    return unit_price * quantity
+
+
+def main() -> None:
+    # Exécuté seulement en lancement direct
+    print(compute_total(250, 4))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+```text
+1000
+```
+
+</Erreur>
+
+<Erreur titre="Le script s'arrête avec le code d'erreur 1 alors que tout a réussi">
+
+**Symptôme** : ton programme lancé avec `sys.exit(main())` quitte avec le code `1`[^python-doc-main]. Il affiche aussi un texte sur la sortie d'erreur[^python-doc-main].
+
+**Cause** : ta fonction `main()` renvoie une chaîne de caractères (par exemple `return "Bilan terminé"`) au lieu d'un entier[^python-doc-main].
+
+**Correction** : affiche le message avec `print()` et fais renvoyer `0` (succès) ou `None` par `main()`.
+
+</Erreur>
+
+<MiniExercice id="main-1">
+
+Ibrahima écrit un fichier `prices.py` qui contient une fonction `apply_discount(price)` et ce bloc à la fin :
+
+```python title="prices.py"
+def apply_discount(price: int) -> int:
+    return price - 100
+
+
+if __name__ == "__main__":
+    print(apply_discount(1000))
+```
+
+Que se passe-t-il si Ibrahima lance `python3 prices.py` dans son terminal ? Et que se passe-t-il s'il écrit `import prices` depuis un autre fichier ?
+
+<Solution>
+
+1. Avec `python3 prices.py`, le fichier est lancé directement dans l'environnement principal. Python fixe `__name__` à `"__main__"`, donc la condition est vraie et le programme affiche `900`.
+2. Avec `import prices` dans un autre fichier, Python fixe `__name__` à `"prices"`. La condition est fausse, le bloc `if` est ignoré et rien ne s'affiche. La fonction `apply_discount` reste disponible via `prices.apply_discount(1000)`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="main-2">
+
+Nettoie ce script pour qu'il puisse être importé sans rien afficher. Utilise une fonction `main()` qui renvoie `0` et le bloc `if __name__ == "__main__":` :
+
+```python title="bissap_stock.py"
+def remaining_bottles(initial: int, sold: int) -> int:
+    return initial - sold
+
+
+left = remaining_bottles(40, 15)
+print(f"Bouteilles restantes : {left}")
+```
+
+```text
+Bouteilles restantes : 25
+```
+
+<Solution>
+
+Il faut déplacer les instructions de test dans une fonction `main()` pour éviter de créer la variable globale `left`. Appelle ensuite `main()` sous `if __name__ == "__main__":` :
+
+```python title="bissap_stock_clean.py"
+import sys
+
+
+def remaining_bottles(initial: int, sold: int) -> int:
+    # Calcule le stock restant
+    return initial - sold
+
+
+def main() -> int:
+    # Lance l'affichage uniquement en script
+    left = remaining_bottles(40, 15)
+    print(f"Bouteilles restantes : {left}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Dans chaque module, `__name__` vaut le nom du module lors d'un `import`, et `"__main__"` lors d'une exécution directe.
+- Le bloc `if __name__ == "__main__":` isole le point d'entrée pour rendre un fichier à la fois importable et exécutable.
+- Regrouper le lancement dans une fonction `main()` évite de créer des variables globales accidentelles.
+- Avec `sys.exit(main())`, `main()` renvoie un entier (`0` pour un succès) ou `None`, jamais une chaîne de caractères.
+- Dans un package lancé avec `python3 -m mon_paquet`, Python exécute `__main__.py`, gardé court et sans bloc `if __name__ == "__main__":`.
+
+</Notion>
+
+<Notion id="installer-paquet-local" titre="Installer ton propre paquet en mode développement">
+
+À Korhogo, dans le nord de la Côte d'Ivoire, Awa code des outils Python pour sa coopérative d'anacarde. Elle a rangé ses fonctions de calcul et de facturation dans un package propre, avec un fichier `__init__.py`. Tant qu'elle lance ses scripts depuis la racine du projet, tout fonctionne. Mais dès qu'elle exécute un script depuis un autre dossier, Python affiche `ModuleNotFoundError`. Modifier `sys.path` à la main dans chaque fichier devient vite fragile. Un chemin écrit en dur casse dès qu'un collègue clone le projet dans un autre dossier. De plus, tu dois répéter cette astuce dans chaque script et chaque test. Comment rendre son package accessible partout, comme une bibliothèque installée avec `pip`, tout en le modifiant ?
+
+La solution est simple. Tu déclares ton projet dans un fichier `pyproject.toml`, puis tu l'installes avec `pip install -e .`.
+
+### Décrire ton projet avec `pyproject.toml`
+
+Pour que `pip` installe ton dossier, il lui faut une fiche d'identité à la racine du projet. En Python moderne, cette fiche s'appelle un **pyproject.toml** (fichier de configuration standardisé du projet)[^pypa-pyproject]. Les outils de packaging, les linters et les type checkers lisent ce fichier[^pypa-pyproject].
+
+Le fichier `pyproject.toml` utilise le format TOML. C'est un format texte lisible avec des sections entre crochets, appelées tables. Pour un paquet installable, deux tables sont essentielles : `[build-system]` et `[project]`[^pypa-pyproject].
+
+La table `[build-system]` est fortement recommandée[^pypa-pyproject]. Elle indique le moteur qui construit le paquet (`build-backend`) et les dépendances de construction (`requires`)[^pypa-pyproject]. Avec l'outil `setuptools`, tu indiques par exemple `setuptools.build_meta` comme moteur de construction.
+
+La table `[project]` regroupe les métadonnées de base du projet[^pypa-pyproject]. Trois champs sont essentiels dès le début :
+
+- `name` : le nom de distribution du paquet. Ce champ est obligatoire et ne peut pas être dynamique[^pypa-pyproject]. Il accepte lettres ASCII, chiffres, `_`, `-` et `.`, sans séparateur au début ou à la fin[^pypa-pyproject].
+- `version` : le numéro de version du projet, par exemple `"0.1.0"`. Ce champ est obligatoire, sauf s'il est déclaré dynamique[^pypa-pyproject].
+- `requires-python` : la version minimale de Python acceptée, par exemple `">=3.11"`[^pypa-pyproject].
+
+Tu peux aussi lister des bibliothèques externes dans `dependencies`. La table `[project.scripts]` sert enfin à déclarer des commandes terminal[^pypa-pyproject].
+
+### Choisir la structure `src layout`
+
+Une fois `pyproject.toml` prêt, comment organiser tes dossiers ? Deux organisations existent : la structure à plat et le **src layout** (structure avec dossier source séparé)[^pypa-src-layout].
+
+Dans une structure à plat (souvent appelée *flat layout*), ton package Python vit directement à la racine du projet[^pypa-src-layout]. Il côtoie alors `pyproject.toml` et `README.md`[^pypa-src-layout]. Cette disposition semble simple, mais elle cache un piège. Par défaut, Python place le dossier courant (ou celui du script) au début de `sys.path`[^pypa-src-layout]. Il peut donc importer ta copie locale au lieu du paquet installé[^pypa-src-layout]. De plus, en mode développement, des fichiers de la racine comme `README.md` risquent d'être exposés sur le chemin d'import[^pypa-src-layout].
+
+Dans un **src layout**, tu places le code importable dans un sous-dossier nommé `src/`[^pypa-src-layout]. Dans `src/`, tu crées le dossier de ton package Python avec un fichier `__init__.py` (même vide)[^pypa-packaging-projects]. Ce fichier permet à Python de reconnaître le dossier comme un package régulier[^pypa-packaging-projects]. Par convention, le nom du dossier devrait correspondre au nom du projet, avec `_` au lieu de `-`[^pypa-packaging-projects]. Cela simplifie la configuration[^pypa-packaging-projects]. Par exemple, le projet `korhogo-tools` place son code dans `src/korhogo_tools/__init__.py`.
+
+Avec le `src layout`, Python ne peut plus importer ton code par hasard depuis la racine[^pypa-src-layout]. Tu es obligé d'installer le paquet pour l'importer[^pypa-src-layout]. Tu testes donc toujours le paquet réellement installé, et seuls les fichiers de `src/` sont importables[^pypa-src-layout].
+
+### Installation classique ou mode développement (`editable install`)
+
+Tu peux installer un projet local avec `pip` depuis la racine du dossier (où vit `pyproject.toml`)[^pip-local-installs]. Deux méthodes existent[^pip-local-installs].
+
+La première méthode est l'installation classique : `python -m pip install .` (le point `.` désigne le dossier courant)[^pip-local-installs]. Ici, `pip` construit le paquet et copie ses fichiers dans `site-packages`. Si tu modifies ensuite une fonction dans `src/korhogo_tools/`, Python exécute encore l'ancienne copie. Pour voir tes changements, tu dois relancer l'installation. Cette méthode convient aux tests en intégration continue (CI) et au déploiement[^pip-local-installs].
+
+La seconde méthode est l'**editable install** (installation en mode développement) : `python -m pip install -e .`[^pip-local-installs]. L'option `-e` signifie *editable*. Au lieu de copier les fichiers, `pip` relie directement ton dossier `src/` au chemin d'import de Python[^pip-local-installs]. Concrètement, le moteur de construction génère un fichier de configuration de chemin, que `pip` installe dans `site-packages`[^pypa-src-layout]. Quand tu écris `import korhogo_tools`, Python suit ce chemin et charge directement tes fichiers dans `src/korhogo_tools/`.
+
+Imagine ton cahier de recettes à la coopérative. Avec `pip install .`, tu photocopies le cahier et tu ranges la copie dans l'armoire. Si tu corriges le cahier, la photocopie reste figée. Avec `pip install -e .`, tu poses dans l'armoire une fiche qui renvoie vers le cahier ouvert sur la table. Toute rature sur ton cahier est aussitôt visible. Cette image a une limite. Si tu changes la couverture ou ajoutes un onglet (les métadonnées), la fiche ne suit pas seule.
+
+En mode développement, tu ne relances pas `pip install -e .` après chaque modification de code Python[^pip-local-installs]. En revanche, tu dois la relancer si les métadonnées de `pyproject.toml` changent[^pip-local-installs]. C'est le cas pour la version, les dépendances ou les scripts dans `[project.scripts]`[^pip-local-installs]. Note aussi que des écarts peuvent exister entre installation classique et éditable selon le moteur de construction[^pip-local-installs]. Pense donc à tester aussi l'installation classique avant de distribuer un paquet[^pip-local-installs].
+
+![Schéma comparant l'installation classique pip install . (copie figée dans site-packages) et l'installation en mode développement pip install -e . (lien direct vers src/ avec effet immédiat)](./assets/installer-paquet-local-schema.svg)
+
+<Exemple titre="Exemple 1 : créer une structure src/ layout et lire son pyproject.toml">
+
+```python title="create_src_layout.py"
+import tempfile
+import tomllib
+from pathlib import Path
+
+PYPROJECT_CONTENT = """\
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "korhogo-tools"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+"""
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    # Écriture du fichier pyproject.toml à la racine
+    pyproject_path = root / "pyproject.toml"
+    pyproject_path.write_text(PYPROJECT_CONTENT, encoding="utf-8")
+
+    # Création du dossier src/korhogo_tools avec __init__.py
+    pkg_dir = root / "src" / "korhogo_tools"
+    pkg_dir.mkdir(parents=True)
+    (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+    (pkg_dir / "pricing.py").write_text(
+        "def bag_total(count: int, price: int) -> int:\n"
+        "    return count * price\n",
+        encoding="utf-8",
+    )
+
+    # Lecture et vérification du fichier TOML avec tomllib (Python 3.11+)
+    config = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+    print("Projet :", config["project"]["name"])
+    print("Version :", config["project"]["version"])
+    print("Moteur :", config["build-system"]["build-backend"])
+    print("Init existe :", (pkg_dir / "__init__.py").exists())
+```
+
+```text
+Projet : korhogo-tools
+Version : 0.1.0
+Moteur : setuptools.build_meta
+Init existe : True
+```
+
+Ce script crée l'arborescence dans un dossier temporaire et lit `pyproject.toml` avec `tomllib` (intégré depuis Python 3.11). La fonction `tomllib.loads()` transforme le texte TOML en dictionnaire Python. Tu peux ainsi vérifier les clés `[project]` et `[build-system]`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : installer le paquet local dans un environnement virtuel">
+
+Dans ton terminal Ubuntu (WSL), place-toi d'abord dans un dossier `~/projets/korhogo-tools` contenant `pyproject.toml` et `src/korhogo_tools/__init__.py` (comme à l'Exemple 1). Crée un environnement virtuel avec `python3 -m venv .venv`, active-le, puis lance l'installation en mode développement :
+
+{/* ne pas exécuter : commandes terminal d'installation pip dans un environnement virtuel */}
+
+```bash
+cd ~/projets/korhogo-tools
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+```
+
+```text
+Obtaining file:///.../korhogo-tools
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: korhogo-tools
+  Building editable for korhogo-tools (pyproject.toml): started
+  Building editable for korhogo-tools (pyproject.toml): finished with status 'done'
+  …
+Successfully built korhogo-tools
+Installing collected packages: korhogo-tools
+Successfully installed korhogo-tools-0.1.0
+```
+
+La sortie ci-dessus est un extrait réel (relevé le 17 décembre 2026 avec `pip` 25.1.1). Sur Windows natif sans WSL, active l'environnement avec `.venv\Scripts\Activate.ps1` sous PowerShell (ou `activate.bat` sous Invite de commandes) et lance `py -m pip install -e .`[^pip-local-installs]. L'étape `Installing build dependencies` télécharge `setuptools` dans un environnement de construction temporaire sans l'ajouter à ton `.venv`.
+
+Une fois le paquet installé, teste-le depuis un autre répertoire comme `/tmp`. Si `import korhogo_tools` réussit sans modifier `sys.path`, ton installation fonctionne. Tu peux alors exécuter `pytest` ou tes scripts de facturation depuis n'importe où.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : vérifier la cohérence d'un projet avant l'installation">
+
+```python title="check_package_layout.py"
+import tempfile
+import tomllib
+from pathlib import Path
+
+
+def validate_src_layout(project_root: Path) -> list[str]:
+    """Vérifie la présence de pyproject.toml et du dossier src/ correspondant."""
+    errors: list[str] = []
+    pyproject = project_root / "pyproject.toml"
+    if not pyproject.is_file():
+        return ["Fichier pyproject.toml manquant à la racine."]
+
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    project_name = data.get("project", {}).get("name", "")
+    if not project_name:
+        errors.append("Champ [project].name manquant dans pyproject.toml.")
+        return errors
+
+    # Remplacement des tirets par des tirets bas pour le nom du dossier Python
+    package_name = project_name.replace("-", "_")
+    init_file = project_root / "src" / package_name / "__init__.py"
+    if not init_file.is_file():
+        errors.append(f"Fichier introuvable : src/{package_name}/__init__.py")
+    return errors
+
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    (root / "pyproject.toml").write_text(
+        '[project]\nname = "bouake-coop"\nversion = "0.1.0"\n',
+        encoding="utf-8",
+    )
+    (root / "src" / "bouake_coop").mkdir(parents=True)
+    (root / "src" / "bouake_coop" / "__init__.py").write_text("", encoding="utf-8")
+    print("Erreurs projet valide :", validate_src_layout(root))
+
+    # Cas d'erreur : fichier __init__.py manquant
+    (root / "src" / "bouake_coop" / "__init__.py").unlink()
+    print("Erreurs __init__.py manquant :", validate_src_layout(root))
+```
+
+```text
+Erreurs projet valide : []
+Erreurs __init__.py manquant : ['Fichier introuvable : src/bouake_coop/__init__.py']
+```
+
+La fonction `validate_src_layout()` contrôle deux règles simples. Elle vérifie la présence de `pyproject.toml` et la correspondance entre `bouake-coop` et `src/bouake_coop/__init__.py`.
+
+</Exemple>
+
+<Erreur titre="ERROR: ... does not appear to be a Python project: neither 'setup.py' nor 'pyproject.toml' found.">
+
+**Symptôme** : quand tu lances `pip install -e .`, `pip` refuse d'installer le projet. Il affiche `neither 'setup.py' nor 'pyproject.toml' found` (ou, sur d'anciennes versions, `File 'setup.py' or 'setup.cfg' not found`).
+
+**Cause** : tu as lancé la commande depuis un mauvais dossier (comme `src/`). Ou bien `pyproject.toml` est absent, ou ton `pip` est trop ancien.
+
+**Correction** : vérifie avec `ls` que `pyproject.toml` est dans ton dossier courant. Mets à jour `pip` avec `python -m pip install --upgrade pip`, puis relance `python -m pip install -e .`.
+
+</Erreur>
+
+<Erreur titre="Les modifications dans le code ne changent rien à l'exécution">
+
+**Symptôme** : tu modifies une fonction dans `src/korhogo_tools/`, mais Python exécute encore l'ancienne version.
+
+**Cause** : tu as installé le paquet avec `pip install .` (sans `-e`), ce qui a figé une copie dans `site-packages`. Ou alors tu as oublié d'activer ton environnement virtuel.
+
+**Correction** : active ton environnement virtuel et lance `python -m pip install -e .` depuis la racine. Cela remplace la copie figée par un lien vers `src/`.
+
+</Erreur>
+
+<MiniExercice id="installer-paquet-local-1">
+
+Tu crées un outil nommé `odienne-stock` dans `pyproject.toml`, avec une structure `src layout`. Quel doit être le chemin exact de son fichier `__init__.py` depuis la racine du projet ?
+
+<Solution>
+
+Le chemin exact doit être `src/odienne_stock/__init__.py`.
+
+Raisonnement : dans un `src layout`, le code importable est placé dans `src/`. Les tirets (`-`) du nom `odienne-stock` deviennent des tirets bas (`_`) pour le dossier du package (`odienne_stock`).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="installer-paquet-local-2">
+
+Complète la fonction `has_valid_metadata(config: dict) -> bool` pour qu'elle renvoie `True` seulement si `config` contient :
+
+1. une table `build-system` avec les clés `requires` et `build-backend` ;
+2. une table `project` avec les clés `name` et `version`.
+
+```python
+def has_valid_metadata(config: dict) -> bool:
+    # À compléter
+    pass
+```
+
+<Solution>
+
+```python
+def has_valid_metadata(config: dict) -> bool:
+    """Vérifie les clés minimales de build-system et project."""
+    build = config.get("build-system", {})
+    project = config.get("project", {})
+    has_build = "requires" in build and "build-backend" in build
+    has_project = "name" in project and "version" in project
+    return has_build and has_project
+```
+
+Raisonnement : `.get(..., {})` évite une `KeyError` si une table manque. L'opérateur `in` vérifie ensuite que les clés obligatoires existent dans chaque table.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le fichier `pyproject.toml` décrit ton paquet avec les tables `[build-system]` et `[project]`.
+- Le `src layout` range ton package dans `src/nom_paquet/` pour éviter d'importer par erreur le dossier courant.
+- `pip install -e .` réalise une *editable install* : il relie `src/` à Python sans copier les fichiers.
+- Tu ne relances `pip install -e .` que si les métadonnées de `pyproject.toml` changent (version, dépendances, scripts).
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="ImportError due à un import circulaire">
+
+**Symptôme** : au lancement, Python s'arrête avec `ImportError: cannot import name 'Order' from 'orders'` (ou `partially initialized module`). Pourtant, la classe ou la fonction existe bien dans le fichier cité.
+
+**Cause** : deux modules s'importent mutuellement tout en haut du fichier avec `from ... import ...` (leçon 1). Le premier module n'a pas fini de se charger quand le second réclame déjà un de ses noms.
+
+**Correction** : déplace les définitions partagées dans un troisième fichier (comme `models.py`). Les deux autres modules l'importent alors sans créer de boucle.
+
+</Erreur>
+
+<Erreur titre="ImportError: attempted relative import with no known parent package">
+
+**Symptôme** : Python lève `ImportError: attempted relative import with no known parent package` quand tu lances directement `python3 coop_app/billing/taxes.py`.
+
+**Cause** : ce fichier contient un import relatif (`from . import pricing`). Lancé directement comme script principal, il n'est rattaché à aucun package parent (leçon 2).
+
+**Correction** : utilise des imports absolus dans tout fichier lancé directement. Sinon, exécute ton code depuis un script placé au-dessus du dossier du package.
+
+</Erreur>
+
+<Erreur titre="AttributeError après avoir nommé son fichier comme un module standard">
+
+**Symptôme** : Python affiche `AttributeError: module 'random' has no attribute 'choice'` (ou `partially initialized module 'random'`).
+
+**Cause** : tu as nommé un fichier local `random.py` (ou `csv.py`, `json.py`) dans le dossier du script. Comme ce dossier passe en tête de `sys.path`, Python charge ton fichier à la place du module standard (leçon 3).
+
+**Correction** : donne toujours des noms métier précis à tes fichiers, par exemple `tirage_clientes.py`.
+
+</Erreur>
+
+<Erreur titre="Le script s'arrête avec le code d'erreur 1 alors que tout a réussi">
+
+**Symptôme** : un programme lancé avec `sys.exit(main())` quitte avec le code `1` et affiche un texte sur la sortie d'erreur.
+
+**Cause** : ta fonction `main()` renvoie une chaîne de caractères (comme `"Bilan terminé"`) au lieu d'un entier (leçon 4). La fonction `sys.exit()` traite toute chaîne comme un message d'erreur.
+
+**Correction** : affiche ton message avec `print()` et fais renvoyer `0` (succès) ou `None` par `main()`.
+
+</Erreur>
+
+<Erreur titre="ERROR: ... neither 'setup.py' nor 'pyproject.toml' found.">
+
+**Symptôme** : quand tu lances `pip install -e .`, `pip` refuse d'installer le projet et affiche `neither 'setup.py' nor 'pyproject.toml' found`.
+
+**Cause** : tu as lancé la commande depuis un mauvais dossier (comme `src/`). Il se peut aussi que `pyproject.toml` manque ou que ton `pip` soit trop ancien (leçon 5).
+
+**Correction** : place-toi dans le dossier qui contient `pyproject.toml`. Mets à jour `pip` si besoin (`python -m pip install --upgrade pip`), puis relance `python -m pip install -e .`.
+
+</Erreur>
+
+<Resume>
+
+- Un fichier `.py` est un **module** avec son propre espace de nommage. Casse les imports circulaires via un troisième fichier.
+- Un **package régulier** est un dossier contenant `__init__.py` ; préfère les imports absolus et évite `from ... import *`.
+- Lors d'un `import`, Python cherche dans `sys.modules`, puis les modules intégrés, puis chaque dossier de `sys.path` dans l'ordre.
+- Donne des noms métier à tes fichiers pour ne pas masquer les modules de la bibliothèque standard.
+- Protège le lancement direct avec `if __name__ == "__main__":` et une fonction `main()`, ou ajoute `__main__.py` pour `python3 -m`.
+- Range ton code dans `src/nom_paquet/`, décris-le dans `pyproject.toml` et installe-le avec `pip install -e .`.
+- Passe maintenant aux exercices `0.1-ex74` à `0.1-ex76`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `__all__` | *dunder all* | Liste de chaînes de caractères définissant les noms publics (ou sous-modules) exportés lors d'un `from ... import *` | « deun-deur ôl » |
+| `__init__.py` | — | Fichier spécial placé dans un dossier pour en faire un package régulier Python, exécuté automatiquement lors du premier import du package | « deun-deur i-nit point paï » |
+| `__main__` | *dunder main* | Valeur prise par `__name__` dans l'environnement d'exécution principal, et nom du fichier `__main__.py` exécuté lors du lancement d'un package avec `python3 -m` | « deun-deur mèïn » |
+| `__name__` | *dunder name* | Variable globale créée automatiquement dans chaque module Python contenant le nom du module lors d'un import, ou `"__main__"` lors d'une exécution directe | « deun-deur nèïm » |
+| `alias` (l', m.) | *alias* | Autre nom donné localement à un module ou à un objet lors d'un import avec `as` | — |
+| `editable install` (l', m.) | installation en mode développement | Installation locale (`pip install -e .`) qui relie le dossier source à l'environnement Python sans copier les fichiers, rendant les modifications de code immédiatement actives | « é-di-ta-beul inn-stôl » |
+| espace de nommage (l', m.) | *namespace* | Espace où Python associe les noms (variables, fonctions, modules) aux objets correspondants pour éviter les collisions | « nèïm-spèïss » |
+| `import` (l', m.) | — | Instruction Python (`import`, `from ... import ...`) qui charge un module ou certains de ses outils dans l'espace de nommage courant | « im-port » |
+| import absolu (l', m.) | *absolute import* | Import qui indique le chemin complet depuis le nom du package racine (`from coop_app.storage import csv_store`) | — |
+| import circulaire (l', m.) | *circular import* | Situation où deux modules s'importent mutuellement au chargement, provoquant une `ImportError` si l'un réclame un nom pas encore défini dans l'autre | — |
+| import relatif (l', m.) | *relative import* | Import interne à un package utilisant des points (`.` pour le package courant, `..` pour le parent) avec la syntaxe `from ... import ...` | — |
+| masquage (le) | *shadowing* | Fait qu'un fichier, un dossier ou une variable locale portant le même nom qu'un module ou d'une fonction intégrée empêche Python d'y accéder | — |
+| mode interactif (le) | *interactive mode* | Mode dans lequel l'interpréteur Python lit et exécute tes instructions ligne par ligne après l'invite `>>>` | — |
+| module (le) | *module* | Partie de Python qu'on appelle par son nom (`venv`, `ensurepip`), ou fichier `.py` qu'on importe | — |
+| `ModuleNotFoundError` (la) | erreur de module introuvable | Exception (sous-classe d'`ImportError`) levée quand Python ne trouve pas le module ou package demandé | « mo-dioul-not-faound-è-reur » |
+| `namespace package` (le) | package d'espace de nommage | Package Python sans fichier `__init__.py` (PEP 420) dont les sous-dossiers peuvent être répartis sur plusieurs emplacements | « nèïm-spèïss pa-kidj » |
+| `package` (le) | paquet | Code réutilisable qu'on installe, par exemple avec `pip`, ou dossier qui regroupe plusieurs modules Python | « pa-kidj » |
+| package régulier (le) | *regular package* | Package Python classique implémenté par un dossier contenant un fichier `__init__.py` | — |
+| point d'entrée (le) | *entry point* | Module ou fonction par lequel démarre l'exécution d'un programme | — |
+| `pyproject.toml` (le) | — | Fichier de configuration standardisé à la racine d'un projet Python qui décrit les métadonnées du paquet (`[project]`) et son système de construction (`[build-system]`) | « paï-pro-djekt-point-to-meul » |
+| `PYTHONPATH` | — | Variable d'environnement qui ajoute des dossiers à `sys.path` après le dossier de départ | « païe-tone-pass » |
+| `script` (le) | *script* | Programme enregistré dans un fichier (`.py` pour Python), qu'on lance d'un coup | « skript » |
+| sous-package (le) | *subpackage* | Package placé à l'intérieur d'un autre package pour organiser ses modules par thème | — |
+| `src layout` (le) | — | Organisation de projet qui place les packages Python importables dans un sous-dossier `src/` séparé de la racine pour éviter les imports accidentels depuis le dossier courant | « ès-èr-cé lè-aout » |
+| `sys.path` | — | Liste de chaînes de caractères contenant les dossiers où Python cherche les modules lors d'un import | « sis-point-pass » |
+| `SystemExit` (la) | sortie système | Exception (sous-classe de `BaseException`) levée quand un programme demande son arrêt avec `sys.exit()` | « sis-tèm-èg-zit » |
+| test unitaire (le) | *unit test* | Test qui vérifie le comportement d'une seule fonction isolée à partir d'entrées choisies | — |
+
+</Vocabulaire>
+
+[^python-doc-modules]: Python Software Foundation, [« 6. Modules — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/modules.html) (anglais), consultée le 17 décembre 2026.
+
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.
+
+[^python-faq-programming]: Python Software Foundation, [« Programming FAQ — Python 3.15.3 documentation »](https://docs.python.org/3/faq/programming.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-tutorial-packages]: Python Software Foundation, [« 6. Modules — The Python Tutorial »](https://docs.python.org/3/tutorial/modules.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-ref-import]: Python Software Foundation, [« 5. The import system — The Python Language Reference »](https://docs.python.org/3/reference/import.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-ref-simple-stmts]: Python Software Foundation, [« 7. Simple statements — The Python Language Reference »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-import]: Python Software Foundation, [« 5. The import system — Python 3.15.3 documentation »](https://docs.python.org/3/reference/import.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-sys]: Python Software Foundation, [« sys — System-specific parameters and functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/sys.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-cmdline]: Python Software Foundation, [« 1. Command line and environment — Python 3.15.3 documentation »](https://docs.python.org/3/using/cmdline.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.
+
+[^python-doc-main]: Python Software Foundation, [« __main__ — Top-level code environment — Python 3.15.3 documentation »](https://docs.python.org/3/library/__main__.html) (anglais), consultée le 17 décembre 2026.
+
+[^pypa-pyproject]: Python Packaging Authority (PyPA), [« Writing your pyproject.toml - Python Packaging User Guide »](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) (anglais), consultée le 17 décembre 2026.
+
+[^pypa-src-layout]: Python Packaging Authority (PyPA), [« src layout vs flat layout - Python Packaging User Guide »](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/) (anglais), consultée le 17 décembre 2026.
+
+[^pypa-packaging-projects]: Python Packaging Authority (PyPA), [« Packaging Python Projects - Python Packaging User Guide »](https://packaging.python.org/en/latest/tutorials/packaging-projects/) (anglais), consultée le 17 décembre 2026.
+
+[^pip-local-installs]: The pip developers, [« Local project installs - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/topics/local-project-installs/) (anglais), consultée le 17 décembre 2026.

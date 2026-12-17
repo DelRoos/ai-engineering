@@ -70,12 +70,16 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | --- | --- | --- | --- | --- | --- |
 | `*args` | A | *arbitrary positional arguments* | Paramètre précédé d'une étoile dans `def` qui rassemble tous les arguments positionnels supplémentaires dans un `tuple` (`()` s'il n'y en a aucun) | « star-argz » | 0.1 |
 | `**kwargs` | A | *keyword arguments* | Paramètre précédé de deux étoiles en fin de `def` qui rassemble tous les arguments nommés supplémentaires dans un dictionnaire (`{}` s'il n'y en a aucun) | « dabeul-star-ké-ouargz » | 0.1 |
+| `__all__` | A | *dunder all* | Liste de chaînes de caractères définissant les noms publics (ou sous-modules) exportés lors d'un `from ... import *` | « deun-deur ôl » | 0.1 |
 | `__cause__` | A | *dunder cause* | Attribut d'une exception contenant la cause directe définie explicitement avec `raise ... from err` | « deun-deur kôz » | 0.1 |
 | `__context__` | A | *dunder context* | Attribut d'une exception contenant l'erreur précédente qui était en cours de traitement (`except`, `finally`, `with`) lorsqu'une nouvelle exception a été levée | « deun-deur kon-tèkst » | 0.1 |
 | `__eq__` | A | *dunder eq* | Méthode spéciale appelée par l'opérateur `==` pour comparer deux objets par valeur (renvoie un booléen ou `NotImplemented`) | « deun-deur i-kiou » | 0.1 |
 | `__init__` | A | *dunder init* | Méthode spéciale appelée automatiquement à l'instanciation pour initialiser les attributs de l'objet | « deun-deur i-nit » | 0.1 |
+| `__init__.py` | A | — | Fichier spécial placé dans un dossier pour en faire un package régulier Python, exécuté automatiquement lors du premier import du package | « deun-deur i-nit point paï » | 0.1 |
 | `__iter__` | A | *dunder iter* | Méthode spéciale appelée par `iter()` et `for` pour obtenir l'itérateur d'un objet | « deun-deur i-teur » | 0.1 |
 | `__len__` | A | *dunder len* | Méthode spéciale appelée par `len()` (et par `bool()` si `__bool__` manque) qui renvoie la longueur d'un objet (entier `>= 0`) | « deun-deur lène » | 0.1 |
+| `__main__` | A | *dunder main* | Valeur prise par `__name__` dans l'environnement d'exécution principal, et nom du fichier `__main__.py` exécuté lors du lancement d'un package avec `python3 -m` | « deun-deur mèïn » | 0.1 |
+| `__name__` | A | *dunder name* | Variable globale créée automatiquement dans chaque module Python contenant le nom du module lors d'un import, ou `"__main__"` lors d'une exécution directe | « deun-deur nèïm » | 0.1 |
 | `__next__` | A | *dunder next* | Méthode spéciale appelée par `next()` pour obtenir l'élément suivant d'un itérateur, ou lever `StopIteration` s'il est épuisé | « deun-deur nèkst » | 0.1 |
 | `__repr__` | A | *dunder repr* | Méthode spéciale appelée par `repr()` pour renvoyer la représentation officielle et sans ambiguïté d'un objet, utile au débogage | « deun-deur rèp-reur » | 0.1 |
 | `__str__` | A | *dunder str* | Méthode spéciale appelée par `str()`, `format()` et `print()` pour renvoyer une représentation textuelle lisible d'un objet | « deun-deur ès-té-èr » | 0.1 |
@@ -174,6 +178,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `CSV` (le) | A | *Comma-Separated Values* | Format de fichier texte qui stocke un tableau dont les colonnes sont séparées par un caractère (virgule ou point-virgule) | « cé-èss-vé » | 0.1 |
 | `EAFP` | A | *Easier to Ask for Forgiveness than Permission* | Style Python consistant à exécuter directement une opération et à attraper l'exception (`try` / `except`) si elle échoue | « i-a-èf-pi » | 0.1 |
 | early return (l', m.) | A | retour anticipé | Technique qui consiste à quitter tôt une fonction avec `return` dès qu'une condition particulière ou d'erreur est vérifiée, afin d'éviter les blocs imbriqués | « eur-li ri-teurne » | 0.1 |
+| `editable install` (l', m.) | A | installation en mode développement | Installation locale (`pip install -e .`) qui relie le dossier source à l'environnement Python sans copier les fichiers, rendant les modifications de code immédiatement actives | « é-di-ta-beul inn-stôl » | 0.1 |
 | effet de bord (l', m.) | B | *side effect* | Action produite par un code en plus de renvoyer une valeur (afficher à l'écran, écrire dans un fichier, modifier une variable ou une collection existante) | — | 0.1 |
 | en place | B | *in-place* | Modification directe d'un objet mutable en mémoire, sans créer de nouvel objet ; la méthode renvoie alors `None` | — | 0.1 |
 | encodage (l', m.) | B | *encoding* | Règle qui associe chaque caractère Unicode à une suite d'octets (`UTF-8`, `cp1252`) | — | 0.1 |
@@ -232,6 +237,9 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | identité (l', f.) | B | *identity* | Fait pour deux variables de désigner exactement le même objet en mémoire, testé avec `is` et `is not` | — | 0.1 |
 | IEEE 754 | A | — | Norme internationale qui fixe la représentation binaire des nombres à virgule flottante | « i trois e sept cent cinquante-quatre » | 0.1 |
 | import (l', m.) | A | — | Instruction Python (`import`, `from ... import ...`) qui charge un module ou certains de ses outils dans l'espace de nommage courant | « im-port » | 0.1 |
+| import absolu (l', m.) | B | *absolute import* | Import qui indique le chemin complet depuis le nom du package racine (`from coop_app.storage import csv_store`) | — | 0.1 |
+| import circulaire (l', m.) | B | *circular import* | Situation où deux modules s'importent mutuellement au chargement, provoquant une `ImportError` si l'un réclame un nom pas encore défini dans l'autre | — | 0.1 |
+| import relatif (l', m.) | B | *relative import* | Import interne à un package utilisant des points (`.` pour le package courant, `..` pour le parent) avec la syntaxe `from ... import ...` | — | 0.1 |
 | immuable | B | *immutable* | Qui ne peut pas être modifié après sa création (comme les chaînes `str` en Python) | — | 0.1 |
 | indentation (l', f.) | B | *indentation* | Décalage d'une ligne vers la droite par des espaces (4 par niveau selon PEP 8) pour délimiter un bloc de code | — | 0.1 |
 | IndentationError (l', f.) | A | erreur d'indentation | Exception (sous-classe de `SyntaxError`) levée avant l'exécution quand l'indentation d'un script est invalide | — | 0.1 |
@@ -262,6 +270,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | liste (la) | B | *list* | Suite ordonnée de valeurs, en Python `[1, 2, 3]` | — | 0.1 |
 | logique métier (la) | B | *business logic* | Ensemble des règles, calculs et validations propres au problème traité, indépendants de l'affichage ou du stockage | — | 0.1 |
 | `LookupError` (la) | A | erreur de recherche | Exception de base dont héritent `KeyError` et `IndexError` quand une clé ou un indice est introuvable | « louk-eup-è-reur » | 0.1 |
+| masquage (le) | B | *shadowing* | Fait qu'un fichier, un dossier ou une variable locale portant le même nom qu'un module ou d'une fonction intégrée empêche Python d'y accéder | — | 0.1 |
 | merge (le) | A | fusion | Intégration des modifications d'une branche dans une autre | « meurdj » | 0.2 |
 | métadonnées (les, f.) | B | *metadata* | Informations annexes attachées à un fichier (dates de modification, permissions) en plus de son contenu | — | 0.1 |
 | méthode (la) | B | *method* | Fonction attachée à un type d'objet, appelée avec un point (`texte.strip()`, `texte.upper()`) | — | 0.1 |
@@ -273,10 +282,12 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | mode interactif (le) | B | *interactive mode* | Mode dans lequel l'interpréteur Python lit et exécute tes instructions ligne par ligne après l'invite `>>>` | — | 0.1 |
 | modularité (la) | B | *modularity* | Découpage d'un programme en petites fonctions indépendantes qui ont chacune un rôle précis | — | 0.1 |
 | modifiable | B | *mutable* | Qui peut être modifié sur place après sa création, comme une liste en Python (contraire d'immuable) | — | 0.1 |
+| `ModuleNotFoundError` (la) | A | erreur de module introuvable | Exception (sous-classe d'`ImportError`) levée quand Python ne trouve pas le module ou package demandé | « mo-dioul-not-faound-è-reur » | 0.1 |
 | modulo (le) | B | *modulo*, *remainder* | Reste de la division entière, calculé avec `%` (par exemple `7 % 2` donne `1`) | — | 0.1 |
 | multiset (le) | A | multi-ensemble (*bag*) | Collection proche d'un ensemble où un même élément peut apparaître plusieurs fois avec un effectif positif | « meul-ti-sèt » | 0.1 |
 | mutable | B | *mutable*, modifiable | Qui peut être modifié sur place après sa création (comme une liste en Python), à l'inverse d'un objet immuable | « miou-ta-beul » | 0.1 |
 | mutable default (le) | A | valeur par défaut modifiable | Objet modifiable (`[]`, `{}`, `set()`, instance de classe) placé comme valeur par défaut dans un `def`, évalué une seule fois et partagé entre les appels qui omettent cet argument | « miou-ta-beul di-folt » | 0.1 |
+| `namespace package` (le) | A | package d'espace de nommage | Package Python sans fichier `__init__.py` (PEP 420) dont les sous-dossiers peuvent être répartis sur plusieurs emplacements | « nèïm-spèïss pa-kidj » | 0.1 |
 | `name mangling` (le) | A | altération de nom | Mécanisme Python qui réécrit dans une classe tout identifiant commençant par au moins deux tirets bas (`__nom`, sans deux tirets bas à la fin) en `_NomClasse__nom` pour éviter les collisions avec des sous-classes | « nèïm man-gling » | 0.1 |
 | NameError (la) | A | erreur de nom | Erreur que Python lève quand il ne connaît pas un nom, par exemple un texte sans guillemets | « neïm-è-reur » | 0.1 |
 | namedtuple (le) | A | n-uplet nommé | Fonction de `collections` qui crée un type de tuple immuable dont chaque position est accessible par un nom d'attribut (`sale.price`) en plus de son indice | « nèïmd-tiou-peul » | 0.1 |
@@ -295,6 +306,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | Optional | A | `X \| None` | Ancienne annotation du module `typing` (`Optional[int]`) indiquant qu'une valeur peut être de type `X` ou valoir `None`, remplacée depuis Python 3.10 par `X \| None` | « op-cheu-neul » | 0.1 |
 | `OSError` (la) | A | erreur système | Exception levée par Python lorsqu'une opération système ou d'entrée/sortie échoue (fichier introuvable, permission refusée, disque plein) | « o-ès-è-reur » | 0.1 |
 | package (le) | A | paquet | Code réutilisable qu'on installe, par exemple avec `pip` | « pa-kidj » | 0.1 |
+| package régulier (le) | B | *regular package* | Package Python classique implémenté par un dossier contenant un fichier `__init__.py` | — | 0.1 |
 | paire clé-valeur (la) | B | *key-value pair* | Association d'une clé unique et de sa valeur correspondante dans un dictionnaire (`"bissap": 500`) | — | 0.1 |
 | paramètre (de fonction) (le) | B | *parameter* | Nom écrit entre les parenthèses d'une définition `def` pour recevoir un argument lors de l'appel (à distinguer du *paramètre* d'un modèle ML, module `1.4`) | — | 0.1 |
 | paramètre seulement nommé (le) | B | *keyword-only parameter* | Paramètre placé après `*` (ou `*args`) dans une définition `def`, qui doit obligatoirement être passé par nom (`nom=valeur`) à l'appel | — | 0.1 |
@@ -308,6 +320,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | pile d'appels (la) | B | *call stack* | Suite ordonnée des appels de fonctions en cours d'exécution, affichée dans un traceback de l'appel le plus ancien (en haut) au plus récent (en bas) | — | 0.1 |
 | pip | A | — | Gestionnaire de packages de Python : il télécharge les bibliothèques ; venv l'installe dans chaque environnement virtuel | « pip » | 0.0 |
 | placeholder (le) | A | espace réservé | Élément provisoire (`pass`) placé dans un bloc en attendant d'y écrire le vrai code | « plèïss-hôl-deur » | 0.1 |
+| point d'entrée (le) | B | *entry point* | Module ou fonction par lequel démarre l'exécution d'un programme | — | 0.1 |
 | polymorphisme (le) | B | *polymorphism* | Capacité d'appeler une même méthode sur des objets de classes différentes, chacun exécutant le comportement propre à sa classe | — | 0.1 |
 | portée (la) | B | *scope* | Zone textuelle d'un programme Python où un espace de nommage est directement accessible sans préfixe | — | 0.1 |
 | prédicat (le) | B | *predicate* | Fonction d'un seul argument qui renvoie un booléen (`True` ou `False`) pour tester une condition, par exemple avec `filter()` | — | 0.1 |
@@ -318,8 +331,10 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `property` (la) | A | propriété gérée | Attribut géré par des méthodes de lecture (`@property`), d'écriture (`@nom.setter`) ou de suppression (`@nom.deleter`) via une syntaxe d'attribut simple | « pro-peur-ti » | 0.1 |
 | `Protocol` (le) | A | protocole structurel | Classe de base du module `typing` qui décrit une interface structurelle vérifiée par un type checker sans imposer d'héritage | « pro-to-kol » | 0.1 |
 | protocole d'itération (le) | B | *iterator protocol* | Contrat Python reposant sur `__iter__` et `__next__` qui permet à un objet d'être parcouru élément par élément par `for`, `iter()` et `next()` | — | 0.1 |
+| `pyproject.toml` (le) | A | — | Fichier de configuration standardisé à la racine d'un projet Python qui décrit les métadonnées du paquet (`[project]`) et son système de construction (`[build-system]`) | « paï-pro-djekt-point-to-meul » | 0.1 |
 | pytest | A | — | Outil qui lance les tests automatiques en Python et vérifie que ton code répond comme attendu | « paï-test » | 0.0 |
 | Python | A | — | Langage de programmation de la formation, et programme (l'interpréteur) qui exécute ce langage | « païe-tone » | 0.0 |
+| `PYTHONPATH` | A | — | Variable d'environnement qui ajoute des dossiers à `sys.path` après le dossier de départ | « païe-tone-pass » | 0.1 |
 | pull request (la) | A | PR | Demande d'intégrer ses modifications dans un dépôt, avec relecture | « poul ri-kouest » | 0.2 |
 | push (le) | A | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » | 0.2 |
 | `raise` | A | — | Mot-clé Python qui interrompt l'exécution en cours pour lever une exception (ou relancer l'exception active dans un bloc `except`) | « rèïz » | 0.1 |
@@ -348,8 +363,10 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | slicing (le) | A | découpage par tranches | Extraction d'une partie d'une séquence (`liste[debut:fin:pas]`) qui renvoie une nouvelle séquence | « slaï-sing » | 0.1 |
 | snake_case (le) | A | — | Convention de nommage PEP 8 en minuscules avec des tirets bas entre les mots (`unit_price`) | « snèïk-kèïss » | 0.1 |
 | sous-classe (la) | B | *subclass* | Classe plus précise qui hérite du comportement d'une classe parente (par exemple `DailyLimitError` qui dérive de `MobileMoneyError`) | — | 0.1 |
+| sous-package (le) | B | *subpackage* | Package placé à l'intérieur d'un autre package pour organiser ses modules par thème | — | 0.1 |
 | sous-chaîne (la) | B | *substring* | Suite de caractères contenue dans une chaîne plus grande | — | 0.1 |
 | spécificateur de format (le) | B | *format specifier* | Code placé après `:` dans une f-string pour régler l'arrondi, l'alignement ou les séparateurs (`:,.2f`) | — | 0.1 |
+| `src layout` (le) | A | — | Organisation de projet qui place les packages Python importables dans un sous-dossier `src/` séparé de la racine pour éviter les imports accidentels depuis le dossier courant | « ès-èr-cé lè-aout » | 0.1 |
 | StopIteration (la) | A | — | Exception levée par un itérateur lorsqu'il n'a plus d'élément à fournir | « stop i-té-ré-cheune » | 0.1 |
 | str | A | — | Type des chaînes de caractères (texte) en Python, immuables et entourées de guillemets | « ès-té-èr » | 0.1 |
 | sucre syntaxique (le) | B | *syntactic sugar* | Écriture courte et plus lisible d'une syntaxe que le langage sait déjà exprimer autrement (comme `@dec` pour `f = dec(f)`) | — | 0.1 |
@@ -358,6 +375,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | syntaxe (la) | B | *syntax* | Règles d'écriture d'un langage de programmation | — | 0.1 |
 | `SyntaxError` (la) | A | erreur de syntaxe | Erreur que Python lève quand le code ne respecte pas la syntaxe ; rien ne s'exécute | « sin-taks-è-reur » | 0.1 |
 | `SystemExit` (la) | A | sortie système | Exception (sous-classe de `BaseException`) levée quand un programme demande son arrêt avec `sys.exit()` | « sis-tèm-èg-zit » | 0.1 |
+| `sys.path` | A | — | Liste de chaînes de caractères contenant les dossiers où Python cherche les modules lors d'un import | « sis-point-pass » | 0.1 |
 | TabError (la) | A | erreur de tabulation | Exception (sous-classe d'`IndentationError`) levée quand un fichier mélange tabulations et espaces de façon ambiguë | — | 0.1 |
 | test (le) | B | *test* | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
 | test d'appartenance (le) | B | *membership test* | Opération qui vérifie avec `in` ou `not in` si une valeur appartient à un conteneur ou apparaît comme sous-chaîne dans un texte | — | 0.1 |
