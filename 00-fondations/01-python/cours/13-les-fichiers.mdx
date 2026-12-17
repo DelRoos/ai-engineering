@@ -1,0 +1,1975 @@
+---
+id: "0.1"
+chapitre: 13
+titre: "Les fichiers"
+parcours: "00-fondations"
+objectifs: [O5]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-16
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O5** — lire et écrire des fichiers texte et CSV (les exceptions arrivent au chapitre 14).
+- Ouvrir et lire un fichier texte en entier ou ligne par ligne avec `open()`, puis le fermer proprement.
+- Garantir la fermeture automatique d'un ou plusieurs fichiers avec le mot-clé `with`.
+- Éviter les problèmes d'accents entre Windows et Linux avec `encoding="utf-8"`.
+- Convertir du texte en octets et inversement entre `str` et `bytes`.
+- Écrire, compléter ou créer un fichier en toute sécurité grâce aux modes `"w"`, `"a"` et `"x"`.
+- Construire des chemins portables et inspecter des dossiers avec `pathlib.Path`.
+- Parcourir une arborescence, copier, déplacer et supprimer des dossiers avec `os` et `shutil`.
+- Lire et écrire des tableaux CSV avec `reader`, `writer`, `DictReader` et `DictWriter`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 12 du module `0.1` (`for`, chaînes de caractères, listes, dictionnaires, itérateurs).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Jusqu'ici, dès que ton script Python s'arrêtait, toutes tes variables disparaissaient de la mémoire. Au marché de Sandaga à Dakar, Fatou et Ibrahima veulent garder leurs ventes d'un jour sur l'autre. À Lomé ou à Abidjan, Kodjo, Kossi et Aminata ont le même besoin. Ils doivent relire des commandes et classer des reçus par mois. Ils veulent aussi exporter un tableau vers un tableur sans casser les accents ni les chemins.
+
+Pour rendre tes données durables sur le disque, ce treizième chapitre enseigne les fichiers en sept leçons :
+
+- leçon 1 : ouvrir un fichier texte, le lire sans saturer la RAM et le fermer ;
+- leçon 2 : automatiser cette fermeture grâce au mot-clé `with` et aux context managers ;
+- leçon 3 : préserver les accents et les caractères locaux avec l'encodage `UTF-8` ;
+- leçon 4 : enregistrer du texte sur le disque avec les modes `"w"`, `"a"` et `"x"` ;
+- leçon 5 : construire des chemins portables entre Windows et Linux avec `pathlib.Path` ;
+- leçon 6 : parcourir des dossiers, copier, déplacer et nettoyer avec `os` et `shutil` ;
+- leçon 7 : lire et écrire des tableaux structurés avec le module `csv`.
+
+</Pourquoi>
+
+<Notion id="lire-fichier" titre="Lire un fichier texte">
+
+Chaque soir à Lomé, Kodjo note les commandes de sa quincaillerie dans un fichier texte. Jusqu'ici, les variables de tes scripts disparaissaient dès que Python s'arrêtait. Pour analyser ces ventes le lendemain, ton programme doit lire le fichier enregistré sur le disque. Python fournit des outils simples pour ouvrir, lire puis fermer un fichier texte.
+
+Pour lire un fichier, Python ne charge pas tout son contenu au hasard. Il crée d'abord un canal entre ton script et le disque dur. Tu demandes l'ouverture de ce canal avec la fonction intégrée `open()`[^python-doc-functions][^python-doc-inputoutput]. Cette fonction prend en général deux arguments : le **path** (chemin) du fichier et le **mode d'ouverture** (*file mode*).
+
+Le premier argument indique où se trouve le fichier sur ton ordinateur[^python-doc-functions]. Tu peux donner un path relatif, calculé depuis ton dossier de travail actuel. Tu peux aussi donner un path absolu depuis la racine du disque. Par exemple, `"ventes.txt"` cherche le fichier dans le dossier où tu lances Python.
+
+Le second argument indique ce que tu comptes faire du fichier[^python-doc-inputoutput]. Pour lire sans rien modifier, tu passes la chaîne `"r"`, initiale de *read*. Ce mode `"r"` est d'ailleurs optionnel : si tu l'omets, Python l'utilise par défaut. Par défaut, `open()` ouvre aussi le fichier en mode texte, ce qui correspond au mode `"rt"`[^python-doc-functions].
+
+En mode texte, Python lit des chaînes de caractères (`str`) et non des octets bruts[^python-doc-inputoutput]. Il gère aussi une différence discrète entre les systèmes d'exploitation. Sous Windows, une fin de ligne s'écrit souvent `\r\n`, alors que Linux utilise `\n`. En mode texte, Python convertit automatiquement ces fins de ligne en un simple `\n` lors de la lecture. Ton code reste donc identique sous Windows et sous Ubuntu.
+
+Quand l'ouverture réussit, `open()` renvoie un **objet fichier** (*file object*)[^python-doc-inputoutput]. Cet objet n'est pas encore le texte du fichier. C'est un intermédiaire équipé d'un curseur de lecture, placé tout au début. Si le fichier n'existe pas à l'adresse donnée, Python lève l'exception **FileNotFoundError**[^python-doc-exceptions]. Tout problème d'ouverture lève une `OSError`, dont `FileNotFoundError` est un cas particulier[^python-doc-functions].
+
+Une fois l'objet fichier en main, tu disposes de plusieurs méthodes pour lire son contenu. La plus directe est `.read()`[^python-doc-inputoutput]. Sans argument, `file.read()` lit tout le fichier d'un seul coup et renvoie une seule chaîne `str`. C'est très pratique pour un petit fichier de configuration ou une liste de courses.
+
+Attention toutefois à la taille du fichier avant d'appeler `.read()` sans argument. Si le fichier pèse plus lourd que ta RAM, ton programme risque de saturer la mémoire[^python-doc-inputoutput]. Sur un PC portable de 4 Go ou 8 Go de RAM, c'est un vrai danger. Tu peux alors passer un nombre entier en argument, comme `file.read(100)`. Python lit alors au maximum 100 caractères, ce qui limite la mémoire utilisée.
+
+Dans un objet fichier, le curseur avance à chaque lecture et ne revient pas en arrière tout seul. Si tu appelles `file.read()` une deuxième fois après une lecture complète, le curseur est déjà à la fin. La méthode renvoie alors une chaîne vide `""`[^python-doc-inputoutput]. Ce comportement te rappelle celui des itérateurs vus au chapitre précédent.
+
+Pour traiter un texte ligne par ligne, tu as deux outils principaux : `.readline()` et la boucle `for`. La méthode `file.readline()` lit exactement une ligne depuis la position du curseur[^python-doc-inputoutput]. Elle garde le caractère de saut de ligne `\n` à la fin de la chaîne renvoyée. Seule la dernière ligne n'a pas de `\n` si le fichier finit sans retour à la ligne.
+
+Ce détail sur `\n` est très utile pour distinguer deux cas différents. Une ligne vide au milieu du fichier contient quand même son retour à la ligne : `readline()` renvoie `"\n"`[^python-doc-inputoutput]. En revanche, quand le curseur atteint la fin du fichier, `readline()` renvoie la chaîne vide `""`. Tu sais donc avec certitude quand la lecture est terminée.
+
+Pour lire toutes les lignes d'un fichier, tu n'as pas besoin d'appeler `readline()` en boucle. Tu peux parcourir l'objet fichier directement avec une boucle `for`[^python-doc-inputoutput]. Python lit alors une seule ligne à la fois en mémoire, vite et proprement. C'est la méthode recommandée pour analyser des journaux de ventes de plusieurs milliers de lignes.
+
+Si tu as vraiment besoin d'une liste contenant toutes les lignes, deux écritures existent. Tu peux appeler `file.readlines()` ou passer l'objet fichier à `list(file)`[^python-doc-inputoutput]. Les deux renvoient une liste de chaînes. Chaque chaîne garde son `\n` final, sauf la dernière si le fichier finit sans retour à la ligne. Comme `.read()`, ces deux écritures chargent tout le fichier en RAM d'un coup. Réserve-les donc aux petits fichiers.
+
+À la fin de ton traitement, il reste une étape indispensable : fermer le fichier. Tu appelles pour cela la méthode `file.close()`[^python-doc-inputoutput]. Cette instruction ferme le canal et libère aussitôt les ressources du système d'exploitation. Un programme qui oublie de fermer ses fichiers garde inutilement ces ressources bloquées.
+
+Une fois `file.close()` exécuté, l'objet fichier devient inutilisable[^python-doc-inputoutput]. L'attribut `file.closed` passe alors à `True`[^python-doc-io]. Si tu essaies encore de lire dessus, Python lève une exception `ValueError`. En revanche, appeler `file.close()` une deuxième fois ne provoque pas d'erreur et reste sans effet.
+
+Dans la leçon suivante, tu découvriras le mot-clé `with`. Il permet de fermer le fichier automatiquement, même si une erreur survient pendant la lecture[^python-doc-inputoutput]. D'ici là, prends le réflexe d'écrire `file.close()` dès que tu as fini de lire. Et dans deux leçons, tu verras aussi comment préciser l'argument `encoding="utf-8"` pour éviter tout souci avec les accents.
+
+![Schéma du cycle de lecture d'un fichier texte : 1. Disque ventes.txt, flèche open("ventes.txt", "r"), 2. Objet fichier f avec curseur au début, trois voies de lecture f.read() ou readlines() tout en RAM, for line in f ligne par ligne sobre, et readline() une seule ligne, puis 3. f.close() qui libère les ressources système](./assets/lire-fichier-schema.svg)
+
+Imagine une citerne d'eau reliée à un robinet dans la cour de Kodjo. Ouvrir le fichier avec `open()` revient à ouvrir la vanne du robinet. Appeler `.read()`, c'est remplir un grand seau d'un coup. C'est pratique pour un petit besoin, mais trop lourd pour une grande citerne. Parcourir avec `for line in file:`, c'est remplir un verre après l'autre à ton rythme. Fermer avec `.close()`, c'est refermer la vanne pour ne pas gaspiller l'eau. Cette analogie a une limite : un robinet coule sans fin. Un fichier s'arrête dès que le curseur atteint la dernière ligne.
+
+<Exemple titre="Exemple 1 : lire tout un fichier avec read() puis fermer">
+
+Supposons qu'un fichier `ventes.txt` se trouve dans ton dossier de travail avec ces trois lignes :
+
+```text
+Ciment,15000
+Fer à béton,8500
+Peinture,12000
+```
+
+{/* ne pas exécuter : lit un fichier ventes.txt absent du dossier de test */}
+```python title="lire_tout.py"
+# Ouverture du fichier en lecture seule (mode "r")
+sales_file = open("ventes.txt", "r")
+
+# Lecture complète du contenu dans une chaîne
+content = sales_file.read()
+print(content)
+
+# Fermeture immédiate du canal
+sales_file.close()
+print("Fichier fermé :", sales_file.closed)
+```
+
+```text
+Ciment,15000
+Fer à béton,8500
+Peinture,12000
+
+Fichier fermé : True
+```
+
+`sales_file.read()` récupère les trois lignes en une seule chaîne `str`. Après `sales_file.close()`, l'attribut `sales_file.closed` confirme que le fichier est bien fermé.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : parcourir ligne par ligne avec for">
+
+Pour calculer le chiffre d'affaires de la journée sans tout charger en RAM, Kodjo parcourt le fichier ligne par ligne. Chaque ligne contient un article et son montant, séparés par une virgule.
+
+{/* ne pas exécuter : lit un fichier ventes.txt absent du dossier de test */}
+```python title="total_ventes.py"
+sales_file = open("ventes.txt", "r")
+total_fcfa = 0
+
+for line in sales_file:
+    # Retire le saut de ligne final puis découpe sur la virgule
+    clean_line = line.strip()
+    if not clean_line:
+        continue
+    parts = clean_line.split(",")
+    total_fcfa += int(parts[1])
+
+sales_file.close()
+print("Total des ventes :", total_fcfa, "FCFA")
+```
+
+```text
+Total des ventes : 35500 FCFA
+```
+
+La boucle `for` lit une ligne à la fois et s'arrête proprement à la fin du fichier. Le `.strip()` retire le `\n` final avant le découpage par `.split(",")`, et `if not clean_line:` ignore une éventuelle ligne vide.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : fichier introuvable avec FileNotFoundError">
+
+Un nom mal orthographié ou un mauvais dossier empêche `open()` d'ouvrir le fichier.
+
+```python title="fichier_absent.py"
+# Tentative d'ouverture d'un fichier qui n'existe pas
+missing_file = open("inventaire_absent.txt", "r")
+```
+
+```text
+FileNotFoundError: [Errno 2] No such file or directory: 'inventaire_absent.txt'
+```
+
+Python s'arrête dès l'appel à `open()` et lève `FileNotFoundError`. Au chapitre 14, tu apprendras à attraper cette erreur proprement sans faire planter ton script.
+
+</Exemple>
+
+<Erreur titre="ValueError: I/O operation on closed file.">
+
+**Symptôme :** Python affiche `ValueError: I/O operation on closed file.`. Cette erreur survient quand tu appelles `.read()`, `.readline()` ou `for` sur un fichier fermé.
+
+**Cause :** Ton script a déjà appelé `file.close()` sur cet objet fichier avant de tenter une nouvelle lecture. Une fois fermé, l'objet fichier refuse toute opération d'entrée ou de sortie[^python-doc-io].
+
+**Correction :** Garde toutes tes lectures avant `file.close()`. Si tu dois relire depuis le début, rouvre le fichier avec `open()`.
+
+{/* ne pas exécuter : lit un fichier ventes.txt absent du dossier de test */}
+```python
+sales_file = open("ventes.txt", "r")
+content = sales_file.read()
+sales_file.close()
+print(content)
+```
+
+</Erreur>
+
+<Erreur titre="Des lignes blanches en trop à l'affichage">
+
+**Symptôme :** Quand tu affiches chaque ligne lue avec `print(line)`, une ligne vide apparaît entre chaque ligne du fichier.
+
+**Cause :** Chaque ligne renvoyée par `.readline()` ou `for line in file:` conserve son `\n` final[^python-doc-inputoutput]. Or `print()` ajoute déjà un saut de ligne par défaut à chaque affichage.
+
+**Correction :** Utilise `print(line, end="")`. Tu peux aussi nettoyer la fin avec `line.rstrip("\n")`, qui retire le `\n` uniquement à droite.
+
+</Erreur>
+
+<MiniExercice id="lire-fichier-1">
+
+Afi doit analyser un fichier `journal_reseau.txt` qui contient 80 000 lignes sur son PC de 4 Go de RAM. Quelle méthode lui conseilles-tu entre `.read()`, `.readlines()` et `for line in file:` ? Explique pourquoi en deux phrases.
+
+<Solution>
+
+Il faut choisir `for line in file:`.
+
+Raisonnement : cette boucle lit une seule ligne à la fois en mémoire sans charger les 80 000 lignes d'un coup. À l'inverse, `.read()` et `.readlines()` chargent tout le fichier en RAM. Cela gaspille de la mémoire et peut saturer un PC de 4 Go.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="lire-fichier-2">
+
+Moussa a un fichier `notes.txt` dans son dossier de travail. Écris un script qui ouvre `notes.txt` en lecture et lit deux lignes avec `.readline()`. Affiche-les sans double saut de ligne, puis ferme le fichier.
+
+<Solution>
+
+{/* ne pas exécuter : lit un fichier notes.txt absent du dossier de test */}
+```python title="deux_lignes.py"
+notes_file = open("notes.txt", "r")
+
+first_line = notes_file.readline().rstrip("\n")
+second_line = notes_file.readline().rstrip("\n")
+
+print(first_line)
+print(second_line)
+
+notes_file.close()
+```
+
+Raisonnement : chaque appel à `.readline()` lit une ligne et avance le curseur jusqu'à la suivante. `.rstrip("\n")` retire le saut de ligne à droite pour éviter une ligne vide (ou `print(..., end="")`). Enfin, `notes_file.close()` libère le fichier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `open(chemin, "r")` ouvre un fichier texte en lecture seule ; le mode `"r"` est la valeur par défaut.
+- `.read()` charge tout le texte d'un coup ; `for line in file:` lit ligne par ligne sans saturer la RAM.
+- `.readline()` conserve le `\n` final : `"\n"` signale une ligne vide, alors que `""` indique la fin du fichier.
+- Appelle toujours `file.close()` après la lecture pour libérer les ressources du système (la leçon suivante montrera `with`).
+
+</Notion>
+
+<Notion id="with" titre="Ouvrir proprement avec with">
+
+À Lomé, Kossi tient le registre d'une coopérative agricole dans un fichier texte. Chaque soir, son script ajoute les livraisons de maïs et les montants en FCFA. Un jour, une donnée manquante provoque une erreur en plein milieu du script. Le programme s'arrête net avant d'atteindre la ligne `f.close()`. Résultat : le fichier reste ouvert et les dernières écritures manquent sur le disque.
+
+Pour éviter ce problème, Python propose le mot-clé **with**. C'est la manière recommandée d'ouvrir et de fermer un fichier en toute sécurité.
+
+### Pourquoi `open()` et `close()` ne suffisent pas
+
+Dans la leçon précédente, tu as ouvert des fichiers avec `open()`, puis fermé le flux avec `f.close()`. Sans `with`, tu dois penser à appeler `f.close()` toi-même pour fermer le fichier. Cet appel libère tout de suite les ressources du système utilisées par le fichier[^python-doc-io].
+
+Le danger vient d'une erreur imprévue entre l'ouverture et la fermeture. Si une exception interrompt ton bloc avant `f.close()`, cette ligne n'est pas exécutée. Si l'erreur est rattrapée plus loin, le fichier reste ouvert et occupe des ressources système.
+
+Le risque est encore plus grave quand tu écris dans un fichier. Python et le système gardent souvent les données en mémoire tampon avant de les copier sur le disque. Appeler `f.write()` sans `with` ni `f.close()` peut empêcher l'écriture complète des données sur le disque[^python-doc-io]. Ce problème arrive même si le programme se termine normalement.
+
+Pour contourner ce risque à la main, il faudrait écrire des blocs `try ... finally` longs et répétitifs. L'instruction `with` remplace ce mécanisme par une écriture plus courte et plus lisible[^python-doc-io].
+
+### Comment fonctionne `with` : le context manager
+
+L'instruction `with` encadre un bloc de code grâce à un **context manager** (en français : gestionnaire de contexte)[^python-ref-with]. Un context manager est un objet qui contrôle l'environnement d'un bloc `with` selon un protocole précis[^python-glossary].
+
+Ce protocole repose sur deux méthodes spéciales appelées automatiquement par Python : `__enter__()` et `__exit__()`[^python-glossary]. Tu n'as pas encore besoin de savoir les programmer. Comprendre leur rôle explique toutefois pourquoi `with` est si fiable.
+
+Voici ce que fait Python étape par étape quand il rencontre `with open("registre.txt", "r") as f:` :
+
+1. Python évalue `open(...)` pour obtenir l'objet fichier, qui joue le rôle de context manager[^python-ref-with].
+2. Juste avant d'entrer dans le bloc indenté, Python appelle la méthode `__enter__()` de cet objet[^python-ref-with].
+3. La valeur renvoyée par `__enter__()` est rangée dans la variable placée après `as` (`f`)[^python-ref-with]. Ici, cette valeur est le fichier prêt à être lu.
+4. Python exécute ensuite toutes les instructions indentées à l'intérieur du bloc `with`[^python-ref-with].
+5. Dès que l'exécution quitte le bloc indenté, Python appelle automatiquement la méthode `__exit__()`[^python-ref-with].
+
+C'est cette cinquième étape qui change tout. Si `__enter__()` réussit sans erreur, Python garantit que `__exit__()` sera toujours appelée en sortie de bloc[^python-ref-with]. Pour un fichier, `__exit__()` déclenche la fermeture, vide les données en attente sur le disque et libère la ressource.
+
+Pense à la porte d'une chambre froide au marché de Lomé, équipée d'un ressort de rappel. Dès que tu sors de la pièce, la porte se referme toute seule derrière toi. Même si tu trébuches et lâches ton panier en sortant, le ressort ferme la porte.
+
+Cette analogie a une limite. Le ressort ferme la porte, mais il ne ramasse pas les mangues tombées par terre. De même, `with` ferme proprement ton fichier. En revanche, il ne répare pas une erreur survenue dans le bloc.
+
+![Cycle d'exécution d'un bloc with : open() ouvre le fichier, __enter__() le fournit, le bloc indenté s'exécute (fin normale ou erreur levée), puis __exit__() ferme toujours le fichier.](./assets/with-schema.svg)
+
+### Ce qui se passe en cas d'erreur dans le bloc
+
+Regardons de plus près ce que fait `__exit__()` quand une erreur survient à l'intérieur du bloc.
+
+Si le bloc se termine normalement, sans aucune erreur, Python passe trois valeurs `None` à `__exit__()`[^python-ref-with]. Le fichier se ferme et le programme continue à la ligne suivante, au même niveau d'indentation que `with`.
+
+Si une exception interrompt le bloc, Python transmet trois informations à `__exit__()` : type, valeur et trace d'appels[^python-ref-with]. Le fichier est d'abord fermé proprement par `__exit__()`. Ensuite, comme `__exit__()` d'un fichier renvoie `None` (une valeur fausse), Python relance l'exception normalement[^python-ref-with]. Autrement dit, `with` ne cache pas tes bugs. Il nettoie d'abord la ressource, puis laisse l'erreur s'afficher pour que tu puisses la corriger.
+
+<Exemple titre="Exemple 1 : ouvrir, lire et vérifier la fermeture automatique">
+
+Kossi enregistre deux livraisons de maïs dans un fichier, puis le relit avec `with`. Les trois premières lignes créent d'abord ce fichier avec `"w"` et `encoding="utf-8"` (vus aux leçons 3 et 4). À la sortie du bloc, il vérifie l'attribut booléen `f.closed`, qui indique si le fichier est fermé.
+
+```python title="registre_simple.py"
+# Écriture initiale avec with
+with open("deliveries.txt", "w", encoding="utf-8") as f:
+    f.write("Maïs blanc : 45000 FCFA\n")
+    f.write("Mil rouge : 32000 FCFA\n")
+
+# Lecture avec with
+with open("deliveries.txt", "r", encoding="utf-8") as f:
+    content = f.read()
+
+print(content.strip())
+print("Fichier fermé ?", f.closed)
+```
+
+```text
+Maïs blanc : 45000 FCFA
+Mil rouge : 32000 FCFA
+Fichier fermé ? True
+```
+
+Dès que l'indentation revient à gauche après le second bloc `with`, `f.closed` vaut `True`[^python-doc-io]. Remarque un détail important : la variable `f` existe toujours après le bloc. Tu peux donc lire son attribut `f.closed`. En revanche, le flux vers le disque est coupé. Le mode `"w"` ouvre en écriture et `.write()` écrit du texte (vus plus loin), comme `encoding="utf-8"` pour les accents.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : fermeture garantie même quand une erreur survient">
+
+Imaginons maintenant que Kossi calcule un prix moyen à l'intérieur du bloc `with`, mais divise par zéro par erreur. Le bloc s'interrompt avant la fin.
+
+```python title="fermeture_erreur.py"
+with open("deliveries.txt", "w", encoding="utf-8") as f:
+    f.write("Sorgho : 28000 FCFA\n")
+
+file_ref = None
+try:
+    with open("deliveries.txt", "r", encoding="utf-8") as f:
+        file_ref = f
+        line = f.readline().strip()
+        print("Ligne lue :", line)
+        average = 28000 / 0  # Erreur volontaire
+except ZeroDivisionError:
+    print("Une erreur de calcul a interrompu le bloc.")
+
+print("Fichier fermé malgré l'erreur ?", file_ref.closed)
+```
+
+```text
+Ligne lue : Sorgho : 28000 FCFA
+Une erreur de calcul a interrompu le bloc.
+Fichier fermé malgré l'erreur ? True
+```
+
+La sortie confirme que `file_ref.closed` vaut `True`, même après la division par zéro[^python-doc-io]. Le bloc `try ... except` (vu au chapitre suivant) attrape ici l'erreur volontaire pour afficher `file_ref.closed`.
+
+</Exemple>
+
+### Ouvrir plusieurs fichiers en même temps avec `with`
+
+Dans un programme réel, tu dois souvent lire un fichier source et écrire dans un second fichier. Par exemple, Kossi veut extraire les livraisons d'au moins 30 000 FCFA vers un fichier prioritaire.
+
+Tu pourrais imbriquer deux blocs `with` l'un dans l'autre, mais cela décale ton code vers la droite. Python autorise plutôt d'ouvrir plusieurs context managers dans un même `with`, séparés par des virgules[^python-ref-with]. Chaque élément possède alors ses propres méthodes `__enter__()` et `__exit__()`. En interne, Python les traite comme des blocs `with` imbriqués : le dernier ouvert est fermé en premier[^python-ref-with].
+
+Depuis Python 3.10, tu peux entourer ces ouvertures de parenthèses pour les répartir sur plusieurs lignes[^python-ref-with]. Cette écriture respecte la limite de longueur de ligne de PEP 8 et reste très lisible. Note aussi la virgule finale facultative après le dernier fichier : elle facilite l'ajout d'un troisième fichier plus tard.
+
+<Exemple titre="Exemple 3 : filtrer un fichier vers un autre avec deux context managers">
+
+Kossi lit `deliveries.txt` ligne par ligne et copie uniquement les lignes d'au moins 30 000 FCFA dans `priority.txt`.
+
+```python title="filtrer_livraisons.py"
+with open("deliveries.txt", "w", encoding="utf-8") as f:
+    f.write("Maïs;45000\n")
+    f.write("Niébé;18000\n")
+    f.write("Mil;32000\n")
+
+# Ouverture simultanée de deux fichiers sur plusieurs lignes
+with (
+    open("deliveries.txt", "r", encoding="utf-8") as source,
+    open("priority.txt", "w", encoding="utf-8") as target,
+):
+    for line in source:
+        parts = line.strip().split(";")
+        amount = int(parts[1])
+        if amount >= 30000:
+            target.write(line)
+
+with open("priority.txt", "r", encoding="utf-8") as check:
+    print(check.read().strip())
+```
+
+```text
+Maïs;45000
+Mil;32000
+```
+
+Les deux fichiers `source` et `target` restent ouverts pendant toute la boucle `for`. À la fin du bloc, Python ferme `target` puis `source` automatiquement, sans aucun appel manuel à `close()`.
+
+</Exemple>
+
+### Deux erreurs fréquentes avec `with`
+
+<Erreur titre="ValueError: I/O operation on closed file.">
+
+Si tu essaies de lire ou d'écrire sur `f` après la sortie du bloc `with`, Python lève `ValueError`[^python-doc-io]. La variable `f` existe encore, mais son flux est fermé et inutilisable.
+
+```python title="erreur_fichier_ferme.py"
+with open("deliveries.txt", "w", encoding="utf-8") as f:
+    f.write("Test\n")
+
+with open("deliveries.txt", "r", encoding="utf-8") as f:
+    pass
+
+print(f.read())
+```
+
+```text
+ValueError: I/O operation on closed file.
+```
+
+**Correction** : garde toutes les opérations de lecture et d'écriture à l'intérieur du bloc indenté sous `with`. Si tu veux réutiliser les données plus tard, range-les dans une variable avant de sortir du bloc.
+
+</Erreur>
+
+<Erreur titre="SyntaxError en ouvrant deux fichiers sur plusieurs lignes">
+
+Si tu écris deux appels à `open()` sur deux lignes sans parenthèses, Python lève une `SyntaxError`.
+
+```python title="erreur_parentheses.py"
+# Incorrect : sans parenthèses, le saut de ligne casse l'instruction
+with open("a.txt", "r") as src,
+    open("b.txt", "w") as dst:
+    pass
+```
+
+```text
+SyntaxError: invalid syntax
+```
+
+**Correction** : entoure toutes les clauses `open(...)` par une paire de parenthèses `with ( ... ):` comme dans l'Exemple 3.
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="with-1">
+
+Le script ci-dessous ouvre `ventes_abidjan.txt` avec `open()` et lit la première ligne sans fermer le fichier. Réécris-le avec `with`, puis affiche `f.closed` après le bloc pour prouver que le fichier est fermé.
+
+```python title="exo1_depart.py"
+with open("ventes_abidjan.txt", "w", encoding="utf-8") as init_file:
+    init_file.write("Attiéké : 12000 FCFA\nAlloco : 8500 FCFA\n")
+
+f = open("ventes_abidjan.txt", "r", encoding="utf-8")
+first_line = f.readline().strip()
+print(first_line)
+```
+
+<Solution>
+
+Il faut remplacer l'ouverture manuelle par un bloc `with` indenté, puis vérifier `f.closed` à l'extérieur du bloc.
+
+```python title="exo1_solution.py"
+with open("ventes_abidjan.txt", "w", encoding="utf-8") as init_file:
+    init_file.write("Attiéké : 12000 FCFA\nAlloco : 8500 FCFA\n")
+
+with open("ventes_abidjan.txt", "r", encoding="utf-8") as f:
+    first_line = f.readline().strip()
+
+print(first_line)
+print(f.closed)
+```
+
+```text
+Attiéké : 12000 FCFA
+True
+```
+
+Le bloc `with` lit la première ligne, puis ferme automatiquement `f` dès que l'indentation revient à gauche.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="with-2">
+
+Fatou veut copier les lignes non vides de `notes_brutes.txt` vers `notes_propres.txt`. Réécris ces deux blocs `with` imbriqués en une seule instruction `with` sur plusieurs lignes.
+
+```python title="exo2_depart.py"
+with open("notes_brutes.txt", "w", encoding="utf-8") as init_file:
+    init_file.write("Gari\n\nHuile rouge\n   \nSavon\n")
+
+with open("notes_brutes.txt", "r", encoding="utf-8") as src:
+    with open("notes_propres.txt", "w", encoding="utf-8") as dst:
+        for line in src:
+            if line.strip():
+                dst.write(line)
+```
+
+<Solution>
+
+Il suffit de regrouper les deux appels à `open()` dans un seul `with (...)`. Sépare-les par une virgule et entoure-les de parenthèses.
+
+```python title="exo2_solution.py"
+with open("notes_brutes.txt", "w", encoding="utf-8") as init_file:
+    init_file.write("Gari\n\nHuile rouge\n   \nSavon\n")
+
+with (
+    open("notes_brutes.txt", "r", encoding="utf-8") as src,
+    open("notes_propres.txt", "w", encoding="utf-8") as dst,
+):
+    for line in src:
+        if line.strip():
+            dst.write(line)
+
+with open("notes_propres.txt", "r", encoding="utf-8") as check:
+    print(check.read().strip())
+```
+
+```text
+Gari
+Huile rouge
+Savon
+```
+
+Les deux fichiers sont ouverts ensemble et fermés automatiquement dans l'ordre inverse dès la sortie du bloc.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Ouvre toujours tes fichiers avec `with open(...) as f:` pour garantir leur fermeture automatique.
+- Un context manager appelle `__enter__()` à l'entrée du bloc et `__exit__()` à la sortie, même en cas d'exception.
+- Après la sortie du bloc `with`, `f.closed` vaut `True` et toute lecture ou écriture lève une `ValueError`.
+- Tu peux ouvrir plusieurs fichiers dans un même `with`, séparés par une virgule entre parenthèses.
+
+</Notion>
+
+<Notion id="encodage" titre="Les accents dans les fichiers : l'encodage UTF-8">
+
+Ibrahima envoie à Fatou le fichier des ventes du jour au marché de Sandaga, à Dakar.
+Le fichier contient des mots français avec accents, comme « café touba » et « beignets sucrés ».
+Il contient aussi des mots en wolof comme « Jërëjëf », qui veut dire merci.
+Sur le PC Windows de Fatou, Python affiche « cafÃ© » ou plante avec une erreur rouge.
+Pourquoi un texte lisible sur un ordinateur devient-il illisible sur un autre ?
+
+### Un fichier ne stocke que des octets
+
+Sur le disque dur, un fichier ne contient jamais de lettres.
+Il contient uniquement une suite de nombres entre 0 et 255, appelés des octets.
+En mémoire, Python manipule du texte sous forme de chaîne de caractères (`str`).
+Depuis Python 3.0, ce type `str` stocke des caractères Unicode[^python-doc-unicode-en].
+Unicode attribue un numéro unique à presque chaque caractère des langues du monde.
+
+Pour enregistrer une chaîne sur le disque, il faut traduire chaque caractère en octets.
+À la lecture, il faut faire l'opération inverse pour retrouver le texte.
+La règle qui relie chaque caractère à une suite d'octets s'appelle un **encodage** (*encoding*)[^python-doc-unicode-en].
+En Python, une suite d'octets brute porte le type **bytes** (une séquence d'octets).
+
+Imagine deux collègues, Aminata à Abidjan et Koffi à Lomé, qui s'envoient un message chiffré.
+Aminata utilise la table A pour transformer chaque lettre en nombres.
+Si Koffi utilise la table B pour relire ces nombres, le message devient absurde.
+Un encodage fonctionne pareil, sans chercher le secret : tout le monde connaît les tables.
+Pour relire un texte sans erreur, il faut simplement utiliser la même table à l'écriture et à la lecture.
+
+![Schéma en trois étapes du passage entre str et bytes : 1. "café" (str), encode("utf-8"), 2. b"caf\xc3\xa9" (bytes), puis 3. decode("utf-8") avec le même encodage retrouve "café" tandis que decode("cp1252") avec un autre encodage donne "cafÃ©"](./assets/encodage-schema.svg)
+
+### Pourquoi UTF-8 remplace les anciens encodages
+
+Pendant longtemps, chaque région du monde a utilisé sa propre table sur un seul octet.
+Un octet ne peut représenter que 256 valeurs différentes.
+L'encodage `cp1252`, utilisé principalement sous Windows, est limité à 256 valeurs[^python-doc-codecs-en].
+Il ne peut coder que 256 des 1 114 112 points de code définis par Unicode[^python-doc-codecs-en].
+Ainsi, les lettres du wolof (`ŋ`), du bambara (`ɛ`) ou de l'éwondo (`ə`) sont absentes de `cp1252`.
+
+L'encodage **UTF-8** (format de transformation Unicode sur 8 bits) résout cette limite.
+UTF-8 peut encoder toute la plage des caractères Unicode, sans exception[^python-doc-codecs-en].
+Un caractère ASCII comme `a` ou `1` prend un seul octet en UTF-8.
+Les caractères accentués courants comme `é` ou `ë` prennent deux octets, et d'autres symboles en prennent trois ou quatre[^python-doc-codecs-en].
+UTF-8 est aujourd'hui le standard moderne par défaut, recommandé par la documentation officielle[^python-doc-inputoutput-313-en].
+
+### Le piège de `open()` entre Windows et Linux
+
+Dans les leçons précédentes, tu as ouvert des fichiers avec `open()` et `with`.
+En mode texte, si tu ne précises pas le paramètre `encoding`, Python choisit un encodage par défaut.
+En Python 3.13 (et jusqu'en 3.14), ce choix dépend du système via `locale.getencoding()`[^python-doc-functions-313-en].
+
+Sous Unix (Linux, macOS), `locale.getencoding()` lit l'encodage de la locale du système, souvent UTF-8[^python-doc-locale-en].
+Sous Windows, elle renvoie la table locale du système (appelée page de code ANSI), souvent `cp1252`[^python-doc-locale-en][^python-doc-codecs-en].
+Un script sans `encoding` qui lit un fichier UTF-8 peut afficher `cafÃ©` sous Windows.
+Il peut aussi lever une erreur si les octets sont invalides.
+À partir de Python 3.15, UTF-8 devient l'encodage par défaut partout, grâce à la PEP 686[^python-doc-functions-en].
+Sur les différentes versions de Python 3, passe `encoding="utf-8"` à `open()` en mode texte.
+Tu n'omets ou ne changes ce paramètre que si tu sais devoir lire un autre encodage[^python-doc-inputoutput-313-en].
+
+En Python, une suite d'octets s'écrit avec le préfixe `b"..."`. Les octets non-ASCII s'affichent en hexadécimal après `\x` (par exemple `\xe9` vaut 233). La méthode `.encode()` (détaillée plus bas) convertit une chaîne en `bytes`.
+
+<Exemple titre="Exemple 1 : encoder en UTF-8 et en cp1252">
+
+```python title="compare_encodings.py"
+# Comparer la représentation en octets de deux textes
+french_item = "café"
+wolof_word = "Jërëjëf"
+
+print(french_item.encode("utf-8"))
+print(french_item.encode("cp1252"))
+print(wolof_word.encode("utf-8"))
+```
+
+```text
+b'caf\xc3\xa9'
+b'caf\xe9'
+b'J\xc3\xabr\xc3\xabj\xc3\xabf'
+```
+
+</Exemple>
+
+Regarde bien la sortie de cet exemple.
+Le mot `café` donne 5 octets en UTF-8, car le `é` est codé par `\xc3\xa9`.
+En `cp1252`, le même mot donne 4 octets, car le `é` est codé par un seul octet `\xe9`.
+Les lettres `c`, `a` et `f` restent identiques dans les deux encodages.
+Pour le mot wolof `Jërëjëf`, UTF-8 encode chaque `ë` sur deux octets sans difficulté.
+
+Ce décalage explique pourquoi un texte UTF-8 lu en `cp1252` affiche `cafÃ©`.
+En UTF-8, `é` s'écrit avec les deux octets `\xc3` et `\xa9`.
+En `cp1252`, `\xc3` correspond à `Ã` et `\xa9` correspond au symbole `©`.
+Le programme ne plante pas, mais il affiche deux caractères faux au lieu d'un seul.
+
+### Lire un fichier avec `encoding="utf-8"`
+
+Pour éviter toute mauvaise surprise, ajoute toujours `encoding="utf-8"` comme argument nommé dans `open()`.
+Cette règle vaut autant pour la lecture que pour l'écriture d'un fichier texte.
+La documentation officielle de Python recommande explicitement `encoding="utf-8"` pour tout nouveau code[^python-doc-inputoutput-313-en].
+
+<Exemple titre="Exemple 2 : ouvrir un fichier avec encoding='utf-8'">
+
+Supposons que le fichier `ventes_sandaga.txt` contienne ces trois lignes enregistrées en UTF-8 :
+
+```text
+café touba : 500 FCFA
+beignets sucrés : 1 000 FCFA
+Jërëjëf !
+```
+
+{/* ne pas exécuter : lit un fichier local absent ici */}
+```python title="read_sales.py"
+# Lire le cahier des ventes de Fatou en UTF-8
+with open("ventes_sandaga.txt", "r", encoding="utf-8") as sales_file:
+    for line in sales_file:
+        print(line.strip())
+```
+
+```text
+café touba : 500 FCFA
+beignets sucrés : 1 000 FCFA
+Jërëjëf !
+```
+
+</Exemple>
+
+Le fichier s'ouvre et s'affiche exactement de la même manière sous Windows, macOS et Linux.
+Attention toutefois : si tu ouvres un fichier en mode binaire (avec `"rb"` ou `"wb"`), ne passe pas `encoding`.
+Python interdit de préciser un encodage en mode binaire, car il lit alors des octets bruts[^python-doc-inputoutput-313-en].
+
+### Quand le décodage échoue : `UnicodeDecodeError` et `errors`
+
+Que se passe-t-il si un collègue t'envoie un fichier enregistré en `cp1252` sous Windows ?
+Si tu l'ouvres avec `encoding="utf-8"`, Python lit l'octet `\xe9` (le `é` en `cp1252`).
+Or, en UTF-8, un octet `\xe9` isolé n'est pas valide.
+Python lève alors une exception **UnicodeDecodeError** (erreur de décodage Unicode)[^python-doc-exceptions-en].
+
+Par défaut, `open()` et `decode()` utilisent la stratégie `errors="strict"`.
+Avec `"strict"`, une suite d'octets invalide lève une exception, qui arrête le programme si rien ne l'attrape[^python-doc-functions-313-en].
+Si tu ne peux pas connaître l'encodage d'origine, Python propose deux autres options pour le paramètre `errors`.
+Avec `errors="replace"`, Python remplace chaque octet invalide par le caractère de remplacement Unicode (`U+FFFD`, un losange avec `?`)[^python-doc-unicode-en].
+Avec `errors="ignore"`, Python saute les octets invalides sans rien insérer à la place[^python-doc-functions-313-en].
+
+<Attention>
+
+Utilise `errors="ignore"` et `errors="replace"` seulement en dernier recours sur un fichier abîmé.
+Comme le rappelle la documentation Python, ignorer les erreurs peut entraîner une perte silencieuse de données[^python-doc-functions-313-en].
+Avant de choisir cette option, essaie d'abord d'ouvrir le fichier avec `encoding="cp1252"`.
+
+</Attention>
+
+### Passer entre `str` et `bytes` : `encode()` et `decode()`
+
+Il arrive que tu reçoives des données déjà en mémoire sous forme de `bytes`, par exemple depuis le réseau.
+La méthode `str.encode()` convertit une chaîne de caractères `str` en une suite d'octets `bytes`.
+La méthode inverse `bytes.decode()` convertit des `bytes` en chaîne de caractères `str`.
+Les deux méthodes prennent `encoding="utf-8"` et `errors="strict"` par défaut[^python-doc-stdtypes-en].
+
+Une règle d'or guide tous les programmes Python fiables.
+Décode les octets en `str` dès l'entrée du programme, travaille uniquement en `str`, puis encode en `bytes` à la sortie[^python-doc-unicode-en].
+Tu évites ainsi de mélanger `str` et `bytes` dans ton code.
+
+<Exemple titre="Exemple 3 : UnicodeDecodeError, replace et ignore">
+
+```python title="decode_errors.py"
+# Octets venant d'un vieux fichier Windows en cp1252
+raw_bytes = b"caf\xe9"
+
+print(raw_bytes.decode("cp1252"))
+print(raw_bytes.decode("utf-8", errors="replace"))
+print(raw_bytes.decode("utf-8", errors="ignore"))
+```
+
+```text
+café
+caf�
+caf
+```
+
+</Exemple>
+
+Voici ce qui se produit si tu appelles `decode("utf-8")` sans préciser `errors` sur ces mêmes octets.
+
+<Exemple titre="Exemple 4 : déclencher UnicodeDecodeError">
+
+```python title="decode_crash.py"
+# Tenter de lire des octets cp1252 comme s'ils étaient en UTF-8
+raw_bytes = b"caf\xe9"
+print(raw_bytes.decode("utf-8"))
+```
+
+```text
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 3: unexpected end of data
+```
+
+</Exemple>
+
+Le message d'erreur est très précis : il indique l'encodage (`'utf-8'`), l'octet bloquant (`0xe9`) et sa position (`3`).
+Quand tu vois cette erreur, vérifie quel encodage a servi à créer le fichier.
+
+<Erreur titre="UnicodeDecodeError ou caractères « cafÃ© »">
+
+**Symptôme :** Python plante avec `UnicodeDecodeError`, ou affiche des symboles bizarres comme `cafÃ©` et `beignets sucrÃ©s`.
+
+**Cause :** Le fichier a été enregistré avec un encodage (souvent `cp1252` ou `utf-8`) et relu avec un autre.
+Par exemple, relire en `cp1252` les deux octets UTF-8 `\xc3\xa9` produit les deux caractères `Ã©`.
+
+**Correction :** Ouvre le fichier avec `encoding="utf-8"` s'il a été créé en UTF-8.
+S'il vient d'un vieux logiciel Windows, ouvre-le avec `encoding="cp1252"`.
+
+</Erreur>
+
+<Erreur titre="ValueError: binary mode doesn't take an encoding argument">
+
+**Symptôme :** `open()` lève une `ValueError` dès l'ouverture du fichier.
+
+**Cause :** Tu as passé `encoding="utf-8"` alors que le mode contient `"b"` (par exemple `"rb"` ou `"wb"`).
+
+**Correction :** Retire `encoding` si tu veux vraiment lire des octets bruts, ou utilise le mode texte `"r"` avec `encoding="utf-8"`.
+
+</Erreur>
+
+<MiniExercice id="encodage-1">
+
+Convertis la phrase en bambara `"Anw bɛɛ"` en suite d'octets UTF-8 avec `.encode()`, puis retrouve le texte d'origine avec `.decode()`.
+Vérifie avec `print()` que le texte décodé est bien identique au texte de départ.
+
+<Solution>
+
+```python title="bambara_utf8.py"
+# Encoder en UTF-8 puis décoder pour retrouver la chaîne d'origine
+greeting = "Anw bɛɛ"
+encoded_bytes = greeting.encode("utf-8")
+decoded_text = encoded_bytes.decode("utf-8")
+
+print(encoded_bytes)
+print(decoded_text)
+print(decoded_text == greeting)
+```
+
+```text
+b'Anw b\xc9\x9b\xc9\x9b'
+Anw bɛɛ
+True
+```
+
+La méthode `.encode("utf-8")` transforme chaque lettre `ɛ` en deux octets `\xc9\x9b`.
+La méthode `.decode("utf-8")` fait le chemin inverse et redonne exactement `"Anw bɛɛ"`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="encodage-2">
+
+Mamadou à Bamako reçoit une donnée brute `raw_label = b"beignet sucr\xe9"` venant d'un logiciel Windows en `cp1252`.
+Écris un petit script qui décode cette donnée avec le bon encodage, puis compare avec `decode("utf-8", errors="replace")`.
+
+<Solution>
+
+```python title="fix_cp1252.py"
+# Décoder avec cp1252 puis comparer avec errors="replace" en UTF-8
+raw_label = b"beignet sucr\xe9"
+
+clean_text = raw_label.decode("cp1252")
+fallback_text = raw_label.decode("utf-8", errors="replace")
+
+print(clean_text)
+print(fallback_text)
+```
+
+```text
+beignet sucré
+beignet sucr�
+```
+
+Avec `cp1252`, l'octet `\xe9` est bien reconnu comme `é`.
+Avec `utf-8` et `errors="replace"`, Python ne plante pas, mais remplace l'octet invalide par le caractère de remplacement (`U+FFFD`).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un fichier sur disque stocke des octets (`bytes`), jamais directement des lettres (`str`).
+- Passe toujours `encoding="utf-8"` à `open()` en mode texte pour éviter les écarts entre Windows (`cp1252`) et Linux ou macOS.
+- UTF-8 représente tous les caractères Unicode : accents français, langues africaines et symboles.
+- Une `UnicodeDecodeError` révèle un désaccord d'encodage ; corrige l'encodage ou utilise `errors="replace"` en dernier recours.
+- Utilise `str.encode()` et `bytes.decode()` pour convertir explicitement entre texte et octets.
+
+</Notion>
+
+<Notion id="ecrire-fichier" titre="Écrire dans un fichier">
+
+Chaque soir au marché de Sandaga, Ibrahima calcule le total des ventes de beignets de Fatou. Son script affiche le résultat dans le terminal, puis tout disparaît dès qu'il ferme la fenêtre. Pour garder une trace durable d'un jour à l'autre, il doit enregistrer ces données sur le disque.
+
+Tu sais déjà ouvrir un fichier pour le lire avec `with` et `encoding="utf-8"`. Par défaut, `open()` ouvre en lecture seule (`"r"`), ce qui déclenche `OSError` si tu écris[^python-doc-functions][^python-doc-io]. Pour écrire du texte sur le disque, tu dois choisir un **mode d'ouverture** (*file mode*) adapté.
+
+Il existe trois modes principaux pour écrire dans un fichier texte : `"w"`, `"a"` et `"x"`[^python-doc-functions]. Chaque mode répond à un besoin précis selon que le fichier existe déjà ou non.
+
+Le mode `"w"` (*write*, écrire) ouvre le fichier en écriture seule[^python-doc-tutorial-io]. S'il n'existe pas encore, Python le crée automatiquement sur le disque[^python-doc-io]. En revanche, si un fichier du même nom existe déjà, Python efface d'abord tout son contenu avant d'écrire[^python-doc-tutorial-io]. Cette remise à zéro se produit dès l'ouverture du fichier, avant même le premier appel à `write()`[^python-doc-functions]. Utilise donc `"w"` quand tu veux produire un rapport neuf ou remplacer complètement un ancien fichier.
+
+Le mode `"a"` (*append*, ajouter) crée aussi le fichier s'il n'existe pas encore[^python-doc-io]. Mais s'il existe déjà, Python conserve tout le texte présent et place chaque nouvelle écriture tout à la fin[^python-doc-tutorial-io]. C'est le mode idéal pour tenir un journal de caisse. Tu peux ainsi ajouter les ventes du jour sans perdre les jours précédents.
+
+Le mode `"x"` (*exclusive creation*, création exclusive) sert à créer un fichier neuf en toute sécurité[^python-doc-functions]. Si le fichier n'existe pas, Python le crée et l'ouvre en écriture, comme avec `"w"`[^python-doc-io]. Mais si un fichier porte déjà ce nom, Python refuse de l'écraser. Il lève alors une exception **FileExistsError** (erreur de fichier déjà existant)[^python-doc-functions][^python-doc-exceptions]. Ce mode protège tes archives importantes contre un écrasement accidentel.
+
+Pourquoi Python propose-t-il ces trois modes au lieu d'un seul mode universel ? Parce qu'un fichier texte sur disque fonctionne comme une bande continue de caractères. On ne peut pas insérer ou supprimer une ligne au milieu sans réécrire la suite. Tu choisis donc dès l'ouverture : repartir de zéro (`"w"`), poursuivre à la fin (`"a"`), ou exiger un fichier neuf (`"x"`).
+
+Pense à un cahier de comptes papier pour retenir ces trois modes. Le mode `"w"` arrache toutes les pages déjà remplies pour repartir à zéro. Le mode `"a"` tourne simplement jusqu'à la dernière page libre pour continuer en dessous. Le mode `"x"` exige un cahier neuf encore emballé et refuse de commencer sur un cahier déjà entamé.
+
+Cette analogie a une limite : sur un vrai cahier, tu peux effacer une seule ligne au milieu. Avec `"w"`, `"a"` et `"x"`, tu remplaces tout le contenu ou tu ajoutes uniquement à la fin.
+
+N'oublie jamais d'ouvrir ton fichier avec un bloc `with`. Pendant l'écriture, Python garde d'abord les données dans un tampon en mémoire. À la sortie du bloc `with`, Python vide ce tampon et ferme proprement le fichier, même en cas d'erreur[^python-doc-io]. Sans bloc `with` ni fermeture manuelle, les dernières lignes écrites risquent de ne pas être enregistrées sur le disque[^python-doc-tutorial-io].
+
+![Schéma visuel de l'état du fichier avant et après ouverture selon les modes w, a et x](./assets/ecrire-fichier-schema.svg)
+
+Une fois le fichier ouvert dans un bloc `with`, tu disposes de trois outils pour y écrire du texte. Le premier est la méthode `f.write(texte)`. Elle écrit la chaîne de caractères passée en argument et renvoie le nombre de caractères écrits[^python-doc-tutorial-io]. Attention : en mode texte, `write()` n'accepte que des chaînes (`str`). Si tu veux écrire un nombre ou une liste, convertis-les d'abord en texte avec `str()` ou une f-string[^python-doc-tutorial-io].
+
+De plus, `write()` n'ajoute jamais de retour à la ligne automatique[^python-doc-tutorial-io]. Si tu appelles `write()` deux fois de suite sans `\n`, les deux textes se collent sur la même ligne. Tu dois donc placer `\n` à la fin de chaque ligne que tu veux terminer. En mode texte par défaut, Python traduit automatiquement chaque `\n` en séparateur de ligne adapté à ton système d'exploitation[^python-doc-functions]. Ainsi, le même code produit des retours à la ligne valides sous Windows comme sous Ubuntu dans WSL.
+
+<Exemple titre="Créer un bilan avec w puis ajouter une ligne avec a">
+
+```python title="bilan_ventes.py"
+# Créer ou remplacer le fichier du bilan avec le mode "w"
+with open("bilan_sandaga.txt", "w", encoding="utf-8") as f:
+    chars_written = f.write("Bilan de Fatou - Lundi\n")
+    f.write("Beignets : 12 500 FCFA\n")
+
+print("Caractères écrits :", chars_written)
+
+# Ajouter une ligne à la fin sans effacer le début avec le mode "a"
+with open("bilan_sandaga.txt", "a", encoding="utf-8") as f:
+    f.write("Bissap : 4 500 FCFA\n")
+
+# Relire le fichier pour vérifier le résultat complet
+with open("bilan_sandaga.txt", "r", encoding="utf-8") as f:
+    print(f.read(), end="")
+```
+
+```text
+Caractères écrits : 23
+Bilan de Fatou - Lundi
+Beignets : 12 500 FCFA
+Bissap : 4 500 FCFA
+```
+
+Le premier appel à `f.write()` renvoie `23` : c'est la longueur exacte de `"Bilan de Fatou - Lundi\n"`, saut de ligne compris. Le second bloc avec `"a"` ajoute la ligne du bissap à la suite sans effacer les deux premières.
+
+</Exemple>
+
+Le deuxième outil est la méthode `f.writelines(lignes)`. Elle reçoit une liste de chaînes de caractères et les écrit toutes dans le fichier. Comme `write()`, `writelines()` n'ajoute aucun séparateur de ligne entre les éléments[^python-doc-io]. Chaque chaîne de ta liste doit donc déjà contenir son `\n` final si tu veux une valeur par ligne.
+
+Le troisième outil est la fonction `print()` que tu connais déjà, utilisée avec son argument nommé `file=f`. Par défaut, `print()` envoie son texte vers l'écran (`sys.stdout`). Quand tu précises `file=f`, elle écrit dans le fichier `f` à la place. L'avantage est double : `print()` convertit automatiquement les nombres en texte avec `str()`, et ajoute `end="\n"` à la fin. En contrepartie, `print()` ne fonctionne qu'avec des fichiers ouverts en mode texte, jamais en mode binaire[^python-doc-functions].
+
+Comment choisir entre ces trois outils ? Utilise `f.write()` quand tu as déjà construit une chaîne complète ou que tu veux compter les caractères écrits. Préfère `f.writelines()` pour écrire d'un bloc une liste de lignes déjà terminées par `\n`. Choisis `print(..., file=f)` quand tu veux assembler rapidement du texte et des nombres avec `sep` et `end` automatiques.
+
+<Exemple titre="Écrire plusieurs lignes avec writelines() et print(..., file=f)">
+
+```python title="journal_journee.py"
+items = ["Mil : 3 000 FCFA", "Arachide : 2 500 FCFA", "Gingembre : 1 500 FCFA"]
+# Ajouter un \n à la fin de chaque chaîne avant writelines()
+lines_to_write = [f"{item}\n" for item in items]
+
+with open("recettes.txt", "w", encoding="utf-8") as f:
+    f.writelines(lines_to_write)
+    total = 7000
+    # print() convertit total en texte et ajoute \n tout seul
+    print("Total du jour :", total, "FCFA", file=f)
+
+with open("recettes.txt", "r", encoding="utf-8") as f:
+    print(f.read(), end="")
+```
+
+```text
+Mil : 3 000 FCFA
+Arachide : 2 500 FCFA
+Gingembre : 1 500 FCFA
+Total du jour : 7000 FCFA
+```
+
+La compréhension de liste ajoute `\n` à chaque élément avant `writelines()`. Ensuite, `print(..., file=f)` écrit directement le total entier `7000` sans conversion manuelle.
+
+</Exemple>
+
+Quand tu veux archiver un fichier important et être certain de ne jamais l'écraser par erreur, choisis le mode `"x"`. Voyons ce qui se passe quand le fichier existe déjà.
+
+<Exemple titre="Protéger une archive avec le mode x">
+
+```python title="archive_mois.py"
+import os
+
+archive_name = "archive_novembre.txt"
+# Nettoyer un éventuel fichier d'un essai précédent
+if os.path.exists(archive_name):
+    os.remove(archive_name)
+
+# Premier essai : le fichier n'existe pas, la création réussit
+with open(archive_name, "x", encoding="utf-8") as f:
+    f.write("Clôture novembre : 185 000 FCFA\n")
+
+# Deuxième essai : le fichier existe déjà, Python bloque l'écrasement
+with open(archive_name, "x", encoding="utf-8") as f:
+    f.write("Nouveau texte\n")
+```
+
+```text
+FileExistsError: [Errno 17] File exists: 'archive_novembre.txt'
+```
+
+Au premier appel, le fichier est absent, donc Python le crée et écrit la ligne. Au second appel, le fichier existe déjà : Python lève `FileExistsError` et protège le contenu d'origine.
+
+</Exemple>
+
+Dans cet exemple, `os.path.exists()` et `os.remove()` du module `os` servent uniquement à repartir d'un dossier propre avant la démonstration. Tu verras la gestion complète des fichiers et dossiers avec `pathlib` et `os` dans les deux prochaines leçons.
+
+<Erreur titre="TypeError: write() argument must be str, not int">
+
+Tu veux enregistrer un montant ou un compteur avec `f.write(1500)`, et Python s'arrête avec `TypeError: write() argument must be str, not int`.
+
+**Cause** : en mode texte, `write()` n'accepte que des chaînes de caractères (`str`), jamais des nombres entiers ou décimaux[^python-doc-tutorial-io].
+
+**Correction** : transforme la valeur avec `str()` ou une f-string, ou bien utilise `print(..., file=f)`.
+
+```python
+total = 1500
+with open("total.txt", "w", encoding="utf-8") as f:
+    f.write(f"{total}\n")
+```
+
+</Erreur>
+
+<Erreur titre="Tout le texte est collé sur une seule ligne">
+
+Tu ouvres le fichier généré et tu vois `"LundiMardiMercredi"` au lieu de trois lignes séparées.
+
+**Cause** : ni `f.write()` ni `f.writelines()` n'ajoutent de saut de ligne `\n` à la fin du texte écrit[^python-doc-tutorial-io][^python-doc-io].
+
+**Correction** : termine chaque ligne par `\n` dans tes chaînes, ou utilise `print(ligne, file=f)` qui ajoute `\n` par défaut.
+
+```python
+days = ["Lundi", "Mardi", "Mercredi"]
+with open("jours.txt", "w", encoding="utf-8") as f:
+    f.writelines([f"{day}\n" for day in days])
+```
+
+</Erreur>
+
+<MiniExercice id="ecrire-fichier-1">
+
+Moussa gère un dépôt de riz à Abidjan. Écris un script qui crée un fichier `"stock_riz.txt"` en mode `"w"` avec deux lignes (`"Riz local : 50 kg"` et `"Riz parfumé : 30 kg"`). Ajoute ensuite `"Maïs : 20 kg"` en mode `"a"`, puis affiche tout le contenu du fichier.
+
+<Solution>
+
+Il faut ouvrir d'abord en mode `"w"` avec `encoding="utf-8"` et placer `\n` à la fin de chaque ligne. Ensuite, un deuxième bloc `with` en mode `"a"` ajoute la troisième ligne sans effacer les deux premières.
+
+```python
+with open("stock_riz.txt", "w", encoding="utf-8") as f:
+    f.write("Riz local : 50 kg\n")
+    f.write("Riz parfumé : 30 kg\n")
+
+with open("stock_riz.txt", "a", encoding="utf-8") as f:
+    f.write("Maïs : 20 kg\n")
+
+with open("stock_riz.txt", "r", encoding="utf-8") as f:
+    print(f.read(), end="")
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="ecrire-fichier-2">
+
+Awa veut enregistrer la liste `sales = [1500, 2000, 3500]` dans un fichier `"ventes_jour.txt"`, avec un montant par ligne. Elle écrit `f.writelines(sales)`. Explique pourquoi ce code échoue pour deux raisons, puis écris la version corrigée.
+
+<Solution>
+
+Ce code échoue d'abord parce que `sales` contient des entiers (`int`). Or, `writelines()` attend des chaînes de caractères (`str`) en mode texte. De plus, `writelines()` n'ajoute pas de `\n` entre les éléments. Même avec des chaînes, tous les montants seraient collés sur une seule ligne.
+
+Voici la version corrigée avec une compréhension de liste qui formate chaque montant avec `\n` :
+
+```python
+sales = [1500, 2000, 3500]
+with open("ventes_jour.txt", "w", encoding="utf-8") as f:
+    f.writelines([f"{amount}\n" for amount in sales])
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le mode `"w"` crée le fichier ou efface son contenu existant. Le mode `"a"` garde le texte et ajoute à la fin.
+- Le mode `"x"` crée un fichier neuf uniquement s'il est absent, sinon Python lève `FileExistsError`.
+- `f.write(texte)` n'accepte que des chaînes (`str`), renvoie le nombre de caractères écrits et n'ajoute jamais `\n`.
+- `f.writelines(lignes)` écrit une liste de chaînes sans ajouter de séparateur de ligne entre elles.
+- `print(..., file=f)` convertit les valeurs avec `str()` et ajoute `\n` par défaut, mais ne fonctionne qu'en mode texte.
+
+</Notion>
+
+<Notion id="pathlib" titre="Désigner un fichier avec pathlib">
+
+À Abidjan, Aminata range les factures de sa boutique dans des sous-dossiers par année et par mois. Son frère lui envoie un script écrit sous Windows qui colle les dossiers avec `\`. Quand Aminata le lance sur son PC Linux, Python cherche un fichier nommé `archives\2026\recu.txt` et plante. À l'inverse, découper un chemin Windows avec `.split("/")` échoue aussi.
+
+Pourquoi ce bricolage échoue-t-il souvent ? Sous Linux et macOS, les dossiers sont séparés par `/`. Sous Windows, le séparateur habituel est `\`. De plus, coller des chaînes avec `+` crée vite des doubles barres (`archives//2026`) ou des oublis. Découper un nom de fichier avec `.split(".")` pose aussi problème si le nom contient plusieurs points.
+
+Pour éviter ces pièges, Python fournit le module `pathlib` et sa classe `Path`. Tu construis un objet chemin structuré, adapté au système de la machine[^python-doc-pathlib]. Tu lis ensuite ses parties directement et tu agis sur le disque avec des méthodes claires.
+
+### Créer un objet Path et assembler des morceaux
+
+Un objet `Path` ressemble à une adresse postale découpée en cases : pays, ville, quartier, rue et numéro. Sur papier, chaque case se lit sans erreur et le facteur sait l'interpréter partout.
+
+Attention toutefois à la limite de cette image. Écrire une adresse sur une enveloppe ne construit pas la maison. De même, créer un objet `Path` ne crée aucun fichier ni dossier sur ton disque. Il faut d'abord appeler une méthode qui agit sur le disque[^python-doc-pathlib].
+
+Quand tu crées un objet avec `Path(...)`, Python choisit la classe adaptée à ta machine. Il crée un `PosixPath` sous Linux ou macOS, et un `WindowsPath` sous Windows. Tu n'as donc pas à deviner le système de la personne qui lance ton script[^python-doc-pathlib].
+
+Tu peux créer un `Path` de trois façons courantes :
+
+- à partir d'un chemin relatif simple, comme `Path("archives")`, qui part du dossier de travail actuel ;
+- avec `Path.cwd()`, qui renvoie le chemin complet du dossier de travail actuel ;
+- avec `Path.home()`, qui renvoie le chemin du dossier personnel de l'utilisateur[^python-doc-pathlib].
+
+Sous Ubuntu dans WSL, `Path.home()` pointe par exemple vers `/home/awa`. Sous Windows natif, il pointe par exemple vers `C:\Users\awa`. Ton script reste donc portable sans modifier une seule ligne.
+
+Pour descendre dans un sous-dossier, oublie l'addition `+`. Place l'opérateur `/` directement entre un objet `Path` et une chaîne de caractères. Python insère le bon séparateur entre les deux morceaux[^python-doc-pathlib].
+
+Tu peux passer cet objet `Path` directement à `open()`, car Python sait le lire comme un chemin. Si une fonction plus ancienne exige du texte, `str(file_path)` le convertit au format natif du système. Sous Windows, `str(file_path)` utilise des antislashs `\`, alors que Linux et macOS utilisent des slashs `/`[^python-doc-pathlib].
+
+### Inspecter les parties d'un chemin
+
+Une fois ton objet `Path` créé, tu n'as plus besoin de découper du texte à la main. L'objet `Path` donne accès à quatre attributs très utiles :
+
+- `.parent` renvoie le dossier logique qui contient le fichier ou le dossier visé ;
+- `.name` renvoie le dernier élément du chemin, avec son extension ;
+- `.stem` renvoie ce nom final (le radical) sans sa dernière extension ;
+- `.suffix` renvoie la dernière extension (avec le point), ou `""` s'il n'y en a pas[^python-doc-pathlib].
+
+Attention au cas des fichiers qui ont plusieurs points dans leur nom, comme `ventes.2026.csv`. L'attribut `.suffix` ne garde que la dernière partie : `.csv`. L'attribut `.stem` conserve tout le reste devant ce dernier point : `ventes.2026`. C'est idéal pour classer des fichiers datés sans casser le nom[^python-doc-pathlib].
+
+![Schéma montrant la décomposition de Path("data/2026/ventes.csv") en .parent (data/2026), .name (ventes.csv), .stem (ventes) et .suffix (.csv), et les opérations Vérifier (.exists(), .is_file(), .is_dir()), Agir (.mkdir(), .read_text(), .write_text()) et Lister (.iterdir(), .glob()).](./assets/pathlib-schema.svg)
+
+<Exemple titre="Exemple 1 : construire un chemin et lire ses parties">
+
+```python title="inspecter_chemin.py"
+from pathlib import Path
+
+# Construction multiplateforme d'un chemin relatif
+invoice_path = Path("archives") / "2026" / "avril" / "facture.2026.csv"
+
+print("Chemin :", invoice_path.as_posix())
+print("Dossier parent :", invoice_path.parent.as_posix())
+print("Nom complet :", invoice_path.name)
+print("Radical (stem) :", invoice_path.stem)
+print("Extension :", invoice_path.suffix)
+```
+
+```text
+Chemin : archives/2026/avril/facture.2026.csv
+Dossier parent : archives/2026/avril
+Nom complet : facture.2026.csv
+Radical (stem) : facture.2026
+Extension : .csv
+```
+
+La méthode `.as_posix()` renvoie toujours une chaîne avec des barres obliques `/`, même sous Windows. La sortie reste donc identique sur tous les ordinateurs. Remarque aussi que `.stem` vaut `facture.2026` et que `.suffix` ne garde que `.csv`. Tu peux même remonter de deux dossiers en enchaînant `.parent` : `invoice_path.parent.parent` renvoie alors le chemin correspondant à `archives/2026`[^python-doc-pathlib].
+
+</Exemple>
+
+### Vérifier le disque et créer des dossiers
+
+Avant d'ouvrir un fichier, il vaut souvent mieux vérifier s'il existe vraiment. L'objet `Path` propose trois méthodes de test qui renvoient `True` ou `False` :
+
+- `.exists()` renvoie `True` si le chemin pointe vers un fichier ou un dossier existant, et `False` sinon ;
+- `.is_file()` renvoie `True` uniquement si le chemin désigne un fichier ordinaire ;
+- `.is_dir()` renvoie `True` uniquement si le chemin désigne un dossier[^python-doc-pathlib].
+
+Distinguer `.is_file()` et `.is_dir()` t'évite une erreur fréquente. Tu ne risques plus de lire un dossier comme un fichier texte. De plus, ces méthodes renvoient simplement `False` si le chemin est absent ou invalide, sans planter[^python-doc-pathlib].
+
+Pour créer un dossier sur le disque, appelle `.mkdir()`. Par défaut, Python refuse de créer un dossier si un dossier parent manque (`FileNotFoundError`). Il refuse aussi si le dossier cible existe déjà (`FileExistsError`)[^python-doc-pathlib].
+
+Pour préparer un dossier de sauvegarde en début de script, ajoute `parents=True` et `exist_ok=True`. Python crée alors toute l'**arborescence** (*directory tree*, la hiérarchie de dossiers imbriqués) manquante d'un coup. Et si le dossier existe déjà, le script continue sans erreur[^python-doc-pathlib].
+
+### Lire, écrire et parcourir un dossier
+
+Pour un petit fichier texte, `pathlib` offre deux raccourcis simples : `.write_text(texte, encoding="utf-8")` et `.read_text(encoding="utf-8")`. Chacun ouvre le fichier, lit ou écrit tout le texte, puis referme le fichier aussitôt[^python-doc-pathlib].
+
+Précise toujours `encoding="utf-8"` pour garder les accents intacts entre Windows et Linux. Attention à deux limites importantes. D'abord, `.write_text()` écrase le fichier s'il existe déjà. Ensuite, `.read_text()` charge tout le fichier en mémoire d'un coup[^python-doc-pathlib].
+
+Pour un gros fichier de plusieurs centaines de mégaoctets, cette approche sature vite la RAM. Utilise alors `with file_path.open("r", encoding="utf-8") as f:` pour le lire ligne par ligne. Si tu veux plutôt ajouter une ligne à la fin sans rien effacer, ouvre avec `file_path.open("a", encoding="utf-8")`. La méthode `.open()` s'utilise exactement comme `open()`[^python-doc-pathlib].
+
+<Exemple titre="Exemple 2 : créer un dossier, écrire un reçu et vérifier son type">
+
+```python title="ecrire_recu.py"
+from pathlib import Path
+import tempfile
+
+# Utilisation d'un dossier temporaire pour ne rien laisser sur le disque
+with tempfile.TemporaryDirectory() as tmp:
+    month_dir = Path(tmp) / "2026" / "avril"
+    month_dir.mkdir(parents=True, exist_ok=True)
+
+    receipt = month_dir / "recu_001.txt"
+    receipt.write_text("Client : Moussa\nTotal : 12 500 FCFA\n", encoding="utf-8")
+
+    print("Dossier existe :", month_dir.is_dir())
+    print("Fichier existe :", receipt.exists())
+    print("Est un fichier :", receipt.is_file())
+    print("Contenu :")
+    print(receipt.read_text(encoding="utf-8").strip())
+```
+
+```text
+Dossier existe : True
+Fichier existe : True
+Est un fichier : True
+Contenu :
+Client : Moussa
+Total : 12 500 FCFA
+```
+
+Ici, `tempfile.TemporaryDirectory()` crée un espace de test provisoire qui s'efface tout seul après le bloc `with`. L'appel à `month_dir.mkdir(parents=True, exist_ok=True)` crée les deux dossiers `2026` et `avril` en une seule instruction.
+
+</Exemple>
+
+Pour explorer le contenu d'un dossier existant, tu disposes de deux méthodes complémentaires :
+
+- `.iterdir()` parcourt tous les enfants directs du dossier, sans inclure `.` ni `..` ;
+- `.glob("*.txt")` filtre les chemins selon un motif **glob** (joker `*` pour sélectionner des noms de fichiers)[^python-doc-pathlib].
+
+Avec `.glob()`, le caractère `*` remplace n'importe quelle suite de caractères dans le nom. Par exemple, `"facture_*.csv"` repère toutes les factures CSV du dossier. Pour chercher aussi dans les sous-dossiers, utilise le motif `"**/*.txt"`[^python-doc-pathlib].
+
+Ces deux méthodes renvoient les chemins dans un ordre quelconque, qui dépend du système de fichiers. Passe donc toujours le résultat dans `sorted()` si tu veux une liste triée par ordre alphabétique[^python-doc-pathlib].
+
+<Exemple titre="Exemple 3 : lister et filtrer les fichiers d'un dossier">
+
+```python title="lister_factures.py"
+from pathlib import Path
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    # Parenthèses nécessaires car le point (.) est prioritaire sur /
+    (folder / "facture_02.txt").write_text("7 000 FCFA", encoding="utf-8")
+    (folder / "facture_01.txt").write_text("4 500 FCFA", encoding="utf-8")
+    (folder / "resume.csv").write_text("total,11500", encoding="utf-8")
+    (folder / "archives").mkdir()
+
+    # Liste des noms directs, triés par ordre alphabétique
+    all_items = sorted(item.name for item in folder.iterdir())
+    print("Tout :", all_items)
+
+    # Uniquement les fichiers .txt
+    txt_files = sorted(path.name for path in folder.glob("*.txt"))
+    print("Fichiers .txt :", txt_files)
+```
+
+```text
+Tout : ['archives', 'facture_01.txt', 'facture_02.txt', 'resume.csv']
+Fichiers .txt : ['facture_01.txt', 'facture_02.txt']
+```
+
+L'expression `(item.name for item in folder.iterdir())` extrait le nom de chaque objet `Path` avant le tri par `sorted()`. Avec `folder.glob("*.txt")`, le dossier `archives` et le fichier `resume.csv` sont écartés automatiquement.
+
+</Exemple>
+
+<Erreur titre="Le chemin précédent disparaît après l'opérateur /">
+
+```python title="piege_absolu.py"
+from pathlib import Path
+
+base_dir = Path("donnees")
+# Piège : '/factures.txt' commence par '/', c'est un chemin absolu !
+wrong_path = base_dir / "/factures.txt"
+print(wrong_path.as_posix())
+```
+
+```text
+/factures.txt
+```
+
+**Cause** : le morceau placé à droite de `/` commence par `/` (ou par `C:\` / `C:/` sous Windows). Python le traite alors comme un chemin absolu et ignore tout ce qui précédait[^python-doc-pathlib].
+
+**Correction** : retire la barre oblique au début du morceau de droite, par exemple `base_dir / "factures.txt"`.
+
+</Erreur>
+
+<Erreur titre="FileNotFoundError ou FileExistsError lors d'un .mkdir()">
+
+**Symptôme** : `folder.mkdir()` lève `FileNotFoundError` si un dossier parent manque, ou `FileExistsError` si le dossier existe déjà[^python-doc-pathlib].
+
+**Cause** : par défaut, `.mkdir()` exige que le dossier parent existe (`parents=False`) et que le dossier cible n'existe pas (`exist_ok=False`)[^python-doc-pathlib].
+
+**Correction** : écris `folder.mkdir(parents=True, exist_ok=True)` pour créer toute la chaîne manquante sans erreur si elle existe déjà.
+
+</Erreur>
+
+<MiniExercice id="pathlib-1">
+
+Écris un script Python qui construit le chemin relatif `Path("boutique") / "2026" / "ventes_dakar.csv"`. Affiche ensuite son dossier parent avec `.as_posix()`, son nom sans extension (`.stem`) et son extension (`.suffix`) sur trois lignes séparées.
+
+<Solution>
+
+```python
+from pathlib import Path
+
+sales_path = Path("boutique") / "2026" / "ventes_dakar.csv"
+print(sales_path.parent.as_posix())
+print(sales_path.stem)
+print(sales_path.suffix)
+```
+
+Le chemin est assemblé avec `/` sans toucher au disque. L'attribut `.parent` donne `boutique/2026`. Ensuite, `.stem` retire `.csv` pour donner `ventes_dakar`, et `.suffix` garde `.csv`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pathlib-2">
+
+Dans un dossier temporaire créé avec `tempfile.TemporaryDirectory()`, crée la hiérarchie `recus/bamako` avec `.mkdir(parents=True, exist_ok=True)`. Écris ensuite deux fichiers texte (`recu_b.txt` et `recu_a.txt`) et un fichier `notes.md` dans ce dossier. Affiche enfin la liste triée des noms des seuls fichiers `.txt`.
+
+<Solution>
+
+```python
+from pathlib import Path
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp:
+    target_dir = Path(tmp) / "recus" / "bamako"
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    (target_dir / "recu_b.txt").write_text("Mil : 3 000 FCFA", encoding="utf-8")
+    (target_dir / "recu_a.txt").write_text("Riz : 5 500 FCFA", encoding="utf-8")
+    (target_dir / "notes.md").write_text("# Notes", encoding="utf-8")
+
+    txt_names = sorted(path.name for path in target_dir.glob("*.txt"))
+    print(txt_names)
+```
+
+Les options `parents=True` et `exist_ok=True` créent les deux dossiers imbriqués en une ligne. Ensuite, `target_dir.glob("*.txt")` retient uniquement les fichiers `.txt`, et `sorted()` garantit l'ordre `['recu_a.txt', 'recu_b.txt']`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Importe `Path` depuis `pathlib` et assemble tes chemins avec l'opérateur `/` plutôt qu'avec `+`.
+- Lis les parties d'un chemin directement avec `.parent`, `.name`, `.stem` et `.suffix`.
+- Vérifie le disque avec `.exists()`, `.is_file()` et `.is_dir()`, et crée tes dossiers avec `.mkdir(parents=True, exist_ok=True)`.
+- Pour un petit fichier, `.write_text(..., encoding="utf-8")` et `.read_text(encoding="utf-8")` ouvrent, traitent et ferment le fichier en une ligne.
+- Parcours un dossier avec `.iterdir()` ou filtre par motif avec `sorted(folder.glob("*.ext"))`.
+
+</Notion>
+
+<Notion id="os-shutil" titre="Parcourir et organiser des dossiers : os et shutil">
+
+Au marché de Sandaga, à Dakar, Fatou et son neveu Ibrahima notent chaque jour leurs ventes de beignets. Ils enregistrent tout dans des fichiers texte. Au bout de trois mois, le dossier principal contient près de cent reçus mélangés. Ibrahima veut créer des sous-dossiers par mois, classer les fichiers et supprimer les brouillons inutiles. Tu sais déjà lire, écrire et désigner un chemin avec `pathlib`. Il te manque maintenant les outils pour parcourir des dossiers, copier des fichiers, les déplacer et les supprimer automatiquement.
+
+En Python, ces tâches se partagent entre deux modules de la bibliothèque standard : `os` et `shutil`. Le module `os` fournit des fonctions portables pour interagir avec le système d'exploitation[^python-doc-os]. Il gère les gestes simples sur un fichier ou un dossier. Le module `shutil` (*shell utilities*) fournit des opérations de haut niveau sur des fichiers ou des dossiers entiers[^python-doc-shutil]. Dans la réserve de Fatou au marché, `os` est l'employé qui lit l'étiquette d'une étagère. Il sait aussi ouvrir une boîte neuve ou jeter un papier isolé. De son côté, `shutil` est le manutentionnaire qui duplique une caisse avec sa date ou vide toute une travée.
+
+![Schéma montrant les trois couches : pathlib.Path pour construire et tester des chemins, avec des flèches vers os (listdir, walk, makedirs, remove) et shutil (copy, copy2, move, rmtree)](./assets/os-shutil-schema.svg)
+
+### Lister un dossier ou parcourir une arborescence
+
+Pour voir le contenu d'un dossier sans descendre dans ses sous-dossiers, utilise `os.listdir(chemin)`. Cette fonction renvoie une liste des noms présents dans ce dossier[^python-doc-os]. L'ordre de cette liste est arbitraire et dépend du système de fichiers[^python-doc-os]. Elle ne contient jamais les entrées spéciales `.` (dossier courant) ni `..` (dossier parent)[^python-doc-os]. Sans argument, `os.listdir()` liste le dossier de travail courant[^python-doc-os].
+
+Tu peux passer à `os.listdir()` une chaîne `str` ou un objet **path-like**[^python-doc-os]. Un objet path-like représente un chemin système, comme un `Path` de `pathlib`. Quand tu passes une chaîne `str` ou un `Path`, `os.listdir()` te renvoie des chaînes `str`[^python-doc-os]. Si tu passes un chemin de type `bytes`, la fonction renvoie des noms de type `bytes`[^python-doc-os]. Dans tous les cas, elle ne renvoie que les noms simples, sans le chemin du dossier parent.
+
+Quand tes fichiers sont rangés dans plusieurs niveaux de sous-dossiers, `os.listdir()` ne suffit plus. Une telle hiérarchie de dossiers imbriqués s'appelle une **arborescence** (*directory tree*). Pour l'explorer en entier, tu appelles `os.walk(racine)`[^python-doc-os]. À chaque dossier visité, `os.walk()` produit un tuple de trois éléments : `(dirpath, dirnames, filenames)`[^python-doc-os]. Le premier élément, `dirpath`, est le chemin du dossier en cours. Le deuxième, `dirnames`, est la liste de ses sous-dossiers. Le troisième, `filenames`, est la liste de ses fichiers.
+
+Attention à un détail essentiel : `dirnames` et `filenames` ne contiennent que des noms courts, sans chemin complet[^python-doc-os]. Pour obtenir le chemin complet d'un fichier, colle `dirpath` et le nom avec `os.path.join(dirpath, name)`[^python-doc-os]. Tu peux aussi écrire `Path(dirpath) / name`. Par défaut (`topdown=True`), `os.walk()` visite d'abord un dossier avant d'entrer dans ses sous-dossiers[^python-doc-os]. Grâce à cet ordre, tu peux retirer un nom de `dirnames` en place pour ignorer ce sous-dossier[^python-doc-os].
+
+### Créer des dossiers sans erreur avec `os.makedirs()`
+
+Avant de ranger les reçus de Fatou par année et par mois, il faut créer les dossiers cibles. La fonction `os.makedirs(chemin)` crée le dossier final et tous les dossiers intermédiaires qui manquent[^python-doc-os]. Par exemple, créer `archives/2026/novembre` fabrique `archives`, puis `2026`, puis `novembre` en un seul appel.
+
+Par défaut, le paramètre `exist_ok` de `os.makedirs()` vaut `False`[^python-doc-os]. Si le dossier existe déjà, Python lève une exception `FileExistsError` et stoppe le script[^python-doc-os]. Pour éviter ce blocage quand tu relances un script, passe `exist_ok=True`. Python vérifie alors que le dossier existe et continue sans erreur.
+
+<Exemple titre="Créer une arborescence et la parcourir">
+
+Ici, `tempfile.TemporaryDirectory()` crée un dossier provisoire qui s'efface tout seul à la fin du bloc `with`. Pour obtenir un affichage identique sous Windows et sous Linux, nous convertissons chaque chemin relatif avec `.as_posix()`.
+
+```python title="parcourir_dossiers.py"
+import os
+from pathlib import Path
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    # Création de deux niveaux de dossiers en une seule instruction
+    nov_dir = os.path.join(work_dir, "ventes", "2026-11")
+    os.makedirs(nov_dir, exist_ok=True)
+
+    # Création de deux fichiers factices dans ce dossier
+    for name in ("recu_01.txt", "recu_02.txt"):
+        file_path = os.path.join(nov_dir, name)
+        with open(file_path, "w", encoding="utf-8") as f:
+            f.write("Beignets : 1500 FCFA\n")
+
+    print("Contenu de work_dir :", os.listdir(work_dir))
+
+    # Parcours complet de l'arborescence avec affichage portable
+    for dirpath, dirnames, filenames in os.walk(work_dir):
+        rel_dir = Path(dirpath).relative_to(work_dir).as_posix()
+        print("Dossier :", rel_dir, "| sous-dossiers :", sorted(dirnames), "| fichiers :", sorted(filenames))
+```
+
+```text
+Contenu de work_dir : ['ventes']
+Dossier : . | sous-dossiers : ['ventes'] | fichiers : []
+Dossier : ventes | sous-dossiers : ['2026-11'] | fichiers : []
+Dossier : ventes/2026-11 | sous-dossiers : [] | fichiers : ['recu_01.txt', 'recu_02.txt']
+```
+
+</Exemple>
+
+La sortie montre bien la différence entre les deux fonctions. `os.listdir(work_dir)` ne voit que `'ventes'`, au premier niveau. En revanche, `os.walk(work_dir)` descend jusqu'à `ventes/2026-11` et liste les deux reçus.
+
+### Copier et déplacer avec `shutil`
+
+Le module `os` ne propose pas de fonction simple pour copier un fichier : c'est le rôle de `shutil`[^python-doc-shutil]. Pour copier un fichier `src` vers une destination `dst`, tu as le choix entre `shutil.copy()` et `shutil.copy2()`[^python-doc-shutil].
+
+Avec `shutil.copy(src, dst)`, Python copie le contenu du fichier et ses permissions, puis renvoie le nouveau chemin[^python-doc-shutil]. Si `dst` est un dossier existant, la copie garde le même nom dans ce dossier[^python-doc-shutil]. Si `dst` désigne un fichier déjà présent, celui-ci est remplacé sans avertissement[^python-doc-shutil]. En revanche, `shutil.copy()` ne conserve pas les **métadonnées** (*metadata*) du fichier[^python-doc-shutil]. Les métadonnées sont les informations annexes du fichier, comme les dates de création et de modification.
+
+Pour garder un maximum de métadonnées lors d'une sauvegarde, utilise plutôt `shutil.copy2(src, dst)`[^python-doc-shutil]. Elle fonctionne comme `shutil.copy()`, mais tente en plus de recopier les métadonnées du fichier d'origine[^python-doc-shutil]. Aucune des deux fonctions ne copie toutes les métadonnées système[^python-doc-shutil]. Sous Windows comme sous Linux, le propriétaire ou les droits avancés (ACL, listes de contrôle d'accès) ne sont pas recopiés[^python-doc-shutil].
+
+Pour déplacer un fichier ou tout un dossier, appelle `shutil.move(src, dst)`[^python-doc-shutil]. Si `dst` est un dossier existant, `src` est déplacé dedans, si le nom n'y existe pas déjà[^python-doc-shutil]. En interne, `shutil.move()` essaie un renommage rapide (`os.rename()`) sur le même système de fichiers (ou partition)[^python-doc-shutil]. Si le renommage échoue (entre deux systèmes de fichiers distincts), Python copie avec `copy2()` par défaut puis supprime l'original[^python-doc-shutil].
+
+### Supprimer prudemment : `os.remove()` et `shutil.rmtree()`
+
+Pour effacer un fichier isolé, utilise `os.remove(chemin)`[^python-doc-os]. Si le fichier n'existe pas, Python lève une exception `FileNotFoundError`[^python-doc-os]. Si tu passes un dossier à `os.remove()`, Python refuse et lève une erreur `OSError`[^python-doc-os].
+
+Pour effacer un dossier vide, il existe `os.rmdir()`[^python-doc-os]. Dès qu'un dossier contient des fichiers ou des sous-dossiers, il faut appeler `shutil.rmtree(chemin)`[^python-doc-shutil]. Cette fonction supprime tout le dossier cible, ses sous-dossiers et tout leur contenu[^python-doc-shutil]. Son argument doit pointer vers un vrai dossier, pas vers un lien symbolique (raccourci vers un dossier)[^python-doc-shutil].
+
+Prends toujours une grande précaution avant de lancer `os.remove()` ou `shutil.rmtree()`. Contrairement à l'explorateur Windows, Python n'envoie rien à la corbeille : la suppression est définitive. C'est ici que l'analogie de la réserve s'arrête. Un employé hésite avant de jeter une caisse pleine, alors que `shutil.rmtree()` exécute l'ordre sans poser de question. Avant d'effacer des archives, fais une sauvegarde, vérifie que la copie s'ouvre bien, puis supprime l'original.
+
+<Exemple titre="Copier, déplacer et nettoyer une arborescence">
+
+Dans cet exemple, `os.path.basename()` extrait le nom du fichier ou du dossier à la fin d'un chemin.
+
+```python title="organiser_ventes.py"
+import os
+import shutil
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    inbox_dir = os.path.join(work_dir, "vrac")
+    temp_dir = os.path.join(work_dir, "tampon")
+    archive_dir = os.path.join(work_dir, "archives", "2026-11")
+    for folder in (inbox_dir, temp_dir, archive_dir):
+        os.makedirs(folder, exist_ok=True)
+
+    receipt = os.path.join(inbox_dir, "ventes_15_nov.txt")
+    draft = os.path.join(inbox_dir, "brouillon.txt")
+    temp_note = os.path.join(temp_dir, "essai.txt")
+    for path in (receipt, draft, temp_note):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("Total jour : 18500 FCFA\n")
+
+    # Sauvegarde du reçu vers les archives
+    backup_path = shutil.copy2(receipt, archive_dir)
+    print("Copie créée :", os.path.basename(backup_path))
+
+    # Suppression d'un fichier isolé
+    os.remove(draft)
+    print("Dans vrac après remove :", os.listdir(inbox_dir))
+
+    # Déplacement du dossier complet vers archives
+    moved_dir = shutil.move(inbox_dir, archive_dir)
+    print("Dossier déplacé :", os.path.basename(moved_dir))
+
+    # Suppression complète du dossier temporaire non vide
+    shutil.rmtree(temp_dir)
+    print("Dans work_dir après rmtree :", sorted(os.listdir(work_dir)))
+```
+
+```text
+Copie créée : ventes_15_nov.txt
+Dans vrac après remove : ['ventes_15_nov.txt']
+Dossier déplacé : vrac
+Dans work_dir après rmtree : ['archives']
+```
+
+</Exemple>
+
+### Choisir entre `pathlib`, `os` et `shutil`
+
+Dans la leçon précédente, tu as découvert `pathlib` et sa classe `Path`. Pourquoi garder `os` et `shutil` en plus de `pathlib` ? D'abord, `pathlib` remplace les fonctions simples de `os` : `Path.iterdir()` correspond à `os.listdir()`, `Path.mkdir(parents=True, exist_ok=True)` à `os.makedirs()`, et `Path.unlink()` à `os.remove()`. Pour construire et tester des chemins, `pathlib` est plus lisible.
+
+Cependant, `pathlib` dépend de la version de Python utilisée. La méthode `Path.walk()` n'existe qu'à partir de Python 3.12[^python-doc-pathlib]. Les méthodes `Path.copy()` et `Path.move()` n'arrivent qu'en Python 3.14[^python-doc-pathlib]. Comme la formation cible Python 3.11 et plus, tu dois connaître `os.walk()` et `shutil`. C'est `shutil` qui gère la copie, le déplacement et la suppression d'un dossier non vide avec `shutil.rmtree()`. De plus, beaucoup de scripts existants utilisent `os.listdir()`, `os.walk()` et `os.makedirs()`. La bonne habitude est de combiner les deux outils. Construis tes chemins avec `pathlib.Path`, puis passe-les directement à `shutil.copy2()`, `shutil.move()` ou `shutil.rmtree()`[^python-doc-shutil]. Toutes ces fonctions acceptent des objets path-like[^python-doc-shutil].
+
+<Erreur titre="FileExistsError avec os.makedirs()">
+
+**Symptôme** : ton script plante au deuxième lancement avec `FileExistsError: [Errno 17] File exists: '...'`.
+
+**Cause** : par défaut, `os.makedirs(dossier)` a `exist_ok=False`[^python-doc-os]. Dès que le dossier existe déjà, Python refuse de continuer.
+
+**Correction** : ajoute `exist_ok=True` dans l'appel (`os.path.isdir()` vérifie ensuite que le dossier existe) :
+
+```python title="creer_dossier_sur.py"
+import os
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    target = os.path.join(work_dir, "rapports", "dakar")
+    os.makedirs(target, exist_ok=True)
+    # Un second appel identique ne lève aucune erreur
+    os.makedirs(target, exist_ok=True)
+    print("Dossier prêt :", os.path.isdir(target))
+```
+
+```text
+Dossier prêt : True
+```
+
+</Erreur>
+
+<Erreur titre="OSError quand on passe un dossier à os.remove()">
+
+**Symptôme** : Python lève une `OSError` quand tu appelles `os.remove()` sur un dossier. Sous Windows, tu obtiens `PermissionError` ; sous Linux ou WSL, tu obtiens `IsADirectoryError`.
+
+**Cause** : `os.remove()` ne supprime que des fichiers[^python-doc-os]. Sur un dossier, il lève une `OSError`[^python-doc-os].
+
+{/* ne pas exécuter : l'exception varie entre Windows (PermissionError) et Linux (IsADirectoryError) */}
+
+```python title="erreur_remove_dossier.py"
+import os
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    folder = os.path.join(work_dir, "a_supprimer")
+    os.makedirs(folder)
+    os.remove(folder)
+```
+
+```text
+PermissionError: [WinError 5] Access is denied: '...'
+```
+
+**Correction** : vérifie d'abord avec `os.path.isfile()` si la cible est un fichier. Sinon, appelle `shutil.rmtree()` pour effacer le dossier et son contenu[^python-doc-shutil].
+
+```python title="supprimer_dossier_sur.py"
+import os
+import shutil
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    folder = os.path.join(work_dir, "a_supprimer")
+    os.makedirs(folder)
+    if os.path.isdir(folder):
+        shutil.rmtree(folder)
+    print("Dossier encore présent :", os.path.exists(folder))
+```
+
+```text
+Dossier encore présent : False
+```
+
+</Erreur>
+
+<MiniExercice id="os-shutil-1">
+
+Écris un court script autonome dans un dossier temporaire `tempfile.TemporaryDirectory()`. Crée la hiérarchie `archives/2026/decembre` avec `os.makedirs()` sans erreur si le dossier existe déjà. Affiche ensuite la liste renvoyée par `os.listdir()` sur `archives`.
+
+<Solution>
+
+Passe `exist_ok=True` à `os.makedirs()` pour créer les trois niveaux sans erreur au second passage. Appelle ensuite `os.listdir()` sur le dossier `archives`.
+
+```python title="exo_makedirs.py"
+import os
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    dec_dir = os.path.join(work_dir, "archives", "2026", "decembre")
+    os.makedirs(dec_dir, exist_ok=True)
+    os.makedirs(dec_dir, exist_ok=True)
+
+    archives_dir = os.path.join(work_dir, "archives")
+    print(os.listdir(archives_dir))
+```
+
+```text
+['2026']
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="os-shutil-2">
+
+Ibrahima doit automatiser trois actions sur les fichiers de la boutique de Fatou :
+
+1. Sauvegarder le fichier `ventes_jour.txt` dans le dossier `sauvegardes` en conservant sa date de modification.
+2. Déplacer tout le dossier `octobre` vers le dossier `archives`.
+3. Supprimer définitivement le dossier temporaire `brouillons` qui contient encore 12 fichiers.
+
+Quelle fonction précise de `os` ou `shutil` doit-il choisir pour chaque action, et pourquoi ?
+
+<Solution>
+
+1. `shutil.copy2("ventes_jour.txt", "sauvegardes")` : contrairement à `shutil.copy()`, `copy2()` tente de conserver aussi les métadonnées comme la date de modification[^python-doc-shutil].
+2. `shutil.move("octobre", "archives")` : cette fonction déplace un dossier entier dans un dossier existant[^python-doc-shutil]. Sur le même système de fichiers, elle renomme rapidement ; sinon, elle copie puis supprime l'original[^python-doc-shutil].
+3. `shutil.rmtree("brouillons")` : `os.remove()` ne supprime que des fichiers et `os.rmdir()` exige un dossier vide[^python-doc-os]. Seul `shutil.rmtree()` efface un dossier non vide et tout son contenu[^python-doc-shutil]. Vérifie bien la cible avant de lancer, car il n'y a pas de corbeille.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `os.listdir()` liste un seul niveau dans un ordre arbitraire ; `os.walk()` parcourt toute une arborescence en produisant `(dirpath, dirnames, filenames)`.
+- `os.makedirs(chemin, exist_ok=True)` crée les dossiers intermédiaires manquants sans lever `FileExistsError` si la cible existe déjà.
+- `shutil.copy()` copie le contenu et les permissions d'un fichier ; `shutil.copy2()` tente aussi de préserver les métadonnées comme les dates.
+- `shutil.move()` déplace fichiers et dossiers ; `os.remove()` supprime un fichier ; `shutil.rmtree()` efface définitivement tout un dossier non vide.
+- Utilise `pathlib.Path` pour les chemins et `os.walk()` dès Python 3.11. Emploie `shutil` pour copier, déplacer ou supprimer un dossier non vide.
+
+</Notion>
+
+<Notion id="csv" titre="Lire et écrire un fichier CSV">
+
+Fatou veut partager les ventes de beignets de son stand à Sandaga dans un tableur. Ibrahima a essayé d'enregistrer chaque ligne avec des virgules, puis de la découper avec `split(",")`. Dès qu'un libellé contient une virgule, comme `"Beignets, lot de 5"`, le découpage casse les colonnes. Une case qui contient un retour à la ligne brise aussi la lecture ligne par ligne.
+
+Pour éviter ces bugs, Python propose le **module** (*module*) `csv` dans sa **bibliothèque standard** (*standard library*). Un fichier **CSV** (*Comma-Separated Values*, valeurs séparées par des virgules) est un fichier texte qui stocke un tableau. Chaque ligne du fichier représente une ligne du tableau. Les colonnes sont séparées par un caractère précis, appelé **séparateur** (*delimiter*), qui vaut `,` par défaut[^python-doc-csv].
+
+Le module `csv` gère automatiquement ces cas difficiles. Quand une case contient le séparateur ou un retour à la ligne, le module l'entoure de guillemets doubles (`"`). Ce caractère est réglé par `quotechar`. Si le texte contient lui-même un guillemet double, le module le double par défaut. Il sait aussi lire et écrire des tableaux sous forme de listes ou de dictionnaires[^python-doc-csv].
+
+Imagine un classeur papier avec une première ligne d'étiquettes en haut de chaque colonne. Tu peux lire chaque ligne en comptant les cases de gauche à droite, comme une liste. Tu peux aussi lire chaque case grâce à l'étiquette de sa colonne, comme un dictionnaire. La limite de cette image est simple. Python lit toujours chaque case comme une **chaîne de caractères** (*string*, type `str`)[^python-doc-csv]. Même un nombre écrit dans le fichier arrive sous forme de texte.
+
+### Ouvrir un fichier CSV proprement
+
+Avant d'utiliser le module `csv`, tu ouvres le fichier avec `open()` dans un bloc `with`. Pour un fichier CSV, tu ajoutes toujours deux arguments nommés : `newline=""` et `encoding="utf-8"`.
+
+Le paramètre `newline=""` empêche `open()` de traduire les fins de ligne à sa façon. Sans lui, une case entre guillemets qui contient un retour à la ligne est mal découpée. Sous Windows, écrire sans `newline=""` ajoute aussi un `\r` en trop, ce qui crée des lignes vides. Passer `newline=""` reste toujours sûr, car le module `csv` gère lui-même les fins de ligne[^python-doc-csv].
+
+L'argument `encoding="utf-8"` fixe l'encodage du texte à la lecture comme à l'écriture[^python-doc-csv]. Avant Python 3.15, `open()` utilisait par défaut l'encodage local du système d'exploitation[^python-doc-functions]. Sous Windows, cet encodage local corrompt souvent les accents des prénoms ou des villes.
+
+![Architecture du module csv : le fichier texte est ouvert avec newline vide et encoding UTF-8, puis lu ou écrit par position avec reader et writer ou par nom de colonne avec DictReader et DictWriter](./assets/csv-schema.svg)
+
+### Lire et écrire des listes : `csv.reader` et `csv.writer`
+
+Pour écrire un tableau simple, tu crées un objet d'écriture avec `csv.writer(f)`. La méthode `writerow(row)` écrit une seule ligne à partir d'un **itérable** (*iterable*), comme une liste ou un tuple. La méthode `writerows(rows)` écrit d'un coup toutes les lignes d'un itérable de lignes, comme une liste de listes. Chaque case peut contenir du texte ou un nombre, que `writer` convertit en texte avant d'écrire[^python-doc-csv].
+
+Pour lire le fichier, tu crées un lecteur avec `csv.reader(f)`. Tu peux aussi lui passer directement une liste de chaînes en mémoire pour tester un petit exemple. Cet objet est un **itérateur** (*iterator*) : tu le parcours avec une boucle `for` ligne par ligne. Il ne charge pas tout le fichier d'un coup, mais il s'épuise après un seul parcours. Chaque ligne reçue est une liste de chaînes de caractères (`list[str]`)[^python-doc-csv].
+
+Souvent, la première ligne contient les titres des colonnes, c'est-à-dire un **en-tête** (*header*). Tu peux la lire à part avec `next(reader)` avant d'entrer dans la boucle[^python-doc-csv]. Attention : si le fichier est vide, `next(reader)` lève l'erreur `StopIteration`. Quand le fichier contient des données, la boucle ne traite ensuite que les vraies lignes.
+
+<Exemple titre="Exemple 1 : écrire puis lire les ventes avec writer et reader">
+
+```python title="sales_list_csv.py"
+import csv
+from pathlib import Path
+
+file_path = Path("sandaga_sales.csv")
+
+rows = [
+    ["product", "quantity", "unit_price_fcfa"],
+    ["Beignets, lot de 5", 4, 500],
+    ["Jus de bissap", 6, 300],
+]
+
+# Écriture du fichier CSV avec newline="" et encoding="utf-8"
+with file_path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.writer(f)
+    writer.writerows(rows)
+
+# Lecture ligne par ligne sous forme de listes
+total_revenue = 0
+with file_path.open("r", newline="", encoding="utf-8") as f:
+    reader = csv.reader(f)
+    header = next(reader)
+    print("En-tête :", header)
+    for row in reader:
+        quantity = int(row[1])
+        unit_price = int(row[2])
+        total_revenue += quantity * unit_price
+        print(f"{row[0]} -> {quantity} x {unit_price} FCFA")
+
+print(f"Recette totale : {total_revenue} FCFA")
+file_path.unlink()
+```
+
+```text
+En-tête : ['product', 'quantity', 'unit_price_fcfa']
+Beignets, lot de 5 -> 4 x 500 FCFA
+Jus de bissap -> 6 x 300 FCFA
+Recette totale : 3800 FCFA
+```
+
+Regarde la première vente : `"Beignets, lot de 5"` contient une virgule. Le module `csv` a géré cette virgule à l'écriture, puis l'a relue intacte dans `row[0]`. Sans `int(row[1])` et `int(row[2])`, le calcul aurait échoué, car `row` ne contient que des chaînes.
+
+</Exemple>
+
+### Lire et écrire avec les noms de colonnes : `DictReader` et `DictWriter`
+
+Lire `row[1]` ou `row[2]` devient vite pénible quand un tableau a dix colonnes. Si quelqu'un ajoute une colonne au milieu, tous tes indices deviennent faux. Les classes `csv.DictReader` et `csv.DictWriter` résolvent ce problème en associant chaque ligne à un dictionnaire[^python-doc-csv].
+
+À la lecture, `csv.DictReader(f)` utilise par défaut la première ligne du fichier comme clés de dictionnaire. La boucle commence donc directement à la deuxième ligne. Tu accèdes alors à chaque valeur par son nom, comme `row["product"]`. Si le fichier n'a pas d'en-tête, passe la liste des noms avec `fieldnames`. Dans ce cas, la première ligne est incluse dans les données lues[^python-doc-csv].
+
+Si une ligne du fichier est incomplète, les clés manquantes reçoivent `None` par défaut. À l'inverse, si une ligne a trop de colonnes, le surplus va dans une liste sous la clé `None`[^python-doc-csv].
+
+À l'écriture, `csv.DictWriter(f, fieldnames=...)` exige toujours la liste `fieldnames` pour fixer l'ordre des colonnes. Tu appelles d'abord `writer.writeheader()` pour écrire la ligne d'en-tête sur le disque. Ensuite, `writerow()` et `writerows()` acceptent des dictionnaires et rangent chaque valeur dans sa colonne[^python-doc-csv]. Attention : si tu ajoutes des lignes en mode `"a"` dans un fichier déjà rempli, n'appelle pas `writeheader()` une seconde fois. Vérifie d'abord si le fichier est vide avant d'écrire l'en-tête.
+
+<Exemple titre="Exemple 2 : manipuler les ventes par nom de colonne">
+
+```python title="sales_dict_csv.py"
+import csv
+from pathlib import Path
+
+file_path = Path("sandaga_dict.csv")
+fieldnames = ["seller", "product", "amount_fcfa"]
+
+records = [
+    {"seller": "Fatou", "product": "Beignets", "amount_fcfa": 2500},
+    {"seller": "Amina", "product": "Bouye", "amount_fcfa": 1800},
+]
+
+# Écriture avec en-tête explicite
+with file_path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.DictWriter(f, fieldnames=fieldnames)
+    writer.writeheader()
+    writer.writerows(records)
+
+# Relecture en dictionnaires
+with file_path.open("r", newline="", encoding="utf-8") as f:
+    reader = csv.DictReader(f)
+    for row in reader:
+        print(f"{row['seller']} a vendu {row['product']} : {row['amount_fcfa']} FCFA")
+
+file_path.unlink()
+```
+
+```text
+Fatou a vendu Beignets : 2500 FCFA
+Amina a vendu Bouye : 1800 FCFA
+```
+
+Avec `DictReader`, chaque tour de boucle renvoie un dictionnaire prêt à l'emploi. Le code reste lisible, sans retenir le numéro de chaque colonne.
+
+</Exemple>
+
+### Choisir entre `reader` et `DictReader`
+
+Les deux approches résolvent des besoins différents :
+
+- Choisis `csv.reader` et `csv.writer` pour un tableau simple sans en-tête. C'est aussi un bon choix si tu traites de très gros fichiers où chaque microseconde compte.
+- Choisis `csv.DictReader` et `csv.DictWriter` dès que les colonnes ont des noms. Ton code résiste mieux aux changements d'ordre des colonnes et reste plus clair à relire.
+
+### Changer le séparateur avec `delimiter`
+
+De nombreux fichiers CSV exportés en français utilisent le point-virgule (`;`) comme séparateur. En français, la virgule sert déjà de séparateur décimal dans les nombres. Si tu ouvres un fichier séparé par `;` sans rien préciser, Python lit toute la ligne comme une seule colonne.
+
+Pour lire ou écrire ce format, tu passes `delimiter=";"` à `reader`, `writer`, `DictReader` ou `DictWriter`. Le paramètre `delimiter` attend toujours une chaîne d'un seul caractère[^python-doc-csv]. Tu peux aussi l'utiliser pour la tabulation (`"\t"`) ou la barre verticale (`"|"`).
+
+<Exemple titre="Exemple 3 : lire un fichier CSV exporté avec des points-virgules">
+
+```python title="semicolon_csv.py"
+import csv
+from pathlib import Path
+
+file_path = Path("abidjan_orders.csv")
+
+# Simulation d'un export francophone séparé par des points-virgules
+raw_text = (
+    "client;city;amount_fcfa\n"
+    "Moussa;Abidjan, Plateau;4500\n"
+    "Awa;Bouaké;3200\n"
+)
+file_path.write_text(raw_text, encoding="utf-8")
+
+with file_path.open("r", newline="", encoding="utf-8") as f:
+    reader = csv.DictReader(f, delimiter=";")
+    for row in reader:
+        amount = int(row["amount_fcfa"])
+        print(f"{row['client']} ({row['city']}) : {amount} FCFA")
+
+file_path.unlink()
+```
+
+```text
+Moussa (Abidjan, Plateau) : 4500 FCFA
+Awa (Bouaké) : 3200 FCFA
+```
+
+Ici, `delimiter=";"` découpe correctement les trois colonnes, même avec la virgule dans `"Abidjan, Plateau"`. L'argument `encoding="utf-8"` préserve aussi les accents de `"Bouaké"`.
+
+</Exemple>
+
+<Erreur titre="Additionner deux prix lus depuis un CSV les colle bout à bout">
+
+**Symptôme :** Tu lis `500` et `300` dans un fichier CSV. Quand tu écris `row["a"] + row["b"]`, Python affiche `"500300"` au lieu de `800`. Si tu ajoutes un entier, Python lève `TypeError`.
+
+**Cause :** Par défaut, `csv.reader` et `csv.DictReader` renvoient toutes les valeurs en chaînes de caractères (`str`), sans conversion automatique[^python-doc-csv].
+
+**Correction :** Convertis chaque colonne numérique avec `int()` ou `float()` avant de faire un calcul :
+
+```python title="fix_conversion.py"
+import csv
+
+# Passage d'une liste de lignes en mémoire pour tester directement
+reader = csv.DictReader(["product,price", "Bissap,300", "Gingembre,500"])
+total = sum(int(row["price"]) for row in reader)
+print(total)
+```
+
+```text
+800
+```
+
+</Erreur>
+
+<Erreur titre="ValueError: dict contains fields not in fieldnames">
+
+**Symptôme :** Au moment d'appeler `writer.writerow(row)` avec `DictWriter`, le programme s'arrête avec l'erreur `ValueError` (`dict contains fields not in fieldnames`).
+
+**Cause :** Le dictionnaire passé à `writerow()` contient une clé absente de la liste `fieldnames`. Par défaut, le paramètre `extrasaction` vaut `"raise"` et lève une exception[^python-doc-csv].
+
+**Correction :** Ajoute la clé manquante dans `fieldnames`. Sinon, passe `extrasaction="ignore"` à `DictWriter` pour ignorer les clés en trop[^python-doc-csv] :
+
+```python title="fix_dictwriter.py"
+import csv
+from pathlib import Path
+
+file_path = Path("clean_export.csv")
+fieldnames = ["product", "price"]
+row = {"product": "Bissap", "price": 300, "internal_note": "frais"}
+
+with file_path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerow(row)
+
+print(file_path.read_text(encoding="utf-8").strip())
+file_path.unlink()
+```
+
+```text
+product,price
+Bissap,300
+```
+
+</Erreur>
+
+<MiniExercice id="csv-1">
+
+Écris un script autonome qui crée un fichier `prices.csv` avec `csv.writer`. Il doit contenir l'en-tête `["product", "price_fcfa"]` et deux lignes : `["Beignets", 500]` et `["Bissap", 300]`. Relis ensuite ce fichier avec `csv.reader` et saute l'en-tête avec `next()`. Affiche enfin la somme totale des prix en entier, puis supprime le fichier temporaire.
+
+<Solution>
+
+Ouvre le fichier avec `newline=""` et `encoding="utf-8"`. Écris les lignes avec `writerows()`, puis saute l'en-tête avec `next(reader)`. Convertis enfin `row[1]` en `int` pour calculer la somme (`800`).
+
+```python
+import csv
+from pathlib import Path
+
+file_path = Path("prices.csv")
+data = [
+    ["product", "price_fcfa"],
+    ["Beignets", 500],
+    ["Bissap", 300],
+]
+
+with file_path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.writer(f)
+    writer.writerows(data)
+
+total = 0
+with file_path.open("r", newline="", encoding="utf-8") as f:
+    reader = csv.reader(f)
+    next(reader)  # Ignorer la ligne d'en-tête
+    for row in reader:
+        total += int(row[1])
+
+print(total)
+file_path.unlink()
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="csv-2">
+
+Ibrahima reçoit une liste de commandes à Cotonou : `orders = [{"client": "Koffi", "amount_fcfa": 900}, {"client": "Saliou", "amount_fcfa": 1500}]`. Écris un script qui enregistre ces commandes dans `orders.csv` avec `csv.DictWriter`, le séparateur `;` et une ligne d'en-tête. Relis ensuite le fichier avec `csv.DictReader`. Affiche uniquement le nom des clients dont le montant dépasse `1 000` FCFA, puis supprime le fichier.
+
+<Solution>
+
+Passe `fieldnames=["client", "amount_fcfa"]` et `delimiter=";"` à `DictWriter` puis à `DictReader`. Appelle `writeheader()` avant `writerows()`, puis convertis `row["amount_fcfa"]` en `int` pour filtrer et afficher `Saliou`.
+
+```python
+import csv
+from pathlib import Path
+
+file_path = Path("orders.csv")
+fieldnames = ["client", "amount_fcfa"]
+orders = [
+    {"client": "Koffi", "amount_fcfa": 900},
+    {"client": "Saliou", "amount_fcfa": 1500},
+]
+
+with file_path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.DictWriter(f, fieldnames=fieldnames, delimiter=";")
+    writer.writeheader()
+    writer.writerows(orders)
+
+with file_path.open("r", newline="", encoding="utf-8") as f:
+    reader = csv.DictReader(f, delimiter=";")
+    for row in reader:
+        if int(row["amount_fcfa"]) > 1000:
+            print(row["client"])
+
+file_path.unlink()
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Ouvre toujours un fichier CSV avec `newline=""` et `encoding="utf-8"`. Cela évite les lignes vides sous Windows et protège les accents.
+- `csv.reader` et `csv.writer` manipulent des listes ; toutes les cases lues sont des chaînes (`str`) à convertir si besoin.
+- `csv.DictReader` et `csv.DictWriter` travaillent avec des dictionnaires indexés par les noms de colonnes.
+- `DictWriter` demande toujours la liste `fieldnames` et écrit la ligne de titres avec `writeheader()`.
+- L'argument `delimiter=";"` adapte la lecture et l'écriture aux fichiers CSV exportés en français.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="FileNotFoundError: [Errno 2] No such file or directory">
+
+**Symptôme** : Python s'arrête dès l'ouverture ou la création d'un dossier avec `FileNotFoundError` (leçons 1 et 5).
+
+**Cause** : le fichier demandé est absent ou mal orthographié. Un dossier parent peut aussi manquer lors d'un appel à `folder.mkdir()`.
+
+**Correction** : vérifie l'orthographe et le dossier courant avec `Path.cwd()`, ou teste `.exists()`. Pour créer les dossiers parents manquants, passe `parents=True` à `.mkdir()`.
+
+</Erreur>
+
+<Erreur titre="ValueError: I/O operation on closed file.">
+
+**Symptôme** : Python lève `ValueError: I/O operation on closed file.` lors d'une lecture ou d'une écriture (leçons 1 et 2).
+
+**Cause** : le fichier a déjà été fermé par `file.close()` ou par la sortie du bloc `with` avant cette opération.
+
+**Correction** : garde toutes tes lectures et écritures dans le bloc indenté sous `with`. Stocke les données utiles dans une variable avant d'en sortir.
+
+</Erreur>
+
+<Erreur titre="UnicodeDecodeError ou caractères « cafÃ© »">
+
+**Symptôme** : `open()` ou `.decode()` plante avec `UnicodeDecodeError`, ou affiche des symboles bizarres comme `cafÃ©` (leçon 3).
+
+**Cause** : le fichier a été enregistré avec un encodage (souvent `cp1252` sous Windows ou `UTF-8`) et relu avec un autre.
+
+**Correction** : passe toujours `encoding="utf-8"` à `open()`, `.read_text()` et `.write_text()`. Si le fichier vient d'un vieux logiciel Windows, ouvre-le avec `encoding="cp1252"`.
+
+</Erreur>
+
+<Erreur titre="FileExistsError avec le mode x, .mkdir() ou os.makedirs()">
+
+**Symptôme** : le script lève `FileExistsError: [Errno 17] File exists: '...'` (leçons 4, 5 et 6).
+
+**Cause** : le fichier existe déjà en mode `"x"`. Ou bien le dossier existe déjà lors d'un appel sans `exist_ok=True`.
+
+**Correction** : pour un dossier, ajoute `exist_ok=True` (par exemple `folder.mkdir(parents=True, exist_ok=True)`). Pour un fichier, teste `.exists()` avant `"x"`, ou choisis `"w"` ou `"a"`.
+
+</Erreur>
+
+<Erreur titre="Additionner deux valeurs lues depuis un CSV les colle bout à bout">
+
+**Symptôme** : après lecture d'un CSV, `row["a"] + row["b"]` renvoie `"500300"` au lieu de `800` (leçon 7).
+
+**Cause** : `csv.reader` et `csv.DictReader` renvoient toutes les cellules sous forme de chaînes (`str`), sans conversion automatique.
+
+**Correction** : convertis explicitement chaque colonne numérique avec `int()` ou `float()` avant tout calcul ou comparaison.
+
+</Erreur>
+
+<Resume>
+
+- `open(chemin, "r", encoding="utf-8")` ouvre un fichier texte. Parcours-le avec `for line in f:` pour économiser la RAM.
+- Utilise toujours un bloc `with open(...) as f:`. Son context manager ferme le fichier automatiquement, même en cas d'erreur.
+- Précise `encoding="utf-8"` en mode texte pour préserver les accents. Utilise `str.encode()` et `bytes.decode()` entre texte et octets.
+- Choisis le mode d'ouverture adapté : `"r"` (lire), `"w"` (remplacer), `"a"` (ajouter à la fin) ou `"x"` (créer sans écraser).
+- Construis des chemins portables avec `pathlib.Path` et `/`. Crée tes dossiers avec `.mkdir(parents=True, exist_ok=True)`.
+- Utilise `os.walk()` pour parcourir une arborescence. Utilise `shutil.copy2()`, `shutil.move()` et `shutil.rmtree()` pour copier, déplacer ou supprimer.
+- Ouvre tes fichiers CSV avec `newline=""` et `encoding="utf-8"`. Choisis `csv.reader`/`writer` ou `csv.DictReader`/`DictWriter` avec `delimiter=";"` si besoin.
+- Passe maintenant aux exercices `0.1-ex55` à `0.1-ex59`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| arborescence (l', f.) | *directory tree* | Hiérarchie de dossiers imbriqués les uns dans les autres sur un disque | — |
+| `bytes` | — | Type Python immuable représentant une suite brute d'octets (`0` à `255`), obtenu avec `str.encode()` ou en mode binaire | « baïts » |
+| `context manager` (le) | gestionnaire de contexte | Objet qui implémente `__enter__()` et `__exit__()` pour encadrer l'exécution d'un bloc `with` et libérer automatiquement une ressource à la sortie | « kon-tèkst ma-na-djeur » |
+| `CSV` (le) | *Comma-Separated Values* | Format de fichier texte qui stocke un tableau dont les colonnes sont séparées par un caractère (virgule ou point-virgule) | « cé-èss-vé » |
+| encodage (l', m.) | *encoding* | Règle qui associe chaque caractère Unicode à une suite d'octets (`UTF-8`, `cp1252`) | — |
+| en-tête (l', m.) | *header* | Première ligne d'un fichier CSV qui donne le nom de chaque colonne | — |
+| `FileExistsError` (la) | erreur de fichier déjà existant | Exception (sous-classe d'`OSError`) levée lorsqu'on tente de créer un fichier ou un dossier qui existe déjà (notamment avec le mode `"x"` de `open()`) | « faïl-ég-zists-è-reur » |
+| `FileNotFoundError` (la) | erreur de fichier introuvable | Exception (sous-classe d'`OSError`) levée quand un fichier ou dossier demandé n'existe pas | « faïl-not-faound-è-reur » |
+| `glob` | *glob pattern*, motif glob | Langage de motifs utilisant des jokers (comme `*`) pour filtrer des noms de fichiers ou de dossiers | « glob » |
+| métadonnées (les, f.) | *metadata* | Informations annexes attachées à un fichier (dates de modification, permissions) en plus de son contenu | — |
+| mode d'ouverture (le) | *file mode* | Chaîne passée en second argument à `open()` pour indiquer l'opération autorisée (`"r"` lecture, `"w"` écriture avec effacement, `"a"` ajout en fin de fichier, `"x"` création exclusive) | — |
+| objet fichier (l', m.) | *file object* | Objet renvoyé par `open()` qui sert d'intermédiaire vers le fichier sur disque et maintient la position du curseur de lecture | — |
+| `OSError` (la) | erreur système | Exception levée par Python lorsqu'une opération système ou d'entrée/sortie échoue (fichier introuvable, permission refusée, disque plein) | « o-ès-è-reur » |
+| path (le) | chemin | Adresse complète d'un fichier : les dossiers depuis le sommet du disque, puis son nom | « pass » |
+| path-like | objet chemin | Objet accepté comme chemin par `os` et `shutil` (chaîne `str`, `bytes` ou `pathlib.Path`) | « pass-laïk » |
+| séparateur (le) | *delimiter*, *separator* | Caractère ou texte utilisé pour découper des colonnes ou joindre des morceaux | — |
+| `UnicodeDecodeError` (la) | erreur de décodage Unicode | Exception levée lorsqu'une suite d'octets ne peut pas être décodée avec l'encodage demandé | « iou-ni-kod di-kod è-reur » |
+| `UTF-8` | — | Encodage universel capable de représenter tous les caractères Unicode sur 1 à 4 octets, recommandé par défaut dans `open()` | « iou-té-èf-huit » |
+| `with` | — | Mot-clé Python qui exécute un bloc de code sous le contrôle d'un context manager pour garantir le nettoyage (comme la fermeture d'un fichier) | « ouiss » |
+
+</Vocabulaire>
+
+[^python-doc-inputoutput]: Python Software Foundation, [« 7. Input and output — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/inputoutput.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-io]: Python Software Foundation, [« io — Core tools for working with streams — Python 3.15.3 documentation »](https://docs.python.org/3/library/io.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-ref-with]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-unicode-en]: Python Software Foundation, [« Unicode guide — Python 3.15.3 documentation »](https://docs.python.org/3/howto/unicode.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-functions-313-en]: Python Software Foundation, [« Built-in Functions — Python 3.13.18 documentation »](https://docs.python.org/3.13/library/functions.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-functions-en]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 3 décembre 2026.
+
+[^python-doc-inputoutput-313-en]: Python Software Foundation, [« 7. Input and Output — Python 3.13.18 documentation »](https://docs.python.org/3.13/tutorial/inputoutput.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-codecs-en]: Python Software Foundation, [« codecs — Codec registry and base classes — Python 3.15.3 documentation »](https://docs.python.org/3/library/codecs.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-exceptions-en]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 3 décembre 2026.
+
+[^python-doc-locale-en]: Python Software Foundation, [« locale — Internationalization services — Python 3.15.3 documentation »](https://docs.python.org/3/library/locale.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-stdtypes-en]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 6 décembre 2026.
+
+[^python-doc-tutorial-io]: Python Software Foundation, [« 7. Input and output — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/inputoutput.html) (anglais), consultée le 6 décembre 2026.
+
+[^python-doc-pathlib]: Python Software Foundation, [« pathlib — Object-oriented filesystem paths »](https://docs.python.org/3/library/pathlib.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-os]: Python Software Foundation, [« os — Miscellaneous operating system interfaces — Python 3.15.3 documentation »](https://docs.python.org/3/library/os.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-shutil]: Python Software Foundation, [« shutil — High-level file operations — Python 3.15.3 documentation »](https://docs.python.org/3/library/shutil.html) (anglais), consultée le 16 décembre 2026.
+
+[^python-doc-csv]: Python Software Foundation, [« csv — CSV file reading and writing »](https://docs.python.org/3/library/csv.html) (anglais), consultée le 16 décembre 2026.
