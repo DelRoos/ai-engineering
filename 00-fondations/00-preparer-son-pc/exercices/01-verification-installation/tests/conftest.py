@@ -13,3 +13,5 @@ if TARGET not in {"starter", "solution"}:
     raise ValueError(f"CHECK_TARGET doit valoir 'starter' ou 'solution', pas {TARGET!r}")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / TARGET))
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

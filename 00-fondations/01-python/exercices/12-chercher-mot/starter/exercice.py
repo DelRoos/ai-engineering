@@ -20,7 +20,15 @@ def is_valid_reference(reference: str) -> bool:
     Returns:
         True si la référence est valide, False sinon.
     """
-    raise NotImplementedError("À toi de jouer : vérifie startswith, endswith, 'in', count et len.")
+    # Remplace chaque None par une vérification sur le texte.
+    starts_ok = None
+    ends_ok = None
+    spaces = None  # Nombre d’espaces
+    dashes = None  # Nombre de tirets
+    size = None  # Longueur
+    if None in (starts_ok, ends_ok, spaces, dashes, size):
+        raise NotImplementedError("Complète les cinq vérifications.")
+    return starts_ok and ends_ok and spaces == 0 and dashes >= 2 and size > 8
 
 
 def analyze_message(message: str, keyword: str) -> str:
@@ -38,4 +46,9 @@ def analyze_message(message: str, keyword: str) -> str:
     Raises:
         ValueError: si le mot-clé est vide.
     """
-    raise NotImplementedError("À toi de jouer : utilise 'in', find() et count().")
+    if not keyword:
+        raise ValueError("Le mot-clé est vide.")
+    if keyword not in message:
+        return "absent"
+    # À toi de trouver la position, le nombre et de préparer le texte.
+    raise NotImplementedError("Utilise find() et count().")

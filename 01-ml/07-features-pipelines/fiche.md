@@ -7,8 +7,8 @@ question_saut: "Tu construis déjà des pipelines scikit-learn ?"
 qcm: true
 prerequis: ["1.6"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 1.7 — Feature engineering, pipelines et séries temporelles
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Encodage, normalisation, pipelines scikit-learn, séries temporelles (saisonnalité, prévision, validation dans le temps), interprétabilité (SHAP)
-- **Exercice clé** : Pipeline reproductible de bout en bout
+- **Exercice clé** : Pipeline reproductible de bout en bout. Rejouer le même lot brut à l’entraînement et en prédiction. Détecter une unité incohérente avant livraison.
 
 ## Objectifs vérifiables
 

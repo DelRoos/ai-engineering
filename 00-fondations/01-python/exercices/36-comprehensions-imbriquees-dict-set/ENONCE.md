@@ -6,8 +6,8 @@ objectifs: [O3]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Compréhensions imbriquées, dictionnaires et ensembles
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 Au marché de Tilène à Dakar, Ibrahima centralise les paniers de plusieurs clients (une liste de listes d'articles), prépare un index des prix en dictionnaire à partir de couples `(produit, prix)` et recense sans doublon les catégories d'articles disponibles.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les trois fonctions suivantes :
 

@@ -65,7 +65,7 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
       ? { value: String(m.exerciseCount), unit: "exercices", detail: "corrigés par des tests" }
       : { value: String(m.exerciseCount), unit: plural(m.exerciseCount, "vérification", "vérifications"), detail: "automatique, en une commande" },
     m.hasQcm
-      ? { value: String(m.qcm.threshold), unit: "% au QCM", detail: `${m.qcm.drawn} questions tirées` }
+      ? { value: String(m.qcm.threshold), unit: "% au QCM", detail: "tirage par chapitre" }
       : { value: "0", unit: "€", detail: "tous les outils sont gratuits" },
   ];
 
@@ -398,7 +398,7 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                 <p className="mt-4 max-w-2xl leading-relaxed text-fg-muted">
                   {m.hasQcm
                     ? "Les exercices et le QCM se font dans le dépôt de la formation, sur ton ordinateur. Ils sont corrigés automatiquement."
-                    : "À la fin du module, une seule commande vérifie que tout est bien installé. Elle te dit quoi corriger si quelque chose manque."}
+                    : "Ouvre exercices/01-verification-installation/ENONCE.md dans le module. Lance le diagnostic puis complète le fichier texte."}
                 </p>
                 <div className="mt-8 grid gap-4">
                   <article className="flex flex-col rounded-3xl border border-line bg-surface p-6 sm:p-7">
@@ -411,18 +411,22 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                     <p className="mt-5 mb-2 text-sm text-fg-subtle">
                       {m.hasQcm ? "Pour vérifier tes exercices :" : "Pour lancer la vérification :"}
                     </p>
-                    <CopyCommand command={`python outils/check.py ${m.folder}`} />
+                    {m.chapters.some((c) => c.exercisesReady) ? (
+                      <CopyCommand command={`python outils/check.py ${m.folder}`} />
+                    ) : <p>Exercices en préparation.</p>}
                   </article>
                   {m.hasQcm && (
                     <article className="flex flex-col rounded-3xl border border-line bg-surface p-6 sm:p-7">
                       <FileCheck2 className="size-7 text-accent" strokeWidth={1.75} aria-hidden="true" />
-                      <h3 className="mt-5 text-xl font-bold text-fg">Le QCM du module</h3>
+                      <h3 className="mt-5 text-xl font-bold text-fg">Les QCM disponibles</h3>
                       <p className="mt-2 flex-1 leading-relaxed text-fg-muted">
-                        {m.qcm.drawn} questions tirées au hasard. {m.qcm.threshold}&nbsp;% de bonnes réponses pour valider,
+                        Questions tirées au hasard par chapitre. {m.qcm.threshold}&nbsp;% de bonnes réponses pour valider,
                         autant d&apos;essais que tu veux.
                       </p>
                       <p className="mt-5 mb-2 text-sm text-fg-subtle">Pour passer le QCM&nbsp;:</p>
-                      <CopyCommand command={`python outils/qcm.py ${m.id}`} />
+                      {m.chapters.some((c) => c.quizReady) ? (
+                        <CopyCommand command={`python outils/qcm.py ${m.id}`} />
+                      ) : <p>QCM en préparation.</p>}
                     </article>
                   )}
                 </div>

@@ -26,6 +26,6 @@ def is_cash_balanced(expected_amount: float, actual_amount: float) -> bool:
         actual_amount: montant réellement compté en caisse.
 
     Returns:
-        True si les deux montants sont égaux à la tolérance flottante près.
+        True si les deux montants arrondis au centime sont égaux.
     """
-    raise NotImplementedError("À toi de jouer : compare les deux montants avec math.isclose.")
+    raise NotImplementedError("À toi de jouer : compare les montants arrondis.")

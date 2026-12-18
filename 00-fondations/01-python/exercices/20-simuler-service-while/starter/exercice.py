@@ -18,6 +18,10 @@ def serve_clients(initial_stock: int, batch_size: int) -> int:
     Raises:
         ValueError: si batch_size <= 0.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if batch_size <= 0:
+        raise ValueError("La taille du sachet doit être strictement positive.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : utilise une boucle while pour servir les clients.")
 
 
@@ -34,4 +38,10 @@ def days_to_reach_target(daily_profit: int, target: int) -> int:
     Raises:
         ValueError: si target > 0 et daily_profit <= 0.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if target <= 0:
+        return 0
+    if daily_profit <= 0:
+        raise ValueError("Le bénéfice journalier doit être strictement positif.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : compte les jours avec une boucle while.")

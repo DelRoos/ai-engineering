@@ -28,7 +28,7 @@ def test_ecart_nul():
 def test_caisse_equilibree_flottants():
     total = 0.1 + 0.2
     assert is_cash_balanced(total, 0.3) is True, (
-        "0.1 + 0.2 doit être reconnu comme égal à 0.3 avec math.isclose()."
+        "0.1 + 0.2 doit être reconnu comme égal à 0.3 après arrondi."
     )
 
 
@@ -42,3 +42,15 @@ def test_caisse_non_equilibree():
     assert is_cash_balanced(120.0, 119.5) is False, (
         "Un écart de 0.5 entre 120.0 et 119.5 ne doit pas être considéré comme équilibré."
     )
+
+
+def test_un_centime_compte_meme_sur_un_grand_montant():
+    assert not is_cash_balanced(100_000_000.0, 100_000_000.01), (
+        "Un écart d’un centime reste un écart, quel que soit le total."
+    )
+
+
+def test_arrondir_chaque_montant():
+    assert is_cash_balanced(2.001, 2.004), "Compare les montants arrondis à deux décimales."
+    assert not is_cash_balanced(2.004, 2.006), "Arrondis séparément avant de comparer."
+    assert cash_gap(2.004, 2.006) == 0.01, "Arrondis chaque montant avant de calculer la différence."

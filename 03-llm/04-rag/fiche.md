@@ -7,8 +7,8 @@ question_saut: "Tu as déjà construit un RAG qui cite ses sources ?"
 qcm: true
 prerequis: ["3.2", "3.3"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 3.4 — RAG en profondeur
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Découpage des documents, reranking, citations des sources, réponses « je ne sais pas », RAG multilingue, gestion des PDF et des tableaux
-- **Exercice clé** : Assistant qui cite ses sources et refuse de répondre hors sujet
+- **Exercice clé** : Assistant qui cite ses sources et refuse de répondre hors sujet. Après retrait d’un document, vérifier les réponses et les citations sur deux comptes fictifs, y compris avec un cache rempli.
 
 ## Objectifs vérifiables
 

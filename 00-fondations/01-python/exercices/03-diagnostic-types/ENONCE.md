@@ -6,8 +6,8 @@ objectifs: [O1]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-03
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Vérifier le type d'une donnée
@@ -20,7 +20,9 @@ Quand Ibrahima saisit les prix du jour dans le programme de Fatou, il lui arrive
 
 ## Ce que tu dois faire
 
-Ouvre le fichier `starter/exercice.py` et complète les deux fonctions :
+Dans `starter/exercice.py`, remplace les deux `None`. Garde les lignes `return` qui transmettent les réponses.
+Dans `kind`, mets le type de `value`. Dans `numeric`, teste si `value` est un entier ou un flottant.
+Le cadre fourni extrait le nom du type et écarte les booléens.
 
 ```python
 def get_type_name(value: object) -> str:

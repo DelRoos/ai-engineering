@@ -7,8 +7,8 @@ question_saut: "Tu conteneurises déjà tes applications avec Docker ?"
 qcm: true
 prerequis: ["4.2"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 4.3 — Conteneurs
@@ -103,6 +103,22 @@ mise_a_jour: 2026-11-25
 | 4.3-ex13 à ex15 | Partager ses images | O3, O4 | 2–3 | non |
 | 4.3-ex16 à ex18 | Configuration et secrets | O5 | 2–3 | non |
 | 4.3-ex19 | Exercice clé : lancer toute l'application en une commande | O2, O4, O5 | 3 | non |
+
+## Épreuve de niveau expert
+
+**Épreuve** : À Kigali, le conteneur de l’assistant démarre sur une seule machine. Rends son lancement reproductible sans embarquer les secrets.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Distingue fichier local oublié, version de dépendance et variable absente à partir des journaux. |
+| Comparer | Compare un démarrage propre et un redémarrage avec les mêmes données de test. |
+| Choisir | Prouve que le service répond après reconstruction et que la clé fictive est absente des couches de l’image. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Construction reproductible et contrôle des secrets | établie | Image locale et fausses clés |
 
 ## Ressources matérielles
 

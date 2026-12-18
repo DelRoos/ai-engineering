@@ -6,8 +6,8 @@ objectifs: [O2]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-08
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Grille de tarifs et combinaisons
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-08
 Fatou veut afficher sur son étal une grille des prix selon le nombre de lots et la taille du sachet. Elle souhaite aussi savoir combien de combinaisons exactes de beignets (100 FCFA) et de jus de bissap (250 FCFA) permettent d'atteindre un montant précis.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation.
 
 Ouvre le fichier `starter/exercice.py` et complète les deux fonctions suivantes :
 

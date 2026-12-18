@@ -6,8 +6,8 @@ objectifs: [O2]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-08
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Compter les ventes avec for et range
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-08
 Pour sa tombola du vendredi au marché de Sandaga, Ibrahima additionne les numéros des tickets pairs et vérifie combien de chiffres apparaissent sur chaque ligne du cahier de caisse.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation.
 
 Ouvre le fichier `starter/exercice.py` et complète les deux fonctions suivantes :
 

@@ -31,4 +31,8 @@ def format_receipt(product: str, quantity: int, unit_price: float) -> str:
     Raises:
         ValueError: si la quantité ou le prix unitaire est négatif.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if quantity < 0 or unit_price < 0:
+        raise ValueError("La quantité et le prix unitaire doivent être positifs ou nuls.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : assemble les 3 lignes avec les f-strings.")

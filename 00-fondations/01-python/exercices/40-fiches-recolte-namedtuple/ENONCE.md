@@ -6,8 +6,8 @@ objectifs: [O3, O6]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiches de récolte avec namedtuple et comparaison de séquences
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 À Yaoundé et Bafoussam, Clarisse enregistre les lots de récolte de la coopérative avec des tuples nommés (`Harvest`) pour garder un code lisible. Elle doit aussi comparer des séries de mesures (listes ou tuples) et départager des équipes sportives locales selon leurs points et leur différence de buts.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py`. Le type `Harvest = namedtuple("Harvest", ["product", "kg", "price_per_kg"])` y est déjà défini. Complète les quatre fonctions suivantes :
 

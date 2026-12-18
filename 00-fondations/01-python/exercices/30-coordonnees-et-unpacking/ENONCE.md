@@ -6,8 +6,8 @@ objectifs: [O3]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiches de livraison avec des tuples et unpacking
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 Chaque matin au marché de Sandaga, Fatou reçoit ses livraisons d'ingrédients. Une fois la livraison validée, la fiche d'un lot ne doit plus être modifiée par erreur : Ibrahima l'enregistre donc dans un **tuple** `(produit, quantite, prix_unitaire)`. Il veut ensuite calculer le coût de chaque lot et le bilan de toutes les livraisons.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les trois fonctions suivantes :
 

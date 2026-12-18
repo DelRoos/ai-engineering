@@ -6,8 +6,8 @@ objectifs: [O2]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-08
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Filtrer et chercher dans une boucle
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-08
 Ibrahima relit une liste de montants encaissés séparés par des virgules : certaines cases sont vides ou négatives (erreurs de saisie) et un mot `STOP` marque la fin de la journée. Il vérifie aussi que les codes promo saisis ne contiennent aucun caractère interdit.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation.
 
 Ouvre le fichier `starter/exercice.py` et complète les deux fonctions suivantes :
 

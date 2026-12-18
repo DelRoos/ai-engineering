@@ -6,8 +6,8 @@ objectifs: [O3, O6]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Combiner des itinéraires avec itertools
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 Pour planifier les livraisons entre Ouagadougou, Bobo-Dioulasso et Koudougou, Idrissa doit fusionner plusieurs tournées, former des binômes de chauffeurs, associer chaque véhicule aux créneaux de la journée et extraire rapidement les premières livraisons à préparer.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les quatre fonctions suivantes à l'aide de `itertools` (`chain`, `combinations`, `islice`, `product` sont déjà importés) :
 
@@ -36,6 +38,8 @@ def merge_routes(routes: list[list[str]]) -> list[str]:
 def driver_pairs(drivers: list[str]) -> list[tuple[str, str]]:
 ```
 
+- Chaque chauffeur a un identifiant unique. Deux homonymes peuvent avoir les identifiants `Abi-1` et `Abi-2`.
+- Si le même identifiant apparaît deux fois, le contrôle fourni lève une `ValueError`.
 - Renvoie la liste de tous les binômes distincts de 2 chauffeurs (sans répétition et sans tenir compte de l'ordre).
 
 ### 3. `schedule_slots`

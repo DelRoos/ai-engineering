@@ -7,8 +7,8 @@ question_saut: "Tu sais déjà concevoir un système pour des dizaines de millie
 qcm: true
 prerequis: ["4.8"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 4.9 — Architecture de systèmes d'IA
@@ -112,6 +112,22 @@ mise_a_jour: 2026-11-25
 | 4.9-ex17 à ex19 | Études de cas | O5 | 2–3 | non |
 | 4.9-ex20 à ex22 | Décider et documenter | O5 | 2–3 | non |
 | 4.9-ex23 | Exercice clé : le dossier d'architecture d'un système pour 100 000 utilisateurs | O1 à O5 | 3 | oui → GRILLE.md (dossier d'architecture) |
+
+## Épreuve de niveau expert
+
+**Épreuve** : Un service agricole reçoit deux fois le même SMS après une coupure. Conçois une reprise qui évite de traiter deux fois la demande.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Dessine la panne entre écriture durable et confirmation. Distingue message répété et nouvelle demande. |
+| Comparer | Simule deux stratégies avec les mêmes identifiants. Compte les pertes, les doublons et le délai de reprise. |
+| Choisir | Prouve une seule écriture par demande et explique les limites de la projection à 100 000 utilisateurs. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Files et clés d’idempotence | établie | File locale et petite charge simulée |
 
 ## Ressources matérielles
 

@@ -98,7 +98,7 @@ export default async function ChapitrePage({ params }: PageProps<"/modules/[slug
                 <span className="text-3xl font-bold tracking-tight text-fg">{c.lessons.length}</span>
                 <span className="ml-1.5 text-fg-muted">{isProjet ? "étapes" : "leçons"}</span>
               </li>
-              {c.exercises > 0 && (
+              {c.exercisesReady && (
                 <li>
                   <span className="text-3xl font-bold tracking-tight text-fg">{c.exercises}</span>
                   <span className="ml-1.5 text-fg-muted">
@@ -192,7 +192,7 @@ export default async function ChapitrePage({ params }: PageProps<"/modules/[slug
               )}
 
               {/* Pratiquer */}
-              {c.exercises > 0 && (
+              {c.exercisesReady && (
                 <section aria-labelledby="titre-pratiquer" className="pt-16 sm:pt-20">
                   <article className="rounded-3xl border border-line bg-surface p-6 sm:p-7">
                     <FlaskConical className="size-7 text-accent" strokeWidth={1.75} aria-hidden="true" />
@@ -204,12 +204,18 @@ export default async function ChapitrePage({ params }: PageProps<"/modules/[slug
                     <p className="mt-2 leading-relaxed text-fg-muted">
                       {m.hasQcm
                         ? "Ils sont corrigés automatiquement par des tests, et chacun a des indices à dévoiler un par un si tu bloques."
-                        : "Une seule commande vérifie que tout est installé et te dit quoi corriger."}
+                        : "Ouvre l’énoncé dans exercices/01-verification-installation. Lance le diagnostic et complète observations.txt avant la vérification."}
                     </p>
                     <p className="mt-5 mb-2 text-sm text-fg-subtle">
                       {m.hasQcm ? "Pour vérifier tes exercices :" : "Pour lancer la vérification :"}
                     </p>
-                    <CopyCommand command={`python outils/check.py ${m.folder}`} />
+                    <CopyCommand command={`python outils/check.py ${m.folder} --chapitre ${c.n}`} />
+                    {c.quizReady && (
+                      <>
+                        <p className="mt-5 mb-2 text-sm text-fg-subtle">QCM de ce chapitre</p>
+                        <CopyCommand command={`python outils/qcm.py ${m.id} --chapitre ${c.n}`} />
+                      </>
+                    )}
                   </article>
                 </section>
               )}

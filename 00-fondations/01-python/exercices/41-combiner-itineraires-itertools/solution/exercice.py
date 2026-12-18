@@ -27,6 +27,8 @@ def driver_pairs(drivers: list[str]) -> list[tuple[str, str]]:
     Returns:
         Liste de tuples (chauffeur_1, chauffeur_2).
     """
+    if len(set(drivers)) != len(drivers):
+        raise ValueError("Chaque chauffeur doit avoir un identifiant unique.")
     return list(combinations(drivers, 2))
 
 

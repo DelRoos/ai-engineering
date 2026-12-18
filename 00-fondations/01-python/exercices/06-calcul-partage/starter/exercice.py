@@ -15,6 +15,10 @@ def split_into_boxes(total_beignets: int, box_size: int) -> tuple[int, int]:
     Returns:
         Un couple (boîtes_pleines, beignets_restants).
     """
+    # Contrôles fournis. Garde ces lignes.
+    if box_size <= 0:
+        raise ValueError("La taille d'une boîte doit être strictement positive.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : calcule les boîtes pleines et le reste.")
 
 

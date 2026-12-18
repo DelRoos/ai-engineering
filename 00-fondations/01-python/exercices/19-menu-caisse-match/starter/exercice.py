@@ -17,7 +17,10 @@ def get_payment_fee(method: str) -> int:
     Raises:
         ValueError: si le moyen de paiement est inconnu.
     """
-    raise NotImplementedError("À toi de jouer : utilise match/case pour les moyens de paiement.")
+    # Ajoute les cas connus avant le dernier cas, déjà fourni.
+    match method.strip().lower():
+        case _:
+            raise ValueError("Moyen inconnu. Vérifie les cas placés avant case _.")
 
 
 def describe_beignet_pack(pack_code: str) -> str:

@@ -7,16 +7,16 @@ question_saut: "Tu sais déjà rédiger la fiche de conformité d'un système d'
 qcm: true
 prerequis: ["5.2"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 5.3 — Données, droit et gouvernance
 
 ## Extrait du programme
 
-- **Contenu** : Loi camerounaise n° 2024/017 du 23 décembre 2024 sur la protection des données à caractère personnel (en vigueur depuis le 23 juin 2026), lois équivalentes des autres pays visés, RGPD, AI Act, transferts de données hors du pays, licences des modèles et des données, documentation (model cards, datasheets)
-- **Exercice clé** : Rédiger la fiche de conformité d'un projet
+- **Contenu** : Loi camerounaise n° 2024/017 du 23 décembre 2024 sur la protection des données à caractère personnel (fin du délai de mise en conformité le 23 juin 2026, article 73), lois équivalentes des autres pays visés, RGPD, AI Act, transferts de données hors du pays, licences des modèles et des données, documentation (model cards, datasheets)
+- **Exercice clé** : Rédiger la fiche de conformité d'un projet. Distinguer la date de promulgation du délai de mise en conformité. Justifier la catégorie de risque et la date applicable.
 
 ## Objectifs vérifiables
 
@@ -114,6 +114,22 @@ mise_a_jour: 2026-11-25
 | 5.3-ex21 à ex23 | Documenter | O5 | 2–3 | non |
 | 5.3-ex24 | Exercice clé : rédiger la fiche de conformité d'un projet | O1 à O5 | 3 | oui → GRILLE.md (fiche de conformité) |
 
+## Épreuve de niveau expert
+
+**Épreuve** : À Bamenda, un usager fictif demande le retrait de son dossier. Suis ses données dans le système et documente les limites de l’effacement.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Cartographie la source, les copies, les journaux, les sauvegardes, l’index et les prestataires. |
+| Comparer | Distingue retrait d’accès, suppression et durée de conservation. Cite le texte applicable, son article et la date consultée. |
+| Choisir | Démontre le retrait dans les composants actifs et vérifie qu’une restauration ne réintroduit pas le dossier. Liste les copies restantes. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Registre des traitements et vérification du retrait | établie | Fiche datée et dossier fictif |
+
 ## Ressources matérielles
 
 - **RAM maximale** : négligeable.
@@ -130,6 +146,8 @@ Ce module est lui-même le point de contrôle : la fiche de conformité est exig
 
 | Ressource | Langue | Type | Licence ou accès | Pourquoi |
 | --- | --- | --- | --- | --- |
+| [Loi camerounaise n° 2024/017](https://prc.cm/files/2b/9f/21/1055fa3c2251b4c4248fd301f584daaf.pdf) | français | texte officiel | consultation | Article 73, délai de 18 mois depuis le 23 décembre 2024. |
+| [Calendrier de la Commission européenne](https://digital-strategy.ec.europa.eu/en/policies/enforcement-ai-act) | anglais | source officielle | consultation | Au 16 décembre 2026, distinguer les systèmes à haut risque de l’annexe III (2 décembre 2027) et les systèmes intégrés aux produits réglementés de l’annexe I (2 août 2028). |
 | [Le texte de l'AI Act sur EUR-Lex](https://eur-lex.europa.eu/eli/reg/2024/1689/oj?locale=fr) | français | texte officiel | réutilisation libre | Le règlement européen sur l'IA. |
 | [Le RGPD expliqué par la CNIL](https://www.cnil.fr/fr/reglement-europeen-protection-donnees) | français | guide | accès libre | Les principes du RGPD, clairement expliqués. |
 | [La protection des données dans le monde (CNIL)](https://www.cnil.fr/fr/la-protection-des-donnees-dans-le-monde) | français | carte | accès libre | Le niveau de protection des données, pays par pays. |
@@ -155,7 +173,7 @@ Ce module est lui-même le point de contrôle : la fiche de conformité est exig
 
 ## Points à vérifier
 
-- TODO(vérifier) : texte officiel de la loi camerounaise n° 2024/017 et ses décrets d'application, avec leur source.
+- TODO(vérifier) : décrets de la loi camerounaise n° 2024/017 et textes d'application, avec leur source.
 - TODO(vérifier) : lois sur les données personnelles des autres pays visés, avec leur date.
 - TODO(vérifier) : faire relire le module par un juriste avant publication.
 - TODO(vérifier) : compléter le vocabulaire des notions ajoutées par la seconde passe d'audit (25/11/2026), en vérifiant chaque terme dans docs/glossaire.md.

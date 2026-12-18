@@ -7,8 +7,8 @@ question_saut: "Tu codes déjà avec un assistant IA ?"
 qcm: true
 prerequis: ["0.3"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 1.1 — Développement assisté par IA
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Assistants de code (Claude Code, GitHub Copilot, Cursor) et options gratuites ou locales (offre gratuite de Copilot, Aider ou Continue avec un modèle local), bien décrire une tâche, relire et tester le code généré, repérer les erreurs et les failles, limites et risques (licences, secrets, dépendance)
-- **Exercice clé** : Réaliser la même fonctionnalité avec et sans assistant, puis comparer temps, qualité et bugs
+- **Exercice clé** : Réaliser la même fonctionnalité avec et sans assistant, puis comparer temps, qualité et bugs. Sur un ticket existant, retirer une modification hors périmètre et le prouver avec un test indépendant. Sur 4 Go, travailler sur deux propositions fournies hors ligne.
 
 ## Objectifs vérifiables
 

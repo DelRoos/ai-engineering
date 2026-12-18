@@ -31,6 +31,10 @@ def best_selling_product(sales: dict[str, int]) -> str:
     Raises:
         ValueError: si le dictionnaire sales est vide.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if not sales:
+        raise ValueError("Le dictionnaire des ventes ne doit pas être vide.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : parcours sales.items() pour trouver le maximum.")
 
 
@@ -47,4 +51,8 @@ def filter_above_threshold(sales: dict[str, int], min_amount: int) -> dict[str, 
     Raises:
         ValueError: si min_amount est négatif.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if min_amount < 0:
+        raise ValueError("Le seuil minimal doit être positif ou nul.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : parcours sales.items() et filtre >= min_amount.")

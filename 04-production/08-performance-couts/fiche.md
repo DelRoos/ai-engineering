@@ -7,8 +7,8 @@ question_saut: "Tu sais déjà réduire le coût et la latence d'un service d'IA
 qcm: true
 prerequis: ["4.7"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 4.8 — Performance et coûts
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Cache, batching, routage entre modèles (local ou cloud selon la tâche), limites de débit, mode dégradé, fonctionnement hors ligne et faible bande passante
-- **Exercice clé** : Diviser par 2 le coût par requête sans perte de qualité
+- **Exercice clé** : mesurer le coût par tâche réussie et tester une optimisation à qualité fixée. Compter les tentatives échouées. Si aucun dossier ne réussit, signaler que le coût par succès est indéfini.
 
 ## Objectifs vérifiables
 
@@ -102,9 +102,25 @@ mise_a_jour: 2026-11-25
 | 4.8-ex04 à ex07 | Moins calculer | O2 | 1 | non |
 | 4.8-ex08 à ex10 | Répondre plus vite | O1, O4 | 2 | non |
 | 4.8-ex11 à ex13 | Router | O3 | 2 | non |
-| 4.8-ex14 | Exercice clé : diviser par 2 le coût par requête sans perte de qualité | O1 à O3 | 3 | non |
+| 4.8-ex14 | Exercice clé : mesurer le coût par tâche réussie et tester une optimisation à qualité fixée | O1 à O3 | 3 | non |
 | 4.8-ex15 à ex17 | Tenir dans les mauvaises conditions | O4 | 2–3 | non |
 | 4.8-ex18 à ex20 | Hors ligne | O5 | 2–3 | non |
+
+## Épreuve de niveau expert
+
+**Épreuve** : À Bafoussam, les reprises automatiques font baisser le coût affiché par appel mais augmentent la facture par dossier. Revois le routage.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Relie appels, reprises et échecs à un identifiant de dossier fictif. |
+| Comparer | Divise le coût de toutes les tentatives par le nombre de dossiers réussis. Signale le cas sans réussite. |
+| Choisir | Choisis entre deux configurations à qualité minimale égale. Avec un budget nul, compare les secondes de calcul par succès. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Mesure du coût par tâche réussie | établie | Rejeu local de requêtes et de durées |
 
 ## Ressources matérielles
 

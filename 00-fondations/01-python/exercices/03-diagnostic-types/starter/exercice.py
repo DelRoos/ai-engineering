@@ -14,7 +14,11 @@ def get_type_name(value: object) -> str:
     Returns:
         Le nom du type (par exemple "int", "float", "str" ou "bool").
     """
-    raise NotImplementedError("À toi de jouer : renvoie le nom du type de value.")
+    # Remplace None par le type de value.
+    kind = None
+    if kind is None:
+        raise NotImplementedError("Remplace None par le type de value dans kind.")
+    return kind.__name__
 
 
 def is_valid_price(value: object) -> bool:
@@ -26,4 +30,7 @@ def is_valid_price(value: object) -> bool:
     Returns:
         True si la valeur est un int ou un float (et pas un booléen), False sinon.
     """
-    raise NotImplementedError("À toi de jouer : vérifie si value est un nombre valide.")
+    # Remplace None par le résultat du test numérique.
+    numeric = None
+    # Le cadre fourni écarte les booléens.
+    return numeric and not isinstance(value, bool)

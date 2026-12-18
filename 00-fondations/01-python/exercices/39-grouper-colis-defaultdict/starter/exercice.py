@@ -31,7 +31,10 @@ def sum_weights_by_category(items: list[tuple[str, int]]) -> dict[str, int]:
     Raises:
         ValueError: si un poids est strictement négatif.
     """
-    raise NotImplementedError("À toi de jouer : utilise defaultdict(int) et vérifie weight < 0.")
+    for category, weight in items:
+        if weight < 0:
+            raise ValueError(f"Poids négatif interdit pour {category} : {weight}.")
+    raise NotImplementedError("À toi de regrouper les poids.")
 
 
 def unique_senders_by_city(records: list[tuple[str, str]]) -> dict[str, set[str]]:

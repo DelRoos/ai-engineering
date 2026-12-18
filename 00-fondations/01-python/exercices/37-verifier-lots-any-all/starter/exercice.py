@@ -30,6 +30,10 @@ def has_urgent_order(orders: list[dict], threshold: int) -> bool:
     Raises:
         ValueError: si threshold < 0.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if threshold < 0:
+        raise ValueError("Le seuil ne peut pas être négatif.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : utilise any() sur les commandes.")
 
 
@@ -48,4 +52,8 @@ def summarize_stock_alerts(stock: dict[str, int], min_qty: int) -> tuple[bool, l
     Raises:
         ValueError: si min_qty < 0.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if min_qty < 0:
+        raise ValueError("min_qty ne peut pas être négatif.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : combine any() et une compréhension triée.")

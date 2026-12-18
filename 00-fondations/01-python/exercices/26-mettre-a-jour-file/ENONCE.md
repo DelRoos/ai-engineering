@@ -6,8 +6,8 @@ objectifs: [O3]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Mettre à jour la file des commandes
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 À l'étal de Sandaga, Ibrahima gère la file des clients qui attendent leurs beignets chauds. Il doit parfois placer une commande urgente tout devant, appeler le prochain client, ou annuler une commande si le client part avant d'être servi.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les trois fonctions suivantes :
 

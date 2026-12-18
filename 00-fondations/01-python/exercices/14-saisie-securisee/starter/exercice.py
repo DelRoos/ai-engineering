@@ -20,7 +20,25 @@ def parse_order_input(raw_input: str) -> str:
     Raises:
         ValueError: si le format est invalide, le produit vide ou la quantité <= 0.
     """
-    raise NotImplementedError("À toi de jouer : nettoie et valide la saisie sans eval().")
+    # Contrôles fournis. Garde ces lignes.
+    cleaned = raw_input.strip()
+    parts = cleaned.split(":")
+    if len(parts) != 2:
+        raise ValueError(f"Format attendu 'produit : quantité', reçu {raw_input!r}")
+
+    product = parts[0].strip().lower()
+    if len(product) == 0:
+        raise ValueError("Le nom du produit ne peut pas être vide.")
+
+    try:
+        quantity = int(parts[1].strip())
+    except ValueError as exc:
+        raise ValueError(f"La quantité doit être un entier valide, reçu {parts[1]!r}") from exc
+
+    if quantity <= 0:
+        raise ValueError(f"La quantité doit être strictement positive, reçu {quantity}")
+    # À toi de compléter la suite.
+    raise NotImplementedError("À toi de jouer : assemble product et quantity au format demandé.")
 
 
 def ask_product_name(prompt: str = "Produit : ") -> str:
@@ -35,4 +53,10 @@ def ask_product_name(prompt: str = "Produit : ") -> str:
     Raises:
         ValueError: si l'utilisateur valide une saisie vide.
     """
-    raise NotImplementedError("À toi de jouer : appelle input(prompt), nettoie et valide.")
+    # Remplace None par la saisie du nom, nettoyée et en minuscules.
+    cleaned = None
+    if cleaned is None:
+        raise NotImplementedError("Utilise input avec le message fourni.")
+    if not cleaned:
+        raise ValueError("Le nom du produit est vide.")
+    return cleaned

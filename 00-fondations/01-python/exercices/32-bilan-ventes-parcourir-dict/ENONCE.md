@@ -6,8 +6,8 @@ objectifs: [O3]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Bilan des ventes en parcourant un dictionnaire
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 À la fermeture de son étal à Sandaga, Fatou dispose d'un dictionnaire `sales` qui associe chaque produit à sa recette du jour en FCFA. Ibrahima doit calculer la recette totale, repérer le produit qui a rapporté le plus, et extraire les produits ayant dépassé un certain seuil de vente.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les trois fonctions suivantes :
 

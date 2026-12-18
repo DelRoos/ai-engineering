@@ -7,8 +7,8 @@ question_saut: "Tu travailles déjà avec des tickets, des revues et en anglais 
 qcm: true
 prerequis: ["0.2"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 4.1 — Travailler comme en entreprise
@@ -103,6 +103,22 @@ mise_a_jour: 2026-11-25
 | 4.1-ex13 à ex15 | Écrire en anglais | O4 | 2–3 | non |
 | 4.1-ex16 à ex18 | L'open source | O5 | 2–3 | non |
 | 4.1-ex19 | Exercice clé : le projet 4 découpé en tickets, puis une issue ou une pull request utile sur un projet open source | O1, O2, O5 | 3 | oui → GRILLE.md (qualité des tickets et de la contribution) |
+
+## Épreuve de niveau expert
+
+**Épreuve** : À Kigali, un assistant de code corrige un calcul de remise mais modifie aussi les droits des clients. Livre un correctif minimal depuis un dépôt local et défends-le en anglais.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Relie chaque modification au ticket. Repère le changement de droits et reproduis le défaut de calcul. |
+| Comparer | Lance les mêmes tests indépendants sur les deux versions. Le test des droits doit détecter la régression. |
+| Choisir | Fournis le diff retenu, le test ajouté et la procédure pour annuler le changement. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Revue de code et tests de non-régression | établie | Deux branches Git et un diff fourni hors ligne |
 
 ## Ressources matérielles
 

@@ -7,8 +7,8 @@ question_saut: "Tu surveilles déjà un service en production ?"
 qcm: true
 prerequis: ["4.4"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 4.7 — Observabilité
@@ -104,6 +104,22 @@ mise_a_jour: 2026-11-25
 | 4.7-ex13 à ex15 | La dérive | O4 | 2–3 | non |
 | 4.7-ex16 à ex18 | Voir et réagir | O5 | 2–3 | non |
 | 4.7-ex19 | Exercice clé : un tableau de bord de la latence, des erreurs et du coût par jour | O2, O3, O5 | 3 | non |
+
+## Épreuve de niveau expert
+
+**Épreuve** : Après une mise à jour, des prix en FCFA par sac arrivent au format par kilo. Trouve la dérive avant de réentraîner le modèle.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Relie une alerte aux entrées brutes et compare les transformations à l’entraînement et en service. |
+| Comparer | Rejoue le lot fautif et un lot sain. Mesure les alertes manquées et les fausses alertes. |
+| Choisir | Corrige l’unité, vérifie le retour à la normale et rédige un compte rendu sans données personnelles. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Détection de dérive et suivi des incidents | établie | Deux petits lots de prix et journaux fictifs |
 
 ## Ressources matérielles
 

@@ -6,8 +6,8 @@ objectifs: [O1]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-06
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Chercher dans un texte et contrôler des étiquettes
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-06
 Fatou étiquette ses produits avec des codes de référence comme `"SND-BISSAP-XOF"`. De son côté, Ibrahima reçoit des messages de fournisseurs et veut repérer rapidement si un mot-clé apparaît, combien de fois, et à quel endroit.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Complète aussi les valeurs `None` indiquées. Pour transmettre une réponse au test, écris `return` suivi de la valeur, par exemple `return size` pour une taille. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les deux fonctions suivantes :
 

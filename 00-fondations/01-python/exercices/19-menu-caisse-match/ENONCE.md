@@ -6,8 +6,8 @@ objectifs: [O2]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-08
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Menu de caisse avec match / case
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-08
 Sur sa caisse au marché de Sandaga, Fatou veut calculer rapidement les frais de paiement (espèces, Wave, Orange Money, carte) et afficher le libellé d'un sachet de beignets à partir d'un code court (`S`, `M` ou `L`).
 
 ## Ce que tu dois faire
+
+Ajoute les branches `case` avant le cas par défaut fourni. Dans la seconde fonction, remplace la ligne `raise NotImplementedError(...)`. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les deux fonctions suivantes en utilisant `match` et `case` :
 
@@ -34,7 +36,7 @@ def get_payment_fee(method: str) -> int:
   - `"wave"` → `100`
   - `"orange_money"` ou `"om"` → `150`
   - `"carte"` → `300`
-  - tout autre cas (`case _:`) → lève une `ValueError`
+  - tout autre cas → garde le `case _:` fourni
 
 ### 2. `describe_beignet_pack`
 

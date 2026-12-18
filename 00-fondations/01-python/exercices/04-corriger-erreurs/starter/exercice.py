@@ -16,4 +16,7 @@ def compute_daily_report(vendor_name: str, morning_sales: int, afternoon_sales: 
     Returns:
         Une phrase résumant le total journalier et le détail matin / après-midi.
     """
-    raise NotImplementedError("À toi de jouer : corrige les erreurs du script d'Ibrahima.")
+    # Écris ici le calcul corrigé dans total.
+    total = None
+    # Le cadre fourni met en forme le résultat.
+    return f"{vendor_name} : {total} FCFA (matin {morning_sales}, après-midi {afternoon_sales})"

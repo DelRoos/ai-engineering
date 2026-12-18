@@ -28,6 +28,10 @@ def driver_pairs(drivers: list[str]) -> list[tuple[str, str]]:
     Returns:
         Liste de tuples (chauffeur_1, chauffeur_2).
     """
+    # Contrôles fournis. Garde ces lignes.
+    if len(set(drivers)) != len(drivers):
+        raise ValueError("Chaque chauffeur doit avoir un identifiant unique.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : utilise combinations(drivers, 2).")
 
 
@@ -57,4 +61,8 @@ def first_n_deliveries(routes: list[list[str]], n: int) -> list[str]:
     Raises:
         ValueError: si n < 0.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if n < 0:
+        raise ValueError("Le nombre n ne peut pas être négatif.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : combine islice() et chain.from_iterable().")

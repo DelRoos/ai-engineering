@@ -6,8 +6,8 @@ objectifs: [O3]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Clients et stocks avec des ensembles
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 Fatou note les prénoms de ses clients du lundi et du mardi au marché de Sandaga, ainsi que les produits disponibles sur son étal et sur celui de sa sœur au marché de Tilène. Avec les **ensembles** (`set`), Ibrahima veut éliminer les doublons, repérer les clients fidèles, identifier les nouveaux venus du mardi et dresser la liste complète et triée des produits disponibles.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation.
 
 Ouvre le fichier `starter/exercice.py` et complète les trois fonctions suivantes :
 

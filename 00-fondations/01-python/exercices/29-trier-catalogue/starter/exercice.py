@@ -42,4 +42,8 @@ def top_n_sales(amounts: list[int], n: int) -> list[int]:
     Raises:
         ValueError: si n est strictement négatif.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if n < 0:
+        raise ValueError("Le nombre n doit être positif ou nul.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : trie par ordre décroissant puis tranche [:n].")

@@ -7,8 +7,8 @@ question_saut: "Tu construis déjà des API avec FastAPI ?"
 qcm: true
 prerequis: ["0.5", "2.2"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 4.2 — Construire une API
@@ -121,6 +121,22 @@ mise_a_jour: 2026-11-25
 | 4.2-ex19 à ex23 | Le temps de réponse | O4 | 2–3 | non |
 | 4.2-ex24 à ex28 | Documenter et tester | O5 | 2–3 | non |
 | 4.2-ex29 | Exercice clé : exposer le modèle du projet 2 en API | O1 à O5 | 3 | non |
+
+## Épreuve de niveau expert
+
+**Épreuve** : À Kisangani, la même image de manioc change de classe entre le notebook et l’API. Retrouve la différence et répare le service.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Compare dimensions, ordre des canaux, valeurs et version du modèle pour une image fixe. |
+| Comparer | Fais passer le même lot par les deux chemins. Fixe une tolérance numérique avant la mesure. |
+| Choisir | Un test détecte la préparation divergente. Les images valides retrouvent le même résultat et les entrées invalides sont rejetées. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Comparaison des entrées du modèle | établie | Client de test local et petites images |
 
 ## Ressources matérielles
 

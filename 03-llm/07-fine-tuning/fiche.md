@@ -7,8 +7,8 @@ question_saut: "Tu as déjà fine-tuné un modèle avec LoRA ?"
 qcm: true
 prerequis: ["3.5", "2.5"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 3.7 — Fine-tuning
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Quand fine-tuner (ou pas), LoRA et QLoRA, préparation des données, évaluation avant et après
-- **Exercice clé** : Fine-tuner avec LoRA un très petit modèle ouvert (environ 0,5 milliard de paramètres) pour un domaine précis, sur processeur ou sur Colab gratuit
+- **Exercice clé** : Fine-tuner avec LoRA un très petit modèle ouvert (environ 0,5 milliard de paramètres) pour un domaine précis, sur processeur ou sur Colab gratuit. Une adaptation réduite sur processeur suffit. Relever la mémoire totale, le temps et la qualité avant et après.
 
 ## Objectifs vérifiables
 

@@ -23,6 +23,12 @@ def create_harvest(product: str, kg: int, price_per_kg: int) -> Harvest:
     Raises:
         ValueError: si product est vide, ou si kg < 0 ou price_per_kg < 0.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if not product:
+        raise ValueError("Le nom du produit ne peut pas être vide.")
+    if kg < 0 or price_per_kg < 0:
+        raise ValueError("La masse et le prix au kg doivent être positifs ou nuls.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : valide les entrées puis renvoie Harvest(...).")
 
 
@@ -63,4 +69,8 @@ def best_ranked_team(teams: list[tuple[int, int, str]]) -> tuple[int, int, str]:
     Raises:
         ValueError: si teams est vide.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if not teams:
+        raise ValueError("La liste des équipes ne peut pas être vide.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : vérifie que teams n'est pas vide puis utilise max().")

@@ -139,7 +139,7 @@ export const method = {
   steps: [
     {
       title: "Clone le dépôt",
-      text: "Une seule fois. Cours, exercices, projets et outils de validation : tout le parcours est dedans.",
+      text: "Une seule fois. Tu récupères les cours et exercices disponibles. Mets ensuite ta copie à jour au fil des publications.",
       code: "git clone",
     },
     {
@@ -348,7 +348,7 @@ export const faq = {
     },
     {
       q: "Combien de temps faut-il pour finir ?",
-      a: "Aucune durée n'est imposée : la formation suit les connaissances, pas un calendrier. Tu passes à la suite quand tes exercices et ton QCM sont réussis, et tu peux faire une pause quand tu veux sans rien perdre : ta progression reste dans ton dépôt.",
+      a: "Aucune durée n'est imposée : la formation suit les connaissances, pas un calendrier. Tu passes à la suite quand tes exercices et ton QCM sont réussis, et tu peux faire une pause quand tu veux sans rien perdre : tes fichiers restent dans ton dépôt.",
     },
     {
       q: "J'ai le droit d'utiliser ChatGPT, Claude ou Copilot ?",

@@ -30,4 +30,8 @@ def cart_total(quantities: list[int], unit_prices: list[int]) -> int:
     Raises:
         ValueError: si les deux listes n'ont pas la même longueur, ou si une valeur est négative.
     """
-    raise NotImplementedError("À toi de jouer : associe quantités et prix avec zip.")
+    if len(quantities) != len(unit_prices):
+        raise ValueError("Les deux listes doivent avoir la même taille.")
+    if any(q < 0 for q in quantities) or any(p < 0 for p in unit_prices):
+        raise ValueError("Une quantité ou un prix est négatif.")
+    raise NotImplementedError("À toi de calculer le total avec zip.")

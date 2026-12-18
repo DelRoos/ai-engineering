@@ -1,6 +1,6 @@
 # Programme de formation AI Engineer (open source)
 
-Nov 24, 2026 · @Deutsch Exam
+24 novembre 2026 · @Deutsch Exam · Révision du 16 décembre 2026 pour 2026–2027
 
 ## Vision et objectifs
 
@@ -21,7 +21,7 @@ Le programme est **un seul parcours, du débutant complet à l'expert**, en 7 é
 
 **Public cible.** Tout le monde suit le même parcours, du débutant motivé (bac ou équivalent, aucune expérience en code) au développeur ou à l'étudiant en informatique.
 
-**Sauter un module.** Celui qui maîtrise déjà ce qu'enseigne un module passe son QCM (80 % de bonnes réponses) et son exercice clé (tous les tests au vert), sur son PC. S'ils sont réussis, il passe au module suivant ; sinon, il suit le module. Les 6 projets de portfolio (étapes 1 à 6) ne se sautent pas : ce sont les preuves de niveau. Le projet 0 peut être sauté si tous les modules de l'étape 0 l'ont été.
+**Sauter un module.** Pour 0.0, seul le diagnostic pratique compte. Les règles suivantes concernent les modules avec QCM. Celui qui maîtrise déjà ce qu'enseigne un module passe son QCM (80 % de bonnes réponses) et son exercice clé (tous les tests au vert), sur son PC. S'ils sont réussis, il passe au module suivant ; sinon, il suit le module. Les 6 projets de portfolio (étapes 1 à 6) ne se sautent pas : ce sont les preuves de niveau. Le projet 0 peut être sauté si tous les modules de l'étape 0 l'ont été.
 
 **Principes pédagogiques.**
 
@@ -32,8 +32,31 @@ Le programme est **un seul parcours, du débutant complet à l'expert**, en 7 é
 5. **Conçu pour un PC d'entrée de gamme.** Chaque projet tourne sur une machine sans carte graphique avec 8 Go de RAM. Colab et Kaggle restent une option, jamais une obligation.
 6. **Coût zéro par défaut.** Outils gratuits et modèles locaux partout. Quand une API payante apporte vraiment quelque chose, l'énoncé recommande la moins chère et propose toujours une alternative locale gratuite.
 7. **Sécurité dès la conception.** Chaque projet passe un point de contrôle sécurité et éthique automatisé (détail en étape 5), pas seulement à la fin.
-8. **L'IA comme outil de travail.** Les assistants de code sont autorisés et enseignés dès la étape 1. En contrepartie, chaque projet passe un examen oral avec l'IA pour prouver qu'il est compris.
+8. **L'IA comme outil de travail.** Les assistants de code sont autorisés et enseignés dès l’étape 1. En contrepartie, chaque projet passe un examen oral avec l'IA pour prouver qu'il est compris.
 9. **Open source.** Contenu sous licence CC BY-SA 4.0, code sous licence MIT, contributions ouvertes à la communauté.
+
+## Repères de validation pour 2026–2027
+
+Le diagnostic de 0.0 précède la programmation. En 0.1, chaque exercice fournit le code technique encore inconnu. Tu peux tester tes premiers scripts avec des données variables. Tu prends ensuite en charge la validation des entrées au chapitre 14.
+
+| Modules | Mise en situation | Preuve demandée |
+| --- | --- | --- |
+| 1.1 et 4.1 | Reprendre un ticket sur un dépôt existant avec un assistant ou des modifications fournies hors ligne | Corriger un changement injustifié et expliquer le test indépendant qui le détecte |
+| 1.7, 4.2 et 4.7 | Comparer les données préparées pour entraîner le modèle et celles reçues par l’API | Montrer qu’un test repère une différence d’unité ou de traitement des valeurs manquantes |
+| 3.4, 3.6, 5.1 et 5.3 | Retirer un droit puis un document, y compris après restauration | Vérifier l’index, les citations, le cache, la mémoire et les droits délégués sur deux comptes fictifs |
+| 3.5 et 3.6 | Rejouer trois fois chaque scénario critique à état initial identique | Distinguer la réussite au premier essai, au moins une réussite et trois réussites sur trois |
+| 3.9 et 3.10 | Utiliser un petit lot audio local annoté, sous licence compatible, avec plusieurs accents et alternances de langues | Publier les effectifs, les erreurs par groupe et les limites de la comparaison |
+| 4.5 à 4.9 | Changer de modèle et simuler une panne après une écriture | Prouver la reprise sans doublon, la détection d’une régression et le retour à la version précédente |
+| 4.8 et 6.1 | Comparer une solution avec et sans IA sur les mêmes dossiers | Inclure le coût des échecs, les reprises et le temps de calcul dans le bilan par dossier réussi |
+| 6.2 | Défendre une mesure puis répondre à un changement de contrainte en anglais | Reproduire le résultat et expliquer quand il cesse d’être valable |
+
+**Équipement et autonomie.** Les exercices obligatoires acceptent une variante locale sans carte bancaire. Les modules 1.1 et 3.1 fournissent des résultats enregistrés quand plusieurs modèles dépassent le forfait. En 3.7, une adaptation réduite sur CPU suffit. Documenter la RAM totale, la durée et les téléchargements mesurés avant publication. Distinguer systématiquement les mesures locales des résultats fournis ou simulés.
+
+**Épreuves expertes.** Les fiches 3.1 à 6.2 décrivent une décision ouverte. Chaque rendu fournit une comparaison reproductible, les limites observées et un choix justifié. La grille du projet reprend ces preuves. Pour l’oral, ajouter une modification courte vérifiée par un test. Étalonner le correcteur sur des rendus annotés et rejouer les verdicts contradictoires avant validation.
+
+**Veille.** Revoir les protocoles, offres et licences chaque trimestre. Avant octobre 2027, tester une version de Python encore maintenue et réviser les indications Windows 10. Vérifier les échéances par catégorie du règlement européen sur l’IA en 5.3.
+
+Les références de 5.3 sont la [loi camerounaise, article 73](https://prc.cm/files/2b/9f/21/1055fa3c2251b4c4248fd301f584daaf.pdf) et le [calendrier européen](https://digital-strategy.ec.europa.eu/en/policies/enforcement-ai-act). Suivre les [versions Python](https://devguide.python.org/versions/) et la [fin du programme grand public Windows 10](https://www.microsoft.com/fr-fr/windows/extended-security-updates) le 12 octobre 2027.
 
 ## Vue d'ensemble
 
@@ -61,7 +84,7 @@ Tout le parcours tient dans un dépôt GitHub. L'apprenant le clone une fois, pu
 
 | Élément | Minimum | Confortable |
 | --- | --- | --- |
-| Processeur | 64 bits, 4 cœurs | 8 cœurs |
+| Processeur | 64 bits, 2 cœurs acceptés, 4 conseillés | 8 cœurs |
 | Mémoire vive | 8 Go (4 Go suffisent pour les étapes 0 et 1) | 16 Go |
 | Disque libre | 40 Go | 100 Go, en SSD |
 | Carte graphique | Aucune | Aucune nécessaire |
@@ -110,8 +133,8 @@ Objectif : amener un débutant complet à écrire du code Python propre, version
 
 | Module | Contenu | Exercice clé |
 | --- | --- | --- |
-| 0.0 Préparer son PC | Installer Python, Git et VS Code (avec WSL sous Windows), cloner le dépôt de la formation, vérifier que tout fonctionne | Vérifier son installation : chaque outil répond avec la version attendue et le dépôt est cloné |
-| 0.1 Python pour l'ingénieur | Types, fonctions, classes, modules, fichiers, exceptions, environnements virtuels, typage, style PEP 8 | 84 exercices progressifs corrigés automatiquement |
+| 0.0 Préparer son PC | Installer Python, Git et VS Code (avec WSL sous Windows), cloner le dépôt de la formation, vérifier que tout fonctionne | Lancer un diagnostic sans écrire de code, vérifier le matériel et interpréter le résultat. Aucun QCM |
+| 0.1 Python pour l'ingénieur | Types, fonctions, classes, modules, fichiers, exceptions, environnements virtuels, typage, style PEP 8 | 84 exercices prévus. Le diagnostic d’installation termine le chapitre 14 (exercice 64). Les chapitres suivants couvrent notamment les classes et la qualité du code. |
 | 0.2 Outils du développeur | Terminal Linux, Git et GitHub (branches, pull requests), VS Code, Markdown | Forker le dépôt de la formation, y pousser ses exercices et obtenir un premier badge vert |
 | 0.3 Code de qualité | Tests avec pytest, débogage, lisibilité, documentation, notions d'algorithmique (complexité, listes, dictionnaires) | Couvrir un module existant à 80 % de tests |
 | 0.4 Maths pour l'IA | Algèbre linéaire (vecteurs, matrices, produit scalaire), dérivées et gradient, probabilités et statistiques (moyenne, variance, lois, théorème de Bayes) — toujours avec NumPy | Coder une descente de gradient à la main |
@@ -139,7 +162,7 @@ Objectif : passer de données brutes à un modèle évalué honnêtement, et sav
 | 1.7 Feature engineering, pipelines et séries temporelles | Encodage, normalisation, pipelines scikit-learn, séries temporelles (saisonnalité, prévision, validation dans le temps), interprétabilité (SHAP) | Pipeline reproductible de bout en bout |
 | 1.8 Communiquer les résultats | Rapport d'analyse, tableau de bord simple (Streamlit), présentation à un public non technique | Vidéo de présentation de 5 minutes du projet 1 |
 
-**Projet 1 — Modèle de prédiction à impact local.** Au choix : prédire les prix de produits agricoles sur un marché, ou évaluer le risque de crédit pour la microfinance. Une partie des données doit être collectée et annotée par l'apprenant (module 1.3). Livrables : protocole de collecte, notebook d'analyse, pipeline reproductible, application Streamlit en ligne (hébergement gratuit), rapport de 2 pages. Critères : métrique justifiée, absence de fuite de données, comparaison avec un modèle de référence simple, point de contrôle sécurité et éthique validé.
+**Projet 1 — Modèle de prédiction à impact local.** Au choix : prédire les prix de produits agricoles sur un marché, ou évaluer le risque de crédit pour la microfinance. Une partie des données doit être collectée et annotée par l'apprenant (module 1.3). Livrables : protocole de collecte, notebook d'analyse, pipeline reproductible, application Streamlit locale, publication facultative, rapport de 2 pages. Critères : métrique justifiée, absence de fuite de données, comparaison avec un modèle de référence simple, point de contrôle sécurité et éthique validé.
 
 **Ressources gratuites recommandées** : la documentation et les tutoriels de scikit-learn, les cours gratuits de Kaggle Learn, le livre gratuit « An Introduction to Statistical Learning » (version Python).
 
@@ -155,7 +178,7 @@ Objectif : comprendre les réseaux de neurones de l'intérieur et savoir entraî
 | 2.4 Séquences et Transformers | Embeddings, mécanisme d'attention, architecture Transformer, tokenisation, bibliothèque Hugging Face | Coder un mini-Transformer qui génère du texte (à la manière de nanoGPT), entraîné sur processeur |
 | 2.5 Entraîner efficacement | Régularisation, taux d'apprentissage, suivi d'expériences en local (MLflow), quantification, distillation, export ONNX | Réduire la taille d'un modèle de 4 fois en perdant moins de 2 points de précision |
 
-**Projet 2 — Détection de maladies des plantes sur mobile.** Un classifieur d'images de feuilles (manioc, maïs, cacao) entraîné par transfer learning sur processeur en moins d'une heure, puis quantifié pour tourner hors ligne sur un smartphone d'entrée de gamme. Livrables : modèle publié sur Hugging Face, démo en ligne, fiche du modèle (model card). Critères : précision mesurée sur un jeu de test séparé, taille et temps d'inférence documentés.
+**Projet 2 — Détection de maladies des plantes sur mobile.** Un classifieur d'images de feuilles (manioc, maïs, cacao) entraîné par transfer learning sur processeur en moins d'une heure, puis quantifié pour tourner hors ligne sur un smartphone d'entrée de gamme. Livrables : modèle exporté et démo locale, publication sur Hugging Face facultative, fiche du modèle (model card). Critères : précision mesurée sur un jeu de test séparé, taille et temps d'inférence documentés.
 
 **Ressources gratuites recommandées** : le cours fast.ai « Practical Deep Learning for Coders », la série « Neural Networks: Zero to Hero » d'Andrej Karpathy, le cours Hugging Face, le livre gratuit « Dive into Deep Learning ».
 
@@ -173,12 +196,12 @@ Objectif : construire des applications fiables sur les grands modèles de langag
 | 3.6 Agents et outils | Boucle agent (raisonner, agir, observer), appels d'outils, MCP (Model Context Protocol), mémoire, planification, multi-agents, garde-fous, évaluation des agents (taux de réussite des tâches, analyse des trajectoires) ; harness pour les tâches longues (état durable, reprise, points de contrôle), outils en grand nombre (découverte à la demande, orchestration par code), évolution de MCP, environnements simulés (τ²-bench) | Agent qui consulte une API météo et une base de données pour conseiller un agriculteur, évalué sur 30 scénarios |
 | 3.7 Fine-tuning | Quand fine-tuner (ou pas), LoRA et QLoRA, préparation des données, évaluation avant et après ; SFT et pré-entraînement continu, variantes de LoRA (DoRA), préférences (DPO), récompenses vérifiables (GRPO, DAPO, Dr. GRPO), distillation on-policy, choix de l'intervention | Fine-tuner avec LoRA un très petit modèle ouvert (environ 0,5 milliard de paramètres) pour un domaine précis, sur processeur ou sur Colab gratuit |
 | 3.8 IA en local et sur appareil | Choisir un modèle selon le matériel (CPU, petit GPU, téléphone), formats et quantification (GGUF, 4 et 8 bits) et leur impact sur la qualité, Ollama, llama.cpp, LM Studio, notions de vLLM pour servir plusieurs utilisateurs sur un serveur, RAG 100 % local, edge (Raspberry Pi, mobile), comparatif local contre cloud ; mécanismes de l'inférence (prefill et decode, cache KV, prefix caching, batching continu, décodage spéculatif), moteurs de service et mesure sous charge | Faire tourner l'assistant RAG entièrement hors ligne sur un portable ordinaire |
-| 3.9 Langues africaines peu dotées | Pourquoi les modèles échouent sur ces langues, tokenisation, jeux de données existants (Masakhane, AfriSenti, MasakhaNER), traduction, reconnaissance vocale, fine-tuning avec peu de données, évaluation avec des locuteurs natifs ; évaluation multitâche (AfroBench), accents et alternance codique à l'oral (AfriVox, AfriSwitch), adaptation d'un modèle à une langue (tokenizer, transfert, données synthétiques), licences des données | Améliorer et mesurer un modèle sur une langue locale (traduction, classification ou transcription) |
+| 3.9 Langues africaines peu dotées | Pourquoi les modèles échouent sur ces langues, tokenisation, jeux de données existants (Masakhane, AfriSenti, MasakhaNER), traduction, reconnaissance vocale, fine-tuning avec peu de données, évaluation sur des exemples déjà vérifiés par des locuteurs natifs ; évaluation multitâche (AfroBench), accents et alternance codique à l'oral (AfriVox, AfriSwitch), adaptation d'un modèle à une langue (tokenizer, transfert, données synthétiques), licences des données | Améliorer et mesurer un modèle sur une langue locale (traduction, classification ou transcription) |
 | 3.10 Multimodal, voix et génération d'images | Vision + texte, reconnaissance vocale (Whisper), synthèse vocale, modèles de diffusion pour la génération d'images, cas d'usage pour les populations peu alphabétisées ; vidéo et recherche visuelle dans les documents, architectures vocales (cascade ou modèle intégré, streaming, tours de parole), transformers de diffusion et rectified flow | Assistant vocal simple en français ou en langue locale |
 
-**Niveau expert.** Chaque module de l'étape 3 se termine aussi par une épreuve de niveau expert : une tâche ouverte qui oblige à diagnostiquer, comparer et choisir. Les méthodes trop coûteuses pour un PC de 8 Go s'étudient par une expérience réduite et la lecture critique des résultats publiés : la machine fixe le format des expériences, pas le plafond des connaissances.
+**Niveau expert.** Chaque module des étapes 3 à 6 se termine aussi par une épreuve de niveau expert : une tâche ouverte qui oblige à diagnostiquer, comparer et choisir. Les méthodes trop coûteuses pour un PC de 8 Go s'étudient par une expérience réduite et la lecture critique des résultats publiés : la machine fixe le format des expériences, pas le plafond des connaissances.
 
-**Projet 3 — Assistant intelligent sur des documents réels.** Un assistant RAG qui répond aux questions sur des textes officiels (code du travail, procédures administratives, guides de santé) en citant ses sources, complété par un agent capable d'utiliser au moins 2 outils. Il fonctionne entièrement en local par défaut, avec en option un mode API à bas coût. Livrables : application web, jeu d'évaluation publié, rapport chiffré comparant les deux modes (qualité, coût par requête, latence). Critères : taux de réponses fidèles mesuré, gestion des questions hors sujet, point de contrôle sécurité validé (injection de prompt testée).
+**Projet 3 — Assistant intelligent sur des documents réels.** Un assistant RAG qui répond aux questions sur des textes officiels (code du travail, procédures administratives, guides de santé) en citant ses sources, complété par un agent capable d'utiliser au moins 2 outils. Il fonctionne entièrement en local par défaut, avec en option un mode API à bas coût. Livrables : application web, jeu d'évaluation publié, rapport chiffré comparant deux configurations locales ou les deux modes (qualité, coût par requête, latence). Critères : taux de réponses fidèles mesuré, gestion des questions hors sujet, point de contrôle sécurité validé (injection de prompt testée).
 
 **Ressources gratuites recommandées** : le cours LLM de Hugging Face, les guides de prompt engineering publiés par les fournisseurs de modèles (Anthropic, OpenAI, Google), les cours courts de DeepLearning.AI, la documentation de MCP.
 
@@ -191,26 +214,26 @@ Objectif : faire tourner une solution d'IA de façon fiable, mesurable et rentab
 | 4.1 Travailler comme en entreprise | Kanban personnel avec GitHub Issues et Projects, découpage et estimation des tâches, commits et pull requests propres, auto-revue de code, documentation écrite en anglais, contribuer à un projet open source existant | Découper le projet 4 en tickets, puis ouvrir une issue ou une pull request utile sur un projet open source |
 | 4.2 Construire une API | FastAPI, validation, authentification, async, streaming des réponses LLM, documentation automatique | Exposer le modèle du projet 2 en API |
 | 4.3 Conteneurs | Docker, images légères, docker-compose, gestion des secrets et variables d'environnement | Lancer toute l'application en une commande |
-| 4.4 Déploiement cloud | Offres gratuites ou peu chères (Render, Fly.io, Hugging Face Spaces), notions AWS / GCP / Azure, GPU à la demande, serverless | Déployer le même service sur 2 plateformes et comparer les coûts |
+| 4.4 Déploiement cloud | Offres gratuites ou peu chères (Render, Fly.io, Hugging Face Spaces), notions AWS / GCP / Azure, GPU à la demande, serverless | Comparer deux déploiements successifs du même service et leurs coûts, avec simulation locale possible |
 | 4.5 Pipelines de données | ETL et ELT, orchestration (Prefect, Dagster ou Airflow), contrôle de qualité des données, formats (Parquet), DuckDB, notions de traitement distribué (Spark) | Pipeline qui met à jour chaque nuit la base documentaire du RAG |
 | 4.6 CI/CD et qualité | GitHub Actions, tests automatiques, lint, évaluations LLM dans la CI, versionnage des modèles et des données (DVC) | Pipeline qui bloque un déploiement si le score d'évaluation baisse |
 | 4.7 Observabilité | Logs, métriques, traces, suivi des appels LLM (Langfuse ou équivalent open source), dérive des données, alertes | Tableau de bord : latence, erreurs, coût par jour |
-| 4.8 Performance et coûts | Cache, batching, routage entre modèles (local ou cloud selon la tâche), limites de débit, mode dégradé, fonctionnement hors ligne et faible bande passante | Diviser par 2 le coût par requête sans perte de qualité |
+| 4.8 Performance et coûts | Cache, batching, routage entre modèles (local ou cloud selon la tâche), limites de débit, mode dégradé, fonctionnement hors ligne et faible bande passante | Mesurer le coût par tâche réussie et tester une optimisation à qualité fixée |
 | 4.9 Architecture de systèmes d'IA | Conception de systèmes (system design) appliquée à l'IA : files de tâches, bases de données, montée en charge, compromis | Dossier d'architecture d'un système pour 100 000 utilisateurs |
 
-**Projet 4 — Mise en production du projet 3.** L'apprenant fait de son assistant du projet 3 un vrai service : API conteneurisée, déployée sur une offre gratuite, alimentée par un pipeline de données, avec CI/CD, évaluations automatiques, monitoring et budget maîtrisé. Critères : URL publique stable, temps de réponse et coût mensuel documentés (objectif : 0 €), procédure de retour arrière testée, travail organisé en tickets visibles sur GitHub, point de contrôle sécurité validé.
+**Projet 4 — Mise en production du projet 3.** L'apprenant fait de son assistant du projet 3 un vrai service : API conteneurisée, déployée en local ou sur une offre gratuite vérifiée, alimentée par un pipeline de données, avec CI/CD, évaluations automatiques, monitoring et budget maîtrisé. Critères : service reproductible en local, URL publique facultative, temps de réponse et coût mensuel documentés (objectif : 0 €), procédure de retour arrière testée, travail organisé en tickets visibles sur GitHub, point de contrôle sécurité validé.
 
 **Ressources gratuites recommandées** : le cours « Made With ML », le cours MLOps Zoomcamp de DataTalks.Club, la documentation de FastAPI et de Docker, le livre « Designing Machine Learning Systems » de Chip Huyen (payant, à consulter en bibliothèque).
 
 ## Étape 5 — Sécurité, éthique et IA responsable
 
-Objectif : livrer des systèmes dignes de confiance. La sécurité et l'éthique sont traitées dès la étape 1, par un point de contrôle dans chaque projet (tableau ci-dessous). Cette étape approfondit le sujet et se conclut par un audit d'un système existant.
+Objectif : livrer des systèmes dignes de confiance. La sécurité et l'éthique sont traitées dès l’étape 1, par un point de contrôle dans chaque projet (tableau ci-dessous). Cette étape approfondit le sujet et se conclut par un audit d'un système existant.
 
 | Module | Contenu | Exercice clé |
 | --- | --- | --- |
 | 5.1 Sécurité des applications LLM | OWASP Top 10 pour les applications LLM : injection de prompt, fuite de données, outils dangereux, permissions minimales, red teaming défensif | Durcir l'agent du projet 3 et documenter chaque protection |
 | 5.2 Biais, équité, fiabilité | Mesurer les biais (genre, langue, région), hallucinations, explicabilité, supervision humaine | Mesurer les écarts de performance d'un modèle entre groupes |
-| 5.3 Données, droit et gouvernance | Loi camerounaise n° 2024/017 du 23 décembre 2024 sur la protection des données à caractère personnel (en vigueur depuis le 23 juin 2026), lois équivalentes des autres pays visés, RGPD, AI Act, transferts de données hors du pays, licences des modèles et des données, documentation (model cards, datasheets) | Rédiger la fiche de conformité d'un projet |
+| 5.3 Données, droit et gouvernance | Loi camerounaise n° 2024/017 du 23 décembre 2024 sur la protection des données à caractère personnel (article 73, fin du délai de mise en conformité le 23 juin 2026), lois équivalentes des autres pays visés, RGPD, AI Act, transferts de données hors du pays, licences des modèles et des données, documentation (model cards, datasheets) | Rédiger la fiche de conformité d'un projet |
 
 **Points de contrôle sécurité et éthique dans chaque étape.** Un projet n'est pas validé sans son point de contrôle.
 
@@ -233,7 +256,7 @@ Objectif : prouver qu'on sait livrer seul une solution complète, de bout en bou
 **Projet capstone.** L'apprenant choisit un sujet dans une liste de cas réalistes fournis (avec données, contraintes et critères de succès), ou propose son propre problème, par exemple dans son entourage ou son quartier.
 
 1. **Cadrage** : fiche de cadrage selon le modèle fourni (problème, utilisateurs, métriques de succès, budget, risques), vérifiée par l'agent IA.
-2. **Prototype** : première version testée par au moins 3 personnes de l'entourage, avec leurs retours notés.
+2. **Prototype** : trois scénarios utilisateurs rejoués en autonomie, avec des retours de volontaires si disponibles.
 3. **Industrialisation** : déploiement, évaluations, monitoring, sécurité, documentation.
 4. **Livraison** : vidéo de démo de 10 minutes en anglais, dépôt public complet, retour d'expérience écrit.
 
@@ -260,7 +283,7 @@ Exercice : un dossier d'une page (problème, solution, coûts, prix, marché) po
 
 ## Grande section 7 — Collecte de données et automatisation avec IA
 
-Objectif : devenir un vrai web scraper, expert en collecte de données, en automatisation de navigateur et en automatisation de tâches, au niveau du web de 2026. Section à part : chaque module indique ses prérequis (les bases du scraping sont dans le module 0.5). Dossier `07-collecte-automatisation/`.
+Objectif : devenir un vrai web scraper, expert en collecte de données, en automatisation de navigateur et en automatisation de tâches, avec des exemples techniques datés et révisés chaque trimestre. Section à part : chaque module indique ses prérequis (les bases du scraping sont dans le module 0.5). Dossier `07-collecte-automatisation/`.
 
 | Module | Contenu | Exercice clé |
 | --- | --- | --- |
@@ -271,13 +294,13 @@ Objectif : devenir un vrai web scraper, expert en collecte de données, en autom
 | 7.5 L'IA au service de la collecte | Extraction par LLM vérifiée, petits modèles d'extraction, scrapers qui se réparent, vision, agents par l'arbre d'accessibilité (Playwright MCP, Chrome DevTools MCP), code et IA mêlés (Stagehand), veille intelligente | Les annonces de 30 sites différents, extraites et évaluées |
 | 7.6 Automatiser des tâches | Excel, PDF, courriels, WhatsApp, API et webhooks, paiements mobiles, planification, Prefect et Temporal, RPA | La chaîne mensuelle d'une PME automatisée |
 | 7.7 Collecter dans les règles | Droit de la collecte, jurisprudence 2025-2026 (Thomson Reuters c. Ross, Bartz c. Anthropic, Kadrey c. Meta, Reddit c. SerpApi et Perplexity), CNIL et moissonnage, lois camerounaise (2024/017) et nigériane (NDPA, GAID 2025), AI Act et refus TDM, documentation, vendre la collecte | L'audit juridique et éthique d'un projet de collecte |
-| 7.8 Le scraping en 2026 : protections, accès et IA | Systèmes anti-robots (empreintes TLS et navigateur, comportement, réputation des IP, défis), ligne rouge juridique, accès légitimes (robots vérifiés, Web Bot Auth à l'IETF, x402, pay per crawl), robots et agents d'IA, protéger un site et tester ses propres règles | Diagnostiquer un blocage, obtenir un accès légitime, protéger un site |
+| 7.8 Le scraping responsable : protections, accès et IA | Systèmes anti-robots (empreintes TLS et navigateur, comportement, réputation des IP, défis), ligne rouge juridique, accès légitimes (robots vérifiés, Web Bot Auth à l'IETF, x402, pay per crawl), robots et agents d'IA, protéger un site et tester ses propres règles | Diagnostiquer un blocage, obtenir un accès légitime, protéger un site |
 
 Les protections anti-robots sont étudiées pour les comprendre, lire un blocage, obtenir un accès légitime et protéger un site. Leur contournement n'est pas enseigné : il expose l'apprenant et ses clients à des poursuites.
 
 ## Grande section 8 — Automatisation no code
 
-Objectif : automatiser les processus d'une organisation sans tout coder, et en faire un métier. n8n (ouvert, gratuit, auto-hébergeable) en priorité. Dossier `08-automatisation-no-code/`.
+Objectif : automatiser les processus d'une organisation sans tout coder, et en faire un métier. n8n (auto-hébergement, licence Sustainable Use à examiner selon l’usage) en priorité. Dossier `08-automatisation-no-code/`.
 
 | Module | Contenu | Exercice clé |
 | --- | --- | --- |
@@ -354,7 +377,7 @@ Une étape est validée quand tous ses QCM (ou les modules sautés), son projet 
 - **Dépôt GitHub central** : tout le parcours (cours, QCM, exercices, projets, tests, outils de validation), structuré comme décrit dans la section Fonctionnement.
 - **Licences** : CC BY-SA 4.0 pour les contenus, MIT pour le code.
 - **Contributions** : guide du contributeur, modèles d'issues, chaque ajout relu par un mainteneur et validé par la CI.
-- **Mises à jour** : une revue complète chaque année, une revue de la étape 3 et de la liste des API recommandées tous les 3 à 6 mois, car le domaine des LLM et les prix changent très vite.
+- **Mises à jour** : une revue complète chaque année, une revue de l’étape 3 et de la liste des API recommandées tous les 3 à 6 mois, car le domaine des LLM et les prix changent très vite.
 - **Accès au calcul** : PC de l'apprenant par défaut ; Colab et Kaggle gratuits en option pour aller plus vite ; jamais de dépense obligatoire.
 - **Faible connexion** : tout le contenu est dans le dépôt ; les vidéos sont compressées et facultatives ; les modèles et jeux de données se téléchargent une seule fois.
 - **Traduction** : contenus en français d'abord, version anglaise ensuite, puis traductions communautaires.

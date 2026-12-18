@@ -7,8 +7,8 @@ question_saut: "Tu sais déjà chiffrer et présenter un produit d'IA ?"
 qcm: true
 prerequis: ["5.3"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 6.1 — Produit et entrepreneuriat
@@ -110,6 +110,22 @@ mise_a_jour: 2026-11-25
 | 6.1-ex16 à ex18 | Créer son entreprise | O5 | 2–3 | non |
 | 6.1-ex19 à ex21 | Financer et présenter | O5 | 2–3 | non |
 | 6.1-ex22 | Exercice clé : un dossier d'une page pour transformer le capstone en produit | O1 à O5 | 3 | oui → GRILLE.md (dossier d'une page) |
+
+## Épreuve de niveau expert
+
+**Épreuve** : À Bangui, une coopérative hésite entre une règle simple et un assistant agricole. Chiffre la valeur de chaque option, y compris les erreurs.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Définis le résultat utile et ce qui oblige à reprendre un dossier. |
+| Comparer | Compare sur les mêmes demandes le temps, les erreurs et le coût complet par succès en FCFA. |
+| Choisir | Défends le seuil de rentabilité et une décision de lancement, de réduction du périmètre ou d’arrêt. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Comparaison économique et analyse de sensibilité | établie | Tableur local et hypothèses explicites |
 
 ## Ressources matérielles
 

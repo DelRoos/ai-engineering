@@ -30,6 +30,13 @@ def discounted_prices(prices: list[int], discount_percent: int) -> list[int]:
     Raises:
         ValueError: si discount_percent est hors [0, 100] ou si un prix est négatif.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if discount_percent < 0 or discount_percent > 100:
+        raise ValueError("Le pourcentage de réduction doit être compris entre 0 et 100.")
+    for price in prices:
+        if price < 0:
+            raise ValueError("Un prix ne peut pas être négatif.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : valide les entrées puis calcule les prix réduits.")
 
 
@@ -46,4 +53,8 @@ def affordable_products(items: list[tuple[str, int]], max_price: int) -> list[st
     Raises:
         ValueError: si max_price est strictement négatif.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if max_price < 0:
+        raise ValueError("Le prix maximal ne peut pas être négatif.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : filtre les tuples avec une compréhension.")

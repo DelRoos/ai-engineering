@@ -7,8 +7,8 @@ question_saut: "Tu as déjà adapté un modèle à une langue africaine ?"
 qcm: true
 prerequis: ["3.7"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 3.9 — Langues africaines peu dotées
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Pourquoi les modèles échouent sur ces langues, tokenisation, jeux de données existants (Masakhane, AfriSenti, MasakhaNER), traduction, reconnaissance vocale, fine-tuning avec peu de données, évaluation avec des locuteurs natifs
-- **Exercice clé** : Améliorer et mesurer un modèle sur une langue locale (traduction, classification ou transcription)
+- **Exercice clé** : Améliorer et mesurer un modèle sur une langue locale (traduction, classification ou transcription). Utiliser un lot annoté et licencié fourni hors ligne. Comparer les erreurs par accent et par langue, avec les effectifs.
 
 ## Objectifs vérifiables
 
@@ -141,7 +141,7 @@ mise_a_jour: 2026-11-25
 | Rétro-traduction, transfert depuis une langue proche | établie | autonome sur un petit corpus |
 | Extension du vocabulaire d'un tokenizer | établie, coûteuse | expérience réduite sur un très petit modèle |
 | Adapter Whisper à une langue | établie, coûteuse | expérience réduite, Colab gratuit |
-| Données parallèles synthétiques pour langues peu dotées | expérimentale | expérience réduite, validation par des locuteurs obligatoire |
+| Données parallèles synthétiques pour langues peu dotées | expérimentale | expérience réduite, jeu de référence déjà validé par des locuteurs |
 
 ## Ressources matérielles
 

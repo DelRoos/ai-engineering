@@ -6,8 +6,8 @@ objectifs: [O3]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Carnet des prix avec un dictionnaire
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 Ibrahima tient le carnet des prix de Fatou au marché de Sandaga dans un dictionnaire `{produit: prix_fcfa}`. Pour éviter que le programme ne plante avec `KeyError` sur un produit inconnu, pour ajouter un produit sans écraser un prix existant et pour appliquer une nouvelle grille tarifaire sans modifier l'ancienne, il utilise les méthodes dédiées des dictionnaires.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les trois fonctions suivantes :
 

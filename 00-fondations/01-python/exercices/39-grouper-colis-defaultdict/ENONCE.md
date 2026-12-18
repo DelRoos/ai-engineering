@@ -6,8 +6,8 @@ objectifs: [O3, O6]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Grouper des colis avec defaultdict
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 Entre Bamako, Sikasso et Ségou, Moussa prépare les manifestes d'expédition de sa coopérative de transport. Il doit regrouper les colis par ville, additionner les poids par catégorie de marchandise et lister les expéditeurs uniques de chaque destination.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les trois fonctions suivantes à l'aide de `defaultdict` (déjà importé depuis `collections`) :
 

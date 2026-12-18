@@ -20,6 +20,10 @@ def ask_positive_quantity(max_quantity: int = 50) -> int:
     Raises:
         ValueError: si max_quantity < 1.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if max_quantity < 1:
+        raise ValueError("max_quantity doit être supérieur ou égal à 1.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : redemande la quantité tant qu'elle est invalide.")
 
 

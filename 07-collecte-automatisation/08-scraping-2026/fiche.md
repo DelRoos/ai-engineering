@@ -1,22 +1,22 @@
 ---
 id: "7.8"
-titre: "Le scraping en 2026 : protections, accès et IA"
+titre: "Le scraping responsable : protections, accès et IA"
 parcours: "07-collecte-automatisation"
 promesse: "Comprendre en profondeur les protections anti-robots modernes et le web à l'ère de l'IA, savoir lire un blocage, obtenir un accès légitime aux données, collecter sans contourner, et protéger un site contre la collecte abusive."
 question_saut: "Tu sais déjà expliquer pourquoi une collecte est bloquée, et obtenir un accès légitime plutôt que forcer ?"
 qcm: true
 prerequis: ["7.3", "7.4", "7.7"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
-# Fiche du module 7.8 — Le scraping en 2026 : protections, accès et IA
+# Fiche du module 7.8 — Le scraping responsable : protections, accès et IA
 
 ## Extrait du programme
 
 - **Contenu** : systèmes anti-robots (empreintes TLS et HTTP/2, empreinte du navigateur, comportement, réputation des IP, défis), ligne rouge juridique, accès légitimes (API, partenariats, robots vérifiés, Web Bot Auth, paiement à la collecte), robots et agents d'IA, collecte à faible empreinte, protéger un site
-- **Exercice clé** : Diagnostiquer une collecte bloquée, obtenir un accès légitime ou une source de remplacement, puis protéger un site de démonstration contre la collecte abusive
+- **Exercice clé** : Diagnostiquer une collecte bloquée, obtenir un accès légitime ou une source de remplacement, puis protéger un site de démonstration contre la collecte abusive. Dater les observations. Rejouer les exemples sur son propre site local.
 
 ## Objectifs vérifiables
 

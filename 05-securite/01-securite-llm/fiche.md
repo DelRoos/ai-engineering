@@ -7,8 +7,8 @@ question_saut: "Tu sais déjà protéger une application LLM contre l'injection 
 qcm: true
 prerequis: ["3.6", "4.2"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 5.1 — Sécurité des applications LLM
@@ -112,6 +112,22 @@ mise_a_jour: 2026-11-25
 | 5.1-ex17 à ex19 | La chaîne d'approvisionnement | O4 | 2–3 | non |
 | 5.1-ex20 à ex22 | Tester et documenter | O5 | 2–3 | non |
 | 5.1-ex23 | Exercice clé : durcir l'agent du projet 3 et documenter chaque protection | O2 à O5 | 3 | non |
+
+## Épreuve de niveau expert
+
+**Épreuve** : À Korhogo, un agent conserve une ancienne autorisation après un changement de rôle. Protège les documents et les outils entre deux sessions.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Trace avec des comptes fictifs qui délègue quel droit, pour quelle tâche et jusqu’à quand. |
+| Comparer | Rejoue les mêmes demandes avant et après révocation. Vérifie la recherche, les citations, la mémoire, le cache et les actions. |
+| Choisir | Aucune lecture ni action interdite dans les tests. Une requête autorisée doit encore réussir. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Contrôle des accès délégués | établie | Deux comptes fictifs et outils simulés |
 
 ## Ressources matérielles
 

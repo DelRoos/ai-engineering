@@ -6,8 +6,8 @@ objectifs: [O1]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-03
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # La facture du cahier d'Ibrahima
@@ -20,7 +20,9 @@ Au marché de Sandaga, Ibrahima aide sa tante Fatou à tenir le cahier des compt
 
 ## Ce que tu dois faire
 
-Ouvre le fichier `starter/exercice.py` et complète la fonction :
+Dans `starter/exercice.py`, remplace `total = None` par tes calculs. `None` marque une valeur encore absente.
+Garde les quatre espaces et la ligne `return total` qui transmet ton résultat au test.
+Le signe `*` multiplie deux nombres et `-` soustrait la remise.
 
 ```python
 def compute_invoice_total(unit_price: int, quantity: int, discount: int) -> int:

@@ -17,7 +17,13 @@ def parse_quantity(raw_quantity: str) -> int:
     Raises:
         ValueError: si le texte n'est pas un entier valide ou est négatif.
     """
-    raise NotImplementedError("À toi de jouer : convertis la quantité en entier.")
+    # Remplace None par la conversion de raw_quantity en entier.
+    quantity = None
+    if quantity is None:
+        raise NotImplementedError("Convertis la quantité avec int.")
+    if quantity < 0:
+        raise ValueError("La quantité ne peut pas être négative.")
+    return quantity
 
 
 def format_line_total(raw_price: str, raw_quantity: str) -> str:
@@ -33,4 +39,12 @@ def format_line_total(raw_price: str, raw_quantity: str) -> str:
     Raises:
         ValueError: si le prix ou la quantité est invalide ou négatif.
     """
-    raise NotImplementedError("À toi de jouer : convertis les saisies et renvoie le total en texte.")
+    # Remplace None par la conversion de raw_price en nombre décimal.
+    unit_price = None
+    if unit_price is None:
+        raise NotImplementedError("Convertis le prix avec float.")
+    if unit_price < 0:
+        raise ValueError("Le prix ne peut pas être négatif.")
+    quantity = parse_quantity(raw_quantity)
+    # À toi de calculer le montant et de le convertir en texte.
+    raise NotImplementedError("Calcule le total puis renvoie un texte.")

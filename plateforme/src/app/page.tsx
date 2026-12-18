@@ -1,3 +1,4 @@
+import { getAllModules } from "@/lib/content";
 import { Facts } from "@/components/landing/facts";
 import { Faq } from "@/components/landing/faq";
 import { Footer } from "@/components/landing/footer";
@@ -17,6 +18,8 @@ import { Why } from "@/components/landing/why";
  * → objections → action finale. Les fonds alternent (base / raised).
  */
 export default function Home() {
+  const chapters = getAllModules().filter((m) => !m.isDemo).flatMap((m) => m.chapters);
+  const drafts = chapters.filter((chapter) => chapter.status === "brouillon").length;
   return (
     <>
       <a
@@ -28,6 +31,9 @@ export default function Home() {
       <Header />
       <main id="contenu" className="flex-1">
         <Hero />
+        <p className="mx-auto max-w-3xl px-6 py-4 text-center text-fg-muted">
+          Formation en cours de rédaction. {chapters.length} chapitres à lire, dont {drafts} en version de travail.
+        </p>
         <Facts />
         <Metier />
         <Why />

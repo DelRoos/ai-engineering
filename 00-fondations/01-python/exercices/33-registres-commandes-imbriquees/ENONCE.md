@@ -6,8 +6,8 @@ objectifs: [O3]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Registre de commandes avec des données imbriquées
@@ -25,6 +25,8 @@ Pour mieux suivre les commandes à emporter à Sandaga, Ibrahima note chaque lig
 Il veut automatiser le calcul de la recette totale, le bilan des quantités vendues par produit, et l'extraction des commandes d'un client précis.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les trois fonctions suivantes :
 

@@ -25,4 +25,21 @@ def build_delivery_summary(
     Raises:
         TypeError: si un argument n'a pas le type attendu (bool exclu pour les entiers).
     """
-    raise NotImplementedError("À toi de jouer : vérifie les types, calcule et formate le bilan.")
+    # Vérifications fournies.
+    if not isinstance(item_name, str):
+        raise TypeError("item_name doit être un texte (str).")
+    if isinstance(unit_price, bool) or not isinstance(unit_price, int):
+        raise TypeError("unit_price doit être un entier (int).")
+    if isinstance(quantity, bool) or not isinstance(quantity, int):
+        raise TypeError("quantity doit être un entier (int).")
+    if isinstance(transport_fee, bool) or not isinstance(transport_fee, int):
+        raise TypeError("transport_fee doit être un entier (int).")
+
+    # Remplace ces deux valeurs par tes calculs.
+    gross_amount = None
+    net_amount = None
+    # Le cadre assemble la ligne de bilan.
+    return (
+        f"{item_name} | {quantity} x {unit_price} FCFA"
+        f" - {transport_fee} FCFA = {net_amount} FCFA"
+    )

@@ -7,8 +7,8 @@ question_saut: "Ton PC est déjà prêt ?"
 qcm: false
 prerequis: []
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-30
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 0.0 — Préparer son PC
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-30
 ## Extrait du programme
 
 - **Contenu** : Installer Python, Git et VS Code (avec WSL sous Windows), cloner le dépôt de la formation, vérifier que tout fonctionne
-- **Exercice clé** : Vérifier son installation : chaque outil répond avec la version attendue et le dépôt est cloné
+- **Exercice clé** : lancer le diagnostic local sans programmer, vérifier les outils et interpréter le résultat
 
 ## Objectifs vérifiables
 
@@ -98,7 +98,7 @@ mise_a_jour: 2026-11-30
 
 | Id | Titre | Objectif | Difficulté (1–3) | Livrable non testable ? |
 | --- | --- | --- | --- | --- |
-| 0.0-ex01 | Exercice clé : la vérification de ton installation (matériel, Python, Git, VS Code, dépôt, outils) | O1 à O5 | 3 | non |
+| 0.0-ex01 | Exercice clé : la vérification guidée sans programmation (matériel, Python, Git, VS Code, dépôt, outils) | O1 à O5 | 1 | non |
 
 ## Ressources matérielles
 

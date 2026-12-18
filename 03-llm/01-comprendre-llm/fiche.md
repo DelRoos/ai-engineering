@@ -7,8 +7,8 @@ question_saut: "Tu connais déjà le fonctionnement et les coûts des LLM ?"
 qcm: true
 prerequis: ["2.4"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 3.1 — Comprendre les LLM
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Pré-entraînement, instruction tuning, RLHF, fenêtre de contexte, tokens, température, coûts ; modèles fermés (API) et ouverts (Llama, Mistral, Qwen, Gemma)
-- **Exercice clé** : Comparer 3 petits modèles locaux (et, en option, une API à bas coût) sur 20 tâches : qualité, coût, latence
+- **Exercice clé** : Comparer 3 petits modèles locaux (et, en option, une API à bas coût) sur 20 tâches : qualité, coût, latence. Exécuter un modèle et comparer les traces fournies pour les deux autres si la connexion est limitée. Indiquer ce qui est mesuré ou simulé.
 
 ## Objectifs vérifiables
 

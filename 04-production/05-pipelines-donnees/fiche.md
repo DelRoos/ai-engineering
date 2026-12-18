@@ -7,8 +7,8 @@ question_saut: "Tu as déjà construit un pipeline de données planifié ?"
 qcm: true
 prerequis: ["1.2", "4.3"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 4.5 — Pipelines de données
@@ -105,6 +105,22 @@ mise_a_jour: 2026-11-25
 | 4.5-ex13 à ex15 | Alimenter un RAG | O1, O3 | 2–3 | non |
 | 4.5-ex16 | Exercice clé : un pipeline qui met à jour chaque nuit la base documentaire du RAG | O1 à O3 | 3 | non |
 | 4.5-ex17 à ex19 | Passer à l'échelle | O5 | 2–3 | non |
+
+## Épreuve de niveau expert
+
+**Épreuve** : Un bulletin remplace une ancienne version et un autre est retiré pendant une panne. Reprends la mise à jour de l’index documentaire.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Identifie les documents modifiés, les droits retirés et la dernière écriture confirmée. |
+| Comparer | Compare la reprise et la reconstruction complète sur les mêmes fichiers. Vérifie les identifiants et les citations. |
+| Choisir | Deux relances donnent les mêmes résultats, sans doublon ni document retiré dans la recherche ou le cache. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Reprise et réindexation incrémentale | établie | Corpus fictif et interruption simulée |
 
 ## Ressources matérielles
 

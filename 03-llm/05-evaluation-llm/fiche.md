@@ -7,8 +7,8 @@ question_saut: "Tu évalues déjà tes systèmes LLM avec un jeu de test ?"
 qcm: true
 prerequis: ["3.4"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 3.5 — Évaluation des systèmes LLM
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Jeux de test, métriques (fidélité, pertinence), LLM-as-a-judge, évaluation humaine, tests de non-régression
-- **Exercice clé** : Créer un jeu d'évaluation de 50 questions et mesurer 3 variantes du RAG
+- **Exercice clé** : Créer un jeu d'évaluation de 50 questions et mesurer 3 variantes du RAG. Sur les cas critiques, comparer les taux de réussite au premier essai, au moins une fois et trois fois sur trois.
 
 ## Objectifs vérifiables
 

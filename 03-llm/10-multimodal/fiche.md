@@ -7,8 +7,8 @@ question_saut: "Tu as déjà construit un assistant vocal ?"
 qcm: true
 prerequis: ["3.4"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 3.10 — Multimodal, voix et génération d'images
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Vision + texte, reconnaissance vocale (Whisper), synthèse vocale, modèles de diffusion pour la génération d'images, cas d'usage pour les populations peu alphabétisées
-- **Exercice clé** : Assistant vocal simple en français ou en langue locale
+- **Exercice clé** : Assistant vocal simple en français ou en langue locale. Rejouer un lot audio annoté en local, avec plusieurs accents et changements de langue. Mesurer les erreurs par groupe.
 
 ## Objectifs vérifiables
 
@@ -118,7 +118,7 @@ mise_a_jour: 2026-11-25
 | 3.10-ex13 à ex16 | Les architectures vocales | O7 | 2–3 | non |
 | 3.10-ex17 à ex21 | Créer des images | O4 | 2–3 | non |
 | 3.10-ex22 à ex24 | Pour tous | O5 | 2–3 | non |
-| 3.10-ex25 | Exercice clé : un assistant vocal simple en français ou en langue locale | O2, O3, O5 | 3 | oui → GRILLE.md (test avec des utilisateurs) |
+| 3.10-ex25 | Exercice clé : un assistant vocal simple en français ou en langue locale | O2, O3, O5 | 3 | oui → GRILLE.md (test sur enregistrements autorisés) |
 
 ## Épreuve de niveau expert
 

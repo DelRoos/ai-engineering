@@ -7,8 +7,8 @@ question_saut: "Tu as déjà construit et évalué un agent avec des outils ?"
 qcm: true
 prerequis: ["3.2", "3.5"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 3.6 — Agents et outils
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Boucle agent (raisonner, agir, observer), appels d'outils, MCP (Model Context Protocol), mémoire, planification, multi-agents, garde-fous, évaluation des agents (taux de réussite des tâches, analyse des trajectoires)
-- **Exercice clé** : Agent qui consulte une API météo et une base de données pour conseiller un agriculteur, évalué sur 30 scénarios
+- **Exercice clé** : Agent qui consulte une API météo et une base de données pour conseiller un agriculteur, évalué sur 30 scénarios. Rejouer trois fois les scénarios critiques à état initial identique. Retirer un droit entre deux sessions et vérifier chaque action.
 
 ## Objectifs vérifiables
 

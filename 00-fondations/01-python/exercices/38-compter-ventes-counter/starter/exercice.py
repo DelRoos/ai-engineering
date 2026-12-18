@@ -32,6 +32,10 @@ def top_articles(articles: list[str], n: int) -> list[tuple[str, int]]:
     Raises:
         ValueError: si n < 0.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if n < 0:
+        raise ValueError("Le nombre n ne peut pas être négatif.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : vérifie n < 0 puis utilise most_common(n).")
 
 

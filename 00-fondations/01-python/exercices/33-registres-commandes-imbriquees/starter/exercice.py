@@ -20,7 +20,10 @@ def compute_orders_total(orders: list[dict]) -> int:
     Raises:
         ValueError: si une quantité ou un prix unitaire est négatif.
     """
-    raise NotImplementedError("À toi de jouer : parcours orders et additionne les montants.")
+    for order in orders:
+        if order["quantity"] < 0 or order["unit_price"] < 0:
+            raise ValueError("Une quantité ou un prix est négatif.")
+    raise NotImplementedError("À toi de calculer le montant des commandes.")
 
 
 def aggregate_quantities_by_product(orders: list[dict]) -> dict[str, int]:

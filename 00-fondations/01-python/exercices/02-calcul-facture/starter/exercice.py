@@ -16,4 +16,6 @@ def compute_invoice_total(unit_price: int, quantity: int, discount: int) -> int:
     Returns:
         Le montant net à payer en FCFA.
     """
-    raise NotImplementedError("À toi de jouer : calcule le montant net de la facture.")
+    # À toi de calculer le montant dans total. Garde la dernière ligne.
+    total = None
+    return total

@@ -7,8 +7,8 @@ question_saut: "Tu as déjà mis en place une CI/CD avec des évaluations ?"
 qcm: true
 prerequis: ["0.3", "4.3"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 4.6 — CI/CD et qualité
@@ -98,6 +98,22 @@ mise_a_jour: 2026-11-25
 | 4.6-ex11 à ex13 | Évaluer dans la CI | O3, O5 | 2–3 | non |
 | 4.6-ex14 à ex16 | Versionner modèles et données | O4 | 2–3 | non |
 | 4.6-ex17 | Exercice clé : un pipeline qui bloque un déploiement si le score d'évaluation baisse | O1, O3, O5 | 3 | non |
+
+## Épreuve de niveau expert
+
+**Épreuve** : Une nouvelle version du modèle répond plus vite mais cite parfois le mauvais article. Décide si elle peut remplacer la version active.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Isole la version du modèle, le prompt et l’index. Change une seule variable par essai. |
+| Comparer | Rejoue un lot figé et compare fidélité, refus et latence avec des seuils fixés avant le test. |
+| Choisir | Bloque une version dégradée, restaure l’ancienne et vérifie son identifiant puis ses réponses. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Déploiement progressif et retour arrière | établie | Deux versions successives ou traces enregistrées |
 
 ## Ressources matérielles
 

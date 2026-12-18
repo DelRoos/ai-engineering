@@ -1,10 +1,10 @@
-"""QCM d'un module : validation (pour les auteurs et la CI).
+"""QCM interactif hors ligne et validation des banques.
 
 Usage :
     python outils/qcm.py <module> --valider
     python outils/qcm.py <fichier qcm.yaml> --valider
 
-Le passage du QCM dans le terminal (pour l'apprenant) n'est pas encore codé.
+    python outils/qcm.py 0.1 --chapitre 2
 
 Vérifie le schéma templates/qcm.schema.json, puis les règles hors schéma :
 banque d'au moins 2 fois le tirage, au moins 2 questions par objectif, objectifs et
@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -24,7 +26,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _commun import RACINE, Rapport, lire_fiche, trouver_module  # noqa: E402
+from _commun import RACINE, Rapport, lire_fiche, trouver_module
 
 try:
     import jsonschema
@@ -79,6 +81,8 @@ def valider_fichier(f: Path, fiche, rapport: Rapport, ids_vus: dict[str, str]) -
             notion = notions.get(q.get("notion"))
             if notion is None:
                 rapport.bloquant("notion-inconnue", f"{qid} : la notion « {q.get('notion')} » n'existe pas dans la fiche", nom)
+            elif q.get("objectif") not in re.findall(r"\bO[0-9]+\b", notion.objectif):
+                rapport.bloquant("objectif-notion", f"{qid} : {notion.id} relève de {notion.objectif}", nom)
             elif chapitre and notion.chapitre != chapitre:
                 rapport.alerte("notion-hors-chapitre", f"{qid} : la notion « {notion.id} » est du chapitre {notion.chapitre}", nom)
         choix = [c for c in q.get("choix") or [] if isinstance(c, dict)]
@@ -127,7 +131,7 @@ def biais(questions: list[dict], rapport: Rapport) -> None:
             rapport.alerte("question-double", f"question posée {nb} fois : « {texte[:80]} »")
 
 
-def valider(chemin: Path) -> Rapport:
+def valider(chemin: Path, rediges: bool = False) -> Rapport:
     module = chemin if chemin.is_dir() else next((p for p in chemin.parents if (p / "fiche.md").exists()), None)
     fiche = lire_fiche(module / "fiche.md") if module and (module / "fiche.md").exists() else None
     rapport = Rapport(f"QCM {fiche.id if fiche else chemin.name}")
@@ -140,9 +144,23 @@ def valider(chemin: Path) -> Rapport:
     for f in fichiers:
         toutes += valider_fichier(f, fiche, rapport, ids_vus)
     biais(toutes, rapport)
+    if toutes and sum(q.get("difficulte") == 3 for q in toutes) / len(toutes) < 0.1:
+        rapport.alerte("analyse", "Moins de 10 % de questions de niveau 3, vise environ 20 %.")
     if fiche and chemin.is_dir():
         par_objectif = Counter(q.get("objectif") for q in toutes)
-        for o in fiche.objectifs:
+        objectifs = set(fiche.objectifs)
+        if rediges and fiche.meta.get("statut") == "brouillon" and (module / "cours").is_dir():
+            chapitres = {int(f.name.split("-")[0]) for f in (module / "cours").glob("[0-9][0-9]-*.mdx")}
+            attendus = {c.numero for c in fiche.chapitres}
+            if chapitres and chapitres < attendus:
+                notions = [n for n in fiche.notions if n.chapitre in chapitres]
+                objectifs = {o for n in notions for o in re.findall(r"\bO[0-9]+\b", n.objectif)}
+                comptes = Counter(q.get("notion") for q in toutes)
+                for n in notions:
+                    if comptes[n.id] < 2:
+                        rapport.bloquant("notion-peu-evaluee", f"{n.id} : deux questions attendues")
+                rapport.alerte("brouillon", f"{len(chapitres)}/{len(attendus)} chapitres rédigés. Validation partielle.")
+        for o in sorted(objectifs):
             if par_objectif.get(o, 0) < 2:
                 rapport.bloquant("objectif-peu-evalue", f"{o} : {par_objectif.get(o, 0)} question(s), 2 au moins")
         evaluees = {q.get("notion") for q in toutes}
@@ -153,19 +171,97 @@ def valider(chemin: Path) -> Rapport:
     return rapport
 
 
+def demander(choix: list[dict], multiple: bool) -> set[str]:
+    while True:
+        raw = input("Numéros séparés par des espaces > " if multiple else "Numéro > ")
+        nums = raw.replace(",", " ").split()
+        if (nums and (multiple or len(nums) == 1)
+                and all(n in {str(i + 1) for i in range(len(choix))} for n in nums)):
+            return {choix[int(n) - 1]["id"] for n in nums}
+        print("Entre les numéros affichés. Une réponse suffit pour un choix unique.")
+
+
+def passer(banque: dict) -> bool:
+    questions = random.sample(banque["questions"], banque["tirage"])
+    score = 0
+    for i, question in enumerate(questions, 1):
+        print(f"\n{i}/{len(questions)}  {question['question'].strip()}")
+        choix = list(question["choix"])
+        random.shuffle(choix)
+        for n, option in enumerate(choix, 1):
+            print(f"  {n}. {option['texte']}")
+        reponse = demander(choix, question["type"] == "multiple")
+        juste = reponse == set(question["bonnes_reponses"])
+        score += int(juste)
+        print("Bonne réponse !" if juste else "À revoir.")
+        for n, option in enumerate(choix, 1):
+            print(f"  {n}. {option['explication']}")
+    acquis = score / len(questions) >= banque["seuil"]
+    print(f"\n{score}/{len(questions)} ({score / len(questions):.0%})")
+    print("Seuil atteint." if acquis else "Revois les explications et réessaie.")
+    return acquis
+
+
+def session(chemin: Path, chapitre: int | None) -> int:
+    fichiers = fichiers_qcm(chemin)
+    if not fichiers:
+        print("Aucun QCM disponible. Pour le module 0.0, lance le diagnostic.")
+        return 2
+    banques = {}
+    for fichier in fichiers:
+        rapport = valider(fichier)
+        if not rapport.ok:
+            rapport.afficher(True)
+            return 2
+        banque = yaml.safe_load(fichier.read_text(encoding="utf-8"))
+        numero = banque.get("chapitre", 0)
+        if numero in banques:
+            print("Deux banques désignent le même chapitre.")
+            return 2
+        banques[numero] = banque
+    if chapitre is None and len(banques) > 1:
+        for numero, banque in banques.items():
+            print(f"{numero}. {banque['titre']} ({banque['tirage']} questions)")
+        while True:
+            choix = input("Choisis le numéro du chapitre à travailler > ").strip()
+            if choix in {str(n) for n in banques}:
+                chapitre = int(choix)
+                break
+            print("Choisis un chapitre disponible.")
+    numero = chapitre if chapitre is not None else next(iter(banques))
+    if numero not in banques:
+        print("Ce chapitre ne dispose pas encore de QCM.")
+        return 2
+    banque = banques[numero]
+    if numero:
+        print("Entraînement sur ce chapitre. Ce résultat seul ne valide pas le module.")
+    return 0 if passer(banque) else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("chemin")
     parser.add_argument("--valider", action="store_true", help="valide le QCM au lieu de le faire passer")
     parser.add_argument("--details", action="store_true")
+    parser.add_argument("--chapitre", type=int, help="passer le QCM de ce chapitre")
+    parser.add_argument("--rediges", action="store_true", help="en brouillon, contrôler chaque notion des chapitres rédigés")
     args = parser.parse_args()
-    if not args.valider:
-        print("Le passage du QCM dans le terminal n'est pas encore disponible. Utilise --valider pour contrôler un QCM.")
-        return 2
+    if args.rediges and not args.valider:
+        parser.error("--rediges exige --valider")
     chemin = Path(args.chemin)
-    if not chemin.suffix:
+    if chemin.suffix not in (".yaml", ".yml"):
         chemin = trouver_module(args.chemin)
-    rapport = valider(chemin.resolve())
+    if not chemin.exists():
+        parser.error("Fichier introuvable. Vérifie le chemin du QCM.")
+    if not args.valider:
+        try:
+            return session(chemin.resolve(), args.chapitre)
+        except (EOFError, KeyboardInterrupt):
+            print("\nSéance interrompue. Tu peux recommencer quand tu veux.")
+            return 2
+    if args.chapitre is not None:
+        parser.error("Pour valider un seul chapitre, indique le chemin de son fichier YAML.")
+    rapport = valider(chemin.resolve(), rediges=args.rediges)
     rapport.afficher(args.details)
     return 0 if rapport.ok else 1
 

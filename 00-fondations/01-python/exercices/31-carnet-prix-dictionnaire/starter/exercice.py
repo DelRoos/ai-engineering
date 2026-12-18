@@ -19,6 +19,10 @@ def get_price(catalog: dict[str, int], product: str, default: int = 0) -> int:
     Raises:
         ValueError: si default est négatif.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if default < 0:
+        raise ValueError("Le prix par défaut doit être positif ou nul.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : utilise catalog.get(...).")
 
 
@@ -36,6 +40,12 @@ def register_default_product(catalog: dict[str, int], product: str, price: int) 
     Raises:
         ValueError: si product est vide ou si price est négatif.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if not product.strip():
+        raise ValueError("Le nom du produit ne doit pas être vide.")
+    if price < 0:
+        raise ValueError("Le prix doit être positif ou nul.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : utilise catalog.setdefault(...).")
 
 
@@ -54,4 +64,9 @@ def apply_price_updates(
     Raises:
         ValueError: si un prix dans updates est négatif.
     """
+    # Contrôles fournis. Garde ces lignes.
+    for price in updates.values():
+        if price < 0:
+            raise ValueError("Les prix mis à jour doivent être positifs ou nuls.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : copie catalog puis applique update.")

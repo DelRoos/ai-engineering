@@ -6,8 +6,8 @@ objectifs: [O1]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-06
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Partage des beignets et capacité du plateau
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-06
 Chaque matin au marché de Sandaga, Fatou prépare ses beignets. Elle les range dans des boîtes de taille fixe pour les clients qui commandent en gros, et dispose le reste à l'unité sur un grand plateau carré. Ibrahima veut automatiser ces deux calculs.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Pour transmettre une réponse au test, écris `return` suivi de la valeur, par exemple `return size` pour une taille. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les deux fonctions suivantes :
 
@@ -40,6 +42,8 @@ def compute_tray_capacity(side_count: int) -> int:
 
 - `side_count` est le nombre de beignets alignés sur un côté du plateau carré (entier positif ou nul).
 - La fonction renvoie le nombre total de beignets que le plateau peut contenir (`side_count` au carré).
+
+Pour transmettre deux valeurs ensemble, écris par exemple `return rows, columns` avec tes propres variables.
 
 ## Exemples
 

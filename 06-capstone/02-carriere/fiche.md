@@ -7,8 +7,8 @@ question_saut: "Tu as déjà un portfolio et tu passes des entretiens en anglais
 qcm: true
 prerequis: ["4.1"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 6.2 — Carrière
@@ -104,6 +104,22 @@ mise_a_jour: 2026-11-25
 | 6.2-ex13 à ex15 | La visibilité | O4 | 2–3 | non |
 | 6.2-ex16 à ex19 | Trouver du travail | O5 | 2–3 | non |
 | 6.2-ex20 | Exercice clé : un portfolio en ligne et un entretien simulé en anglais réussi avec l'agent IA | O1 à O3 | 3 | oui → GRILLE.md (portfolio et entretien) |
+
+## Épreuve de niveau expert
+
+**Épreuve** : Présente en anglais un incident de ton portfolio. Un recruteur simulé modifie une contrainte et conteste ton résultat. Reproduis la mesure et adapte ta proposition.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Relie chaque affirmation au dépôt, à une version et à une commande vérifiable. |
+| Comparer | Compare ton choix initial et une alternative après le changement de contrainte. Explique leurs limites en anglais. |
+| Choisir | Rejoue le test, corrige une affirmation imprécise et joins la réponse argumentée au portfolio. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Entretien technique et reproduction des résultats | établie | Questions préparées et simulation locale |
 
 ## Ressources matérielles
 

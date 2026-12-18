@@ -15,6 +15,10 @@ def add_urgent_order(queue: list[str], client: str) -> None:
     Raises:
         ValueError: si le nom du client est vide.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if not client:
+        raise ValueError("Le nom du client ne doit pas être vide.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : insère le client en tête de file.")
 
 
@@ -30,6 +34,10 @@ def serve_next(queue: list[str]) -> str:
     Raises:
         ValueError: si la file d'attente est vide.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if not queue:
+        raise ValueError("Impossible de servir : la file d'attente est vide.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : retire et renvoie le premier élément.")
 
 

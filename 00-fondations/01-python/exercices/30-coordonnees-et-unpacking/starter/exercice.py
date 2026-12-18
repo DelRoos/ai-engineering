@@ -19,6 +19,15 @@ def create_lot(product: str, quantity: int, unit_price: int) -> tuple[str, int, 
     Raises:
         ValueError: si le produit est vide, quantity <= 0 ou unit_price < 0.
     """
+    # Contrôles fournis. Garde ces lignes.
+    cleaned_product = product.strip()
+    if not cleaned_product:
+        raise ValueError("Le nom du produit ne doit pas être vide.")
+    if quantity <= 0:
+        raise ValueError("La quantité doit être strictement positive.")
+    if unit_price < 0:
+        raise ValueError("Le prix unitaire doit être positif ou nul.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : valide les valeurs et renvoie un tuple.")
 
 

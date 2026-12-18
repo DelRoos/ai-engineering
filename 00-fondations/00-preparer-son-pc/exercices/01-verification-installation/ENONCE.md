@@ -3,11 +3,11 @@ id: "0.0-ex01"
 titre: "La vérification de ton installation"
 module: "0.0"
 objectifs: [O1, O2, O3, O4, O5]
-difficulte: 3
+difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-03
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # La vérification de ton installation
@@ -16,64 +16,43 @@ mise_a_jour: 2026-12-03
 
 ## Contexte
 
-Awa vient de terminer l'installation de son ordinateur à Bafoussam. Avant d'entamer le module 0.1 sur Python, elle veut un petit script de diagnostic capable de vérifier une installation, de repérer les outils manquants, de contrôler les fichiers du dépôt et d'extraire le type d'une erreur Python.
-
-En plus de vérifier tes fonctions, les tests contrôlent aussi **ton propre ordinateur** (version de Python, présence de `git`, de `pytest`, de `PyYAML` et des fichiers de la formation).
+Awa veut savoir si elle peut commencer Python. Tu vas vérifier ton installation sans écrire de code.
+Tu peux faire cet exercice sans connexion après l’installation des outils.
 
 ## Ce que tu dois faire
 
-Ouvre le fichier `starter/exercice.py` et complète les quatre fonctions suivantes :
+Depuis le dossier de la formation, active `.venv` comme au chapitre 4. Lance ensuite cette commande.
 
-1. **`is_python_ready(version_info: tuple[int, int]) -> bool`**
-   - `version_info` est un couple `(majeur, mineur)`, par exemple `(3, 12)`.
-   - Renvoie `True` si la version est supérieure ou égale à `(3, 11)`, et `False` sinon.
+```bash
+python 00-fondations/00-preparer-son-pc/exercices/01-verification-installation/diagnostic.py
+```
 
-2. **`missing_tools(required_tools: list[str], available_tools: set[str]) -> list[str]`**
-   - `required_tools` est la liste des outils attendus.
-   - `available_tools` est l'ensemble des outils déjà présents sur le PC.
-   - Renvoie la liste **triée par ordre alphabétique** des outils présents dans `required_tools` mais absents de `available_tools`.
+Corrige chaque problème signalé avant de continuer. Le diagnostic ne mesure ni ta RAM ni ton disque.
+Ouvre `starter/observations.txt` dans le dossier de cet exercice. Complète les lignes après le signe `=`, sans guillemets.
 
-3. **`has_repo_files(repo_root: Path, expected_files: list[str]) -> bool`**
-   - `repo_root` est le dossier racine du dépôt (objet `Path`).
-   - `expected_files` est une liste de chemins relatifs attendus (par exemple `["README.md"]`).
-   - Renvoie `True` si **tous** les fichiers existent dans `repo_root`, et `False` dès qu'un fichier manque.
+- **version** — Recopie le numéro complet de Python affiché par le diagnostic.
+- **editeur** — Dans VS Code, ouvre le fichier d’accueil à la racine du dépôt. Recopie son nom avec son extension.
+- **erreur** — Dans le message fictif ci-dessous, relève le type d’erreur sur la dernière ligne.
+- **materiel** — Vérifie ton système 64 bits, tes deux cœurs au minimum, tes 4 Go de RAM et tes 40 Go libres. Si ces conditions sont réunies, écris `prêt`. Sinon, reprends le chapitre 1.
 
-4. **`extract_error_type(traceback_text: str) -> str`**
-   - `traceback_text` est un message d'erreur Python complet (lu de bas en haut).
-   - Renvoie le nom du type d'erreur présent sur la **dernière ligne non vide**, avant le symbole `:` (sans espaces autour).
-   - Si `traceback_text` ne contient aucune ligne non vide, lève une `ValueError`.
+## Exemple de message à lire
 
-## Exemples
-
-```python
->>> is_python_ready((3, 12))
-True
->>> is_python_ready((3, 9))
-False
->>> missing_tools(["ruff", "git", "code"], {"git"})
-['code', 'ruff']
->>> extract_error_type("Traceback...\n  File 'a.py', line 2\nNameError: name 'x' is not defined\n")
-'NameError'
->>> extract_error_type("   \n")
-ValueError: le texte du traceback est vide
+```text
+Traceback (most recent call last):
+  File "ventes.py", line 2
+NameError: name 'stock' is not defined
 ```
 
 ## Vérifier ton travail
 
-Depuis la racine du dépôt, avec ton environnement `.venv` activé :
+Enregistre tes réponses puis lance la vérification depuis la racine.
 
 ```bash
-python outils/check.py 00-fondations/00-preparer-son-pc/exercices/01-verification-installation
+python outils/check.py 00-fondations/00-preparer-son-pc
 ```
 
-Vérifie aussi la propreté de ton code avec `ruff` :
-
-```bash
-ruff check 00-fondations/00-preparer-son-pc/exercices/01-verification-installation/starter
-```
-
-Tous les tests doivent passer. Si un test échoue, lis son message en français : il t'indique ce qui était attendu et te donne une piste.
+Si une réponse manque, le message te dit quelle ligne compléter. Après la réussite, commence le module 0.1.
 
 ## Si tu bloques
 
-Ouvre `indices.md` et lis **un seul indice à la fois**. N'ouvre le dossier `solution/` qu'après avoir réussi, pour comparer ta façon de faire.
+Ouvre `indices.md` et découvre une seule piste à la fois.

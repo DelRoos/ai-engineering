@@ -6,8 +6,8 @@ objectifs: [O1]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-03
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Réparer le script du cahier de ventes
@@ -16,36 +16,24 @@ mise_a_jour: 2026-12-03
 
 ## Contexte
 
-Pour résumer les ventes de la journée à Sandaga, Ibrahima a écrit un premier brouillon de fonction :
+Ibrahima veut additionner les ventes du matin et de l’après-midi à Sandaga. Voici son brouillon.
 
 ```python
-def compute_daily_report(vendor_name: str, morning_sales: int, afternoon_sales: int) -> str:
-    total = mornin_sales + afternoon_sales
-    return f"{vendor_name} : {total} FCFA (matin {morning_sales}, après-midi {afternoon_sales})
+morning_sales = 7000
+afternoon_sales = 5500
+total = mornin_sales + afternoon_sales
+print("Total", total
 ```
-
-Quand il lance son script, Python refuse de l'exécuter : il y a d'abord une `SyntaxError`, puis une `NameError` cachée sur une variable mal orthographiée.
 
 ## Ce que tu dois faire
 
-Ouvre le fichier `starter/exercice.py` et complète la fonction :
+Teste le brouillon dans un fichier à part. Corrige d’abord la parenthèse manquante. Quel nom pose ensuite problème ?
+Dans `starter/exercice.py`, remplace `total = None` par ton calcul corrigé. Garde les quatre espaces.
+Le cadre fournit les données et prépare le texte final. Laisse la ligne `return` intacte.
 
-```python
-def compute_daily_report(vendor_name: str, morning_sales: int, afternoon_sales: int) -> str:
-```
+## Exemple
 
-- Repère les deux erreurs dans le brouillon d'Ibrahima (une `SyntaxError` et une `NameError`).
-- Écris la version corrigée qui additionne `morning_sales` et `afternoon_sales`, puis renvoie la chaîne exacte :
-  `<vendor_name> : <total> FCFA (matin <morning_sales>, après-midi <afternoon_sales>)`
-
-## Exemples
-
-```python
->>> compute_daily_report("Fatou", 7000, 5500)
-'Fatou : 12500 FCFA (matin 7000, après-midi 5500)'
->>> compute_daily_report("Ousmane", 3000, 2000)
-'Ousmane : 5000 FCFA (matin 3000, après-midi 2000)'
-```
+Avec 7 000 FCFA le matin et 5 500 l’après-midi, le total vaut 12 500 FCFA.
 
 ## Vérifier ton travail
 

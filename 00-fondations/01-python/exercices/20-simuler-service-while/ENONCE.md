@@ -6,8 +6,8 @@ objectifs: [O2]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-08
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Simuler le service avec while
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-08
 Au marché de Sandaga, Fatou vend des sachets de beignets de taille fixe jusqu'à épuisement du plateau. Le soir, elle note aussi combien de jours d'économie il lui faut pour acheter un nouvel ustensile.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les deux fonctions suivantes :
 

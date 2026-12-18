@@ -6,7 +6,7 @@
 
 export const intro = {
   title: "Par où commencer ?",
-  lead: "Par le début. Un seul parcours, 7 étapes, du premier code jusqu'au métier. Tu maîtrises déjà un module ? Passe son QCM et son exercice clé : s'ils sont réussis, passe au suivant.",
+  lead: "Par le début. Un seul parcours, 7 étapes, du premier code jusqu'au métier. En 0.0, seul le diagnostic compte. Tu maîtrises déjà un autre module ? Passe son QCM et son exercice clé : s'ils sont réussis, passe au suivant.",
   status: "Les cours sont en cours de rédaction et seront publiés module par module.",
 };
 
@@ -156,7 +156,7 @@ export const collecte: Etape = {
     { id: "7.5", title: "L'IA au service de la collecte", content: "Extraction par LLM vérifiée, scrapers qui se réparent, vision sur captures, agents navigateur, veille intelligente." },
     { id: "7.6", title: "Automatiser des tâches", content: "Excel, PDF, courriels, WhatsApp, API et webhooks, paiements mobiles, planification, Prefect, RPA, fiabilité." },
     { id: "7.7", title: "Collecter dans les règles", content: "Conditions d'utilisation, droit d'auteur et bases de données, données personnelles, robots.txt, documentation, vendre la collecte." },
-    { id: "7.8", title: "Le scraping en 2026 : protections, accès et IA", content: "Comment les systèmes anti-robots détectent un robot, la ligne rouge juridique, les accès légitimes (robots vérifiés, requêtes signées, paiement à la collecte), les robots et agents d'IA, protéger un site." },
+    { id: "7.8", title: "Le scraping responsable : protections, accès et IA", content: "Comment les systèmes anti-robots détectent un robot, la ligne rouge juridique, les accès légitimes (robots vérifiés, requêtes signées, paiement à la collecte), les robots et agents d'IA, protéger un site." },
   ],
 };
 

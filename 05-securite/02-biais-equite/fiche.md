@@ -7,8 +7,8 @@ question_saut: "Tu mesures déjà les biais et les hallucinations de tes modèle
 qcm: true
 prerequis: ["1.6", "3.5"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 5.2 — Biais, équité, fiabilité
@@ -103,6 +103,22 @@ mise_a_jour: 2026-11-25
 | 5.2-ex11 à ex13 | La fiabilité | O4 | 2 | non |
 | 5.2-ex14 à ex16 | L'humain | O5 | 2–3 | non |
 | 5.2-ex17 à ex19 | Mesurer les impacts | O5 | 2–3 | non |
+
+## Épreuve de niveau expert
+
+**Épreuve** : À Kinshasa, deux modèles ont le même score global mais leurs erreurs varient selon les groupes. Analyse des dossiers de crédit fictifs.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Compte les erreurs par groupe et donne les effectifs. Signale les groupes trop petits pour conclure. |
+| Comparer | Compare deux seuils sur les mêmes dossiers et indique les incertitudes sur chaque écart. |
+| Choisir | Justifie les cas où suspendre la décision automatique. Documente le risque restant et le suivi proposé. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Évaluation par sous-groupe | établie | Données synthétiques sans décision réelle |
 
 ## Ressources matérielles
 

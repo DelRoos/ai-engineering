@@ -6,8 +6,8 @@ objectifs: [O3, O6]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Compter les ventes avec Counter
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 Au marché de Dantokpa à Cotonou, Adjoua enregistre chaque article vendu au fil de la journée. Elle souhaite compter rapidement les ventes, repérer les articles les plus demandés, cumuler deux journées et vérifier les articles manquants après une livraison.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les quatre fonctions suivantes à l'aide de `Counter` (déjà importé depuis `collections`) :
 

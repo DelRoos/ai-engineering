@@ -18,6 +18,10 @@ def flatten_and_filter_items(baskets: list[list[str]], min_length: int = 1) -> l
     Raises:
         ValueError: si min_length < 1.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if min_length < 1:
+        raise ValueError("min_length doit être supérieur ou égal à 1.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : utilise une compréhension imbriquée.")
 
 
@@ -33,6 +37,13 @@ def build_price_index(products: list[tuple[str, int]]) -> dict[str, int]:
     Raises:
         ValueError: si un nom nettoyé est vide ou si un prix est strictement négatif.
     """
+    # Contrôles fournis. Garde ces lignes.
+    for name, price in products:
+        if not name.strip():
+            raise ValueError("Un nom de produit ne peut pas être vide.")
+        if price < 0:
+            raise ValueError("Un prix ne peut pas être négatif.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : valide les données puis utilise {k: v for ...}.")
 
 

@@ -24,6 +24,8 @@ export type Chapitre = {
   slug: string;
   title: string;
   exercises: number;
+  exercisesReady: boolean;
+  quizReady: boolean;
   lessons: Lecon[];
 };
 export type Objectif = { id: string; text: string };
@@ -42,7 +44,7 @@ export type Fiche = {
   skipQuestion: string;
   status: "brouillon" | "relu" | "publie";
   hasQcm: boolean;
-  qcm: { drawn: number; threshold: number };
+  qcm: { threshold: number };
   keyExercise: string;
   objectives: Objectif[];
   chapters: Chapitre[];
@@ -205,13 +207,30 @@ function readFiche(file: string, folder: string, etapeN: number): Fiche {
   const etape = toutesEtapes.find((e) => e.n === etapeN) ?? fail(`étape ${etapeN} absente de content/commencer.ts`);
 
   // Chapitres et leçons
+  const exercisesDir = path.join(path.dirname(file), "exercices");
+  const quizDir = path.join(path.dirname(file), "qcm");
+  const available = fs.existsSync(exercisesDir)
+    ? fs.readdirSync(exercisesDir).filter((name) =>
+        fs.existsSync(path.join(exercisesDir, name, "ENONCE.md")) &&
+        fs.existsSync(path.join(exercisesDir, name, "tests")))
+    : [];
+  const quizzes = fs.existsSync(quizDir) ? fs.readdirSync(quizDir) : [];
+  let offset = 0;
   const chapters: Chapitre[] = tableRows(s.get("Chapitres")).map(([n, title, exercises]) => ({
     n: Number(n),
     slug: slugify(title),
     title: typo(title),
     exercises: Number(exercises),
+    exercisesReady: false,
+    quizReady: quizzes.some((name) => name.startsWith(n.padStart(2, "0") + "-") && name.endsWith(".yaml")),
     lessons: [],
   }));
+  for (const chapter of chapters) {
+    chapter.exercisesReady = chapter.exercises > 0 &&
+      Array.from({ length: chapter.exercises }, (_, i) => offset + i + 1)
+        .every((num) => available.some((name) => Number(name.split("-")[0]) === num));
+    offset += chapter.exercises;
+  }
   if (chapters.length === 0) fail("tableau « Chapitres » vide ou absent");
 
   for (const [chap, lessonId, title, objective] of tableRows(s.get("Notions, dans l'ordre"))) {
@@ -285,7 +304,7 @@ function readFiche(file: string, folder: string, etapeN: number): Fiche {
     skipQuestion: typo(need("question_saut")),
     status: (data.statut as Fiche["status"]) ?? "brouillon",
     hasQcm: data.qcm !== false,
-    qcm: { drawn: 10, threshold: 80 },
+    qcm: { threshold: 80 },
     keyExercise: typo(bullet(s.get("Extrait du programme"), "Exercice clé") ?? fail("« Exercice clé » absent de l'extrait du programme")),
     objectives,
     chapters,

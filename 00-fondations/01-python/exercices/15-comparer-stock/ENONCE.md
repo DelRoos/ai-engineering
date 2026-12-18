@@ -6,8 +6,8 @@ objectifs: [O2]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-08
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Comparer le stock et décider
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-08
 Chaque matin au marché de Sandaga, Fatou vérifie ses plateaux de beignets avant l'arrivée des premiers clients. Elle veut savoir rapidement si son stock suffit pour la matinée et dans quelle catégorie il se situe.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation.
 
 Ouvre le fichier `starter/exercice.py` et complète les deux fonctions suivantes :
 

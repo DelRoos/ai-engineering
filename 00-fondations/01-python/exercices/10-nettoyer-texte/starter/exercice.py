@@ -35,4 +35,9 @@ def make_code(label: str) -> str:
     Raises:
         ValueError: si le libellé est vide ou ne contient que des espaces.
     """
+    # Contrôles fournis. Garde ces lignes.
+    cleaned = label.strip().upper()
+    if len(cleaned) == 0:
+        raise ValueError("Le libellé du produit ne peut pas être vide.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : construis le code à partir des indices et de len().")

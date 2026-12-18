@@ -7,8 +7,8 @@ question_saut: "Tu as déjà déployé un service en ligne en maîtrisant ses co
 qcm: true
 prerequis: ["4.3"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-11-25
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Fiche du module 4.4 — Déploiement cloud
@@ -16,7 +16,7 @@ mise_a_jour: 2026-11-25
 ## Extrait du programme
 
 - **Contenu** : Offres gratuites ou peu chères (Render, Fly.io, Hugging Face Spaces), notions AWS / GCP / Azure, GPU à la demande, serverless
-- **Exercice clé** : Déployer le même service sur 2 plateformes et comparer les coûts
+- **Exercice clé** : comparer deux déploiements du même service et leurs coûts. Deux déploiements locaux successifs avec simulation des limites du cloud suffisent, sans carte bancaire.
 
 ## Objectifs vérifiables
 
@@ -102,7 +102,23 @@ mise_a_jour: 2026-11-25
 | 4.4-ex10 à ex12 | Les grands clouds | O4 | 2 | non |
 | 4.4-ex13 à ex15 | L'infrastructure en code | O4 | 2–3 | non |
 | 4.4-ex16 à ex18 | Comparer et maîtriser | O5 | 2–3 | non |
-| 4.4-ex19 | Exercice clé : déployer le même service sur 2 plateformes et comparer les coûts | O2, O3, O5 | 3 | oui → GRILLE.md (rapport de comparaison) |
+| 4.4-ex19 | Exercice clé : comparer deux déploiements du même service et leurs coûts | O2, O3, O5 | 3 | oui → GRILLE.md (rapport de comparaison) |
+
+## Épreuve de niveau expert
+
+**Épreuve** : À Bafoussam, le service gratuit se met en veille. Choisis un déploiement qui respecte les données et le budget de l’association.
+
+| Niveau démontré | Preuve attendue |
+| --- | --- |
+| Diagnostiquer | Mesure séparément le premier appel, les appels suivants et les erreurs lors d’une coupure simulée. |
+| Comparer | Compare deux configurations locales avec deux fiches tarifaires datées. Sépare mesures et projections. |
+| Choisir | Livre une décision chiffrée et vérifie le retour à la configuration précédente sans perdre de données. |
+
+**Statut des méthodes enseignées**
+
+| Méthode | Statut | Pratique |
+| --- | --- | --- |
+| Comparaison de déploiements | établie | Deux configurations locales successives sans compte bancaire |
 
 ## Ressources matérielles
 

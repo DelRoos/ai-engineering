@@ -24,9 +24,10 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import ClassVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _commun import RACINE, Rapport, lire_front_matter  # noqa: E402
+from _commun import RACINE, Rapport, lire_front_matter
 
 LIMITE_SECONDES = 30
 LIMITE_OCTETS = 1024 ** 3
@@ -102,7 +103,7 @@ def resume_pytest(sortie: str) -> str:
 class _Mutateur(ast.NodeTransformer):
     """Produit la mutation numéro `cible` ; compte les sites possibles dans `self.total`."""
 
-    ECHANGES = {
+    ECHANGES: ClassVar = {
         ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq,
         ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In, ast.Is: ast.IsNot, ast.IsNot: ast.Is,
         ast.Add: ast.Sub, ast.Sub: ast.Add, ast.Mult: ast.Add, ast.Div: ast.Mult, ast.FloorDiv: ast.Div,
@@ -159,9 +160,10 @@ class _Mutateur(ast.NodeTransformer):
         if isinstance(noeud.value, bool):
             if self._site(noeud, f"{noeud.value} → {not noeud.value}"):
                 return ast.copy_location(ast.Constant(not noeud.value), noeud)
-        elif isinstance(noeud.value, (int, float)):
-            if self._site(noeud, f"{noeud.value} → {noeud.value + 1}"):
-                return ast.copy_location(ast.Constant(noeud.value + 1), noeud)
+        elif isinstance(noeud.value, (int, float)) and self._site(
+            noeud, f"{noeud.value} → {noeud.value + 1}"
+        ):
+            return ast.copy_location(ast.Constant(noeud.value + 1), noeud)
         return noeud
 
     def visit_If(self, noeud):
@@ -292,13 +294,13 @@ def fuite_solution(exercice: Path, rapport: Rapport) -> None:
         f = exercice / nom
         if not f.exists():
             continue
-        code = "\n".join(re.findall(r"```\w*\n(.*?)```", f.read_text(encoding="utf-8"), flags=re.S))
+        code = "\n".join(re.findall(r"```\w*\n(.*?)```", f.read_text(encoding="utf-8"), flags=re.DOTALL))
         communes = solution & lignes_significatives(code)
         part = len(communes) / len(solution)
         if part > 0.5:
             rapport.bloquant("fuite-solution", f"{nom} contient {part:.0%} des lignes de la solution", nom)
         elif communes:
-            rapport.alerte("fuite-solution", f"{nom} contient {len(communes)} ligne(s) de la solution : {sorted(communes)[0][:80]}", nom)
+            rapport.alerte("fuite-solution", f"{nom} contient {len(communes)} ligne(s) de la solution : {min(communes)[:80]}", nom)
 
 
 def assertions_sans_message(exercice: Path, rapport: Rapport) -> None:
@@ -356,7 +358,7 @@ def ruff(exercice: Path, rapport: Rapport) -> None:
         except (subprocess.CalledProcessError, FileNotFoundError):
             rapport.alerte("ruff-absent", "ruff n'est pas installé (pip install -r outils/requirements.txt) : lint non vérifié")
             return
-    proc = subprocess.run([*commande, "check", "--quiet", "solution", "tests"], cwd=exercice,
+    proc = subprocess.run([*commande, "check", "--quiet", "solution", "tests"], cwd=exercice, check=False,
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         rapport.bloquant("lint", f"ruff signale des problèmes : {proc.stdout.strip()[:300]}")
@@ -388,7 +390,7 @@ def production(exercice: Path) -> Rapport:
     else:
         if re.search(r"ERROR collecting|SyntaxError|IndentationError|ImportError|ModuleNotFoundError", sortie):
             rapport.bloquant("starter-plante", "le starter plante au chargement (erreur de syntaxe ou d'import) : l'apprenant verra une trace incompréhensible")
-        passes = re.findall(r"^PASSED (\S+)", sortie, flags=re.M)
+        passes = re.findall(r"^PASSED (\S+)", sortie, flags=re.MULTILINE)
         if passes:
             rapport.alerte("tests-non-discriminants", f"{len(passes)} test(s) passent déjà sur le starter : {', '.join(passes[:4])}")
     assertions_sans_message(exercice, rapport)
@@ -408,7 +410,7 @@ def apprenant(exercice: Path, cible: str) -> bool:
         print(f"✓ {nom} : tous les tests passent ({duree:.1f} s). Bravo !")
         return True
     print(f"✗ {nom} : {resume_pytest(sortie)}")
-    messages = list(dict.fromkeys(re.findall(r"^E\s+(?:AssertionError: )?(.+)$", sortie, flags=re.M)))
+    messages = list(dict.fromkeys(re.findall(r"^E\s+(?:AssertionError: )?(.+)$", sortie, flags=re.MULTILINE)))
     for m in messages[:5]:
         print(f"   → {m}")
     if "NotImplementedError" in sortie:
@@ -431,10 +433,23 @@ def main() -> int:
     parser.add_argument("--production", action="store_true", help="contrôles complets pour les auteurs et la CI")
     parser.add_argument("--cible", choices=["starter", "solution"], default=os.environ.get("CHECK_TARGET", "starter"))
     parser.add_argument("--details", action="store_true")
+    parser.add_argument("--chapitre", type=int, help="limiter les tests au chapitre du module")
     args = parser.parse_args()
     chemin = Path(args.chemin)
     chemin = (chemin if chemin.is_absolute() else Path.cwd() / chemin).resolve()
     liste = exercices(chemin)
+    if args.chapitre is not None:
+        from _commun import lire_fiche
+
+        if not (chemin / "fiche.md").is_file():
+            parser.error("--chapitre demande le chemin du module.")
+        chapitres = lire_fiche(chemin / "fiche.md").chapitres
+        debut = sum(c.exercices for c in chapitres if c.numero < args.chapitre)
+        taille = sum(c.exercices for c in chapitres if c.numero == args.chapitre)
+        liste = [e for e in liste if e.name.split("-")[0].isdigit()
+                 and debut < int(e.name.split("-")[0]) <= debut + taille]
+        if not taille or len(liste) != taille:
+            parser.error("Exercices du chapitre absents ou incomplets.")
     if not liste:
         print(f"Aucun exercice trouvé dans {args.chemin} (il faut un dossier tests/).")
         return 2

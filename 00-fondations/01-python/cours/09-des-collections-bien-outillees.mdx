@@ -6,8 +6,8 @@ parcours: "00-fondations"
 objectifs: [O3, O6]
 prerequis: ["0.0"]
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 licence: CC-BY-SA-4.0
 ---
 
@@ -19,7 +19,7 @@ licence: CC-BY-SA-4.0
 - **O6** — organiser son code en modules (ici : importer des modules ; les classes arrivent au chapitre 15).
 - Importer un module ou un outil de la bibliothèque standard (`import`, `from ... import ...`, `as`) et l'explorer avec `dir()`.
 - Compter avec `Counter`, regrouper par clé avec `defaultdict` et structurer des fiches avec `namedtuple`.
-- Enchaîner, découper et combiner des itérables sans copie mémoire avec `itertools` (`chain`, `islice`, `product`, `combinations`).
+- Distinguer les entrées conservées en mémoire et les résultats produits à la demande avec `itertools` (`chain`, `islice`, `product`, `combinations`).
 - Comparer des listes et des tuples selon l'ordre lexicographique. Distinguer l'égalité (`==`) de l'identité (`is`).
 
 </Objectifs>
@@ -41,7 +41,7 @@ Python intègre déjà ces outils dans sa bibliothèque standard. Ce neuvième c
 - leçon 2 : compter des éléments et trouver les plus fréquents avec `Counter` ;
 - leçon 3 : regrouper et cumuler des valeurs sans erreur de clé avec `defaultdict` ;
 - leçon 4 : nommer les champs d'un tuple léger et immuable avec `namedtuple` ;
-- leçon 5 : enchaîner, découper et combiner des flux sans copier les listes avec `itertools` ;
+- leçon 5 : choisir comment parcourir les entrées avec `itertools` ;
 - leçon 6 : comparer des listes et des tuples avec `==`, `<` et distinguer valeur et identité (`is`).
 
 </Pourquoi>
@@ -1132,7 +1132,7 @@ L'analogie a toutefois une limite importante. Sur un rouleau papier, tu vois vit
 
 ### Enchaîner plusieurs listes avec chain()
 
-Pour lire les trois listes de ventes de Fatou à la suite, on utilise `chain()`. Cette fonction prend plusieurs itérables en arguments. Elle parcourt d'abord le premier jusqu'à épuisement[^python-itertools-doc]. Ensuite, elle passe automatiquement au suivant sans rien copier en mémoire.
+Pour lire les trois listes de ventes de Fatou à la suite, on utilise `chain()`. Cette fonction prend plusieurs itérables en arguments. Elle parcourt d'abord le premier jusqu'à épuisement[^python-itertools-doc]. Ensuite, elle passe automatiquement au suivant sans créer une liste réunissant toutes les ventes.
 
 Quand la boucle `for` demande un élément, `chain()` lit simplement la case suivante de la liste active. Aucune nouvelle liste géante n'est créée en RAM. C'est très utile quand tu assembles des données venant de plusieurs sources différentes.
 
@@ -1190,6 +1190,25 @@ Revenons aux menus de Fatou. Elle veut afficher toutes les paires possibles entr
 La fonction `product()` remplace avantageusement deux boucles `for` imbriquées[^python-itertools-doc]. Tu lui passes tes listes séparées par des virgules, et elle produit tous les couples sous forme de tuples. L'élément le plus à droite avance en premier, comme les chiffres d'un compteur kilométrique[^python-itertools-doc]. Tu peux aussi passer une seule liste avec `repeat=2` pour la croiser avec elle-même[^python-itertools-doc].
 
 Contrairement à `chain()`, `product()` a besoin de connaître toutes les valeurs pour les associer. Elle consomme donc entièrement les itérables d'entrée et les garde en mémoire avant de démarrer[^python-itertools-doc]. Utilise-la uniquement avec des collections finies.
+
+Voici un test. Observe les entrées restantes avant même de demander la première paire.
+
+```python
+from itertools import product
+
+cities = iter(["Douala", "Garoua"])
+pairs = product(cities, ["matin", "soir"])
+print(list(cities))
+print(next(pairs))
+```
+
+```text
+[]
+('Douala', 'matin')
+```
+
+Ici, `iter` prépare un parcours unique. `product` lit déjà toutes les villes. `next` demande ensuite une seule paire.
+Les résultats arrivent un par un, mais les entrées restent en mémoire[^python-itertools-doc].
 
 Parfois, l'ordre ne compte pas et on ne veut pas associer un élément avec lui-même. Fatou veut lancer des sachets « duo de saveurs » contenant deux beignets différents. Si elle met du mil et du coco, c'est le même sachet que coco et mil.
 
@@ -1462,7 +1481,8 @@ Lors du tri avec `sorted()`, `'bissap'` passe avant `'mil'`. Pour les deux lots 
 
 En Python, il existe deux façons très différentes de vérifier si deux variables sont identiques. L'opérateur `==` vérifie si deux séquences ont le même type et les mêmes valeurs[^python-doc-expressions-en]. De son côté, l'opérateur `is` vérifie l'**identité** (*identity*) des objets[^python-doc-expressions-en]. Il renvoie `True` uniquement si les deux variables désignent le même objet en mémoire[^python-doc-datastructures-en].
 
-Cette distinction est capitale pour les listes, car elles sont modifiables. Si `a is b` vaut `True`, modifier `a` change aussi `b`. Quand tu copies une liste avec `.copy()` ou `[:]`, tu crées un nouvel objet en mémoire. Les deux listes ont alors le même contenu (`==` vaut `True`), mais `is` vaut `False`. Elles restent donc indépendantes.
+Cette distinction est capitale pour les listes, car elles sont modifiables. Si `a is b` vaut `True`, modifier `a` change aussi `b`. Quand tu copies une liste avec `.copy()` ou `[:]`, tu crées un nouvel objet en mémoire. Les deux listes ont alors le même contenu (`==` vaut `True`), mais `is` vaut `False`. La copie reste superficielle. Si elle contient des sous-listes, celles-ci restent partagées[^copy-python].
+Reprends le chapitre 6 si tu veux vérifier ce qui change quand tu modifies une sous-liste.
 
 En pratique, utilise toujours `==` ou `!=` pour comparer des listes et des tuples. Garde `is` et `is not` pour tester `None` ou vérifier un partage de mémoire.
 
@@ -1594,7 +1614,7 @@ True
 False
 ```
 
-Avant conversion, `==` renvoie `False` car une liste et un tuple n'ont pas le même type. Une fois la liste convertie avec `tuple()`, le contenu est identique (`True`). En revanche, `is` reste `False` car `tuple()` crée un nouvel objet en mémoire.
+Avant conversion, `==` renvoie `False` car une liste et un tuple n'ont pas le même type. Une fois la liste convertie avec `tuple()`, le contenu est identique (`True`). En revanche, `is` reste `False` car nous avons converti une liste. Avec un tuple ordinaire, `tuple()` peut rendre le tuple initial[^tuple-python].
 
 </Solution>
 </MiniExercice>
@@ -1654,7 +1674,7 @@ Avant conversion, `==` renvoie `False` car une liste et un tuple n'ont pas le m�
 
 **Symptôme** : une deuxième boucle `for` sur `chain()` ou `product()` n'affiche rien. De même, `islice(sales, -2, None)` lève `ValueError` (leçon 5).
 
-**Cause** : `itertools` renvoie des itérateurs paresseux à usage unique. Ils ne connaissent pas leur fin et refusent les indices négatifs.
+**Cause** : `itertools` renvoie des itérateurs paresseux à usage unique. La fonction `islice` refuse les indices négatifs[^python-itertools-doc].
 
 **Correction** : convertis un petit flux avec `list(...)` avant de le relire. Utilise uniquement des indices positifs ou nuls dans `islice()`.
 
@@ -1664,7 +1684,7 @@ Avant conversion, `==` renvoie `False` car une liste et un tuple n'ont pas le m�
 
 **Symptôme** : `[2026, 11] < (2026, 12)` lève `TypeError: '<' not supported between instances of 'list' and 'tuple'`. `list_a is list_b` renvoie `False` pour deux listes identiques (leçon 6).
 
-**Cause** : Python refuse d'ordonner deux types différents. De son côté, `is` teste l'adresse en mémoire et non le contenu.
+**Cause** : Python refuse ici de classer une liste et un tuple ensemble. De son côté, `is` teste l'adresse en mémoire et non le contenu.
 
 **Correction** : convertis une séquence (`tuple(list_a) < tuple_b`) avant de comparer l'ordre. Utilise toujours `==` ou `!=` pour comparer des valeurs.
 
@@ -1734,3 +1754,7 @@ Avant conversion, `==` renvoie `False` car une liste et un tuple n'ont pas le m�
 [^python-doc-datastructures-fr]: Python Software Foundation, [« 5. Structures de données »](https://docs.python.org/fr/3/tutorial/datastructures.html) (français), consultée le 9 décembre 2026.
 
 [^python-doc-expressions-en]: Python Software Foundation, [« 6. Expressions »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 9 décembre 2026.
+
+[^copy-python]: Python Software Foundation, [Shallow and deep copy operations](https://docs.python.org/3/library/copy.html) (anglais), consultée le 16 décembre 2026.
+
+[^tuple-python]: Python Software Foundation, [Tuples](https://docs.python.org/3/library/stdtypes.html#tuple) (anglais), consultée le 16 décembre 2026.

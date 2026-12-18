@@ -6,8 +6,8 @@ objectifs: [O3]
 difficulte: 2
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-09
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Filtrer et transformer avec des compréhensions
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-09
 Le matin au marché de Sandaga à Dakar, Fatou saisit rapidement les noms de ses produits avec des espaces ou des majuscules irrégulières, puis prépare les tarifs promotionnels de la journée. Ibrahima veut nettoyer ces noms, calculer les prix remisés en FCFA et extraire les produits adaptés à un budget donné.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les trois fonctions suivantes :
 

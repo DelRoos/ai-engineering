@@ -6,8 +6,8 @@ objectifs: [O1]
 difficulte: 1
 type: exercice
 statut: brouillon
-version: 1
-mise_a_jour: 2026-12-06
+version: 2
+mise_a_jour: 2026-12-16
 ---
 
 # Découper et recomposer une ligne CSV
@@ -19,6 +19,8 @@ mise_a_jour: 2026-12-06
 Fatou envoie ses ventes de la journée dans des lignes de texte séparées par des points-virgules (`;`), parfois avec des espaces en trop autour des valeurs. Ibrahima doit nettoyer ces lignes pour son tableur CSV (séparées par des virgules) et produire un résumé lisible avec le montant total.
 
 ## Ce que tu dois faire
+
+Le cadre `def` fournit les variables. Remplace chaque ligne `raise NotImplementedError(...)` par ton travail, avec la même indentation. Pour transmettre une réponse au test, écris `return` suivi de la valeur, par exemple `return size` pour une taille. Les contrôles des entrées sont fournis. Conserve-les. Tu apprendras à lever une erreur au chapitre 14.
 
 Ouvre le fichier `starter/exercice.py` et complète les deux fonctions suivantes :
 

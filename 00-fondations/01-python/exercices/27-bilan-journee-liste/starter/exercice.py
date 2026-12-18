@@ -17,6 +17,10 @@ def sales_summary(amounts: list[int]) -> list[int]:
     Raises:
         ValueError: si la liste amounts est vide.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if not amounts:
+        raise ValueError("La liste des ventes ne doit pas être vide.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : utilise len, min, max et sum.")
 
 
@@ -33,4 +37,8 @@ def apply_promo_copy(prices: list[int], discount: int) -> list[int]:
     Raises:
         ValueError: si discount est négatif.
     """
+    # Contrôles fournis. Garde ces lignes.
+    if discount < 0:
+        raise ValueError("La réduction ne peut pas être négative.")
+    # À toi de compléter la suite.
     raise NotImplementedError("À toi de jouer : copie la liste avant de baisser les prix.")

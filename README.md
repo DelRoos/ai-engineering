@@ -6,7 +6,15 @@ Une formation **gratuite et open source** pour devenir AI Engineer, en français
   <img src="docs/images/accueil.jpg" alt="Page d'accueil du site de la formation : « Deviens AI Engineer. Gratuitement, sur ton propre PC. », à côté d'un terminal qui montre la vérification automatique d'un projet." width="900">
 </p>
 
-> **État du projet** : en construction. Le programme est fixé, les fiches des modules de l'étape 0 sont écrites, la plateforme web avance. Les cours, exercices et outils de correction ne sont pas encore rédigés. Voir [Où en est le projet](#où-en-est-le-projet).
+> **État au 16 décembre 2026** — Les cinq chapitres de préparation du PC et les neuf premiers chapitres Python sont disponibles en version de travail. Les étapes suivantes sont planifiées. Les six projets et le correcteur IA restent à produire.
+
+## Commencer aujourd’hui
+
+1. Lis le [premier chapitre](00-fondations/00-preparer-son-pc/cours/01-ton-pc-est-il-pret.mdx), puis les quatre suivants.
+2. Suis le [diagnostic de ton installation](00-fondations/00-preparer-son-pc/exercices/01-verification-installation/ENONCE.md). Aucun code ni QCM à écrire en 0.0.
+3. Lis [Premiers pas](00-fondations/01-python/cours/01-premiers-pas.mdx) et fais les exercices 01 à 05.
+4. Lance `python outils/check.py 00-fondations/01-python --chapitre 1` puis `python outils/qcm.py 0.1 --chapitre 1`.
+5. Remplace 1 par le numéro du chapitre terminé. L’exercice 64 attend le chapitre 14. Le suivi automatique reste en préparation.
 
 ## Pour qui ?
 

@@ -68,3 +68,11 @@ def test_first_n_deliveries_nominal_et_limites():
 def test_first_n_deliveries_erreur():
     with pytest.raises(ValueError, match="négatif"):
         first_n_deliveries([["Banfora"]], -1)
+
+
+def test_homonymes_et_identifiant_repete():
+    assert driver_pairs(["Abi-1", "Abi-2"]) == [("Abi-1", "Abi-2")], (
+        "Deux chauffeurs peuvent porter le même prénom et avoir des identifiants différents."
+    )
+    with pytest.raises(ValueError):
+        driver_pairs(["Abi", "Abi", "Fatou"])
