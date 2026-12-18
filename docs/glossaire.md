@@ -130,6 +130,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `bytes` | A | — | Type Python immuable représentant une suite brute d'octets (`0` à `255`), obtenu avec `str.encode()` ou en mode binaire | « baïts » | 0.1 |
 | callback (le) | A | fonction de rappel | Fonction passée en argument à une autre fonction pour que celle-ci l'appelle au moment voulu | « kôl-bak » | 0.1 |
 | `CapWords` | A | *PascalCase*, *CamelCase* | Convention de nommage PEP 8 qui met une majuscule au début de chaque mot sans tiret bas, utilisée pour les noms de classes et d'exceptions (`InsufficientBalanceError`) | « kap-weurdz » | 0.1 |
+| caractère d'échappement (le) | B | *escape character* | Caractère (souvent l'antislash `\` en bash) qui retire au caractère suivant son sens spécial pour le faire lire littéralement | — | 0.2 |
 | casse (la) | B | *case* | Distinction entre lettres majuscules et minuscules dans un nom ou un texte | — | 0.1 |
 | chaîne de caractères (la) | B | *string* | Texte manipulé en Python (type `str`), entouré de guillemets simples ou doubles | — | 0.1 |
 | chaînage d'exceptions (le) | B | *exception chaining* | Mécanisme par lequel Python relie une nouvelle exception à l'erreur précédente via `__context__` (implicite) ou `__cause__` (`raise ... from err`), ou masque l'affichage du contexte (`raise ... from None`) | — | 0.1 |
@@ -169,6 +170,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | docstring (la) | A | *documentation string*, chaîne de documentation | Chaîne littérale placée en première instruction d'une fonction, d'une classe ou d'un module, stockée dans `__doc__` | « dok-string » | 0.1 |
 | documentation (la) | B | *documentation*, *docs* | Manuel officiel qui décrit le fonctionnement, les paramètres et les exemples d'un langage ou d'un outil | — | 0.1 |
 | donnée imbriquée (la) | B | *nested data* | Collection placée à l'intérieur d'une autre collection (par exemple une liste de dictionnaires) | — | 0.1 |
+| dotfile (le) | A | fichier caché | Fichier ou dossier Linux dont le nom commence par un point (`.gitignore`, `.bashrc`), masqué par défaut par `ls` | « dot-faïl » | 0.2 |
 | double authentification (la) | B | *two-factor authentication*, 2FA | Vérification d'identité en deux étapes : mot de passe plus code temporaire sur téléphone | « tou-fak-teur » | 0.0 |
 | duplication de code (la) | B | *code duplication* | Répétition d'un même bloc d'instructions à plusieurs endroits d'un programme | — | 0.1 |
 | `dunder` | A | *double underscore* | Identifiant entouré de deux tirets bas de chaque côté (`__init__`, `__file__`), réservé aux attributs et méthodes spéciaux documentés de Python | « deun-deur » | 0.1 |
@@ -208,6 +210,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `Exception` (la) | A | — | Classe de base de toutes les exceptions non fatales en Python (dont dérivent `OSError`, `LookupError`, `ValueError`), à distinguer de `BaseException` | « èk-sèp-cheune » | 0.1 |
 | exception active (l', f.) | B | *active exception* | Exception en cours de traitement dans un bloc `except`, qui peut être relancée telle quelle avec `raise` sans argument | — | 0.1 |
 | exception personnalisée (l', f.) | B | *user-defined exception*, *custom exception* | Classe d'erreur créée par le programmeur en dérivant d'`Exception` pour signaler et attraper un cas métier précis | — | 0.1 |
+| expansion des noms de fichiers (l', f.) | B | *filename expansion*, *globbing* | Opération par laquelle le shell remplace un motif contenant des jokers par la liste triée des chemins correspondants avant de lancer la commande | — | 0.2 |
 | expression (l', f.) | B | *expression* | Morceau de code Python qui s'évalue pour produire une valeur (`1500 * 3`) | — | 0.1 |
 | expression conditionnelle (l', f.) | B | *conditional expression*, opérateur ternaire | Expression de la forme `a if cond else b` qui évalue `cond` en premier et renvoie `a` si elle est vraie, sinon `b` | — | 0.1 |
 | expression génératrice (l', f.) | B | *generator expression* | Syntaxe proche d'une compréhension entre parenthèses qui produit ses valeurs une par une sans créer de liste en mémoire | — | 0.1 |
@@ -243,6 +246,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | GitHub Discussions | A | — | Forum collaboratif intégré à un dépôt GitHub pour poser des questions et partager des solutions | « guit-heub dis-keu-cheunz » | 0.0 |
 | `getter` (le) | A | accesseur, fonction de lecture | Méthode décorée par `@property` appelée automatiquement lors de la lecture d'un attribut | « gué-teur » | 0.1 |
 | `glob` | A | *glob pattern*, motif glob | Langage de motifs utilisant des jokers (comme `*`) pour filtrer des noms de fichiers ou de dossiers | « glob » | 0.1 |
+| globbing (le) | A | *filename expansion*, expansion des noms de fichiers | Remplacement automatique d'un motif avec jokers (`*.md`) par les noms de fichiers correspondants par le shell | « glo-bing » | 0.2 |
+| `grep` | A | — | Commande du terminal qui filtre les lignes d'un fichier ou d'un flux selon un motif | « grèp » | 0.2 |
 | groupe de capture (le) | B | *capturing group* | Sous-partie d'un motif entourée de parenthèses `(...)` dont le texte correspondant est récupérable avec `.group()` | — | 0.1 |
 | hachable | B | *hashable* | Se dit d'un objet dont l'empreinte numérique calculée par `hash()` ne change pas pendant sa vie, ce qui l'autorise comme clé de dictionnaire ou élément d'ensemble (`str`, `int`, `tuple` d'immuables) | — | 0.1 |
 | hashable | A | hachable | Se dit d'un objet dont Python peut calculer une empreinte numérique fixe pendant l'exécution via `hash()` (`str`, `int`, `tuple` d'immuables) | « ha-cha-beul » | 0.1 |
@@ -274,6 +279,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | itérable (l', m.) | B | *iterable* | Objet capable de fournir ses éléments un par un dans une boucle `for` (chaîne, liste, tuple, `range`) | — | 0.1 |
 | itérateur (l', m.) | B | *iterator* | Objet qui produit les éléments d'un flux un par un à la demande et s'épuise après un seul parcours | — | 0.1 |
 | itération (l', f.) | B | *iteration* | Un tour complet d'exécution du bloc d'une boucle, pour un élément donné | — | 0.1 |
+| joker (le) | B | *wildcard* | Caractère spécial (`*`, `?`, `[...]`) utilisé dans le shell pour représenter un ou plusieurs caractères dans un nom de fichier | — | 0.2 |
 | key (la), clé de tri | A | *key function*, clé de tri | Fonction passée en argument à `sorted()` (ou `.sort()`) pour calculer la valeur sur laquelle comparer chaque élément (`key=len`, `key=str.lower`) | « ki » | 0.1 |
 | KeyboardInterrupt (la) | A | interruption clavier | Exception levée par Python quand l'utilisateur interrompt l'exécution au clavier (en général `Ctrl+C`) | « ki-bord in-teu-reupt » | 0.1 |
 | KeyError (la) | A | erreur de clé | Exception levée par Python quand on tente d'accéder à une clé absente dans un dictionnaire (`d[cle]`) | « ki-è-reur » | 0.1 |
@@ -342,6 +348,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | pile d'appels (la) | B | *call stack* | Suite ordonnée des appels de fonctions en cours d'exécution, affichée dans un traceback de l'appel le plus ancien (en haut) au plus récent (en bas) | — | 0.1 |
 | `pinning` (le) | A | épinglage de version | Pratique consistant à fixer la version exacte d'un package avec `==` dans `requirements.txt` pour garantir des installations reproductibles | « pi-ning » | 0.1 |
 | pip | A | — | Gestionnaire de packages de Python : il télécharge les bibliothèques ; venv l'installe dans chaque environnement virtuel | « pip » | 0.0 |
+| pipe (le) | A | tube | Opérateur `\|` qui branche la sortie standard (`stdout`) d'une commande sur l'entrée standard (`stdin`) de la suivante | « païp » | 0.2 |
 | placeholder (le) | A | espace réservé | Élément provisoire (`pass`) placé dans un bloc en attendant d'y écrire le vrai code | « plèïss-hôl-deur » | 0.1 |
 | point d'entrée (le) | B | *entry point* | Module ou fonction par lequel démarre l'exécution d'un programme | — | 0.1 |
 | polymorphisme (le) | B | *polymorphism* | Capacité d'appeler une même méthode sur des objets de classes différentes, chacun exécutant le comportement propre à sa classe | — | 0.1 |
@@ -371,8 +378,10 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | range | A | — | Type de séquence immuable qui génère une suite d'entiers à la demande selon `start`, `stop` et `step` | « réndj » | 0.1 |
 | raw string (la) | A | chaîne brute | Chaîne préfixée par `r` ou `R` où l'antislash `\` est traité comme un caractère ordinaire | « rô string » | 0.1 |
 | README (le) | A | — | Fichier qui présente un projet : ce qu'il fait, comment l'installer, comment l'utiliser | « rid-mi » | 0.2 |
+| récursif, récursive | B | *recursive* | Action qui s'applique à un dossier puis descend automatiquement dans tous ses sous-dossiers | — | 0.2 |
 | `RecursionError` (la) | A | erreur de récursion | Exception (sous-classe de `RuntimeError`) levée lorsque l'interpréteur dépasse la profondeur maximale d'appels récursifs | « ri-keur-cheune-è-reur » | 0.1 |
 | redéfinition (la) | B | *overriding* | Réécriture dans une sous-classe d'une méthode déjà définie dans sa classe parente pour en adapter le comportement | — | 0.1 |
+| redirection (la) | B | *redirection* | Opération du shell qui détourne l'entrée ou la sortie d'une commande vers un fichier ou un autre flux (`>`, `>>`, `2>`, `<`) | — | 0.2 |
 | référence (la) | B | *reference* | Lien entre un nom de variable et un objet en mémoire | — | 0.1 |
 | `regex` (la) | A | expression régulière (*regular expression*) | Petit langage de motifs qui décrit la forme d'un texte pour chercher, valider, extraire ou remplacer | « rè-guèks » | 0.1 |
 | règle LEGB (la) | B | *LEGB rule* | Ordre suivi par Python pour chercher un nom : Local, Enclosing (englobant), Global (module), puis Built-in (intégré) | « èl-e-djé-bé » | 0.1 |
@@ -402,6 +411,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | spécificateur de format (le) | B | *format specifier* | Code placé après `:` dans une f-string pour régler l'arrondi, l'alignement ou les séparateurs (`:,.2f`) | — | 0.1 |
 | `src layout` (le) | A | — | Organisation de projet qui place les packages Python importables dans un sous-dossier `src/` séparé de la racine pour éviter les imports accidentels depuis le dossier courant | « ès-èr-cé lè-aout » | 0.1 |
 | `stderr` | A | *standard error* | Flux de sortie réservé aux messages d'erreur et diagnostics (`sys.stderr`), séparé de la sortie normale (`sys.stdout`) | « ès-té-dé-è-reur » | 0.1 |
+| `stdin` | A | *standard input*, entrée standard | Flux d'entrée par défaut d'un programme (descripteur `0`), relié au clavier | « ès-té-dé-inn » | 0.2 |
+| `stdout` | A | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur `1`), relié à l'écran | « ès-té-dé-aout » | 0.2 |
 | StopIteration (la) | A | — | Exception levée par un itérateur lorsqu'il n'a plus d'élément à fournir | « stop i-té-ré-cheune » | 0.1 |
 | str | A | — | Type des chaînes de caractères (texte) en Python, immuables et entourées de guillemets | « ès-té-èr » | 0.1 |
 | sucre syntaxique (le) | B | *syntactic sugar* | Écriture courte et plus lisible d'une syntaxe que le langage sait déjà exprimer autrement (comme `@dec` pour `f = dec(f)`) | — | 0.1 |

@@ -1,0 +1,1712 @@
+---
+id: "0.2"
+chapitre: 1
+titre: "Le terminal"
+parcours: "00-fondations"
+objectifs: [O1, O2]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-18
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O1** — Te déplacer dans les dossiers (`.`, `..`, `cd -`) et gérer des fichiers (`mkdir`, `cp`, `mv`, `rm`). Retrouver des fichiers avec les jokers et `find`.
+- **O2** — Lire et filtrer des fichiers (`cat`, `less`, `grep`). Rediriger les flux (`>`, `2>`, `/dev/null`) et enchaîner des commandes avec `|` et `tee`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le module `0.0` (« Préparer son PC ») : Ubuntu sous WSL est prêt, avec les bases (`pwd`, `ls`, `cd`, `~`).
+- Le module `0.1` (« Python pour l'ingénieur ») : tu connais déjà les notions de *flux* et de sortie d'erreur (`stderr`).
+- Aucun téléchargement ni compte externe : toutes les commandes tournent hors ligne (moins de 100 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha construisent le site web d'une coopérative de karité basée à Kara. Leur dossier de projet grandit vite : fiches produits en Markdown, images, journaux d'accès et scripts Python s'accumulent dans plusieurs sous-dossiers. Cliquer dans l'explorateur de fichiers pour trier, chercher, nettoyer ou extraire des tarifs devient vite long et source d'erreurs.
+
+Ce chapitre te donne les réflexes du terminal Linux en sept étapes progressives :
+
+- leçon 1 : te repérer vite (`.`, `..`, `cd -`, `ls -la`) et éviter les pièges de WSL ;
+- leçon 2 : créer, copier, déplacer et supprimer sans accident (`mkdir`, `touch`, `cp`, `mv`, `rmdir`, `rm`) ;
+- leçon 3 : agir sur plusieurs fichiers d'un coup grâce aux jokers (`*`, `?`, `[...]`) ;
+- leçon 4 : retrouver des fichiers dans toute une arborescence avec `find` ;
+- leçon 5 : lire un fichier (`cat`, `less`) et filtrer ses lignes avec `grep` ;
+- leçon 6 : enregistrer ou séparer résultats et erreurs grâce aux redirections (`>`, `>>`, `2>`, `/dev/null`) ;
+- leçon 7 : enchaîner tes commandes sans fichier intermédiaire avec le pipe `|` et `tee`.
+
+</Pourquoi>
+
+<Notion id="se-reperer" titre="Se repérer : dossiers et chemins">
+
+Koffi et Aïcha construisent à Lomé le site web d'une coopérative de karité de Kara. Aïcha ouvre le dossier du projet dans Ubuntu sous WSL. Elle lance `ls` et voit seulement trois noms : `README.md`, `pages` et `scripts`. Pourtant, Koffi lui a parlé d'un fichier `.gitignore` et d'un dossier `.git`. Il lui demande aussi la taille des pages Markdown. Comment tout voir et comment naviguer vite entre `pages` et `scripts` ? Comment éviter de se perdre dans l'arborescence ?
+
+Tu connais déjà `pwd`, `ls`, `cd`, `cd ..` et `~` (voir le module 0.0). Ici, tu vas apprendre les réflexes du quotidien sous Linux. Tu sauras inspecter un vrai projet, basculer entre deux dossiers et éviter les pièges de WSL.
+
+### L'image du bâtiment à étages
+
+Imagine un bâtiment administratif à plusieurs étages, avec un annuaire à l'entrée. Le repère `.` (un point) est le palier où tu te tiens. Le repère `..` (deux points) est l'escalier qui monte à l'étage au-dessus. La commande `cd -` joue le rôle d'un bouton d'ascenseur. Elle mémorise le dernier étage visité et t'y ramène d'un appui. Enfin, `ls -la` allume la lumière dans le couloir. Tu vois les bureaux ouverts, mais aussi les locaux techniques cachés, comme `.gitignore`.
+
+Cette image a une limite importante. Dans un bâtiment réel, les étages ont un nombre fixe et ne bougent pas. Dans un ordinateur, un dossier peut contenir des centaines de sous-dossiers. De plus, un path relatif (un chemin écrit depuis ta position) change de sens dès que tu changes de dossier de travail.
+
+### `.` et `..` : les deux repères de chaque dossier
+
+Sous Linux, `ls -a` montre deux entrées spéciales dans chaque dossier : `.` et `..`[^gnu-ls-which]. Le point `.` désigne le dossier où tu te trouves, ton dossier de travail (*working directory*). Les deux points `..` désignent le dossier parent[^ubuntu-ligne-commande-doc].
+
+À quoi sert `.` si tu y es déjà ? Beaucoup de commandes attendent un chemin en argument pour savoir où agir. Écrire `.` veut dire « ici même ». Par exemple, tu verras plus loin la commande `find . -maxdepth 2`. Elle demande de chercher à partir du dossier courant[^ubuntu-man-find].
+
+De son côté, `..` permet de passer d'un dossier à son voisin sans repasser par `~`. Tu es dans `karite-kara/scripts` et tu veux aller dans `karite-kara/pages` ? Tape `cd ../pages`. Le shell remonte d'un niveau vers `karite-kara`, puis descend aussitôt dans `pages`. Sous Linux, le séparateur est toujours la barre oblique `/`, jamais le `\` de Windows[^ubuntu-ligne-commande-doc].
+
+### Les fichiers cachés et `ls -la`
+
+Dans le projet de Koffi et Aïcha, certains noms commencent par un point. C'est le cas de `.gitignore` ou du dossier `.git`. Sous Linux, un nom qui débute par `.` est un fichier caché. On l'appelle souvent **dotfile** (littéralement « fichier à point »). Par défaut, `ls` ignore tous les noms qui commencent par un point[^gnu-ls-which]. C'est utile pour garder un affichage léger, mais gênant pour vérifier un projet.
+
+Pour tout afficher, on ajoute des options à `ls` :
+
+- `ls -a` (*all*, tout) affiche chaque élément, y compris les noms commençant par `.`, `.` et `..`[^gnu-ls-which].
+- `ls -A` (*almost all*, presque tout) affiche les fichiers cachés, mais masque `.` et `..`[^gnu-ls-which].
+- `ls -l` (format long) affiche le type, les droits, les liens, le propriétaire, la taille et la date[^gnu-ls-what].
+- `ls -h` (*human-readable*, lisible) ajoute une lettre d'unité (`K`, `M`) aux tailles[^gnu-ls-what].
+
+Tu peux coller les lettres ensemble : `ls -la` combine `-l` et `-a`. De même, `ls -lAh` combine `-l`, `-A` et `-h`. Au début de chaque ligne, la première lettre indique la nature de l'élément. Elle vaut `d` pour un dossier (*directory*), `-` pour un fichier ordinaire, et `l` pour un lien symbolique[^gnu-ls-what].
+
+![Arborescence du projet karite-kara montrant le dossier courant (.), le parent (..), un fichier caché (.gitignore) et le retour avec cd -](./assets/se-reperer-schema.svg)
+
+### Basculer entre deux dossiers avec `cd -`
+
+Lorsque Aïcha modifie un script dans `karite-kara/scripts`, elle retourne souvent dans `karite-kara/pages`. Elle vérifie une page Markdown, puis revient aussitôt dans `scripts`. Retaper le chemin complet à chaque fois est long et source d'erreurs.
+
+Le shell `bash` retient toujours deux variables internes quand tu te déplaces. `PWD` contient le dossier de travail actuel, et `OLDPWD` contient le dossier précédent[^gnu-bash-builtins]. À chaque fois que `cd` réussit, `bash` met à jour ces deux variables[^gnu-bash-builtins].
+
+Quand tu tapes `cd -`, `bash` remplace `-` par `$OLDPWD` et change de dossier[^gnu-bash-builtins]. Si le changement réussit, `cd -` affiche aussi le path absolu (le chemin complet depuis `/`) du nouveau dossier[^gnu-bash-builtins]. En tapant `cd -` une seconde fois, tu reviens au premier dossier. En quatre caractères, tu fais l'aller-retour entre deux dossiers.
+
+Attention si tu viens d'ouvrir le terminal : tu n'as encore visité aucun autre dossier. La variable `OLDPWD` est donc vide, et `cd -` échoue en indiquant qu'elle n'est pas définie. Il suffit d'avoir fait un premier `cd` pour que `cd -` fonctionne.
+
+### Voir l'arborescence : `find` ou `tree`
+
+Pour comprendre un projet inconnu, on aime voir toute son arborescence (*directory tree*) d'un coup. L'outil `tree` dessine une liste indentée des dossiers et des fichiers[^ubuntu-man-tree]. Avec `tree -L 2`, tu limites l'affichage à deux niveaux de profondeur[^ubuntu-man-tree]. Avec `tree -a`, tu inclus aussi les fichiers cachés[^ubuntu-man-tree].
+
+Mais attention : sur une installation minimale d'Ubuntu sous WSL, `tree` manque parfois. Nous l'avons vérifié le 18 décembre 2026 sur Ubuntu WSL : il répond `tree: command not found`. Si tu ne veux rien installer, utilise deux outils déjà présents sur tout système Linux :
+
+- `find . -maxdepth 2` : `find` part de `.` par défaut[^ubuntu-man-find], et `-maxdepth 2` limite à deux niveaux[^ubuntu-man-find].
+- `ls -R` : l'option `-R` (*recursive*) affiche le contenu de chaque sous-dossier à la suite[^gnu-ls-which].
+
+### Où ranger ses projets sous WSL et attention à la casse
+
+Sous Windows avec WSL, tu peux voir deux mondes. Dans Ubuntu, ton dossier personnel `~` se trouve dans `/home/awa` (ou ton nom d'utilisateur). Mais tu accèdes aussi à tes fichiers Windows via `/mnt/c/`, le disque `C:` monté dans Linux[^ms-wsl-filesystems].
+
+Microsoft recommande de stocker tes projets Linux dans `/home/<utilisateur>/` plutôt que dans `/mnt/c/`. Ainsi, les commandes dans Ubuntu tournent plus vite[^ms-wsl-filesystems]. En plus, Windows ignore la **casse** (*case*, majuscules et minuscules), alors que Linux y est sensible[^ms-wsl-filesystems]. Sous Ubuntu, `pages` et `Pages` sont deux noms complètement différents.
+
+<Exemple titre="Exemple 1 : inspecter la racine du projet karite-kara">
+
+Aïcha est dans le dossier `karite-kara`. Elle compare `ls`, `ls -la` et `ls -lAh` (sorties relevées le 18 décembre 2026 sous Ubuntu WSL).
+
+```bash
+ls
+```
+
+```text
+README.md  pages  scripts
+```
+
+```bash
+ls -la
+```
+
+```text
+total 8
+drwxr-xr-x 5 awa  awa  140 Dec 18 11:07 .
+drwxrwxrwt 9 root root 180 Dec 18 11:07 ..
+drwxr-xr-x 2 awa  awa   40 Dec 18 11:07 .git
+-rw-r--r-- 1 awa  awa   13 Dec 18 11:07 .gitignore
+-rw-r--r-- 1 awa  awa   26 Dec 18 11:07 README.md
+drwxr-xr-x 2 awa  awa   80 Dec 18 11:07 pages
+drwxr-xr-x 2 awa  awa   60 Dec 18 11:07 scripts
+```
+
+```bash
+ls -lAh
+```
+
+```text
+total 8.0K
+drwxr-xr-x 2 awa awa 40 Dec 18 11:07 .git
+-rw-r--r-- 1 awa awa 13 Dec 18 11:07 .gitignore
+-rw-r--r-- 1 awa awa 26 Dec 18 11:07 README.md
+drwxr-xr-x 2 awa awa 80 Dec 18 11:07 pages
+drwxr-xr-x 2 awa awa 60 Dec 18 11:07 scripts
+```
+
+Avec `ls` seul, `.git` et `.gitignore` sont invisibles. Avec `ls -la`, Aïcha les voit apparaître. La première lettre indique un dossier (`d`, comme `pages`) ou un fichier (`-`, comme `.gitignore` de 13 octets). Enfin, `ls -lAh` enlève `.` et `..` et affiche `8.0K` au lieu de `8`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : naviguer entre scripts et pages avec cd -">
+
+Aïcha travaille dans `scripts`, passe dans `pages`, puis revient d'un coup avec `cd -` (sortie relevée le 18 décembre 2026 sous Ubuntu WSL).
+
+```bash
+pwd
+cd ../pages
+pwd
+cd -
+```
+
+```text
+/tmp/karite-kara/scripts
+/tmp/karite-kara/pages
+/tmp/karite-kara/scripts
+```
+
+Le chemin `../pages` remonte d'abord dans `karite-kara`, puis entre dans `pages`. Ensuite, `cd -` bascule vers le dossier précédent et affiche `/tmp/karite-kara/scripts`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : voir l'arborescence avec find quand tree manque">
+
+Koffi veut voir les fichiers du projet sur deux niveaux. Comme `tree` manque, il lance `find . -maxdepth 2` depuis la racine (sortie relevée le 18 décembre 2026).
+
+```bash
+find . -maxdepth 2
+```
+
+```text
+.
+./.gitignore
+./README.md
+./.git
+./scripts
+./scripts/build.py
+./pages
+./pages/contact.md
+./pages/produits.md
+```
+
+Chaque ligne montre le chemin relatif depuis `.` (le dossier courant), jusqu'à deux niveaux, fichiers cachés compris.
+
+</Exemple>
+
+<Erreur titre="bash: cd: Pages: No such file or directory">
+
+**Symptôme** : tu tapes `cd Pages` et `bash` répond `bash: cd: Pages: No such file or directory`[^ubuntu-ligne-commande-doc]. Pourtant, le dossier existe.
+
+**Cause** : Linux distingue les majuscules des minuscules[^ms-wsl-filesystems]. Le dossier s'appelle `pages`, pas `Pages`.
+
+**Correction** : vérifie le nom exact avec `ls` et tape la bonne casse (ou utilise `Tab`) :
+
+```bash
+cd pages
+```
+
+</Erreur>
+
+<Erreur titre="tree: command not found">
+
+**Symptôme** : tu tapes `tree` dans Ubuntu WSL et le terminal répond `bash: tree: command not found`.
+
+**Cause** : `tree` est un programme optionnel absent d'une image Ubuntu minimale.
+
+**Correction** : utilise l'outil standard déjà présent sur ton système :
+
+```bash
+find . -maxdepth 2
+```
+
+</Erreur>
+
+<MiniExercice id="se-reperer-1">
+
+Tu es dans `/home/awa/projets/karite-kara/scripts`. Écris la commande pour aller dans `pages/` en path relatif, puis celle pour revenir dans `scripts/` en quatre caractères.
+
+<Solution>
+
+```bash
+cd ../pages
+cd -
+```
+
+`..` remonte dans `karite-kara`, puis `pages` entre dans le dossier voisin. Ensuite, `cd -` utilise `OLDPWD` pour te ramener dans `scripts/` et affiche `/home/awa/projets/karite-kara/scripts`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="se-reperer-2">
+
+Tu ouvres un dossier et tu veux voir les fichiers cachés avec leurs détails et une taille lisible (`K`, `M`), mais **sans** `.` et `..`. Quelle commande tapes-tu ?
+
+<Solution>
+
+```bash
+ls -lAh
+```
+
+L'option `-l` affiche le format long (type, droits, taille, date). L'option `-A` (*almost all*) montre les fichiers cachés sans `.` ni `..`, et `-h` rend les tailles lisibles.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `.` désigne le dossier courant et `..` le dossier parent ; `cd ../autre` passe directement à un dossier voisin.
+- `ls -la` montre les détails (`d` pour dossier, `-` pour fichier) et les dotfiles (`.gitignore`, `.git`) ; `ls -lAh` masque `.` et `..` et rend les tailles lisibles.
+- `cd -` bascule entre le dossier actuel et le dossier précédent (`$OLDPWD`).
+- `find . -maxdepth 2` affiche l'arborescence partout sous Linux, même quand `tree` n'est pas installé.
+- Sous WSL, range tes projets dans `~` (`/home/<utilisateur>/`) plutôt que dans `/mnt/c/`, et respecte toujours la casse.
+
+</Notion>
+
+<Notion id="gerer-fichiers" titre="Créer, copier, déplacer et supprimer">
+
+Koffi et Aïcha démarrent le site web de la coopérative de karité de Kara, au Togo. Ils travaillent depuis leur terminal Linux, sous Ubuntu. Ils doivent créer des dossiers pour les pages Markdown et les scripts Python. Ils doivent aussi dupliquer des brouillons, renommer des fichiers et nettoyer les anciens essais.
+
+Avec une souris, tu fais un clic droit pour créer un dossier, puis tu glisses des fichiers. Au terminal, il n'y a pas d'icône à cliquer. En échange, six commandes courtes te permettent de tout faire beaucoup plus vite. Encore faut-il savoir exactement ce que chacune modifie sur ton disque, surtout quand il s'agit de supprimer.
+
+### Six commandes pour tout ranger
+
+Imagine un atelier de transformation du karité à Kara. Pour travailler proprement, tu fabriques des caisses neuves pour les noix. Tu poses une étiquette vierge sur un sac. Tu photocopies un registre de ventes. Tu déplaces une caisse ou tu changes son étiquette. Enfin, tu jettes une caisse vide ou tu brûles un brouillon.
+
+Au terminal, six commandes jouent exactement ces rôles :
+
+- `mkdir` fabrique de nouveaux dossiers (*directories*).
+- `touch` crée des fichiers (*files*) vides.
+- `cp` duplique un fichier ou un dossier.
+- `mv` déplace un fichier ou change son nom.
+- `rmdir` retire un dossier vide.
+- `rm` efface un fichier ou un dossier entier.
+
+L'analogie avec l'atelier a toutefois une limite importante. Dans l'atelier, si tu jettes un papier dans une corbeille, tu peux encore le récupérer avant le soir. Au terminal, la commande `rm` ne passe par aucune corbeille : elle efface immédiatement et définitivement[^ubuntu-ligne-commande-doc].
+
+![Schéma en quatre blocs présentant les six commandes de gestion de fichiers : 1. Créer sans risque avec mkdir -p et touch ; 2. Copier avec cp et cp -r ; 3. Déplacer ou renommer avec mv ; 4. Supprimer sans corbeille avec rmdir pour un dossier vide et rm -ri avec confirmation.](./assets/gerer-fichiers-schema.svg)
+
+### Créer des dossiers et des fichiers : `mkdir` et `touch`
+
+La commande `mkdir` (abréviation de *make directory*) crée un ou plusieurs dossiers dans l'ordre où tu les écris[^gnu-mkdir]. Si tu tapes `mkdir pages scripts`, le shell fabrique deux dossiers côte à côte dans ton dossier de travail. Si l'un des noms existe déjà, `mkdir` affiche une erreur pour ce nom sans rien écraser[^gnu-mkdir].
+
+Souvent, tu veux créer plusieurs niveaux d'un coup, par exemple `site/pages/karite`. Sans aide, `mkdir site/pages/karite` échoue si `site` et `pages` n'existent pas encore. On ajoute alors une **option** (*option* ou *flag*), c'est-à-dire un mot-clé précédé d'un tiret qui modifie le comportement d'une commande.
+
+L'option `-p` (pour *parents*) demande à `mkdir` de fabriquer tous les dossiers parents manquants sur le chemin[^gnu-mkdir]. De plus, avec `-p`, `mkdir` n'affiche pas d'erreur si un dossier du chemin existe déjà[^gnu-mkdir]. C'est très pratique pour préparer l'arborescence d'un projet en une seule ligne.
+
+Pour créer un fichier vide, tu utilises `touch`. À l'origine, `touch` sert à mettre à jour la date de modification ou d'accès d'un fichier existant[^gnu-touch]. Mais si le fichier que tu lui donnes n'existe pas encore, `touch` le crée automatiquement tout vide[^gnu-touch]. Tu peux lui passer plusieurs noms séparés par des espaces pour préparer plusieurs fichiers d'un coup.
+
+<Exemple titre="Exemple 1 : préparer l'arborescence du site de Kara">
+
+Koffi crée le dossier `cooperative-kara` avec deux sous-dossiers : `pages` et `scripts`. Il ajoute ensuite deux fichiers vides (sorties relevées le 18 décembre 2026).
+
+```bash
+mkdir -p cooperative-kara/pages cooperative-kara/scripts
+touch cooperative-kara/pages/karite.md cooperative-kara/scripts/tarifs.py
+ls cooperative-kara
+ls cooperative-kara/pages cooperative-kara/scripts
+```
+
+```text
+pages
+scripts
+cooperative-kara/pages:
+karite.md
+
+cooperative-kara/scripts:
+tarifs.py
+```
+
+En deux commandes, toute la structure de base du projet est prête. `ls` confirme que `pages` contient `karite.md` et que `scripts` contient `tarifs.py`.
+
+</Exemple>
+
+### Dupliquer sans toucher à l'original : `cp`
+
+La commande `cp` (*copy*) fabrique une copie d'un fichier ou d'un dossier[^gnu-cp]. Cette copie est totalement indépendante de l'original : si tu modifies la copie ensuite, le fichier de départ ne change pas[^gnu-cp].
+
+La forme de base prend deux arguments : d'abord la source, ensuite la destination[^gnu-cp]. Si la destination est un nouveau nom de fichier, `cp` crée ce fichier avec le même contenu. Si la destination est un dossier existant, `cp` y place une copie portant le même nom que la source[^gnu-cp].
+
+Attention à un piège classique : par défaut, `cp` refuse de copier un dossier[^gnu-cp]. Pour copier un dossier avec tout ce qu'il contient, tu dois ajouter l'option `-r` (pour **récursif**, *recursive*)[^gnu-cp]. Une action récursive descend automatiquement dans chaque sous-dossier pour copier tout l'arbre d'un seul bloc[^gnu-cp].
+
+Si le fichier de destination existe déjà, `cp` le remplace sans prévenir. Pour éviter une mauvaise surprise, ajoute l'option `-i` (*interactive*) : `cp -i` te demande confirmation avant d'écraser un fichier existant[^gnu-cp].
+
+### Déplacer ou renommer : `mv`
+
+La commande `mv` (*move*) sert à deux choses : déplacer un élément dans un autre dossier, ou changer son nom[^gnu-mv]. Au terminal, renommer un fichier revient simplement à le déplacer vers un nouveau nom dans le même dossier.
+
+Tout dépend de la destination que tu écris en dernier argument :
+
+- Si la destination est un *dossier existant*, `mv` déplace la ou les sources à l'intérieur, en gardant leurs noms[^gnu-mv].
+- S'il n'y a qu'une source et que la destination n'est pas un dossier, `mv` renomme la source avec ce nouveau nom[^gnu-mv].
+
+Comme `cp`, `mv` fonctionne sur un fichier comme sur un dossier. Il n'a pas besoin de `-r` pour déplacer un dossier[^gnu-mv]. Et comme `cp`, `mv` remplace sans demander si un fichier du même nom existe déjà à l'arrivée. L'option `-i` lui fait poser une question de confirmation avant tout écrasement[^gnu-mv].
+
+<Exemple titre="Exemple 2 : sauvegarder et réorganiser les pages">
+
+Aïcha duplique d'abord le dossier `pages` dans `pages-sauvegarde`. Elle déplace et renomme ensuite `brouillon.md` vers `pages/apropos.md` (sorties relevées le 18 décembre 2026).
+
+```bash
+cd cooperative-kara
+cp -r pages pages-sauvegarde
+touch brouillon.md
+mv brouillon.md pages/apropos.md
+ls
+ls pages pages-sauvegarde
+```
+
+```text
+pages
+pages-sauvegarde
+scripts
+pages:
+apropos.md
+karite.md
+
+pages-sauvegarde:
+karite.md
+```
+
+`cp -r` a bien copié `pages` et son fichier `karite.md` dans `pages-sauvegarde`. Ensuite, `mv brouillon.md pages/apropos.md` déplace le fichier dans `pages`. La commande le renomme `apropos.md` en même temps.
+
+</Exemple>
+
+### Supprimer en sécurité : `rmdir` et `rm`
+
+C'est ici qu'il faut redoubler de prudence. Quand tu supprimes un fichier depuis l'interface graphique, il va dans la corbeille. Au terminal, `rm` (*remove*) ne déplace rien dans une corbeille : il efface directement et irrévocablement[^ubuntu-ligne-commande-doc].
+
+Pour supprimer un dossier, tu as deux outils selon le cas :
+
+- `rmdir` ne supprime *que les dossiers vides*[^gnu-rmdir]. S'il reste ne serait-ce qu'un fichier ou un sous-dossier dedans, `rmdir` refuse et renvoie une erreur[^gnu-rmdir]. C'est une excellente sécurité quand tu veux faire le ménage sans risque. Avec `rmdir -p a/b/c`, il supprime `c`, puis `b`, puis `a`, tant que chacun devient vide[^gnu-rmdir].
+- `rm` supprime des fichiers, et par défaut il refuse de supprimer un dossier[^gnu-rm]. Pour effacer un dossier et tout son contenu, il faut ajouter `-r` (`rm -r`)[^gnu-rm].
+
+<Attention>
+
+Ne tape jamais `rm -r` à la légère, surtout avec une étoile (`*`) ou un espace mal placé. GNU `rm` bloque par défaut la suppression de `/` avec `-r`[^gnu-rm]. Mais il ne t'empêchera pas d'effacer tes propres projets.
+
+</Attention>
+
+Avant d'effacer plusieurs fichiers ou un dossier plein, protège-toi avec l'option `-i` ou `-I` :
+
+- `rm -i` demande confirmation avant *chaque* fichier[^gnu-rm]. Tape `y` pour supprimer, `n` pour garder, ou `Ctrl+C` pour arrêter[^ubuntu-ligne-commande-doc].
+- `rm -I` (avec un `i` majuscule) pose la question *une seule fois*. Cela arrive si tu supprimes plus de trois fichiers ou avec `-r`[^gnu-rm].
+
+Tu peux aussi combiner `-r` et `-i` en écrivant `rm -ri dossier` pour vérifier chaque élément avant de l'effacer.
+
+<Exemple titre="Exemple 3 : nettoyer sans accident">
+
+Aïcha veut supprimer un dossier vide `archives` et l'ancien dossier `pages-sauvegarde`. Elle observe d'abord le refus de `rm` et `rmdir` (sorties relevées le 18 décembre 2026).
+
+```bash
+mkdir archives
+rm pages-sauvegarde
+rmdir pages-sauvegarde
+rmdir archives
+rm -r pages-sauvegarde
+ls
+```
+
+```text
+rm: cannot remove 'pages-sauvegarde': Is a directory
+rmdir: failed to remove 'pages-sauvegarde': Directory not empty
+pages
+scripts
+```
+
+`rm` refuse par défaut d'effacer un dossier (`Is a directory`). `rmdir` refuse aussi car `pages-sauvegarde` contient `karite.md` (`Directory not empty`). `rmdir archives` réussit car `archives` est vide. Enfin, `rm -r pages-sauvegarde` supprime le dossier de sauvegarde et son contenu.
+
+</Exemple>
+
+### Deux erreurs fréquentes
+
+<Erreur titre="cp: -r not specified; omitting directory">
+
+**Symptôme** : tu tapes `cp pages pages-copie` et le terminal répond `cp: -r not specified; omitting directory 'pages'` (relevé le 18 décembre 2026).
+
+**Cause** : par défaut, `cp` ne copie que des fichiers simples et ignore les dossiers[^gnu-cp].
+
+**Correction** : ajoute l'option `-r` pour copier le dossier et tout son contenu :
+
+```bash
+cp -r pages pages-copie
+```
+
+</Erreur>
+
+<Erreur titre="mv écrase un fichier existant sans prévenir">
+
+**Symptôme** : tu tapes `mv brouillon.md karite.md` et ton ancien fichier `karite.md` disparaît, remplacé par le contenu de `brouillon.md`.
+
+**Cause** : si la destination existe déjà et est un fichier, `mv` l'écrase par défaut sans demander confirmation.
+
+**Correction** : vérifie d'abord le contenu du dossier avec `ls`, ou ajoute `-i` pour que `mv` te demande l'autorisation avant d'écraser[^gnu-mv] :
+
+```bash
+mv -i brouillon.md karite.md
+```
+
+</Erreur>
+
+### À toi de jouer
+
+<MiniExercice id="gerer-fichiers-1">
+
+Koffi veut créer un dossier `cooperative-kara` avec deux sous-dossiers : `donnees` et `rapports`. Il veut ensuite créer un fichier vide `ventes.csv` dans `donnees`, puis le copier en `ventes-sauvegarde.csv` dans le même dossier. Écris les trois commandes nécessaires.
+
+<Solution>
+
+```bash
+mkdir -p cooperative-kara/donnees cooperative-kara/rapports
+touch cooperative-kara/donnees/ventes.csv
+cp cooperative-kara/donnees/ventes.csv cooperative-kara/donnees/ventes-sauvegarde.csv
+```
+
+1. `mkdir -p` crée `cooperative-kara` et les deux sous-dossiers en une seule ligne, même si `cooperative-kara` n'existe pas encore.
+2. `touch` crée le fichier vide `ventes.csv` à l'intérieur de `donnees`.
+3. `cp` duplique `ventes.csv` vers `ventes-sauvegarde.csv` sans modifier l'original.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="gerer-fichiers-2">
+
+Dans ton dossier actuel, tu as un dossier vide `vieux-tests` et un dossier `brouillons` contenant deux fichiers (`a.md` et `b.md`). Quelle commande supprime `vieux-tests` sans risque ? Comment supprimer `brouillons` en confirmant chaque fichier ?
+
+<Solution>
+
+```bash
+rmdir vieux-tests
+rm -ri brouillons
+```
+
+- `rmdir vieux-tests` est le plus sûr pour un dossier censé être vide. S'il contient finalement un fichier, la commande échoue sans rien détruire.
+- `rm -ri brouillons` descend récursivement dans `brouillons` (`-r`) tout en demandant confirmation (`-i`) avant chaque fichier et dossier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `mkdir -p` crée un dossier et ses parents manquants en une fois ; `touch` crée un fichier vide.
+- `cp` duplique un fichier, et `cp -r` duplique un dossier entier en laissant l'original intact.
+- `mv` déplace vers un dossier existant ou renomme si la destination est un nouveau nom ; `-i` protège contre l'écrasement.
+- `rmdir` supprime uniquement un dossier vide. `rm` et `rm -r` suppriment définitivement sans corbeille : utilise `-i` ou `-I` en cas de doute.
+
+</Notion>
+
+<Notion id="jokers" titre="Agir sur plusieurs fichiers : les jokers">
+
+Koffi et Aïcha construisent à Lomé le site web d'une coopérative de karité de Kara. Leur dossier de projet contient déjà une douzaine de brouillons en Markdown : `brouillon-1.md`, `brouillon-2.md`, et ainsi de suite. Ils veulent tous les déplacer dans le sous-dossier `archives/`.
+
+Taper douze fois la commande `mv` serait long et pénible. Une faute de frappe sur un nom arriverait vite. Comment agir sur tout un groupe de fichiers en une seule commande ?
+
+### L'idée : laisser le shell faire la liste
+
+Dans le terminal, tu peux utiliser des caractères spéciaux appelés **jokers** (*wildcards*), comme `*` ou `?`. Ils servent à décrire un **motif** (*pattern*) pour sélectionner plusieurs fichiers à la fois[^bash-filename-expansion].
+
+Le point essentiel est simple : le programme que tu lances ne voit jamais le joker. C'est `bash`, ton **shell**, qui lit le motif et cherche les fichiers correspondants dans le dossier[^bash-filename-expansion]. Il remplace ensuite le motif par la liste triée des vrais noms de fichiers[^bash-filename-expansion]. Cette opération porte le nom d'**expansion des noms de fichiers** (*filename expansion*)[^bash-filename-expansion]. On l'appelle aussi couramment **globbing**, d'où vient le terme **glob**.
+
+Voici l'ordre exact des opérations quand tu appuies sur Entrée :
+
+1. Tu tapes une commande contenant un caractère spécial non protégé (`*`, `?` ou `[`)[^bash-filename-expansion].
+2. Juste après avoir découpé ta ligne en mots, `bash` inspecte le dossier ciblé[^bash-shell-expansions].
+3. Il remplace le mot contenant le joker par la liste triée des fichiers qui correspondent[^bash-filename-expansion].
+4. Seulement ensuite, `bash` lance la commande (`ls`, `cp`, `mv` ou `rm`) avec cette liste d'arguments[^bash-filename-expansion].
+
+Imagine un assistant qui prépare tes fiches de récolte sur un bureau. Au lieu de lui dicter douze noms un par un, tu lui donnes une règle simple. Tu lui demandes toutes les fiches dont le nom commence par `kara-`. L'assistant trie la pile et la dépose devant toi avant même que tu commences à travailler.
+
+Cette analogie a deux limites importantes. D'abord, l'assistant n'ouvre pas les tiroirs fermés : `*` ne traverse jamais les sous-dossiers[^bash-filename-expansion]. Ensuite, il ignore les fiches rangées dans une pochette cachée. Les fichiers commençant par un point `.` sont ignorés par défaut[^bash-filename-expansion].
+
+![Schéma en quatre étapes montrant comment bash remplace brouillon-*.md par brouillon-1.md et brouillon-2.md avant de lancer mv](./assets/jokers-schema.svg)
+
+### Les quatre jokers de base
+
+Pour construire tes motifs, `bash` reconnaît trois mécanismes principaux, déclinés en quatre formes courantes ci-dessous[^bash-pattern-matching].
+
+| Joker | Ce qu'il remplace | Exemple | Correspond à | Ne correspond pas à |
+| --- | --- | --- | --- | --- |
+| `*` | Zéro, un ou plusieurs caractères | `*.md` | `index.md`, `a.md`, `karite.md` | `prix.py`, `.gitignore` |
+| `?` | Exactement un caractère | `page-?.md` | `page-1.md`, `page-a.md` | `page-10.md`, `page-.md` |
+| `[abc]` | Un seul caractère parmi `a`, `b` ou `c` | `lot-[12].md` | `lot-1.md`, `lot-2.md` | `lot-3.md`, `lot-12.md` |
+| `[a-z]` | Un seul caractère dans une plage | `lot-[a-c].md` | `lot-a.md`, `lot-b.md`, `lot-c.md` | `lot-d.md` |
+
+Le joker `*` remplace n'importe quelle suite de caractères, y compris une suite vide[^bash-pattern-matching]. Ainsi, `karite*.md` sélectionne à la fois `karite.md` et `karite-kara.md`.
+
+Le joker `?` est plus strict : il exige *exactement un caractère* à cet endroit[^bash-pattern-matching]. C'est utile pour cibler des numéros à un chiffre (`brouillon-?.md`) sans toucher aux nombres à deux chiffres (`brouillon-10.md`).
+
+Les crochets `[...]` sélectionnent *un seul caractère* pris dans la liste écrite entre les crochets[^bash-pattern-matching]. Tu peux lister les caractères un par un (`[abc]`) ou définir une plage (`[0-9]`, `[a-z]`)[^bash-pattern-matching]. Un `!` juste après le crochet ouvrant (`[!0-9]`) inverse la règle : il exclut ces caractères[^bash-pattern-matching].
+
+Les plages de lettres comme `[a-z]` ont toutefois une subtilité. L'ordre des caractères dépend de la langue configurée sur ton système[^bash-pattern-matching]. Dans beaucoup de paramètres de langue du système (*locales*), le tri mélange minuscules et majuscules (`a`, `B`, `b`, `C`, `c`…)[^bash-pattern-matching]. Le motif `[a-c]` peut donc inclure `B` ou `C`[^bash-pattern-matching]. Pour éviter toute surprise, liste les caractères exacts ou vérifie d'abord avec `ls`.
+
+### Ce que les jokers ne font pas
+
+Trois règles de `bash` surprennent souvent les débutants.
+
+D'abord, un joker ne traverse jamais un dossier tout seul. Le séparateur `/` doit toujours être écrit explicitement dans le motif[^bash-filename-expansion]. Par exemple, `*.md` ne regarde que dans le dossier courant. Pour cibler le sous-dossier `pages/`, tu dois écrire `pages/*.md`.
+
+Ensuite, les fichiers cachés dont le nom commence par un point (comme `.gitignore`) sont ignorés par `*` ou `?`[^bash-filename-expansion]. Pour les inclure, le point initial doit apparaître au début du motif, par exemple `.*`[^bash-filename-expansion].
+
+Enfin, si aucun fichier ne correspond, `bash` ne renvoie pas une liste vide par défaut. Il laisse le motif tel quel dans la commande[^bash-filename-expansion]. La commande (comme `ls`) reçoit donc littéralement `*.html` comme nom de fichier. Elle affiche une erreur si elle attend un fichier existant.
+
+### Guillemets et espaces dans les noms de fichiers
+
+Les guillemets doubles (`"..."`) protègent un texte pour que `bash` n'interprète pas les jokers[^bash-double-quotes]. Si tu entoures un joker de guillemets, comme `ls "*.md"`, tu désactives l'expansion[^bash-filename-expansion]. C'est alors la commande (`ls`) qui cherche un vrai fichier nommé littéralement `*.md`[^bash-pattern-matching].
+
+À l'inverse, que se passe-t-il si un fichier s'appelle `fiche karite.md`, avec un espace au milieu ? Quand tu tapes `ls *karite*` sans guillemets, `bash` fait l'expansion *après* avoir découpé la ligne en mots[^bash-shell-expansions]. Il transmet donc `fiche karite.md` comme un seul argument complet à la commande, sans le couper en deux.
+
+En résumé, ne mets pas de guillemets autour d'un joker que tu veux voir développé. Garde les guillemets uniquement pour taper à la main un nom précis contenant un espace.
+
+### Précaution vitale avec `rm`
+
+Sous Linux, la commande `rm` supprime les fichiers définitivement. Il n'existe pas de corbeille ni de commande pour annuler une suppression[^tlcl-manipulating-files]. Combiner `rm` avec un joker comme `*` peut donc effacer tout un dossier en un instant[^tlcl-manipulating-files].
+
+Adopte un réflexe simple avant chaque `rm` avec joker. Tape d'abord la commande avec `ls` à la place de `rm`[^tlcl-manipulating-files]. Vérifie attentivement chaque nom affiché à l'écran. Si la liste est exacte, rappelle la ligne avec la flèche haut et remplace `ls` par `rm`[^tlcl-manipulating-files].
+
+<Exemple titre="Exemple 1 : trier les pages du site avec *, ? et [...]">
+
+Koffi se place dans le dossier du projet de la coopérative. Ce dossier contient `index.md`, `brouillon-1.md`, `brouillon-2.md`, `brouillon-10.md`, `karite-a.md`, `karite-b.md`, `karite-c.md`, `prix.py`, `.gitignore`, `fiche karite.md` et un dossier `archives/`.
+
+Il teste plusieurs motifs avec `ls -1` pour voir un nom par ligne (sortie relevée le 18 décembre 2026) :
+
+```bash
+ls -1 *.md
+```
+
+```text
+brouillon-1.md
+brouillon-10.md
+brouillon-2.md
+fiche karite.md
+index.md
+karite-a.md
+karite-b.md
+karite-c.md
+```
+
+Tous les fichiers terminés par `.md` apparaissent par ordre alphabétique, y compris `fiche karite.md`. En revanche, `prix.py` et le fichier caché `.gitignore` sont absents.
+
+Koffi cible ensuite uniquement les brouillons de `1` à `9`. Puis il sélectionne seulement les fiches `a` et `b` (sortie relevée le 18 décembre 2026) :
+
+```bash
+ls -1 brouillon-?.md
+ls -1 karite-[ab].md
+```
+
+```text
+brouillon-1.md
+brouillon-2.md
+```
+
+```text
+karite-a.md
+karite-b.md
+```
+
+Le motif `brouillon-?.md` exclut `brouillon-10.md`, car `10` contient deux caractères et `?` n'en accepte qu'un.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : motif sans résultat, guillemets et espaces">
+
+Aïcha cherche d'éventuelles pages HTML dans le dossier. Elle essaie aussi par erreur de mettre des guillemets autour de `*.md` (sortie relevée le 18 décembre 2026) :
+
+```bash
+ls *.html
+ls "*.md"
+```
+
+```text
+ls: cannot access '*.html': No such file or directory
+```
+
+```text
+ls: cannot access '*.md': No such file or directory
+```
+
+Dans les deux cas, `ls` indique qu'aucun fichier ne s'appelle littéralement `*.html` ou `*.md`. Pour `*.html`, aucun fichier ne correspondait, donc `bash` a laissé le motif intact. Pour `"*.md"`, les guillemets ont bloqué l'expansion.
+
+Elle vérifie ensuite qu'un joker sans guillemets retrouve bien `fiche karite.md` malgré son espace (sortie relevée le 18 décembre 2026) :
+
+```bash
+ls -1 *karite*
+```
+
+```text
+fiche karite.md
+karite-a.md
+karite-b.md
+karite-c.md
+```
+
+Le motif `*karite*` correspond à tout nom contenant le mot `karite`, même avec des espaces ou des tirets.
+
+</Exemple>
+
+<Erreur titre="Aucun fichier trouvé alors que le dossier en contient">
+
+**Symptôme** : `ls "*.md"` ou `mv *.md archives/` affiche `No such file or directory`, alors que des fichiers `.md` existent.
+
+**Cause** : Soit tu as entouré le joker de guillemets (`"*.md"`), ce qui bloque l'expansion. Soit les fichiers sont dans un sous-dossier, et `*` ne traverse pas `/`.
+
+**Correction** : Retire les guillemets autour du joker et précise le sous-dossier dans le motif si besoin :
+
+```bash
+mv pages/*.md archives/
+```
+
+</Erreur>
+
+<Erreur titre="Supprimer tout le dossier à cause d'un espace avant *">
+
+**Symptôme** : Tu tapes `rm brouillon- *` avec un espace devant l'étoile au lieu de `rm brouillon-*`. Tous les fichiers du dossier disparaissent.
+
+**Cause** : À cause de l'espace, `bash` voit deux arguments séparés : `brouillon-` et `*`. Or `*` correspond à *tous* les fichiers visibles du dossier courant.
+
+**Correction** : Vérifie toujours le résultat avec `ls` avant d'utiliser `rm`, et relis ta commande avant d'appuyer sur Entrée :
+
+```bash
+ls brouillon-*
+rm brouillon-*
+```
+
+</Erreur>
+
+<MiniExercice id="jokers-1">
+
+Le dossier du site contient exactement six éléments : `index.md`, `karite-1.md`, `karite-2.md`, `karite-10.md`, `prix.py` et `.gitignore`.
+
+Sans lancer de terminal, écris la liste exacte des fichiers sélectionnés par chacun de ces quatre motifs :
+
+1. `*.md`
+2. `karite-?.md`
+3. `karite-[12].md`
+4. `*`
+
+<Solution>
+
+1. `*.md` : `index.md`, `karite-1.md`, `karite-10.md`, `karite-2.md`. Tous les fichiers finissant par `.md` sont pris, triés par ordre alphabétique (`10` vient avant `2`).
+2. `karite-?.md` : `karite-1.md` et `karite-2.md`. Le `?` remplace exactement un caractère, donc `karite-10.md` est exclu.
+3. `karite-[12].md` : `karite-1.md` et `karite-2.md`. Les crochets acceptent `1` ou `2` sur un seul caractère.
+4. `*` : `index.md`, `karite-1.md`, `karite-10.md`, `karite-2.md`, `prix.py`. Le fichier caché `.gitignore` est ignoré car il commence par un point.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="jokers-2">
+
+Le dossier d'Aïcha contient `karite-a.md`, `karite-b.md`, `karite-c.md`, `brouillon-1.md`, `brouillon-2.md` et `brouillon-final.md`.
+
+Elle veut copier `karite-a.md` et `karite-b.md` dans un dossier `sauvegarde/`. Elle veut ensuite supprimer `brouillon-1.md` et `brouillon-2.md` sans toucher à `brouillon-final.md`.
+
+Écris dans l'ordre les commandes sûres qu'elle doit taper dans `bash`, en incluant la vérification avant suppression.
+
+<Solution>
+
+```bash
+mkdir -p sauvegarde
+cp karite-[ab].md sauvegarde/
+ls brouillon-?.md
+rm brouillon-?.md
+```
+
+Raisonnement :
+
+- `karite-[ab].md` cible uniquement `karite-a.md` et `karite-b.md`, sans prendre `karite-c.md`.
+- `ls brouillon-?.md` vérifie que seuls `brouillon-1.md` et `brouillon-2.md` seront ciblés (`brouillon-final.md` a cinq caractères après le tiret).
+- Une fois la liste vérifiée, `rm brouillon-?.md` supprime uniquement ces deux fichiers (le motif `brouillon-[12].md` est aussi valide).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le shell (`bash`) remplace les jokers par la liste triée des fichiers correspondants avant d'exécuter la commande.
+- `*` remplace zéro ou plusieurs caractères et `?` remplace un seul caractère.
+- `[abc]` ou `[a-z]` remplace un caractère parmi ceux indiqués.
+- `*` ne traverse pas les sous-dossiers (`/`) et ignore les fichiers cachés commençant par un point (`.`).
+- Ne mets pas de guillemets autour d'un joker, sinon tu désactives son expansion.
+- Teste toujours ton motif avec `ls` avant de lancer `rm`.
+
+</Notion>
+
+<Notion id="trouver-fichiers" titre="Retrouver un fichier : find">
+
+Koffi et Aïcha construisent le site d'une coopérative de karité basée à Kara. Leur dossier `cooperative-kara` contient des fiches Markdown, des images et des scripts Python. Au bout de quelques jours, des dizaines de fichiers s'entassent dans plusieurs sous-dossiers. Comment retrouver les images lourdes ou les fiches récentes sans ouvrir chaque dossier à la main ?
+
+La commande `ls` ne montre qu'un seul dossier à la fois. Pour fouiller toute une **arborescence** (*directory tree*) selon des critères précis, tu utilises la commande `find`.
+
+### Comment `find` parcourt tes dossiers
+
+La commande `find` suit un fonctionnement **récursif** (*recursive*). Elle entre dans un dossier, examine chaque élément, puis plonge dans chaque sous-dossier trouvé[^gnu-findutils]. Tu lui donnes d'abord un point de départ, puis des critères de tri. Sans dossier de départ, `find` démarre dans le dossier courant `.`[^gnu-findutils].
+
+Imagine un inventaire dans l'entrepôt de la coopérative à Kara. Un magasinier n'inspecte pas seulement les caisses posées devant la porte. Il ouvre chaque salle et chaque étagère avec une liste de contrôle. Cette image montre bien la visite complète des lieux, mais elle a une limite. Le magasinier peut ouvrir un sac de karité pour voir dedans. En revanche, `find` ne lit jamais le contenu des fichiers : il examine uniquement leur nom et leurs propriétés.
+
+À chaque entrée rencontrée, `find` évalue tes critères de gauche à droite[^gnu-findutils]. Deux critères placés côte à côte sont reliés par un ET logique implicite[^gnu-findutils]. L'entrée est retenue uniquement si tous les critères sont vrais. Quand les tests réussissent, `find` exécute une action. Par défaut, il affiche le chemin trouvé grâce à l'action implicite `-print`[^gnu-findutils].
+
+![Schéma du fonctionnement de find : point de départ, descente bornée par -maxdepth, évaluation des tests, puis action -print ou -exec](./assets/trouver-fichiers-schema.svg)
+
+### Filtrer par nom sans piéger le shell
+
+Pour chercher un fichier par son nom, tu utilises le test `-name` suivi d'un **motif** (*pattern*)[^gnu-findutils]. Ce motif accepte les jokers comme `*` ou `?`. Il s'applique uniquement au nom final du fichier, sans les dossiers parents[^gnu-findutils].
+
+Attention : `-name` tient compte de la casse, c'est-à-dire de la différence entre majuscules et minuscules[^gnu-findutils]. Un fichier nommé `Brouillon.MD` ne correspond pas au motif `'*.md'`. Pour ignorer la casse, utilise `-iname` à la place de `-name`[^gnu-findutils].
+
+Dès qu'un motif contient un joker, entoure-le de guillemets simples ou doubles, par exemple `'*.md'`[^gnu-findutils]. Sans guillemets, le shell lit l'étoile `*` avant même de lancer `find`[^gnu-bash]. Il la remplace alors par les fichiers du dossier courant qui correspondent au motif[^gnu-bash]. Les guillemets simples bloquent cette transformation : `find` reçoit ainsi le motif intact[^gnu-bash].
+
+### Filtrer par type et limiter la profondeur
+
+Une arborescence mélange fichiers ordinaires, dossiers et liens. Le test `-type` permet de ne garder qu'une sorte d'entrée[^gnu-findutils] :
+
+- `-type f` sélectionne uniquement les fichiers ordinaires[^gnu-findutils] ;
+- `-type d` sélectionne uniquement les dossiers[^gnu-findutils] ;
+- `-type l` sélectionne uniquement les liens symboliques[^gnu-findutils].
+
+Parfois, tu ne veux pas fouiller dix niveaux de sous-dossiers. L'option `-maxdepth` suivie d'un nombre entier limite la descente sous le point de départ[^gnu-findutils]. Avec `-maxdepth 1`, `find` examine seulement le point de départ et son contenu direct. Comme `-maxdepth` est une option globale, place-la toujours juste après le point de départ, avant tes tests[^gnu-findutils].
+
+<Exemple titre="Exemple 1 : retrouver les fiches Markdown du site">
+
+Koffi veut lister toutes les fiches Markdown de `cooperative-kara`, quelle que soit la casse de l'extension. Ensuite, il veut voir uniquement les fichiers à la racine du projet. Sortie relevée le 18 décembre 2026 avec GNU findutils 4.10.0 :
+
+```bash
+find cooperative-kara -type f -iname '*.md'
+```
+
+```text
+cooperative-kara/pages/beurre.md
+cooperative-kara/pages/Brouillon.MD
+cooperative-kara/pages/savon.md
+cooperative-kara/README.md
+```
+
+```bash
+find cooperative-kara -maxdepth 1 -type f
+```
+
+```text
+cooperative-kara/README.md
+```
+
+La première commande descend dans `pages/` et repère `Brouillon.MD` grâce à `-iname`. La seconde reste au premier niveau grâce à `-maxdepth 1` et ignore les sous-dossiers.
+
+</Exemple>
+
+### Filtrer par taille et par date de modification
+
+Sur un forfait mobile limité, Aïcha veut repérer les images lourdes avant de les publier. Le test `-size` filtre les fichiers selon leur taille[^gnu-findutils]. Tu écris un nombre suivi d'une lettre d'unité : `c` pour les octets, `k` pour les kibioctets (`KiB`, 1 024 octets), `M` pour les mébioctets (`MiB`) et `G` pour les gibioctets (`GiB`)[^gnu-findutils]. Sans lettre d'unité, `find` compte en blocs de 512 octets[^gnu-findutils].
+
+Tu ajoutes `+` devant le nombre pour « plus grand que », ou `-` pour « plus petit que »[^gnu-findutils]. Sans signe, le test cherche une valeur exacte[^gnu-findutils]. Ainsi, `-size +50k` cherche les fichiers qui dépassent 50 KiB. Attention à l'arrondi : `find` arrondit toujours la taille réelle vers l'unité supérieure avant de comparer[^gnu-findutils]. Un fichier de 100 octets pèse donc 1 MiB arrondi et échoue au test `-size -1M`[^gnu-findutils].
+
+Pour suivre les fichiers récents, tu utilises `-mtime` suivi d'un nombre de jours, comptés par tranches de 24 heures[^gnu-findutils]. Ce nombre est arrondi vers le bas : `0` signifie moins de 24 heures, `1` entre 24 et 48 heures[^gnu-findutils]. Avec `-`, `-mtime -7` trouve les fichiers modifiés il y a moins de 7 jours[^gnu-findutils]. Avec `+`, `-mtime +30` trouve les fichiers modifiés il y a plus de 30 jours[^gnu-findutils].
+
+<Exemple titre="Exemple 2 : repérer les images récentes et volumineuses">
+
+Aïcha vérifie dans `cooperative-kara/assets` quelles images dépassent 50 KiB et datent de moins de 7 jours. Sortie relevée le 18 décembre 2026 avec GNU findutils 4.10.0 :
+
+```bash
+find cooperative-kara/assets -type f -size +50k -mtime -7
+```
+
+```text
+cooperative-kara/assets/banniere.jpg
+```
+
+L'image `icone.png` (12 KiB) est ignorée car elle ne vérifie pas `-size +50k`. Les deux tests étant reliés par un ET implicite, seule `banniere.jpg` (80 KiB) s'affiche.
+
+</Exemple>
+
+### Lancer une commande sur les fichiers trouvés
+
+Afficher des chemins est utile, mais tu peux aussi agir sur chaque résultat avec `-exec`. Dès que `find` voit `-exec`, il n'applique plus l'affichage par défaut `-print`[^gnu-findutils].
+
+Dans `-exec`, tu écris la commande à lancer, puis `{}` là où `find` insère le chemin trouvé[^posix-find]. Tu termines l'action par `\;` ou par `+`[^posix-find]. L'antislash sert de **caractère d'échappement** (*escape character*). Il empêche le shell de couper la ligne au point-virgule avant que `find` ne le lise[^gnu-bash].
+
+La différence entre `\;` et `+` change la vitesse d'exécution :
+
+- avec `\;`, `find` lance la commande une fois séparément pour chaque fichier trouvé[^posix-find] ;
+- avec `{} +`, `find` groupe un maximum de chemins dans un seul appel, ce qui évite de relancer le programme cent fois[^gnu-findutils].
+
+Pour utiliser `+`, le bloc `{}` doit être placé tout à la fin, juste avant le `+`[^gnu-findutils].
+
+<Exemple titre="Exemple 3 : compter les lignes des fiches Markdown">
+
+Koffi veut compter les lignes des fiches dans `cooperative-kara/pages` avec `wc -l`. Il compare la version en lot (`+`) et la version fichier par fichier (`\;`). Sortie relevée le 18 décembre 2026 avec GNU findutils 4.10.0 :
+
+```bash
+find cooperative-kara/pages -type f -iname '*.md' -exec wc -l {} +
+```
+
+```text
+ 2 cooperative-kara/pages/beurre.md
+ 1 cooperative-kara/pages/Brouillon.MD
+ 4 cooperative-kara/pages/savon.md
+ 7 total
+```
+
+```bash
+find cooperative-kara/pages -type f -iname '*.md' -exec wc -l {} \;
+```
+
+```text
+2 cooperative-kara/pages/beurre.md
+1 cooperative-kara/pages/Brouillon.MD
+4 cooperative-kara/pages/savon.md
+```
+
+Avec `+`, `wc -l` reçoit tous les fichiers en une fois et affiche `7 total`. Avec `\;`, `wc -l` tourne trois fois séparément et n'affiche aucun total.
+
+</Exemple>
+
+### Les erreurs fréquentes avec `find`
+
+<Erreur titre="find: paths must precede expression">
+
+**Symptôme** : tu tapes `find . -name *.md` et le terminal affiche cette erreur (relevée le 18 décembre 2026 avec GNU findutils 4.10.0) :
+
+```text
+find: paths must precede expression: `a.md'
+find: possible unquoted pattern after predicate `-name'?
+```
+
+**Cause** : tu as oublié les guillemets autour de `*.md`. Le shell a remplacé `*.md` par `a.md b.md` avant de lancer `find`, ce qui casse la commande[^gnu-findutils][^gnu-bash]. Même avec un seul fichier `.md` à la racine, `find` ratera tous les sous-dossiers.
+
+**Correction** : entoure toujours le motif de guillemets simples :
+
+```bash
+find . -name '*.md'
+```
+
+</Erreur>
+
+<Erreur titre="find . -type f -size -1M ne renvoie que les fichiers vides">
+
+**Symptôme** : tu lances `find cooperative-kara -type f -size -1M`, mais `find` n'affiche que les fichiers de 0 octet.
+
+**Cause** : `find` arrondit la taille de chaque fichier à l'unité supérieure avant de tester[^gnu-findutils]. Un fichier de 1 octet ou de 80 KiB devient 1 MiB arrondi. Comme `-1M` exige moins de 1 MiB, seul un fichier vide (0 octet) passe[^gnu-findutils].
+
+**Correction** : utilise une unité plus petite, comme le kibioctet (`k`) ou l'octet (`c`) :
+
+```bash
+find cooperative-kara -type f -size -1024k
+```
+
+</Erreur>
+
+<MiniExercice id="trouver-fichiers-1">
+
+Koffi veut lister uniquement les dossiers dans `cooperative-kara`, sans descendre à plus de 2 niveaux de profondeur. Écris la commande `find` complète.
+
+<Solution>
+
+Indique le point de départ `cooperative-kara`, place `-maxdepth 2` juste après, puis ajoute `-type d` pour garder uniquement les dossiers :
+
+```bash
+find cooperative-kara -maxdepth 2 -type d
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="trouver-fichiers-2">
+
+Aïcha veut afficher les 5 premières lignes de chaque script `.py` du projet `cooperative-kara` avec `head -n 5`. Elle souhaite lancer `head` le moins de fois possible. Écris la commande `find` correspondante.
+
+<Solution>
+
+Filtre les fichiers ordinaires (`-type f`) dont le nom finit par `.py` (`-name '*.py'` entre guillemets). Ajoute ensuite `-exec ... {} +` pour tout grouper en un appel à `head` :
+
+```bash
+find cooperative-kara -type f -name '*.py' -exec head -n 5 {} +
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `find` parcourt les sous-dossiers depuis un point de départ (`.` par défaut) et relie les tests par un ET implicite.
+- Entoure les motifs de `-name` et `-iname` de guillemets (`'*.md'`) pour bloquer l'expansion par le shell.
+- Utilise `-type f` pour les fichiers, `-type d` pour les dossiers et `-maxdepth N` au début pour limiter la profondeur.
+- Avec `-size` et `-mtime`, `+n` signifie plus grand et `-n` plus petit ; choisis `k` ou `c` pour éviter l'arrondi à `1M`.
+- Utilise `-exec commande {} +` pour traiter les résultats en lot, ou `\;` pour lancer la commande fichier par fichier.
+
+</Notion>
+
+<Notion id="lire-chercher" titre="Lire un fichier et chercher dedans avec grep">
+
+À Lomé, Koffi et Aïcha construisent le site d'une coopérative de karité basée à Kara. Le projet contient déjà plusieurs pages Markdown, un catalogue de produits et un petit script Python. Un matin, la présidente de la coopérative demande à vérifier le prix du beurre brut. Le fichier `catalogue.md` fait une quinzaine de lignes. Le journal d'accès du serveur, lui, en compte plus de deux mille. Comment lire un fichier dans le terminal sans ouvrir un éditeur lourd ? Et comment repérer une ligne précise dans dix fichiers différents en une seconde ?
+
+Le terminal offre trois outils complémentaires pour répondre à ce besoin. Tous lisent les fichiers sans jamais les modifier. Chaque outil répond toutefois à une taille de texte ou à un besoin différent.
+
+### Afficher un fichier court avec `cat`
+
+Lorsque le fichier contient peu de lignes, tu veux voir son contenu tout de suite. La commande `cat` lit un ou plusieurs fichiers et envoie leur texte vers la sortie standard (vue en détail à la leçon suivante)[^man-cat]. Sur ton écran, tout s'affiche d'un seul coup. Son nom vient de l'anglais *concatenate* (concaténer), car elle colle aussi plusieurs fichiers bout à bout[^man-cat].
+
+Pour afficher les numéros devant chaque ligne, ajoute l'option `-n`[^man-cat]. Une option (comme `-n`) est un argument facultatif placé après la commande pour en modifier le comportement.
+
+L'intérêt de `cat` est sa rapidité sur un petit fichier de configuration ou une courte page. Sur un fichier de mille lignes, tout défile trop vite et tu ne vois plus que la fin.
+
+### Feuilleter un fichier long avec `less`
+
+Quand un fichier dépasse ton écran, tu as besoin de lire page par page. La commande `less` affiche le début du fichier dans le terminal[^man-less]. Contrairement à un éditeur complet, `less` ne charge pas tout le fichier au démarrage[^man-less]. Il reste donc rapide même sur de gros journaux.
+
+Dans `less`, la barre d'espace fait défiler d'une page vers le bas[^man-less]. La touche `b` remonte d'une page vers le haut[^man-less]. Pour chercher un mot, tape `/` suivi du texte, puis valide avec Entrée. La commande saute vers l'avant jusqu'à la ligne correspondante[^man-less]. Par défaut, cette recherche distingue les majuscules des minuscules[^man-less]. Pour quitter `less` et retrouver l'invite du terminal, appuie sur `q`[^man-less].
+
+### Filtrer les lignes avec `grep`
+
+Feuilleter un fichier à la main fonctionne bien pour un seul document. Mais Koffi veut retrouver toutes les mentions du mot « karité » dans les douze pages du site. Ouvrir chaque fichier prendrait trop de temps. C'est le rôle de **grep**. Cet outil inspecte des fichiers ligne par ligne et affiche celles qui contiennent le texte cherché.
+
+La syntaxe générale s'écrit `grep [option]... [motifs] [fichier]...`[^gnu-grep-invoking]. Tu indiques d'abord les options, puis le **motif** (*pattern*) cherché, puis les fichiers à fouiller[^gnu-grep-invoking]. En règle générale, place le motif entre guillemets simples ou doubles dans le terminal[^gnu-grep-invoking]. Sans guillemets, le shell risque de couper un motif qui contient des espaces. Il peut aussi interpréter des caractères spéciaux avant `grep`.
+
+Lorsque tu cherches dans plusieurs fichiers, `grep` affiche le nom du fichier devant chaque ligne trouvée[^gnu-grep-prefix]. Tu sais ainsi tout de suite quelle page modifier.
+
+### Les options essentielles de `grep`
+
+Tu peux combiner plusieurs options courtes pour adapter la recherche à chaque situation :
+
+- `-i` ignore la différence entre majuscules et minuscules : `Karité` et `karité` correspondent tous les deux[^gnu-grep-matching].
+- `-n` ajoute devant chaque ligne trouvée son numéro de ligne, en commençant à `1`[^gnu-grep-prefix].
+- `-r` parcourt récursivement tous les fichiers d'un dossier et de ses sous-dossiers[^gnu-grep-files]. Sans nom de fichier ni dossier, `grep -r` fouille le dossier de travail courant[^gnu-grep-files].
+- `-v` inverse le filtre : `grep` affiche uniquement les lignes sans le motif[^gnu-grep-matching]. C'est utile pour masquer des lignes de bruit dans un journal.
+- `-c` remplace les lignes par un compteur : il affiche le nombre de lignes trouvées par fichier[^gnu-grep-output].
+
+### Écrire un motif simple avec une regex
+
+Parfois, tu ne cherches pas un mot fixe, mais une forme de ligne. Tu peux cibler les titres Markdown qui commencent par `#`, ou les prix finissant par `FCFA`. Pour décrire cette forme, `grep` utilise une **regex** (abréviation de *regular expression*, expression régulière).
+
+Dans les motifs de base de `grep`, quatre symboles couvrent la majorité des besoins :
+
+- Le point `.` remplace n'importe quel caractère unique[^gnu-grep-regex].
+- L'étoile `*` répète l'élément qui la précède zéro fois ou plus[^gnu-grep-regex].
+- L'accent circonflexe `^` ancre la recherche au tout début de la ligne[^gnu-grep-anchoring].
+- Le dollar `$` ancre la recherche à la toute fin de la ligne[^gnu-grep-anchoring].
+
+Pense à un grand registre papier posé sur le bureau de la coopérative à Kara. La commande `cat` lit toute la page à voix haute d'une traite. La commande `less` te laisse tourner les pages une à une avec un marque-page. La commande `grep` pose un calque opaque sur le registre : seul le mot choisi reste visible. Cette image a une limite : sur papier, tu peux rayer une ligne au stylo. Dans le terminal, `cat`, `less` et `grep` ne modifient jamais les fichiers sur ton disque.
+
+![Schéma de décision montrant trois outils selon le besoin : cat pour afficher un fichier court d'un coup, less pour feuilleter un fichier long avec / et q, et grep avec ses options (-i, -n, -r, -v, -c) pour filtrer des lignes.](./assets/lire-chercher-schema.svg)
+
+<Exemple titre="Exemple 1 : lire un fichier court avec cat et feuilleter un journal avec less">
+
+Aïcha vérifie les tarifs du catalogue dans `catalogue.md`. Le fichier compte cinq lignes : elle utilise `cat -n` pour voir les numéros de ligne.
+
+```bash
+cat -n catalogue.md
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+     1  # Catalogue Kara Karite
+     2  - Beurre brut 1 kg : 2500 FCFA
+     3  - Savon karite 100 g : 600 FCFA
+     4  - Huile de karite 250 ml : 1800 FCFA
+     5  - Baume levres : 1200 FCFA
+```
+
+La sortie affiche tout le fichier numéroté d'un seul bloc. Elle reste parfaitement lisible sur un petit écran.
+
+Ensuite, Koffi inspecte `acces.log`, un journal de deux mille lignes. Avec `cat`, le texte défilerait trop vite. Il ouvre le fichier avec `less` pour chercher la première erreur `500` :
+
+```bash
+less acces.log
+# Dans less : taper /500 puis Entrée pour sauter à la ligne
+# Taper q pour quitter less
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+192.168.1.14 - "GET /catalogue.md" 200
+192.168.1.22 - "POST /commande" 500
+:
+```
+
+Grâce à `/500`, `less` saute directement sur la ligne problématique. Koffi n'a pas besoin de lire les centaines de requêtes précédentes. La touche `q` referme ensuite l'affichage proprement.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : filtrer avec grep et ses options (-i, -n, -c, -v)">
+
+Aïcha cherche toutes les lignes qui parlent de `karite` dans `catalogue.md`. Elle veut ignorer les majuscules et voir chaque numéro de ligne. Elle combine `-i` et `-n` dans `-in` :
+
+```bash
+grep -in 'karite' catalogue.md
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+1:# Catalogue Kara Karite
+3:- Savon karite 100 g : 600 FCFA
+4:- Huile de karite 250 ml : 1800 FCFA
+```
+
+La ligne 1 ressort aussi grâce à `-i`, même avec une majuscule à `Karite`.
+
+Elle compte ensuite ces lignes avec `-c`, puis affiche les lignes sans `karite` avec `-v` :
+
+```bash
+grep -ic 'karite' catalogue.md
+grep -iv 'karite' catalogue.md
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+3
+- Beurre brut 1 kg : 2500 FCFA
+- Baume levres : 1200 FCFA
+```
+
+La première commande renvoie uniquement le total `3`. La seconde commande exclut ces trois lignes et montre les deux produits restants.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : chercher dans un dossier avec -r et utiliser des motifs simples">
+
+Le site de la coopérative possède maintenant un dossier `pages/` avec plusieurs fichiers Markdown. Koffi veut lister tous les titres Markdown dans ce dossier. Il combine `-rn` avec l'ancre `^` pour cibler les lignes qui commencent par `#` :
+
+```bash
+grep -rn '^#' pages/
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+pages/accueil.md:1:# Cooperative Femmes de Kara
+pages/accueil.md:5:## Notre histoire
+pages/produits.md:1:# Nos produits au karite
+pages/contact.md:1:# Nous trouver a Lome et Kara
+```
+
+Le préfixe `pages/accueil.md:5:` donne le chemin du fichier et le numéro de ligne. Grâce à `^`, un `#` au milieu d'une phrase est ignoré.
+
+Enfin, Koffi cherche les lignes qui contiennent `karite` suivi de `250` plus loin, ou finissent par `FCFA` :
+
+```bash
+grep -n 'karite.*250' catalogue.md
+grep -n 'FCFA$' catalogue.md
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+4:- Huile de karite 250 ml : 1800 FCFA
+2:- Beurre brut 1 kg : 2500 FCFA
+3:- Savon karite 100 g : 600 FCFA
+4:- Huile de karite 250 ml : 1800 FCFA
+5:- Baume levres : 1200 FCFA
+```
+
+Le motif `.*` accepte n'importe quelle suite de caractères entre `karite` et `250`. L'ancre `$` garantit que `FCFA` termine bien la ligne.
+
+</Exemple>
+
+<Erreur titre="Motif sans guillemets coupé par le shell">
+
+**Symptôme :** tu tapes `grep beurre brut catalogue.md` et `grep` répond `grep: brut: No such file or directory`.
+
+**Cause :** sans guillemets, le shell découpe ta commande sur chaque espace. Il croit que `beurre` est le motif et que `brut` est un fichier.
+
+**Correction :** entoure toujours ton motif de guillemets simples, surtout avec un espace ou des symboles comme `$` :
+
+```bash
+grep 'beurre brut' catalogue.md
+```
+
+</Erreur>
+
+<Erreur titre="Oublier -r sur un dossier ou lancer grep -r sans cible">
+
+**Symptôme :** tu tapes `grep 'karite' pages/` et `grep` répond `grep: pages/: Is a directory`. À l'inverse, `grep -r 'karite'` sans dossier affiche des dizaines de fichiers inattendus.
+
+**Cause :** par défaut, `grep` attend des fichiers, pas un dossier. Avec `-r` sans cible, il fouille tout ton dossier de travail courant.
+
+**Correction :** ajoute `-r` sur un dossier, et indique toujours ce dossier :
+
+```bash
+grep -rn 'karite' pages/
+```
+
+</Erreur>
+
+<MiniExercice id="lire-chercher-1">
+
+Koffi se trouve devant trois situations sur le projet de Kara. Quelle commande et quelles options doit-il lancer dans chaque cas ?
+
+1. Lire d'un coup le fichier `README.md` qui fait 12 lignes.
+2. Ouvrir `ventes_2026.log` (4 000 lignes), chercher le mot `ERREUR` puis refermer le lecteur.
+3. Afficher avec leur numéro de ligne toutes les occurrences de `lome` (casse ignorée) dans `pages/contact.md`.
+
+<Solution>
+
+1. `cat README.md` : le fichier est court, `cat` l'affiche entièrement d'un coup.
+2. `less ventes_2026.log`, puis `/ERREUR` et Entrée pour sauter à l'erreur, puis `q` pour quitter.
+3. `grep -in 'lome' pages/contact.md` : `-i` ignore la casse et `-n` affiche le numéro de ligne.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="lire-chercher-2">
+
+Dans le dossier `commandes/`, chaque ligne a le format `STATUT;client;montant`, par exemple `PAYE;Koffi;2500`. Écris deux commandes `grep` :
+
+1. Compter par fichier, dans tout `commandes/`, les lignes qui commencent par `PAYE` (casse ignorée).
+2. Afficher, avec le fichier et le numéro de ligne, les lignes de `commandes/` qui ne contiennent pas `ANNULE`.
+
+<Solution>
+
+1. `grep -ric '^PAYE' commandes/` : `-r` parcourt le dossier et `-i` ignore la casse. L'option `-c` compte les lignes par fichier et `^` ancre au début.
+2. `grep -rnv 'ANNULE' commandes/` : `-r` parcourt le dossier et `-n` numérote les lignes. L'option `-v` exclut les lignes contenant `ANNULE`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Utilise `cat` pour lire un fichier court, et `less` pour feuilleter un fichier long (`/` et `q`).
+- `grep 'motif' fichier` affiche uniquement les lignes correspondantes ; protège toujours le motif avec des guillemets.
+- Combine les options de `grep` : `-i` (casse), `-n` (numéro), `-r` (sous-dossiers), `-v` (inverser), `-c` (compter).
+- Utilise `^` (début), `$` (fin), `.` (un caractère) et `*` (répétition) pour cibler tes recherches.
+
+</Notion>
+
+<Notion id="redirections" titre="Envoyer la sortie dans un fichier : les redirections">
+
+À Lomé, Koffi et Aïcha préparent le site web de la coopérative de karité de Kara. Leur dossier contient déjà des dizaines de pages Markdown et un petit script Python de vérification. Koffi lance `find` ou `grep` pour lister les pages. Des centaines de lignes défilent alors à l'écran. Elles disparaissent trop vite pour être relues tranquillement. Pire, si un dossier pose problème, les messages d'erreur se mélangent aux résultats utiles. Comment enregistrer la sortie dans un fichier, séparer les erreurs ou jeter ce qui ne sert pas ?
+
+### Les trois flux de chaque programme
+
+Sous Linux, tout programme reçoit à son démarrage trois canaux déjà ouverts pour échanger des données[^man7-stdin]. On appelle chacun de ces canaux un **flux** (*stream*, notion déjà rencontrée en Python)[^man7-stdin]. Par défaut, ces trois flux sont reliés à ton terminal[^man7-stdin]. Chaque flux porte un nom abrégé et un numéro entier fixe, appelé descripteur de fichier[^man7-stdin].
+
+| Numéro | Nom | Signification | Branchement par défaut |
+| --- | --- | --- | --- |
+| `0` | `stdin` | Entrée standard | Clavier du terminal |
+| `1` | `stdout` | Sortie standard | Écran du terminal |
+| `2` | `stderr` | Sortie d'erreur | Écran du terminal |
+
+Le canal `0` est l'entrée standard, notée **stdin** (*standard input*)[^man7-stdin]. C'est par là que la commande lit ce que tu tapes au clavier[^man7-stdin]. Le canal `1` est la sortie standard, notée **stdout** (*standard output*)[^man7-stdin]. Le programme y écrit ses résultats normaux, comme la liste des fichiers trouvée par `find`[^man7-stdin]. Le canal `2` est la sortie d'erreur, notée **stderr** (*standard error*, déjà vue en Python)[^man7-stdin]. Le programme y envoie uniquement ses messages d'erreur ou de diagnostic[^man7-stdin].
+
+Pourquoi séparer `1` et `2` alors que les deux s'affichent au même endroit ? Imagine que tu génères un inventaire des pages du site dans un fichier texte. Si un dossier est inaccessible, le message « Permission denied » risque de salir ta liste. Grâce à cette séparation, tu peux ranger les résultats d'un côté et les erreurs de l'autre.
+
+### Comment fonctionnent les redirections
+
+Pour comprendre ce mécanisme, imagine un moulin à karité équipé de trois tuyaux numérotés. Le tuyau `0` amène les noix depuis un panier placé devant toi (le clavier). Le tuyau `1` verse le beurre filtré dans une bassine propre (l'écran). Le tuyau `2` évacue les coques cassées dans une autre bassine, posée juste à côté (l'écran aussi). Faire une **redirection** (*redirection*), c'est déplacer l'embout d'un tuyau avant de démarrer le moulin. Tu le diriges ainsi vers un autre récipient, comme un fichier[^bash-ref].
+
+Cette image aide à retenir l'idée, mais elle a deux limites importantes. D'abord, le shell Bash ne déplace pas les tuyaux au hasard pendant que la commande tourne. Il lit et applique les redirections avant d'exécuter la commande, strictement de gauche à droite[^bash-ref]. Ensuite, l'opérateur d'écriture simple vide d'abord le récipient cible avant d'y verser la moindre goutte[^bash-ref].
+
+![Schéma des trois flux d'une commande Linux : 0 stdin depuis le clavier ou un fichier, 1 stdout vers un fichier avec simple ou double chevron, 2 stderr vers un fichier d'erreurs, ou 1 et 2 réunis ou jetés dans /dev/null.](./assets/redirections-schema.svg)
+
+### Enregistrer la sortie : écraser (`>`) ou ajouter (`>>`)
+
+Pour envoyer la sortie normale (`stdout`) vers un fichier au lieu de l'écran, utilise l'opérateur `>`[^bash-ref]. Quand tu ne précises aucun numéro devant `>`, Bash comprend automatiquement qu'il s'agit du canal `1` (`stdout`)[^bash-ref]. Si le fichier cible n'existe pas, Bash le crée[^bash-ref]. Si ce fichier existe déjà, Bash le vide entièrement avant d'y écrire la nouvelle sortie[^bash-ref]. Il le tronque à zéro octet.
+
+Pour conserver le contenu d'un fichier existant et écrire à la suite, utilise l'opérateur double `>>`[^bash-ref]. Si le fichier n'existe pas encore, Bash le crée quand même[^bash-ref]. S'il existe déjà, chaque exécution ajoute les nouvelles lignes à la fin[^linuxcommand-redirection]. Le fichier grandit sans rien perdre. C'est l'opérateur idéal pour tenir un journal d'opérations.
+
+<Attention>
+
+L'opérateur `>` efface sans confirmation tout ce que contenait le fichier cible[^bash-ref]. Relis toujours le nom du fichier après `>` avant d'appuyer sur Entrée, surtout sur les fichiers du projet. En cas de doute, utilise `>>` ou choisis un nouveau nom de fichier.
+
+</Attention>
+
+### Isoler ou réunir les erreurs (`2>`, `2>&1`, `&>`)
+
+Pour détourner uniquement les messages d'erreur (`stderr`), place le numéro `2` juste devant le signe `>` (sans espace)[^bash-ref]. Ainsi, `commande 2> erreurs.log` enregistre les erreurs dans `erreurs.log`. La sortie normale continue de s'afficher à l'écran[^bash-ref]. De la même façon, `2>> erreurs.log` ajoute les nouvelles erreurs à la fin du fichier existant[^bash-ref].
+
+Parfois, Koffi et Aïcha veulent tout enregistrer au même endroit : les résultats normaux et les erreurs. Bash propose pour cela le raccourci `&> journal.log`, qui envoie à la fois `stdout` et `stderr` dans `journal.log`[^bash-ref]. Pour ajouter à la fin sans écraser, Bash propose `&>> journal.log`[^bash-ref].
+
+Tu rencontreras aussi très souvent une autre écriture : `> journal.log 2>&1`[^bash-ref]. Elle signifie exactement la même chose que `&> journal.log`[^bash-ref]. Comment se lit-elle ? Bash lit de gauche à droite[^bash-ref]. D'abord, `> journal.log` branche le canal `1` sur le fichier `journal.log`[^bash-ref]. Ensuite, `2>&1` demande au canal `2` de copier la destination actuelle du canal `1`[^bash-ref]. Comme le canal `1` pointe déjà vers `journal.log`, le canal `2` y pointe à son tour[^bash-ref].
+
+### Lire depuis un fichier (`<`) et jeter dans `/dev/null`
+
+La redirection fonctionne aussi dans l'autre sens, pour l'entrée standard (`stdin`, canal `0`)[^bash-ref]. Sans numéro devant, `<` désigne le canal `0`[^bash-ref]. Il ouvre un fichier en lecture pour nourrir la commande à la place du clavier[^bash-ref]. Par exemple, `grep "karité" < accueil.md` lit directement le texte de `accueil.md` sur son entrée standard.
+
+Enfin, que faire quand une commande affiche des erreurs inutiles que tu ne veux pas sauvegarder ? Sous Linux, le fichier spécial `/dev/null` sert de trou noir silencieux[^man7-null]. Toute donnée écrite dans `/dev/null` est immédiatement jetée par le système[^man7-null]. Si tu le lis avec `< /dev/null`, il renvoie aussitôt une fin de fichier, sans aucune donnée[^man7-null]. Combiné à `2>`, `2> /dev/null` masque les messages d'erreur[^bash-ref][^man7-null]. Aucun fichier n'est créé sur le disque.
+
+<Exemple titre="Exemple 1 : Koffi enregistre la liste des pages avec > puis ajoute une note avec >>">
+
+Koffi veut garder une trace écrite des pages Markdown du site de la coopérative. Il lance d'abord `find` avec `>`. Il ajoute ensuite une remarque à la fin avec `>>` (sortie relevée le 18 décembre 2026 sous Bash).
+
+```bash
+find pages -name "*.md" > inventaire.txt
+echo "--- Vérifié par Koffi ---" >> inventaire.txt
+cat inventaire.txt
+```
+
+```text
+pages/accueil.md
+pages/cooperative.md
+pages/produits.md
+--- Vérifié par Koffi ---
+```
+
+La première commande crée `inventaire.txt` sans rien afficher à l'écran. La seconde ajoute la ligne de signature à la fin du fichier au lieu de tout effacer.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : Aïcha sépare les erreurs, puis les jette dans /dev/null">
+
+Aïcha vérifie deux dossiers : `pages`, qui existe, et `brouillons`, qui n'existe pas encore. Elle sépare la sortie normale et l'erreur, puis masque l'erreur avec `/dev/null` (sortie relevée le 18 décembre 2026 sous Bash).
+
+```bash
+ls pages brouillons > trouves.txt 2> erreurs.txt
+cat trouves.txt
+cat erreurs.txt
+ls pages brouillons 2> /dev/null
+```
+
+```text
+pages:
+accueil.md
+cooperative.md
+produits.md
+ls: cannot access 'brouillons': No such file or directory
+pages:
+accueil.md
+cooperative.md
+produits.md
+```
+
+Avec `> trouves.txt 2> erreurs.txt`, `ls` range la liste des fichiers d'un côté et le message d'erreur de l'autre. Avec `2> /dev/null`, le message d'erreur disparaît et seuls les fichiers trouvés s'affichent à l'écran.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : Tout enregistrer dans un journal et lire depuis un fichier">
+
+Koffi réunit tout dans un seul fichier avec `&> tout.log`. Il cherche ensuite un mot dans `pages/accueil.md` avec `<` (sortie relevée le 18 décembre 2026 sous Bash).
+
+```bash
+ls pages brouillons &> tout.log
+grep "Kara" < pages/accueil.md
+```
+
+```text
+Coopérative de karité de Kara
+```
+
+La première commande reste silencieuse car `stdout` et `stderr` sont tous les deux partis dans `tout.log`. La seconde lit `pages/accueil.md` sur son entrée standard et n'affiche que la ligne contenant « Kara ».
+
+</Exemple>
+
+<Erreur titre="Un fichier important se retrouve vide après une commande">
+
+**Symptôme :** Aïcha veut ajouter une nouvelle ligne à `inventaire.txt`, mais après sa commande, toutes les anciennes lignes ont disparu.
+
+**Cause :** Elle a tapé `>` au lieu de `>>`. L'opérateur `>` tronque le fichier existant à zéro octet avant d'écrire la nouvelle ligne[^bash-ref].
+
+**Correction :** Utilise toujours `>>` pour ajouter à la fin d'un fichier existant :
+
+```bash
+echo "pages/contact.md" >> inventaire.txt
+```
+
+</Erreur>
+
+<Erreur titre="Les messages d'erreur continuent de s'afficher à l'écran avec 2>&1">
+
+**Symptôme :** Koffi tape `ls pages brouillons 2>&1 > tout.log`, mais l'erreur sur `brouillons` s'affiche encore dans le terminal.
+
+**Cause :** Bash traite les redirections de gauche à droite[^bash-ref]. Ici, `2>&1` copie d'abord la destination actuelle de `stdout` (l'écran) vers `stderr`[^bash-ref]. Ensuite, `> tout.log` déplace `stdout` vers le fichier[^bash-ref]. Seul `stdout` va dans `tout.log`, tandis que `stderr` reste branché sur l'écran[^bash-ref].
+
+**Correction :** Place toujours `> tout.log` avant `2>&1`, ou utilise le raccourci Bash `&>`[^bash-ref] :
+
+```bash
+ls pages brouillons > tout.log 2>&1
+```
+
+</Erreur>
+
+<MiniExercice id="redirections-1">
+
+Koffi exécute ces deux commandes l'une après l'autre dans un dossier vide :
+
+```bash
+echo "Kara" > villes.txt
+echo "Lomé" > villes.txt
+```
+
+Que contient `villes.txt` à la fin, et quelle ligne dois-tu modifier pour garder les deux villes dans le fichier ?
+
+<Solution>
+
+À la fin, `villes.txt` contient uniquement `Lomé`. La première commande crée le fichier avec `Kara`. La deuxième utilise aussi `>`, ce qui efface le contenu précédent avant d'écrire `Lomé`[^bash-ref].
+
+Pour garder les deux villes, remplace `>` par `>>` sur la deuxième commande :
+
+```bash
+echo "Kara" > villes.txt
+echo "Lomé" >> villes.txt
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="redirections-2">
+
+Aïcha lance un script Python avec `python3 verifier.py`. Ce script affiche le bilan normal sur `stdout` et des avertissements de test sur `stderr`. Écris la commande pour enregistrer le bilan normal dans `bilan.txt` en remplaçant l'ancien fichier. Les avertissements doivent être jetés sans créer de fichier d'erreurs.
+
+<Solution>
+
+La commande est :
+
+```bash
+python3 verifier.py > bilan.txt 2> /dev/null
+```
+
+Explication : `>` (raccourci de `1>`) envoie `stdout` dans `bilan.txt`. De son côté, `2> /dev/null` jette `stderr` dans la poubelle du système[^bash-ref][^man7-null].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Tout programme Linux ouvre trois flux numérotés : `0` (`stdin`, entrée), `1` (`stdout`, sortie normale) et `2` (`stderr`, sortie d'erreur).
+- `>` crée ou écrase le fichier cible ; `>>` ajoute à la fin sans effacer l'existant.
+- `2>` redirige uniquement les erreurs ; `&> fichier` (ou `> fichier 2>&1`) réunit sortie normale et erreurs.
+- Bash lit les redirections de gauche à droite : écris toujours `> fichier 2>&1`, jamais `2>&1 > fichier`.
+- `<` lit l'entrée standard depuis un fichier, et `/dev/null` jette tout ce qu'on y envoie.
+
+</Notion>
+
+<Notion id="pipes" titre="Enchaîner des commandes avec |">
+
+À Lomé, Koffi et Aïcha préparent le site web d'une coopérative de karité basée à Kara. Leur dossier de projet contient déjà des dizaines de pages Markdown, des fiches produits et un petit script Python. Un matin, la présidente de la coopérative demande la liste de tous les tarifs publiés sur le site.
+
+Tu as déjà vu comment chercher des fichiers avec `find` et filtrer du texte avec `grep`. Tu sais aussi enregistrer un résultat dans un fichier avec `>`. Mais si Koffi lance `find . -name "*.md"`, des dizaines de lignes défilent. Il pourrait tout envoyer dans un fichier temporaire avec `>`, puis lancer `grep`, puis supprimer ce fichier. C'est lent et encombrant.
+
+Il existe une solution directe : relier deux commandes entre elles. Le résultat de la première nourrit aussitôt la seconde.
+
+### Comment un flux passe d'une commande à l'autre
+
+Chaque programme lancé dans ton **terminal** communique par trois flux : `stdin` (`0`, entrée), `stdout` (`1`, sortie normale) et `stderr` (`2`, sortie d'erreur)[^bash-redirections]. Si tu as un doute sur leurs numéros, tu peux revoir le détail dans la leçon précédente.
+
+Quand tu tapes `ls pages`, la commande écrit sur `stdout` et ton terminal affiche ce texte à l'écran. Mais quand tu places la barre verticale `|` entre deux commandes, tu crées un **pipe** (en français : tube)[^bash-pipelines]. Une suite de commandes reliées par `|` forme un **pipeline**[^bash-pipelines].
+
+Voici ce que fait le **shell** étape par étape quand tu valides `commande1 | commande2` :
+
+1. Avant d'appliquer d'éventuelles redirections de `commande1`, le shell crée un tube entre les deux commandes[^bash-pipelines].
+2. Il branche `stdout` de `commande1` sur `stdin` de `commande2`. La seconde commande lit ainsi ce que la première produit[^bash-pipelines].
+3. Le shell lance chaque commande du pipeline séparément, en parallèle, pour qu'elles traitent les données en même temps[^bash-pipelines].
+4. Les deux programmes travaillent au fil de l'eau. Dès que `commande1` écrit une ligne, `commande2` la lit sans attendre de fichier sur le disque.
+5. Si le pipeline tourne au premier plan, le shell attend que toutes les commandes se terminent[^bash-pipelines].
+
+Pourquoi ne pas simplement utiliser un fichier temporaire ? D'abord, tu évites de remplir ton disque ou d'oublier de nettoyer des fichiers inutiles. Ensuite, les commandes travaillent en même temps. Si `find` cherche dans un grand dossier, `grep` commence déjà à filtrer les premiers chemins trouvés. Enfin, tu peux enchaîner trois, quatre ou cinq outils simples pour accomplir une tâche complexe en une seule ligne.
+
+Imagine une table de tri à la coopérative de Kara. Une première personne trie les noix de karité et les pose dans un panier. La deuxième personne attrape aussitôt ce panier pour peser les noix. Personne ne les range dans un sac en réserve entre deux étapes. C'est exactement le rôle du pipe : il évite le fichier intermédiaire.
+
+Cette image a une limite importante. À l'atelier, on peut poser le panier et faire une pause. Dans un pipeline Linux, si la commande de droite s'arrête, toute la chaîne s'interrompt aussitôt. C'est ce qui arrive quand tu appuies sur `q` pour quitter le lecteur `less`.
+
+![Schéma montrant comment le pipe | relie stdout de find au flux stdin de grep, puis vers less, tandis que stderr reste affiché à l'écran.](./assets/pipes-schema.svg)
+
+### Différence entre `|` et `>`, et le rôle de `tee`
+
+Les débutants confondent souvent `|` et `>`, car les deux déplacent `stdout`. Pourtant, leur destination est très différente :
+
+| Opérateur | Destination de `stdout` | Effet sur la suite | Exemple |
+| --- | --- | --- | --- |
+| `\|` | Vers le `stdin` d'une autre commande | Enchaîne un traitement sans créer de fichier[^bash-pipelines] | `ls pages \| grep "karite"` |
+| `>` | Vers un fichier sur le disque | Crée le fichier ou écrase son contenu s'il existe déjà[^bash-redirections] | `ls pages > liste.txt` |
+| `>>` | Vers un fichier sur le disque | Ajoute à la fin du fichier sans effacer l'existant[^bash-redirections] | `ls pages >> liste.txt` |
+
+Tu peux tout à fait combiner les deux sur la même ligne. Tu enchaînes plusieurs commandes avec `|`, puis tu enregistres le résultat final avec `>`. Par exemple, `ls pages | grep "karite" > liste-karite.txt` filtre d'abord les noms, puis écrit le résultat dans un fichier. Attention à l'ordre : la connexion du pipe se fait avant les redirections de `commande1`[^bash-pipelines]. Place donc toujours `>` sur la toute dernière commande de la chaîne.
+
+Et si tu veux sauvegarder un résultat dans un fichier **et** continuer la chaîne ? C'est le rôle de la commande `tee` (nommée d'après le raccord en T des plombiers). Elle lit `stdin` et copie le texte à la fois dans un fichier et sur `stdout`[^man-tee]. Par défaut, `tee` écrase le fichier s'il existe. Avec l'option `-a`, elle ajoute les lignes à la fin sans rien effacer[^man-tee].
+
+### Exemples sur le site de la coopérative
+
+Voici trois enchaînements progressifs dans le dossier du projet de Koffi et Aïcha (`karite-site/`).
+
+<Exemple titre="Exemple 1 : filtrer la liste des pages avec ls et grep">
+
+Aïcha veut voir uniquement les pages dont le nom contient `karite` dans le dossier `pages/`. Sans nom de fichier en mode non récursif, `grep` lit directement `stdin`[^man-grep].
+
+```bash
+ls pages | grep "karite"
+```
+
+```text
+beurre-karite.md
+savon-karite.md
+```
+
+Sortie relevée le 18 décembre 2026. `ls` envoie la liste des fichiers de `pages/` dans le pipe. Ensuite, `grep` n'affiche que les deux lignes qui contiennent le motif[^man-grep].
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : fouiller l'arborescence avec find, filtrer et paginer avec less">
+
+Le projet grandit et compte maintenant des sous-dossiers. Koffi utilise `find` pour parcourir l'arborescence depuis le dossier courant `.`[^man-find]. Il filtre ensuite avec `grep`, puis envoie le résultat vers `less`. Contrairement à un éditeur, `less` démarre sans charger toute l'entrée, ce qui le rend rapide sur les gros flux[^man-less].
+
+```bash
+find . -name "*.md" | grep "karite"
+```
+
+```text
+./pages/beurre-karite.md
+./pages/savon-karite.md
+```
+
+Sortie relevée le 18 décembre 2026. Si la liste dépasse l'écran, ajoute `| less` : `find . -name "*.md" | grep "karite" | less`. Tu peux alors descendre avec `Espace` et quitter avec `q`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : rassembler des tarifs, sauvegarder avec tee et afficher">
+
+Koffi veut répondre à la présidente de la coopérative. Il lit deux fiches produits avec `cat` et garde les lignes contenant `FCFA` avec `grep`. Il utilise ensuite `tee` pour sauvegarder la liste dans `tarifs.txt` tout en l'affichant à l'écran[^man-tee].
+
+```bash
+cat pages/beurre-karite.md pages/savon-karite.md | grep "FCFA" | tee tarifs.txt
+```
+
+```text
+Pot de 250 g : 2 500 FCFA
+Pot de 500 g : 4 500 FCFA
+Savon 100 g : 1 000 FCFA
+```
+
+Sortie relevée le 18 décembre 2026. Le résultat apparaît dans le terminal et est aussi écrit dans `tarifs.txt` grâce à `tee`. Si Koffi avait utilisé `>` à la place de `tee`, rien ne se serait affiché à l'écran.
+
+</Exemple>
+
+### Deux pièges fréquents avec les pipes
+
+<Erreur titre="Un fichier nommé grep apparaît au lieu de filtrer">
+
+**Symptôme :** Tu tapes `ls pages > grep "karite"`. La commande ne filtre rien, crée un fichier `grep` et affiche une erreur pour `"karite"` s'il n'existe pas.
+
+**Cause :** Tu as écrit `>` au lieu de `|`. Le shell interprète `>` comme une redirection de `stdout` vers un fichier[^bash-redirections]. Il crée (ou écrase) un fichier appelé `grep` pour y écrire la sortie de `ls`[^bash-redirections]. Il ne lance pas le programme `grep`, et passe `"karite"` comme argument à `ls`.
+
+**Correction :** Utilise `|` entre deux commandes : `ls pages | grep "karite"`. Réserve `>` uniquement à la toute fin si tu veux écrire dans un fichier.
+
+</Erreur>
+
+<Erreur titre="Les messages d'erreur traversent le pipe sans être filtrés">
+
+**Symptôme :** Tu tapes `ls dossier_inexistant | grep "karite"`. Le message `ls: cannot access 'dossier_inexistant': No such file or directory` s'affiche quand même à l'écran.
+
+**Cause :** L'opérateur `|` ne relie que `stdout` (flux 1) à `stdin` (flux 0)[^bash-pipelines]. Les erreurs passent par `stderr` (flux 2), qui reste branché sur ton écran.
+
+**Correction :** Pour envoyer aussi `stderr` dans le pipe, utilise l'opérateur `|&`. C'est un raccourci pour `2>&1 |`[^bash-pipelines] :
+
+```bash
+ls dossier_inexistant |& grep "No such file"
+```
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="pipes-1">
+
+Tu es dans le dossier `karite-site/`. Tu veux lister tous les fichiers avec `find . -type f` et ne garder que ceux dont le chemin contient `savon`. Tu veux aussi afficher le résultat page par page avec `less`. Quelle commande tapes-tu ?
+
+<Solution>
+
+```bash
+find . -type f | grep "savon" | less
+```
+
+`find . -type f` liste tous les fichiers de l'arborescence sur `stdout`[^man-find]. Le premier `|` envoie cette liste vers `stdin` de `grep "savon"`, qui filtre les chemins[^man-grep]. Le second `|` transmet ces lignes à `less` pour les lire page par page[^man-less].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pipes-2">
+
+Koffi veut chercher toutes les lignes contenant `TODO` dans `pages/beurre-karite.md`. Il veut les ajouter à la fin de `todo.txt` sans l'effacer, tout en les affichant dans `less`. Quelle commande avec `tee` doit-il écrire ?
+
+<Solution>
+
+```bash
+grep "TODO" pages/beurre-karite.md | tee -a todo.txt | less
+```
+
+`grep "TODO" pages/beurre-karite.md` extrait les lignes correspondantes[^man-grep]. Ensuite, `tee -a todo.txt` ajoute ces lignes à la fin de `todo.txt` sans l'écraser, tout en les recopiant sur `stdout`[^man-tee]. Enfin, `|` transmet ce même flux à `less` pour l'affichage page par page[^man-less].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le **pipe** `|` connecte `stdout` (flux 1) d'une commande à `stdin` (flux 0) de la suivante, sans fichier intermédiaire[^bash-pipelines].
+- Chaque commande du pipeline tourne dans son propre sous-shell et lit les données au fil de l'eau[^bash-pipelines].
+- `>` écrit `stdout` dans un fichier (et l'écrase), alors que `|` envoie `stdout` vers une autre commande[^bash-redirections].
+- `tee` copie `stdin` à la fois dans un fichier et sur `stdout` pour continuer la chaîne (`tee -a` ajoute sans écraser)[^man-tee].
+- `|` ne capture pas `stderr` ; utilise `|&` si tu dois aussi traiter les erreurs dans le pipeline[^bash-pipelines].
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="bash: cd: Pages: No such file or directory">
+
+**Symptôme** : tu tapes `cd Pages` et le terminal répond `bash: cd: Pages: No such file or directory`.
+
+**Cause** : Linux distingue strictement les majuscules et les minuscules (la casse) : le dossier s'appelle `pages`, pas `Pages`.
+
+**Correction** : vérifie le nom exact avec `ls` et utilise la touche `Tab` pour compléter le nom sans erreur.
+
+</Erreur>
+
+<Erreur titre="cp: -r not specified; omitting directory">
+
+**Symptôme** : tu tapes `cp pages pages-copie` et le terminal affiche `cp: -r not specified; omitting directory 'pages'`.
+
+**Cause** : par défaut, `cp` ne copie que des fichiers ordinaires et refuse les dossiers.
+
+**Correction** : ajoute l'option `-r` (récursif) : `cp -r pages pages-copie`.
+
+</Erreur>
+
+<Erreur titre="find: paths must precede expression">
+
+**Symptôme** : tu tapes `find . -name *.md` et `find` échoue avec `find: paths must precede expression: 'a.md'`.
+
+**Cause** : sans guillemets, `bash` remplace `*.md` par les fichiers du dossier courant avant même de lancer `find`.
+
+**Correction** : entoure toujours le motif de guillemets : `find . -name '*.md'`.
+
+</Erreur>
+
+<Erreur titre="grep: pages/: Is a directory">
+
+**Symptôme** : tu tapes `grep 'karite' pages/` et `grep` répond `grep: pages/: Is a directory`.
+
+**Cause** : sans l'option `-r`, `grep` attend des fichiers et ne descend pas dans les dossiers.
+
+**Correction** : ajoute `-r` pour chercher récursivement dans le dossier : `grep -rn 'karite' pages/`.
+
+</Erreur>
+
+<Erreur titre="Les messages d'erreur restent à l'écran avec 2>&1">
+
+**Symptôme** : tu tapes `ls pages brouillons 2>&1 > tout.log`, mais l'erreur sur `brouillons` s'affiche encore dans le terminal.
+
+**Cause** : Bash lit les redirections de gauche à droite. `2>&1` copie la destination actuelle de `stdout` (l'écran) vers `stderr` *avant* que `> tout.log` ne redirige `stdout` vers le fichier.
+
+**Correction** : place toujours `> tout.log` avant `2>&1`, ou utilise le raccourci Bash `&>` : `ls pages brouillons > tout.log 2>&1`.
+
+</Erreur>
+
+<Erreur titre="Un fichier nommé grep est créé au lieu de filtrer">
+
+**Symptôme** : tu tapes `ls pages > grep "karite"` et aucun filtrage ne se produit.
+
+**Cause** : `>` redirige `stdout` vers un fichier nommé `grep`, au lieu d'envoyer la sortie vers la commande `grep`.
+
+**Correction** : utilise la barre verticale `|` (pipe) entre deux commandes : `ls pages | grep "karite"`.
+
+</Erreur>
+
+<Resume>
+
+- `.` désigne le dossier courant, `..` le parent et `cd -` le dossier précédent (`$OLDPWD`). `ls -lAh` montre les dotfiles ; sous WSL, range tes projets dans `~`.
+- `mkdir -p`, `touch`, `cp -r`, `mv` et `rmdir` gèrent fichiers et dossiers. `rm` efface définitivement sans corbeille : protège-toi avec `-i` ou `-I`.
+- Le shell développe les jokers (`*`, `?`, `[...]`) avant la commande, sans traverser `/` ni prendre les dotfiles. Teste ton motif avec `ls` avant `rm`.
+- `find` parcourt une arborescence (`-name`, `-iname`, `-type`, `-size`, `-mtime`, `-maxdepth`). Il agit ensuite avec `-exec ... {} +` ou `\;`.
+- `cat` lit un fichier court et `less` feuillette un fichier long (`/` et `q`). `grep` filtre les lignes (`-i`, `-n`, `-r`, `-v`, `-c`, `^`, `$`).
+- Tout programme ouvre `stdin` (`0`), `stdout` (`1`) et `stderr` (`2`). `>` écrase, `>>` ajoute, `2>` isole les erreurs et `/dev/null` jette.
+- Le pipe `|` relie `stdout` d'une commande à `stdin` de la suivante sans fichier temporaire. `tee` sauvegarde tout en continuant la chaîne (`|&` inclut `stderr`).
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| arborescence (l', f.) | *directory tree* | Hiérarchie de dossiers imbriqués les uns dans les autres sur un disque | — |
+| caractère d'échappement (le) | *escape character* | Caractère (souvent l'antislash `\` en bash) qui retire au caractère suivant son sens spécial pour le faire lire littéralement | — |
+| casse (la) | *case* | Distinction entre lettres majuscules et minuscules dans un nom ou un texte | — |
+| dotfile (le) | fichier caché | Fichier ou dossier Linux dont le nom commence par un point (`.gitignore`, `.bashrc`), masqué par défaut par `ls` | « dot-faïl » |
+| expansion des noms de fichiers (l', f.) | *filename expansion*, *globbing* | Opération par laquelle le shell remplace un motif contenant des jokers par la liste triée des chemins correspondants avant de lancer la commande | — |
+| globbing (le) | *filename expansion*, expansion des noms de fichiers | Remplacement automatique d'un motif avec jokers (`*.md`) par les noms de fichiers correspondants par le shell | « glo-bing » |
+| `grep` | — | Commande du terminal qui filtre les lignes d'un fichier ou d'un flux selon un motif | « grèp » |
+| joker (le) | *wildcard* | Caractère spécial (`*`, `?`, `[...]`) utilisé dans le shell pour représenter un ou plusieurs caractères dans un nom de fichier | — |
+| motif (le) | *pattern* | Texte ou expression décrivant ce qu'un outil (`find`, `grep`, `bash`) doit chercher | « pa-teurne » |
+| option (l', f.) | *option*, *flag* | Argument facultatif de ligne de commande préfixé par `-` (forme courte) ou `--` (forme longue) qui modifie le comportement d'une commande | — |
+| pipe (le) | tube | Opérateur `\|` qui branche la sortie standard (`stdout`) d'une commande sur l'entrée standard (`stdin`) de la suivante | « païp » |
+| pipeline (le) | chaîne de traitement | Suite de commandes reliées par `\|` (ou `\|&`) qui traitent un flux de données étape par étape | « paï-p-laïn » |
+| récursif, récursive | *recursive* | Action qui s'applique à un dossier puis descend automatiquement dans tous ses sous-dossiers | — |
+| redirection (la) | *redirection* | Opération du shell qui détourne l'entrée ou la sortie d'une commande vers un fichier ou un autre flux (`>`, `>>`, `2>`, `<`) | — |
+| `regex` (la) | expression régulière (*regular expression*) | Petit langage de symboles (`^`, `$`, `.`, `*`) décrivant la forme d'un texte | « rè-guèks » |
+| `stderr` | *standard error*, sortie d'erreur | Flux de sortie réservé aux erreurs et diagnostics (descripteur `2`), rappel du module `0.1` | « ès-té-dé-è-reur » |
+| `stdin` | *standard input*, entrée standard | Flux d'entrée par défaut d'un programme (descripteur `0`), relié au clavier | « ès-té-dé-inn » |
+| `stdout` | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur `1`), relié à l'écran | « ès-té-dé-aout » |
+
+</Vocabulaire>
+
+[^ubuntu-ligne-commande-doc]: Canonical, [« The Linux command line for beginners »](https://documentation.ubuntu.com/desktop/en/latest/tutorial/the-linux-command-line-for-beginners/) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-bash-builtins]: GNU Project, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-ls-which]: GNU Project, [« Which files are listed (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/Which-files-are-listed.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-ls-what]: GNU Project, [« What information is listed (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/What-information-is-listed.html) (anglais), consultée le 18 décembre 2026.
+
+[^ubuntu-man-find]: Canonical / GNU findutils, [« Ubuntu Manpage: find - search for files in a directory hierarchy »](https://manpages.ubuntu.com/manpages/noble/en/man1/find.1.html) (anglais), consultée le 18 décembre 2026.
+
+[^ubuntu-man-tree]: Canonical, [« Ubuntu Manpage: tree - list contents of directories in a tree-like format »](https://manpages.ubuntu.com/manpages/noble/en/man1/tree.1.html) (anglais), consultée le 18 décembre 2026.
+
+[^ms-wsl-filesystems]: Microsoft, [« Travail avec plusieurs systèmes de fichiers »](https://learn.microsoft.com/fr-fr/windows/wsl/filesystems) (français), consultée le 18 décembre 2026.
+
+[^gnu-mkdir]: GNU Project, [« mkdir invocation (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/mkdir-invocation.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-touch]: GNU Project, [« touch invocation (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/touch-invocation.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-cp]: GNU Project, [« cp invocation (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/cp-invocation.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-mv]: GNU Project, [« mv invocation (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/mv-invocation.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-rm]: GNU Project, [« rm invocation (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/rm-invocation.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-rmdir]: GNU Project, [« rmdir invocation (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/rmdir-invocation.html) (anglais), consultée le 18 décembre 2026.
+
+[^bash-filename-expansion]: Free Software Foundation (GNU Project), [« Filename Expansion (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Filename-Expansion.html) (anglais), consultée le 18 décembre 2026.
+
+[^bash-shell-expansions]: Free Software Foundation (GNU Project), [« Shell Expansions (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Expansions.html) (anglais), consultée le 18 décembre 2026.
+
+[^bash-pattern-matching]: Free Software Foundation (GNU Project), [« Pattern Matching (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Pattern-Matching.html) (anglais), consultée le 18 décembre 2026.
+
+[^bash-double-quotes]: Free Software Foundation (GNU Project), [« Double Quotes (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Double-Quotes.html) (anglais), consultée le 18 décembre 2026.
+
+[^tlcl-manipulating-files]: William E. Shotts, Jr., [« Learning the shell - Lesson 5: Manipulating Files »](https://linuxcommand.org/lc3_lts0050.php) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-findutils]: Free Software Foundation, [« GNU Findutils 4.11.0 »](https://www.gnu.org/software/findutils/manual/find.html) (anglais), consultée le 18 décembre 2026.
+
+[^posix-find]: IEEE and The Open Group, [« find — The Open Group Base Specifications Issue 7, 2018 edition »](https://pubs.opengroup.org/onlinepubs/9699919799/utilities/find.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-bash]: Free Software Foundation, [« Bash Reference Manual (Edition 5.3) »](https://www.gnu.org/software/bash/manual/bash.html) (anglais), consultée le 18 décembre 2026.
+
+[^man-cat]: Linux man-pages project (GNU coreutils 9.12), [« cat(1) - Linux manual page »](https://man7.org/linux/man-pages/man1/cat.1.html) (anglais), consultée le 18 décembre 2026.
+
+[^man-less]: Linux man-pages project, [« less(1) - Linux manual page »](https://man7.org/linux/man-pages/man1/less.1.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-grep-invoking]: Free Software Foundation, [« Invoking (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/Invoking.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-grep-matching]: Free Software Foundation, [« Matching Control (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/Matching-Control.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-grep-output]: Free Software Foundation, [« General Output Control (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/General-Output-Control.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-grep-prefix]: Free Software Foundation, [« Output Line Prefix Control (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/Output-Line-Prefix-Control.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-grep-files]: Free Software Foundation, [« File and Directory Selection (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/File-and-Directory-Selection.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-grep-regex]: Free Software Foundation, [« Fundamental Structure (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/Fundamental-Structure.html) (anglais), consultée le 18 décembre 2026.
+
+[^gnu-grep-anchoring]: Free Software Foundation, [« Anchoring (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/Anchoring.html) (anglais), consultée le 18 décembre 2026.
+
+[^bash-ref]: Free Software Foundation / Chet Ramey, [« Bash Reference Manual (Edition 5.3, Section 3.6 Redirections) »](https://tiswww.case.edu/php/chet/bash/bashref.html) (anglais), consultée le 18 décembre 2026.
+
+[^man7-stdin]: Linux man-pages project, [« stdin(3) — Linux manual page »](https://man7.org/linux/man-pages/man3/stdin.3.html) (anglais), consultée le 18 décembre 2026.
+
+[^man7-null]: Linux man-pages project, [« null(4) — Linux manual page »](https://man7.org/linux/man-pages/man4/null.4.html) (anglais), consultée le 18 décembre 2026.
+
+[^linuxcommand-redirection]: William E. Shotts, Jr., [« Learning the shell - Lesson 7: I/O Redirection »](https://linuxcommand.org/lc3_lts0070.php) (anglais), consultée le 18 décembre 2026.
+
+[^bash-pipelines]: Free Software Foundation (GNU), [« Pipelines (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Pipelines.html) (anglais), consultée le 18 décembre 2026.
+
+[^bash-redirections]: Free Software Foundation (GNU), [« Redirections (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Redirections.html) (anglais), consultée le 18 décembre 2026.
+
+[^man-tee]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: tee - read from standard input and write to standard output and files »](https://manpages.ubuntu.com/manpages/noble/en/man1/tee.1.html) (anglais), consultée le 18 décembre 2026.
+
+[^man-grep]: Canonical Ltd. / GNU Grep, [« Ubuntu Manpage: grep, egrep, fgrep, rgrep - print lines that match patterns »](https://manpages.ubuntu.com/manpages/noble/en/man1/grep.1.html) (anglais), consultée le 18 décembre 2026.
+
+[^man-find]: Canonical Ltd. / GNU Findutils, [« Ubuntu Manpage: find - search for files in a directory hierarchy »](https://manpages.ubuntu.com/manpages/noble/en/man1/find.1.html) (anglais), consultée le 18 décembre 2026.
