@@ -68,6 +68,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 
 | Terme | Cat. | Se dit aussi | Définition courte | Prononciation | Module |
 | --- | --- | --- | --- | --- | --- |
+| `.gitignore` (le) | A | — | Fichier texte placé dans un dépôt pour lister les fichiers et dossiers (comme `.venv/`) que Git doit ignorer | « guit-ig-nor » | 0.1 |
 | `*args` | A | *arbitrary positional arguments* | Paramètre précédé d'une étoile dans `def` qui rassemble tous les arguments positionnels supplémentaires dans un `tuple` (`()` s'il n'y en a aucun) | « star-argz » | 0.1 |
 | `**kwargs` | A | *keyword arguments* | Paramètre précédé de deux étoiles en fin de `def` qui rassemble tous les arguments nommés supplémentaires dans un dictionnaire (`{}` s'il n'y en a aucun) | « dabeul-star-ké-ouargz » | 0.1 |
 | `__all__` | A | *dunder all* | Liste de chaînes de caractères définissant les noms publics (ou sous-modules) exportés lors d'un `from ... import *` | « deun-deur ôl » | 0.1 |
@@ -90,12 +91,14 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | affectation augmentée (l', f.) | B | *augmented assignment* | Raccourci qui combine une opération et une affectation sur la même variable (`+=`, `-=`, `*=`) | — | 0.1 |
 | alias générique (l', m.) | B | *generic alias* | Annotation de type paramétrée entre crochets pour préciser le contenu d'une collection (`list[int]`, `dict[str, int]`, `set[str]`) | — | 0.1 |
 | all | A | — | Fonction intégrée qui renvoie `True` si tous les éléments d'un itérable sont vrais (ou si l'itérable est vide) | « ôl » | 0.1 |
+| analyse statique (l', f.) | B | *static analysis* | Analyse du code source réalisée sans l'exécuter pour détecter des erreurs ou des écarts de style | — | 0.1 |
 | ancre (l', f.) | B | *anchor* | Symbole d'une regex (`^`, `$`) qui fixe une position (début ou fin de chaîne) sans consommer de caractère | — | 0.1 |
 | antislash (l', m.) | B | *backslash* | Caractère `\` qui introduit une séquence d'échappement dans une chaîne (`\n`, `\t`, `\\`) | — | 0.1 |
 | any | A | — | Fonction intégrée qui renvoie `True` si au moins un élément d'un itérable est vrai, et `False` si l'itérable est vide | « é-ni » | 0.1 |
 | aplatissement (l', m.) | B | *flattening* | Transformation d'une liste de listes en une seule liste plate à un niveau | — | 0.1 |
 | appel (l', m.) | B | *call* | Le fait de faire travailler une fonction en écrivant son nom suivi de parenthèses : `print("Bonjour")` | « kol » | 0.1 |
 | arborescence (l', f.) | B | *directory tree* | Hiérarchie de dossiers imbriqués les uns dans les autres sur un disque | — | 0.1 |
+| `argparse` | A | — | Module de la bibliothèque standard Python qui analyse les arguments de la ligne de commande, génère `--help` et signale les erreurs de syntaxe ou de type | « arg-parss » | 0.1 |
 | argument (l', m.) | B | *argument* | Valeur donnée à une fonction entre ses parenthèses : dans `print("Prix :", 100)`, deux arguments | « ar-guiou-mènt » | 0.1 |
 | argument nommé (l', m.) | B | *keyword argument* | Argument donné avec son nom, un signe `=` et sa valeur : `sep=" \| "` | « ki-weurd ar-guiou-mènt » | 0.1 |
 | argument positionnel (l', m.) | B | *positional argument* | Argument passé à une fonction sans son nom, associé au paramètre selon sa position dans l'appel | — | 0.1 |
@@ -145,6 +148,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | composabilité (la) | B | *composability* | Capacité à assembler de petites fonctions existantes pour construire un traitement plus grand | — | 0.1 |
 | composition (la) | B | *composition* | Conception où une classe contient des objets d'autres classes dans ses attributs (relation « a un ») pour leur déléguer des tâches | — | 0.1 |
 | concaténation (la) | B | *concatenation* | Collage de deux chaînes de caractères bout à bout avec l'opérateur `+` | — | 0.1 |
+| constante (la) | B | *constant* | Variable définie au niveau du module en majuscules avec tirets bas (`MAX_DISCOUNT`) dont la valeur ne doit pas changer pendant l'exécution | — | 0.1 |
 | constructeur (le) | B | *constructor* | Méthode spéciale `__init__` qui initialise une nouvelle instance lors de sa création | — | 0.1 |
 | constructeur alternatif (le) | B | *alternate constructor* | Méthode de classe (`@classmethod`, souvent nommée `from_...`) qui fabrique et renvoie une instance à partir d'un autre format que `__init__` | — | 0.1 |
 | `context manager` (le) | A | gestionnaire de contexte | Objet qui implémente `__enter__()` et `__exit__()` pour encadrer l'exécution d'un bloc `with` et libérer automatiquement une ressource à la sortie | « kon-tèkst ma-na-djeur » | 0.1 |
@@ -156,8 +160,10 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | default_factory (la) | A | fabrique par défaut | Paramètre et attribut d'un `defaultdict` contenant la fonction appelée sans argument pour fournir la valeur initiale d'une clé absente (`None` par défaut) | « di-folt-fak-to-ri » | 0.1 |
 | defaultdict (le) | A | — | Sous-classe de `dict` du module `collections` qui appelle automatiquement une fabrique (`default_factory`) pour créer la valeur d'une clé absente lors d'un accès par crochets | « di-folt-dikt » | 0.1 |
 | délégation (la) | B | *delegation* | Technique orientée objet où une classe confie une tâche à un autre objet qu'elle conserve en attribut | — | 0.1 |
+| dépendance transitive (la) | B | *transitive dependency* | Package dont une bibliothèque installée a elle-même besoin pour fonctionner, capturé automatiquement par `pip freeze` | — | 0.1 |
 | dépôt (le) | B | *repository*, *repo* | Dossier suivi par Git, qui garde tout l'historique du code | « ri-po » | 0.0 |
 | dictionnaire (le) | B | *dictionary*, `dict` | Collection modifiable qui associe des clés uniques et hachables à des valeurs quelconques, en conservant l'ordre d'insertion (`{"mil": 100}`) | — | 0.1 |
+| `diff` (le) | A | différence | Affichage ligne par ligne des ajouts (`+`) et suppressions (`-`) entre deux versions d'un fichier | « dif » | 0.1 |
 | différence symétrique (la) | B | *symmetric difference* | Opération sur deux ensembles (`^` ou `.symmetric_difference()`) qui garde les éléments présents dans un seul des deux, mais pas dans les deux | — | 0.1 |
 | division entière (la) | B | *floor division* | Division qui renvoie le quotient entier arrondi vers moins l'infini (`//`), par exemple `7 // 2` donne `3` | — | 0.1 |
 | docstring (la) | A | *documentation string*, chaîne de documentation | Chaîne littérale placée en première instruction d'une fonction, d'une classe ou d'un module, stockée dans `__doc__` | « dok-string » | 0.1 |
@@ -211,6 +217,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | filtre (le) | B | *filter* | Clause `if` placée après un `for` dans une compréhension pour ne garder que les éléments qui vérifient une condition | — | 0.1 |
 | `finally` | A | — | Mot-clé Python qui introduit une clause de nettoyage toujours exécutée à la sortie d'un bloc `try`, qu'une exception ou un `return` survienne ou non | « faï-na-li » | 0.1 |
 | flag (le) | A | drapeau, variable témoin | Variable booléenne (`True` ou `False`) utilisée pour retenir si un événement s'est produit pendant une boucle | « flag » | 0.1 |
+| `flat layout` (le) | A | organisation à plat | Organisation de projet Python où les packages importables et les fichiers de configuration sont placés directement à la racine du dépôt | « flat lè-aout » | 0.1 |
 | float | A | — | Type des nombres à virgule flottante (décimaux) en Python, écrits avec un point et stockés en binaire | « flôt » | 0.1 |
 | flux (le) | B | *stream* | Suite de données traitées élément par élément au fil de l'eau, sans tout charger en mémoire | — | 0.1 |
 | f-string (la) | A | *formatted string literal* | Chaîne préfixée par `f` ou `F` qui insère directement des expressions Python entre accolades `{...}` | « èf-string » | 0.1 |
@@ -221,6 +228,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | fonction génératrice (la) | B | *generator function* | Fonction contenant `yield` qui renvoie un objet générateur sans exécuter son corps immédiatement | — | 0.1 |
 | fonction intégrée (la) | B | *built-in function* | Fonction fournie directement par Python et disponible partout sans rien importer (`len()`, `min()`, `max()`, `sum()`) | — | 0.1 |
 | fonction pure (la) | B | *pure function* | Fonction dont le résultat dépend uniquement de ses arguments et qui ne produit aucun effet de bord (elle ne modifie rien à l'extérieur et n'affiche rien) | — | 0.1 |
+| `formatter` (le) | A | formateur de code | Outil qui réécrit automatiquement la mise en page du code source (indentation, espaces, guillemets, retours à la ligne) sans modifier son comportement (`ruff format`) | « for-ma-teur » | 0.1 |
 | `FrozenInstanceError` (la) | A | erreur d'instance figée | Exception (sous-classe d'`AttributeError`) levée lorsqu'on tente de modifier ou supprimer un champ d'une dataclass définie avec `frozen=True` | « fro-zeune inn-steunss è-reur » | 0.1 |
 | générateur (le) | B | *generator* | Itérateur produit par une fonction génératrice (`yield`) ou une expression génératrice, qui calcule chaque valeur à la demande et garde son état entre deux appels à `next()` | — | 0.1 |
 | gestionnaire d'exception (le) | B | *exception handler* | Clause `except` et son bloc de code chargés de réagir à un type d'exception précis | — | 0.1 |
@@ -298,12 +306,14 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | mutable | B | *mutable*, modifiable | Qui peut être modifié sur place après sa création (comme une liste en Python), à l'inverse d'un objet immuable | « miou-ta-beul » | 0.1 |
 | mutable default (le) | A | valeur par défaut modifiable | Objet modifiable (`[]`, `{}`, `set()`, instance de classe) placé comme valeur par défaut dans un `def`, évalué une seule fois et partagé entre les appels qui omettent cet argument | « miou-ta-beul di-folt » | 0.1 |
 | naïf | B | *naive* | Se dit d'un objet `date`, `time` ou `datetime` sans information de fuseau horaire (`tzinfo` vaut `None` ou `utcoffset()` renvoie `None`) | — | 0.1 |
+| `Namespace` | A | — | Objet simple renvoyé par `parse_args()` qui stocke chaque argument de ligne de commande comme un attribut (`args.filename`) | « nèïm-spèïss » | 0.1 |
 | `namespace package` (le) | A | package d'espace de nommage | Package Python sans fichier `__init__.py` (PEP 420) dont les sous-dossiers peuvent être répartis sur plusieurs emplacements | « nèïm-spèïss pa-kidj » | 0.1 |
 | `name mangling` (le) | A | altération de nom | Mécanisme Python qui réécrit dans une classe tout identifiant commençant par au moins deux tirets bas (`__nom`, sans deux tirets bas à la fin) en `_NomClasse__nom` pour éviter les collisions avec des sous-classes | « nèïm man-gling » | 0.1 |
 | NameError (la) | A | erreur de nom | Erreur que Python lève quand il ne connaît pas un nom, par exemple un texte sans guillemets | « neïm-è-reur » | 0.1 |
 | namedtuple (le) | A | n-uplet nommé | Fonction de `collections` qui crée un type de tuple immuable dont chaque position est accessible par un nom d'attribut (`sale.price`) en plus de son indice | « nèïmd-tiou-peul » | 0.1 |
 | None | A | — | Constante intégrée et mot-clé de Python représentant l'absence de valeur | « nonne » | 0.1 |
 | NoneType | A | — | Type unique dont `None` est la seule instance | « nonne-taïp » | 0.1 |
+| `noqa` | A | — | Commentaire (`# noqa: CODE`) placé sur une ligne pour demander au linter d'ignorer une règle précise à cet endroit | « no-kiou-é » | 0.1 |
 | `NotImplemented` | A | — | Singleton renvoyé par une méthode spéciale binaire (comme `__eq__`) pour indiquer qu'elle ne sait pas traiter le type de l'autre opérande | « not im-pleu-mèn-tid » | 0.1 |
 | module (le) | B | *module* | Partie de Python qu'on appelle par son nom (`venv`, `ensurepip`), ou fichier `.py` qu'on importe | — | 0.0 |
 | mot-clé (le) | B | *keyword* | Mot réservé du langage Python (`if`, `for`, `class`, `True`, `None`…) qu'on ne peut pas utiliser comme nom de variable | — | 0.1 |
@@ -313,6 +323,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | objet fichier (l', m.) | B | *file object* | Objet renvoyé par `open()` qui sert d'intermédiaire vers le fichier sur disque et maintient la position du curseur de lecture | — | 0.1 |
 | opérande (l', m.) | B | *operand* | Valeur sur laquelle agit un opérateur (`10` et `3` dans `10 + 3`) | — | 0.1 |
 | opérateur (l', m.) | B | *operator* | Symbole qui réalise une opération sur une ou plusieurs valeurs (`+`, `-`, `*`, `/`, `//`, `%`, `**`) | — | 0.1 |
+| option (l', f.) | B | *option* | Argument facultatif de ligne de commande préfixé par `-` (forme courte) ou `--` (forme longue) | — | 0.1 |
 | ordre lexicographique (l', m.) | B | *lexicographical order* | Méthode de comparaison des séquences élément par élément de gauche à droite, qui s'arrête dès la première différence (ou classe la plus courte en premier) | — | 0.1 |
 | Optional | A | `X \| None` | Ancienne annotation du module `typing` (`Optional[int]`) indiquant qu'une valeur peut être de type `X` ou valoir `None`, remplacée depuis Python 3.10 par `X \| None` | « op-cheu-neul » | 0.1 |
 | `OSError` (la) | A | erreur système | Exception levée par Python lorsqu'une opération système ou d'entrée/sortie échoue (fichier introuvable, permission refusée, disque plein) | « o-ès-è-reur » | 0.1 |
@@ -329,11 +340,13 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | PEP 8 | A | — | Guide de style officiel du code Python (espaces, noms, commentaires, lisibilité) | « pèp huit » | 0.1 |
 | `PermissionError` (la) | A | erreur de permission | Exception (sous-classe d'`OSError`) levée lorsqu'une opération échoue faute de droits d'accès suffisants (par exemple sur un fichier ou dossier) | « peur-mi-cheune-è-reur » | 0.1 |
 | pile d'appels (la) | B | *call stack* | Suite ordonnée des appels de fonctions en cours d'exécution, affichée dans un traceback de l'appel le plus ancien (en haut) au plus récent (en bas) | — | 0.1 |
+| `pinning` (le) | A | épinglage de version | Pratique consistant à fixer la version exacte d'un package avec `==` dans `requirements.txt` pour garantir des installations reproductibles | « pi-ning » | 0.1 |
 | pip | A | — | Gestionnaire de packages de Python : il télécharge les bibliothèques ; venv l'installe dans chaque environnement virtuel | « pip » | 0.0 |
 | placeholder (le) | A | espace réservé | Élément provisoire (`pass`) placé dans un bloc en attendant d'y écrire le vrai code | « plèïss-hôl-deur » | 0.1 |
 | point d'entrée (le) | B | *entry point* | Module ou fonction par lequel démarre l'exécution d'un programme | — | 0.1 |
 | polymorphisme (le) | B | *polymorphism* | Capacité d'appeler une même méthode sur des objets de classes différentes, chacun exécutant le comportement propre à sa classe | — | 0.1 |
 | portée (la) | B | *scope* | Zone textuelle d'un programme Python où un espace de nommage est directement accessible sans préfixe | — | 0.1 |
+| `pre-commit` (le) | A | hook pre-commit | Outil qui exécute automatiquement des vérifications (linter, formatter) avant chaque commit Git, configuré dans `.pre-commit-config.yaml` | « pri-ko-mit » | 0.1 |
 | prédicat (le) | B | *predicate* | Fonction d'un seul argument qui renvoie un booléen (`True` ou `False`) pour tester une condition, par exemple avec `filter()` | — | 0.1 |
 | préfixe (le) | B | *prefix* | Morceau de texte placé tout au début d'une chaîne de caractères | — | 0.1 |
 | priorité des opérateurs (la) | B | *operator precedence* | Ordre dans lequel Python calcule les opérations d'une même expression (`()`, `**`, `* / // %`, `+ -`) | — | 0.1 |
@@ -344,6 +357,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | protocole d'itération (le) | B | *iterator protocol* | Contrat Python reposant sur `__iter__` et `__next__` qui permet à un objet d'être parcouru élément par élément par `for`, `iter()` et `next()` | — | 0.1 |
 | pseudo-aléatoire | B | *pseudo-random* | Suite de nombres calculée par un algorithme déterministe qui imite le hasard et peut être reproduite avec la même *seed* | — | 0.1 |
 | `pyproject.toml` (le) | A | — | Fichier de configuration standardisé à la racine d'un projet Python qui décrit les métadonnées du paquet (`[project]`) et son système de construction (`[build-system]`) | « paï-pro-djekt-point-to-meul » | 0.1 |
+| `PyPI` | A | *Python Package Index* | Catalogue officiel en ligne des packages Python, d'où `pip` télécharge les bibliothèques par défaut | « paï-pi-aï » | 0.1 |
 | pytest | A | — | Outil qui lance les tests automatiques en Python et vérifie que ton code répond comme attendu | « paï-test » | 0.0 |
 | Python | A | — | Langage de programmation de la formation, et programme (l'interpréteur) qui exécute ce langage | « païe-tone » | 0.0 |
 | `PYTHONPATH` | A | — | Variable d'environnement qui ajoute des dossiers à `sys.path` après le dossier de départ | « païe-tone-pass » | 0.1 |
@@ -352,6 +366,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | quantile (le) | B | *quantile* | Valeur seuil qui découpe une série ordonnée en intervalles de même probabilité (comme les quartiles avec `quantiles(data, n=4)`) | — | 0.1 |
 | `quantize` | A | — | Méthode d'un objet `Decimal` qui l'arrondit à un exposant fixe défini par un modèle (par exemple `Decimal("0.01")`) selon un mode d'arrondi donné | « kouane-taïz » | 0.1 |
 | quantificateur (le) | B | *quantifier* | Symbole placé après un élément d'une regex (`*`, `+`, `?`, `{m,n}`) pour préciser son nombre de répétitions | — | 0.1 |
+| racine (la) | B | *root directory*, *project root* | Dossier de plus haut niveau d'un projet ou d'un dépôt, qui contient les fichiers de repère (`pyproject.toml`, `README.md`, `.gitignore`) et les sous-dossiers principaux (`src/`, `tests/`, `docs/`) | — | 0.1 |
 | `raise` | A | — | Mot-clé Python qui interrompt l'exécution en cours pour lever une exception (ou relancer l'exception active dans un bloc `except`) | « rèïz » | 0.1 |
 | range | A | — | Type de séquence immuable qui génère une suite d'entiers à la demande selon `start`, `stop` et `step` | « réndj » | 0.1 |
 | raw string (la) | A | chaîne brute | Chaîne préfixée par `r` ou `R` où l'antislash `\` est traité comme un caractère ordinaire | « rô string » | 0.1 |
@@ -362,6 +377,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `regex` (la) | A | expression régulière (*regular expression*) | Petit langage de motifs qui décrit la forme d'un texte pour chercher, valider, extraire ou remplacer | « rè-guèks » | 0.1 |
 | règle LEGB (la) | B | *LEGB rule* | Ordre suivi par Python pour chercher un nom : Local, Enclosing (englobant), Global (module), puis Built-in (intégré) | « èl-e-djé-bé » | 0.1 |
 | REPL (le) | A | *Read-Eval-Print Loop*, mode interactif | Boucle interactive qui lit une instruction, l'évalue, affiche le résultat puis recommence | « ré-peul » | 0.1 |
+| `requirements.txt` (le) | A | — | Fichier texte (UTF-8 par défaut) qui liste les packages et contraintes de version à installer avec `pip install -r` | « ri-kouaï-eur-ments-point-té-iks-té » | 0.1 |
 | responsabilité unique (la) | B | *single responsibility* | Principe selon lequel chaque classe ou fonction n'a qu'un seul rôle clair et une seule raison de changer | — | 0.1 |
 | return (le) | A | — | Mot-clé Python qui évalue une expression, quitte immédiatement la fonction en cours et transmet la valeur obtenue au code appelant | « ri-teurne » | 0.1 |
 | ruff | A | — | Linter Python rapide qui repère les erreurs de style et les règles enfreintes (`ruff check`) | « reuf » | 0.0 |
@@ -377,6 +393,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `setter` (le) | A | mutateur, fonction d'écriture | Méthode décorée par `@nom.setter` appelée automatiquement lors de l'affectation d'un attribut pour valider ou transformer la valeur | « sé-teur » | 0.1 |
 | signature (la) | B | *signature* | Liste officielle du nom d'une fonction, de ses paramètres et de leurs valeurs par défaut | — | 0.1 |
 | singleton (le) | A | — | Objet dont il n'existe qu'une seule instance en mémoire dans tout le programme (`None`) | « sin-gle-tonne » | 0.1 |
+| `site-packages` (le) | A | — | Dossier d'un environnement Python (ou d'un `.venv`) où `pip` installe les packages tiers | « saït-pa-ki-djiz » | 0.1 |
 | slicing (le) | A | découpage par tranches | Extraction d'une partie d'une séquence (`liste[debut:fin:pas]`) qui renvoie une nouvelle séquence | « slaï-sing » | 0.1 |
 | snake_case (le) | A | — | Convention de nommage PEP 8 en minuscules avec des tirets bas entre les mots (`unit_price`) | « snèïk-kèïss » | 0.1 |
 | sous-classe (la) | B | *subclass* | Classe plus précise qui hérite du comportement d'une classe parente (par exemple `DailyLimitError` qui dérive de `MobileMoneyError`) | — | 0.1 |

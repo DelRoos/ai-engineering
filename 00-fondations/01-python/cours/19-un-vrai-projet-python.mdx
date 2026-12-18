@@ -1,0 +1,1793 @@
+---
+id: "0.1"
+chapitre: 19
+titre: "Un vrai projet Python"
+parcours: "00-fondations"
+objectifs: [O7]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-18
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O7** — isoler un projet dans un environnement virtuel et écrire du code conforme à PEP 8.
+- Lire, convertir et documenter les arguments de la ligne de commande avec `argparse`.
+- Créer un environnement virtuel `.venv`, l'activer et gérer ses packages avec `python -m pip`.
+- Capturer et réinstaller des dépendances avec `requirements.txt`, `pip freeze` et les opérateurs `==`, `>=`, `~=`.
+- Appliquer les règles de style PEP 8 et repérer les anomalies sans exécuter le code avec `ruff check`.
+- Organiser un projet en *src layout* autour de `src/`, `tests/`, `docs/`, `pyproject.toml` et `.gitignore`.
+- Formater automatiquement ton code avec `ruff format`, vérifier avec `--check` ou `--diff` et automatiser avant commit.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 18 du module `0.1` (fonctions, fichiers, exceptions, modules, `pathlib` et `sys.argv`).
+- Tout le chapitre fonctionne avec Python 3.11+ sur une machine de 4 Go de RAM.
+- Les exemples Python tournent hors ligne ; installer `ruff` ou un package via `pip` demande une connexion ponctuelle (quelques mégaoctets).
+
+</Prerequis>
+
+<Pourquoi>
+
+Jusqu'ici, tu as écrit des scripts Python autonomes dans un seul fichier. Dès qu'un outil sert tous les jours ou passe entre plusieurs mains, ce modèle atteint ses limites.
+
+Au marché de Sandaga à Dakar, Ibrahima veut lancer le bilan de Fatou depuis le terminal sans rouvrir le code. À Abidjan, Mariam développe deux applications qui exigent deux versions opposées du même package. À Lomé, Kafui doit partager ses dépendances avec Kodjo à Kara sans envoyer de dossier lourd sur son forfait mobile. Enfin, l'équipe veut un code lisible, bien rangé et mis en page de la même façon partout. Ce chapitre te donne six réflexes professionnels :
+
+- leçon 1 : lire les options du terminal avec `argparse` ;
+- leçon 2 : isoler chaque projet avec `venv` et `pip` ;
+- leçon 3 : figer et partager les dépendances avec `requirements.txt` ;
+- leçon 4 : vérifier le style PEP 8 avec le linter `ruff check` ;
+- leçon 5 : structurer un dépôt propre avec `src/`, `tests/` et `docs/` ;
+- leçon 6 : automatiser la mise en page avec `ruff format`.
+
+</Pourquoi>
+
+<Notion id="argparse" titre="Lire les arguments de la ligne de commande">
+
+Chaque soir au marché de Sandaga, Ibrahima lance son script Python pour résumer les ventes de beignets de Fatou. Jusqu'ici, il ouvre le fichier `.py` pour changer le nom du CSV ou le seuil d'alerte. Dans la leçon précédente, tu as vu que `sys.argv` contient les mots tapés dans le terminal. Mais lire `sys.argv` à la main casse dès que l'utilisateur change l'ordre des mots ou oublie une valeur. Python propose le module **argparse** (analyseur d'arguments) pour régler ce problème[^python-doc-argparse].
+
+### Pourquoi ne pas lire sys.argv directement
+
+Quand tu tapes `python3 resume.py ventes.csv 5000`, `sys.argv` vaut `["resume.py", "ventes.csv", "5000"]`. Si quelqu'un inverse les deux valeurs ou tape `--aide`, ton code doit tout vérifier à la main. Tu dois gérer les conversions en entier, les valeurs absentes et les messages d'erreur. Sans cadre précis, ces vérifications deviennent vite longues et pleines de bugs.
+
+Le module argparse automatise tout ce travail[^python-doc-argparse]. Tu décris les entrées attendues une seule fois dans ton script. Ensuite, argparse lit les chaînes de `sys.argv`, vérifie leur forme et les convertit dans le bon type[^python-doc-argparse]. Il fabrique aussi une page d'aide complète quand l'utilisateur tape `-h` ou `--help`[^python-doc-argparse][^python-doc-argparse-howto].
+
+Pense à une fiche de commande dans un restaurant de Dakar. Les plats obligatoires s'écrivent dans l'ordre prévu, en haut de la fiche. Les suppléments facultatifs ont chacun une case à cocher ou un champ dédié. Si un client écrit « trois » ou un chiffre illisible, le serveur refuse la fiche. Il la bloque avant l'envoi en cuisine.
+
+Cette analogie a toutefois une limite importante. Le module argparse vérifie la forme et le type des valeurs, mais il ignore tes règles métier. Il vérifie qu'un prix est un entier positif ou négatif, pas qu'il est cohérent. Il ne vérifie pas non plus que le fichier CSV existe vraiment sur ton disque.
+
+### Comment fonctionne ArgumentParser pas à pas
+
+Le flux suit quatre étapes précises, de la commande tapée jusqu'aux variables Python utilisables dans ton code.
+
+![Schéma du flux d'argparse : entrée argv, règles ArgumentParser, conversion et sortie Namespace](./assets/argparse-schema.svg)
+
+Tout commence à l'étape 1 avec l'entrée `argv`, une liste de chaînes de caractères. En usage normal, argparse lit `sys.argv` automatiquement[^python-doc-argparse]. En test, tu peux lui donner directement ta propre liste de chaînes[^python-doc-argparse].
+
+À l'étape 2, tu crées un objet `ArgumentParser`, qui rassemble toutes les règles de ta commande[^python-doc-argparse]. Tu lui passes souvent une `description` courte pour expliquer ce que fait le programme[^python-doc-argparse]. Cet objet ajoute aussi tout seul les options `-h` et `--help` pour afficher l'aide et quitter[^python-doc-argparse][^python-doc-argparse-howto].
+
+Tu déclares ensuite chaque entrée attendue avec la méthode `add_argument()`[^python-doc-argparse]. Le module distingue deux familles selon le préfixe du nom[^python-doc-argparse] :
+
+- Un **argument positionnel** (*positional argument*) s'écrit sans tiret, comme `"filename"`. Il est obligatoire par défaut, et le programme connaît son rôle grâce à sa place sur la ligne de commande[^python-doc-argparse-howto].
+- Une **option** (*option*) commence par `-` ou `--`, comme `"-l"` ou `"--limit"`. Elle est facultative par défaut, et son ordre par rapport aux arguments positionnels n'a pas d'importance[^python-doc-argparse-howto].
+
+Tu peux donner deux noms à une même option : une forme courte (`-l`) et une forme longue (`--limit`). La forme courte est rapide à taper dans le terminal. La forme longue rend les commandes plus lisibles dans un script ou un fichier README. Sur la ligne de commande, l'utilisateur peut écrire `--limit 5000` avec un espace, ou `--limit=5000` avec un signe égal[^python-doc-argparse].
+
+Si l'utilisateur demande `--help` ou donne une entrée invalide, argparse s'arrête dès l'analyse. Cela arrive s'il oublie un argument positionnel, tape une option inconnue ou donne un texte pour un entier[^python-doc-argparse]. Le module affiche alors le message d'erreur et le résumé d'usage, puis quitte le programme[^python-doc-argparse].
+
+À l'étape 3, argparse applique les conversions et les valeurs par défaut. Par défaut, toute valeur lue sur la ligne de commande arrive sous forme de texte (`str`)[^python-doc-argparse]. Avec `type=int` ou `type=float`, argparse convertit la chaîne pour toi[^python-doc-argparse]. Si la conversion lève `ValueError`, `TypeError` ou `ArgumentTypeError`, le programme affiche une erreur claire et s'arrête[^python-doc-argparse].
+
+Quand une option avec valeur est absente, son résultat vaut `None` par défaut[^python-doc-argparse-howto]. Le paramètre `default=` permet de choisir une autre valeur de secours, comme `default=5000`[^python-doc-argparse]. Si tu combines `type=` et `default=`, argparse ne convertit `default` que s'il s'agit d'une chaîne[^python-doc-argparse]. Par exemple, avec `default="10"` et `type=int`, tu obtiens l'entier `10`.
+
+Pour un interrupteur qui active ou désactive un mode, tu utilises `action="store_true"`[^python-doc-argparse]. L'option agit alors comme un **flag** (drapeau) sans valeur associée. Si le flag est présent, l'attribut vaut `True` ; s'il est absent, il vaut `False`[^python-doc-argparse].
+
+À l'étape 4, la méthode `parse_args()` renvoie un objet **Namespace** (espace de noms simple qui stocke chaque argument comme attribut)[^python-doc-argparse]. Tu lis ensuite `args.filename`, `args.limit` ou `args.verbose` comme sur n'importe quel objet Python. Si tu as déclaré `-l` et `--limit`, argparse choisit le nom de l'option longue pour l'attribut (`args.limit`)[^python-doc-argparse]. Si une option longue contient un tiret, comme `--min-sales`, argparse le remplace par un tiret bas `args.min_sales`[^python-doc-argparse].
+
+<Exemple titre="Exemple 1 : le script de caisse de Sandaga">
+
+Voici comment déclarer un fichier CSV positionnel, une limite entière par défaut et un mode détaillé.
+
+```python title="sandaga_cli.py"
+import argparse
+
+
+def parse_cli(argv: list[str] | None = None) -> argparse.Namespace:
+    # Créer l'analyseur avec une description claire pour --help
+    parser = argparse.ArgumentParser(
+        description="Résume les ventes de beignets de Sandaga."
+    )
+    parser.add_argument("filename", help="Chemin du fichier CSV des ventes")
+    parser.add_argument(
+        "-l",
+        "--limit",
+        type=int,
+        default=5000,
+        help="Seuil minimal en FCFA (défaut : 5000)",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Affiche le détail par journée",
+    )
+    return parser.parse_args(argv)
+
+
+# Simuler deux ordres différents sur la ligne de commande
+args_a = parse_cli(["ventes_mars.csv", "--limit", "10000", "-v"])
+args_b = parse_cli(["-v", "ventes_mars.csv"])
+print(args_a.filename, args_a.limit, args_a.verbose)
+print(args_b.filename, args_b.limit, args_b.verbose)
+```
+
+```text
+ventes_mars.csv 10000 True
+ventes_mars.csv 5000 True
+```
+
+La fonction `parse_cli` accepte une liste `argv` optionnelle, ce qui permet de la tester directement. Dans le premier appel, `"ventes_mars.csv"` remplit `args_a.filename` et `"10000"` devient l'entier `10000`. Dans le second appel, `-v` est placé avant le nom du fichier, mais le résultat reste valide. Comme `--limit` est absent, `args_b.limit` prend la valeur par défaut `5000`.
+
+</Exemple>
+
+### Tester sans sys.argv et lire l'aide générée
+
+Quand tu écris des tests avec `pytest`, modifier `sys.argv` à la main rend les tests fragiles. Si un test échoue avant de restaurer `sys.argv`, les tests suivants risquent de lire de mauvaises valeurs. Une bonne pratique consiste à séparer la création de l'analyseur dans `build_parser()`. Tu passes ensuite `argv` directement à `parse_args(argv)`[^python-doc-argparse].
+
+En production, quand tu lances `python3 resume.py` sous Ubuntu (WSL) ou `python resume.py` sous PowerShell, `argv` vaut `None`. La méthode `parse_args(None)` lit alors automatiquement `sys.argv`[^python-doc-argparse]. En test, tu passes une liste comme `["ventes.csv"]` sans le nom du script, et `parse_args()` analyse exactement cette liste[^python-doc-argparse].
+
+Une erreur fréquente mérite aussi attention quand tu passes une option avec valeur. Si l'utilisateur tape `--limit` tout seul sans nombre derrière, `parse_args()` s'arrête et signale qu'un argument manque[^python-doc-argparse][^python-doc-argparse-howto]. À l'inverse, un flag `action="store_true"` ne consomme pas de valeur : passer un mot en trop provoque une erreur d'argument inconnu[^python-doc-argparse].
+
+Tu peux aussi vérifier le contenu de l'aide générée sans quitter le programme grâce à `parser.format_help()`[^python-doc-argparse]. C'est utile pour t'assurer que chaque option possède une description claire pour l'utilisateur final.
+
+<Exemple titre="Exemple 2 : analyseur réutilisable, tirets et aide --help">
+
+Cet exemple montre la séparation entre `build_parser()` et `main(argv)`, la règle sur les tirets et l'aide générée.
+
+```python title="caisse_tool.py"
+import argparse
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="caisse",
+        description="Analyse les ventes quotidiennes.",
+    )
+    parser.add_argument("csv_file", help="Fichier CSV à lire")
+    parser.add_argument(
+        "--min-sales",
+        type=int,
+        default=2500,
+        help="Seuil d'alerte en FCFA",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    # Le tiret de --min-sales devient un tiret bas dans args
+    print(f"Fichier : {args.csv_file}, seuil : {args.min_sales} FCFA")
+
+
+main(["sandaga.csv"])
+print("---")
+print(build_parser().format_help().strip())
+```
+
+```text
+Fichier : sandaga.csv, seuil : 2500 FCFA
+---
+usage: caisse [-h] [--min-sales MIN_SALES] csv_file
+
+Analyse les ventes quotidiennes.
+
+positional arguments:
+  csv_file              Fichier CSV à lire
+
+options:
+  -h, --help            show this help message and exit
+  --min-sales MIN_SALES
+                        Seuil d'alerte en FCFA
+```
+
+L'appel `main(["sandaga.csv"])` utilise la valeur par défaut `2500` pour `args.min_sales`. Ici, `prog="caisse"` fixe le nom affiché dans la ligne `usage:` de l'aide générée. La méthode `format_help()` renvoie exactement ce texte, avec `-h, --help` ajouté automatiquement.
+
+</Exemple>
+
+### Deux pièges fréquents avec argparse
+
+<Erreur titre="L'option --verbose False vaut True avec type=bool">
+
+Symptôme : tu écris `parser.add_argument("--verbose", type=bool)` et tu lances le script avec `--verbose False`. Contre toute attente, `args.verbose` vaut `True`.
+
+Cause : en Python, la fonction `bool()` renvoie `True` pour toute chaîne non vide, y compris `"False"` ou `"0"`. La documentation déconseille donc d'utiliser `type=bool`[^python-doc-argparse].
+
+Correction : utilise `action="store_true"` pour un flag sans valeur à taper.
+
+```python title="bon_drapeau.py"
+import argparse
+
+parser = argparse.ArgumentParser()
+parser.add_argument("-v", "--verbose", action="store_true")
+
+print(parser.parse_args([]).verbose)
+print(parser.parse_args(["--verbose"]).verbose)
+```
+
+```text
+False
+True
+```
+
+</Erreur>
+
+<Erreur titre="parse_args() appelé sans paramètre argv empêche les tests">
+
+Symptôme : dans ton fichier de script, `main()` appelle `parser.parse_args()` sans argument. Quand `pytest` importe et appelle `main()`, argparse lit les arguments de `pytest` dans `sys.argv` et plante.
+
+Cause : sans argument, `parse_args()` lit toujours `sys.argv`[^python-doc-argparse].
+
+Correction : ajoute un paramètre `argv: list[str] | None = None` à `main` et transmets-le à `parser.parse_args(argv)`.
+
+```python title="main_testable.py"
+import argparse
+
+
+def run(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("amount", type=int)
+    args = parser.parse_args(argv)
+    return args.amount * 2
+
+
+print(run(["1500"]))
+```
+
+```text
+3000
+```
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="argparse-1">
+
+Écris une fonction `parse_market(argv: list[str] | None = None)`. Elle doit accepter un argument positionnel `market` et une option `-d` / `--days` entière valant `7` par défaut. Appelle ensuite `parse_market(["Sandaga"])` et affiche `args.market` et `args.days`.
+
+<Solution>
+
+```python title="exo_market.py"
+import argparse
+
+
+def parse_market(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("market", help="Nom du marché")
+    parser.add_argument("-d", "--days", type=int, default=7)
+    return parser.parse_args(argv)
+
+
+args = parse_market(["Sandaga"])
+print(args.market, args.days)
+```
+
+```text
+Sandaga 7
+```
+
+Comme `-d` n'est pas fourni dans la liste `["Sandaga"]`, argparse applique `default=7` et place `7` dans `args.days`. L'argument positionnel `market` reçoit `"Sandaga"`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="argparse-2">
+
+Écris une fonction `parse_filter(argv: list[str] | None = None)` avec une option `--min-price` (entier, défaut `500`) et un flag `-v` / `--verbose` (`action="store_true"`). Teste-la avec la liste `["--min-price", "1000", "-v"]` et affiche `args.min_price` et `args.verbose`.
+
+<Solution>
+
+```python title="exo_price.py"
+import argparse
+
+
+def parse_filter(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--min-price", type=int, default=500)
+    parser.add_argument("-v", "--verbose", action="store_true")
+    return parser.parse_args(argv)
+
+
+args = parse_filter(["--min-price", "1000", "-v"])
+print(args.min_price, args.verbose)
+```
+
+```text
+1000 True
+```
+
+Le tiret de `--min-price` est automatiquement remplacé par un tiret bas dans l'attribut `args.min_price`. Le flag `-v` passe `args.verbose` à `True`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `ArgumentParser` et `add_argument()` remplacent la lecture manuelle et fragile de `sys.argv`, tout en générant `--help`.
+- Un nom sans tiret déclare un argument positionnel (obligatoire par défaut). Avec `-` ou `--`, tu déclares une option facultative.
+- Utilise `type=int` pour convertir les valeurs, `default=` pour les valeurs de secours, et `action="store_true"` pour les flags booléens.
+- Passe `argv: list[str] | None = None` à `parse_args(argv)` pour tester ton script facilement sans modifier `sys.argv`.
+
+</Notion>
+
+<Notion id="venv-pip" titre="Environnement virtuel et pip">
+
+À Abidjan, Mariam développe deux outils Python sur le même ordinateur portable. Le premier gère les livraisons de vivriers dans la ville. Le second calcule les tarifs de transport vers Bouaké. Chaque projet utilise des bibliothèques externes qui ne viennent pas avec la **bibliothèque standard** (*standard library*) de Python[^python-tutorial-venv].
+
+Un matin, son second projet exige la version `2.0` d'un **package** (code réutilisable qu'on installe). Mariam la met à jour sur sa machine. Aussitôt, le premier outil plante, car il attend la version `1.0` du même package. Une seule installation de Python ne peut pas garder deux versions d'un même module au même endroit[^python-tutorial-venv].
+
+### Pourquoi isoler chaque projet
+
+La solution consiste à créer un **environnement virtuel** (*virtual environment*, souvent abrégé en `venv`) pour chaque projet[^python-tutorial-venv]. Un environnement virtuel est un dossier isolé qui contient son propre interpréteur Python et ses propres packages. Il s'appuie sur le Python déjà installé sur ton ordinateur, appelé Python de base[^python-lib-venv].
+
+Par défaut, cet environnement reste isolé des packages du Python de base. Ainsi, seuls les packages installés dans ce projet sont visibles par son code[^python-lib-venv]. Le projet de livraisons garde la version `1.0` dans son coin. Le projet de transport utilise la version `2.0` dans le sien. Mettre à jour l'un ne casse plus l'autre[^python-tutorial-venv].
+
+Pense à un restaurant qui prépare deux plats très différents. Plutôt que de tout mélanger sur une étagère, chaque cuisinier garde ses épices dans son propre placard. Cette image a une limite : les environnements virtuels partagent quand même le Python de base installé sur la machine[^python-lib-venv].
+
+![Schéma montrant le Python du système, PyPI en ligne, deux projets isolés chacun dans son dossier .venv et l'exclusion par .gitignore](./assets/venv-pip-schema.svg)
+
+### Créer un environnement virtuel avec venv
+
+Python intègre le module `venv` dans sa bibliothèque standard pour créer ces environnements[^python-lib-venv]. Place-toi dans le dossier de ton projet, puis crée un sous-dossier nommé `.venv`[^python-tutorial-venv]. Sous Ubuntu (WSL) ou Linux, utilise `python3` si la commande `python` manque.
+
+```bash
+cd ~/projets/livraisons-abidjan
+python3 -m venv .venv
+```
+
+Sous Windows dans PowerShell, la commande est similaire[^python-lib-venv] :
+
+```powershell
+cd C:\Users\mariam\projets\livraisons-abidjan
+python -m venv .venv
+```
+
+Le module `venv` installe la version de Python qui a lancé la commande. Le nom `.venv` est une convention pratique. Le point au début garde le dossier caché dans le **shell** (interpréteur de commandes). Cela évite aussi de confondre ce dossier avec un fichier `.env` de configuration[^python-tutorial-venv].
+
+À l'intérieur de `.venv`, Python crée trois éléments principaux[^python-lib-venv] :
+
+- Un fichier `pyvenv.cfg` qui pointe vers le Python de base sur ta machine.
+- Un dossier `bin` sous Linux et macOS, ou `Scripts` sous Windows, avec l'exécutable Python et les scripts d'activation.
+- Un dossier **site-packages** (où les packages tiers sont rangés), dans `lib/pythonX.Y/site-packages` (Linux, macOS) ou `Lib\site-packages` (Windows).
+
+Sauf avec l'option `--without-pip`, `venv` appelle `ensurepip` pour installer **pip** (le gestionnaire de packages de Python) dans cet environnement[^python-lib-venv]. Tu n'as donc rien à installer à la main pour commencer.
+
+### Activer et désactiver l'environnement
+
+Créer `.venv` ne suffit pas pour l'utiliser avec la commande `python` courte. Il faut d'abord l'activer dans ton terminal. L'activation ajoute le dossier `bin` ou `Scripts` au début du **PATH** (dossiers où le shell cherche les commandes)[^python-lib-venv].
+
+La commande d'activation change selon ton système et ton shell[^python-lib-venv].
+
+Sous Ubuntu (WSL), Linux ou macOS avec `bash` ou `zsh`, lance le script `activate` avec `source`[^python-lib-venv] :
+
+```bash
+source .venv/bin/activate
+```
+
+Sous Windows dans PowerShell, exécute le script `Activate.ps1`[^python-lib-venv] :
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Sous Windows dans l'Invite de commandes (`cmd.exe`), exécute le script `.venv\Scripts\activate.bat`[^python-lib-venv].
+
+Une fois activé, l'invite du terminal affiche `(.venv)` au début de la ligne[^python-tutorial-venv]. La variable d'environnement `VIRTUAL_ENV` prend aussi le chemin du dossier `.venv`. Taper `python` ou `python -m pip` utilise alors automatiquement l'environnement du projet[^python-lib-venv].
+
+En Python, tu peux vérifier si ton script tourne dans un environnement isolé. Il suffit de comparer `sys.prefix` (le dossier actif) et `sys.base_prefix` (le dossier du Python de base)[^python-lib-venv].
+
+<Exemple titre="Exemple 1 : vérifier l'isolation en Python">
+
+```python title="check_prefix.py"
+import sys
+
+# Si sys.prefix diffère de sys.base_prefix, un venv est actif
+in_venv = sys.prefix != sys.base_prefix
+same_dir = sys.prefix == sys.base_prefix
+
+print("Environnement virtuel actif :", in_venv)
+print("Même dossier que Python de base :", same_dir)
+```
+
+```text
+Environnement virtuel actif : False
+Même dossier que Python de base : True
+```
+
+</Exemple>
+
+Ici, les deux attributs sont identiques, donc le script tourne dans le Python global et `in_venv` vaut `False`. Dans un environnement `.venv` activé, `sys.prefix` pointe vers `.venv`, donc `in_venv` devient `True`[^python-lib-venv].
+
+Quand tu as fini de travailler, quitte l'environnement virtuel avec la commande `deactivate`, identique sur tous les systèmes[^python-tutorial-venv] :
+
+```bash
+deactivate
+```
+
+Le préfixe `(.venv)` disparaît aussitôt de ton invite de terminal. Ton shell retrouve alors le Python normal du système.
+
+### Installer et gérer des packages avec pip
+
+Une fois ton `.venv` activé, gère les dépendances de ton projet avec `pip`. Par défaut, `pip` télécharge les packages depuis **PyPI** (*Python Package Index*, le catalogue officiel en ligne des packages Python)[^pip-getting-started].
+
+Lance toujours `pip` avec `python -m pip` plutôt que `pip` seul. Cette forme garantit que tu installes les packages pour l'interpréteur `python` actif, et pas pour un autre Python du PC.
+
+Voici les quatre commandes essentielles à lancer une fois l'environnement activé[^python-tutorial-venv] :
+
+- Installer la dernière version d'un package : `python -m pip install requests`.
+- Installer une version précise avec `==` : `python -m pip install requests==2.6.0` (en remplaçant par le numéro voulu).
+- Mettre à jour un package déjà installé : `python -m pip install --upgrade requests`.
+- Désinstaller un package inutile : `python -m pip uninstall requests`.
+
+Lors d'une désinstallation, `pip` affiche les fichiers concernés et demande confirmation avec `Proceed (Y/n)?` avant de supprimer[^pip-getting-started].
+
+Pour voir ce qui se trouve dans ton environnement virtuel, utilise `python -m pip list`[^python-tutorial-venv]. Cette commande affiche tous les packages installés dans l'environnement actif, triés par ordre alphabétique[^pip-list-doc].
+
+```bash
+python -m pip list
+```
+
+Sortie réelle (relevée le 18 décembre 2026 dans un `.venv` neuf sous Python 3.13) :
+
+```text
+Package Version
+------- -------
+pip     25.1.1
+```
+
+Pour obtenir les détails d'un package précis, utilise `python -m pip show` suivi de son nom[^pip-show-doc]. Tu verras sa version, son résumé, sa licence, son emplacement (`Location`) et ses dépendances (`Requires`)[^pip-show-doc].
+
+```bash
+python -m pip show pip
+```
+
+Sortie réelle (extrait relevé le 18 décembre 2026, chemin raccourci) :
+
+```text
+Name: pip
+Version: 25.1.1
+Summary: The PyPA recommended tool for installing Python packages.
+Home-page: https://pip.pypa.io/
+Author: 
+Author-email: The pip developers <distutils-sig@python.org>
+License: MIT
+Location: ...\test_venv\Lib\site-packages
+Requires: 
+Required-by: 
+```
+
+Chaque téléchargement utilise ta connexion internet. Avant d'installer un gros package sur un forfait limité, regarde sa taille sur sa page PyPI (*Download files*). Installe-le ensuite seulement dans le projet concerné.
+
+<Exemple titre="Exemple 2 : script de diagnostic d'environnement pour un projet">
+
+```python title="check_env.py"
+import sys
+
+
+def check_project_env(min_version: tuple[int, int] = (3, 11)) -> bool:
+    """Vérifie la version de Python et l'activation d'un venv."""
+    current = (sys.version_info.major, sys.version_info.minor)
+    if current < min_version:
+        print(f"Python {min_version[0]}.{min_version[1]}+ requis.")
+        return False
+
+    if sys.prefix == sys.base_prefix:
+        print("Attention : aucun environnement virtuel actif.")
+        return False
+
+    print("Environnement prêt pour le projet.")
+    return True
+
+
+ready = check_project_env()
+print("Diagnostic OK :", ready)
+```
+
+```text
+Attention : aucun environnement virtuel actif.
+Diagnostic OK : False
+```
+
+</Exemple>
+
+Ce script vérifie deux règles avant de démarrer : la version minimale de Python via `sys.version_info`, et l'isolation via `sys.prefix`[^python-lib-venv]. Si Mariam lance le script hors de `.venv`, elle reçoit un avertissement clair en français.
+
+### Ne jamais enregistrer .venv dans Git
+
+Un environnement virtuel est jetable. Il ne contient pas ton code, mais de nombreux fichiers générés pour `pip` et les dépendances. De plus, il n'est pas déplaçable d'un PC à un autre, car il contient des chemins absolus locaux[^python-lib-venv].
+
+Pour le supprimer proprement et repartir à zéro, il suffit de désactiver l'environnement puis d'effacer le dossier `.venv`. Sous Ubuntu (WSL), lance `rm -rf .venv` ; sous Windows PowerShell, lance `Remove-Item -Recurse -Force .venv`.
+
+Pour toutes ces raisons, ne mets jamais le dossier `.venv/` dans un **commit** Git[^python-lib-venv]. L'envoyer sur GitHub alourdit inutilement le dépôt et consomme du forfait pour rien.
+
+Depuis Python 3.13, `venv` crée un fichier **.gitignore** (fichier listant les fichiers et dossiers que Git ignore) dans l'environnement[^python-lib-venv]. Avec Python 3.11 ou 3.12, ajoute `.venv/` dans le `.gitignore` à la racine du dépôt.
+
+```text title=".gitignore"
+.venv/
+```
+
+Ainsi, `git status` ignore `.venv/` et ne risque plus de l'envoyer en ligne. Dans la prochaine leçon, tu verras comment noter la liste des packages installés pour recréer le même `.venv` ailleurs.
+
+<Erreur titre="ModuleNotFoundError juste après pip install">
+
+**Symptôme :** Tu as installé un package avec `pip install`, mais ton script échoue avec `ModuleNotFoundError: No module named '...'`.
+
+**Cause :** L'environnement `.venv` n'était pas activé lors de l'installation, ou tu as lancé un autre interpréteur Python.
+
+**Correction :** Active `.venv` dans ton terminal, vérifie avec `python -m pip list`, puis lance ton script avec le même `python`.
+
+</Erreur>
+
+<Erreur titre="PowerShell bloque le script Activate.ps1 sous Windows">
+
+**Symptôme :** Sous Windows PowerShell, `.venv\Scripts\Activate.ps1` affiche une erreur rouge indiquant que l'exécution de scripts est désactivée.
+
+**Cause :** Par défaut, PowerShell bloque l'exécution des scripts locaux non signés pour des raisons de sécurité[^python-lib-venv].
+
+**Correction :** Autorise les scripts locaux pour ton compte utilisateur avec la commande ci-dessous, puis relance l'activation[^python-lib-venv]. Tu peux aussi travailler dans Ubuntu (WSL), qui n'a pas ce blocage.
+
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+</Erreur>
+
+<MiniExercice id="venv-pip-1">
+
+Mariam se trouve dans le dossier `tarifs-bouake` sous Ubuntu (WSL). Écris, dans l'ordre, les quatre commandes terminal pour créer un `.venv`, l'activer, lister les packages installés et quitter l'environnement.
+
+<Solution>
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip list
+deactivate
+```
+
+La commande `python3 -m venv .venv` crée le dossier caché `.venv`[^python-tutorial-venv]. Ensuite, `source .venv/bin/activate` place `.venv/bin` en tête du `PATH` dans bash[^python-lib-venv]. Enfin, `python -m pip list` (ou `python3 -m pip list`) liste les packages installés[^pip-list-doc], puis `deactivate` restaure le terminal normal[^python-tutorial-venv].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="venv-pip-2">
+
+Complète la fonction `is_isolated_env()` ci-dessous pour qu'elle renvoie `True` si le programme tourne dans un environnement virtuel, et `False` sinon.
+
+```python title="exo_venv.py"
+import sys
+
+
+def is_isolated_env() -> bool:
+    """Renvoie True si un environnement virtuel est actif."""
+    # À toi de compléter
+    pass
+```
+
+<Solution>
+
+```python title="exo_venv.py"
+import sys
+
+
+def is_isolated_env() -> bool:
+    """Renvoie True si un environnement virtuel est actif."""
+    return sys.prefix != sys.base_prefix
+```
+
+Dans un environnement virtuel, `sys.prefix` pointe vers le dossier de l'environnement virtuel. Au contraire, `sys.base_prefix` pointe vers le Python de base. Les comparer avec `!=` suffit pour détecter l'isolation[^python-lib-venv].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un environnement virtuel `.venv` isole les packages d'un projet pour éviter les conflits de versions.
+- On le crée avec `python -m venv .venv` et on l'active selon son shell (`source .venv/bin/activate` sous Linux/WSL, `.venv\Scripts\Activate.ps1` sous PowerShell).
+- Dans l'environnement actif, `python -m pip install`, `list`, `show` et `uninstall` gèrent uniquement les packages de ce projet.
+- On quitte l'environnement avec `deactivate`, et on ne met jamais `.venv/` dans Git grâce à `.gitignore`.
+
+</Notion>
+
+<Notion id="requirements" titre="Noter ses dépendances : requirements.txt">
+
+À Lomé, Kafui termine un script Python qui calcule les marges d'une coopérative de maïs en FCFA. Dans son **environnement virtuel** (*virtual environment*, un Python isolé pour le projet), elle a installé deux bibliothèques utiles. Elle pousse son code sur Git pour son collègue Kodjo, basé à Kara. Quand Kodjo lance le script sur son ordinateur, Python affiche `ModuleNotFoundError`. Comment partager la liste exacte des outils nécessaires pour que le projet tourne chez lui ?
+
+Tu pourrais penser à envoyer tout le dossier `.venv` sur Git. C'est une mauvaise idée pour deux raisons. Ce dossier peut être très lourd, ce qui coûte cher sur un forfait mobile. De plus, il contient des fichiers liés au système et aux chemins du PC de Kafui. À la place, les développeurs partagent une recette en texte : le fichier **requirements.txt**[^pip-req-file-format].
+
+Ce fichier joue le rôle d'une liste de courses précise pour préparer un plat. Au lieu d'expédier les ingrédients déjà cuisinés par colis, tu envoies la fiche avec chaque produit. Ton collègue achète alors exactement les mêmes au marché de Kara. Cette image a deux limites. Le fichier ne garantit pas la disponibilité en ligne, et il ne fixe pas la version de Python.
+
+![Schéma du cycle de reproductibilité : 1 PC de Kafui avec .venv actif, flèche pip freeze vers 2 requirements.txt partagé sur Git, flèche pip install -r vers 3 PC de Kodjo avec un .venv identique](./assets/requirements-schema.svg)
+
+### Qu'est-ce qu'un fichier `requirements.txt` ?
+
+Un fichier `requirements.txt` est un fichier texte ordinaire. Il rassemble les arguments à passer à `pip install`[^pip-req-file-format][^pip-user-guide]. Le nom `requirements.txt` est une convention répandue, même si `pip` accepte un autre nom[^pip-req-file-format]. Par défaut, `pip` lit ce fichier avec l'encodage UTF-8 (le standard qui gère les accents)[^pip-req-file-format].
+
+Chaque ligne de dépendance indique un **package** (code réutilisable installé avec `pip`) à installer, avec ou sans version[^pip-req-file-format]. Tu peux y ajouter des notes pour ton équipe avec le symbole `#`. Toute ligne qui commence par `#` est ignorée par `pip`[^pip-req-file-format]. Un espace suivi de `#` en milieu de ligne transforme aussi la suite en commentaire[^pip-req-file-format].
+
+Un fichier `requirements.txt` peut aussi inclure un autre fichier de dépendances grâce à l'option `-r`[^pip-req-file-format]. Par exemple, une équipe garde parfois un fichier principal et un fichier séparé pour les tests.
+
+### Capturer son environnement avec `pip freeze`
+
+Écrire la liste à la main prend du temps et risque d'oublier un outil. Une fois ton projet testé dans son environnement virtuel, demande à `pip` de dresser l'inventaire. La commande `pip freeze` affiche les packages installés dans l'environnement actif, au format `requirements.txt`[^pip-freeze].
+
+```bash
+python3 -m pip freeze > requirements.txt
+```
+
+Sur Windows natif, tu peux utiliser `py -m pip freeze > requirements.txt`[^pip-freeze]. Sous Ubuntu dans WSL, utilise `python3 -m pip freeze > requirements.txt` une fois l'environnement activé. Le chevron `>` enregistre la sortie du terminal dans `requirements.txt`. Si le fichier existe déjà, son contenu est remplacé.
+
+La commande trie les packages par ordre alphabétique sans tenir compte des majuscules[^pip-freeze]. Surtout, `pip freeze` ne note pas seulement les bibliothèques que tu as installées toi-même. Il fige aussi toutes leurs **dépendances transitives** (*transitive dependencies*, les packages nécessaires à tes bibliothèques)[^pip-repeatable-installs].
+
+Par défaut, `pip freeze` exclut les outils de base qui gèrent les paquets eux-mêmes. Sur Python 3.12 et plus récent, seul `pip` est omis. Sur Python 3.11 et antérieur, `pip`, `setuptools`, `wheel` et `distribute` sont exclus. Pour tout inclure dans ta capture, ajoute l'option `--all`. Retiens enfin que `pip freeze` décrit uniquement l'état installé, sans calculer de résolution de conflits entre versions[^pip-freeze].
+
+<Exemple titre="Exemple 1 : analyser un fichier requirements.txt en Python">
+
+```python title="inspect_requirements.py"
+# Contenu simule d'un fichier requirements.txt
+req_content = """
+# Dependances du projet cooperative
+httpx==0.27.2  # client reseau
+rich>=13.7.0
+python-dotenv~=1.0.1
+"""
+
+parsed = []
+for raw_line in req_content.splitlines():
+    stripped = raw_line.strip()
+    if not stripped or stripped.startswith("#"):
+        continue
+    # Retirer un commentaire en milieu de ligne (espace suivi de #)
+    clean_line = stripped.split(" #", maxsplit=1)[0].strip()
+    parsed.append(clean_line)
+
+print("Paquets detectes :", len(parsed))
+for item in parsed:
+    print("-", item)
+```
+
+```text
+Paquets detectes : 3
+- httpx==0.27.2
+- rich>=13.7.0
+- python-dotenv~=1.0.1
+```
+
+Ce script reproduit la première étape de lecture : ignorer les lignes vides et les commentaires `#`. Sur un vrai fichier lu avec `open()`, tu retrouverais la même liste de lignes actives.
+
+</Exemple>
+
+### Comprendre les spécificateurs de version : `==`, `>=` et `~=`
+
+Sans précision de version, `pip` télécharge la version stable la plus récente disponible[^pip-install]. Six mois plus tard, une nouvelle version majeure peut casser ton script. Pour éviter cette surprise, ajoute un opérateur de version après le nom du package.
+
+- `==` (égalité stricte) : impose exactement la version demandée, par exemple `httpx==0.27.2`[^pypa-version-specifiers]. Cette pratique s'appelle le **pinning** (épinglage de version)[^pip-repeatable-installs]. Elle protège ton application contre les bugs ou incompatibilités d'une mise à jour imprévue[^pip-repeatable-installs].
+- `>=` (version minimale) : accepte la version indiquée ou une version plus récente, comme `rich>=13.7.0`[^pypa-version-specifiers]. C'est utile pour exiger une fonctionnalité récente tout en acceptant les évolutions suivantes.
+- `~=` (version compatible) : autorise les mises à jour sans changer le dernier niveau verrouillé[^pypa-version-specifiers]. Ce niveau est le numéro majeur pour `~=X.Y`, et le numéro mineur pour `~=X.Y.Z`[^pypa-version-specifiers]. Écrire `~=2.2` équivaut à `>=2.2, ==2.*` : `2.5` passe, mais `3.0` est refusée[^pypa-version-specifiers]. Écrire `~=1.4.5` équivaut à `>=1.4.5, ==1.4.*` : `1.4.9` passe, mais `1.5.0` est refusée[^pypa-version-specifiers].
+
+Tu peux combiner plusieurs conditions avec une virgule, par exemple `rich>=13.0, <14.0`. La virgule agit comme un `ET` logique : la version doit respecter toutes les clauses[^pypa-version-specifiers]. Attention : n'utilise jamais `~=` avec un seul chiffre comme `~=1`[^pypa-version-specifiers].
+
+<Exemple titre="Exemple 2 : choisir la bonne version selon le spécificateur">
+
+```python title="version_matcher.py"
+# Versions disponibles simulees (majeur, mineur, correctif)
+available = [(1, 3, 2), (1, 4, 0), (1, 4, 5), (1, 5, 0), (2, 0, 0)]
+
+
+def filter_exact(versions, target):
+    # Simule l'operateur ==
+    return [v for v in versions if v == target]
+
+
+def filter_minimum(versions, minimum):
+    # Simule l'operateur >=
+    return [v for v in versions if v >= minimum]
+
+
+def filter_compatible(versions, base):
+    # Simule ~= X.Y.Z : >= X.Y.Z et meme (X, Y)
+    major, minor, _ = base
+    return [v for v in versions if v >= base and v[0] == major and v[1] == minor]
+
+
+print("== (1, 4, 0) :", filter_exact(available, (1, 4, 0)))
+print(">= (1, 4, 0) :", filter_minimum(available, (1, 4, 0)))
+print("~= (1, 4, 0) :", filter_compatible(available, (1, 4, 0)))
+```
+
+```text
+== (1, 4, 0) : [(1, 4, 0)]
+>= (1, 4, 0) : [(1, 4, 0), (1, 4, 5), (1, 5, 0), (2, 0, 0)]
+~= (1, 4, 0) : [(1, 4, 0), (1, 4, 5)]
+```
+
+Cette comparaison montre pourquoi le choix de l'opérateur compte. Avec `==`, seule `(1, 4, 0)` est retenue. Avec `>=`, la version `(2, 0, 0)` passe aussi, avec un risque d'incompatibilité. Avec `~=`, tu profites du correctif `(1, 4, 5)` sans passer à `(1, 5, 0)`.
+
+</Exemple>
+
+### Réinstaller un environnement sur un autre PC
+
+Revenons à Kodjo à Kara. Pour faire tourner le projet de Kafui, il suit trois étapes dans son terminal.
+
+1. Il récupère le dépôt et crée un environnement virtuel neuf dans le dossier du projet.
+2. Il active cet environnement virtuel.
+3. Il installe toutes les dépendances du fichier en une commande[^pip-user-guide] :
+
+```bash
+python3 -m pip install -r requirements.txt
+```
+
+Sous Windows natif, la commande devient `py -m pip install -r requirements.txt`[^pip-user-guide]. Le drapeau `-r` indique à `pip` de lire les packages dans le fichier donné[^pip-user-guide]. Si le fichier vient de `pip freeze`, Kodjo obtient les mêmes versions exactes que Kafui. Cela inclut toutes les dépendances transitives[^pip-repeatable-installs].
+
+Cette méthode évite le classique « ça marche sur mon PC ». Elle économise aussi du forfait mobile en évitant de réparer un environnement cassé à tâtons. Vérifie toujours que ton environnement virtuel est activé avant de lancer `pip install -r`. Sinon, `pip` risque d'installer les paquets dans le Python global du système.
+
+### `requirements.txt` ou `pyproject.toml` : lequel choisir ?
+
+Tu as déjà rencontré **pyproject.toml** pour configurer un projet Python. Sa table `[project]` permet aussi de lister les dépendances d'un package dans `dependencies`[^pypa-writing-pyproject]. Pourquoi existe-t-il donc deux fichiers ?
+
+Ils ne répondent pas au même besoin. Le fichier `pyproject.toml` décrit les besoins minimaux d'un package réutilisable que d'autres projets vont installer[^pypa-install-requires-vs-req]. On y met des bornes souples comme `>=` pour éviter des conflits de versions[^pypa-install-requires-vs-req]. Quand quelqu'un installe ton package avec `pip`, `pip` lit les métadonnées de `pyproject.toml`, jamais un `requirements.txt` embarqué dans le projet[^pip-user-guide].
+
+À l'inverse, `requirements.txt` décrit souvent un environnement complet prêt à être déployé pour une application[^pypa-install-requires-vs-req]. On y fige toutes les versions avec `==` pour obtenir des installations identiques partout[^pypa-install-requires-vs-req][^pip-repeatable-installs]. Tu peux combiner les deux : `pyproject.toml` pour les besoins directs, et `requirements.txt` pour figer l'environnement.
+
+<Erreur titre="pip freeze liste des dizaines de paquets inconnus">
+
+Symptôme : après `python3 -m pip freeze > requirements.txt`, le fichier contient 60 paquets inconnus.
+
+Cause : ton environnement virtuel n'était pas activé. La commande a capturé tous les paquets installés globalement sur ta machine.
+
+Correction : active d'abord l'environnement virtuel (`source .venv/bin/activate` sous Ubuntu/WSL, `.venv\Scripts\Activate.ps1` sous PowerShell). Vérifie son chemin avec `which python3` (ou `where.exe python`). Relance ensuite `python3 -m pip freeze > requirements.txt` sous Ubuntu/WSL, ou `py -m pip freeze > requirements.txt` sous Windows.
+
+</Erreur>
+
+<Erreur titre="pip install -r échoue avec une erreur sur ~=1">
+
+Symptôme : `pip install -r requirements.txt` s'arrête avec le message `ERROR: Invalid requirement: 'rich~=1'`.
+
+Cause : selon la spécification officielle, l'opérateur `~=` interdit les versions à un seul segment comme `~=1`[^pypa-version-specifiers].
+
+Correction : écris au moins deux segments, par exemple `rich~=13.0` ou `rich~=13.7.0`.
+
+</Erreur>
+
+<MiniExercice id="requirements-1">
+
+Écris une fonction `parse_requirement(line)` qui prend une ligne de `requirements.txt` contenant au plus un spécificateur simple (`==`, `>=` ou `~=`). Elle ignore les espaces autour et les commentaires `#` (en début de ligne ou après un espace). Elle renvoie `None` si la ligne est vide. Sinon, elle renvoie `(name, spec)` où `spec` est la contrainte (ou `""`). Teste-la sur `"httpx==0.27.2 # client"`, `"pytest"` et `"  # commentaire"`.
+
+<Solution>
+
+Ignore d'abord la ligne si elle est vide ou commence par `#`. Retire ensuite un éventuel commentaire ` #` en milieu de ligne, puis cherche l'opérateur parmi `==`, `>=` et `~=`.
+
+```python title="parse_requirement.py"
+def parse_requirement(line):
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#"):
+        return None
+    # Supprimer un commentaire en milieu de ligne (espace suivi de #)
+    clean = stripped.split(" #", maxsplit=1)[0].strip()
+    for op in ("==", ">=", "~="):
+        if op in clean:
+            name, version = clean.split(op, maxsplit=1)
+            return name.strip(), op + version.strip()
+    return clean, ""
+
+
+print(parse_requirement("httpx==0.27.2 # client"))
+print(parse_requirement("pytest"))
+print(parse_requirement("  # commentaire"))
+```
+
+```text
+('httpx', '==0.27.2')
+('pytest', '')
+None
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="requirements-2">
+
+Pour ces trois situations, choisis le bon fichier (`requirements.txt` ou `pyproject.toml`) et le bon opérateur (`==`, `>=` ou `~=`):
+
+1. Tu déploies une application de facturation à Abidjan et tu veux le même comportement qu'en local.
+2. Tu publies une bibliothèque de calcul de dates pour d'autres développeurs qui ont déjà leurs propres outils.
+3. Tu notes une dépendance dans `requirements.txt` en voulant les correctifs de la branche `2.3.x`, sans passer à `2.4.0`.
+
+<Solution>
+
+1. `requirements.txt` avec `==` : pour une application déployée, le pinning fige chaque paquet et ses dépendances transitives.
+2. `pyproject.toml` (`[project].dependencies`) avec `>=` (ou `~=` avec deux segments) : un package réutilisable doit rester souple.
+3. `~=2.3.0` : cette clause équivaut à `>=2.3.0, ==2.3.*`, ce qui accepte `2.3.1` mais bloque `2.4.0`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- On ne partage jamais le dossier `.venv` : on partage le fichier texte **requirements.txt** en UTF-8.
+- `python3 -m pip freeze > requirements.txt` enregistre les paquets installés et leurs **dépendances transitives** avec `==`.
+- `python3 -m pip install -r requirements.txt` recrée l'environnement à l'identique dans un environnement virtuel neuf.
+- `==` fige une version exacte (**pinning**), `>=` fixe un minimum et `~=` autorise les mises à jour compatibles.
+- `requirements.txt` décrit un environnement complet figé, tandis que `pyproject.toml` déclare les dépendances souples d'un package.
+
+</Notion>
+
+<Notion id="pep8-ruff" titre="Le style PEP 8, vérifié par ruff">
+
+Trois semaines après avoir écrit un script pour les comptes de Fatou, Ibrahima le rouvre. Il tombe sur des lignes de cent vingt caractères, des imports inutiles et des noms mélangés. Le programme fonctionne, mais sa relecture prend dix minutes au lieu de dix secondes.
+
+En Python, le code est lu bien plus souvent qu'il n'est écrit[^pep8]. Une équipe doit pouvoir relire un fichier sans effort. Python propose donc un guide de style officiel : **PEP 8**[^pep8]. Ce guide fixe la présentation du code et les conventions de nommage[^pep8].
+
+### Les règles essentielles de PEP 8
+
+PEP 8 vise deux objectifs : la **lisibilité** (*readability*) et la cohérence entre fichiers[^pep8]. Voici les règles que tu appliqueras dans chaque script :
+
+- L'**indentation** (*indentation*) : utilise toujours 4 espaces par niveau, jamais de tabulations mélangées[^pep8].
+- Longueur des lignes : PEP 8 recommande 79 caractères au plus pour le code, et 72 pour les commentaires[^pep8]. En équipe, un maximum jusqu'à 99 caractères reste toléré pour le code[^pep8].
+- Lignes vides : place deux lignes vides avant et après chaque fonction ou classe de haut niveau[^pep8]. À l'intérieur d'une classe, sépare les méthodes par une seule ligne vide[^pep8].
+- Espaces : évite les espaces superflus juste à l'intérieur des parenthèses, crochets ou accolades[^pep8]. Évite-les aussi avant une virgule, avant la parenthèse d'un appel, et avant deux-points hors *slicing*[^pep8].
+- Imports : place les imports en haut du fichier, en général sur des lignes séparées (ou `from mod import a, b`)[^pep8]. Classe-les en trois groupes séparés par une ligne vide : bibliothèque standard, tiers, puis modules locaux[^pep8].
+- Comparaisons à `None` : écris toujours `is None` ou `is not None`, jamais `== None` ni `!= None`[^pep8].
+
+Pourquoi imposer `is None` plutôt que `== None` ? En Python, `None` est un objet unique (*singleton*). L'opérateur `is` vérifie directement l'identité de cet objet. À l'inverse, l'opérateur `==` peut être redéfini par certaines bibliothèques, ce qui fausse parfois la comparaison[^ruff-e711].
+
+Pour le nommage, PEP 8 distingue quatre cas selon le rôle du nom :
+
+| Élément | Convention | Exemple |
+| --- | --- | --- |
+| Variable, fonction, méthode | **snake_case** (minuscules et tirets bas)[^pep8] | `total_sales`, `compute_total` |
+| Classe, exception | **CapWords** (majuscule à chaque mot)[^pep8] | `BeignetOrder`, `StockError` |
+| **Constante** (*constant*, valeur fixe du module) | Majuscules et tirets bas[^pep8] | `MAX_DISCOUNT`, `CURRENCY` |
+| Noms à éviter | Lettres isolées `l`, `O` ou `I`[^pep8] | Confondues avec `1` et `0` |
+
+### Linter et exécution : deux rôles bien séparés
+
+Quand tu lances `python3 script.py`, l'interpréteur vérifie la syntaxe, puis exécute tes instructions. Tant que la syntaxe est valide, Python ignore les lignes trop longues ou les imports inutilisés. Un programme qui tourne sans erreur peut donc rester sale et difficile à maintenir.
+
+Un **linter** (outil qui vérifie le style et repère des erreurs dans le code sans le lancer) fait l'inverse[^pep8]. Il pratique une **analyse statique** (*static analysis*) : il lit tes fichiers `.py` sans les exécuter. L'outil utilisé ici s'appelle **ruff** (un linter Python très rapide écrit en Rust, installable avec `pip`)[^ruff-overview].
+
+Pense à `ruff` comme à un correcteur d'orthographe et de mise en page sur un cahier de comptes. Il vérifie que les titres sont alignés et qu'aucune colonne ne déborde. En revanche, il ne refait pas tes additions. Vérifier que ta logique de calcul est juste reste le rôle des tests automatiques.
+
+### Vérifier et corriger avec `ruff check`
+
+Si `ruff` n'est pas encore dans ton `.venv` actif, installe-le avec `python -m pip install ruff` (environ 10 à 15 Mo). Ensuite, la commande principale est `ruff check`[^ruff-linter]. Sans argument, elle analyse récursivement tous les fichiers Python du dossier courant[^ruff-linter]. Tu peux aussi viser un fichier précis avec `ruff check mon_script.py`[^ruff-linter]. Si un fichier `pyproject.toml` existe à la racine, Ruff lit ses règles automatiquement[^ruff-config].
+
+![Circuit de vérification PEP 8 avec ruff check : le fichier Python et pyproject.toml optionnel entrent dans ruff check qui réalise une analyse statique sans exécution ; la sortie vaut 0 si le style est conforme, ou 1 avec les codes E, F, W, I à corriger avec --fix ou à la main.](./assets/pep8-ruff-schema.svg)
+
+Chaque anomalie détectée porte un code composé de lettres et d'un numéro[^ruff-linter]. Les lettres indiquent l'outil historique dont vient la règle[^ruff-linter]. Voici les quatre préfixes les plus courants :
+
+- `F` (Pyflakes) : repère des oublis ou des erreurs probables sans exécuter le code[^ruff-linter]. Par exemple, `F401` signale un import inutilisé[^ruff-f401]. De même, `F841` signale une variable locale affectée mais jamais lue[^ruff-f841].
+- `E` (pycodestyle, erreurs de style) : vérifie la mise en page PEP 8[^ruff-linter]. Par exemple, `E501` signale une ligne trop longue[^ruff-e501]. Ruff fixe cette limite à 88 caractères par défaut, par compatibilité avec des outils de mise en forme comme Black[^ruff-e501]. La règle `E711` signale une comparaison `== None` ou `!= None`[^ruff-e711].
+- `W` (pycodestyle, avertissements) : signale des défauts discrets comme `W291`, les espaces invisibles en fin de ligne[^ruff-w291].
+- `I` (isort) : vérifie l'ordre et le regroupement des imports (`I001`)[^ruff-i001].
+
+Regarde le code de sortie renvoyé au shell par `ruff check`. Il vaut `0` si aucune erreur n'est trouvée, ou si toutes ont été corrigées[^ruff-linter]. Il vaut `1` s'il reste des anomalies[^ruff-linter]. Il vaut `2` si Ruff s'arrête anormalement (configuration invalide, option invalide ou erreur interne)[^ruff-linter].
+
+Pour laisser Ruff réparer seul les erreurs simples, ajoute l'option `--fix` (`ruff check --fix`)[^ruff-linter]. Par défaut, Ruff applique uniquement les corrections sûres[^ruff-linter]. Elles ne changent pas le comportement du programme à l'exécution, comme supprimer un import inutilisé[^ruff-linter]. Les corrections risquées peuvent modifier le comportement ou effacer un commentaire[^ruff-linter]. Elles restent signalées, et ne s'appliquent qu'avec `--unsafe-fixes`[^ruff-linter].
+
+<Exemple titre="Exemple 1 : inspecter et corriger un script avec ruff check">
+
+Voici un petit script `sales_report.py` écrit à la va-vite pour les ventes de Fatou :
+
+```python title="sales_report.py"
+import sys
+import json
+
+def ComputeTotal(prices, tax_rate=None):
+    unused_note = "Sandaga"
+    if tax_rate == None:
+        return sum(prices)
+    return sum(prices) * (1 + tax_rate)
+
+print(ComputeTotal([500, 750]))
+```
+
+```text
+1250
+```
+
+Python exécute ce script et affiche `1250` sans se plaindre. Par défaut, Ruff vérifie surtout `E` et `F`. Lançons le linter avec `--select E,F,W,I` pour ajouter `W` et `I` (relevé le 18 décembre 2026, Ruff 0.17.6)[^ruff-linter] :
+
+```bash
+ruff check --select E,F,W,I sales_report.py
+```
+
+```text
+I001 [*] Import block is un-sorted or un-formatted
+…
+F401 [*] `sys` imported but unused
+…
+F401 [*] `json` imported but unused
+…
+F841 Local variable `unused_note` is assigned to but never used
+…
+E711 Comparison to `None` should be `cond is None`
+…
+Found 5 errors.
+[*] 3 fixable with `--fix` (2 unsafe fixes available with `--fix --unsafe-fixes`).
+```
+
+Remarque deux détails importants dans cet extrait. D'abord, `ComputeTotal` n'est pas signalé ici, car les règles de nommage appartiennent à un autre groupe (`N`). Ensuite, les trois anomalies marquées `[*]` (`I001` et les deux `F401`) ont une correction sûre. Lançons `--fix` pour les réparer aussitôt (relevé le 18 décembre 2026)[^ruff-linter] :
+
+```bash
+ruff check --select E,F,W,I --fix sales_report.py
+```
+
+```text
+F841 Local variable `unused_note` is assigned to but never used
+…
+E711 Comparison to `None` should be `cond is None`
+…
+Found 5 errors (3 fixed, 2 remaining).
+```
+
+Ruff a supprimé les imports inutilisés sans toucher au reste. Pour passer à zéro erreur, tu dois valider deux choix humains. Supprime `unused_note` (ou préfixe-la par `_`), puis remplace `== None` par `is None`.
+
+</Exemple>
+
+### Configurer Ruff dans `pyproject.toml`
+
+À la racine d'un projet Python, le fichier `pyproject.toml` regroupe les réglages du projet. Ruff le lit automatiquement pour appliquer les mêmes règles à toute l'équipe[^ruff-config].
+
+Tu y places deux sections principales : `[tool.ruff]` et `[tool.ruff.lint]`[^ruff-config]. La première fixe les réglages généraux (`line-length`, `target-version`)[^ruff-config]. La seconde choisit les règles actives (`select`, `ignore`)[^ruff-config]. Sans configuration, Ruff cible Python 3.11 et limite les lignes à 88 caractères[^ruff-config]. Il fixe aussi l'indentation à 4 espaces et exclut des dossiers courants comme `.venv`[^ruff-config].
+
+Parfois, tu dois garder une règle enfreinte sur une seule ligne précise. Ajoute alors le commentaire **noqa** (pour *no quality assurance*, ignore la règle sur cette ligne) suivi du code (`# noqa: E501`)[^ruff-linter]. Utilise-le avec retenue : il vaut mieux corriger le code que masquer l'alerte.
+
+<Exemple titre="Exemple 2 : configurer Ruff et écrire un script conforme à PEP 8">
+
+Voici un fichier `pyproject.toml` simple pour un projet de gestion de boutique :
+
+```toml title="pyproject.toml"
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = []
+```
+
+En suivant ces règles, le script de Fatou devient lisible et passe `ruff check` avec un code de sortie `0` :
+
+```python title="sales_report_clean.py"
+"""Calcul du total des ventes journalières."""
+
+DEFAULT_TAX_RATE = 0.18
+
+
+def compute_total(prices: list[int], tax_rate: float | None = None) -> float:
+    """Calcule le total des ventes, avec taxe optionnelle."""
+    subtotal = sum(prices)
+    if tax_rate is None:
+        return float(subtotal)
+    return subtotal * (1 + tax_rate)
+
+
+print(compute_total([500, 750]))
+print(round(compute_total([500, 750], tax_rate=DEFAULT_TAX_RATE)))
+```
+
+```text
+1250.0
+1475
+```
+
+Chaque nom suit PEP 8 (`DEFAULT_TAX_RATE` en majuscules, `compute_total` en `snake_case`). Deux lignes vides entourent la fonction, et le test sur `tax_rate` utilise `is None`. La fonction renvoie désormais un `float` (`1250.0`), et n'importe quel développeur comprend le fichier au premier coup d'œil.
+
+</Exemple>
+
+<Erreur titre="Le script marche avec python3, mais ruff check renvoie 1">
+
+**Symptôme** : `python3 mon_script.py` s'exécute sans erreur, mais `ruff check` échoue avec `F401` ou `E711`.
+
+**Cause** : L'interpréteur Python vérifie la syntaxe, mais n'applique pas le style PEP 8 à l'exécution. Il exécute donc un script qui contient des imports inutilisés ou des comparaisons `== None`.
+
+**Correction** : Lance `ruff check` avant de partager ou d'enregistrer ton travail, puis corrige les lignes signalées.
+
+</Erreur>
+
+<Erreur titre="ruff check --fix laisse des erreurs non corrigées">
+
+**Symptôme** : Après `ruff check --fix`, Ruff signale encore des codes comme `F841` ou `E501`.
+
+**Cause** : Certaines règles n'ont pas de correction automatique (`E501`), ou ont une correction jugée risquée (`F841`)[^ruff-linter][^ruff-f841][^ruff-e501]. L'option `--fix` ne les applique pas par défaut[^ruff-linter].
+
+**Correction** : Lis la ligne indiquée par Ruff et corrige-la à la main. Découpe la ligne longue entre parenthèses, ou supprime la variable inutilisée (ou préfixe-la par `_`)[^ruff-f841].
+
+</Erreur>
+
+<MiniExercice id="pep8-ruff-1">
+
+Repère les quatre violations de PEP 8 dans ce bloc de code, puis écris la version corrigée :
+
+```python
+import math
+
+
+def ComputeDiscount(price, rate=None):
+    unused_discount = 0
+    if rate == None:
+        return price
+    return price * (1 - rate)
+```
+
+<Solution>
+
+Les quatre violations sont :
+1. `import math` est inutilisé (`F401`).
+2. `ComputeDiscount` doit être en `snake_case` (`compute_discount`), pas en `CapWords`.
+3. `unused_discount` est définie mais jamais lue (`F841`).
+4. `rate == None` doit s'écrire `rate is None` (`E711`).
+
+Version corrigée :
+
+```python
+def compute_discount(price, rate=None):
+    if rate is None:
+        return price
+    return price * (1 - rate)
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pep8-ruff-2">
+
+Écris `[tool.ruff]` et `[tool.ruff.lint]` dans `pyproject.toml` pour cibler Python 3.11. Limite les lignes à 79 caractères. Active `E`, `F`, `W` et `I`, mais ignore `E501`.
+
+<Solution>
+
+```toml
+[tool.ruff]
+target-version = "py311"
+line-length = 79
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+```
+
+La section `[tool.ruff]` fixe la version cible de Python et la longueur maximale des lignes[^ruff-config]. La section `[tool.ruff.lint]` active les quatre préfixes demandés dans `select` et exclut `E501` dans `ignore`[^ruff-linter][^ruff-config].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- PEP 8 fixe les conventions : 4 espaces d'indentation, lignes courtes, `snake_case`, `CapWords`, constantes en majuscules, et `is None`.
+- Un linter réalise une analyse statique sans exécuter le code : un script qui tourne sous `python3` peut enfreindre PEP 8.
+- `ruff check` signale les anomalies (`E` et `W` style, `F` oublis, `I` imports) et `ruff check --fix` corrige les cas sûrs.
+- Le fichier `pyproject.toml` centralise les règles sous `[tool.ruff]` et `[tool.ruff.lint]` pour tout le projet.
+
+</Notion>
+
+<Notion id="structure-projet" titre="La structure d'un projet Python : src, tests, docs">
+
+Au marché de Sandaga, à Dakar, l'application de suivi des ventes de Fatou prend de l'ampleur. Ibrahima a commencé avec un seul script. Aujourd'hui, le dossier contient plusieurs modules, des tests et des relevés de ventes. Tout vit au même endroit, sans classement. Quand Ibrahima lance Python depuis ce dossier, il doute : exécute-t-il le package installé ou une vieille copie oubliée ?
+
+Pour éviter cette confusion, les projets Python suivent une organisation précise. Tout part d'un dossier principal appelé la **racine** (*root directory*). C'est le premier niveau du projet, qui contient les fichiers de repère et les grands sous-dossiers.
+
+### La racine et ses fichiers de repère
+
+La racine d'un projet rassemble uniquement les fichiers qui décrivent et pilotent l'ensemble. Le fichier `pyproject.toml` regroupe les métadonnées du projet. On y trouve son nom, sa version, sa description, sa licence et la version de Python requise[^packaging-projects]. Juste à côté, un fichier `LICENSE` indique les conditions d'utilisation du code[^packaging-projects].
+
+Deux autres fichiers vivent à la racine : `README.md` présente le projet, et `.gitignore` liste les fichiers ignorés. Aucun module de calcul métier ni aucun fichier de test ne traîne directement à ce niveau.
+
+### Le piège du flat layout et la réponse du src layout
+
+Quand un projet grandit, deux façons de ranger le code existent. Dans le **flat layout** (organisation à plat), la configuration et les packages importables sont posés à la racine[^src-vs-flat]. Cette disposition paraît simple au début, car on peut importer le package sans rien installer[^src-vs-flat].
+
+Elle cache pourtant deux pièges liés au fonctionnement de Python. D'abord, en mode interactif ou avec `python -m` (hors option `-P`), Python place le dossier courant en tête de `sys.path`[^src-vs-flat]. Si tu le lances depuis la racine, il charge donc le dossier local avant le package installé[^src-vs-flat]. Ensuite, en mode développement (**editable install**), le flat layout ajoute parfois les fichiers de la racine au chemin d'import[^src-vs-flat]. Des imports semblent alors marcher chez toi, mais échouent après une installation normale[^src-vs-flat].
+
+Le **src layout** règle ces deux problèmes en déplaçant tout le code importable dans un sous-dossier `src/`[^src-vs-flat]. À l'intérieur, on crée un dossier au nom du package, par exemple `src/sandaga_ventes/`. On y place un fichier `__init__.py` pour en faire un package régulier[^packaging-projects]. Ainsi, le dossier courant ne contient plus directement `sandaga_ventes`. Python est obligé d'utiliser le package installé[^src-vs-flat].
+
+En contrepartie, tu dois installer le projet (souvent avec `pip install -e .`) ou étendre `PYTHONPATH` avant de le lancer[^src-vs-flat].
+
+### Séparer les tests dans `tests/`
+
+Les tests automatiques vérifient ton programme sans faire partie du code livré aux utilisateurs. On les place donc dans un dossier `tests/` séparé, au même niveau que `src/`[^pytest-goodpractices]. L'outil `pytest` parcourt récursivement les dossiers à la recherche de fichiers `test_*.py` ou `*_test.py`[^pytest-goodpractices]. Dans ces fichiers, il collecte les fonctions préfixées par `test` et les méthodes `test_*` des classes `Test*` sans `__init__`[^pytest-goodpractices].
+
+Placer `tests/` hors de `src/` permet de lancer `pytest` contre le package installé dans `.venv`[^pytest-goodpractices]. C'est l'organisation recommandée pour le développement. Tu installes ton package en editable install avec `pytest` dans `.venv`. Tu modifies ensuite le code dans `src/` et tu relances `pytest` aussitôt[^pytest-goodpractices].
+
+Sans editable install, il faut étendre le chemin de recherche. Tu peux lancer `PYTHONPATH=src pytest` ou configurer `pythonpath = ["src"]` dans `pytest.toml`[^pytest-goodpractices].
+
+### Présenter dans `README.md` et détailler dans `docs/`
+
+Un code clair reste difficile à reprendre six mois plus tard sans explications[^writethedocs-guide]. Le fichier `README.md` à la racine est souvent la première page vue par un visiteur. Les plateformes d'hébergement l'affichent automatiquement en HTML dès l'ouverture du dépôt[^writethedocs-guide]. Un bon `README.md` va à l'essentiel. Il explique le problème résolu, comment l'installer, un court exemple d'utilisation et la licence[^writethedocs-guide].
+
+Quand le projet s'étoffe, tout mettre dans le `README.md` le rend illisible. On crée alors un dossier `docs/` à la racine. Il reçoit les guides détaillés, l'architecture ou les choix techniques. Le `README.md` sert de vitrine rapide, et `docs/` accueille le manuel complet.
+
+### Garder un dépôt propre avec `.gitignore`
+
+Dans ton dossier de travail, Python et tes outils créent des fichiers locaux. On y trouve l'environnement virtuel `.venv/`, les caches `__pycache__/` ou des fichiers `.pyc`. Tu ne dois pas envoyer ces fichiers générés dans Git. Un fichier **.gitignore** placé à la racine liste les fichiers non suivis que Git doit ignorer[^git-gitignore]. Il est lui-même suivi par Git pour que toute personne qui clone le dépôt partage ces règles[^git-gitignore].
+
+Dans un `.gitignore`, une ligne qui commence par `#` est un commentaire[^git-gitignore]. Une barre oblique `/` à la fin d'un motif cible uniquement un dossier et son contenu[^git-gitignore]. C'est le cas pour `.venv/` ou `__pycache__/`. Attention : `.gitignore` ne s'applique qu'aux fichiers non suivis[^git-gitignore]. Si un fichier est déjà suivi dans Git (module 0.2), il reste suivi. Il faut alors le retirer avec `git rm --cached`[^git-gitignore].
+
+### L'analogie de l'étal au marché
+
+Imagine l'étal de beignets de Fatou à Sandaga. Derrière le comptoir, elle range les ingrédients et la caisse dans des bacs fermés : c'est `src/`. Sur une tablette à part, elle garde les échantillons pour goûter la cuisson : c'est `tests/`. Devant l'étal, une pancarte affiche le nom, les prix et comment commander : c'est `README.md`. Sous le comptoir, un classeur rassemble les recettes détaillées et les comptes : c'est `docs/`.
+
+Enfin, une poubelle reçoit les emballages vides à ne pas garder : c'est `.gitignore`. Cette image a une limite. Au marché, Fatou peut poser un bac n'importe où et s'y retrouver. Avec Python et `pytest`, les règles d'import (`sys.path`, `__init__.py`, `test_*.py`) sont strictes. Si tu déplaces un dossier sans installer le package ni régler `PYTHONPATH`, l'outil ne le trouve plus.
+
+![Organisation d'un projet Python en src layout autour de la racine : 1. Racine (pyproject.toml, README.md, .gitignore), 2. src/sandaga_ventes/, 3. tests/test_sales.py hors du code, 4. docs/ et 5. .venv/ ignoré par Git en pointillés](./assets/structure-projet-schema.svg)
+
+<Exemple titre="Exemple 1 : construire et inspecter une arborescence en src layout">
+
+Ce script crée l'arborescence du projet `sandaga-ventes` dans un dossier temporaire. Il affiche ensuite tous les dossiers et fichiers générés.
+
+```python title="build_layout.py"
+import tempfile
+from pathlib import Path
+
+# Créer les dossiers et fichiers types d'un projet en src layout
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir) / "sandaga-ventes"
+    package_dir = root / "src" / "sandaga_ventes"
+    tests_dir = root / "tests"
+    docs_dir = root / "docs"
+
+    for folder in (package_dir, tests_dir, docs_dir):
+        folder.mkdir(parents=True, exist_ok=True)
+
+    files = [
+        root / "pyproject.toml",
+        root / "README.md",
+        root / ".gitignore",
+        package_dir / "__init__.py",
+        package_dir / "sales.py",
+        tests_dir / "test_sales.py",
+        docs_dir / "guide.md",
+    ]
+    for file_path in files:
+        file_path.write_text("", encoding="utf-8")
+
+    # Afficher chaque chemin relatif trié sans tenir compte de la casse
+    for path in sorted(root.rglob("*"), key=lambda p: p.as_posix().lower()):
+        label = f"{path.relative_to(root).as_posix()}"
+        if path.is_dir():
+            label += "/"
+        print(label)
+```
+
+```text
+.gitignore
+docs/
+docs/guide.md
+pyproject.toml
+README.md
+src/
+src/sandaga_ventes/
+src/sandaga_ventes/__init__.py
+src/sandaga_ventes/sales.py
+tests/
+tests/test_sales.py
+```
+
+La sortie montre quatre zones bien séparées sous la racine. On distingue les fichiers de repère, le package dans `src/sandaga_ventes/`, les tests dans `tests/` et les guides dans `docs/`. Le module `tempfile` simule le projet sans rien laisser sur ton disque.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : voir pourquoi le src layout évite l'import accidentel">
+
+Ce script compare ce que `importlib.util.find_spec` trouve en flat layout et en src layout.
+
+```python title="compare_layouts.py"
+import importlib.util
+import sys
+import tempfile
+from pathlib import Path
+
+
+def create_package(base_dir: Path, message: str) -> None:
+    """Crée un package minimal sandaga_ventes dans base_dir."""
+    pkg = base_dir / "sandaga_ventes"
+    pkg.mkdir(parents=True, exist_ok=True)
+    (pkg / "__init__.py").write_text(f'LABEL = "{message}"\n', encoding="utf-8")
+
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    tmp_path = Path(tmp_dir)
+
+    # Cas 1 : flat layout à la racine du projet
+    flat_root = tmp_path / "flat_project"
+    create_package(flat_root, "copie locale non installée")
+
+    # Cas 2 : src layout, le package est rangé dans src/
+    src_root = tmp_path / "src_project"
+    create_package(src_root / "src", "code dans src/")
+
+    for name, cwd in (("flat layout", flat_root), ("src layout", src_root)):
+        # Simuler la présence du dossier courant en tête de sys.path
+        sys.path.insert(0, str(cwd))
+        spec = importlib.util.find_spec("sandaga_ventes")
+        sys.path.pop(0)
+        found = spec.origin if spec else "aucun import accidentel"
+        print(f"{name} -> {Path(found).name if spec else found}")
+```
+
+```text
+flat layout -> __init__.py
+src layout -> aucun import accidentel
+```
+
+La fonction `importlib.util.find_spec` cherche un module dans `sys.path` sans l'exécuter. Elle renvoie `None` si elle ne trouve rien, ou un objet dont l'attribut `.origin` contient le chemin du fichier repéré.
+
+En flat layout, Python repère le package dès que le dossier courant est la racine, même sans installation. En src layout, la racine ne contient pas directement `sandaga_ventes`. Python ne peut donc pas l'importer par erreur.
+
+</Exemple>
+
+<Erreur titre="ModuleNotFoundError au lancement de pytest en src layout">
+
+**Symptôme :** tu lances `pytest` à la racine et Python affiche `ModuleNotFoundError: No module named 'sandaga_ventes'`.
+
+**Cause :** en src layout, `src/` n'est pas dans `sys.path` tant que le package n'est pas installé dans `.venv`[^src-vs-flat].
+
+**Correction :** active `.venv` puis installe le projet en editable install, ou ajoute `src` au chemin de `pytest`[^pytest-goodpractices] :
+
+```bash
+python -m pip install -e .
+pytest
+```
+
+Sans editable install, lance `PYTHONPATH=src pytest` dans ton terminal Ubuntu. Tu peux aussi créer un fichier `pytest.toml` à la racine avec cette configuration[^pytest-goodpractices] :
+
+```toml title="pytest.toml"
+[pytest]
+pythonpath = ["src"]
+```
+
+</Erreur>
+
+<Erreur titre="Des fichiers de .venv/ ou __pycache__/ restent visibles dans git status">
+
+**Symptôme :** tu as ajouté `.venv/` et `__pycache__/` dans `.gitignore`, mais `git status` signale encore des fichiers dedans.
+
+**Cause :** ces fichiers existaient dans Git avant le `.gitignore`. Or `.gitignore` n'affecte pas les fichiers déjà suivis[^git-gitignore].
+
+**Correction :** si ton dépôt utilise Git (module 0.2), retire ces chemins de la zone de suivi. Enregistre ensuite un **commit**[^git-gitignore] :
+
+```bash
+git rm -r --cached .venv
+git commit -m "Ignorer .venv"
+```
+
+Si tu veux retirer plusieurs dossiers d'un coup sans erreur quand l'un manque, ajoute `--ignore-unmatch` à `git rm -r --cached`.
+
+</Erreur>
+
+<MiniExercice id="structure-projet-1">
+
+Voici l'arborescence d'un projet proposé par un camarade à Abidjan pour suivre des livraisons :
+
+```text
+abidjan-colis/
+├── abidjan_colis/
+│   ├── __init__.py
+│   └── tarifs.py
+├── tests/
+│   └── tarifs_checks.py
+├── docs/
+│   └── guide.md
+├── pyproject.toml
+├── LICENSE
+├── README.md
+└── .gitignore
+```
+
+Repère deux problèmes dans cette structure et explique comment les corriger.
+
+<Solution>
+
+1. Le package `abidjan_colis/` est placé à la racine (flat layout). Déplace-le dans `src/abidjan_colis/` pour passer au src layout et éviter les imports accidentels.
+2. Le fichier `tests/tarifs_checks.py` ne suit pas la convention de `pytest` (`test_*.py` ou `*_test.py`). Renomme-le en `tests/test_tarifs.py` pour que `pytest` le découvre automatiquement.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="structure-projet-2">
+
+Écris une fonction `check_project_layout(root: Path) -> list[str]`. Elle vérifie la présence de `src`, `tests`, `docs`, `README.md`, `pyproject.toml` et `.gitignore`. Elle renvoie la liste des noms manquants, dans cet ordre. Teste-la sur un dossier temporaire où il manque `docs` et `.gitignore`.
+
+<Solution>
+
+Parcours la liste des éléments attendus et garde ceux dont `(root / item).exists()` vaut `False` :
+
+```python title="check_layout.py"
+import tempfile
+from pathlib import Path
+
+EXPECTED_ITEMS = [
+    "src",
+    "tests",
+    "docs",
+    "README.md",
+    "pyproject.toml",
+    ".gitignore",
+]
+
+
+def check_project_layout(root: Path) -> list[str]:
+    """Renvoie les éléments obligatoires absents à la racine du projet."""
+    return [item for item in EXPECTED_ITEMS if not (root / item).exists()]
+
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    project_root = Path(tmp_dir) / "projet_test"
+    (project_root / "src").mkdir(parents=True)
+    (project_root / "tests").mkdir()
+    (project_root / "README.md").write_text("# Projet\n", encoding="utf-8")
+    (project_root / "pyproject.toml").write_text("", encoding="utf-8")
+
+    print(check_project_layout(project_root))
+```
+
+```text
+['docs', '.gitignore']
+```
+
+La fonction repère bien les deux éléments absents (`docs` et `.gitignore`) sans modifier le reste du dossier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- La **racine** regroupe `pyproject.toml`, `README.md`, `LICENSE` et `.gitignore`, sans code applicatif mélangé.
+- Le **src layout** range le package importable dans `src/<package>/__init__.py` pour éviter les imports accidentels.
+- Le dossier `tests/` reste hors de `src/` et contient des fichiers `test_*.py` lancés sur le package installé.
+- `README.md` présente le projet à la racine, `docs/` rassemble les guides détaillés, et `.gitignore` exclut `.venv/` et `__pycache__/`.
+
+</Notion>
+
+<Notion id="ruff-format" titre="Formater automatiquement ton code avec ruff">
+
+Ibrahima et son amie Mariama travaillent ensemble sur les scripts de vente de Fatou à Dakar. Chacun utilise ses propres habitudes pour écrire du Python. Mariama met des guillemets simples et écrit ses listes sur une seule ligne. Ibrahima préfère les guillemets doubles et coupe ses listes sur plusieurs lignes. À chaque commit dans Git, leurs fichiers changent de mise en page sans raison. Les vraies corrections disparaissent au milieu de dizaines de lignes modifiées pour rien. Un **formatter** (en français : outil de mise en page) résout ce problème. Il applique un style unique à tout le projet[^ruff-formatter].
+
+### Linter et formatter : deux rôles complémentaires
+
+Dans la leçon précédente, tu as découvert `ruff check`, le linter de Ruff. Un linter analyse le code sans l'exécuter. Il repère les règles enfreintes et corrige certaines erreurs réparables avec `--fix`[^ruff-linter]. Par exemple, il signale un import inutilisé ou une variable jamais lue.
+
+Un formatter joue un rôle différent. Il ne cherche pas de bugs. Il ne supprime aucun import inutile. Il réécrit uniquement la mise en page du fichier. Cela inclut les espaces, l'indentation, les guillemets et les retours à la ligne[^ruff-formatter]. Le programme garde exactement le même comportement après son passage. Le formatter de Ruff, lancé avec `ruff format`, remplace l'outil historique Black. Il reste aussi très rapide[^ruff-formatter].
+
+Imagine un metteur en page automatique pour les cahiers de comptes du marché de Sandaga. Il aligne toutes les colonnes et uniformise la taille des titres. Il garde exactement les mêmes montants. En revanche, il ne vérifie pas si les additions sont justes. Il ne signale pas non plus une ligne inutile. C'est le rôle des tests et du linter.
+
+### Formater ses fichiers avec `ruff format`
+
+La commande `ruff format` accepte un fichier précis, un dossier entier ou rien du tout[^ruff-formatter]. Sans argument, elle traite le dossier courant. Elle formate alors tous les fichiers Python trouvés dans ce dossier et ses sous-dossiers[^ruff-formatter]. Par défaut, elle modifie les fichiers directement **en place** sur le disque[^ruff-formatter].
+
+```bash
+ruff format sales.py
+ruff format src/
+ruff format
+```
+
+Si la commande réussit, elle renvoie le code de sortie `0`[^ruff-formatter]. C'est vrai qu'elle ait modifié des fichiers ou non[^ruff-formatter]. Par défaut, Ruff indente avec quatre espaces[^ruff-config]. Il utilise des guillemets doubles et vise 88 caractères par ligne au maximum[^ruff-config].
+
+### Vérifier sans modifier : `--check` et `--diff`
+
+Avant un commit ou une relecture, tu veux parfois contrôler un fichier sans le modifier. L'option `--check` vérifie tous les fichiers ciblés sans rien écrire sur le disque[^ruff-formatter]. Elle renvoie le code de sortie `0` si tout est déjà formaté[^ruff-formatter]. Elle renvoie `1` si au moins un fichier doit être repris[^ruff-formatter]. En cas d'erreur de configuration ou d'option invalide, elle renvoie `2`[^ruff-formatter].
+
+L'option `--diff` n'écrit rien non plus sur le disque. Elle affiche un **diff** (en français : différence) dans le terminal. Ce diff montre chaque ligne ajoutée ou retirée entre le fichier actuel et la version formatée. C'est très pratique pour prévisualiser l'effet de Ruff avant de modifier tes fichiers. En intégration continue, `ruff format --diff` permet aussi de vérifier le dépôt et d'afficher les écarts[^ruff-integrations].
+
+```bash
+ruff format --diff sales.py
+ruff format --check .
+```
+
+### Enchaîner `ruff check` et `ruff format` dans le bon ordre
+
+Beaucoup de débutants pensent que `ruff format` suffit à nettoyer un projet. Pourtant, `ruff format` ne trie pas les imports[^ruff-formatter]. Pour trier les imports et corriger les règles automatiques, lance d'abord `ruff check --fix`. Tu peux aussi cibler les seuls imports avec `ruff check --select I --fix`. Lance ensuite `ruff format` juste après[^ruff-formatter][^ruff-integrations].
+
+Cet ordre compte vraiment. Quand `ruff check --fix` modifie du code, il crée parfois une ligne trop longue ou mal espacée[^ruff-integrations]. En passant `ruff format` juste après, tu remets tout au propre d'un coup[^ruff-integrations]. À l'inverse, lancer `ruff check --fix` après `ruff format` risque de casser la mise en page.
+
+Attention aussi aux règles de lint qui contredisent le formatter. Par exemple, la règle `Q000` vérifie la cohérence des guillemets en ligne[^ruff-formatter]. Si elle impose l'opposé de `quote-style`, les deux outils entrent en conflit[^ruff-formatter]. De même, `ruff format` essaie de couper les lignes à la limite fixée. Pourtant, une très longue chaîne de texte peut encore dépasser et déclencher `E501`[^ruff-formatter]. Avec la configuration par défaut de Ruff, aucune de ces règles conflictuelles n'est activée[^ruff-formatter].
+
+![Deux circuits pilotés par pyproject.toml : à gauche le formatage local avec ruff check --fix puis ruff format avant le commit Git, à droite le contrôle sans écriture avec --check ou --diff en CI](./assets/ruff-format-schema.svg)
+
+### Configurer `[tool.ruff.format]` dans `pyproject.toml`
+
+Ibrahima et Mariama veulent partager exactement les mêmes règles. Ils placent donc la configuration dans le fichier `pyproject.toml` à la racine du dépôt[^ruff-config]. Ruff lit aussi `ruff.toml` ou `.ruff.toml`. Toutefois, `pyproject.toml` centralise déjà tout le projet[^ruff-config].
+
+Les réglages `line-length = 88` et `indent-width = 4` vivent sous `[tool.ruff]`[^ruff-config]. Ils servent en effet au linter comme au formatter[^ruff-config]. Les options propres au formatage se rangent sous `[tool.ruff.format]`[^ruff-config].
+
+Voici les cinq réglages les plus utiles dans `[tool.ruff.format]` :
+
+- `quote-style` : vaut `"double"` par défaut, ou `"single"` pour préférer les guillemets simples[^ruff-config].
+- `indent-style` : vaut `"space"` par défaut (espaces), ou `"tab"` pour des tabulations[^ruff-config].
+- `line-ending` : vaut `"auto"` par défaut, ou `"lf"` pour uniformiser les fins de ligne entre Windows et Linux[^ruff-config].
+- `skip-magic-trailing-comma` : vaut `false` par défaut. Une virgule finale garde alors une liste sur plusieurs lignes[^ruff-config].
+- `docstring-code-format` : vaut `false` par défaut. Passé à `true`, il formate aussi le code Python dans les docstrings[^ruff-config].
+
+Parfois, un tableau de données reste plus lisible aligné à la main. Tu peux suspendre le formatter sur un bloc avec `# fmt: off` et `# fmt: on`. Pour une seule instruction, ajoute `# fmt: skip` en fin de ligne[^ruff-formatter].
+
+### Automatiser avec Git et en intégration continue (optionnel)
+
+Cette partie suppose un dépôt Git déjà initialisé, ce que tu verras en détail au module 0.2. Lancer `ruff format` à la main fonctionne bien, mais on oublie vite avant un commit. L'outil **pre-commit** (vérification avant commit) lance des **hooks** (scripts déclenchés automatiquement) avant chaque commit Git. Il s'installe dans ton `.venv` avec `python -m pip install pre-commit` (quelques dizaines de Mo avec ses dépendances). Ensuite, `pre-commit install` active le branchement dans ton dépôt Git. Grâce au dépôt `ruff-pre-commit`, il exécute `ruff-check` puis `ruff-format` tout seul[^ruff-integrations].
+
+En équipe, on ajoute aussi un contrôle automatique sur le serveur Git. Il tourne à chaque envoi de code (`push`) ou demande d'intégration (`pull request`). C'est l'intégration continue, souvent abrégée CI. Sur GitHub Actions, `astral-sh/ruff-action@v3` lance Ruff directement[^ruff-integrations]. Sur GitLab CI, on exécute par exemple `ruff format --diff` pour repérer tout fichier non formaté[^ruff-integrations].
+
+<Exemple titre="Exemple 1 : comparer avant et après ruff format">
+
+Voici un script brut de calcul des ventes du stand de Fatou. Il fonctionne, mais sa mise en page mélange guillemets simples et lignes tassées.
+
+```python title="sales.py"
+# Calcul des ventes du stand de Fatou
+def compute_total(items,discount=0):
+    subtotal=sum(item['price']*item['qty'] for item in items)
+    return subtotal - discount
+
+sales=[{'name':'beignet','price':100,'qty':12},{'name':'bissap','price':250,'qty':5}]
+print("Total :", compute_total(sales, 50))
+```
+
+```text
+Total : 2400
+```
+
+La commande `ruff format --diff sales.py` montre ce qui va changer sans toucher au fichier. Cette sortie a été relevée avec `ruff 0.17.6` le 18 décembre 2026.
+
+```bash
+ruff format --diff sales.py
+```
+
+```text
+--- sales.py
++++ sales.py
+@@ -1,7 +1,11 @@
+ # Calcul des ventes du stand de Fatou
+-def compute_total(items,discount=0):
+-    subtotal=sum(item['price']*item['qty'] for item in items)
++def compute_total(items, discount=0):
++    subtotal = sum(item["price"] * item["qty"] for item in items)
+     return subtotal - discount
+ 
+-sales=[{'name':'beignet','price':100,'qty':12},{'name':'bissap','price':250,'qty':5}]
++
++sales = [
++    {"name": "beignet", "price": 100, "qty": 12},
++    {"name": "bissap", "price": 250, "qty": 5},
++]
+ print("Total :", compute_total(sales, 50))
+```
+
+Le diff affiche chaque ligne retirée (`-`) et ajoutée (`+`). On voit deux lignes vides après la fonction, des espaces autour de `=` et des guillemets doubles. La liste `sales` passe aussi sur plusieurs lignes. La logique du calcul reste intacte et affiche toujours `Total : 2400`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : configurer pyproject.toml et contrôler avec --check">
+
+Ibrahima et Mariama fixent les règles du projet dans `pyproject.toml`. Ils évitent ainsi les écarts entre Windows et Ubuntu (WSL)[^ruff-config].
+
+```toml title="pyproject.toml"
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = true
+```
+
+Ils vérifient le fichier `sales.py` avant de committer, appliquent le formatage puis revérifient. Cette sortie a été relevée avec `ruff 0.17.6` le 18 décembre 2026.
+
+```bash
+ruff format --check sales.py
+ruff format sales.py
+ruff format --check sales.py
+```
+
+```text
+unformatted: File would be reformatted
+  --> sales.py:2:25
+   |
+1  | # Calcul des ventes du stand de Fatou
+   - def compute_total(items,discount=0):
+   -     subtotal=sum(item['price']*item['qty'] for item in items)
+2  + def compute_total(items, discount=0):
+3  +     subtotal = sum(item["price"] * item["qty"] for item in items)
+4  |     return subtotal - discount
+5  |
+   - sales=[{'name':'beignet','price':100,'qty':12},{'name':'bissap','price':250,'qty':5}]
+6  +
+7  + sales = [
+8  +     {"name": "beignet", "price": 100, "qty": 12},
+9  +     {"name": "bissap", "price": 250, "qty": 5},
+10 + ]
+11 | print("Total :", compute_total(sales, 50))
+   |
+
+1 file would be reformatted
+1 file reformatted
+1 file already formatted
+```
+
+Au premier appel, `--check` repère le fichier non conforme et renvoie `1`[^ruff-formatter]. Après `ruff format`, le second `--check` confirme que tout est propre et renvoie `0`[^ruff-formatter].
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : automatiser avant chaque commit avec pre-commit">
+
+Dans un dépôt Git déjà initialisé, l'équipe crée un fichier `.pre-commit-config.yaml` à la racine[^ruff-integrations]. Ce fichier utilise le format YAML (texte indenté). Après `python -m pip install pre-commit`, ils lancent `pre-commit install` une seule fois dans le dépôt.
+
+```yaml title=".pre-commit-config.yaml"
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+```
+
+Le hook `ruff-check` avec `--fix` passe en premier. Il trie les imports et corrige les règles automatiques[^ruff-integrations]. Le hook `ruff-format` passe juste après pour mettre en page le résultat[^ruff-integrations].
+
+</Exemple>
+
+<Erreur titre="Les imports restent dans le désordre après ruff format">
+
+**Symptôme** : Tu lances `ruff format`, mais tes imports restent mal rangés. Un import inutilisé demeure aussi en haut du fichier.
+
+**Cause** : `ruff format` gère uniquement la mise en page. Il ne trie pas les imports et ne supprime aucune instruction[^ruff-formatter].
+
+**Correction** : Lance le linter avec `F` et `I` pour nettoyer et trier, puis le formatter juste après[^ruff-formatter][^ruff-integrations] :
+
+```bash
+ruff check --select F,I --fix .
+ruff format .
+```
+
+</Erreur>
+
+<Erreur titre="Conflit entre une règle de lint et ruff format">
+
+**Symptôme** : Ruff affiche un avertissement de règle incompatible. Parfois, `--check` échoue juste après `ruff check --fix`.
+
+**Cause** : Une règle de lint activée contredit le formatter, comme `Q000` sur les guillemets. Ou bien tu as lancé `ruff check --fix` après `ruff format`[^ruff-formatter][^ruff-integrations].
+
+**Correction** : Retire les règles conflictuelles dans `[tool.ruff.lint]` via `ignore`. Exécute toujours `ruff check --fix` avant `ruff format`[^ruff-formatter][^ruff-integrations].
+
+</Erreur>
+
+<MiniExercice id="ruff-format-1">
+
+Voici un extrait de script écrit par Mariama :
+
+```python
+import os
+import json
+price=250
+label='Beignet au mil'
+```
+
+Indique ce que `ruff format` modifie avec la configuration par défaut, et ce qu'il laisse intact. Quel code de sortie renvoie `ruff format --check` avant puis après le formatage ?
+
+<Solution>
+
+Avec la configuration par défaut, `ruff format` ajoute des espaces autour de `=` (`price = 250`). Il remplace aussi les guillemets simples par des doubles (`label = "Beignet au mil"`). En revanche, il laisse `import os` et `import json` intacts et dans cet ordre. Trier ou supprimer des imports relève du linter `ruff check`.
+
+Avant formatage, `ruff format --check` renvoie le code de sortie `1` sans modifier le fichier. Une fois `ruff format` exécuté, `ruff format --check` renvoie `0`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="ruff-format-2">
+
+Écris la section `[tool.ruff.format]` d'un fichier `pyproject.toml` qui impose :
+
+1. Des guillemets simples par défaut.
+2. Des fins de ligne de style Unix (`lf`).
+3. Le formatage des exemples de code dans les docstrings.
+
+Donne ensuite les deux commandes à lancer dans le bon ordre pour trier les imports puis formater le dossier courant.
+
+<Solution>
+
+Dans `pyproject.toml`, on écrit :
+
+```toml
+[tool.ruff.format]
+quote-style = "single"
+line-ending = "lf"
+docstring-code-format = true
+```
+
+On lance ensuite le linter pour trier les imports avant le formatter :
+
+```bash
+ruff check --select I --fix .
+ruff format .
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `ruff format` réécrit la mise en page du code Python sur place, sans changer ce que fait le programme.
+- `ruff format --check` (code `0`, `1` ou `2`) et `ruff format --diff` contrôlent le formatage sans écrire sur le disque.
+- Le formatter complète le linter : on exécute toujours `ruff check --fix` avant `ruff format`.
+- La section `[tool.ruff.format]` de `pyproject.toml` fixe les choix de l'équipe, automatisables avec `pre-commit` et en CI.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="L'option --verbose False vaut True avec type=bool">
+
+**Symptôme** : tu déclares `parser.add_argument("--verbose", type=bool)` et tu lances `--verbose False`. Contre toute attente, `args.verbose` vaut `True`.
+
+**Cause** : en Python, `bool("False")` renvoie `True` car toute chaîne non vide est vraie (leçon 1).
+
+**Correction** : utilise `action="store_true"` pour créer un *flag* booléen sans valeur après l'option.
+
+</Erreur>
+
+<Erreur titre="ModuleNotFoundError juste après pip install">
+
+**Symptôme** : tu as installé un package avec `pip install`, mais ton script échoue avec `ModuleNotFoundError: No module named '...'`.
+
+**Cause** : l'environnement `.venv` n'était pas activé lors de l'installation, ou tu lances un autre interpréteur Python (leçon 2).
+
+**Correction** : active `.venv` dans ton terminal, vérifie la liste avec `python -m pip list`, puis exécute le script avec ce même `python`.
+
+</Erreur>
+
+<Erreur titre="pip freeze liste des dizaines de paquets inconnus">
+
+**Symptôme** : après `python3 -m pip freeze > requirements.txt`, le fichier contient 60 paquets que tu n'as jamais choisis pour ce projet.
+
+**Cause** : ton environnement virtuel n'était pas activé, donc `pip freeze` a capturé tous les paquets globaux du système (leçon 3).
+
+**Correction** : active `.venv` (`source .venv/bin/activate` sous WSL/Linux ou `.venv\Scripts\Activate.ps1` sous PowerShell), vérifie l'interpréteur actif, puis relance `pip freeze`.
+
+</Erreur>
+
+<Erreur titre="Le script marche avec python3, mais ruff check renvoie 1">
+
+**Symptôme** : `python3 mon_script.py` s'exécute sans erreur, mais `ruff check` s'arrête avec le code `1` sur `F401` ou `E711`.
+
+**Cause** : Python vérifie uniquement la syntaxe avant d'exécuter, pas les conventions PEP 8 ni les imports inutilisés (leçon 4).
+
+**Correction** : lance `ruff check --fix` pour les corrections sûres, puis corrige les lignes restantes à la main avant ton commit.
+
+</Erreur>
+
+<Erreur titre="ModuleNotFoundError au lancement de pytest en src layout">
+
+**Symptôme** : tu lances `pytest` à la racine du projet et Python affiche `ModuleNotFoundError: No module named 'sandaga_ventes'`.
+
+**Cause** : en *src layout*, `src/` n'est pas dans `sys.path` avant l'installation du package dans `.venv` (leçon 5).
+
+**Correction** : active `.venv` et lance `pip install -e .`, ou exécute `PYTHONPATH=src pytest` (ou règle `pythonpath = ["src"]` dans `pytest.toml`).
+
+</Erreur>
+
+<Resume>
+
+- `argparse` remplace la lecture fragile de `sys.argv`, convertit les types (`type=int`), gère les *flags* (`action="store_true"`) et génère `--help`.
+- Un environnement virtuel `.venv` isole les dépendances de chaque projet via `python -m venv .venv` et `python -m pip`.
+- `pip freeze > requirements.txt` fige l'environnement en UTF-8 pour le recréer ailleurs avec `pip install -r requirements.txt` (`==`, `>=`, `~=`).
+- PEP 8 fixe les conventions de lisibilité (4 espaces, `snake_case`, `CapWords`, `is None`), vérifiées par analyse statique avec `ruff check`.
+- Le *src layout* sépare le code (`src/<package>/`), les tests (`tests/test_*.py`), la documentation (`README.md`, `docs/`) et les fichiers ignorés (`.gitignore`).
+- `ruff format` uniformise la mise en page après `ruff check --fix`, et se contrôle sans écrire via `--check` ou `--diff`.
+- Passe maintenant aux exercices `0.1-ex81` à `0.1-ex84`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `.gitignore` (le) | — | Fichier texte placé dans un dépôt pour lister les fichiers et dossiers (comme `.venv/`) que Git doit ignorer | « guit-ig-nor » |
+| analyse statique (l', f.) | *static analysis* | Analyse du code source réalisée sans l'exécuter pour détecter des erreurs ou des écarts de style | — |
+| `argparse` | — | Module de la bibliothèque standard Python qui analyse les arguments de la ligne de commande, génère `--help` et signale les erreurs de syntaxe ou de type | « arg-parss » |
+| `CapWords` | *PascalCase*, *CamelCase* | Convention de nommage PEP 8 qui met une majuscule au début de chaque mot sans tiret bas, utilisée pour les noms de classes et d'exceptions (`StockError`) | « kap-weurdz » |
+| dépendance transitive (la) | *transitive dependency* | Package dont une bibliothèque installée a elle-même besoin pour fonctionner, capturé automatiquement par `pip freeze` | — |
+| `diff` (le) | différence | Affichage ligne par ligne des ajouts (`+`) et suppressions (`-`) entre deux versions d'un fichier | « dif » |
+| `editable install` (l', m.) | installation en mode développement | Installation locale (`pip install -e .`) qui relie le dossier source à l'environnement Python sans copier les fichiers, rendant les modifications de code immédiatement actives | « é-di-ta-beul inn-stôl » |
+| environnement virtuel (l', m.) | *virtual environment*, `venv` | Python à part, dans un dossier, où l'on installe les outils d'un projet sans toucher au reste du système ; créé avec le module `venv` | « vi-ène-vi » |
+| `flag` (le) | drapeau | Option booléenne de ligne de commande sans valeur associée (`action="store_true"`) qui active un mode quand elle est présente | « flag » |
+| `flat layout` (le) | organisation à plat | Organisation de projet Python où les packages importables et les fichiers de configuration sont placés directement à la racine du dépôt | « flat lè-aout » |
+| `formatter` (le) | outil de mise en page | Outil qui réécrit automatiquement la mise en page du code source (indentation, espaces, guillemets, retours à la ligne) sans modifier son comportement (`ruff format`) | « for-ma-teur » |
+| indentation (l', f.) | *indentation* | Décalage d'une ligne vers la droite par des espaces (4 par niveau selon PEP 8) pour délimiter un bloc de code | — |
+| `linter` (le), `lint` (le) | — | Outil qui vérifie le style et repère des erreurs dans le code sans le lancer | — |
+| lisibilité (la) | *readability* | Facilité avec laquelle un humain comprend un code en le lisant ; priorité n° 1 de PEP 8 | — |
+| `Namespace` | — | Objet simple renvoyé par `parse_args()` qui stocke chaque argument de ligne de commande comme un attribut (`args.filename`) | « nèïm-spèïss » |
+| `noqa` | — | Commentaire (`# noqa: CODE`) placé sur une ligne pour demander au linter d'ignorer une règle précise à cet endroit | « no-kiou-é » |
+| `package` (le) | paquet | Code réutilisable qu'on installe, par exemple avec `pip` | « pa-kidj » |
+| PEP 8 | — | Guide de style officiel du code Python (espaces, noms, commentaires, lisibilité) | « pèp huit » |
+| `pinning` (le) | épinglage de version | Pratique consistant à fixer la version exacte d'un package avec `==` dans `requirements.txt` pour garantir des installations reproductibles | « pi-ning » |
+| `pip` | — | Gestionnaire de packages de Python : il télécharge les bibliothèques ; `venv` l'installe dans chaque environnement virtuel | « pip » |
+| `pre-commit` (le) | hook pre-commit | Outil qui exécute automatiquement des vérifications (linter, formatter) avant chaque commit Git, configuré dans `.pre-commit-config.yaml` | « pri-ko-mit » |
+| `pyproject.toml` (le) | — | Fichier de configuration standardisé à la racine d'un projet Python qui décrit les métadonnées du paquet (`[project]`) et des outils comme Ruff | « paï-pro-djekt-point-to-meul » |
+| `PyPI` | *Python Package Index* | Catalogue officiel en ligne des packages Python, d'où `pip` télécharge les bibliothèques par défaut | « paï-pi-aï » |
+| racine (la) | *root directory*, *project root* | Dossier de plus haut niveau d'un projet ou d'un dépôt, qui contient les fichiers de repère (`pyproject.toml`, `README.md`, `.gitignore`) et les sous-dossiers principaux (`src/`, `tests/`, `docs/`) | — |
+| `requirements.txt` (le) | — | Fichier texte (UTF-8 par défaut) qui liste les packages et contraintes de version à installer avec `pip install -r` | « ri-kouaï-eur-ments-point-té-iks-té » |
+| `ruff` | — | Linter et formatter Python rapide qui repère les erreurs de style (`ruff check`) et met en page le code (`ruff format`) | « reuf » |
+| `site-packages` (le) | — | Dossier d'un environnement Python (ou d'un `.venv`) où `pip` installe les packages tiers | « saït-pa-ki-djiz » |
+| `snake_case` (le) | — | Convention de nommage PEP 8 en minuscules avec des tirets bas entre les mots (`total_sales`) | « snèïk-kèïss » |
+| `src layout` (le) | — | Organisation de projet qui place les packages Python importables dans un sous-dossier `src/` séparé de la racine pour éviter les imports accidentels depuis le dossier courant | « ès-èr-cé lè-aout » |
+
+</Vocabulaire>
+
+[^python-doc-argparse]: Python Software Foundation, [« argparse — Parser for command-line options, arguments and subcommands — Python 3.15.3 documentation »](https://docs.python.org/3/library/argparse.html) (anglais), consultée le 18 décembre 2026.
+
+[^python-doc-argparse-howto]: Python Software Foundation, [« Argparse tutorial — Python 3.15.3 documentation »](https://docs.python.org/3/howto/argparse.html) (anglais), consultée le 18 décembre 2026.
+
+[^python-tutorial-venv]: Python Software Foundation, [« 12. Virtual Environments and Packages — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/venv.html) (anglais), consultée le 18 décembre 2026.
+
+[^python-lib-venv]: Python Software Foundation, [« venv — Creation of virtual environments — Python 3.15.3 documentation »](https://docs.python.org/3/library/venv.html) (anglais), consultée le 18 décembre 2026.
+
+[^pip-getting-started]: PyPA (Python Packaging Authority), [« Getting Started - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/getting-started/) (anglais), consultée le 18 décembre 2026.
+
+[^pip-list-doc]: PyPA (Python Packaging Authority), [« pip list - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/cli/pip_list/) (anglais), consultée le 18 décembre 2026.
+
+[^pip-show-doc]: PyPA (Python Packaging Authority), [« pip show - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/cli/pip_show/) (anglais), consultée le 18 décembre 2026.
+
+[^pip-req-file-format]: The pip developers, [« Requirements File Format - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/reference/requirements-file-format/) (anglais), consultée le 18 décembre 2026.
+
+[^pip-freeze]: The pip developers, [« pip freeze - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/cli/pip_freeze/) (anglais), consultée le 18 décembre 2026.
+
+[^pip-user-guide]: The pip developers, [« User Guide - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/user_guide/) (anglais), consultée le 18 décembre 2026.
+
+[^pip-install]: The pip developers, [« pip install - pip documentation v26.3 »](https://pip.pypa.io/en/stable/cli/pip_install/) (anglais), consultée le 18 décembre 2026.
+
+[^pip-repeatable-installs]: The pip developers, [« Repeatable Installs - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/topics/repeatable-installs/) (anglais), consultée le 18 décembre 2026.
+
+[^pypa-version-specifiers]: Python Packaging Authority (PyPA), [« Version specifiers - Python Packaging User Guide »](https://packaging.python.org/en/latest/specifications/version-specifiers/) (anglais), consultée le 18 décembre 2026.
+
+[^pypa-install-requires-vs-req]: Python Packaging Authority (PyPA), [« install_requires vs requirements files - Python Packaging User Guide »](https://packaging.python.org/en/latest/discussions/install-requires-vs-requirements/) (anglais), consultée le 18 décembre 2026.
+
+[^pypa-writing-pyproject]: Python Packaging Authority (PyPA), [« Writing your pyproject.toml - Python Packaging User Guide »](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) (anglais), consultée le 18 décembre 2026.
+
+[^pep8]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 3 décembre 2026.
+
+[^ruff-overview]: Astral, [« Ruff »](https://docs.astral.sh/ruff/) (anglais), consultée le 18 décembre 2026.
+
+[^ruff-linter]: Astral, [« The Ruff Linter »](https://docs.astral.sh/ruff/linter/) (anglais), consultée le 3 décembre 2026.
+
+[^ruff-config]: Astral, [« Configuring Ruff »](https://docs.astral.sh/ruff/configuration/) (anglais), consultée le 18 décembre 2026.
+
+[^ruff-f401]: Astral, [« unused-import (F401) »](https://docs.astral.sh/ruff/rules/unused-import/) (anglais), consultée le 18 décembre 2026.
+
+[^ruff-f841]: Astral, [« unused-variable (F841) »](https://docs.astral.sh/ruff/rules/unused-variable/) (anglais), consultée le 18 décembre 2026.
+
+[^ruff-e501]: Astral, [« line-too-long (E501) »](https://docs.astral.sh/ruff/rules/line-too-long/) (anglais), consultée le 18 décembre 2026.
+
+[^ruff-e711]: Astral, [« none-comparison (E711) »](https://docs.astral.sh/ruff/rules/none-comparison/) (anglais), consultée le 18 décembre 2026.
+
+[^ruff-w291]: Astral, [« trailing-whitespace (W291) »](https://docs.astral.sh/ruff/rules/trailing-whitespace/) (anglais), consultée le 18 décembre 2026.
+
+[^ruff-i001]: Astral, [« unsorted-imports (I001) »](https://docs.astral.sh/ruff/rules/unsorted-imports/) (anglais), consultée le 18 décembre 2026.
+
+[^src-vs-flat]: Python Packaging Authority (PyPA), [« src layout vs flat layout - Python Packaging User Guide »](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/) (anglais), consultée le 18 décembre 2026.
+
+[^packaging-projects]: Python Packaging Authority (PyPA), [« Packaging Python Projects - Python Packaging User Guide »](https://packaging.python.org/en/latest/tutorials/packaging-projects/) (anglais), consultée le 18 décembre 2026.
+
+[^pytest-goodpractices]: pytest, [« Good Integration Practices - pytest documentation »](https://docs.pytest.org/en/stable/explanation/goodpractices.html) (anglais), consultée le 18 décembre 2026.
+
+[^writethedocs-guide]: Write the Docs, [« How to write software documentation — Write the Docs »](https://www.writethedocs.org/guide/writing/beginners-guide-to-docs/) (anglais), consultée le 18 décembre 2026.
+
+[^git-gitignore]: Git, [« Git - gitignore Documentation »](https://git-scm.com/docs/gitignore) (anglais), consultée le 18 décembre 2026.
+
+[^ruff-formatter]: Astral, [« The Ruff Formatter »](https://docs.astral.sh/ruff/formatter/) (anglais), consultée le 18 décembre 2026.
+
+[^ruff-integrations]: Astral, [« Integrations »](https://docs.astral.sh/ruff/integrations/) (anglais), consultée le 18 décembre 2026.
