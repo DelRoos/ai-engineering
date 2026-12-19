@@ -191,7 +191,8 @@ function readFiche(file: string, folder: string, etapeN: number): Fiche {
   const fail = (msg: string): never => {
     throw new Error(`${folder}/fiche.md : ${msg}`);
   };
-  const source = fs.readFileSync(file, "utf8");
+  // Git peut écrire les fichiers en CRLF sous Windows : on ramène tout à LF avant de lire.
+  const source = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
   const fm = source.match(FRONT_MATTER);
   if (!fm) fail("front matter YAML manquant");
   const data = (parseYaml(fm![1]) ?? {}) as Record<string, unknown>;
