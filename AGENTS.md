@@ -17,7 +17,7 @@ En cas de contradiction, le fichier de priorité la plus haute l'emporte. Ne mod
 
 ## 2. La formation en bref
 
-- **Un seul parcours, du débutant à l'expert** : 7 étapes (0 à 6) et deux pauses de consolidation, sans durée imposée : la connaissance décide du découpage, et chacun avance à son rythme. On saute un module qu'on maîtrise déjà en réussissant son QCM (80 %) et son exercice clé (tests au vert).
+- **Un seul parcours, du débutant à l'expert** : 7 étapes (0 à 6), deux consolidations, 4 modules transversaux (T.1 à T.4) et un track de spécialisation au choix, sans durée imposée : la connaissance décide du découpage, et chacun avance à son rythme. On saute un module qu'on maîtrise déjà en réussissant son QCM (80 %) et son exercice clé (tests au vert), plus un mini-projet pour 3.5, 3.8, 4.11, 5.4, 5.5, 7.9, 7.12, 7.13, 7.17 et 7.18.
 - **Objectif de sortie** : concevoir, déployer et maintenir des solutions d'IA en production, prouvé par 6 projets publics dont les tests passent, chacun validé par un examen oral mené par une IA.
 - **Rendu** : le contenu est lu directement dans le dépôt (VS Code, terminal, GitHub) **et** affiché par une plateforme Next.js située dans `plateforme/`. Le dépôt seul doit toujours suffire pour suivre toute la formation.
 
@@ -31,7 +31,7 @@ Persona de référence pour les relectures : **Awa, 19 ans, à Bafoussam**, bac 
 
 ## 4. Contraintes non négociables
 
-1. **Autonomie totale.** Aucun mentor, aucune cohorte, aucun correcteur humain. Tout ce qui est évalué l'est par un QCM, un test automatique ou l'agent correcteur IA guidé par une grille.
+1. **Autonomie totale.** Le parcours se suit et se valide sans mentor, sans cohorte et sans correcteur humain. Tout ce qui est évalué l'est par un QCM, un test automatique ou l'agent correcteur IA guidé par une grille. Seule exception : la **mention expert**, facultative, décrite dans `docs/programme.md` (« Mécanismes humains »). Elle ne bloque jamais la suite du parcours.
 2. **PC d'entrée de gamme.** Tout doit tourner sur un processeur 64 bits (4 cœurs conseillés, 2 acceptés), **8 Go de RAM**, **sans GPU**, 40 Go de disque (4 Go de RAM pour les étapes 0 et 1). Colab et Kaggle sont une option pour aller plus vite, jamais une obligation.
    - **Cœurs** : 4 conseillés ; 2 acceptés. Avec 2 cœurs, les étapes 0 et 1 se suivent sans problème ; ensuite les entraînements sont plus lents (Colab ou Kaggle en option).
    - **Système** : Windows 10 64 bits (build 19041 ou plus) est accepté, comme Windows 11, macOS et Linux. Pour la sécurité, Windows 10 22H2 (build 19045) à jour est conseillé : c'est la seule version qui reçoit encore des correctifs.
@@ -59,7 +59,7 @@ Le détail est dans `docs/guide-pedagogique.md`. L'essentiel :
 
 ## 6. Interdits
 
-- Renvoyer vers un mentor, un formateur, « ton professeur » ou toute aide humaine obligatoire. Seuls GitHub Discussions (entraide facultative) et l'agent IA sont mentionnables.
+- Renvoyer vers un mentor, un formateur, « ton professeur » ou toute aide humaine obligatoire. Seuls GitHub Discussions (entraide facultative), l'agent IA et les mécanismes humains de la mention expert, toujours présentés comme facultatifs, sont mentionnables.
 - Exiger un GPU, une carte bancaire, un abonnement ou une dépense, même petite.
 - Proposer une API payante sans alternative locale gratuite décrite dans le même document.
 - Citer un prix, une version de modèle, un classement ou une offre gratuite **sans date** (`(prix relevé en novembre 2026)`).
@@ -83,6 +83,8 @@ Dès l'étape 0, chaque cours emploie le vocabulaire technique en anglais et se 
 | Étapes 3–4 | Français avec les termes techniques en anglais | Rapports en anglais, examen oral à moitié en anglais |
 | Étapes 5–6 | Français, extraits et consignes en anglais | Examens oraux, vidéos et entretiens simulés en anglais |
 
+Niveau visé à la sortie : C1 (module transversal T.4).
+
 ## 8. Organisation du dépôt
 
 ```
@@ -95,7 +97,7 @@ ai-engineer/
 └── plateforme/                # application Next.js qui affiche le contenu
 ```
 
-Dossiers d'étape : `00-fondations`, `01-ml`, `02-deep-learning`, `03-llm`, `04-production`, `05-securite`, `06-capstone`. Après les étapes viennent trois grandes sections : `07-collecte-automatisation` (collecte de données, scraping, automatisation avec IA), `08-automatisation-no-code` (automatisation no code) et `09-projets` (les grands projets, par familles).
+Dossiers d'étape : `00-fondations`, `01-ml`, `02-deep-learning`, `03-llm`, `04-production`, `05-securite`, `06-capstone`. Après les étapes viennent trois grandes sections : `07-collecte-automatisation` (collecte de données, scraping, automatisation avec IA), `08-automatisation-no-code` (automatisation no code) et `09-projets` (les grands projets, par familles). Deux dossiers accueilleront, à leur création, `10-transversaux` (modules T.1 à T.4) et `11-specialisations` (les 5 tracks).
 
 ### Structure d'un module
 

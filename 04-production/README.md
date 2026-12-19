@@ -24,17 +24,22 @@ statut: brouillon
 | 4.7 Observabilité | `07-observabilite/` | Logs, métriques, traces, Langfuse ou équivalent, dérive des données, alertes | Tableau de bord : latence, erreurs, coût par jour |
 | 4.8 Performance et coûts | `08-performance-couts/` | Cache, batching, routage entre modèles, limites de débit, mode dégradé, hors ligne et faible bande passante | Diviser par 2 le coût par requête sans perte de qualité |
 | 4.9 Architecture de systèmes d'IA | `09-architecture/` | System design appliqué à l'IA : files de tâches, bases de données, montée en charge, compromis | Dossier d'architecture d'un système pour 100 000 utilisateurs |
+| 4.10 Systèmes distribués pour l'IA | `10-systemes-distribues/` | Files et streams (Kafka, RabbitMQ, Redis Streams, exactly-once) ; cohérence (CAP, ACID et BASE, cohérence éventuelle, notions de CRDT) ; consensus (Raft, notions de Paxos) ; partitionnement (sharding, consistent hashing, hotspots) ; idempotence (clés, déduplication, retry avec backoff exponentiel) ; capacity planning (loi de Little L = λ × W, modélisation de files) ; observabilité distribuée (OpenTelemetry, corrélation des logs, métriques RED et USE) | TP 4.10 : API idempotente, Raft simplifié et capacity planning |
+| 4.11 Inférence à grande échelle : mathématiques de capacité | `11-capacite-inference/` | Cache KV (formule, taille par token, effet du contexte, du modèle et de la précision) ; prefill et decode, batching continu, chunked prefill ; throughput ; latence (TTFT, TPOT, P50/P95/P99) ; dimensionnement (combien de GPU pour N requêtes par seconde avec TTFT < 2 s et TPOT < 100 ms) ; coût par million de tokens, par requête et par utilisateur, élasticité ; optimisations (prefix caching, décodage spéculatif, routage MoE, ordonnancement des batchs) | TP 4.11 : dimensionner un service LLM pour 100 000 utilisateurs |
+| 4.12 Performance engineering à l'échelle | `12-performance-echelle/` | Mesurer un serveur LLM comme vLLM sous charge concurrente ; trouver le goulot (calcul GPU, bande passante mémoire, ordonnancement CPU) ; régler le batching (taille, batching continu, chunked prefill) et le cache KV (prefix caching, cache quantifié) ; routage entre modèles selon la tâche ; rigueur de mesure (warm-up, intervalles de confiance, charge réaliste et adverse) | TP 4.12 : mesurer et optimiser un serveur LLM |
 
 ## Projet 4 — Mise en production du projet 3 (`projet/`)
+
+> La version 2.0 du programme (18 décembre 2026) renforce ce projet : la liste complète des livrables et des critères est dans [docs/programme.md](../docs/programme.md).
 
 Ton assistant du projet 3 devient un vrai service : API conteneurisée, déployée sur une offre gratuite, alimentée par un pipeline de données, avec CI/CD, évaluations automatiques, monitoring et budget maîtrisé.
 
 - **Critères** : URL publique stable, temps de réponse et coût mensuel documentés (objectif : 0 €), procédure de retour arrière testée, travail organisé en tickets visibles sur GitHub.
 - **Point de contrôle sécurité et éthique** : gestion des secrets, authentification de l'API, journalisation sans données personnelles, localisation des données conforme à la loi.
 
-## Consolidation (après cette étape)
+## Consolidation 2 (après cette étape)
 
-Rattrapage, révisions ou projet libre. Utilise-la pour terminer un projet en retard ou revoir les étapes 3 et 4.
+Tu proposes une contribution open source majeure, documentée dans `contributions/`. Utilise aussi cette pause pour terminer un projet en retard ou revoir les étapes 3 et 4.
 
 ## Anglais
 
@@ -42,4 +47,4 @@ Rapports de projet en anglais. Examen oral avec l'IA à moitié en anglais.
 
 ## État
 
-Les fiches des modules 4.1 à 4.9 sont écrites (`fiche.md`, statut brouillon, à valider par le mainteneur) : objectifs, chapitres et leçons. Aucun cours n'est encore rédigé. La plateforme affiche chaque fiche sur `/modules/<slug>`.
+Les fiches des modules 4.1 à 4.12 sont écrites (`fiche.md`, statut brouillon, à valider par le mainteneur) : objectifs, chapitres et leçons. Aucun cours n'est encore rédigé. La plateforme affiche chaque fiche sur `/modules/<slug>`.

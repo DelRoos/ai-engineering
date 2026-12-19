@@ -23,6 +23,7 @@ import { CopyCommand } from "@/components/module/copy-command";
 import { ButtonLink, Container, cn } from "@/components/ui";
 import { getCourseChapter } from "@/lib/content";
 import { getFiche, getFiches, neighbours, type Voisin } from "@/lib/fiches";
+import { avecMiniProjet } from "@/content/commencer";
 import { site } from "@/content/site";
 
 export const dynamicParams = false;
@@ -566,6 +567,8 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                   <p className="mt-2 text-sm leading-relaxed text-fg-muted">
                     {isProjet
                       ? "Choisis directement le projet qui te parle : chaque projet est indépendant des autres."
+                      : avecMiniProjet.has(m.id)
+                      ? "Passe le QCM et l'exercice clé, puis réalise un mini-projet. S'ils sont réussis, passe directement au module suivant."
                       : m.hasQcm
                       ? "Passe le QCM et l'exercice clé. S'ils sont réussis, passe directement au module suivant."
                       : "Lance la vérification. Si tout est au vert, passe directement au module suivant."}

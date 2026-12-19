@@ -23,8 +23,11 @@ statut: brouillon
 | 1.6 Évaluation et optimisation | `06-evaluation/` | Métriques, validation croisée, hyperparamètres, classes déséquilibrées | Choisir et justifier la bonne métrique pour 4 cas métier |
 | 1.7 Feature engineering, pipelines et séries temporelles | `07-features-pipelines/` | Encodage, normalisation, pipelines scikit-learn, séries temporelles, SHAP | Pipeline reproductible de bout en bout |
 | 1.8 Communiquer les résultats | `08-communiquer/` | Rapport d'analyse, tableau de bord Streamlit, présentation non technique | Vidéo de présentation de 5 minutes du projet 1 |
+| 1.9 Benchmarking rigoureux et méthodologie de mesure | à créer | Warm-up, répétitions, variance, valeurs aberrantes ; biais de mesure (cache CPU, JIT, thermal throttling, charge du système, ordre des tests) ; intervalles de confiance sur une latence (bootstrap, percentiles) ; comparer deux implémentations (Mann-Whitney, bootstrap apparié) ; reproductibilité (seeds, versions, environnement, matériel) ; rapporter un benchmark (moyenne ± écart-type, P50/P95/P99, nombre de runs, matériel, code) | TP 1.9 : benchmark statistiquement valide de 3 implémentations |
 
 ## Projet 1 — Modèle de prédiction à impact local (`projet/`)
+
+> La version 2.0 du programme (18 décembre 2026) renforce ce projet : la liste complète des livrables et des critères est dans [docs/programme.md](../docs/programme.md).
 
 Au choix : prédire les prix de produits agricoles sur un marché, ou évaluer le risque de crédit pour la microfinance. Une partie des données est collectée et annotée par l'apprenant (module 1.3).
 
@@ -37,5 +40,7 @@ Au choix : prédire les prix de produits agricoles sur un marché, ou évaluer l
 README et commentaires de code en anglais.
 
 ## État
+
+Modules ajoutés le 18 décembre 2026, fiche à écrire : 1.9.
 
 Les fiches des modules 1.1 à 1.8 sont écrites (`fiche.md`, statut brouillon, à valider par le mainteneur) : objectifs, chapitres et leçons. Aucun cours n'est encore rédigé. La plateforme affiche chaque fiche sur `/modules/<slug>`.

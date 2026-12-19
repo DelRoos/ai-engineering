@@ -106,7 +106,7 @@ mise_a_jour: 2026-11-25
   - Zéro paiement en double ou sans validation, sur les tests d'interruption.
   - Les scénarios d'actions interdites sont tous refusés.
   - Le coût mensuel de l'agent est mesuré et comparé au temps gagné.
-- **À revoir** : `3.6/faut-il-agent`, `3.6/choisir-workflow`, `3.4/texte-vers-sql`, `3.6/humain-boucle`, `3.6/points-controle`, `4.5/idempotence`, `3.6/scenarios`, `6.1/paiement-mobile`
+- **À revoir** : `3.6/faut-il-agent`, `3.6/choisir-workflow`, `3.4/texte-vers-sql`, `3.6/humain-boucle`, `3.6/points-controle`, `4.5/idempotence`, `3.6/scenarios`, `6.2/paiement-mobile`
 - **Pour ton portfolio** : la matrice des droits, une démo de reprise après coupure, le rapport sur 30 scénarios.
 
 ### 2. Les outils d'un transitaire, branchés par MCP

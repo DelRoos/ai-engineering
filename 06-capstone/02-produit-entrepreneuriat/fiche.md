@@ -1,5 +1,5 @@
 ---
-id: "6.1"
+id: "6.2"
 titre: "Produit et entrepreneuriat"
 parcours: "06-capstone"
 promesse: "Transformer une solution technique en produit utile et viable : le bon problème, une expérience qui inspire confiance, un prix juste et des moyens de se financer."
@@ -11,7 +11,7 @@ version: 2
 mise_a_jour: 2026-12-16
 ---
 
-# Fiche du module 6.1 — Produit et entrepreneuriat
+# Fiche du module 6.2 — Produit et entrepreneuriat
 
 ## Extrait du programme
 
@@ -102,14 +102,14 @@ mise_a_jour: 2026-12-16
 
 | Id | Titre | Objectif | Difficulté (1–3) | Livrable non testable ? |
 | --- | --- | --- | --- | --- |
-| 6.1-ex01 à ex03 | Le bon problème | O1 | 1 | non |
-| 6.1-ex04 à ex06 | Du prototype au produit | O1 | 1 | non |
-| 6.1-ex07 à ex09 | L'expérience utilisateur | O2 | 2 | non |
-| 6.1-ex10 à ex12 | Les chiffres | O3, O4 | 2 | non |
-| 6.1-ex13 à ex15 | Vendre | O5 | 2–3 | non |
-| 6.1-ex16 à ex18 | Créer son entreprise | O5 | 2–3 | non |
-| 6.1-ex19 à ex21 | Financer et présenter | O5 | 2–3 | non |
-| 6.1-ex22 | Exercice clé : un dossier d'une page pour transformer le capstone en produit | O1 à O5 | 3 | oui → GRILLE.md (dossier d'une page) |
+| 6.2-ex01 à ex03 | Le bon problème | O1 | 1 | non |
+| 6.2-ex04 à ex06 | Du prototype au produit | O1 | 1 | non |
+| 6.2-ex07 à ex09 | L'expérience utilisateur | O2 | 2 | non |
+| 6.2-ex10 à ex12 | Les chiffres | O3, O4 | 2 | non |
+| 6.2-ex13 à ex15 | Vendre | O5 | 2–3 | non |
+| 6.2-ex16 à ex18 | Créer son entreprise | O5 | 2–3 | non |
+| 6.2-ex19 à ex21 | Financer et présenter | O5 | 2–3 | non |
+| 6.2-ex22 | Exercice clé : un dossier d'une page pour transformer le capstone en produit | O1 à O5 | 3 | oui → GRILLE.md (dossier d'une page) |
 
 ## Épreuve de niveau expert
 

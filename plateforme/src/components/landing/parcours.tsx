@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowRight, Flag } from "lucide-react";
-import { etapes } from "@/content/commencer";
+import { collecte, countModules, etapes, grandsProjets, noCode } from "@/content/commencer";
 import { etapesParcours, parcours, type EtapeParcours } from "@/content/landing";
 import { ButtonLink, Section, SectionHeader, cn } from "@/components/ui";
 
@@ -13,7 +13,7 @@ const PAUSE_WEIGHT = 0.6;
 function etapeInfo(label: string) {
   const n = Number(label.replace(/\D/g, ""));
   const etape = etapes.find((e) => e.n === n);
-  return { n, moduleCount: etape ? etape.modules.filter((m) => m.id !== "C").length : 0 };
+  return { n, moduleCount: etape ? countModules(etape) : 0 };
 }
 
 /** Chaque segment pèse son nombre de modules : la barre montre où se trouve la matière, pas le temps. */
@@ -41,6 +41,13 @@ function segmentTiming(index: number): CSSProperties {
   } as CSSProperties;
 }
 
+/** Les grandes sections qui complètent les 7 étapes, hors du compte des modules du parcours. */
+const sections = [
+  { ...collecte, href: "/commencer#etape-7", unit: "modules" },
+  { ...noCode, href: "/commencer#etape-8", unit: "modules" },
+  { ...grandsProjets, href: "/projets", unit: "familles" },
+];
+
 /** Même grille pour les étapes et les consolidations : les colonnes restent alignées. */
 const rowGrid = "grid gap-x-10 sm:grid-cols-[11rem_1fr] lg:grid-cols-[11rem_1.2fr_1fr]";
 
@@ -60,7 +67,7 @@ export function Parcours() {
         <div
           className="mt-4 flex h-3 gap-1"
           role="img"
-          aria-label={`Les ${totalModules} modules répartis entre les 7 étapes du parcours, avec deux pauses de consolidation`}
+          aria-label={`Les ${totalModules} modules répartis entre les 7 étapes du parcours, avec deux consolidations`}
         >
           {rows.map((r, i) => (
             <div
@@ -89,7 +96,7 @@ export function Parcours() {
           r.kind === "consolidation" ? (
             <li key={r.id} className={cn(rowGrid, "border-b border-dashed border-line py-3 text-sm text-fg-subtle")}>
               <span className="font-medium text-fg-muted">Consolidation</span>
-              <span>Rattrapage, révisions, projet libre</span>
+              <span>{r.title}</span>
             </li>
           ) : (
             <li key={r.id} className="border-b border-line">
@@ -128,6 +135,28 @@ export function Parcours() {
           ),
         )}
       </ol>
+
+      {/* Grandes sections 7 à 9 */}
+      <h3 className="mt-14 text-2xl font-bold tracking-tight text-fg">Pour aller plus loin</h3>
+      <ul className="mt-6 border-t border-line">
+        {sections.map((s) => (
+          <li key={s.n} className="border-b border-line">
+            <Link
+              href={s.href}
+              className="group -mx-4 flex items-center gap-4 rounded-2xl px-4 py-5 transition-colors duration-200 hover:bg-white/[0.035]"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-accent">Section {s.n}</span>
+                <span className="mt-1 block text-lg font-semibold text-fg transition-colors duration-200 group-hover:text-accent-1">{s.title}</span>
+              </span>
+              <span className="shrink-0 text-fg-muted">
+                {s.modules.length} {s.unit}
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-fg-subtle group-hover:text-accent" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
 
       <div className="mt-10">
         <ButtonLink href="/commencer" variant="secondary" className="h-12 px-6">

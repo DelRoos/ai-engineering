@@ -1,5 +1,5 @@
 ---
-id: "6.2"
+id: "6.3"
 titre: "Carrière"
 parcours: "06-capstone"
 promesse: "Transformer ton parcours en métier : un portfolio qui prouve ton niveau, un anglais technique solide, des entretiens réussis et une stratégie pour trouver ton premier poste ou ta première mission."
@@ -11,7 +11,7 @@ version: 2
 mise_a_jour: 2026-12-16
 ---
 
-# Fiche du module 6.2 — Carrière
+# Fiche du module 6.3 — Carrière
 
 ## Extrait du programme
 
@@ -97,13 +97,13 @@ mise_a_jour: 2026-12-16
 
 | Id | Titre | Objectif | Difficulté (1–3) | Livrable non testable ? |
 | --- | --- | --- | --- | --- |
-| 6.2-ex01 à ex03 | Le portfolio | O1 | 1 | non |
-| 6.2-ex04 à ex06 | L'anglais technique | O2 | 1 | non |
-| 6.2-ex07 à ex09 | Postuler | O3, O5 | 2 | non |
-| 6.2-ex10 à ex12 | Les entretiens | O3 | 2 | non |
-| 6.2-ex13 à ex15 | La visibilité | O4 | 2–3 | non |
-| 6.2-ex16 à ex19 | Trouver du travail | O5 | 2–3 | non |
-| 6.2-ex20 | Exercice clé : un portfolio en ligne et un entretien simulé en anglais réussi avec l'agent IA | O1 à O3 | 3 | oui → GRILLE.md (portfolio et entretien) |
+| 6.3-ex01 à ex03 | Le portfolio | O1 | 1 | non |
+| 6.3-ex04 à ex06 | L'anglais technique | O2 | 1 | non |
+| 6.3-ex07 à ex09 | Postuler | O3, O5 | 2 | non |
+| 6.3-ex10 à ex12 | Les entretiens | O3 | 2 | non |
+| 6.3-ex13 à ex15 | La visibilité | O4 | 2–3 | non |
+| 6.3-ex16 à ex19 | Trouver du travail | O5 | 2–3 | non |
+| 6.3-ex20 | Exercice clé : un portfolio en ligne et un entretien simulé en anglais réussi avec l'agent IA | O1 à O3 | 3 | oui → GRILLE.md (portfolio et entretien) |
 
 ## Épreuve de niveau expert
 

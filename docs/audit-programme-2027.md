@@ -183,5 +183,5 @@ Chaque numéro de ligne ouvre la mention dans sa fiche sur GitHub. Les deux prem
 | 5.1 · securite llm | [173](../05-securite/01-securite-llm/fiche.md#L173) |
 | 5.2 · biais equite | [163](../05-securite/02-biais-equite/fiche.md#L163), [164](../05-securite/02-biais-equite/fiche.md#L164) |
 | 5.3 · droit gouvernance | [176](../05-securite/03-droit-gouvernance/fiche.md#L176), [177](../05-securite/03-droit-gouvernance/fiche.md#L177), [178](../05-securite/03-droit-gouvernance/fiche.md#L178), [179](../05-securite/03-droit-gouvernance/fiche.md#L179) |
-| 6.1 · produit entrepreneuriat | [99](../06-capstone/01-produit-entrepreneuriat/fiche.md#L99), [170](../06-capstone/01-produit-entrepreneuriat/fiche.md#L170), [171](../06-capstone/01-produit-entrepreneuriat/fiche.md#L171) |
-| 6.2 · carriere | [165](../06-capstone/02-carriere/fiche.md#L165), [166](../06-capstone/02-carriere/fiche.md#L166) |
+| 6.1 · produit entrepreneuriat | [99](../06-capstone/02-produit-entrepreneuriat/fiche.md#L99), [170](../06-capstone/02-produit-entrepreneuriat/fiche.md#L170), [171](../06-capstone/02-produit-entrepreneuriat/fiche.md#L171) |
+| 6.2 · carriere | [165](../06-capstone/03-carriere/fiche.md#L165), [166](../06-capstone/03-carriere/fiche.md#L166) |

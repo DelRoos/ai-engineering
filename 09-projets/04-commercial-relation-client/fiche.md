@@ -6,7 +6,7 @@ nature: projets
 promesse: "Quatre produits qui font vendre et fidéliser : un commercial virtuel qui négocie, un support WhatsApp qui règle les commandes, une recommandation de produits, et une qualification de prospects. Chacun mesuré en chiffre d'affaires, pas seulement en qualité de réponse."
 question_saut: "Tu as déjà livré un assistant client dont l'effet sur les ventes a été mesuré ?"
 qcm: false
-prerequis: ["1.5", "3.3", "3.6", "4.2", "6.1"]
+prerequis: ["1.5", "3.3", "3.6", "4.2", "6.2"]
 statut: brouillon
 version: 1
 mise_a_jour: 2026-11-25
@@ -148,7 +148,7 @@ mise_a_jour: 2026-11-25
   - Les doublons sont fusionnés dans le CRM.
   - Les commerciaux jugent le classement meilleur que l'ordre d'arrivée sur un échantillon.
   - La conversion est suivie prospect par prospect.
-- **À revoir** : `3.2/extraire-documents`, `1.5/logistique`, `1.6/seuil-decision`, `5.3/donnee-personnelle`, `5.3/droits-personnes`, `4.5/schema-donnees`, `6.1/premiers-clients`
+- **À revoir** : `3.2/extraire-documents`, `1.5/logistique`, `1.6/seuil-decision`, `5.3/donnee-personnelle`, `5.3/droits-personnes`, `4.5/schema-donnees`, `6.2/premiers-clients`
 - **Pour ton portfolio** : le score expliqué, la gestion du consentement, le tableau de conversion.
 
 ## Fil rouge et ancrage local

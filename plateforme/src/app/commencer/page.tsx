@@ -5,7 +5,7 @@ import { Toc } from "@/components/course/toc";
 import { Footer } from "@/components/landing/footer";
 import { Header } from "@/components/landing/header";
 import { Container } from "@/components/ui";
-import { collecte, consolidationAfter, etapes, intro, noCode } from "@/content/commencer";
+import { collecte, complements, consolidations, countModules, etapes, intro, noCode, type Complement } from "@/content/commencer";
 import { site } from "@/content/site";
 import { getFamilles, slugOf } from "@/lib/fiches";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "Tous les modules du parcours AI Engineer, dans l'ordre : 7 étapes, du premier code jusqu'au métier.",
 };
 
-const moduleCount = etapes.flatMap((e) => e.modules).filter((m) => m.id !== "C").length;
+const moduleCount = etapes.reduce((n, e) => n + countModules(e), 0);
 
 /** Tous les modules du parcours unique, dans l'ordre (docs/programme.md). */
 export default function CommencerPage() {
@@ -71,6 +71,7 @@ export default function CommencerPage() {
                   title="Le parcours"
                   items={[
                     ...etapes.map((e) => ({ id: `etape-${e.n}`, label: `${e.n}. ${e.title}` })),
+                    ...complements.map((c) => ({ id: c.slug, label: c.title })),
                     ...[collecte, noCode].map((e) => ({ id: `etape-${e.n}`, label: `${e.n}. ${e.title}` })),
                     { id: "grands-projets", label: "Les grands projets" },
                   ]}
@@ -96,7 +97,7 @@ export default function CommencerPage() {
                           <span className="mx-2 text-line-strong" aria-hidden="true">
                             /
                           </span>
-                          {etape.modules.filter((x) => x.id !== "C").length} modules
+                          {countModules(etape)} modules{etape.modules.some((m) => m.capstone) && " et le capstone"}
                         </p>
                         <h2 id={`titre-etape-${etape.n}`} className="mt-1 text-3xl font-bold tracking-tight text-balance text-fg sm:text-4xl">
                           {etape.title}
@@ -142,15 +143,18 @@ export default function CommencerPage() {
                     </ol>
                   </section>
 
-                  {consolidationAfter.includes(etape.n) && (
+                  {consolidations[etape.n] && (
                     <p className="mt-10 flex items-center gap-4 text-sm text-fg-subtle">
                       <span className="h-px flex-1 border-t border-dashed border-line-strong" aria-hidden="true" />
                       <span>
-                        <span className="font-semibold text-fg-muted">Consolidation</span>&nbsp;: rattrapage, révisions, projet libre
+                        <span className="font-semibold text-fg-muted">Consolidation</span>&nbsp;: {consolidations[etape.n]}
                       </span>
                       <span className="h-px flex-1 border-t border-dashed border-line-strong" aria-hidden="true" />
                     </p>
                   )}
+
+                  {/* Après la dernière étape : ce qui accompagne ou prolonge le parcours */}
+                  {etape.n === 6 && complements.map((c) => <ComplementSection key={c.slug} complement={c} />)}
                 </li>
               ))}
               <li>
@@ -163,6 +167,35 @@ export default function CommencerPage() {
 
       <Footer onLanding={false} />
     </>
+  );
+}
+
+/** Modules transversaux et spécialisations : une liste simple, sans page de module. */
+function ComplementSection({ complement: c }: { complement: Complement }) {
+  return (
+    <section id={c.slug} aria-labelledby={`titre-${c.slug}`} className="scroll-mt-24 pt-14">
+      <header>
+        <p className="text-sm font-semibold text-fg-subtle">{c.label}</p>
+        <h2 id={`titre-${c.slug}`} className="mt-1 text-3xl font-bold tracking-tight text-balance text-fg sm:text-4xl">
+          {c.title}
+        </h2>
+        <p className="mt-3 text-fg-muted">{c.intro}</p>
+      </header>
+      <ol className="mt-8 border-t border-line">
+        {c.modules.map((m) => (
+          <li
+            key={m.id}
+            className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-4 border-b border-line py-5 sm:grid-cols-[4rem_minmax(0,1fr)] sm:gap-x-6"
+          >
+            <span className="font-display text-lg font-bold text-accent-1">{m.id}</span>
+            <div>
+              <h3 className="text-lg font-semibold text-fg">{m.title}</h3>
+              <p className="mt-1 leading-relaxed text-fg-muted">{m.content}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

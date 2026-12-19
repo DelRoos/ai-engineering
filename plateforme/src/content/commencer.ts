@@ -10,7 +10,8 @@ export const intro = {
   status: "Les cours sont en cours de rédaction et seront publiés module par module.",
 };
 
-export type Module = { id: string; title: string; content: string };
+/** `capstone` : le projet final, numéroté 6.1 mais compté à part (docs/programme.md). */
+export type Module = { id: string; title: string; content: string; capstone?: boolean };
 
 export type Etape = {
   n: number;
@@ -35,6 +36,9 @@ export const etapes: Etape[] = [
       { id: "0.3", title: "Code de qualité", content: "Tests avec pytest, débogage, lisibilité, documentation, bases d'algorithmique." },
       { id: "0.4", title: "Maths pour l'IA", content: "Vecteurs et matrices, dérivées et gradient, probabilités et statistiques, avec NumPy." },
       { id: "0.5", title: "Données et API", content: "JSON, CSV, appels HTTP, SQL de base." },
+      { id: "0.6", title: "Théorie de l'apprentissage et statistiques inférentielles", content: "Entropie, biais-variance, intervalles de confiance, tests d'hypothèses, taille d'échantillon, causalité." },
+      { id: "0.7", title: "Optimisation", content: "Descente de gradient, momentum, Adam et AdamW, learning rate schedules, régularisation, initialisation." },
+      { id: "0.8", title: "Systèmes et réseaux", content: "TCP/IP, DNS, TLS, processus Linux, conteneurs, stockage, mémoire, diagnostic de pannes." },
     ],
   },
   {
@@ -50,6 +54,7 @@ export const etapes: Etape[] = [
       { id: "1.6", title: "Évaluation et optimisation", content: "Métriques, validation croisée, hyperparamètres, classes déséquilibrées." },
       { id: "1.7", title: "Feature engineering, pipelines et séries temporelles", content: "Encodage, normalisation, pipelines scikit-learn, prévision, SHAP." },
       { id: "1.8", title: "Communiquer les résultats", content: "Rapport d'analyse, tableau de bord Streamlit, présentation non technique." },
+      { id: "1.9", title: "Benchmarking rigoureux et méthodologie de mesure", content: "Warm-up, répétitions, biais de mesure, intervalles de confiance, comparer deux implémentations." },
     ],
   },
   {
@@ -62,6 +67,8 @@ export const etapes: Etape[] = [
       { id: "2.3", title: "Vision par ordinateur", content: "CNN, augmentation de données, transfer learning avec des modèles légers." },
       { id: "2.4", title: "Séquences et Transformers", content: "Embeddings, attention, architecture Transformer, tokenisation, Hugging Face." },
       { id: "2.5", title: "Entraîner efficacement", content: "Régularisation, suivi d'expériences, quantification, distillation, export ONNX." },
+      { id: "2.6", title: "Entraînement distribué", content: "DDP, sharding, budget mémoire et budget temps, mixed precision, avec une expérience réduite sur processeur." },
+      { id: "2.7", title: "Performance engineering et profilage", content: "Profilage CPU et GPU, flame graphs, goulots, optimisation du DataLoader et de la mémoire." },
     ],
   },
   {
@@ -79,6 +86,9 @@ export const etapes: Etape[] = [
       { id: "3.8", title: "IA en local et sur appareil", content: "Choix du modèle selon le matériel, quantification, Ollama, llama.cpp, RAG 100 % local." },
       { id: "3.9", title: "Langues africaines peu dotées", content: "Tokenisation, jeux de données existants, traduction, reconnaissance vocale, évaluation." },
       { id: "3.10", title: "Multimodal, voix et génération d'images", content: "Vision et texte, reconnaissance et synthèse vocales, génération d'images." },
+      { id: "3.11", title: "Théorie des LLM", content: "Scaling laws, tokenisation, quantification, attention, architectures modernes, inférence, alignement." },
+      { id: "3.12", title: "Multimodal avancé", content: "Modèles vision-langage, vidéo, audio en streaming, 3D, world models, RAG multimodal." },
+      { id: "3.13", title: "Interprétabilité mécaniste", content: "Probing, cartes d'attention, circuits, superposition, sparse autoencoders." },
     ],
   },
   {
@@ -95,6 +105,9 @@ export const etapes: Etape[] = [
       { id: "4.7", title: "Observabilité", content: "Logs, métriques, traces, suivi des appels LLM, dérive, alertes." },
       { id: "4.8", title: "Performance et coûts", content: "Cache, batching, routage entre modèles, mode dégradé, faible bande passante." },
       { id: "4.9", title: "Architecture de systèmes d'IA", content: "Files de tâches, bases de données, montée en charge, compromis." },
+      { id: "4.10", title: "Systèmes distribués pour l'IA", content: "Files et streams, cohérence, consensus, idempotence, capacity planning, tracing." },
+      { id: "4.11", title: "Inférence à grande échelle : mathématiques de capacité", content: "Cache KV, prefill et decode, throughput, latence, nombre de GPU, coût par utilisateur." },
+      { id: "4.12", title: "Performance engineering à l'échelle", content: "Mesurer un serveur LLM sous charge, trouver le goulot et le point de saturation, optimiser." },
     ],
   },
   {
@@ -105,16 +118,20 @@ export const etapes: Etape[] = [
       { id: "5.1", title: "Sécurité des applications LLM", content: "Injection de prompt, fuite de données, outils dangereux, permissions minimales." },
       { id: "5.2", title: "Biais, équité, fiabilité", content: "Mesurer les biais, hallucinations, explicabilité, supervision humaine." },
       { id: "5.3", title: "Données, droit et gouvernance", content: "Lois sur les données personnelles, RGPD, AI Act, licences, model cards." },
+      { id: "5.4", title: "Alignement et oversight scalaire", content: "RLHF, DPO, GRPO, reward hacking, Constitutional AI, place de l'humain dans la boucle." },
+      { id: "5.5", title: "Sûreté des agents", content: "Sandbox, moindre privilège, monitoring comportemental, kill switch, red teaming d'agents." },
+      { id: "5.6", title: "Green AI et IA durable", content: "Mesurer l'empreinte d'un modèle, la réduire, choisir entre petit et grand modèle." },
     ],
   },
   {
     n: 6,
     title: "Capstone et carrière",
-    project: "Ta solution complète sur un cas réel, présentée en anglais en vidéo",
+    project: "Ta solution complète, utilisée par un utilisateur réel et présentée en anglais en vidéo",
     modules: [
-      { id: "C", title: "Projet capstone", content: "Cadrage, prototype testé par de vrais utilisateurs, industrialisation, livraison." },
-      { id: "6.1", title: "Produit et entrepreneuriat", content: "Choisir un problème, UX d'un produit d'IA, coût, prix, financements." },
-      { id: "6.2", title: "Carrière", content: "Portfolio, anglais technique, entretiens, visibilité, réseau." },
+      { id: "6.1", title: "Projet capstone", content: "Cadrage, prototype, industrialisation, deux semaines d'usage par un utilisateur réel, itération, livraison.", capstone: true },
+      { id: "6.2", title: "Produit et entrepreneuriat", content: "Choisir un problème, UX d'un produit d'IA, coût, prix, financements." },
+      { id: "6.3", title: "Carrière", content: "Portfolio, anglais technique, entretiens, visibilité, réseau." },
+      { id: "6.4", title: "Cartographie des frontières 2026–2036", content: "AI for science, robotique, calcul confidentiel, économie de l'IA, réglementation, recherche ouverte." },
     ],
   },
 ];
@@ -157,6 +174,19 @@ export const collecte: Etape = {
     { id: "7.6", title: "Automatiser des tâches", content: "Excel, PDF, courriels, WhatsApp, API et webhooks, paiements mobiles, planification, Prefect, RPA, fiabilité." },
     { id: "7.7", title: "Collecter dans les règles", content: "Conditions d'utilisation, droit d'auteur et bases de données, données personnelles, robots.txt, documentation, vendre la collecte." },
     { id: "7.8", title: "Le scraping responsable : protections, accès et IA", content: "Comment les systèmes anti-robots détectent un robot, la ligne rouge juridique, les accès légitimes (robots vérifiés, requêtes signées, paiement à la collecte), les robots et agents d'IA, protéger un site." },
+    { id: "7.9", title: "Architecture distribuée de collecte", content: "Leader et workers, files de messages, partage par domaine, verrous, idempotence, backpressure, reprise après panne." },
+    { id: "7.10", title: "Déduplication et crawl incrémental à l'échelle", content: "Doublons exacts, quasi-doublons et doublons sémantiques, requêtes conditionnelles, comparaison de versions, politiques de recrawl." },
+    { id: "7.11", title: "Stockage, lineage et versionnage", content: "Stockage objet, Parquet, Iceberg et Delta Lake, DVC, origine de chaque donnée, évolution de schéma, compaction." },
+    { id: "7.12", title: "Dimensionner, chiffrer, construire ou acheter", content: "Coût par page, coûts cachés, capacité, modèle financier, construire ou acheter, recommandation à un client." },
+    { id: "7.13", title: "Empreintes, détection et blocage : comprendre pour se défendre", content: "Empreintes TLS et navigateur, automatisation détectée, comportement, réputation des IP, défis, diagnostic d'un blocage." },
+    { id: "7.14", title: "Défendre son propre site", content: "Rate limiting, pare-feu applicatif, honeypots, vérification des robots, surveillance, réponse à incident, faux positifs." },
+    { id: "7.15", title: "Qualité, contrats et tests de données à l'échelle", content: "Contrats de données, tests, profilage, anomalies, datasheets, alertes, quarantaine et remédiation." },
+    { id: "7.16", title: "Extraction avancée", content: "Données structurées, tableaux complexes, documents, images, encodages, modèles de document, mesure de la qualité et du coût." },
+    { id: "7.17", title: "Collecter pour l'IA : corpus d'entraînement", content: "Common Crawl et corpus ouverts, licences, filtrage, décontamination, données synthétiques, empoisonnement, langues peu dotées." },
+    { id: "7.18", title: "Maintenir une flotte de scrapers", content: "Détection de casse, observabilité, réparation assistée, tests par rejeu, incidents, post-mortems, SLA, runbooks." },
+    { id: "7.19", title: "Se spécialiser : choisir un domaine de collecte", content: "E-commerce, immobilier, emploi, recherche, finance, presse, données publiques ou santé : sources, pièges, droit et économie." },
+    { id: "7.20", title: "Éthique appliquée et pratiques responsables", content: "Charge des serveurs, consentement, souveraineté, impact social, alternatives, transparence, charte et audit." },
+    { id: "7.21", title: "L'écosystème de la collecte, 2026-2036", content: "Robots d'IA, décisions de justice, marchés de données, protocoles d'agents, web fédéré, régulation, méthode de veille." },
   ],
 };
 
@@ -178,5 +208,45 @@ export const noCode: Etape = {
 /** Les grandes sections qui suivent les 7 étapes du parcours, dans l'ordre. */
 export const grandesSections: Etape[] = [collecte, noCode, grandsProjets];
 
-/** Pauses de consolidation, placées après ces étapes (docs/programme.md). */
-export const consolidationAfter = [2, 4];
+/** Modules où, pour sauter, un mini-projet s'ajoute au QCM et à l'exercice clé (docs/programme.md, « Sauter un module »). */
+export const avecMiniProjet = new Set(["3.5", "3.8", "4.11", "5.4", "5.5", "7.9", "7.12", "7.13", "7.17", "7.18"]);
+
+/** Consolidations, placées après ces étapes (numéro de l'étape → ce qu'on y fait, docs/programme.md). */
+export const consolidations: Record<number, string> = {
+  2: "reproduire un papier de recherche récent, rattrapage, révisions",
+  4: "proposer une contribution open source majeure, rattrapage, révisions",
+};
+
+/** Nombre de modules d'une étape, capstone non compris. */
+export const countModules = (etape: Etape) => etape.modules.filter((m) => !m.capstone).length;
+
+/** Partie du parcours sans fiche de module : modules transversaux et spécialisations. */
+export type Complement = { slug: string; label: string; title: string; intro: string; modules: Module[] };
+
+export const complements: Complement[] = [
+  {
+    slug: "transversaux",
+    label: "Tout au long du parcours",
+    title: "Modules transversaux",
+    intro: "Quatre modules à suivre en parallèle des étapes. Les preuves se publient au fil du parcours.",
+    modules: [
+      { id: "T.1", title: "Lire, reproduire, contribuer", content: "Lire un papier, reproduire un résultat sur ta machine, contribuer à un projet open source." },
+      { id: "T.2", title: "Écrire un benchmark, un papier", content: "Méthode de mesure, rédaction scientifique, publication, relecture." },
+      { id: "T.3", title: "Veille scientifique structurée", content: "Choisir ses sources, filtrer, lire vite, écrire des synthèses utiles." },
+      { id: "T.4", title: "Anglais technique C1", content: "Lire, écrire, écouter et défendre ses choix techniques en anglais." },
+    ],
+  },
+  {
+    slug: "specialisation",
+    label: "Après l'étape 4",
+    title: "Spécialisation",
+    intro: "Un track au choix parmi cinq, avec des papiers à lire, des benchmarks à battre et un projet substantiel.",
+    modules: [
+      { id: "A", title: "Agents et plateformes", content: "Multi-agents, MCP en profondeur, tâches longues, évaluation, gouvernance." },
+      { id: "B", title: "Inférence et performance", content: "vLLM, SGLang, quantification avancée, capacity planning, profilage." },
+      { id: "C", title: "Sécurité et sûreté", content: "Red teaming avancé, sandboxing, alignement, audit de systèmes d'IA." },
+      { id: "D", title: "Multimodal et edge", content: "Vision-langage, audio en streaming, mobile, Raspberry Pi, mesure de l'énergie." },
+      { id: "E", title: "Data et collecte à l'échelle", content: "Collecte à grande échelle, dédoublonnage, curation, licences, pipelines distribués." },
+    ],
+  },
+];

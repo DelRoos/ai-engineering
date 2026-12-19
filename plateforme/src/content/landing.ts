@@ -43,7 +43,7 @@ export const terminal = {
 };
 
 export const facts = [
-  { value: "43", unit: "modules", label: "un seul parcours, du premier code au métier" },
+  { value: "59", unit: "modules", label: "un seul parcours, puis une spécialisation au choix" },
   { value: "6", unit: "projets", label: "publics, vérifiés par des tests automatiques" },
   { value: "0", unit: "€", label: "outils gratuits et modèles locaux par défaut" },
   { value: "8", unit: "Go", label: "de RAM suffisent, sans carte graphique" },
@@ -182,64 +182,64 @@ export const etapesParcours: EtapeParcours[] = [
   {
     id: "fondations",
     label: "Étape 0",
-    title: "Fondations : Python, Git, Linux, maths, données",
+    title: "Fondations : Python, Git, Linux, maths, statistiques, systèmes",
     project: "Outil en ligne de commande qui analyse un dataset public local",
     kind: "fondations",
   },
   {
     id: "p1",
     label: "Étape 1",
-    title: "Développement assisté par IA, données terrain, machine learning classique",
+    title: "Développement assisté par IA, données terrain, machine learning classique, benchmarking",
     project: "Modèle de prédiction entraîné en partie sur des données que tu as collectées",
     kind: "etape",
   },
   {
     id: "p2",
     label: "Étape 2",
-    title: "Deep learning avec PyTorch",
+    title: "Deep learning avec PyTorch, entraînement distribué, performance",
     project: "Classifieur de maladies des plantes, optimisé pour mobile",
     kind: "etape",
   },
   {
     id: "c1",
     label: "Consolidation",
-    title: "Rattrapage, révisions, projet libre",
+    title: "Reproduire un papier de recherche, rattrapage, révisions",
     project: null,
     kind: "consolidation",
   },
   {
     id: "p3",
     label: "Étape 3",
-    title: "LLM, RAG, agents, IA locale, langues africaines",
+    title: "LLM, RAG, agents, IA locale, langues africaines, interprétabilité",
     project: "Assistant RAG sur des documents officiels + agent avec outils, utilisable hors ligne",
     kind: "etape",
   },
   {
     id: "p4",
     label: "Étape 4",
-    title: "Ingénierie de production et pipelines de données",
+    title: "Ingénierie de production, pipelines de données, systèmes distribués",
     project: "Mise en production du projet 3",
     kind: "etape",
   },
   {
     id: "c2",
     label: "Consolidation",
-    title: "Rattrapage, révisions, projet libre",
+    title: "Contribution open source majeure, rattrapage, révisions",
     project: null,
     kind: "consolidation",
   },
   {
     id: "p5",
     label: "Étape 5",
-    title: "Sécurité, éthique, IA responsable",
+    title: "Sécurité, éthique, alignement, sûreté des agents, Green AI",
     project: "Audit de sécurité et de biais d'un système existant",
     kind: "etape",
   },
   {
     id: "p6",
     label: "Étape 6",
-    title: "Capstone, produit, entrepreneuriat et carrière",
-    project: "Solution complète sur un cas réaliste, présentée en anglais en vidéo",
+    title: "Capstone, produit, entrepreneuriat, carrière et frontières de l'IA",
+    project: "Solution complète, utilisée par un utilisateur réel et présentée en anglais en vidéo",
     kind: "etape",
   },
 ];
@@ -248,7 +248,7 @@ export const parcours = {
   eyebrow: "Le parcours",
   title: "De ta première ligne de Python à l'IA en production.",
   intro:
-    "Un seul chemin, dans l'ordre, à ton rythme : aucune durée imposée. Chaque étape se termine par un projet et un examen oral.",
+    "Un seul chemin, dans l'ordre, à ton rythme : aucune durée imposée. Chaque étape se termine par un projet et un examen oral. Après l'étape 4, tu choisis une spécialisation.",
 };
 
 export const projects = {
@@ -336,11 +336,11 @@ export const faq = {
     },
     {
       q: "Je parle mal anglais. C'est un problème ?",
-      a: "Non. Les cours sont en français simple. Dès le début, tu apprends les mots du métier en anglais (dataset, commit, prompt…), avec leur prononciation. L'anglais monte ensuite par paliers, jusqu'au niveau B2 visé à la sortie.",
+      a: "Non. Les cours sont en français simple. Dès le début, tu apprends les mots du métier en anglais (dataset, commit, prompt…), avec leur prononciation. L'anglais monte ensuite par paliers, jusqu'au niveau C1 visé à la sortie.",
     },
     {
       q: "Si je bloque, qui m'aide ?",
-      a: "Chaque exercice a des indices progressifs, chaque module une FAQ des erreurs fréquentes, et tu peux poser tes questions à un agent IA. Les apprenants s'entraident aussi sur GitHub Discussions. Il n'y a pas de mentor : tout est pensé pour que tu avances seul.",
+      a: "Chaque exercice a des indices progressifs, chaque module une FAQ des erreurs fréquentes, et tu peux poser tes questions à un agent IA. Les apprenants s'entraident aussi sur GitHub Discussions. Aucun mentor n'est nécessaire : tout est pensé pour que tu avances seul. Si tu vises la mention expert, facultative, tu fais aussi relire tes projets par des personnes de la communauté.",
     },
     {
       q: "Est-ce que j'aurai un diplôme ?",

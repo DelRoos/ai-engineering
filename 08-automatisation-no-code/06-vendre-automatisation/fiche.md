@@ -5,7 +5,7 @@ parcours: "08-automatisation-no-code"
 promesse: "Faire de l'automatisation un métier : trouver des clients, auditer leurs processus, chiffrer le gain, faire un devis, livrer, maintenir, et grandir en freelance ou en agence, localement et à l'international."
 question_saut: "Tu as déjà vendu, livré et maintenu une automatisation pour un client ?"
 qcm: true
-prerequis: ["8.2", "6.1"]
+prerequis: ["8.2", "6.2"]
 statut: brouillon
 version: 1
 mise_a_jour: 2026-11-25

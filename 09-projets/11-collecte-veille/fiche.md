@@ -159,7 +159,7 @@ mise_a_jour: 2026-11-25
   - La précision de l'appariement est mesurée sur un échantillon vérifié.
   - La promotion est détectée dans la journée.
   - Le coût mensuel de la veille est chiffré et reste sous l'abonnement visé.
-- **À revoir** : `7.4/intercepter-reseau`, `7.8/faible-empreinte`, `7.5/doublons-semantiques-collecte`, `3.3/similarite-textes`, `7.3/politesse`, `7.5/alertes-pertinentes`, `7.2/historiser`, `6.1/fixer-prix`
+- **À revoir** : `7.4/intercepter-reseau`, `7.8/faible-empreinte`, `7.5/doublons-semantiques-collecte`, `3.3/similarite-textes`, `7.3/politesse`, `7.5/alertes-pertinentes`, `7.2/historiser`, `6.2/fixer-prix`
 - **Pour ton portfolio** : le tableau de bord des prix, la mesure d'appariement, une alerte de promotion.
 
 ### 5. Un corpus de textes en wolof et en haoussa
