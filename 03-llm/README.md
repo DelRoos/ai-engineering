@@ -25,7 +25,7 @@ statut: brouillon
 | 3.8 IA en local et sur appareil | `08-ia-locale/` | Choix du modèle selon le matériel, GGUF, quantification, Ollama, llama.cpp, LM Studio, vLLM, edge | Faire tourner l'assistant RAG entièrement hors ligne sur un portable ordinaire |
 | 3.9 Langues africaines peu dotées | `09-langues-africaines/` | Tokenisation, Masakhane, AfriSenti, MasakhaNER, traduction, reconnaissance vocale, peu de données, locuteurs natifs | Améliorer et mesurer un modèle sur une langue locale |
 | 3.10 Multimodal, voix et génération d'images | `10-multimodal/` | Vision + texte, Whisper, synthèse vocale, diffusion, usages pour les populations peu alphabétisées | Assistant vocal simple en français ou en langue locale |
-| 3.11 Théorie des LLM | à créer | Scaling laws (Kaplan, Chinchilla, compute-optimal) ; tokenisation (BPE, WordPiece, Unigram) et effet sur les langues peu dotées ; quantification (pourquoi 4 bits fonctionne, où ça casse, QAT et PTQ, GGUF, AWQ, GPTQ) ; attention (complexité O(n²), linéaire, sparse, sliding window, FlashAttention) ; architectures (MoE, MLA, GQA, Mamba) ; inférence (prefill et decode, cache KV, sampling, beam search, décodage spéculatif) ; alignement (le pourquoi mathématique de RLHF, DPO et GRPO) | TP 3.11 : trois expériences de théorie appliquée |
+| 3.11 Théorie des LLM | `11-theorie-llm/` | Scaling laws (Kaplan, Chinchilla, compute-optimal) ; tokenisation (BPE, WordPiece, Unigram) et effet sur les langues peu dotées ; quantification (pourquoi 4 bits fonctionne, où ça casse, QAT et PTQ, GGUF, AWQ, GPTQ) ; attention (complexité O(n²), linéaire, sparse, sliding window, FlashAttention) ; architectures (MoE, MLA, GQA, Mamba) ; inférence (prefill et decode, cache KV, sampling, beam search, décodage spéculatif) ; alignement (le pourquoi mathématique de RLHF, DPO et GRPO) | TP 3.11 : trois expériences de théorie appliquée |
 | 3.12 Multimodal avancé | à créer | Vision-langage (CLIP, LLaVA, modèles ouverts, alignement, grounding) ; vidéo (compréhension, génération, raisonnement temporel, édition) ; audio (streaming bidirectionnel, diarisation, codecs, voix clonée et éthique) ; 3D (NeRF, Gaussian splatting, raisonnement spatial) ; world models et simulation ; RAG multimodal (documents scannés avec ColPali, images, vidéos, tableaux) | TP 3.12 : deux expériences multimodales |
 | 3.13 Interprétabilité mécaniste | à créer | Probing (classifieurs linéaires sur les activations) ; visualisation de l'attention, ce qu'elle montre et ce qu'elle ne montre pas ; circuits (induction heads, copy heads) ; superposition ; sparse autoencoders (SAE) ; usage pratique : détecter des bugs, des biais et des comportements émergents | TP 3.13 : probing et SAE sur un petit modèle |
 
@@ -49,6 +49,6 @@ Cette étape et la liste des API recommandées sont revues tous les 3 à 6 mois 
 
 ## État
 
-Modules ajoutés le 18 décembre 2026, fiche à écrire : 3.11, 3.12, 3.13.
+Modules ajoutés le 18 décembre 2026, fiche à écrire : 3.12, 3.13.
 
-Les fiches des modules 3.1 à 3.10 sont écrites (`fiche.md`, statut brouillon, à valider par le mainteneur) : objectifs, chapitres et leçons. Aucun cours n'est encore rédigé. La plateforme affiche chaque fiche sur `/modules/<slug>`.
+Les fiches des modules 3.1 à 3.11 sont écrites (`fiche.md`, statut brouillon, à valider par le mainteneur) : objectifs, chapitres et leçons. Aucun cours n'est encore rédigé. La plateforme affiche chaque fiche sur `/modules/<slug>`.

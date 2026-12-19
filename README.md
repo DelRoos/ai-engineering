@@ -106,7 +106,7 @@ Commence ensuite par le module **0.0 Préparer son PC** ([fiche](00-fondations/0
 - [ ] Outils de l'apprenant : `check.py`, `qcm.py`, `progression.py`
 - [ ] Agent correcteur et examen oral avec l'IA
 - [ ] Étapes 1 à 6
-- [ ] Fiches des 10 modules restants parmi ceux ajoutés le 18 décembre 2026, des modules transversaux et des spécialisations
+- [ ] Fiches des 7 modules restants parmi ceux ajoutés le 18 décembre 2026, des modules transversaux et des spécialisations
 
 ## Organisation du dépôt
 

@@ -21,7 +21,7 @@ statut: brouillon
 | 2.4 Séquences et Transformers | `04-transformers/` | Embeddings, attention, architecture Transformer, tokenisation, Hugging Face | Coder un mini-Transformer qui génère du texte, entraîné sur processeur |
 | 2.5 Entraîner efficacement | `05-entrainer-efficacement/` | Régularisation, taux d'apprentissage, MLflow en local, quantification, distillation, export ONNX | Réduire la taille d'un modèle de 4 fois en perdant moins de 2 points de précision |
 | 2.6 Entraînement distribué (théorie et expérience réduite) | à créer | Data parallelism (DDP, all-reduce des gradients, communication et calcul) ; model parallelism (tensor parallel de Megatron, pipeline parallel avec GPipe et 1F1B) ; sharding (ZeRO 1, 2 et 3, FSDP, DeepSpeed) ; gradient checkpointing ; budget mémoire (poids, gradients, états de l'optimiseur, activations) ; budget temps (FLOPs par token, taux d'utilisation, surcoût de communication) ; mixed precision (FP16, BF16, FP8) | TP 2.6 : entraîner sur 2 processus avec DDP, puis simuler FSDP |
-| 2.7 Performance engineering et profilage | à créer | Profilage CPU (`cProfile`, `py-spy`, `perf`, flame graphs) et GPU (`torch.profiler`, Nsight, TensorBoard) ; goulots CPU, GPU, I/O et mémoire ; DataLoader (`num_workers`, `pin_memory`, `persistent_workers`, prefetching) ; mémoire (gradient checkpointing, mixed precision) ; opérateurs (fusion, produit matriciel, quantification des activations) ; mesure sous charge concurrente (throughput, latence) | TP 2.7 : rendre un pipeline d'entraînement 3 fois plus rapide |
+| 2.7 Performance engineering et profilage | `07-performance-profilage/` | Profilage CPU (`cProfile`, `py-spy`, `perf`, flame graphs) et GPU (`torch.profiler`, Nsight, TensorBoard) ; goulots CPU, GPU, I/O et mémoire ; DataLoader (`num_workers`, `pin_memory`, `persistent_workers`, prefetching) ; mémoire (gradient checkpointing, mixed precision) ; opérateurs (fusion, produit matriciel, quantification des activations) ; mesure sous charge concurrente (throughput, latence) | TP 2.7 : rendre un pipeline d'entraînement 3 fois plus rapide |
 
 ## Projet 2 — Détection de maladies des plantes sur mobile (`projet/`)
 
@@ -43,6 +43,6 @@ README et commentaires de code en anglais.
 
 ## État
 
-Modules ajoutés le 18 décembre 2026, fiche à écrire : 2.6, 2.7.
+Module ajouté le 18 décembre 2026, fiche à écrire : 2.6.
 
-Les fiches des modules 2.1 à 2.5 sont écrites (`fiche.md`, statut brouillon, à valider par le mainteneur) : objectifs, chapitres et leçons. Aucun cours n'est encore rédigé. La plateforme affiche chaque fiche sur `/modules/<slug>`.
+Les fiches des modules 2.1 à 2.5 et 2.7 sont écrites (`fiche.md`, statut brouillon, à valider par le mainteneur) : objectifs, chapitres et leçons. Aucun cours n'est encore rédigé. La plateforme affiche chaque fiche sur `/modules/<slug>`.
