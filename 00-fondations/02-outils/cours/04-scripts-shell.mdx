@@ -1,0 +1,1700 @@
+---
+id: "0.2"
+chapitre: 4
+titre: "Scripts shell"
+parcours: "00-fondations"
+objectifs: [O1, O2]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-23
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O1** — Te connecter à un serveur Linux distant avec `ssh`, transférer des fichiers avec `scp` et `rsync`, et planifier l'exécution automatique d'un script à heure fixe avec `cron`.
+- **O2** — Écrire et exécuter des scripts shell fiables (`#!/usr/bin/env bash`, `set -euo pipefail`), manipuler des variables, arguments, conditions (`if`, `[[ ... ]]`), boucles (`for`, `while`) et fonctions (`local`, `return`).
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 1 (« Le terminal ») : tu sais naviguer dans les dossiers, utiliser `ls -l`, les redirections (`>`, `>>`, `2>&1`) et les pipes (`|`).
+- Le chapitre 2 (« Traiter du texte au terminal ») : tu sais filtrer et compter du texte avec `grep`, `wc` et `tr`.
+- Le chapitre 3 (« Le système Linux ») : tu sais gérer les droits (`chmod`), configurer `$PATH`, modifier un fichier avec `nano` et manipuler des archives (`tar`).
+- Le module `0.1` (« Python pour l'ingénieur ») : tu connais les notions de script, de variable, de condition, de boucle et de fonction.
+- Aucun compte externe ni dépense : les scripts bash tournent localement sur ton PC (moins de 50 Mo de RAM). Les exemples `ssh`, `scp`, `rsync` et `cron` s'appuient sur la documentation officielle OpenSSH et Ubuntu ; aucun serveur payant n'est requis pour suivre ce chapitre.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha préparent la mise en ligne et la maintenance du site de la coopérative de karité de Kara. Chaque soir, ils répètent à la main les mêmes commandes pour nettoyer les exports CSV, vérifier les fiches produits, les envoyer sur le serveur et lancer la sauvegarde. Une seule faute de frappe ou un oubli avant de dormir suffit à bloquer la mise à jour. Sur leur forfait mobile limité, renvoyer tout le site à chaque retouche consomme aussi trop de données.
+
+Ce chapitre t'apprend à automatiser ces tâches pas à pas en six étapes :
+
+- leçon 1 : écrire ton premier script shell fiable (`#!/usr/bin/env bash`, `set -euo pipefail`, `chmod +x`, `$?`) ;
+- leçon 2 : réutiliser tes scripts grâce aux variables, guillemets, substitutions de commande (`$(...)`), arguments (`$1`, `"$@"`) et saisies (`read -r`) ;
+- leçon 3 : prendre des décisions et répéter des contrôles avec `if`, `[[ ... ]]`, `for` et `while` ;
+- leçon 4 : piloter un serveur Linux à distance avec `ssh`, `~/.ssh/config`, `scp` et `rsync -avz` ;
+- leçon 5 : structurer des scripts longs avec des fonctions (`local`, `return`, `echo` capturé par `$(...)`) ;
+- leçon 6 : exécuter tes scripts automatiquement à heure fixe grâce au démon `cron` et à `crontab`.
+
+</Pourquoi>
+
+<Notion id="script-shell" titre="Ton premier script shell">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. Chaque soir, ils nettoient les exports CSV des ventes et copient les pages Markdown dans un dossier d'archive. Taper les mêmes quatre commandes à la main finit par lasser. Une seule faute de frappe oblige à tout recommencer.
+
+Pour gagner du temps, ils enregistrent ces commandes dans un fichier texte. C'est un **script shell** (en anglais : *shell script*, un fichier de commandes exécuté par le terminal)[^bash-scripts].
+
+### Pourquoi un fichier `.sh` et des commentaires `#`
+
+Un **script shell** est un fichier texte qui contient des commandes que tu aurais tapées au clavier[^bash-scripts]. Quand tu le lances avec `bash`, l'interpréteur exécute les commandes ligne par ligne[^bash-scripts]. Puis il se ferme une fois le travail terminé[^bash-scripts]. L'extension `.sh` n'est pas obligatoire sous Linux, mais elle signale vite qu'il s'agit d'un script shell.
+
+Dans un script, tu peux ajouter des notes pour toi ou pour un collègue. Le caractère `#` en début de ligne ou après un espace ouvre un commentaire[^bash-comments]. Bash ignore `#` et tout le reste de la ligne[^bash-comments]. Ces notes servent à expliquer *pourquoi* tu exécutes une commande, pas seulement ce qu'elle fait.
+
+### Choisir l'interpréteur avec le shebang
+
+Comment le système sait-il quel programme doit lire ton fichier ? Grâce à la toute première ligne du script, appelée **shebang** (les caractères `#!` suivis d'un chemin)[^bash-scripts]. Lorsque cette première ligne commence par `#!`, le système lance le programme indiqué pour interpréter le fichier[^bash-scripts]. Attention : le shebang doit occuper la ligne 1, sans ligne vide ni commentaire avant lui.
+
+Tu verras souvent deux écritures en haut des scripts bash :
+
+- `#!/bin/bash` suppose que **bash** (le shell d'Ubuntu et de la plupart des Linux) vit dans `/bin`[^bash-scripts].
+- `#!/usr/bin/env bash` utilise l'outil `env`. Il cherche le premier exécutable `bash` disponible dans ton `PATH` (la liste des dossiers des commandes)[^bash-scripts].
+
+La seconde forme fonctionne même si `bash` est installé dans un autre dossier que `/bin`[^bash-scripts]. C'est donc celle que Koffi et Aïcha adoptent pour leurs scripts.
+
+### Lancer le script : `bash script.sh` ou `chmod +x` et `./script.sh`
+
+Tu as deux façons d'exécuter un script nommé `prep_karite.sh` :
+
+1. Taper `bash prep_karite.sh` : tu appelles `bash` et tu lui passes le fichier en argument[^bash-scripts]. Le fichier n'a même pas besoin du droit d'exécution.
+2. Taper `./prep_karite.sh` : tu lances le fichier directement comme un programme. Le préfixe `./` désigne le dossier courant, car ce dossier n'est pas dans `PATH`.
+
+Pour que `./prep_karite.sh` fonctionne, le fichier doit posséder le droit d'exécution (`x`)[^bash-scripts]. Tu l'ajoutes une seule fois avec **`chmod`** (*change mode*, la commande qui modifie les droits) : `chmod +x prep_karite.sh`[^man-chmod]. L'opérateur `+` ajoute le droit choisi aux permissions déjà en place[^man-chmod]. Une fois ce droit activé, `./prep_karite.sh` démarre une nouvelle instance de `bash` grâce au shebang[^bash-scripts]. Ce nouveau shell se ferme dès la fin du script, sans modifier ton terminal actuel[^bash-scripts].
+
+### Éviter les catastrophes silencieuses avec `set -euo pipefail`
+
+Par défaut, bash est très indulgent. Si une commande échoue au milieu d'un script, bash passe à la ligne suivante. Si tu utilises une variable non définie par erreur, bash la remplace par du texte vide sans prévenir. Enfin, dans un pipe (`cmd1 | cmd2`), bash ne retient par défaut que le résultat de la dernière commande.
+
+Pour bloquer ces trois pièges dès le départ, place `set -euo pipefail` juste après le shebang :
+
+- `set -e` arrête le script dès qu'une commande échoue. Il fait exception pour les tests (`if`, `while`), l'inversion `!` et les enchaînements conditionnels `&&` (« si succès ») ou `||` (« si échec ») intermédiaires[^bash-set].
+- `set -u` traite toute variable non définie comme une erreur. Il affiche un message sur `stderr` (la sortie d'erreur) et arrête le script[^bash-set].
+- `set -o pipefail` change la règle des pipes. Le pipe renvoie le code de la dernière commande en échec, au lieu de masquer la panne[^bash-set].
+
+### Lire et renvoyer un code de sortie (`$?`, `exit 0`, `exit 1`)
+
+À sa fin, chaque commande du shell renvoie un entier entre `0` et `255`[^bash-exit-status]. Ce nombre s'appelle son **code de sortie** (*exit code* ou *exit status*)[^bash-exit-status]. La convention est simple : `0` signifie succès, et toute autre valeur signale un échec[^bash-exit-status]. Il existe une seule façon de réussir (`0`) et plusieurs nombres pour distinguer les pannes[^bash-exit-status].
+
+Bash stocke toujours le code de sortie de la dernière commande exécutée dans la variable spéciale `$?`[^bash-special-params]. Ton script renvoie lui aussi un code au programme qui l'a lancé. Par défaut, il renvoie le code de sa dernière commande[^bash-exit-status]. Tu peux aussi choisir ce code avec `exit 0` (succès) ou `exit 1` (erreur)[^bourne-builtins].
+
+### L'analogie de la fiche plastifiée à l'atelier de Kara
+
+Imagine une fiche de recette plastifiée affichée dans l'atelier de transformation du karité à Kara. Au lieu de dicter les quatre mêmes consignes chaque matin, la responsable pointe la fiche. Tout le monde suit les étapes dans l'ordre. Les remarques écrites au feutre dans la marge sont tes commentaires `#`.
+
+Cette image a une limite importante. Un ouvrier qui constate qu'un sac de noix manque s'arrête par bon sens. Sans `set -euo pipefail`, bash n'a pas ce réflexe et continue les étapes suivantes sur du vide.
+
+![Schéma du cycle d'exécution d'un script shell : 1. Droit d'exécution chmod +x pour lancer ./prep_karite.sh, 2. Shebang #!/usr/bin/env bash qui trouve bash dans $PATH, 3. Mode strict set -euo pipefail et commentaires # ignorés, 4a. Succès avec exit 0 ($? vaut 0) ou 4b. Échec avec exit 1-255 ($? non nul et arrêt via -e).](./assets/script-shell-schema.svg)
+
+<Exemple titre="Exemple 1 : créer, commenter et lancer un premier script">
+
+Koffi crée un dossier `coop_kara`, puis écrit le script `prep_karite.sh` avec un shebang portable et un commentaire. Dans cet exemple, `cat << 'EOF' > prep_karite.sh` écrit d'un coup toutes les lignes suivantes dans le fichier jusqu'au mot `EOF` (au lieu d'ouvrir `nano`). Il le lance d'abord avec `bash`, puis lui donne le droit d'exécution avec `chmod +x`.
+
+```bash
+mkdir -p coop_kara/donnees coop_kara/archives
+printf "lot,produit,kg\nK01,beurre,25\nK02,noix,80\n" > coop_kara/donnees/ventes.csv
+
+cat << 'EOF' > prep_karite.sh
+#!/usr/bin/env bash
+# Prepare l'archive quotidienne des ventes de la cooperative de Kara
+
+echo "Verification des fichiers de ventes..."
+wc -l coop_kara/donnees/ventes.csv
+cp coop_kara/donnees/ventes.csv coop_kara/archives/ventes_jour.csv
+echo "Archive prete dans coop_kara/archives/"
+EOF
+
+bash prep_karite.sh
+chmod +x prep_karite.sh
+./prep_karite.sh
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Verification des fichiers de ventes...
+3 coop_kara/donnees/ventes.csv
+Archive prete dans coop_kara/archives/
+Verification des fichiers de ventes...
+3 coop_kara/donnees/ventes.csv
+Archive prete dans coop_kara/archives/
+```
+
+Les deux lancements produisent exactement le même résultat. Le commentaire `# Prepare...` n'apparaît pas à l'écran car bash l'ignore.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : lire le code de sortie avec $?">
+
+Aïcha veut vérifier si un lot précis figure dans `ventes.csv` sans afficher de texte inutile. Elle utilise `grep -q` (mode silencieux). Puis elle inspecte `$?` après une recherche réussie et après une recherche infructueuse.
+
+```bash
+grep -q "K01" coop_kara/donnees/ventes.csv
+echo "Code apres succes : $?"
+grep -q "K99" coop_kara/donnees/ventes.csv
+echo "Code apres absence : $?"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Code apres succes : 0
+Code apres absence : 1
+```
+
+Quand `K01` est trouvé, `$?` vaut `0`. Quand `K99` est absent, `grep` renvoie `1`. Dans un script, termine par `exit 0` pour confirmer le succès. Sinon, utilise `exit 1` pour interrompre le script sur une erreur.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : comparer un script sans garde-fou et un script avec set -euo pipefail">
+
+Pour mesurer l'effet du mode strict, Koffi teste deux scripts sur une erreur volontaire. Le test combine un dossier inexistant dans un pipe et une variable non définie (`$DOSSIER_ABSENT`).
+
+```bash
+cat << 'EOF' > sans_garde_fou.sh
+#!/usr/bin/env bash
+ls coop_kara/inconnu | wc -l
+echo "Code du pipe sans pipefail : $?"
+echo "Dossier : $DOSSIER_ABSENT"
+echo "Le script continue quand meme."
+EOF
+bash sans_garde_fou.sh
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+ls: cannot access 'coop_kara/inconnu': No such file or directory
+0
+Code du pipe sans pipefail : 0
+Dossier : 
+Le script continue quand meme.
+```
+
+Sans garde-fou, le pipe renvoie `0` alors que `ls` a échoué. De plus, la variable manquante reste silencieusement vide. Aïcha ajoute maintenant `set -euo pipefail` en tête du script :
+
+```bash
+cat << 'EOF' > avec_garde_fou.sh
+#!/usr/bin/env bash
+set -euo pipefail
+ls coop_kara/inconnu | wc -l
+echo "Cette ligne ne s'affiche jamais."
+EOF
+bash avec_garde_fou.sh
+echo "Code de sortie : $?"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+ls: cannot access 'coop_kara/inconnu': No such file or directory
+0
+Code de sortie : 2
+```
+
+Grâce à `set -euo pipefail`, bash stoppe le script dès le pipe en erreur et renvoie `2`. De même, avec `set -u`, lire `$DOSSIER_ABSENT` arrête aussitôt le script avec une erreur sur `stderr`.
+
+</Exemple>
+
+<Erreur titre="Permission denied lors de l'exécution avec ./script.sh">
+
+**Symptôme :** Tu lances `./prep_karite.sh` sous Linux ou Ubuntu (WSL) et le terminal affiche `bash: ./prep_karite.sh: Permission denied`. Dans ce cas, bash renvoie le code de sortie `126`[^bash-exit-status].
+
+**Cause :** Le fichier existe, mais son bit d'exécution (`x`) n'est pas activé[^bash-scripts].
+
+**Correction :** Ajoute le droit d'exécution avec `chmod +x`, puis relance le script :
+
+```bash
+chmod +x prep_karite.sh
+./prep_karite.sh
+```
+
+</Erreur>
+
+<Erreur titre="Le script continue après une erreur ou une variable vide">
+
+**Symptôme :** Une étape échoue ou une variable mal orthographiée reste vide, mais bash exécute quand même les commandes suivantes.
+
+**Cause :** Sans option stricte, bash ignore les variables non définies et n'arrête pas un script après un échec[^bash-set].
+
+**Correction :** Ajoute toujours `set -euo pipefail` juste après le shebang :
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+```
+
+</Erreur>
+
+<MiniExercice id="script-shell-1">
+
+Écris un script nommé `verif_kara.sh` avec un shebang portable, `set -euo pipefail` et un commentaire. Il doit afficher `"Controle demarre"` puis compter les lignes de `coop_kara/donnees/ventes.csv` avec `wc -l`. Indique les deux commandes pour le rendre exécutable et le lancer sans écrire `bash`.
+
+<Solution>
+
+Contenu du fichier `verif_kara.sh` :
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+# Affiche le nombre de lignes du fichier de ventes de Kara
+
+echo "Controle demarre"
+wc -l coop_kara/donnees/ventes.csv
+```
+
+Commandes pour l'exécuter directement :
+
+```bash
+chmod +x verif_kara.sh
+./verif_kara.sh
+```
+
+Raisonnement : `#!/usr/bin/env bash` trouve `bash` dans `PATH`. La ligne `set -euo pipefail` protège le script contre les erreurs silencieuses. `chmod +x` active le droit d'exécution, ce qui autorise `./verif_kara.sh`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="script-shell-2">
+
+Aïcha tape `ls dossier_inexistant | wc -l` dans un script *sans* `set -euo pipefail`, puis affiche `echo $?`. Quel nombre s'affiche à la fin ? Que change l'ajout de `set -o pipefail` ?
+
+<Solution>
+
+Sans `set -o pipefail`, `echo $?` affiche `0`. Même si `ls` échoue, bash ne retient par défaut que le code de `wc -l`, qui compte `0` ligne et réussit.
+
+Avec `set -o pipefail`, bash retient le code de la dernière commande en erreur dans le pipe (ici `ls`). Combiné à `set -e`, le script s'arrête aussitôt au lieu de masquer l'erreur.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **script shell** (`.sh`) enregistre des commandes dans un fichier texte exécuté par bash[^bash-scripts].
+- Commence chaque script par le **shebang** `#!/usr/bin/env bash` et `set -euo pipefail`[^bash-scripts][^bash-set].
+- Utilise `chmod +x script.sh` puis `./script.sh` (ou `bash script.sh` directement)[^bash-scripts][^man-chmod].
+- Documente le *pourquoi* de tes commandes avec des commentaires `#`[^bash-comments].
+- Vérifie le résultat avec `$?` (`0` = succès, non nul = échec) et termine par `exit 0` ou `exit 1`[^bash-exit-status][^bash-special-params][^bourne-builtins].
+
+</Notion>
+
+<Notion id="variables-shell" titre="Variables et arguments dans un script">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. Ils ont écrit leur premier script bash pour créer les fiches de lots. Mais à chaque nouvelle livraison, ils doivent modifier le nom du produit dans le fichier. Pire encore : dès qu'un nom contient un espace, le script crée deux dossiers au lieu d'un.
+
+Pour rendre un script réutilisable sans modifier son code, stocke des valeurs dans des noms. C'est le rôle des variables, des guillemets et des arguments.
+
+### Affecter une variable sans espace
+
+Une **variable shell** (*shell variable*) associe un nom à une valeur gardée en mémoire[^bash-params]. Pour lui donner une valeur, écris le nom, le signe `=`, puis la valeur[^bash-params].
+
+```bash
+NOM="Kara"
+```
+
+Attention à la règle d'or en bash : ne mets aucun espace autour du signe `=`[^bash-params]. Pourquoi cette rigueur ? Parce que le shell découpe chaque ligne sur les espaces. Si tu écris `NOM = "Kara"`, bash croit que `NOM` est le nom d'une commande à lancer. Il passe ensuite `=` et `"Kara"` comme deux arguments à cette commande. Sans espace autour de `=`, bash reconnaît aussitôt une affectation[^bash-params].
+
+Si tu laisses la droite du signe `=` vide (`NOM=`), la variable reçoit une chaîne vide[^bash-params]. Lors d'une affectation, bash ne découpe pas la valeur sur les espaces et ne développe pas les jokers[^bash-params].
+
+### Lire une variable et éviter le découpage sur espaces
+
+Pour lire la valeur enregistrée dans `NOM`, place le caractère `$` devant son nom[^bash-param-exp]. Le shell remplace alors `$NOM` par son contenu avant d'exécuter la commande[^bash-param-exp]. Ce remplacement s'appelle une expansion de paramètre[^bash-param-exp].
+
+Parfois, tu veux coller un suffixe juste après la variable, comme `_2026`. Si tu écris `$LOT_2026`, bash cherche une variable nommée `LOT_2026`, qui n'existe pas. Entoure alors le nom d'accolades : `${LOT}_2026`[^bash-param-exp]. Les accolades restent optionnelles, mais elles isolent proprement le nom de la variable des caractères qui suivent[^bash-param-exp].
+
+Mais un piège guette dès qu'une valeur contient un espace, par exemple `VILLE="Kara Nord"`. Si tu écris `$VILLE` sans guillemets, bash applique le **word splitting** (en français : découpage en mots)[^bash-word-splitting]. Il parcourt le résultat de l'expansion et le coupe à chaque caractère séparateur défini dans `$IFS`[^bash-word-splitting]. Par défaut, `$IFS` contient l'espace, la tabulation et le saut de ligne[^bash-word-splitting].
+
+Pour `mkdir $VILLE`, la commande `mkdir` reçoit donc deux arguments séparés : `Kara` et `Nord`. Il crée deux dossiers au lieu d'un seul. Pour bloquer ce découpage, entoure toujours tes variables de guillemets doubles : `mkdir "$VILLE"`[^bash-double-quotes].
+
+### Guillemets simples ou guillemets doubles
+
+En bash, les deux types de guillemets n'ont pas le même effet.
+
+- Les guillemets simples (`'...'`) figent tout le texte à l'intérieur[^bash-single-quotes]. Chaque caractère garde sa valeur littérale, même `$`[^bash-single-quotes]. Ainsi, `echo '$VILLE'` affiche littéralement `$VILLE` et jamais `Kara Nord`. Tu ne peux même pas mettre un autre guillemet simple à l'intérieur, même précédé d'un `\`[^bash-single-quotes].
+- Les guillemets doubles (`"..."`) protègent les espaces et la plupart des caractères spéciaux, mais laissent `$` actif[^bash-double-quotes]. Bash remplace donc `"$VILLE"` par sa valeur, tout en gardant le texte entier en un seul bloc[^bash-double-quotes].
+
+Retiens cette règle simple : utilise des guillemets doubles dès que ton texte contient une variable. Garde les guillemets simples quand tu veux afficher un `$` ou un texte brut sans aucune interprétation.
+
+### Capturer la sortie d'une commande avec `$(...)`
+
+Souvent, la valeur d'une variable ne vient pas de toi, mais d'une commande. Par exemple, Koffi veut dater chaque export automatiquement avec `date +%Y-%m-%d`.
+
+La **substitution de commande** (*command substitution*) lance une commande dans un sous-shell. Elle remplace `$(commande)` par sa sortie standard (**stdout**), en retirant les sauts de ligne à la fin[^bash-cmd-sub]. Tu peux ensuite ranger ce texte dans une variable :
+
+```bash
+DATE_JOUR=$(date +%Y-%m-%d)
+```
+
+Là encore, entoure `"$(...)"` de guillemets doubles si tu l'utilises directement dans un argument de commande[^bash-cmd-sub]. Bash ne découpera alors pas la sortie sur les espaces[^bash-cmd-sub]. Tu croiseras parfois d'anciens scripts avec des accents graves (`` `date` ``), mais la forme `$(...)` est la syntaxe standard moderne[^bash-cmd-sub].
+
+### Lire les arguments passés au script
+
+Modifier le script à chaque livraison reste pénible. Il vaut mieux lui passer les informations directement sur la ligne de commande, comme `./fiche_lot.sh "Beurre brut" "Kara Nord"`.
+
+Bash range automatiquement ces valeurs dans des **paramètres positionnels** (*positional parameters*), numérotés à partir de 1[^bash-pos-params].
+
+- `$0` contient le nom du script tel qu'il a été lancé[^bash-special-params].
+- `$1` à `$9` contiennent les neuf premiers arguments[^bash-pos-params]. À partir du dixième argument, les accolades deviennent obligatoires : `${10}`[^bash-pos-params].
+- `$#` donne le nombre total d'arguments reçus par le script[^bash-special-params].
+- `"$@"` développe tous les arguments reçus un par un, chacun protégé par des guillemets doubles (`"$1" "$2" ...`)[^bash-special-params].
+
+L'écriture `"$@"` est précieuse pour garder les espaces intacts[^bash-special-params]. Si un argument vaut `"Beurre brut"`, `"$@"` ne le coupe pas en deux[^bash-special-params]. S'il n'y a aucun argument, `"$@"` disparaît sans laisser d'argument vide[^bash-special-params].
+
+### Demander une saisie avec `read`
+
+Quand le script s'adresse à une personne devant son clavier, les arguments ne suffisent pas toujours. La commande interne (`builtin`) `read` lit une ligne depuis **stdin** (l'entrée standard)[^bash-builtins]. Elle range ensuite cette ligne dans une variable[^bash-builtins].
+
+```bash
+read -r -p "Nom du produit : " PRODUIT
+```
+
+L'option `-p` affiche le message d'invite sans retour à la ligne, uniquement si l'entrée vient d'un terminal[^bash-builtins]. L'option `-r` empêche `\` (le **caractère d'échappement**, *escape character*) d'interpréter le caractère suivant[^bash-builtins]. Prends l'habitude d'écrire `read -r` à chaque fois. Si tu donnes plusieurs variables à `read`, bash découpe la ligne selon `$IFS`[^bash-builtins]. Le reste de la ligne va dans la dernière variable[^bash-builtins].
+
+### L'analogie du bordereau de livraison
+
+Imagine un bordereau de livraison à la coopérative de Kara. Chaque variable est une case nommée sur la feuille : `VILLE`, `PRODUIT`, `DATE_JOUR`. Les guillemets doubles forment une pochette plastique autour de la case. Ils gardent tous les mots ensemble, même avec des espaces. Les arguments `$1` et `$2` sont les informations dictées au portail quand le camion arrive.
+
+Cette image a une limite claire. Sur papier, un mot avec un espace ne se sépare pas tout seul. En bash, sans guillemets doubles, le shell découpe la valeur à chaque espace devant une commande.
+
+![Schéma de l'expansion en bash. Sans guillemets, la variable est découpée en deux mots. Avec guillemets doubles, elle reste un seul mot. Avec guillemets simples, le nom reste littéral. En bas, les entrées du script : substitution de commande, paramètres positionnels et saisie read.](./assets/variables-shell-schema.svg)
+
+<Exemple titre="Exemple 1 : affectation, guillemets et accolades">
+
+Koffi teste deux situations : une variable avec espace, puis l'ajout d'un suffixe de fichier. Il utilise `printf "[%s]\n"` : `printf` remplace `%s` par chaque argument reçu et ajoute un retour à la ligne (`\n`).
+
+```bash
+VILLE="Kara Nord"
+echo "Sans guillemets :"
+printf "[%s]\n" $VILLE
+echo "Avec guillemets doubles :"
+printf "[%s]\n" "$VILLE"
+echo "Avec guillemets simples :"
+printf '[%s]\n' '$VILLE'
+echo "Accolades :"
+LOT="kar01"
+echo "${LOT}_export.csv"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Sans guillemets :
+[Kara]
+[Nord]
+Avec guillemets doubles :
+[Kara Nord]
+Avec guillemets simples :
+[$VILLE]
+Accolades :
+kar01_export.csv
+```
+
+Sans guillemets, `printf` a reçu deux arguments distincts (`[Kara]` puis `[Nord]`). Entre guillemets doubles, la valeur reste entière (`[Kara Nord]`). Entre guillemets simples, `$VILLE` n'est pas remplacé du tout. Enfin, `${LOT}_export.csv` colle proprement `_export.csv` après la variable `LOT`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : script avec arguments et substitution de commande">
+
+Aïcha crée un script `fiche_lot.sh` qui reçoit le produit en `$1` et l'origine en `$2`. Le script capture aussi la date du jour avec `$(date +%Y-%m-%d)` et liste tous les arguments reçus grâce à `"$@"`.
+
+```bash
+cat << 'EOF' > /tmp/fiche_lot.sh
+#!/usr/bin/env bash
+DATE_JOUR=$(date +%Y-%m-%d)
+echo "Script : $0"
+echo "Arguments recus : $#"
+echo "Produit : $1"
+echo "Origine : $2"
+echo "Date : $DATE_JOUR"
+echo "Liste complete :"
+printf " - %s\n" "$@"
+EOF
+bash /tmp/fiche_lot.sh "Beurre brut" "Kara Nord"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Script : /tmp/fiche_lot.sh
+Arguments recus : 2
+Produit : Beurre brut
+Origine : Kara Nord
+Date : 2026-12-23
+Liste complete :
+ - Beurre brut
+ - Kara Nord
+```
+
+`$0` contient le chemin du script appelé et `$#` compte bien 2 arguments. Grâce à `"$@"`, `"Beurre brut"` et `"Kara Nord"` restent chacun sur une seule ligne malgré leurs espaces. `DATE_JOUR` a capturé la date du jour sans avoir à la taper à la main.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : lire une saisie avec read -r">
+
+Pour un petit outil interactif d'étiquetage, Aïcha lit le nom d'un produit et son prix sur `stdin` avec `read -r`. Ici, `printf` simule les deux lignes saisies au clavier, et `{ ...; }` regroupe les trois commandes pour qu'elles lisent toutes le même pipe.
+
+```bash
+printf "Huile de karite\n4500\n" | {
+  read -r PRODUIT
+  read -r PRIX
+  echo "Fiche : $PRODUIT ($PRIX FCFA)"
+}
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Fiche : Huile de karite (4500 FCFA)
+```
+
+Chaque appel à `read -r` lit une ligne complète jusqu'au saut de ligne suivant. Dans un script lancé directement au terminal, tu peux ajouter `-p "Produit : "` pour afficher une question devant le curseur.
+
+</Exemple>
+
+<Erreur titre="NOM: command not found lors d'une affectation">
+
+**Symptôme :** Tu écris `NOM = "Kara"` et bash répond `NOM: command not found`.
+
+**Cause :** Bash interprète tout mot suivi d'un espace comme le nom d'une commande à exécuter[^bash-params]. Il cherche un programme appelé `NOM`.
+
+**Correction :** Retire les espaces de chaque côté du signe `=` :
+
+```bash
+NOM="Kara"
+```
+
+</Erreur>
+
+<Erreur titre="Deux dossiers créés au lieu d'un avec mkdir $DOSSIER">
+
+**Symptôme :** Tu exécutes `DOSSIER="Kara Nord"` puis `mkdir $DOSSIER`. Le terminal crée un dossier `Kara` et un dossier `Nord`.
+
+**Cause :** Sans guillemets doubles, bash découpe le résultat de `$DOSSIER` sur l'espace (*word splitting*) et passe deux arguments à `mkdir`[^bash-word-splitting].
+
+**Correction :** Entoure toujours la variable de guillemets doubles :
+
+```bash
+DOSSIER="Kara Nord"
+mkdir "$DOSSIER"
+```
+
+</Erreur>
+
+<MiniExercice id="variables-shell-1">
+
+Koffi exécute les trois commandes suivantes après avoir défini `LOT="beurre brut"`. Qu'affiche exactement chaque ligne, et combien d'arguments reçoit `printf` dans les deux premiers cas ?
+
+1. `printf "<%s>\n" $LOT`
+2. `printf "<%s>\n" "$LOT"`
+3. `echo '$LOT'`
+
+<Solution>
+
+1. `printf "<%s>\n" $LOT` affiche `<beurre>` puis `<brut>` sur deux lignes. Sans guillemets doubles, bash découpe la valeur sur l'espace et passe 2 arguments à `printf`.
+2. `printf "<%s>\n" "$LOT"` affiche `<beurre brut>` sur une seule ligne : les guillemets doubles bloquent le découpage en mots et transmettent 1 seul argument.
+3. `echo '$LOT'` affiche littéralement `$LOT`, car les guillemets simples empêchent toute expansion de variable.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="variables-shell-2">
+
+Écris un court script bash `export_lot.sh` qui reçoit un nom de produit en `$1`. Il capture la date du jour au format `AAAA-MM-JJ` avec `$(...)`. Ensuite, il affiche le nombre total d'arguments reçus, puis la ligne `Export <produit> le <date>`. Protège toutes les variables avec des guillemets doubles.
+
+<Solution>
+
+```bash
+#!/usr/bin/env bash
+PRODUIT="$1"
+DATE_JOUR=$(date +%Y-%m-%d)
+echo "Arguments recus : $#"
+echo "Export $PRODUIT le $DATE_JOUR"
+```
+
+Raisonnement : `$1` récupère le premier argument passé au script, même s'il contient des espaces grâce aux guillemets doubles. `DATE_JOUR=$(date +%Y-%m-%d)` exécute `date` et stocke sa sortie standard sans espace autour de `=`. `$#` compte les arguments reçus, et `"Export $PRODUIT le $DATE_JOUR"` insère les deux valeurs dans le message final.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Écris toujours `NOM="valeur"` sans aucun espace autour du signe `=`[^bash-params].
+- Entoure tes variables de guillemets doubles (`"$NOM"`, `"$1"`, `"$@"`) pour éviter le découpage sur espaces[^bash-word-splitting][^bash-double-quotes].
+- Les guillemets simples (`'...'`) laissent tout texte littéral, tandis que `"..."` autorise l'expansion de `$`[^bash-single-quotes][^bash-double-quotes].
+- Utilise `$(commande)` pour capturer la sortie standard d'une commande dans une variable[^bash-cmd-sub].
+- Lis les arguments d'un script avec `$1`, `$2`, `$#`, `"$@"` (`$0` donne le nom du script)[^bash-pos-params][^bash-special-params].
+- Lis une saisie clavier sur `stdin` avec `read -r`[^bash-builtins].
+
+</Notion>
+
+<Notion id="conditions-shell" titre="Conditions et boucles en shell">
+
+À Lomé, Koffi et Aïcha préparent la mise en ligne du site de la coopérative de karité de Kara. Leur dossier `pages/` contient une fiche Markdown par produit. Avant chaque publication, ils veulent vérifier trois points automatiquement. Le dossier `pages/` doit exister. Chaque fichier `.md` doit être non vide. Le stock minimal de sacs doit atteindre un seuil précis.
+
+Lancer ces vérifications à la main devient vite pénible et source d'oubli. Un script shell peut prendre ces décisions tout seul et répéter les contrôles sur chaque fichier.
+
+### Décider avec `if` et le code de retour
+
+En Python, une **condition** (*condition*) s'évalue avec les valeurs booléennes `True` ou `False`. En bash, le mécanisme est différent. Chaque commande exécutée renvoie un **code de retour** (*exit status*), un nombre entier entre `0` et `255`[^bash-exit-status].
+
+Par convention, le code `0` signifie que la commande a réussi (vrai)[^bash-exit-status]. Tout autre nombre, comme `1` ou `2`, signale un échec (faux)[^bash-exit-status].
+
+La structure `if` s'appuie directement sur ce code de retour[^bash-cond-constructs]. Elle suit la syntaxe suivante :
+
+```bash
+if commande_de_test; then
+  # exécuté si le code de retour vaut 0
+elif autre_commande; then
+  # exécuté si la précédente échoue et celle-ci renvoie 0
+else
+  # exécuté si aucune condition n'a renvoyé 0
+fi
+```
+
+Bash exécute d'abord la commande placée après `if`[^bash-cond-constructs]. Si son code de retour est `0`, le bloc `then` s'exécute, puis bash saute directement après `fi`[^bash-cond-constructs]. Sinon, bash teste chaque `elif` (contraction de *else if*) dans l'ordre, jusqu'à trouver un code `0`[^bash-cond-constructs]. Si tous les tests échouent, le bloc `else` prend le relais[^bash-cond-constructs]. Le mot-clé `fi` (`if` à l'envers) ferme toujours la structure[^bash-cond-constructs].
+
+Chaque point-virgule `;` avant `then` peut être remplacé par un saut de ligne[^bash-loops]. Écrire `then` sur la même ligne après `;` garde toutefois le script compact et lisible.
+
+### Tester avec `[ ... ]` (`test`) ou `[[ ... ]]` en bash
+
+La plupart du temps, tu ne testes pas une commande classique comme `grep`. Tu veux vérifier l'état d'un fichier ou comparer deux valeurs. Pour cela, le shell propose deux outils : `[ ... ]` et `[[ ... ]]`.
+
+La syntaxe `[ ... ]` est un autre nom de la commande interne `test`[^bourne-builtins]. Comme `[` est une commande, chaque élément qui suit doit être séparé par une espace[^bourne-builtins]. De plus, le dernier argument doit obligatoirement être `]`[^bourne-builtins]. Si tu colles un mot à `[` ou à `]`, le shell ne reconnaît plus la commande.
+
+En bash, la construction `[[ ... ]]` est une version plus moderne et plus sûre[^bash-cond-constructs]. Entre `[[` et `]]`, bash ne découpe pas les variables contenant des espaces (*word splitting*). Il ne déploie pas non plus les jokers de noms de fichiers[^bash-cond-constructs]. Avec `[ ... ]`, une variable vide ou contenant un espace sans guillemets provoque vite une erreur.
+
+De plus, `[[ ... ]]` permet de combiner plusieurs tests avec `&&` (ET), `||` (OU) et `!` (négation)[^bash-cond-constructs]. Avec `[ ... ]`, tu dois enchaîner deux commandes `[ ... ] && [ ... ]`. Les anciens opérateurs `-a` et `-o` sont ambigus et déconseillés[^man-test]. Garde `[ ... ]` pour les scripts POSIX portables, et choisis `[[ ... ]]` en bash.
+
+### Tester des fichiers, des chaînes et des nombres
+
+Dans `[ ... ]` comme dans `[[ ... ]]`, bash fournit des opérateurs spécialisés selon le type de donnée vérifié[^bash-cond-expr]. Tu ne dois jamais mélanger les opérateurs de texte et ceux des nombres.
+
+Pour vérifier les fichiers et dossiers, utilise ces tests unaires (qui ne prennent qu'un chemin) :
+
+- `-e chemin` : vrai si l'élément existe, quel que soit son type[^bash-cond-expr].
+- `-f chemin` : vrai si l'élément existe et est un fichier régulier (pas un dossier)[^bash-cond-expr].
+- `-d chemin` : vrai si l'élément existe et est un dossier[^bash-cond-expr].
+- `-s chemin` : vrai si le fichier existe et a une taille supérieure à zéro octet[^bash-cond-expr].
+
+Pour les chaînes de caractères, utilise `=` (ou `==` dans `[[ ... ]]`) pour l'égalité, et `!=` pour la différence[^bash-cond-expr]. Le test `-z "$var"` est vrai si la chaîne est vide[^bash-cond-expr]. À l'inverse, `-n "$var"` est vrai si elle contient au moins un caractère[^bash-cond-expr]. Dans `[[ ... ]]`, un joker sans guillemets à droite de `=` (comme `[[ "$nom" = *.md ]]`) teste un motif[^bash-cond-constructs].
+
+Pour les nombres entiers, bash utilise des opérateurs en deux lettres précédés d'un tiret[^bash-cond-expr] :
+
+- `-eq` (*equal*) : égal à.
+- `-ne` (*not equal*) : différent de.
+- `-lt` (*less than*) : strictement inférieur à.
+- `-le` (*less or equal*) : inférieur ou égal à.
+- `-gt` (*greater than*) : strictement supérieur à.
+- `-ge` (*greater or equal*) : supérieur ou égal à.
+
+Pourquoi cette séparation ? Parce que les chaînes `"10"` et `"2"` se comparent lettre par lettre en ordre alphabétique, où `"1"` passe avant `"2"`. Les opérateurs `-eq`, `-gt` et `-lt` forcent une comparaison arithmétique sur des entiers[^bash-cond-expr].
+
+### Répéter avec `for` et `while`
+
+Quand tu dois appliquer les mêmes vérifications à dix fiches produits, tu utilises une **boucle** (*loop*). Bash propose deux boucles principales : `for` et `while`[^bash-loops].
+
+La boucle `for` parcourt une liste de mots déjà connue[^bash-loops] :
+
+```bash
+for fichier in pages/*.md; do
+  echo "Controle de $fichier"
+done
+```
+
+Bash déploie d'abord la liste après `in` (ici, tous les fichiers `.md` du dossier `pages/`)[^bash-loops]. Ensuite, il affecte chaque élément tour à tour à la variable `fichier` et exécute les commandes entre `do` et `done`[^bash-loops].
+
+La boucle `while` sert quand tu ne connais pas à l'avance le nombre de tours[^bash-loops]. Elle répète le bloc `do ... done` tant que la commande de test renvoie un code de retour égal à `0`[^bash-loops]. Elle est très pratique pour compter des essais ou pour lire un fichier ligne par ligne avec `read -r`.
+
+Dans les deux boucles, `break` permet de sortir immédiatement de la boucle, et `continue` passe directement au tour suivant[^bash-loops].
+
+### L'analogie du poste de contrôle de Kara
+
+Imagine l'inspectrice au poste de contrôle de la coopérative de Kara. Sur chaque bon de livraison, elle appose un tampon chiffré. Le tampon `0` signifie « zéro défaut » : le lot passe aussitôt dans la voie `then`. Tout autre numéro indique un souci et dirige le lot vers `elif` ou `else`.
+
+La boucle `for` ressemble au tapis qui fait défiler un à un les sacs déjà empilés devant ce contrôle. La boucle `while` correspond plutôt à l'inspectrice qui continue de vérifier les arrivages tant que le camion n'est pas vide.
+
+Cette image a une limite importante. Un humain voit d'un coup d'œil si une étiquette porte un texte ou un nombre. Le shell, lui, ne devine rien. Il applique strictement l'opérateur écrit (`=` pour du texte, `-eq` pour des nombres).
+
+![Schéma des conditions et boucles en shell : if évalue le code de retour (0 pour then, non nul pour elif ou else), for parcourt une liste et while répète tant que le code de retour vaut 0.](./assets/conditions-shell-schema.svg)
+
+<Exemple titre="Exemple 1 : contrôler un dossier, un fichier et un stock avec if/elif/else">
+
+Koffi écrit un petit script de vérification avant de publier le site. Il crée un dossier de test `pages/` avec `karite.md`, puis enchaîne trois contrôles avec `if`, `elif` et `else`.
+
+```bash
+mkdir -p pages
+printf "# Beurre de karite\nLot de Kara\n" > pages/karite.md
+stock=45
+
+if [[ ! -d "pages" ]]; then
+  echo "Erreur : dossier pages absent"
+elif [[ ! -f "pages/karite.md" ]]; then
+  echo "Erreur : fiche karite.md absente"
+elif [[ "$stock" -lt 20 ]]; then
+  echo "Alerte : stock faible ($stock sacs)"
+else
+  echo "Site pret : fiche trouvee, stock = $stock sacs"
+fi
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Site pret : fiche trouvee, stock = 45 sacs
+```
+
+Le premier test vérifie si `pages` n'est pas (`!`) un dossier (`-d`). Comme `pages` existe, il échoue et bash passe au `elif` suivant. Le fichier `karite.md` existe bien (`-f`), et `45` n'est pas inférieur (`-lt`) à `20`. Bash exécute donc le bloc `else`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : inspecter toutes les fiches Markdown avec for">
+
+Aïcha ajoute deux fiches dans `pages/` : `huile.md` (non vide) et `savon.md` (vide). Elle utilise une boucle `for` et `&&` dans `[[ ... ]]` pour repérer les fiches prêtes et celles à remplir.
+
+```bash
+printf "# Huile de karite\n" > pages/huile.md
+: > pages/savon.md
+
+for fichier in pages/*.md; do
+  if [[ -f "$fichier" && -s "$fichier" ]]; then
+    echo "OK : $fichier"
+  else
+    echo "A completer : $fichier"
+  fi
+done
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+OK : pages/huile.md
+OK : pages/karite.md
+A completer : pages/savon.md
+```
+
+Le joker `pages/*.md` produit la liste des trois fichiers par ordre alphabétique. La commande `: > pages/savon.md` crée un fichier vide (`:` est une commande interne qui ne fait rien). À chaque tour, `fichier` prend l'un des chemins. Comme `savon.md` a une taille de `0` octet, `-s "$fichier"` renvoie faux, et la boucle affiche `A completer`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : lire un fichier ligne par ligne avec while">
+
+Pour préparer le récapitulatif des expéditions, Koffi parcourt un fichier `lots.txt` ligne par ligne avec `while` et numérote chaque ligne.
+
+```bash
+printf "Lot-01 Karite 30kg\nLot-02 Huile 15L\n" > lots.txt
+numero=1
+
+while read -r ligne; do
+  echo "Ligne $numero : $ligne"
+  numero=$((numero + 1))
+done < lots.txt
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Ligne 1 : Lot-01 Karite 30kg
+Ligne 2 : Lot-02 Huile 15L
+```
+
+La commande `read -r ligne` lit une ligne depuis l'entrée redirigée par `< lots.txt` (`-r` garde les antislashs `\` tels quels)[^bash-builtins]. Note que `$((numero + 1))` avec deux parenthèses effectue un calcul arithmétique entier (à ne pas confondre avec `$(...)` qui capture la sortie d'une commande). Tant qu'il reste une ligne à lire, `read` renvoie le code `0` et la boucle continue[^bash-builtins]. À la fin du fichier, `read` renvoie un code non nul et la boucle `while` s'arrête proprement[^bash-builtins].
+
+</Exemple>
+
+<Erreur titre="[: missing `]'">
+
+**Symptôme :** Tu écris `[ -f pages/karite.md]` sans espace avant le crochet fermant. Bash affiche ``[: missing `]'`` (sortie relevée le 23 décembre 2026).
+
+**Cause :** `[` est une commande qui attend `]` comme dernier argument séparé[^bourne-builtins]. Collé à `karite.md`, `karite.md]` est lu comme un seul nom de fichier, et `]` manque.
+
+**Correction :** Ajoute une espace après `[` et avant `]`, ou utilise `[[ ... ]]` :
+
+```bash
+if [[ -f "pages/karite.md" ]]; then
+  echo "Fiche presente"
+fi
+```
+
+</Erreur>
+
+<Erreur titre="Comparaison fausse entre deux nombres">
+
+**Symptôme :** Tu testes `[[ "10" > "2" ]]` pour vérifier si `10` est supérieur à `2`. Le test renvoie faux (sortie relevée le 23 décembre 2026).
+
+**Cause :** Les opérateurs `=`, `!=`, `<` et `>` comparent des chaînes en ordre alphabétique, pas des nombres[^bash-cond-expr]. Comme `"1"` précède `"2"`, `"10"` est jugé plus petit que `"2"`.
+
+**Correction :** Utilise toujours les opérateurs arithmétiques `-eq`, `-ne`, `-gt`, `-lt`, `-ge` et `-le` pour comparer des entiers[^bash-cond-expr] :
+
+```bash
+if [[ 10 -gt 2 ]]; then
+  echo "10 est bien superieur a 2"
+fi
+```
+
+</Erreur>
+
+<MiniExercice id="conditions-shell-1">
+
+Écris un bloc `if / elif / else / fi` en bash qui teste une variable `statut`. Si `statut` vaut `"pret"`, affiche `Mise en ligne`. Si elle vaut `"brouillon"`, affiche `En attente`. Sinon, affiche `Statut inconnu`.
+
+<Solution>
+
+```bash
+statut="pret"
+
+if [[ "$statut" = "pret" ]]; then
+  echo "Mise en ligne"
+elif [[ "$statut" = "brouillon" ]]; then
+  echo "En attente"
+else
+  echo "Statut inconnu"
+fi
+```
+
+Raisonnement : `statut` contient du texte. On utilise donc l'opérateur de chaîne `=` dans `[[ ... ]]`. Les guillemets des deux côtés comparent les chaînes littéralement.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="conditions-shell-2">
+
+Écris une boucle `for` qui parcourt tous les fichiers `*.md` du dossier courant. Pour chacun, elle doit afficher `OK : <nom>` s'il s'agit d'un fichier régulier non vide, ou `Vide : <nom>` dans le cas contraire.
+
+<Solution>
+
+```bash
+for fichier in *.md; do
+  if [[ -f "$fichier" && -s "$fichier" ]]; then
+    echo "OK : $fichier"
+  else
+    echo "Vide : $fichier"
+  fi
+done
+```
+
+Raisonnement : `for fichier in *.md` parcourt chaque fichier Markdown du dossier courant. Dans le `if`, `[[ -f "$fichier" && -s "$fichier" ]]` combine deux tests. Il vérifie que c'est un fichier régulier (`-f`) de taille non nulle (`-s`).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- En shell, `if` et `while` testent le **code de retour** d'une commande[^bash-cond-constructs][^bash-loops]. Le code `0` signifie vrai, tout autre code signifie faux[^bash-exit-status].
+- Préfère `[[ ... ]]` à `[ ... ]` en bash : il évite le découpage des espaces et accepte `&&`, `||` et `!`[^bash-cond-constructs].
+- Choisis l'opérateur adapté : `-e`, `-f`, `-d`, `-s` pour les fichiers[^bash-cond-expr]. Utilise `=`, `!=`, `-z`, `-n` pour les chaînes, et `-eq`, `-ne`, `-gt`, `-lt`, `-ge`, `-le` pour les entiers[^bash-cond-expr].
+- Utilise `for element in liste; do ... done` pour parcourir une liste connue, et `while condition; do ... done` tant qu'un test reste vrai[^bash-loops].
+
+</Notion>
+
+<Notion id="ssh-distant" titre="Travailler sur une machine distante : ssh">
+
+À Lomé, Koffi et Aïcha ont loué un serveur Linux en ligne. Il héberge le site de la coopérative de karité de Kara. Ce serveur n'a ni écran ni clavier branchés devant eux. Pourtant, ils doivent y vérifier des fichiers, relancer des scripts et envoyer chaque mise à jour du site.
+
+Envoyer tout le dossier par navigateur à chaque retouche gaspille leur forfait mobile. Il leur faut un moyen sûr de piloter ce serveur depuis leur terminal. Ils veulent aussi n'envoyer que les fichiers modifiés.
+
+### Le principe client-serveur SSH
+
+Pour dialoguer avec un ordinateur distant sans exposer tes mots de passe sur le réseau, tu utilises **SSH** (*Secure Shell*). SSH repose sur un modèle **client** (*client*) et **serveur** (*server*).
+
+Côté serveur, un programme nommé `sshd` tourne en arrière-plan et attend les connexions entrantes[^man-sshd]. Par défaut, il écoute sur le **port** (*port*) `22`, une sorte de numéro de porte réseau réservé à ce service[^man-sshd]. Côté local, ton PC lance la commande `ssh`, qui joue le rôle de client[^man-ssh].
+
+Dès que les deux machines se rejoignent, elles établissent un canal chiffré[^man-ssh]. Même si quelqu'un intercepte le trafic sur le Wi-Fi ou le réseau mobile, il ne lit que des données brouillées[^man-ssh]. Ce tunnel sert autant à taper des commandes qu'à transférer des fichiers.
+
+Nous verrons au chapitre 9 les clés SSH pour GitHub. Ici, tu vas apprendre à accéder à un serveur et à copier des fichiers.
+
+### Se connecter : `ssh utilisateur@hote` et l'option `-p`
+
+La forme de base indique qui se connecte et sur quelle machine[^man-ssh] :
+
+```bash
+ssh utilisateur@hote
+```
+
+`utilisateur` est le nom du compte sur le serveur distant, par exemple `deploy`. `hote` est soit un nom de domaine (`kara.coop.example`), soit une adresse IP (`198.51.100.14`). Si tu ne précises rien après l'hôte, `ssh` ouvre un shell interactif sur la machine distante[^man-ssh]. Toutes tes commandes suivantes s'exécutent alors là-bas, jusqu'à ce que tu tapes `exit`.
+
+Tu peux aussi passer une seule commande juste après l'hôte[^man-ssh]. Dans ce cas, `ssh` exécute cette commande à distance, affiche son résultat, puis ferme aussitôt la connexion[^man-ssh]. C'est très pratique dans un script shell.
+
+Par sécurité, certains hébergeurs changent le port d'écoute de `sshd` pour éviter les robots qui scannent le port `22`. Si le serveur écoute sur un autre port, par exemple `2222`, ajoute l'option `-p` en minuscule[^man-ssh] :
+
+```bash
+ssh -p 2222 deploy@198.51.100.14
+```
+
+### Vérifier l'empreinte du serveur : `known_hosts`
+
+Lors de ta toute première connexion à un nouveau serveur, `ssh` s'arrête avant de te demander ton mot de passe. Il t'affiche l'**empreinte** (*fingerprint*) de la clé publique du serveur et te demande si tu veux continuer[^man-ssh].
+
+Pourquoi cette pause ? Le chiffrement seul ne prouve pas que tu parles au bon serveur. Un attaquant placé sur le réseau pourrait se faire passer pour lui. En affichant l'empreinte, `ssh` te laisse vérifier que tu joins bien la machine attendue[^man-ssh].
+
+Si tu réponds `yes`, `ssh` enregistre cette clé dans le fichier `~/.ssh/known_hosts` de ton PC[^man-ssh]. Aux connexions suivantes, `ssh` compare automatiquement la clé reçue avec celle stockée dans `known_hosts`[^man-ssh].
+
+Si la clé change sans raison connue, `ssh` affiche un avertissement. Il bloque aussi l'authentification par mot de passe[^man-ssh]. Cela protège contre l'usurpation de serveur ou une attaque *man-in-the-middle*[^man-ssh]. Un attaquant ne peut donc pas relayer ton trafic en secret.
+
+### Copier des fichiers : `scp` et `rsync -avz`
+
+Une fois connecté, comment envoyer les pages HTML du site de Kara ? Deux outils utilisent le même tunnel SSH chiffré : `scp` et `rsync`.
+
+La commande `scp` (*secure copy*) copie des fichiers sur le réseau. Elle utilise le protocole SFTP (transfert de fichiers sécurisé) au-dessus de `ssh`[^man-scp]. Un emplacement distant s'écrit `utilisateur@hote:chemin`[^man-scp]. Deux options reviennent sans cesse :
+
+- `-r` copie un dossier entier et tout son contenu de façon récursive[^man-scp] ;
+- `-P` (en **majuscule**) indique le port du serveur. En effet, `-p` (en minuscule) sert à conserver les dates et permissions[^man-scp].
+
+`scp` recopie tout ce que tu lui donnes, même si les fichiers existent déjà sur le serveur. Sur une connexion mobile lente, renvoyer 50 Mo d'images parce qu'une seule page texte a changé coûte cher.
+
+C'est là qu'intervient `rsync`. Par défaut, `rsync` inspecte la taille et la date de modification de chaque fichier[^man-rsync]. Il repère ainsi ceux qui ont changé. Pour les fichiers modifiés, son algorithme *delta-transfer* n'envoie que les différences[^man-rsync]. Avec un seul deux-points (`hote:chemin`), `rsync` passe par `ssh`[^man-rsync]. Le transfert reste ainsi chiffré et authentifié.
+
+La combinaison la plus courante est `rsync -avz` :
+
+- `-a` (*archive*) active le mode archive (`-rlptgoD`), qui copie les dossiers récursivement en conservant permissions, dates et liens[^man-rsync] ;
+- `-v` (*verbose*) affiche le détail des fichiers transférés[^man-rsync] ;
+- `-z` (*compress*) compresse les données pendant l'envoi pour réduire encore le volume sur le réseau[^man-rsync].
+
+Si le serveur utilise un port personnalisé comme `2222`, passe la commande `ssh` à `rsync` avec `-e`[^man-rsync] :
+
+```bash
+rsync -avz -e "ssh -p 2222" ./site/ deploy@198.51.100.14:/var/www/kara/
+```
+
+<Attention>
+
+Dans `rsync`, le slash final `/` sur le dossier source change tout. Écrire `./site/` (avec slash) copie le **contenu** de `site` directement dans `/var/www/kara/`[^man-rsync]. Écrire `./site` (sans slash) crée un sous-dossier `/var/www/kara/site/`. Vérifie toujours ce slash avant de lancer une synchronisation.
+
+</Attention>
+
+### Créer des raccourcis : `~/.ssh/config`
+
+Taper `ssh -p 2222 deploy@198.51.100.14` dix fois par jour devient vite pénible. OpenSSH lit les réglages personnels dans le fichier `~/.ssh/config`[^man-ssh-config]. Les options en ligne de commande gardent la priorité. Viennent ensuite `~/.ssh/config`, puis la configuration globale `/etc/ssh/ssh_config`[^man-ssh-config].
+
+Dans `~/.ssh/config`, chaque serveur reçoit un bloc introduit par le mot-clé `Host`[^man-ssh-config]. Tu y ranges les paramètres habituels :
+
+- `Host` : le surnom court que tu veux taper, par exemple `kara-prod`[^man-ssh-config] ;
+- `Hostname` : la vraie adresse IP ou le nom de domaine du serveur[^man-ssh-config] ;
+- `User` : ton nom d'utilisateur distant[^man-ssh-config] ;
+- `Port` : le port TCP (numéro de porte réseau) du service `sshd` (`22` par défaut)[^man-ssh-config].
+
+Ce raccourci fonctionne aussitôt avec `ssh`, `scp` et `rsync`, sans avoir à répéter l'utilisateur ni le port. Par sécurité, `ssh` exige des permissions strictes sur `~/.ssh/config`[^man-ssh]. Tu dois être le seul à pouvoir le modifier. Pense donc à appliquer `chmod 600 ~/.ssh/config` après sa création.
+
+### L'analogie de la ligne téléphonique de Kara
+
+Connecter ton PC en SSH ressemble à appeler l'atelier de la coopérative à Kara sur une ligne téléphonique chiffrée. Tu composes le numéro (l'hôte et le port). La première fois, tu vérifies la voix de ton interlocuteur avant de lui confier des informations sensibles : c'est `known_hosts`. Ensuite, tu enregistres son contact sous un prénom court dans ton téléphone : c'est `~/.ssh/config`.
+
+Cette image a une limite claire. Un appel téléphonique ne transporte que la voix. SSH transporte à la fois tes commandes clavier et tes fichiers via `scp` ou `rsync` dans le même tunnel chiffré.
+
+![Schéma de l'architecture client-serveur SSH : le PC local lit ~/.ssh/config, vérifie l'empreinte du serveur dans ~/.ssh/known_hosts et ouvre un tunnel chiffré sur le port 22 ou un port personnalisé vers le démon sshd du serveur distant pour exécuter un shell ou transférer des fichiers avec scp et rsync.](./assets/ssh-distant-schema.svg)
+
+<Exemple titre="Exemple 1 : première connexion ssh et commande à distance">
+
+Koffi se connecte pour la première fois au serveur de la coopérative sur le port `2222`. Il vérifie l'empreinte affichée puis tape `yes`.
+
+```bash
+ssh -p 2222 deploy@198.51.100.14
+```
+
+Exemple conforme à la documentation OpenSSH (`man ssh(1)`, consultée le 23 décembre 2026)[^man-ssh] :
+
+```text
+The authenticity of host '[198.51.100.14]:2222 ([198.51.100.14]:2222)' can't be established.
+ED25519 key fingerprint is SHA256:9xK3mP2vQ8rT1wZ5yB7cN4dF6hJ0kL2mN8pQ1rS3tU5.
+This key is not known by any other names.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added '[198.51.100.14]:2222' (ED25519) to the list of known hosts.
+deploy@kara-web:~$ exit
+```
+
+Le client enregistre l'empreinte dans `~/.ssh/known_hosts` et ouvre le shell distant. Plus tard, Aïcha veut juste lister les fichiers du site sans rester connectée. Elle passe `ls -lh /var/www/kara` directement en argument :
+
+```bash
+ssh -p 2222 deploy@198.51.100.14 "ls -lh /var/www/kara"
+```
+
+Exemple conforme à `man ssh(1)` (consultée le 23 décembre 2026)[^man-ssh] :
+
+```text
+total 8.0K
+-rw-r--r-- 1 deploy deploy 2.4K Dec 23 08:10 index.html
+-rw-r--r-- 1 deploy deploy 1.1K Dec 23 08:10 tarifs.html
+```
+
+La commande s'exécute sur le serveur distant, affiche sa sortie localement, puis rend la main au terminal de Lomé.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : copier avec scp puis synchroniser avec rsync -avz">
+
+Pour la toute première mise en ligne, Aïcha envoie le contenu du dossier `./site` vers `/var/www/kara/` avec `scp`. Elle utilise `-P` majuscule pour le port `2222` et `-r` pour copier récursivement.
+
+```bash
+scp -P 2222 -r ./site/* deploy@198.51.100.14:/var/www/kara/
+```
+
+Le lendemain, elle modifie uniquement `tarifs.html` dans `./site/`. Au lieu de tout renvoyer avec `scp`, elle lance `rsync -avz` avec un slash final sur `./site/`.
+
+```bash
+rsync -avz -e "ssh -p 2222" ./site/ deploy@198.51.100.14:/var/www/kara/
+```
+
+Exemple conforme aux pages de manuel `scp(1)` et `rsync(1)` (consultées le 23 décembre 2026)[^man-scp][^man-rsync] :
+
+```text
+sending incremental file list
+tarifs.html
+
+sent 412 bytes  received 35 bytes  894.00 bytes/sec
+total size is 3,584  speedup is 8.02
+```
+
+`rsync` compare les fichiers locaux et distants, puis ne transfère que `tarifs.html` en le compressant. Les images déjà en place ne consomment aucun kilo-octet de forfait.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : simplifier ses commandes avec ~/.ssh/config">
+
+Koffi crée le dossier `~/.ssh` si besoin. Il règle ensuite les droits du fichier et y ajoute un raccourci `kara-prod`.
+
+```bash
+mkdir -p ~/.ssh
+cat << 'EOF' > ~/.ssh/config
+Host kara-prod
+    Hostname 198.51.100.14
+    User deploy
+    Port 2222
+EOF
+chmod 600 ~/.ssh/config
+```
+
+Désormais, Koffi et Aïcha utilisent le surnom `kara-prod` aussi bien avec `ssh` qu'avec `rsync` :
+
+```bash
+ssh kara-prod
+rsync -avz ./site/ kara-prod:/var/www/kara/
+```
+
+OpenSSH remplace automatiquement `kara-prod` par l'adresse `198.51.100.14`, l'utilisateur `deploy` et le port `2222`. Ils n'ont même plus besoin de `-e "ssh -p 2222"` dans `rsync`.
+
+</Exemple>
+
+<Erreur titre="scp échoue ou ignore le port avec -p minuscule">
+
+**Symptôme :** Tu tapes `scp -p 2222 index.html deploy@198.51.100.14:/tmp/`, et `scp` essaie de se connecter au port `22` ou affiche `2222: No such file or directory`.
+
+**Cause :** Contrairement à `ssh`, `scp` réserve `-p` (minuscule) pour préserver les dates et permissions des fichiers[^man-scp]. Il interprète donc `2222` comme un nom de fichier à copier.
+
+**Correction :** Utilise `-P` en **majuscule** pour préciser le port dans `scp`[^man-scp] :
+
+```bash
+scp -P 2222 index.html deploy@198.51.100.14:/tmp/
+```
+
+</Erreur>
+
+<Erreur titre="WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!">
+
+**Symptôme :** À la connexion, `ssh` affiche `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` et refuse l'accès par mot de passe[^man-ssh].
+
+**Cause :** La clé publique envoyée par le serveur ne correspond plus à celle enregistrée dans `~/.ssh/known_hosts`[^man-ssh]. Cela arrive si le serveur a été réinstallé, mais aussi si quelqu'un intercepte ta connexion[^man-ssh].
+
+**Correction :** Ne supprime jamais une ligne de `known_hosts` à l'aveugle. Vérifie d'abord auprès de l'hébergeur si le serveur a été réinstallé. Si c'est confirmé, retire l'ancienne entrée avec `ssh-keygen -R hote` (ou `ssh-keygen -R "[hote]:port"` hors port `22`)[^man-ssh-keygen].
+
+</Erreur>
+
+<MiniExercice id="ssh-distant-1">
+
+Koffi doit synchroniser le contenu du dossier local `./assets/` vers `/var/www/kara/assets/` sur `198.51.100.14` avec l'utilisateur `deploy` sur le port `2222`. Il veut afficher le détail, compresser les données et ne pas créer un double dossier `assets/assets/`. Écris la commande `rsync`.
+
+<Solution>
+
+```bash
+rsync -avz -e "ssh -p 2222" ./assets/ deploy@198.51.100.14:/var/www/kara/assets/
+```
+
+Raisonnement : `-a` préserve la structure et les droits, `-v` affiche la progression et `-z` compresse le transfert. Le `-e "ssh -p 2222"` indique le port personnalisé à `ssh`. Enfin, le slash final sur `./assets/` évite de créer `/var/www/kara/assets/assets/`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="ssh-distant-2">
+
+Écris un bloc de configuration `~/.ssh/config` nommé `kara-test` pour joindre le serveur `203.0.113.25` avec l'utilisateur `aicha` sur le port `2200`. Ensuite, écris la commande `scp` la plus courte possible pour copier le fichier local `rapport.md` dans `/home/aicha/` sur ce serveur.
+
+<Solution>
+
+Dans `~/.ssh/config` (avec `chmod 600 ~/.ssh/config`) :
+
+```text
+Host kara-test
+    Hostname 203.0.113.25
+    User aicha
+    Port 2200
+```
+
+Puis dans le terminal :
+
+```bash
+scp rapport.md kara-test:/home/aicha/
+```
+
+Raisonnement : `User` et `Port` sont déjà définis sous `Host kara-test`. `scp` les lit dans `~/.ssh/config` et n'a besoin ni de `aicha@` ni de `-P 2200`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `ssh utilisateur@hote` ouvre un shell chiffré vers le démon `sshd` du serveur (port `22` par défaut, ou `-p PORT`)[^man-ssh][^man-sshd].
+- À la première connexion, `ssh` affiche l'empreinte du serveur et la sauvegarde dans `~/.ssh/known_hosts` pour détecter toute usurpation future[^man-ssh].
+- `scp` copie ponctuellement (`-P` pour le port, `-r` pour un dossier)[^man-scp]. `rsync -avz` n'envoie que les différences compressées pour économiser la bande passante[^man-rsync].
+- `~/.ssh/config` (en `chmod 600`) définit des raccourcis `Host` réutilisables par `ssh`, `scp` et `rsync`[^man-ssh][^man-ssh-config].
+
+</Notion>
+
+<Notion id="fonctions-shell" titre="Des fonctions dans un script">
+
+À Lomé, Koffi et Aïcha automatisent le **build** (préparation du code pour la livraison) du site de Kara. Ils gèrent aussi sa sauvegarde. Leur script vérifie trois dossiers différents avant d'assembler les pages. À chaque dossier, ils ont copié-collé les mêmes tests et les mêmes messages datés. Quand Aïcha modifie le format du message, elle doit corriger trois blocs identiques et en oublie un.
+
+Pour éviter ces répétitions, tu peux regrouper une suite de commandes sous un nom unique. En bash, c'est le rôle d'une **fonction** (*function*)[^bash-functions].
+
+### Déclarer et appeler une fonction bash
+
+Une fonction regroupe plusieurs commandes pour les exécuter plus tard en tapant simplement son nom[^bash-functions]. Elle s'exécute dans le shell en cours, sans lancer un nouveau processus[^bash-functions]. Elle est donc rapide et partage l'environnement du script.
+
+La syntaxe standard s'écrit avec le nom suivi de parenthèses vides et d'accolades : `ma_fonction() { ... }`[^bash-functions]. Le mot-clé `function` devant le nom reste facultatif[^bash-functions]. Tu appelles ensuite la fonction comme une commande ordinaire, sans écrire de parenthèses après son nom[^bash-functions].
+
+Bash impose deux règles strictes autour des accolades[^bash-functions]. D'abord, laisse un espace ou un retour à la ligne juste après `{` et juste avant `}`[^bash-functions]. Ensuite, termine la dernière commande du bloc par un retour à la ligne ou un point-virgule[^bash-functions]. Sans ces séparateurs, bash ne reconnaît pas les accolades et affiche une erreur de syntaxe.
+
+### Passer des arguments avec `$1`, `$2` et `$#`
+
+Pour qu'une fonction s'adapte à plusieurs dossiers, elle reçoit des valeurs au moment de l'appel. Tu écris ces arguments à la suite du nom, séparés par des espaces : `verifier_dossier "src" "kara"`.
+
+Pendant la fonction, bash place ces valeurs dans les **paramètres positionnels** (*positional parameters*) : `$1`, `$2`, etc.[^bash-functions] Le paramètre spécial `$#` indique le nombre d'arguments reçus par la fonction[^bash-functions]. Au-delà de neuf arguments, entoure le numéro d'accolades, comme `${10}`[^bash-pos-params].
+
+Une fois la fonction terminée, bash restaure automatiquement les valeurs de `$1`, `$2` et `$#` du script principal[^bash-functions]. Tes arguments de départ passés au script ne sont donc jamais perdus. En revanche, `$0` garde toujours le nom du script, pas celui de la fonction[^bash-functions].
+
+### Isoler les variables avec `local`
+
+Par défaut, toutes les variables d'un script bash ont une **portée** (*scope*, zone où une variable est visible) globale. Si une fonction crée ou modifie une variable, ce changement reste actif dans tout le script après son appel[^bash-functions]. Une fonction utilisant un compteur `i` ou un nom `tmp` peut écraser une variable du même nom ailleurs.
+
+Pour éviter ce piège, déclare tes variables internes avec le mot-clé **local**[^bash-functions]. Ce mot-clé ne s'utilise qu'à l'intérieur d'une fonction ; l'écrire dehors provoque une erreur[^bash-builtins]. Une variable déclarée avec `local` n'existe que dans cette fonction et dans les sous-fonctions qu'elle appelle[^bash-builtins].
+
+Si une variable globale porte déjà le même nom, la variable `local` la masque temporairement[^bash-functions]. Toutes les modifications touchent uniquement la copie locale. Dès que la fonction se termine, la variable globale retrouve sa valeur d'origine intacte[^bash-functions]. Prends donc l'habitude d'écrire `local` devant chaque variable de travail dans tes fonctions.
+
+### Signaler le succès ou l'échec avec `return`
+
+À la fin d'une fonction, tu veux souvent savoir si l'opération a réussi ou échoué. L'instruction `return` arrête immédiatement la fonction et rend la main au script juste après l'appel[^bash-functions]. Sans `return` explicite, la fonction renvoie le statut de la dernière commande qu'elle a exécutée[^bash-functions].
+
+Contrairement à Python, `return` en bash ne renvoie jamais du texte. Il renvoie un code entier entre `0` et `255`[^bash-exit-status][^bourne-builtins]. Si tu lui donnes un nombre plus grand, bash garde ses 8 bits de poids faible (modulo 256)[^bourne-builtins].
+
+En shell, `0` signifie toujours un succès, et tout nombre de `1` à `255` signale une erreur[^bash-exit-status]. Ce code s'appelle le **code de sortie** (*exit status*). Tu le récupères aussitôt dans la variable spéciale `$?`[^bash-exit-status], ou tu testes directement l'appel dans un `if`.
+
+### Renvoyer du texte avec `echo` et `$(...)`
+
+Comment une fonction peut-elle renvoyer du texte, comme le nom d'une archive datée ? La fonction écrit ce texte sur **stdout** (la sortie standard) avec `echo` ou `printf`. L'appelant capture ensuite cette sortie grâce à une **substitution de commande** (*command substitution*), écrite `$(ma_fonction)`[^bash-cmd-sub].
+
+Bash exécute `$(...)` dans un sous-shell et récupère tout ce qui sort sur `stdout`. Il retire aussi les retours à la ligne finaux[^bash-cmd-sub]. Entoure toujours la capture de guillemets doubles, comme `nom="$(construire_nom)"`. Sinon, bash découpe le texte aux espaces et peut interpréter des caractères spéciaux[^bash-cmd-sub].
+
+<Attention>
+
+Puisque `$(ma_fonction)` tourne dans un sous-shell[^bash-cmd-sub], toute modification d'une variable globale à l'intérieur disparaît à la sortie. De plus, tout `echo` lancé dans la fonction finit dans la variable capturée. Pour afficher un message à l'écran pendant ce calcul, envoie-le sur **stderr** (la sortie d'erreur, descripteur `2`) avec `>&2`.
+
+</Attention>
+
+### L'analogie de l'atelier de Kara
+
+Imagine une fonction comme un poste spécialisé dans l'atelier de la coopérative de Kara. Tu confies à l'opératrice un sac de noix (`$1`) et un calibre cible (`$2`). Elle travaille sur sa propre table avec ses propres outils (`local`), sans déplacer ceux de la salle voisine.
+
+Quand elle a fini, elle dispose de deux gestes bien distincts. D'une main, elle lève le pouce ou secoue la tête pour dire si tout va bien (`return 0` ou `return 1`). De l'autre, elle pose le sac étiqueté sur le comptoir (`echo` sur `stdout`). Le responsable le récupère (`$(...)`).
+
+Cette image a une limite importante. Dans un atelier réel, deux personnes ne partagent pas les mêmes tiroirs sans le vouloir. En bash, si tu oublies `local`, ta fonction modifie directement les variables du script principal.
+
+![Schéma d'une fonction bash : l'appel transmet les arguments, les variables local restent isolées, return envoie un code de sortie 0-255 et echo envoie du texte sur stdout capturé par substitution de commande.](./assets/fonctions-shell-schema.svg)
+
+<Exemple titre="Exemple 1 : déclarer une fonction, passer des arguments et isoler avec local">
+
+Koffi écrit une fonction `log_step` qui affiche une étape avec deux arguments. Il crée d'abord la variable globale `status_msg`. Ensuite, il déclare `local status_msg` dans la fonction pour vérifier qu'elle reste isolée.
+
+```bash title="exemple_local.sh"
+#!/usr/bin/env bash
+status_msg="global_intact"
+
+log_step() {
+    # Récupère les arguments et isole la variable locale
+    local step_name="$1"
+    local target="$2"
+    local status_msg="interne"
+    echo "[$status_msg] $step_name -> $target ($# args)"
+}
+
+log_step "Verification" "site_kara"
+echo "Hors fonction : $status_msg"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+[interne] Verification -> site_kara (2 args)
+Hors fonction : global_intact
+```
+
+À l'intérieur de `log_step`, `$1` vaut `"Verification"`, `$2` vaut `"site_kara"` et `$#` vaut `2`. Dans la fonction, `status_msg` vaut `"interne"`. Pourtant, la variable globale garde sa valeur `"global_intact"` après l'appel.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : distinguer return (code 0-255) et echo + $(...) (texte)">
+
+Aïcha sépare la vérification d'un dossier et la construction du nom d'archive. La fonction `check_dir` renvoie un code de sortie avec `return`, tandis que `build_archive_name` écrit une chaîne de caractères avec `echo`.
+
+```bash title="exemple_retour.sh"
+#!/usr/bin/env bash
+check_dir() {
+    local dir_path="$1"
+    if [[ -d "$dir_path" ]]; then
+        return 0
+    fi
+    return 1
+}
+
+build_archive_name() {
+    local project="$1"
+    local date_tag="$2"
+    echo "${project}-${date_tag}.tar.gz"
+}
+
+mkdir -p /tmp/kara-test/site
+if check_dir "/tmp/kara-test/site"; then
+    archive="$(build_archive_name "kara" "20261223")"
+    echo "Archive prete : $archive"
+fi
+
+check_dir "/tmp/kara-test/absent"
+echo "Code retour dossier absent : $?"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Archive prete : kara-20261223.tar.gz
+Code retour dossier absent : 1
+```
+
+Le `if` teste directement le code `0` renvoyé par `check_dir`. La variable `archive` reçoit uniquement le texte produit par `echo` grâce à `"$(...)"`. Quand le dossier n'existe pas, `check_dir` renvoie `1`, que `$?` affiche aussitôt.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : structurer le script de sauvegarde et de build de la coopérative">
+
+Pour le site de Kara, Koffi et Aïcha découpent le script complet en quatre petites fonctions spécialisées. Chaque fonction a un rôle unique, des variables `local` et des messages envoyés sur `stderr`.
+
+```bash title="build_coop.sh"
+#!/usr/bin/env bash
+set -u
+
+log_info() {
+    # Écrit les logs sur stderr pour ne pas polluer stdout
+    local message="$1"
+    echo "[INFO] $message" >&2
+}
+
+check_source() {
+    local dir="$1"
+    if [[ ! -d "$dir" ]]; then
+        echo "[ERREUR] Dossier introuvable : $dir" >&2
+        return 1
+    fi
+    return 0
+}
+
+make_backup_name() {
+    local prefix="$1"
+    echo "${prefix}-20261223.tar.gz"
+}
+
+run_backup() {
+    local src_dir="$1"
+    local out_dir="$2"
+    local archive_name
+    check_source "$src_dir" || return 1
+    archive_name="$(make_backup_name "kara-site")"
+    tar -czf "${out_dir}/${archive_name}" -C "$src_dir" . || return 1
+    log_info "Sauvegarde creee : ${out_dir}/${archive_name}"
+    return 0
+}
+
+run_backup "/tmp/kara-coop/src" "/tmp/kara-coop/backups"
+echo "Statut final : $?"
+```
+
+Sortie relevée le 23 décembre 2026 (après création de `/tmp/kara-coop/src` et `/tmp/kara-coop/backups`) :
+
+```text
+[INFO] Sauvegarde creee : /tmp/kara-coop/backups/kara-site-20261223.tar.gz
+Statut final : 0
+```
+
+Le script reste lisible car chaque tâche tient dans une petite fonction. L'opérateur `||` exécute la commande à droite uniquement si celle de gauche échoue : si `check_source` renvoie un code non nul, `|| return 1` stoppe `run_backup` immédiatement sans lancer `tar`.
+
+</Exemple>
+
+<Erreur titre="return: kara-20261223.tar.gz: numeric argument required">
+
+**Symptôme :** Tu écris `return "kara-20261223.tar.gz"` dans une fonction. Bash affiche `line 44: return: kara-20261223.tar.gz: numeric argument required` avec le code `2` (sortie relevée le 23 décembre 2026).
+
+**Cause :** `return` n'accepte qu'un entier entre `0` et `255`[^bash-exit-status][^bourne-builtins]. Il ne sait pas renvoyer du texte.
+
+**Correction :** Affiche le texte avec `echo` et capture-le avec `"$(...)"` :
+
+```bash
+build_archive_name() {
+    echo "${1}-${2}.tar.gz"
+}
+archive="$(build_archive_name "kara" "20261223")"
+```
+
+</Erreur>
+
+<Erreur titre="Accolades collées au corps ou variable globale écrasée">
+
+**Symptôme :** Bash refuse la fonction `f() {echo ok;}`. Ou bien une variable du script change sans raison après un appel.
+
+**Cause :** Les accolades `{` et `}` doivent être séparées des commandes par des espaces ou des sauts de ligne[^bash-functions]. De plus, sans `local`, toute variable modifiée dans une fonction modifie la variable globale[^bash-functions].
+
+**Correction :** Ajoute des espaces autour des accolades (et `;` avant `}` sur une ligne). Déclare aussi chaque variable interne avec `local` :
+
+```bash
+f() {
+    local msg="ok"
+    echo "$msg"
+}
+```
+
+</Erreur>
+
+<MiniExercice id="fonctions-shell-1">
+
+Écris une fonction `check_file` qui prend un chemin de fichier en `$1`. Elle renvoie `0` si le fichier existe et n'est pas vide (`[[ -s "$1" ]]`). Sinon, elle écrit `Fichier manquant ou vide` sur `stderr` (`>&2`) et renvoie `1`. Montre ensuite comment l'appeler dans un `if`.
+
+<Solution>
+
+```bash
+check_file() {
+    local file_path="$1"
+    if [[ -s "$file_path" ]]; then
+        return 0
+    fi
+    echo "Fichier manquant ou vide" >&2
+    return 1
+}
+
+if check_file "ventes.csv"; then
+    echo "Fichier pret"
+fi
+```
+
+Raisonnement : On range `$1` dans une variable `local` pour garder le script propre. Comme on attend un statut vrai ou faux pour le `if`, on utilise `return 0` et `return 1`. Le message d'erreur part sur `stderr` (`>&2`) pour ne pas se mêler aux données.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="fonctions-shell-2">
+
+Aïcha a écrit la fonction suivante pour calculer le nom d'un dossier de build :
+
+```bash
+get_build_dir() {
+    dir_name="build-$1"
+    return "$dir_name"
+}
+TARGET=$(get_build_dir "kara")
+```
+
+Repère deux erreurs dans ce code et écris la version corrigée.
+
+<Solution>
+
+1. `return "$dir_name"` échoue car `return` n'accepte qu'un code numérique `0-255` ; il faut utiliser `echo "$dir_name"`.
+2. `dir_name` devrait être déclarée avec `local`, et la capture `"$(get_build_dir "kara")"` doit être entourée de guillemets doubles.
+
+Version corrigée :
+
+```bash
+get_build_dir() {
+    local dir_name="build-$1"
+    echo "$dir_name"
+}
+TARGET="$(get_build_dir "kara")"
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Déclare une fonction avec `nom() { ... }`. Laisse un espace après `{` et un `;` ou un saut de ligne avant `}`[^bash-functions].
+- Dans une fonction, `$1`, `$2` et `$#` contiennent les arguments de l'appel, sans écraser ceux du script[^bash-functions].
+- Déclare tes variables internes avec `local` pour ne pas modifier les variables globales[^bash-functions][^bash-builtins].
+- `return` renvoie uniquement un code de sortie entier (`0` pour succès, `1` à `255` pour erreur)[^bash-exit-status][^bourne-builtins].
+- Pour renvoyer du texte, écris-le avec `echo` et capture-le avec `"$(ma_fonction ...)"`[^bash-cmd-sub].
+
+</Notion>
+
+<Notion id="planifier-cron" titre="Lancer un script à heure fixe : cron">
+
+À Lomé, Koffi et Aïcha gèrent le site de la coopérative de karité de Kara. Ils ont déjà écrit un script shell qui sauvegarde chaque soir les commandes du jour. Mais un problème demeure. S'ils oublient de lancer ce script avant de dormir, la journée n'est pas sauvegardée. Il leur faut un outil qui exécute leurs scripts automatiquement, même sans personne devant l'écran.
+
+Sous Linux, ce rôle revient à **cron**, un service système qui lance des commandes selon un calendrier précis[^man-cron].
+
+### Le démon `cron` et la commande `crontab`
+
+Un **démon** (*daemon*) est un programme qui tourne en arrière-plan, sans fenêtre ni interaction directe. Sur un serveur Linux, le démon `cron` démarre automatiquement au lancement du système[^man-cron] (sous Windows avec WSL, il faut parfois le démarrer manuellement pour tester en local). Chaque minute, il se réveille et inspecte les tâches planifiées[^man-cron][^man-crontab-5]. Il vérifie si l'une d'elles doit s'exécuter à cet instant[^man-cron][^man-crontab-5].
+
+Chaque utilisateur dispose de sa propre table de planification, appelée **crontab** (contraction de *cron table*)[^man-crontab-1]. Le système range ces fichiers dans `/var/spool/cron/crontabs`[^man-cron][^man-crontab-1]. Tu ne dois jamais modifier ces fichiers directement avec un éditeur classique[^man-crontab-1]. Utilise toujours la commande `crontab` pour les gérer en sécurité :
+
+- `crontab -l` (*list*) affiche ta crontab actuelle sur **stdout** (la sortie standard)[^man-crontab-1].
+- `crontab -e` (*edit*) ouvre ta crontab dans ton éditeur par défaut (comme `nano` ou `/usr/bin/editor`)[^man-crontab-1]. Elle vérifie la syntaxe et installe la nouvelle table dès que tu quittes l'éditeur[^man-crontab-1].
+- `crontab -r` (*remove*) supprime ta crontab actuelle[^man-crontab-1].
+
+Dès que tu sauvegardes et quittes l'éditeur avec `crontab -e`, le démon `cron` détecte le changement et recharge ta table en mémoire[^man-cron]. Tu n'as pas besoin de redémarrer le service[^man-cron].
+
+### Le format des 5 champs horaires
+
+Une ligne de tâche dans une crontab utilisateur suit toujours la même structure[^man-crontab-5]. Elle commence par cinq champs de temps séparés par des espaces ou des tabulations[^man-crontab-5]. La commande complète à exécuter vient juste après[^man-crontab-5] :
+
+```text
+minute  heure  jour_du_mois  mois  jour_semaine  commande
+```
+
+Chaque champ accepte une plage précise de nombres entiers[^man-crontab-5] :
+
+| Champ | Plage autorisée | Signification |
+| --- | --- | --- |
+| `minute` | `0` à `59` | La minute exacte dans l'heure |
+| `heure` | `0` à `23` | L'heure au format 24 heures |
+| `jour_du_mois` | `1` à `31` | Le numéro du jour dans le mois |
+| `mois` | `1` à `12` | Le mois de l'année (ou `jan`, `feb`, etc.) |
+| `jour_semaine` | `0` à `7` | Le jour de la semaine (`0` et `7` = dimanche, ou `mon`, `tue`…) |
+
+Plusieurs symboles rendent ces cinq champs très souples[^man-crontab-5] :
+
+- L'astérisque (`*`) signifie « toutes les valeurs possibles » de la plage[^man-crontab-5].
+- La barre oblique après une étoile (`*/N`) définit un pas régulier, comme `*/15` pour toutes les 15 minutes[^man-crontab-5].
+- Une virgule sépare une liste de valeurs (`1,15`), et un tiret indique un intervalle inclusif (`1-5`)[^man-crontab-5].
+
+Une ligne qui commence par `#` est un commentaire ignoré par `cron`[^man-crontab-5]. Ne place jamais de commentaire `#` sur la même ligne qu'une commande[^man-crontab-5]. `cron` l'enverrait sinon comme argument à ta commande[^man-crontab-5]. Termine aussi toujours ta dernière ligne par un retour à la ligne, sinon `cron` juge la crontab invalide[^man-crontab-5].
+
+<Attention>
+
+Si tu restreins `jour_du_mois` et `jour_semaine` (sans `*`), la tâche tourne dès que l'un **ou** l'autre correspond[^man-crontab-5]. Par exemple, `30 4 1,15 * 5` tourne le 1er et le 15 du mois, **et aussi** tous les vendredis à 4 h 30[^man-crontab-5].
+
+</Attention>
+
+### Les pièges classiques de `cron`
+
+Un script qui fonctionne dans ton terminal peut échouer quand `cron` le lance. Trois différences expliquent presque toutes ces pannes.
+
+D'abord, `cron` n'exécute pas tes commandes dans ton terminal interactif habituel. Il utilise `/bin/sh` par défaut et ne charge pas ton fichier `.bashrc`[^man-crontab-5]. De plus, par défaut, `cron` impose son propre **PATH** (les dossiers où chercher les programmes) à ses processus enfants au lieu d'hériter de ton terminal[^man-cron]. Si ton script appelle un outil dans un dossier personnel, `cron` risque de ne pas le trouver.
+
+Ensuite, `cron` démarre la tâche depuis ton dossier personnel (`HOME`), et non depuis le dossier de ton projet[^man-crontab-5]. Avec un chemin relatif comme `./export.py`, `cron` cherchera le fichier au mauvais endroit. Utilise donc toujours des chemins absolus (commençant par `/`) pour la commande, l'interpréteur et les fichiers. Tu peux aussi redéfinir `PATH` en haut de ta crontab, mais sans `$PATH` ni `~`[^man-crontab-5]. En effet, la crontab ne remplace pas les variables dans ces définitions[^man-crontab-5].
+
+Enfin, par défaut, `cron` envoie par mail local toute sortie écrite sur **stdout** ou **stderr** (la sortie d'erreur)[^man-cron]. Sans serveur mail configuré, tu ne verras jamais les messages d'erreur de ton script. Redirige donc les deux flux vers un **log** (journal d'événements) avec `>> /chemin/fichier.log 2>&1`[^gnu-bash-redirections]. L'opérateur `>>` ajoute le texte à la fin du fichier sans l'effacer. Ensuite, `2>&1` copie le flux d'erreur (`2`) vers la sortie standard (`1`), déjà dirigée vers le fichier[^gnu-bash-redirections]. Place toujours `>> fichier.log` avant `2>&1`, sinon `stderr` reste dirigé vers l'ancienne sortie[^gnu-bash-redirections].
+
+### L'analogie du veilleur de nuit à Kara
+
+Imagine un veilleur de nuit à l'atelier de la coopérative de Kara. Il garde un carnet de consignes collé au mur. Chaque minute, il regarde l'horloge et parcourt les lignes du carnet. Il lance uniquement les tâches prévues pour cette minute précise, sans discuter.
+
+Cette image montre bien le rôle régulier de `cron`, mais elle a une limite. Un veilleur humain remarque une coupure de courant et rattrape le travail au matin. `cron`, lui, n'a aucune mémoire du passé. Si le serveur était éteint à 2 h 00, la sauvegarde de 2 h 00 est sautée. Et sans log redirigé, tu ne sauras jamais pourquoi une tâche a échoué.
+
+![Anatomie d'une ligne crontab : 5 champs horaires (minute 0-59, heure 0-23, jour 1-31, mois 1-12, jour de la semaine 0-7) suivis de la commande en chemin absolu et de la redirection >> backup.log 2>&1 pour enregistrer stdout et stderr.](./assets/planifier-cron-schema.svg)
+
+<Exemple titre="Exemple 1 : inspecter sa crontab et planifier une sauvegarde à 2 h 00">
+
+Koffi veut sauvegarder la base de la coopérative chaque nuit à 2 h 00. Il vérifie d'abord ses tâches avec `crontab -l`, puis ajoute une ligne via `crontab -e`.
+
+{/* ne pas exécuter : crontab nécessite le démon cron Linux */}
+
+```bash
+crontab -l
+```
+
+Exemple conforme aux pages de manuel Ubuntu (`crontab(1)` et `crontab(5)`), vérifié le 23 décembre 2026 :
+
+```text
+# Sauvegarde nocturne de la cooperative de Kara a 2 h 00
+0 2 * * * /home/koffi/coop/scripts/backup.sh >> /home/koffi/logs/backup.log 2>&1
+```
+
+Dans `0 2 * * *`, la minute vaut `0` et l'heure vaut `2`[^man-crontab-5]. Les trois étoiles couvrent tous les jours, tous les mois et tous les jours de la semaine[^man-crontab-5]. Le script tourne donc chaque jour à 2 h 00 précises, avec des chemins absolus.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : exécuter toutes les 15 minutes et tester le PATH minimal">
+
+Aïcha veut vérifier toutes les 15 minutes que le site de la coopérative répond bien. Elle ajoute cette ligne dans sa crontab :
+
+{/* ne pas exécuter : crontab nécessite le démon cron Linux */}
+
+```text
+*/15 * * * * /home/aicha/coop/scripts/check_site.sh >> /home/aicha/logs/check.log 2>&1
+```
+
+La notation `*/15` dans le premier champ déclenche la commande aux minutes `0`, `15`, `30` et `45` de chaque heure[^man-crontab-5].
+
+Koffi veut montrer pourquoi les chemins absolus sont indispensables quand le `PATH` est réduit. Il lance un shell vierge avec un `PATH` limité à `/usr/bin:/bin` :
+
+```bash
+env -i PATH=/usr/bin:/bin /bin/bash -c 'mon_outil_karite' 2>&1
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+/bin/bash: line 1: mon_outil_karite: command not found
+```
+
+Le dossier `/home/koffi/bin` ne figure pas dans ce `PATH` minimal. Le shell ne trouve donc pas `mon_outil_karite`. En écrivant `/home/koffi/bin/mon_outil_karite`, le problème disparaît aussitôt. (Sous Ubuntu, `cron` exécute par défaut avec `/bin/sh`[^man-crontab-5], qui afficherait `not found` de la même façon.)
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : capturer stdout et stderr dans un fichier de log">
+
+Aïcha veut vérifier que ses logs capturent les messages normaux et les erreurs. Elle teste la redirection de son script de sauvegarde dans le bon ordre[^gnu-bash-redirections] :
+
+```bash
+cat << 'EOF' > /tmp/test_backup.sh
+#!/bin/sh
+echo "2026-12-23 02:00:01 INFO Sauvegarde demarree"
+echo "2026-12-23 02:00:02 ERREUR Dossier archives absent" >&2
+EOF
+chmod +x /tmp/test_backup.sh
+/tmp/test_backup.sh >> /tmp/backup.log 2>&1
+cat /tmp/backup.log
+rm -f /tmp/test_backup.sh /tmp/backup.log
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+2026-12-23 02:00:01 INFO Sauvegarde demarree
+2026-12-23 02:00:02 ERREUR Dossier archives absent
+```
+
+Les deux lignes (`stdout` et `stderr`) se retrouvent bien dans `/tmp/backup.log`. Sans `2>&1`, la ligne d'erreur aurait échappé au fichier de log.
+
+</Exemple>
+
+<Erreur titre="La tâche marche dans le terminal mais échoue dans cron">
+
+**Symptôme :** Tu lances `./backup.sh` à la main et tout réussit. Une fois planifié dans `crontab -e`, le log affiche `command not found` ou `No such file or directory`.
+
+**Cause :** `cron` impose un `PATH` restreint à ses processus enfants et démarre dans ton dossier personnel (`HOME`), pas dans le dossier du projet[^man-cron][^man-crontab-5].
+
+**Correction :** Remplace tous les chemins relatifs par des chemins absolus, dans la crontab et dans le script. Redirige aussi les logs :
+
+```text
+0 2 * * * /home/koffi/coop/scripts/backup.sh >> /home/koffi/logs/backup.log 2>&1
+```
+
+</Erreur>
+
+<Erreur titre="La dernière ligne de la crontab est ignorée ou refusée">
+
+**Symptôme :** Tu ajoutes une tâche à la fin de `crontab -e`, tu quittes l'éditeur, et `cron` refuse d'installer la table ou signale une erreur.
+
+**Cause :** Tu as oublié le retour à la ligne après la dernière commande, ou un champ dépasse sa plage autorisée[^man-crontab-1][^man-crontab-5].
+
+**Correction :** Appuie toujours sur `Entrée` à la fin de ta dernière ligne pour poser un retour à la ligne[^man-crontab-5]. `crontab -e` vérifie ensuite la syntaxe à la fermeture et n'installe la table que si elle est valide[^man-crontab-1].
+
+</Erreur>
+
+<MiniExercice id="planifier-cron-1">
+
+Koffi veut lancer `/home/koffi/scripts/rapport_hebdo.sh` tous les lundis à 7 h 30. Il souhaite ajouter `stdout` et `stderr` dans `/home/koffi/logs/rapport.log`. Écris la ligne complète à ajouter dans sa crontab.
+
+<Solution>
+
+```text
+30 7 * * 1 /home/koffi/scripts/rapport_hebdo.sh >> /home/koffi/logs/rapport.log 2>&1
+```
+
+Raisonnement : le premier champ (`30`) fixe la minute et le deuxième (`7`) fixe l'heure. Les champs jour du mois (`*`) et mois (`*`) restent ouverts. Le cinquième champ (`1`) désigne le lundi. La commande et le log utilisent des chemins absolus, et `>> ... 2>&1` enregistre toute la sortie.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="planifier-cron-2">
+
+Décode la ligne crontab ci-dessous et explique pourquoi elle évite les deux pièges courants de `cron` :
+
+```text
+*/15 8-18 * * 1-5 /usr/bin/python3 /home/aicha/coop/sync.py >> /home/aicha/logs/sync.log 2>&1
+```
+
+<Solution>
+
+Cette tâche lance `sync.py` toutes les 15 minutes (`*/15`), du lundi au vendredi (`1-5`). Elle s'exécute uniquement entre 8 h 00 et 18 h 59 (`8-18`).
+
+Elle évite les pièges courants pour deux raisons :
+1. L'interpréteur (`/usr/bin/python3`), le script et le log utilisent tous des chemins absolus. Le `PATH` minimal et le dossier de départ de `cron` ne bloquent donc pas l'exécution.
+2. La redirection `>> ... 2>&1` capture `stdout` et `stderr` dans le journal, ce qui permet de diagnostiquer toute panne.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le démon `cron` vérifie chaque minute les tâches inscrites dans les crontabs en mémoire[^man-cron][^man-crontab-5].
+- Gère ta table avec `crontab -l` (afficher) et `crontab -e` (modifier), sans éditer les fichiers système à la main[^man-crontab-1].
+- Une ligne suit l'ordre `minute heure jour_du_mois mois jour_semaine commande`, avec `*` pour « tout » et `*/N` pour un intervalle régulier[^man-crontab-5].
+- Utilise toujours des chemins absolus et ajoute `>> /chemin/fichier.log 2>&1` pour garder la trace des erreurs[^man-cron][^gnu-bash-redirections].
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="bash: ./prep_karite.sh: Permission denied">
+
+**Symptôme** : tu lances `./prep_karite.sh` et le terminal affiche `bash: ./prep_karite.sh: Permission denied` (code de sortie `126`)[^bash-exit-status].
+
+**Cause** : le fichier existe, mais son droit d'exécution (`x`) n'est pas activé[^bash-scripts].
+
+**Correction** : ajoute le droit d'exécution avec `chmod +x prep_karite.sh`, puis relance `./prep_karite.sh`[^man-chmod].
+
+</Erreur>
+
+<Erreur titre="NOM: command not found lors d'une affectation">
+
+**Symptôme** : tu écris `NOM = "Kara"` et bash répond `NOM: command not found`.
+
+**Cause** : bash découpe la ligne sur les espaces et croit que `NOM` est le nom d'une commande à lancer[^bash-params].
+
+**Correction** : retire les espaces autour du signe `=` et écris `NOM="Kara"`[^bash-params].
+
+</Erreur>
+
+<Erreur titre="[: missing `]' ou comparaison numérique fausse">
+
+**Symptôme** : `[ -f pages/karite.md]` affiche ``[: missing `]'``, ou bien `[[ "10" > "2" ]]` renvoie faux.
+
+**Cause** : `[` est une commande qui exige un espace avant `]`[^bourne-builtins], et `>` compare des textes en ordre alphabétique au lieu de comparer des nombres[^bash-cond-expr].
+
+**Correction** : utilise `[[ ... ]]` avec des espaces autour des crochets et les opérateurs `-eq`, `-ne`, `-gt`, `-lt`, `-ge`, `-le` pour les entiers[^bash-cond-expr].
+
+</Erreur>
+
+<Erreur titre="WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!">
+
+**Symptôme** : à la connexion `ssh`, le terminal affiche `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` et bloque l'accès par mot de passe[^man-ssh].
+
+**Cause** : la clé publique du serveur ne correspond plus à celle enregistrée dans `~/.ssh/known_hosts` (serveur réinstallé ou interception réseau)[^man-ssh].
+
+**Correction** : vérifie d'abord auprès de l'hébergeur si le serveur a été réinstallé. Si c'est confirmé, retire l'ancienne clé avec `ssh-keygen -R hote`[^man-ssh-keygen].
+
+</Erreur>
+
+<Erreur titre="return: kara-20261223.tar.gz: numeric argument required">
+
+**Symptôme** : tu écris `return "kara-20261223.tar.gz"` dans une fonction et bash affiche `numeric argument required` avec le code `2`.
+
+**Cause** : en bash, `return` n'accepte qu'un code de sortie entier entre `0` et `255`, jamais du texte[^bash-exit-status][^bourne-builtins].
+
+**Correction** : affiche le texte avec `echo` et capture-le avec `"$(ma_fonction)"`[^bash-cmd-sub].
+
+</Erreur>
+
+<Erreur titre="La tâche marche dans le terminal mais échoue dans cron">
+
+**Symptôme** : ton script fonctionne quand tu le lances à la main, mais échoue dans `crontab -e` avec `command not found` ou `No such file or directory`.
+
+**Cause** : `cron` impose un `PATH` restreint et démarre dans ton dossier personnel (`HOME`), pas dans le dossier du projet[^man-cron][^man-crontab-5].
+
+**Correction** : utilise des chemins absolus dans la crontab et dans le script, et redirige les logs avec `>> /chemin/fichier.log 2>&1`[^man-cron][^gnu-bash-redirections].
+
+</Erreur>
+
+<Resume>
+
+- Un **script shell** commence par le **shebang** `#!/usr/bin/env bash` et `set -euo pipefail`. Rends-le exécutable avec `chmod +x script.sh` et lance-le avec `./script.sh`.
+- Affecte une variable sans espace autour de `=` (`NOM="Kara"`), entoure toujours tes variables de guillemets doubles (`"$NOM"`, `"$@"`) pour bloquer le *word splitting*, et capture la sortie d'une commande avec `$(...)`.
+- Lis les arguments passés au script avec `$1`, `$2`, `$#` et `"$@"`, et demande une saisie clavier sur `stdin` avec `read -r`.
+- En shell, `if` et `while` testent le **code de retour** d'une commande (`0` = vrai, non nul = faux). Préfère `[[ ... ]]` à `[ ... ]` et choisis les bons opérateurs pour les fichiers (`-f`, `-d`, `-s`), les chaînes (`=`, `-z`) et les entiers (`-eq`, `-gt`, `-lt`).
+- Répète des actions sur une liste connue avec `for` ou tant qu'une condition reste vraie avec `while`.
+- Connecte-toi à un serveur distant avec `ssh` (empreinte vérifiée dans `~/.ssh/known_hosts`, raccourcis dans `~/.ssh/config`), copie ponctuellement avec `scp -P` et synchronise uniquement les différences avec `rsync -avz`.
+- Découpe tes scripts avec des fonctions `nom() { ... }`, isole leurs variables avec `local`, renvoie un statut entier (`0` à `255`) avec `return` et renvoie du texte via `echo` capturé par `"$(...)"`.
+- Planifie tes scripts avec `crontab -e` sur 5 champs (`minute heure jour mois jour_semaine commande`), en utilisant des chemins absolus et `>> /chemin/fichier.log 2>&1` pour conserver les logs.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `bash` | — | Le shell d'Ubuntu et de la plupart des Linux ; son invite ressemble à `awa@pc:~$` | « bache » |
+| `boucle` (la) | *loop* | Structure (`for`, `while`) qui répète un bloc d'instructions plusieurs fois | — |
+| `caractère d'échappement` (le) | *escape character* | Caractère (souvent `\` en bash) qui retire au caractère suivant son sens spécial pour le faire lire littéralement | — |
+| `chmod` | *change mode* | Commande Linux qui modifie les droits d'accès (`rwx`) d'un fichier ou d'un dossier | « cé-ach-mod » |
+| `client` (le) | *client* | Programme ou machine qui initie une connexion pour demander un service à un serveur (`ssh`, navigateur web) | — |
+| `code de retour` (le) | *exit status*, code de sortie | Nombre entier (`0` à `255`) renvoyé par une commande ou un script à sa fin (`0` indique le succès) | — |
+| `condition` (la) | *condition* | Expression ou commande évaluée pour choisir quelle branche d'un programme exécuter | — |
+| `cron` | — | Service système (démon) sous Linux qui exécute des commandes automatiquement selon un calendrier | « kronn » |
+| `crontab` (la) | *cron table* | Fichier de configuration (et commande) listant les tâches planifiées d'un utilisateur pour `cron` | « kronn-tab » |
+| `démon` (le) | *daemon* | Programme qui tourne en arrière-plan sur le système sans interaction directe avec l'utilisateur | — |
+| `empreinte` (l', f.) | *fingerprint* | Résumé court et unique d'une clé publique permettant de vérifier l'identité d'un serveur SSH | — |
+| `local` | — | Mot-clé bash qui restreint la portée d'une variable à la fonction en cours et à ses sous-fonctions | — |
+| `paramètre positionnel` (le) | *positional parameter* | Variable numérotée (`$1`, `$2`, …) qui reçoit automatiquement un argument passé au script ou à une fonction | — |
+| `PATH` (le) | — | Variable d'environnement listant les dossiers où le shell cherche les commandes exécutables | « pass » |
+| `port` (le) | *port* | Numéro (`22` par défaut pour SSH) qui identifie un service précis sur une machine en réseau | — |
+| `script shell` (le) | *shell script* | Fichier texte contenant des commandes shell exécutées d'un coup par un interpréteur comme bash | « skript chèl » |
+| `serveur` (le) | *server* | Machine ou programme (`sshd`) qui attend les connexions entrantes et fournit un service à distance | — |
+| `shebang` (le) | `#!` | Première ligne d'un script (`#!/usr/bin/env bash`) qui indique au système quel interpréteur doit lire le fichier | « chi-bang » |
+| `SSH` (le) | *Secure Shell* | Protocole et outil qui ouvrent une connexion chiffrée et authentifiée vers une machine distante | « ès-ès-ach » |
+| `stderr` | *standard error* | Flux de sortie réservé aux messages d'erreur et diagnostics | « ès-té-dé-è-reur » |
+| `stdin` | *standard input*, entrée standard | Flux d'entrée (descripteur 0) où une commande comme `read` lit ses données | « ès-té-dé-inn » |
+| `stdout` | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur 1), capturé par `$(...)` | « ès-té-dé-aout » |
+| `substitution de commande` (la) | *command substitution* | Syntaxe `$(commande)` qui exécute une commande et remplace l'expression par sa sortie standard | — |
+| `variable shell` (la) | *shell variable* | Variable définie dans la session ou le script en cours (`NOM="valeur"`), sans espace autour de `=` | — |
+| `word splitting` (le) | découpage en mots | Opération par laquelle bash découpe le résultat d'une expansion non protégée sur les caractères de `$IFS` (espaces, tabulations, sauts de ligne) | « weurd spli-ting » |
+
+</Vocabulaire>
+
+[^bash-scripts]: Free Software Foundation, [« Shell Scripts (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Scripts.html) (anglais), consultée le 23 décembre 2026.
+[^bash-comments]: Free Software Foundation, [« Comments (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Comments.html) (anglais), consultée le 23 décembre 2026.
+[^man-chmod]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: chmod - change file mode bits »](https://manpages.ubuntu.com/manpages/noble/en/man1/chmod.1.html) (anglais), consultée le 23 décembre 2026.
+[^bash-set]: Free Software Foundation, [« The Set Builtin (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html) (anglais), consultée le 23 décembre 2026.
+[^bash-exit-status]: Free Software Foundation, [« Exit Status (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html) (anglais), consultée le 23 décembre 2026.
+[^bash-special-params]: Free Software Foundation, [« Special Parameters (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Special-Parameters.html) (anglais), consultée le 23 décembre 2026.
+[^bourne-builtins]: Free Software Foundation, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-params]: Free Software Foundation, [« Shell Parameters (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Parameters.html) (anglais), consultée le 23 décembre 2026.
+[^bash-param-exp]: Free Software Foundation, [« Shell Parameter Expansion (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Parameter-Expansion.html) (anglais), consultée le 23 décembre 2026.
+[^bash-word-splitting]: Free Software Foundation, [« Word Splitting (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Word-Splitting.html) (anglais), consultée le 23 décembre 2026.
+[^bash-double-quotes]: Free Software Foundation, [« Double Quotes (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Double-Quotes.html) (anglais), consultée le 23 décembre 2026.
+[^bash-single-quotes]: Free Software Foundation, [« Single Quotes (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Single-Quotes.html) (anglais), consultée le 23 décembre 2026.
+[^bash-cmd-sub]: Free Software Foundation, [« Command Substitution (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Command-Substitution.html) (anglais), consultée le 23 décembre 2026.
+[^bash-pos-params]: Free Software Foundation, [« Positional Parameters (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Positional-Parameters.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins]: Free Software Foundation, [« Bash Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-cond-constructs]: Free Software Foundation (GNU Bash Reference Manual), [« Conditional Constructs (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Conditional-Constructs.html) (anglais), consultée le 23 décembre 2026.
+[^bash-loops]: Free Software Foundation (GNU Bash Reference Manual), [« Looping Constructs (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Looping-Constructs.html) (anglais), consultée le 23 décembre 2026.
+[^man-test]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: test - check file types and compare values »](https://manpages.ubuntu.com/manpages/noble/en/man1/test.1.html) (anglais), consultée le 23 décembre 2026.
+[^bash-cond-expr]: Free Software Foundation (GNU Bash Reference Manual), [« Bash Conditional Expressions (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Conditional-Expressions.html) (anglais), consultée le 23 décembre 2026.
+[^man-sshd]: Canonical Ltd. / OpenSSH, [« Ubuntu Manpage: sshd - OpenSSH daemon »](https://manpages.ubuntu.com/manpages/noble/en/man8/sshd.8.html) (anglais), consultée le 23 décembre 2026.
+[^man-ssh]: Canonical Ltd. / OpenSSH, [« Ubuntu Manpage: ssh - OpenSSH remote login client »](https://manpages.ubuntu.com/manpages/noble/en/man1/ssh.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-scp]: Canonical Ltd. / OpenSSH, [« Ubuntu Manpage: scp - OpenSSH secure file copy »](https://manpages.ubuntu.com/manpages/noble/en/man1/scp.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-rsync]: Samba Team / rsync, [« rsync(1) manpage »](https://download.samba.org/pub/rsync/rsync.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-ssh-config]: Canonical Ltd. / OpenSSH, [« Ubuntu Manpage: ssh_config - OpenSSH client configuration file »](https://manpages.ubuntu.com/manpages/noble/en/man5/ssh_config.5.html) (anglais), consultée le 23 décembre 2026.
+[^man-ssh-keygen]: OpenBSD / OpenSSH, [« ssh-keygen(1) - OpenBSD manual pages »](https://man.openbsd.org/ssh-keygen.1) (anglais), consultée le 23 décembre 2026.
+[^bash-functions]: Free Software Foundation, [« Shell Functions (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Functions.html) (anglais), consultée le 23 décembre 2026.
+[^man-cron]: Canonical Ltd. / Vixie Cron, [« Ubuntu Manpage: cron - daemon to execute scheduled commands (Vixie Cron) »](https://manpages.ubuntu.com/manpages/jammy/en/man8/cron.8.html) (anglais), consultée le 23 décembre 2026.
+[^man-crontab-5]: Canonical Ltd. / Vixie Cron, [« Ubuntu Manpage: crontab - tables for driving cron »](https://manpages.ubuntu.com/manpages/jammy/en/man5/crontab.5.html) (anglais), consultée le 23 décembre 2026.
+[^man-crontab-1]: Canonical Ltd. / Vixie Cron, [« Ubuntu Manpage: crontab - maintain crontab files for individual users (Vixie Cron) »](https://manpages.ubuntu.com/manpages/jammy/en/man1/crontab.1.html) (anglais), consultée le 23 décembre 2026.
+[^gnu-bash-redirections]: Free Software Foundation, [« Redirections (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Redirections.html) (anglais), consultée le 23 décembre 2026.

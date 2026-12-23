@@ -494,6 +494,21 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | variable shell (la) | B | *shell variable* | Variable définie dans la session shell en cours (`NOM=valeur`), non transmise aux sous-programmes tant qu'elle n'est pas exportée | — | 0.2 |
 | `Vim` | A | — | Éditeur de texte modal en terminal, souvent configuré par défaut sur les systèmes Unix (quitter sans sauver avec `:q!`) | « vim » | 0.2 |
 | `zsh` | A | Z shell | Interpréteur de commandes Unix utilisé par défaut sur macOS récent, dont le fichier de configuration est `~/.zshrc` | « zède-ès-ach » | 0.2 |
+| client (le) | B | *client* | Programme ou machine qui initie une connexion pour demander un service à un serveur (`ssh`, navigateur web) | — | 0.2 |
+| code de retour (le) | B | *exit status*, code de sortie | Nombre entier (`0` à `255`) renvoyé par une commande ou un script à sa fin ; `0` indique le succès | — | 0.2 |
+| condition (la) | B | *condition* | Expression ou commande évaluée pour choisir quelle branche d'un programme exécuter | — | 0.2 |
+| `cron` | A | — | Service système (démon) sous Linux qui exécute des commandes automatiquement selon un calendrier | « kronn » | 0.2 |
+| `crontab` (la) | A | *cron table* | Fichier de configuration (et commande) listant les tâches planifiées d'un utilisateur pour `cron` | « kronn-tab » | 0.2 |
+| démon (le) | B | *daemon* | Programme qui tourne en arrière-plan sur le système sans interaction directe avec l'utilisateur | — | 0.2 |
+| empreinte (l', f.) | B | *fingerprint* | Résumé court et unique d'une clé publique permettant de vérifier l'identité d'un serveur SSH | — | 0.2 |
+| `local` | A | — | Mot-clé bash qui restreint la portée d'une variable à la fonction en cours et à ses sous-fonctions | — | 0.2 |
+| paramètre positionnel (le) | B | *positional parameter* | Variable numérotée (`$1`, `$2`, …) qui reçoit automatiquement un argument passé au script ou à une fonction | — | 0.2 |
+| script shell (le) | B | *shell script* | Fichier texte contenant des commandes shell exécutées d'un coup par un interpréteur comme bash | « skript chèl » | 0.2 |
+| serveur (le) | B | *server* | Machine ou programme (`sshd`) qui attend les connexions entrantes et fournit un service à distance | — | 0.2 |
+| shebang (le) | A | `#!` | Première ligne d'un script (`#!/usr/bin/env bash`) qui indique au système quel interpréteur doit lire le fichier | « chi-bang » | 0.2 |
+| SSH (le) | A | *Secure Shell* | Protocole et outil qui ouvrent une connexion chiffrée et authentifiée vers une machine distante | « ès-ès-ach » | 0.2 |
+| substitution de commande (la) | B | *command substitution* | Syntaxe `$(commande)` qui exécute une commande et remplace l'expression par sa sortie standard | — | 0.2 |
+| word splitting (le) | A | découpage en mots | Opération par laquelle bash découpe le résultat d'une expansion non protégée sur les caractères de `$IFS` (espaces, tabulations, sauts de ligne) | « weurd spli-ting » | 0.2 |
 
 ## Données et machine learning
 
