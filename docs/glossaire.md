@@ -477,6 +477,23 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `yield from` | A | *subgenerator delegation* | Syntaxe Python qui délègue directement la production des valeurs à un autre itérable ou sous-générateur | « yild from » | 0.1 |
 | ZeroDivisionError (la) | A | division par zéro | Exception levée par Python quand on tente de diviser par zéro (`/`, `//` ou `%`) | « zi-ro di-vi-jeun è-reur » | 0.1 |
 | zip | A | — | Fonction intégrée qui parcourt plusieurs itérables en parallèle élément par élément (avec `strict=True` depuis Python 3.10) | « zip » | 0.1 |
+| archive (l', f.) | B | *archive* | Fichier unique qui regroupe plusieurs fichiers et dossiers en conservant leur structure, souvent avec compression | — | 0.2 |
+| `buffer` (le) | A | tampon | Zone de mémoire temporaire où un éditeur comme `nano` garde le texte avant de l'enregistrer sur le disque | « beu-feur » | 0.2 |
+| `builtin` (le) | A | commande interne | Commande intégrée directement dans le shell (`cd`, `echo`, `export`), exécutée sans chercher de fichier dans `$PATH` | « bil-tinn » | 0.2 |
+| `chmod` | A | *change mode* | Commande Linux qui modifie les droits d'accès (`rwx`) d'un fichier ou d'un dossier, en mode symbolique ou octal | « cé-ach-mod » | 0.2 |
+| `chown` | A | *change owner* | Commande Linux qui modifie l'utilisateur propriétaire ou le groupe associé à un fichier ou un dossier | « cé-ach-ôwn » | 0.2 |
+| `curl` | A | — | Outil en ligne de commande pour transférer des données ou lire des en-têtes depuis une URL (HTTP, HTTPS, FTP) | « keurl » | 0.2 |
+| droits (les, m.) | B | *permissions* | Règles (`r` lecture, `w` écriture, `x` exécution ou traversée) qui fixent ce que le propriétaire (`u`), le groupe (`g`) et les autres (`o`) peuvent faire sur un fichier ou un dossier | — | 0.2 |
+| gestionnaire de paquets (le) | B | *package manager* | Outil (`apt` sous Ubuntu) qui automatise la recherche, l'installation, la mise à jour et la suppression des logiciels et de leurs dépendances | — | 0.2 |
+| `nano` | A | — | Éditeur de texte simple et sans mode utilisable directement dans le terminal | « na-no » | 0.2 |
+| `PID` (le) | A | *Process ID*, identifiant de processus | Numéro entier unique attribué par le système à chaque processus actif | « pé-i-dé » | 0.2 |
+| processus (le) | B | *process* | Instance d'un programme en cours d'exécution, avec sa mémoire propre et un `PID` | — | 0.2 |
+| shell de connexion (le) | B | *login shell* | Session shell démarrée lors d'une connexion (SSH ou `--login`), qui lit `/etc/profile` et `~/.bash_profile` | — | 0.2 |
+| signal (le) | B | *signal* | Message court envoyé par le noyau ou un utilisateur à un processus pour l'interrompre ou l'arrêter (`SIGINT`, `SIGTERM`, `SIGKILL`) | — | 0.2 |
+| `tar` | A | *tape archiver* | Utilitaire Linux qui assemble plusieurs fichiers et dossiers en une archive (souvent compressée en `.tar.gz` avec `-z`) | « tar » | 0.2 |
+| variable shell (la) | B | *shell variable* | Variable définie dans la session shell en cours (`NOM=valeur`), non transmise aux sous-programmes tant qu'elle n'est pas exportée | — | 0.2 |
+| `Vim` | A | — | Éditeur de texte modal en terminal, souvent configuré par défaut sur les systèmes Unix (quitter sans sauver avec `:q!`) | « vim » | 0.2 |
+| `zsh` | A | Z shell | Interpréteur de commandes Unix utilisé par défaut sur macOS récent, dont le fichier de configuration est `~/.zshrc` | « zède-ès-ach » | 0.2 |
 
 ## Données et machine learning
 

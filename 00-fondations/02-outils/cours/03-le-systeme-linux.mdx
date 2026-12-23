@@ -1,0 +1,1783 @@
+---
+id: "0.2"
+chapitre: 3
+titre: "Le système Linux"
+parcours: "00-fondations"
+objectifs: [O1]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-23
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O1** — Gérer les droits sur les fichiers (`chmod`, `chown`) et installer des paquets (`sudo`, `apt`). Configurer ton environnement (`$PATH`, `alias`, `~/.bashrc`), contrôler les processus (`ps`, `top`, `kill`, `&`, `jobs`, `fg`), éditer avec `nano` et manipuler des archives (`curl`, `zip`, `tar`).
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 1 (« Le terminal ») : tu sais naviguer dans les dossiers, utiliser `ls -l`, les redirections (`>`, `>>`) et les pipes (`|`).
+- Le chapitre 2 (« Traiter du texte au terminal ») : tu sais inspecter et filtrer du texte avec `grep`, `head` et `tr`.
+- Le module `0.1` (« Python pour l'ingénieur ») : tu connais les notions de script, d'environnement virtuel (`venv`) et de `pip`.
+- Aucun compte externe : la majorité des commandes tournent hors ligne (moins de 100 Mo de RAM). Seuls `curl` et `apt` demandent une connexion ponctuelle, avec taille vérifiable avant téléchargement (`64,2 ko` pour `jq` sur Ubuntu 24.04)[^ubuntu-pkg-jq].
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha préparent la mise en ligne du site de la coopérative de karité de Kara. Dès qu'ils passent des tests locaux à un vrai environnement Linux, de nouveaux blocages apparaissent. Un script refuse de se lancer (`Permission denied`), un outil manque sur Ubuntu, une commande personnelle reste introuvable, ou un serveur bloque leur terminal. Sur leur forfait mobile limité, ils doivent aussi télécharger et empaqueter leurs fichiers sans gaspiller de données.
+
+Ce chapitre te donne la maîtrise du système Linux en sept étapes :
+
+- leçon 1 : lire et régler les droits d'accès (`chmod`, `chown`) ;
+- leçon 2 : installer et nettoyer des logiciels système (`sudo`, `apt`) ;
+- leçon 3 : configurer les variables d'environnement et `$PATH` ;
+- leçon 4 : créer des raccourcis durables (`alias`, `~/.bashrc`) ;
+- leçon 5 : observer, lancer en arrière-plan et arrêter des processus (`ps`, `top`, `kill`, `&`, `jobs`, `fg`) ;
+- leçon 6 : modifier un fichier dans le terminal (`nano` et sortie d'urgence de `Vim`) ;
+- leçon 7 : télécharger et gérer des archives (`curl`, `zip`, `tar`).
+
+</Pourquoi>
+
+<Notion id="droits" titre="Les droits sur les fichiers">
+
+À Lomé, Koffi et Aïcha préparent la mise en ligne du site de la coopérative de karité de Kara. Aïcha vient d'écrire un script nommé `deploy.sh` pour envoyer les pages sur le serveur. Elle tape `./deploy.sh` dans son terminal, et le système lui répond aussitôt `Permission denied`. En parallèle, elle veut empêcher que d'autres comptes sur le serveur modifient le fichier de configuration du site.
+
+Pour débloquer son script et protéger sa configuration, tu dois gérer les **droits** (*permissions*) sous Linux[^gnu-mode-structure].
+
+### Lire les droits avec `ls -l`
+
+Sous Linux, chaque fichier et chaque dossier appartient à un utilisateur précis et à un groupe d'utilisateurs[^gnu-mode-structure]. Le système distingue donc trois catégories d'accès[^gnu-mode-structure] :
+
+- **u** (*user*) : le propriétaire du fichier[^man-chmod].
+- **g** (*group*) : les autres membres du groupe associé au fichier[^man-chmod].
+- **o** (*others*) : tous les autres utilisateurs du système[^man-chmod].
+
+Pour voir ces informations, lance `ls -l`. Au début de chaque ligne, `ls -l` affiche dix caractères dans le cas standard. Viennent ensuite le nombre de liens, le propriétaire, le groupe, la taille, la date et le nom[^gnu-ls].
+
+Le premier caractère indique le type de l'élément[^gnu-ls] :
+
+- `-` désigne un fichier ordinaire[^gnu-ls].
+- `d` désigne un dossier (*directory*)[^gnu-ls].
+- `l` désigne un lien symbolique (un raccourci vers un autre chemin)[^gnu-ls].
+
+Les neuf caractères suivants forment trois blocs de trois lettres : `u`, `g`, puis `o`[^gnu-mode-structure]. Dans chaque bloc, l'ordre reste fixe : `r` (*read*, lecture), `w` (*write*, écriture) et `x` (*execute*, exécution)[^man-chmod]. Un tiret `-` à la place d'une lettre signifie que ce droit est absent[^gnu-ls].
+
+Par exemple, `-rw-r--r--` décrit un fichier ordinaire (`-`). Le propriétaire a la lecture et l'écriture (`rw-`). Le groupe a seulement la lecture (`r--`). Les autres ont aussi seulement la lecture (`r--`).
+
+### Fichier vs dossier : le rôle clé du droit `x`
+
+Les trois lettres `r`, `w` et `x` existent aussi bien sur les fichiers que sur les dossiers[^gnu-mode-structure]. Mais leur effet concret change selon la nature de l'élément[^gnu-mode-structure] :
+
+| Droit | Sur un fichier ordinaire | Sur un dossier |
+| --- | --- | --- |
+| `r` (lecture) | Lire le contenu du fichier[^gnu-mode-structure] | Lister les noms contenus dans le dossier (`ls`)[^gnu-mode-structure] |
+| `w` (écriture) | Modifier le contenu du fichier[^gnu-mode-structure] | Créer ou supprimer des fichiers dans ce dossier[^gnu-mode-structure] |
+| `x` (exécution) | Lancer le fichier comme un programme[^gnu-mode-structure] | Entrer dans le dossier (`cd`) et accéder à ses fichiers[^gnu-mode-structure] |
+
+Ce tableau révèle un point souvent piégeux pour les débutants. Sur un dossier, le droit `x` ne sert pas à « exécuter » le dossier. Il donne le droit de le traverser pour atteindre ce qu'il contient[^gnu-mode-structure].
+
+Sans le droit `x` sur un dossier, tu ne peux pas faire `cd` dedans. Tu ne peux pas non plus ouvrir un fichier dedans, même avec `r` sur ce fichier[^man-path-resolution]. Inversement, avec `x` sans `r`, tu peux ouvrir un fichier dont tu connais le nom exact[^man-path-resolution]. En revanche, `ls` refusera d'afficher la liste du dossier[^gnu-mode-structure].
+
+### Pourquoi `Permission denied` apparaît
+
+Chaque fois que tu lances une commande sur un fichier ou un dossier, le système vérifie ton compte. Il regarde d'abord si tu es le propriétaire (`u`)[^man-path-resolution]. Sinon, il regarde si tu appartiens au groupe du fichier (`g`)[^man-path-resolution]. Dans le cas contraire, il applique les droits des autres (`o`)[^man-path-resolution].
+
+Si le droit demandé manque dans ta catégorie, le noyau Linux bloque l'action. Le programme reçoit alors le code d'erreur `EACCES`, que le terminal affiche sous la forme `Permission denied`[^glibc-errors]. Ce message veut dire que le fichier existe bien, mais que tes droits actuels interdisent l'opération tentée[^glibc-errors].
+
+### Modifier les droits avec `chmod`
+
+Pour modifier les droits d'un fichier ou d'un dossier, tu utilises la commande **chmod** (*change mode*)[^man-chmod]. Elle accepte deux notations : le mode symbolique et le mode octal[^man-chmod]. Seul le propriétaire du fichier ou un compte privilégié (`root`) peut changer ses droits[^man-chmod-2].
+
+#### Le mode symbolique (`u+x`, `go-w`)
+
+Le mode symbolique est très lisible parce qu'il modifie un droit précis sans toucher aux autres[^man-chmod]. Il s'écrit en trois morceaux collés : qui (`u`, `g`, `o` ou `a`), l'opérateur, puis les droits (`r`, `w`, `x`)[^man-chmod]. L'opérateur vaut `+` pour ajouter, `-` pour retirer, ou `=` pour fixer exactement[^man-chmod].
+
+- `chmod u+x deploy.sh` ajoute le droit d'exécution au propriétaire uniquement[^man-chmod].
+- `chmod go-w config.env` retire le droit d'écriture au groupe et aux autres[^man-chmod].
+- `chmod a+r README.md` donne le droit de lecture à tout le monde (`a` vaut pour `ugo`)[^man-chmod].
+
+Tu peux combiner plusieurs changements en les séparant par une virgule, sans espace : `chmod u+x,go-w deploy.sh`[^man-chmod].
+
+#### Le mode octal (`755`, `644`)
+
+Le mode octal utilise trois chiffres entre `0` et `7` : pour `u`, `g` et `o`[^gnu-numeric-modes]. Chaque droit vaut un nombre fixe : `r` vaut `4`, `w` vaut `2` et `x` vaut `1`[^gnu-numeric-modes]. Pour obtenir le chiffre d'un bloc, tu additionnes les valeurs des droits voulus[^gnu-numeric-modes] :
+
+- `7` (`4 + 2 + 1`) donne `rwx` (tous les droits)[^gnu-numeric-modes].
+- `5` (`4 + 0 + 1`) donne `r-x` (lecture et exécution).
+- `6` (`4 + 2 + 0`) donne `rw-` (lecture et écriture).
+- `4` (`4 + 0 + 0`) donne `r--` (lecture seule).
+- `0` (`0 + 0 + 0`) ne donne aucun droit (`---`)[^gnu-numeric-modes].
+
+Deux combinaisons reviennent sans cesse dans les projets web et Python :
+
+- `chmod 755 deploy.sh` règle `rwxr-xr-x`. Le propriétaire fait tout ; le groupe et les autres peuvent lire et exécuter. C'est le réglage classique des scripts et des dossiers publics.
+- `chmod 644 config.env` règle `rw-r--r--`. Le propriétaire lit et modifie ; le groupe et les autres lisent seulement. C'est le réglage classique des fichiers de texte, pages HTML ou scripts Python importés.
+
+Contrairement au mode symbolique, le mode octal remplace d'un coup les neuf bits de droits[^gnu-numeric-modes]. Il ne tient pas compte des droits précédents[^gnu-numeric-modes].
+
+<Attention>
+
+N'applique jamais `chmod 777` par réflexe pour faire disparaître une erreur. Ce mode donne à tous les utilisateurs du système le droit de modifier ou d'exécuter ton fichier. Sur un serveur partagé, c'est une faille de sécurité directe.
+
+</Attention>
+
+### Changer de propriétaire avec `chown`
+
+Parfois, les droits `rwx` sont bons, mais le fichier appartient au mauvais compte. Par exemple, un fichier créé avec `sudo` appartient souvent à `root`. Dans ce cas, `chmod` ne suffit pas pour te rendre la propriété du fichier.
+
+La commande **chown** (*change owner*) sert à changer le propriétaire, le groupe, ou les deux à la fois[^gnu-chown]. Sa syntaxe courante s'écrit `chown utilisateur:groupe fichier`[^gnu-chown]. Par exemple, `sudo chown aicha:karite deploy.sh` donne le fichier à l'utilisateur `aicha` et au groupe `karite`[^gnu-chown]. Seul un compte privilégié (`root`, via `sudo`, que tu verras en détail à la leçon suivante) peut transférer un fichier à un autre utilisateur[^man-chown-2].
+
+### L'analogie du bâtiment de la coopérative
+
+Imagine le bâtiment de la coopérative à Kara. Trois badges existent : la directrice (`u`), l'équipe (`g`) et les visiteurs (`o`). Chaque badge porte trois cases.
+
+La case `r` autorise à lire le tableau d'affichage. La case `w` autorise à écrire dessus. La case `x` permet d'actionner une machine ou d'ouvrir un bureau. Sans `x` sur la porte d'un bureau, tu restes bloqué dans le couloir. Tu ne peux pas lire le cahier dedans, même avec `r` sur ce cahier.
+
+Cette analogie a une limite claire. Dans la vie réelle, la directrice peut prêter son badge à un stagiaire. Sous Linux, un fichier n'a qu'un propriétaire et qu'un groupe. Seul le propriétaire ou `root` modifie les droits avec `chmod`[^man-chmod-2].
+
+![Schéma de lecture des droits ls -l : le premier caractère indique le type (- pour fichier, d pour dossier), suivi de trois blocs de trois lettres pour le propriétaire (u), le groupe (g) et les autres (o), avec les valeurs octales r=4, w=2, x=1 (exemple rwxr-xr-x = 755).](./assets/droits-schema.svg)
+
+<Exemple titre="Exemple 1 : lire ls -l et rendre un script exécutable avec chmod u+x">
+
+Aïcha vient de créer `deploy.sh` dans son dossier de projet sous Ubuntu. Elle tente de le lancer, puis inspecte ses droits avec `ls -l`. Elle ajoute ensuite le droit d'exécution avec `chmod u+x`.
+
+```bash
+./deploy.sh
+ls -l deploy.sh
+chmod u+x deploy.sh
+ls -l deploy.sh
+./deploy.sh
+```
+
+Exemple de sortie conforme au manuel GNU Coreutils et à Ubuntu 24.04 (relevé le 23 décembre 2026)[^gnu-ls][^man-chmod] :
+
+```text
+bash: ./deploy.sh: Permission denied
+-rw-r--r-- 1 aicha aicha 142 Dec 23 09:15 deploy.sh
+-rwxr--r-- 1 aicha aicha 142 Dec 23 09:15 deploy.sh
+Déploiement du site de Kara terminé.
+```
+
+Au départ, `ls -l` affiche `-rw-r--r--` : le fichier ordinaire (`-`) n'a aucun `x`. Après `chmod u+x`, seul le premier bloc passe à `rwx`, ce qui suffit à Aïcha pour exécuter `./deploy.sh`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : sécuriser une configuration avec go-w et régler 755 / 644">
+
+Koffi et Aïcha partagent un dossier de projet sur le serveur de la coopérative. Koffi vérifie les droits du fichier `config.env` et du script `deploy.sh`. Il retire l'écriture à `g` et `o` sur `config.env` avec `chmod go-w`. Ensuite, il passe `deploy.sh` en `755` pour que l'équipe puisse aussi l'exécuter.
+
+```bash
+ls -l config.env deploy.sh
+chmod go-w config.env
+chmod 755 deploy.sh
+ls -l config.env deploy.sh
+```
+
+Exemple de sortie conforme au manuel GNU Coreutils et à Ubuntu 24.04 (relevé le 23 décembre 2026)[^gnu-ls][^man-chmod] :
+
+```text
+-rw-rw-rw- 1 koffi karite 210 Dec 23 09:20 config.env
+-rwx------ 1 koffi karite 142 Dec 23 09:20 deploy.sh
+-rw-r--r-- 1 koffi karite 210 Dec 23 09:22 config.env
+-rwxr-xr-x 1 koffi karite 142 Dec 23 09:22 deploy.sh
+```
+
+Avant le réglage, tout le monde pouvait modifier `config.env` (`rw-rw-rw-`). Après `chmod go-w`, seul `koffi` garde le droit `w` (`chmod 644` aurait donné le même résultat). De son côté, `deploy.sh` passe en `rwxr-xr-x` (`755`). Le groupe `karite` et les autres peuvent désormais le lire et le lancer.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège du droit x sur un dossier">
+
+Koffi crée un dossier `archives_kara` pour ranger les factures de la coopérative. Il essaie d'appliquer `chmod 644 archives_kara` en pensant le protéger en lecture seule. Il tente ensuite d'entrer dans le dossier avec `cd`.
+
+```bash
+chmod 644 archives_kara
+ls -ld archives_kara
+cd archives_kara
+chmod 755 archives_kara
+cd archives_kara
+```
+
+Exemple de sortie conforme au manuel GNU Coreutils et à Ubuntu 24.04 (relevé le 23 décembre 2026)[^gnu-ls][^man-chmod] :
+
+```text
+drw-r--r-- 2 koffi karite 4096 Dec 23 09:30 archives_kara
+bash: cd: archives_kara: Permission denied
+```
+
+Avec `644`, le dossier `archives_kara` (`d` au début) n'a plus le droit `x`. L'option `-d` de `ls -ld` affiche les droits du dossier lui-même au lieu de lister son contenu. Elle montre `drw-r--r--` : même `koffi`, pourtant propriétaire, reçoit `Permission denied` quand il tape `cd archives_kara`. En rétablissant `755` (`drwxr-xr-x`), il peut de nouveau entrer dans le dossier.
+
+</Exemple>
+
+<Erreur titre="bash: ./deploy.sh: Permission denied">
+
+**Symptôme :** Tu lances `./deploy.sh` et le terminal affiche `bash: ./deploy.sh: Permission denied`[^glibc-errors].
+
+**Cause :** Le fichier est un fichier texte ordinaire (`-rw-r--r--`), sans le droit d'exécution `x` pour ton utilisateur[^gnu-mode-structure].
+
+**Correction :** Ajoute le droit `x` au propriétaire avec `chmod u+x deploy.sh`[^man-chmod], puis relance `./deploy.sh`.
+
+</Erreur>
+
+<Erreur titre="chmod 644 sur un dossier bloque l'accès">
+
+**Symptôme :** Après avoir appliqué `chmod 644` sur un dossier (souvent avec `chmod -R 644 .`), `cd dossier` échoue avec `Permission denied`.
+
+**Cause :** Le mode `644` (`rw-r--r--`) retire le bit `x`[^gnu-numeric-modes]. Or, sur un dossier, le droit `x` est indispensable pour le traverser et accéder aux fichiers qu'il contient[^gnu-mode-structure].
+
+**Correction :** Applique `chmod 755` sur les dossiers pour garder `rwx` chez le propriétaire et `r-x` chez les autres :
+
+```bash
+chmod 755 mon_dossier
+```
+
+</Erreur>
+
+<MiniExercice id="droits-1">
+
+Koffi affiche les droits d'un fichier de tarifs avec `ls -l` et obtient la ligne suivante :
+
+```text
+-rw-r----- 1 koffi karite 420 Dec 23 09:10 tarifs.csv
+```
+
+Indique s'il s'agit d'un fichier ou d'un dossier. Précise ensuite ce que peuvent faire `koffi`, un membre du groupe `karite` et un autre utilisateur.
+
+<Solution>
+
+Le premier caractère est `-` : c'est un fichier ordinaire[^gnu-ls].
+
+- `koffi` (bloc `u` : `rw-`) peut lire et modifier le fichier, mais pas l'exécuter.
+- Un membre du groupe `karite` (bloc `g` : `r--`) peut seulement le lire.
+- Un autre utilisateur (bloc `o` : `---`) n'a aucun droit : ni lecture, ni écriture, ni exécution.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="droits-2">
+
+Aïcha a un script `backup.sh` dont les droits actuels sont `-rw-r--r--` (`644`). Elle veut donner les droits `rwxr-xr--`. Ce réglage donne tout à elle, lecture et exécution au groupe, et lecture seule aux autres. Écris la commande `chmod` en mode symbolique (à partir des droits actuels), puis son équivalent en mode octal.
+
+<Solution>
+
+En mode symbolique, pars de `rw-r--r--`. Il suffit d'ajouter `x` à `u` et `g`, sans toucher à `o` :
+
+```bash
+chmod ug+x backup.sh
+```
+
+En mode octal, additionne `r=4`, `w=2`, `x=1` par bloc (`u=7`, `g=5`, `o=4`) :
+
+```bash
+chmod 754 backup.sh
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `ls -l` affiche le type (`-` fichier, `d` dossier) puis les droits `rwx` pour `u`, `g` et `o`[^gnu-ls][^gnu-mode-structure].
+- Sur un fichier, `x` permet de l'exécuter comme programme[^gnu-mode-structure]. Sur un dossier, `x` permet d'y entrer et d'accéder à ses fichiers[^gnu-mode-structure].
+- `chmod` modifie les droits en mode symbolique (`u+x`, `go-w`) ou en mode octal (`r=4`, `w=2`, `x=1`, d'où `755` et `644`)[^man-chmod][^gnu-numeric-modes].
+- Quand un droit manque pour ton compte, le système renvoie `Permission denied` (`EACCES`)[^glibc-errors].
+- `chown utilisateur:groupe fichier` change le propriétaire ou le groupe d'un fichier[^gnu-chown].
+
+</Notion>
+
+<Notion id="sudo-apt" titre="Installer des logiciels avec sudo et apt">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. Ils veulent installer l'outil `jq` sur leur Ubuntu WSL pour lire des fichiers JSON au terminal. Mais quand ils tentent une installation système, Linux bloque l'opération pour protéger les dossiers communs. De plus, ils partagent un forfait mobile limité et veulent connaître la taille exacte avant de télécharger.
+
+Pour installer un outil système proprement, deux mécanismes entrent en jeu. `sudo` donne les droits nécessaires, et `apt` gère les logiciels.
+
+### Obtenir les droits administrateur avec `sudo`
+
+Sous Linux, ton compte utilisateur habituel ne peut modifier que tes propres fichiers dans ton dossier personnel. Les programmes partagés par tout le système vivent dans des dossiers protégés. Le **superutilisateur** (*superuser*, *root*) dispose des droits complets d'administration[^man-sudo][^ubuntu-users].
+
+Sur Ubuntu, la connexion directe au compte `root` est désactivée par défaut pour limiter les accidents[^ubuntu-users]. À la place, tu utilises **sudo** devant une commande précise[^ubuntu-users]. Ce mot permet à un utilisateur autorisé d'exécuter cette commande avec les privilèges administrateur[^man-sudo][^ubuntu-users]. Sur Ubuntu, le premier compte créé à l'installation fait partie du groupe `sudo` et dispose déjà de cette autorisation[^ubuntu-users].
+
+Quand tu lances `sudo`, le terminal demande ton propre mot de passe utilisateur. Tu n'as pas besoin d'un mot de passe `root` séparé[^ubuntu-users]. Par sécurité, rien ne s'affiche à l'écran pendant que tu tapes, même pas d'étoiles. Une fois validé, `sudo` garde ton autorisation en cache pendant 15 minutes dans ce terminal[^man-sudo]. Tu peux donc enchaîner deux ou trois commandes d'administration sans retaper ton mot de passe.
+
+Cette puissance demande de la prudence. Chaque commande lancée avec `sudo` peut être enregistrée dans les journaux du système[^man-sudo]. De plus, `sudo` exécute ce que tu lui donnes sans vérifier si l'action est dangereuse pour tes données. Évite donc de copier-coller une commande `sudo` trouvée en ligne sans comprendre son effet. Évite aussi de lancer un shell complet comme `sudo sh`. Les commandes tapées ensuite échappent alors au contrôle par commande de `sudo`[^man-sudo].
+
+### Gérer les logiciels système avec `apt`
+
+Sous Windows, tu télécharges souvent un fichier d'installation sur un site web. Sous Ubuntu, tu passes plutôt par un **gestionnaire de paquets** (*package manager*) officiel nommé **apt** (pour *Advanced Packaging Tool*)[^ubuntu-pkg]. Un **paquet** (*package*) est une archive `.deb` préparée par Ubuntu qui contient un logiciel prêt à installer[^ubuntu-pkg].
+
+Plutôt que de contacter internet à chaque recherche, `apt` maintient sur ton disque un **index des paquets** (*package index*)[^ubuntu-pkg]. Cet index est une base locale qui liste les logiciels disponibles dans les dépôts configurés sous `/etc/apt/sources.list.d`[^ubuntu-pkg]. Pour travailler sur des informations récentes, tu dois d'abord rafraîchir cet index avec `sudo apt update`[^ubuntu-pkg][^man-apt]. Cette commande télécharge uniquement la liste des versions disponibles, sans installer ni mettre à jour aucun logiciel[^man-apt].
+
+Une fois l'index à jour, tu peux explorer le catalogue sans utiliser `sudo`[^man-apt]. La commande `apt search` cherche un mot ou un motif dans la liste locale des paquets disponibles[^man-apt]. Pour inspecter un paquet précis avant de l'installer, utilise `apt show`[^man-apt]. Cette commande affiche la description du logiciel et chaque **dépendance** (*dependency*) requise[^man-apt]. Elle indique aussi la taille de téléchargement et la taille installée sur le disque[^man-apt].
+
+### Installer, vérifier la taille et supprimer proprement
+
+Quand tu as trouvé le bon paquet, lance `sudo apt install <nom>`[^ubuntu-pkg]. Le gestionnaire `apt` vérifie alors de quels autres paquets ce logiciel a besoin pour fonctionner[^man-apt-get]. Ces paquets requis sont aussi récupérés et installés automatiquement[^man-apt-get]. Tu peux même installer plusieurs paquets d'un coup en les séparant par des espaces[^ubuntu-pkg].
+
+Avant de télécharger, `apt` affiche les paquets concernés, le volume à télécharger et l'espace disque requis. Lorsqu'une confirmation est demandée (`[Y/n]`), vérifie ces chiffres[^man-apt-get]. La lettre `Y` (*Yes*, par défaut avec `Entrée`) confirme, et `n` (*No*) annule sans rien télécharger.
+
+Plus tard, si un logiciel ne te sert plus, tu le retires avec `sudo apt remove <nom>`[^ubuntu-pkg]. Par défaut, `apt remove` supprime le programme mais garde ses fichiers de configuration modifiés. Cela protège ton travail si la suppression était une erreur[^man-apt]. Si tu veux effacer aussi la configuration du paquet, ajoute `--purge`, avec prudence[^ubuntu-pkg].
+
+Enfin, retirer un logiciel laisse parfois derrière lui des dépendances installées automatiquement qui ne servent plus à rien[^man-apt]. La commande `sudo apt autoremove` supprime ces paquets devenus inutiles pour libérer de l'espace disque[^man-apt]. Rassure-toi : les paquets que tu as installés toi-même avec `apt install` ne sont jamais retirés par `autoremove`[^man-apt].
+
+### Ne pas confondre `apt` et `pip`
+
+Tu as déjà croisé **pip** au module `0.0` (lors de la préparation de ton PC) puis au module `0.1` pour installer des bibliothèques Python. Même si `apt` et `pip` installent tous les deux des logiciels, ils ne gèrent pas le même monde.
+
+Le gestionnaire `apt` installe des outils système pour tout ton Ubuntu, depuis les dépôts Ubuntu, avec `sudo`[^ubuntu-pkg]. De son côté, `pip` installe chaque **package** Python depuis **PyPI** (*Python Package Index*)[^pip-doc]. Tu utilises `pip` sans `sudo`, dans un environnement virtuel (`venv`) propre à ton projet[^pypa-install].
+
+Ne mélange jamais `pip` avec `sudo` sur le Python du système. L'outil `pip` ne se coordonne pas avec `apt`. Modifier le Python système avec `pip` peut laisser ton système dans un état incohérent[^pypa-install].
+
+| Critère | `apt` (avec `sudo`) | `pip` (sans `sudo`) |
+| --- | --- | --- |
+| Ce qu'il installe | Outils et programmes système Ubuntu (`.deb`)[^ubuntu-pkg] | Bibliothèques et packages Python[^pip-doc] |
+| Source principale | Dépôts officiels Ubuntu[^ubuntu-pkg] | PyPI (*Python Package Index*)[^pip-doc] |
+| Portée | Tout le système (dossiers protégés) | L'environnement virtuel du projet (`venv`)[^pypa-install] |
+| Droits requis | `sudo` pour installer ou supprimer | Aucun droit administrateur dans un `venv` |
+
+### L'analogie de l'atelier de Kara
+
+Imagine l'atelier de la coopérative à Kara. Au quotidien, Koffi et Aïcha travaillent à leur établi personnel sans pouvoir déplacer les grosses machines communes. Pour ajouter une presse à karité dans l'atelier, ils demandent au chef d'atelier (`sudo`) d'ouvrir le magasin officiel (`apt`). Ils consultent d'abord le catalogue à jour (`sudo apt update`, puis `apt search`), vérifient l'encombrement (`apt show`), puis valident la livraison (`sudo apt install`).
+
+Cette image a une limite importante. Dans l'atelier, le chef d'atelier vérifie visuellement si une machine est dangereuse avant de l'installer. Dans le terminal, `sudo` ne juge pas tes intentions. Il exécute fidèlement toute commande autorisée, même si elle efface des fichiers critiques.
+
+![Schéma du cycle apt avec sudo en 5 étapes : 1. Dépôts Ubuntu vers 2. Index local via sudo apt update, 3. Lire sans sudo via search et show, 4. Installer avec sudo apt install, 5. Supprimer et nettoyer avec apt remove et apt autoremove ; en dessous, un bloc séparé montre pip install dans un venv sans sudo depuis PyPI.](./assets/sudo-apt-schema.svg)
+
+<Attention>
+
+Ne tape jamais `sudo` devant une commande inconnue copiée depuis un forum, et ne lance pas `sudo pip install`. Utilise `sudo` uniquement quand une commande système l'exige. Vérifie toujours la taille affichée par `apt` avant de confirmer le téléchargement.
+
+</Attention>
+
+<Exemple titre="Exemple 1 : rafraîchir l'index, chercher et vérifier la taille de jq">
+
+Koffi veut installer `jq` pour lire des exports JSON de la coopérative. Il met à jour l'index local, cherche le paquet, puis vérifie sa taille sans `sudo`.
+
+```bash
+sudo apt update
+apt search jq
+apt show jq
+```
+
+Sortie conforme à la fiche Ubuntu 24.04 (`noble`) de `jq` et au manuel `apt(8)`, relevée le 23 décembre 2026[^ubuntu-pkg-jq][^man-apt] :
+
+```text
+Hit:1 http://archive.ubuntu.com/ubuntu noble InRelease
+…
+jq/noble 1.7.1-3ubuntu0.24.04.2 amd64
+  lightweight and flexible command-line JSON processor
+…
+Package: jq
+Version: 1.7.1-3ubuntu0.24.04.2
+Depends: libc6 (>= 2.38), libjq1 (= 1.7.1-3ubuntu0.24.04.2)
+Download-Size: 64.2 kB
+Installed-Size: 113 kB
+Description: lightweight and flexible command-line JSON processor
+```
+
+`sudo apt update` met à jour la liste locale sans installer de logiciel[^man-apt]. `apt show jq` montre la taille de `jq` seul (`64.2 kB` à télécharger, `113 kB` installés) et ses dépendances (`libjq1`)[^ubuntu-pkg-jq]. `apt install` annoncera ensuite le total avec les dépendances.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : installer puis supprimer proprement jq et sa dépendance">
+
+Aïcha installe `jq` sur son Ubuntu WSL, puis le retire après ses tests. Comme `jq` dépend de `libjq1`, `apt install` demande confirmation avant de télécharger[^man-apt-get][^ubuntu-pkg-jq].
+
+```bash
+sudo apt install jq
+sudo apt remove jq
+sudo apt autoremove
+```
+
+Sortie conforme à la fiche Ubuntu de `jq` et au manuel `apt(8)`, relevée le 23 décembre 2026[^ubuntu-pkg][^ubuntu-pkg-jq][^man-apt] :
+
+```text
+The following additional packages will be installed:
+  libjq1
+…
+Do you want to continue? [Y/n] Y
+…
+Removing jq (1.7.1-3ubuntu0.24.04.2) ...
+…
+The following packages will be REMOVED:
+  libjq1
+Do you want to continue? [Y/n] Y
+```
+
+`sudo apt install jq` installe `jq` et sa dépendance `libjq1` après confirmation (`Y` confirme, `n` annule)[^man-apt-get]. Plus tard, `sudo apt remove jq` retire `jq`, puis `sudo apt autoremove` nettoie `libjq1` devenue inutile[^man-apt].
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : choisir entre apt et pip sur le projet de la coopérative">
+
+Pour le site de Kara, Aïcha a besoin de l'outil terminal `jq` et de la bibliothèque Python `requests`. Elle installe l'outil système avec `apt` et `sudo`, puis le package Python dans son environnement virtuel avec `pip`.
+
+```bash
+sudo apt install jq
+python3 -m venv .venv
+source .venv/bin/activate
+pip install requests
+```
+
+Sortie conforme aux documentations Ubuntu Server et PyPA, relevée le 23 décembre 2026[^ubuntu-pkg][^pypa-install] :
+
+```text
+(.venv) $ pip install requests
+Successfully installed requests-...
+```
+
+L'outil `jq` est installé pour tout le système Ubuntu via `apt` et `sudo`[^ubuntu-pkg]. La bibliothèque `requests` reste isolée dans `.venv` grâce à `pip`, sans droits administrateur[^pypa-install].
+
+</Exemple>
+
+<Erreur titre="Permission denied ou lock-frontend lors d'un apt install">
+
+**Symptôme :** Tu tapes `apt update` ou `apt install jq` et le terminal affiche `Permission denied` sur `/var/lib/dpkg/lock-frontend`.
+
+**Cause :** Tu as oublié `sudo`. Un compte utilisateur normal n'a pas le droit de modifier les paquets système[^ubuntu-users].
+
+**Correction :** Ajoute `sudo` devant la commande :
+
+```bash
+sudo apt update
+sudo apt install jq
+```
+
+</Erreur>
+
+<Erreur titre="E: Unable to locate package lors d'une installation">
+
+**Symptôme :** Tu tapes `sudo apt install jq` sur un Ubuntu WSL tout neuf et `apt` répond `E: Unable to locate package jq`.
+
+**Cause :** L'index local des paquets est encore vide ou périmé : `apt` ne sait pas encore où trouver le paquet[^ubuntu-pkg][^man-apt].
+
+**Correction :** Rafraîchis d'abord l'index local avec `sudo apt update`, puis relance l'installation[^ubuntu-pkg] :
+
+```bash
+sudo apt update
+sudo apt install jq
+```
+
+</Erreur>
+
+<MiniExercice id="sudo-apt-1">
+
+Koffi veut installer l'outil `curl` sur son Ubuntu WSL, avec peu de forfait mobile. Quelle suite de commandes doit-il taper pour actualiser l'index, voir la taille sans installer, puis installer ?
+
+<Solution>
+
+```bash
+sudo apt update
+apt show curl
+sudo apt install curl
+```
+
+Raisonnement : `sudo apt update` actualise l'index local des paquets. Ensuite, `apt show curl` lit cet index sans `sudo` pour afficher `Download-Size` et `Installed-Size`. Enfin, `sudo apt install curl` propose la confirmation avec la taille exacte avant de télécharger.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="sudo-apt-2">
+
+Aïcha a besoin du module Python `pytest` pour ses tests, et du programme `nano` au terminal. Pour chacun, indique s'il faut `apt` (avec `sudo`) ou `pip` (dans un `venv`, sans `sudo`) et justifie.
+
+<Solution>
+
+- Pour `nano` : `sudo apt install nano`. C'est un programme système Ubuntu, fourni au format `.deb` par les dépôts officiels pour tout le système.
+- Pour `pytest` : `pip install pytest` dans son environnement virtuel activé. C'est un package Python issu de PyPI, installé sans `sudo` pour rester isolé dans le projet.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `sudo` exécute une commande précise avec les privilèges du **superutilisateur** (`root`), en demandant ton mot de passe utilisateur[^man-sudo][^ubuntu-users].
+- `sudo apt update` rafraîchit l'index local des paquets sans rien installer ; lance-le avant d'installer ou de mettre à jour[^ubuntu-pkg][^man-apt-get].
+- `apt search` et `apt show` lisent l'index local sans `sudo` et montrent les dépendances et la taille avant téléchargement[^man-apt].
+- `sudo apt install` installe un paquet et ses dépendances après confirmation ; `sudo apt remove` le retire et `sudo apt autoremove` nettoie les dépendances inutiles[^man-apt][^man-apt-get].
+- `apt` gère les paquets système Ubuntu (avec `sudo`), tandis que `pip` gère les packages Python dans un `venv` (sans `sudo`)[^ubuntu-pkg][^pip-doc][^pypa-install].
+
+</Notion>
+
+<Notion id="path" titre="Variables d'environnement et PATH">
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. Pour gagner du temps, Aïcha écrit un petit script `karite-check` qui vérifie leurs fiches produits. Elle le rend exécutable et le range dans `~/.local/bin`, un dossier réservé à ses outils personnels. Pourtant, dès qu'elle tape `karite-check` dans son terminal Ubuntu, le shell répond `karite-check: command not found`. Le fichier existe bien et fonctionne quand elle tape `~/.local/bin/karite-check`.
+
+Pour résoudre ce blocage, voyons comment le shell garde ses réglages en mémoire. Nous verrons ensuite comment il retrouve tes programmes sur le disque.
+
+### Variable shell et variable d'environnement
+
+Quand tu ouvres un terminal, **bash** (le shell d'Ubuntu) retient des informations en mémoire. Tu crées une **variable shell** (*shell variable*) en écrivant `NOM=valeur`, sans espace autour du signe `=`. Par exemple, `COOP_VILLE="Kara"` enregistre le texte `Kara` dans la variable `COOP_VILLE`.
+
+Mais une variable shell créée ainsi reste privée. Elle vit uniquement dans la session de terminal en cours. Si tu lances un script depuis ce terminal, ce programme enfant ne voit pas `COOP_VILLE`.
+
+Pour partager une donnée avec les programmes lancés, utilise une **variable d'environnement** (*environment variable*). Lorsqu'un programme démarre, le système lui remet un tableau de paires `NOM=valeur` appelé environnement[^bash-env]. Les commandes lancées par Bash héritent de cet environnement[^bash-env].
+
+La commande interne `export` marque une variable shell pour l'ajouter à cet environnement partagé[^bash-builtins-bourne]. Tu peux exporter une variable déjà créée avec `export COOP_VILLE`. Tu peux aussi tout faire en une ligne avec `export COOP_VILLE="Kara"`[^bash-builtins-bourne]. Si tu modifies une variable déjà exportée, la nouvelle valeur remplace l'ancienne dans l'environnement[^bash-env]. À l'inverse, `export -n COOP_VILLE` la retire de l'environnement tout en la gardant dans le shell[^bash-builtins-bourne].
+
+Il existe aussi un raccourci pour un seul lancement. Écris `COOP_VILLE="Kara" python3 script.py`. La variable `COOP_VILLE` entre alors dans l'environnement uniquement pendant l'exécution de `script.py`[^bash-env].
+
+### Inspecter l'environnement avec `env` et `printenv`
+
+Comment savoir si une variable est locale ou exportée dans l'environnement ? La commande `echo "$COOP_VILLE"` affiche sa valeur dans les deux cas : elle ne fait pas la différence.
+
+Pour voir uniquement les variables exportées, utilise `env` ou `printenv`. Sans argument, `env` affiche tout l'environnement courant[^man-env]. Elle lance aussi un programme avec une variable temporaire via `env NOM=VALEUR commande`[^man-env].
+
+De son côté, `printenv` sans argument affiche toutes les variables d'environnement[^coreutils-printenv]. Si tu passes un nom comme `printenv COOP_VILLE`, elle affiche sa valeur si elle existe[^coreutils-printenv]. Sinon, elle n'affiche rien. Elle renvoie le **code de sortie** `0` si la variable existe, et `1` sinon[^coreutils-printenv].
+
+### Le rôle de `$PATH` dans la recherche d'une commande
+
+Parmi toutes les variables d'environnement, une joue un rôle central : **PATH** (prononcé « pass »). La variable `$PATH` contient une liste de dossiers séparés par deux-points (`:`)[^bash-vars]. Le shell y cherche les commandes que tu tapes. Une valeur courante est `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`[^bash-vars].
+
+Quand tu tapes une commande sans slash (`/`), comme `grep` ou `karite-check`, Bash suit un ordre précis[^bash-search] :
+
+1. Il vérifie d'abord s'il existe une fonction shell de ce nom[^bash-search].
+2. Sinon, il regarde dans la liste des **builtins** (commandes internes à Bash, comme `cd` ou `export`)[^bash-search].
+3. Sinon, il parcourt les dossiers de `$PATH`, de gauche à droite, pour trouver un fichier exécutable[^bash-search].
+
+Dès que Bash trouve un exécutable dans un dossier de `$PATH`, il s'arrête et le lance[^bash-search]. Pour éviter de relire le disque à chaque appel, Bash garde le chemin complet en mémoire[^bash-search]. En revanche, si ta commande contient un slash, comme `./mon-script.sh`, Bash ne cherche pas dans `$PATH`. Il exécute directement le fichier indiqué[^bash-search].
+
+### Localiser une commande avec `which` et `command -v`
+
+Parfois, deux versions d'un outil existent sur la machine, ou une commande échoue. Il faut alors savoir exactement ce que Bash va lancer.
+
+La commande `which` cherche dans `$PATH` l'exécutable correspondant au nom donné et affiche son chemin[^man-which]. Avec `-a`, `which -a python3` affiche tous les exécutables trouvés dans `$PATH`, pas seulement le premier[^man-which].
+
+Toutefois, `which` est un programme externe : il ignore les builtins et les fonctions du shell. Le builtin `command -v` est plus fiable dans Bash. Il affiche en un mot le chemin de l'exécutable ou le nom du builtin utilisé[^bash-builtins]. Pour une phrase détaillée, `command -V` précise s'il s'agit d'un builtin ou d'un fichier[^bash-builtins]. Avec `-v` comme avec `-V`, `command` renvoie `0` si la commande existe, et une valeur non nulle sinon[^bash-builtins].
+
+### Comprendre l'erreur `command not found`
+
+Parfois, le nom tapé n'est ni une fonction, ni un builtin, ni présent dans `$PATH`. La recherche échoue alors[^bash-search]. Bash cherche ensuite une fonction spéciale nommée `command_not_found_handle`[^bash-search]. Si cette fonction manque, Bash affiche `command not found` et renvoie le code de sortie `127`[^bash-search].
+
+C'est ce qui bloque Aïcha : son script `karite-check` est dans `~/.local/bin`, mais ce dossier manque dans `$PATH`.
+
+### Ajouter un dossier au `$PATH` sans rien casser
+
+Pour que Bash trouve `karite-check`, ajoute son dossier à `$PATH` avec `export` :
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Regarde bien cette syntaxe. La variable `$HOME` contient ton **dossier personnel** (par exemple `/home/aicha`)[^bash-vars]. Les deux-points `:` séparent le nouveau dossier de l'ancienne liste `$PATH`[^bash-vars]. Les guillemets doubles protègent la valeur si un dossier contient un espace. En plaçant `$HOME/.local/bin` au début, il devient prioritaire en cas de doublon.
+
+Attention : un `export` tapé au terminal disparaît dès que tu fermes la fenêtre. Quand tu ouvres un terminal sous Ubuntu, Bash lit et exécute `~/.bashrc` s'il existe[^bash-startup]. Pour garder l'ajout, écris `export PATH="$HOME/.local/bin:$PATH"` à la fin de `~/.bashrc`[^bash-startup]. Ensuite, ouvre un nouveau terminal ou recharge ce fichier avec `source ~/.bashrc`.
+
+<Attention>
+
+Ne mets jamais de dossier vide dans `$PATH`, comme un `:` au début ou à la fin (`PATH=":$PATH"`). Dans Bash, un élément vide dans `$PATH` désigne le dossier courant[^bash-vars]. Si un dossier téléchargé cache un faux script nommé `ls`, tu risques de l'exécuter par erreur.
+
+</Attention>
+
+### L'analogie du coursier à Lomé
+
+Imagine un bureau à Lomé. Une **variable shell** ressemble à une note dans ton carnet de poche : toi seul la lis. Une **variable d'environnement**, créée avec `export`, ressemble à l'ordre de mission remis au coursier. Chaque personne qu'il rencontre ensuite peut lire cette feuille.
+
+Dans cette feuille, `$PATH` est une liste d'adresses d'ateliers classées par priorité, séparées par des deux-points. Quand tu demandes un outil, le coursier vérifie d'abord son sac (les builtins). Puis il visite les ateliers de la liste dans l'ordre. Dès qu'il trouve l'outil, il s'arrête et revient.
+
+Cette image a une limite. Un coursier humain qui ne trouve rien peut téléphoner pour demander une adresse. Bash ne devine jamais : au bout de `$PATH`, il s'arrête et renvoie le code `127`. De plus, placer ton atelier en tête lui donne priorité sur l'atelier principal.
+
+![Schéma montrant comment export transfère une variable shell dans l'environnement hérité par les programmes, et comment Bash cherche une commande : d'abord les builtins ou fonctions, puis chaque dossier de $PATH de gauche à droite, jusqu'à trouver un exécutable ou renvoyer command not found (code 127).](./assets/path-schema.svg)
+
+<Exemple titre="Exemple 1 : comparer variable shell et variable d'environnement">
+
+Koffi définit `COOP_SITE` dans son terminal. Il vérifie ensuite ce que voit `printenv` (avec `$?` qui contient le code de sortie de la dernière commande) et un sous-shell `bash -c` (qui exécute une commande dans un nouveau shell) avant et après `export`.
+
+```bash
+COOP_SITE="karite-kara.tg"
+echo "echo: $COOP_SITE"
+printenv COOP_SITE
+echo "Code printenv avant export : $?"
+bash -c 'echo "Sous-shell avant export : [$COOP_SITE]"'
+
+export COOP_SITE
+printenv COOP_SITE
+echo "Code printenv apres export : $?"
+bash -c 'echo "Sous-shell apres export : [$COOP_SITE]"'
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+echo: karite-kara.tg
+Code printenv avant export : 1
+Sous-shell avant export : []
+karite-kara.tg
+Code printenv apres export : 0
+Sous-shell apres export : [karite-kara.tg]
+```
+
+Avant `export`, `echo` lit la variable locale. Mais `printenv` renvoie `1` et le sous-shell `bash -c` reçoit une valeur vide. Après `export`, `COOP_SITE` entre dans l'environnement : `printenv` renvoie `0` et le sous-shell affiche `karite-kara.tg`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : lire $PATH et localiser des commandes">
+
+Aïcha découpe un `$PATH` ligne par ligne avec `tr`. Elle compare ensuite `command -v` et `which` sur `cd`, `grep` et une commande absente.
+
+```bash
+echo "/usr/local/bin:/usr/bin:/bin" | tr ':' '\n'
+command -v cd
+command -v grep
+which grep
+outil_absent
+echo "Code sortie : $?"
+```
+
+Sortie relevée le 23 décembre 2026 (exemple de `$PATH` conforme au format Linux documenté dans le manuel GNU Bash) :
+
+```text
+/usr/local/bin
+/usr/bin
+/bin
+cd
+/usr/bin/grep
+/usr/bin/grep
+bash: outil_absent: command not found
+Code sortie : 127
+```
+
+`command -v cd` affiche `cd` car c'est un builtin. Pour `grep`, `command -v` et `which` affichent le chemin trouvé dans `$PATH`. Pour `outil_absent`, Bash affiche `command not found` et renvoie `127`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : ajouter un dossier au $PATH pour karite-check">
+
+Aïcha crée un dossier temporaire (`$(mktemp -d)`) pour simuler `~/.local/bin` avec un script `karite-check` (introduit par `#!/bin/bash` pour indiquer à Linux d'utiliser Bash). Elle l'ajoute ensuite devant `$PATH` sans perdre les commandes système.
+
+```bash
+TMP_BIN=$(mktemp -d)
+printf '#!/bin/bash\necho "Verification fiche karite Kara : OK"\n' > "$TMP_BIN/karite-check"
+chmod +x "$TMP_BIN/karite-check"
+
+karite-check
+echo "Code avant PATH : $?"
+
+export PATH="$TMP_BIN:$PATH"
+command -v karite-check
+karite-check
+rm -rf "$TMP_BIN"
+```
+
+Sortie relevée le 23 décembre 2026 (le nom du dossier temporaire change à chaque exécution) :
+
+```text
+bash: karite-check: command not found
+Code avant PATH : 127
+/tmp/tmp.u0IZiRoh0w/karite-check
+Verification fiche karite Kara : OK
+```
+
+Avant de modifier `$PATH`, `karite-check` échoue avec le code `127`. Après l'ajout devant `$PATH` avec `:$PATH`, `command -v` trouve le script et `karite-check` s'exécute.
+
+</Exemple>
+
+<Erreur titre="Écraser $PATH en oubliant :$PATH">
+
+**Symptôme :** Tu tapes `export PATH="$HOME/.local/bin"`. Aussitôt, `ls`, `cat` et `which` affichent `command not found`.
+
+**Cause :** Sans `:$PATH`, tu remplaces toute la liste des dossiers système par un seul dossier. Bash ne trouve plus les outils de base dans `/usr/bin` ou `/bin`[^bash-vars].
+
+**Correction :** Garde l'ancienne valeur après les deux-points. Si la session est bloquée, ferme puis rouvre le terminal :
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+</Erreur>
+
+<Erreur titre="La modification disparaît au terminal suivant">
+
+**Symptôme :** Tu lances `export PATH="$HOME/.local/bin:$PATH"` et tout marche. Le lendemain, dans un autre terminal, `karite-check` renvoie encore `command not found`.
+
+**Cause :** `export` modifie uniquement la session Bash ouverte et ses programmes enfants[^bash-env]. Un nouveau terminal démarre avec un environnement neuf lu depuis ses fichiers de démarrage[^bash-startup].
+
+**Correction :** Ajoute la ligne à la fin de `~/.bashrc`, puis recharge-le[^bash-startup] :
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+</Erreur>
+
+<MiniExercice id="path-1">
+
+Koffi ouvre son terminal et tape `COOP_TEL="+22890000000"` sans `export`. Il lance ensuite `printenv COOP_TEL`, puis `echo "$COOP_TEL"`. Qu'affiche chaque commande, et pourquoi ? Comment corriger la première commande pour que `printenv` voie le numéro ?
+
+<Solution>
+
+`printenv COOP_TEL` n'affiche rien et renvoie le code de sortie `1`. En effet, `COOP_TEL` est une variable shell locale, absente de l'environnement transmis aux programmes enfants. En revanche, avec `echo "$COOP_TEL"`, le shell remplace `"$COOP_TEL"` par sa valeur avant de l'afficher, ce qui donne `+22890000000`.
+
+Pour que `printenv` et les scripts enfants voient `COOP_TEL`, Koffi doit écrire :
+
+```bash
+export COOP_TEL="+22890000000"
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="path-2">
+
+Aïcha veut rendre disponible son script `~/.local/bin/karite-check`. Elle ajoute cette ligne dans `~/.bashrc`, puis tape `source ~/.bashrc` :
+
+```bash
+export PATH="$HOME/.local/bin"
+```
+
+Aussitôt, `ls` échoue avec `command not found`. Explique pourquoi et écris la ligne exacte pour `~/.bashrc`.
+
+<Solution>
+
+En écrivant `export PATH="$HOME/.local/bin"` sans `:$PATH`, Aïcha a écrasé toute la liste des dossiers de `$PATH`. Comme `ls` se trouve dans `/usr/bin`, Bash ne le trouve plus et renvoie `command not found`.
+
+La ligne exacte à mettre dans `~/.bashrc` pour garder les dossiers existants est :
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une variable shell (`NOM=val`) reste locale ; `export` la place dans l'environnement transmis aux programmes lancés[^bash-env][^bash-builtins-bourne].
+- `env` et `printenv` affichent les variables d'environnement exportées[^man-env][^coreutils-printenv].
+- `$PATH` liste des dossiers séparés par `:`, lus de gauche à droite après les fonctions et les builtins[^bash-vars][^bash-search].
+- `which` et `command -v` localisent une commande ; si elle manque, Bash renvoie `command not found` et le code `127`[^man-which][^bash-builtins][^bash-search].
+- Ajoute un dossier dans `~/.bashrc` avec `export PATH="$HOME/.local/bin:$PATH"`, sans oublier `:$PATH`[^bash-startup].
+
+</Notion>
+
+<Notion id="alias-config" titre="Personnaliser ton terminal : alias et .bashrc">
+
+À Lomé, Koffi et Aïcha travaillent tous les jours sur le site de la coopérative de karité de Kara. Dix fois par heure, ils tapent les mêmes longues commandes : entrer dans le dossier du projet, puis lancer leurs tests avec `python3 -m pytest -v`. Koffi décide de créer un raccourci nommé `tk` (pour *tests karité*). Il est ravi de gagner du temps, mais le lendemain matin, lorsqu'il ouvre un nouveau terminal, le raccourci a disparu.
+
+Pourquoi son raccourci s'est-il effacé, et comment le garder d'une session à l'autre ? C'est tout le rôle des **alias** (*alias*) et du fichier de configuration `~/.bashrc`.
+
+### Créer et supprimer un raccourci avec `alias` et `unalias`
+
+Un **alias** (*alias*) est un surnom court que tu donnes à une commande plus longue. Lorsque tu valides une ligne dans **bash** (le **shell**, c'est-à-dire l'interpréteur de commandes d'Ubuntu), il lit le premier mot de chaque commande simple[^bash-aliases]. Si ce mot correspond à un alias enregistré, bash le remplace par le texte associé avant d'exécuter l'ordre[^bash-aliases].
+
+Pour créer un alias, tu utilises la commande interne `alias` suivie du nom choisi, du signe `=`, et de la commande entre guillemets[^bash-builtins] :
+
+```bash
+alias tk='python3 -m pytest -v'
+```
+
+Attention à deux détails de syntaxe. D'abord, il ne doit y avoir *aucun espace* autour du signe `=`. Ensuite, un nom d'alias ne peut pas contenir de slash `/`, de `$`, de `=` ni de guillemets[^bash-aliases].
+
+Pour voir tous les alias actifs dans ton terminal, tape `alias` sans argument (ou `alias -p`)[^bash-builtins]. Si tu veux vérifier un seul alias, tape `alias tk` : bash affiche sa définition exacte[^bash-builtins]. Pour supprimer un alias devenu inutile, utilise `unalias tk`[^bash-builtins]. Si tu veux tout effacer d'un coup dans la session en cours, `unalias -a` vide toute la liste[^bash-builtins].
+
+En revanche, un alias ne sait pas insérer d'arguments au milieu de son texte de remplacement[^bash-aliases]. Si tu as besoin d'une commande personnalisée qui reçoit des paramètres et les réutilise à plusieurs endroits, il faut écrire une fonction shell (tu verras cela au chapitre 4)[^bash-aliases].
+
+### Pourquoi un alias disparaît à la fermeture du terminal
+
+Quand tu tapes `alias tk='...'` directement dans ton terminal, bash enregistre ce raccourci uniquement dans sa propre mémoire vive (RAM), le temps que cette fenêtre reste ouverte. Dès que tu fermes le terminal, le processus bash s'arrête et cette mémoire est libérée. Quand tu ouvres un nouveau terminal, un tout nouveau shell démarre à zéro : il ne sait rien des alias tapés dans l'ancienne fenêtre.
+
+De plus, bash lit la ligne entière avant de l'exécuter et développe les alias au moment de la lecture[^bash-aliases]. Écris donc toujours chaque définition d'alias sur sa propre ligne[^bash-aliases]. Note aussi que dans un script shell (mode non interactif), les alias ne sont pas développés par défaut[^bash-aliases].
+
+### Rendre tes alias permanents avec `~/.bashrc`
+
+Pour que tes raccourcis survivent à la fermeture du terminal, tu dois les écrire dans un fichier texte spécial sur ton disque : `~/.bashrc`. Le nom commence par un point : c'est un **dotfile** (en français : fichier caché), rangé dans ton dossier personnel (`~`).
+
+À chaque fois que bash démarre comme shell interactif classique (par exemple quand tu ouvres un nouvel onglet de terminal sur ton bureau ou dans VS Code), il cherche le fichier `~/.bashrc`[^bash-startup]. S'il existe, bash lit et exécute toutes les commandes qu'il contient, ligne par ligne[^bash-startup]. En plaçant tes lignes `alias ...` à la fin de `~/.bashrc`, tu t'assures que bash les recrée automatiquement à chaque ouverture.
+
+Tu peux ouvrir `~/.bashrc` avec VS Code (`code ~/.bashrc`) ou ajouter une ligne proprement depuis le terminal avec la redirection `>>` :
+
+```bash
+echo "alias tk='python3 -m pytest -v'" >> ~/.bashrc
+```
+
+Prends bien soin d'utiliser `>>` (ajouter à la fin) et jamais `>` (qui écraserait tout ton fichier `~/.bashrc`).
+
+### Recharger la configuration avec `source ~/.bashrc`
+
+Aïcha ajoute un nouvel alias à la fin de son fichier `~/.bashrc`, puis revient dans son terminal déjà ouvert et tape son nouveau raccourci. Le terminal répond `command not found`. Pourquoi ? Parce que bash ne lit `~/.bashrc` qu'au démarrage[^bash-startup] : il ne surveille pas le fichier en continu après coup.
+
+Pour appliquer tes modifications dans le terminal déjà ouvert sans le fermer, utilise la commande `source` :
+
+```bash
+source ~/.bashrc
+```
+
+La commande `source` (et son équivalent plus court `. ~/.bashrc`, avec un espace après le point) lit le fichier et exécute ses commandes *dans le shell courant*[^bourne-builtins][^bash-builtins]. Tous les nouveaux alias sont aussitôt chargés en mémoire. Si tu lançais `bash ~/.bashrc` à la place, tu ouvrirais un sous-shell temporaire qui lirait le fichier puis se fermerait aussitôt, sans rien modifier dans ton terminal actuel.
+
+### Trois pièges classiques à éviter
+
+Le premier piège consiste à *écraser une commande existante*. Si tu crées un alias nommé `ls='ls -F'`, bash remplace `ls` une seule fois et ne tourne pas en boucle[^bash-aliases] : c'est pratique pour ajouter une option par défaut. En revanche, si tu nommes un alias `date` ou `test`, tu masques le vrai programme du système sans t'en rendre compte. Avant de choisir un nom court, vérifie s'il est libre avec `type -t nom` : cette commande indique si `nom` est déjà un `alias`, un `builtin` (commande interne) ou un `file` (programme dans `PATH`)[^bash-builtins]. Si un alias masque une commande, place un antislash devant son nom (par exemple `\ls` ou `\date`) : bash n'applique le remplacement d'alias que sur un mot non protégé[^bash-aliases].
+
+Le deuxième piège concerne **les guillemets simples (`'...'`) contre les guillemets doubles (`"..."`)**. Les guillemets simples conservent la valeur littérale de chaque caractère[^bash-single-quotes]. Avec `alias ici='echo $PWD'`, le texte `$PWD` reste tel quel dans l'alias et sera évalué chaque fois que tu taperas `ici`. À l'inverse, dans des guillemets doubles, le signe `$` garde son sens spécial[^bash-double-quotes] : avec `alias ici="echo $PWD"`, bash remplace `$PWD` tout de suite par le dossier où tu te trouvais au moment de créer l'alias. Même si tu changes de dossier ensuite avec `cd`, l'alias affichera toujours l'ancien chemin.
+
+Le troisième piège vient des **autres fichiers de démarrage et des autres systèmes**. Sous Linux ou WSL, bash distingue deux modes de démarrage[^bash-startup] :
+
+- Un shell interactif classique (nouveau terminal sur le bureau) lit `~/.bashrc`[^bash-startup].
+- Un *shell de connexion* (*login shell*, par exemple via SSH ou avec `--login`) lit `/etc/profile`, puis le premier fichier trouvé parmi `~/.bash_profile`, `~/.bash_login` et `~/.profile`[^bash-startup].
+
+En pratique, `~/.bash_profile` contient typiquement une ligne qui vérifie si `~/.bashrc` existe et le charge avec `. ~/.bashrc`[^bash-startup]. Enfin, si tu travailles sur un Mac récent (depuis macOS 10.15 Catalina), le shell par défaut n'est plus bash mais `zsh`[^apple-zsh]. Sur macOS avec `zsh`, tes alias permanents doivent aller dans `~/.zshrc` (l'équivalent de `~/.bashrc`) et être rechargés avec `source ~/.zshrc`[^apple-zsh].
+
+### L'analogie de l'ardoise et du cahier à Kara
+
+À la coopérative de Kara, imagine une ardoise posée sur le comptoir et un cahier de consignes rangé dans le tiroir. Taper `alias` au terminal revient à noter un code rapide sur l'ardoise : c'est très pratique toute la journée, mais le soir, on efface l'ardoise avant de fermer. Le fichier `~/.bashrc` est le cahier de consignes : chaque matin à l'ouverture, l'équipe relit le cahier et recopie les raccourcis sur l'ardoise.
+
+Cette image a une limite claire : si tu ajoutes une ligne dans le cahier à midi, l'ardoise ne se met pas à jour par magie. Tu dois relire le cahier à voix haute avec `source ~/.bashrc` pour mettre l'ardoise à jour.
+
+![Schéma du cycle de vie d'un alias : tapé directement au terminal, il vit dans la mémoire du shell courant et disparaît à la fermeture ; écrit dans ~/.bashrc, il est chargé automatiquement à chaque nouveau terminal ou rechargé immédiatement avec source ~/.bashrc.](./assets/alias-config-schema.svg)
+
+<Exemple titre="Exemple 1 : créer, vérifier et supprimer un alias temporaire">
+
+Koffi veut tester un raccourci `karite` avant de l'enregistrer pour de bon. Il le crée, vérifie son type avec `type -t`, puis le supprime avec `unalias`.
+
+```bash
+alias karite='cd ~/Documents/karite && ls'
+alias karite
+type -t karite
+unalias karite
+type -t karite || echo "karite n'existe plus"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+alias karite='cd ~/Documents/karite && ls'
+alias
+karite n'existe plus
+```
+
+`alias karite` affiche la définition active et `type -t karite` confirme qu'il s'agit bien d'un `alias`. Après `unalias karite`, le raccourci est retiré de la mémoire du shell courant.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : recharger avec source et éviter le piège des guillemets doubles">
+
+Aïcha veut un alias qui affiche le dossier courant. Elle teste la différence entre guillemets doubles et guillemets simples en passant d'un dossier à un autre, puis charge un fichier de configuration avec `source`.
+
+```bash
+mkdir -p /tmp/karite_a /tmp/karite_b
+cd /tmp/karite_a
+alias ici_double="echo Dossier: $PWD"
+alias ici_simple='echo Dossier: $PWD'
+alias ici_double
+alias ici_simple
+cd /tmp/karite_b
+ici_double
+ici_simple
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+alias ici_double='echo Dossier: /tmp/karite_a'
+alias ici_simple='echo Dossier: $PWD'
+Dossier: /tmp/karite_a
+Dossier: /tmp/karite_b
+```
+
+On voit tout de suite le problème sur `ici_double` : `$PWD` a été figé sur `/tmp/karite_a` dès la création. Au contraire, `ici_simple` a gardé `$PWD` intact et affiche bien `/tmp/karite_b` après le `cd`.
+
+Pour rendre un raccourci permanent, Aïcha l'ajoute à `~/.bashrc` puis recharge ce fichier avec `source` (simulé ici sur un fichier temporaire `/tmp/fake_bashrc`) :
+
+```bash
+echo "alias salut='echo \"Bonjour depuis Kara\"'" > /tmp/fake_bashrc
+source /tmp/fake_bashrc
+salut
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Bonjour depuis Kara
+```
+
+La commande `source` a exécuté le fichier dans le shell courant, et l'alias `salut` est devenu actif immédiatement.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : vérifier avant d'écraser une commande et contourner un alias">
+
+Avant de créer un alias nommé `date`, Koffi vérifie si ce nom existe déjà avec `type -t`. Il voit ensuite ce qui se passe s'il l'écrase quand même, et comment appeler la vraie commande avec `\`.
+
+```bash
+type -t date
+alias date='echo "Piege"'
+date
+\date +%Y-%m-%d
+unalias date
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+file
+Piege
+2026-12-23
+```
+
+`type -t date` répond `file` : `date` est déjà un programme du système. L'alias l'a masqué, mais `\date` a permis d'exécuter le vrai programme sans supprimer l'alias. Koffi termine par `unalias date` pour nettoyer sa session.
+
+</Exemple>
+
+<Erreur titre="Mon nouvel alias dans ~/.bashrc donne « command not found »">
+
+**Symptôme :** Tu as ajouté `alias tk='python3 -m pytest -v'` dans `~/.bashrc`, mais quand tu tapes `tk` dans ton terminal ouvert, bash répond `tk: command not found`.
+
+**Cause :** Bash ne lit `~/.bashrc` qu'au démarrage d'un nouveau shell interactif[^bash-startup]. Ton terminal déjà ouvert garde l'ancienne configuration en mémoire.
+
+**Correction :** Recharge le fichier dans le terminal courant :
+
+```bash
+source ~/.bashrc
+```
+
+</Erreur>
+
+<Erreur titre="bash: alias: tk: not found à cause des espaces autour du =">
+
+**Symptôme :** Tu tapes `alias tk = 'python3 -m pytest -v'`. Le terminal affiche trois erreurs : `bash: alias: tk: not found`, `bash: alias: =: not found`, puis `bash: alias: python3 -m pytest -v: not found` (sortie relevée le 23 décembre 2026).
+
+**Cause :** En bash, les espaces séparent les arguments. `alias` croit donc que tu lui demandes d'afficher trois alias nommés `tk`, `=` et `python3 -m pytest -v`[^bash-builtins].
+
+**Correction :** Colle le nom, le signe `=` et la valeur entre guillemets simples :
+
+```bash
+alias tk='python3 -m pytest -v'
+```
+
+</Erreur>
+
+<MiniExercice id="alias-config-1">
+
+Koffi veut créer un alias temporaire `ll` qui exécute `ls -la`, vérifier avec une commande que `ll` est bien reconnu comme un alias, puis le supprimer pour revenir à l'état initial. Écris les trois commandes dans l'ordre.
+
+<Solution>
+
+```bash
+alias ll='ls -la'
+type -t ll
+unalias ll
+```
+
+Raisonnement : `alias ll='ls -la'` (sans espace autour de `=`) enregistre le raccourci dans la mémoire du shell courant. `type -t ll` vérifie comment bash l'interprète et répond `alias`. Enfin, `unalias ll` le retire de la mémoire.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="alias-config-2">
+
+Aïcha veut ajouter un alias `ou` dans `~/.bashrc` pour afficher le dossier courant avec `echo $PWD`. Elle hésite entre ces deux lignes :
+
+1. `alias ou="echo $PWD"`
+2. `alias ou='echo $PWD'`
+
+Laquelle doit-elle choisir, et quelle commande doit-elle lancer ensuite pour activer `ou` dans son terminal déjà ouvert ?
+
+<Solution>
+
+Elle doit choisir la ligne 2 (`alias ou='echo $PWD'`) avec des guillemets simples, puis exécuter :
+
+```bash
+source ~/.bashrc
+```
+
+Raisonnement : avec des guillemets doubles (ligne 1), `$PWD` est évalué une seule fois au démarrage du terminal et reste bloqué sur le dossier initial. Les guillemets simples (ligne 2) conservent `$PWD` tel quel pour qu'il soit évalué à chaque appel de `ou`. Enfin, `source ~/.bashrc` (ou `. ~/.bashrc`) recharge le fichier dans le shell courant sans fermer la fenêtre.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `alias nom='commande'` crée un raccourci en mémoire vive, et `unalias nom` le supprime[^bash-builtins].
+- Un alias créé dans un terminal disparaît à sa fermeture ; pour le conserver, ajoute-le dans `~/.bashrc`[^bash-startup].
+- Recharge `~/.bashrc` dans un terminal déjà ouvert avec `source ~/.bashrc` (ou `. ~/.bashrc`)[^bourne-builtins][^bash-builtins].
+- Utilise des guillemets simples `'...'` pour éviter d'évaluer les variables (`$PWD`) trop tôt, et vérifie avec `type -t` avant d'écraser une commande existante[^bash-builtins][^bash-single-quotes][^bash-double-quotes].
+- Sous macOS récent, le shell par défaut est `zsh` : le fichier équivalent à `~/.bashrc` est `~/.zshrc`[^apple-zsh].
+
+</Notion>
+
+<Notion id="processus" titre="Voir et arrêter un programme : les processus">
+
+À Lomé, Koffi et Aïcha testent le site de la coopérative de karité de Kara. Koffi lance un petit serveur local en Python dans son terminal. Aussitôt, l'invite de commande disparaît et le terminal reste bloqué. De son côté, Aïcha a lancé un script d'import qui tourne en boucle. Son ventilateur souffle fort et son PC ralentit.
+
+Comment voir quels programmes tournent sur ta machine ? Comment garder la main dans ton terminal pendant qu'un serveur fonctionne ? Et surtout, comment arrêter proprement un programme qui bloque ?
+
+### Qu'est-ce qu'un processus et un PID ?
+
+Un fichier sur ton disque (comme `python3` ou `script.py`) reste inerte tant que tu ne le lances pas. Dès que tu exécutes une commande, Linux crée un **processus** (*process*). C'est une instance vivante du programme en cours d'exécution. Le système lui attribue un espace mémoire séparé pour éviter qu'il ne gêne les autres programmes[^man-fork].
+
+Pour distinguer chaque programme actif, le système donne un numéro unique à chaque processus. On l'appelle le **PID** (identifiant de processus, *Process ID*)[^man-ps]. Même si tu lances deux fois le même script Python, chacun reçoit son propre PID. Ce numéro te sert à cibler le programme que tu veux inspecter ou arrêter.
+
+### Observer les processus : `ps` et `top`
+
+Pour savoir ce qui tourne à un instant précis, utilise la commande `ps`[^man-ps]. Sans option, `ps` affiche uniquement les processus liés à ton utilisateur et à ton terminal[^man-ps]. Elle montre quatre colonnes : `PID`, `TTY` (le terminal), `TIME` (temps processeur) et `CMD` (la commande)[^man-ps].
+
+Souvent, le programme qui ralentit ton PC tourne ailleurs ou sans terminal visible. Dans ce cas, tape `ps aux` :
+
+- L'option `a` élargit la liste aux processus des autres utilisateurs attachés à un terminal[^man-ps].
+- L'option `x` ajoute les processus qui tournent sans terminal, comme les services du système[^man-ps].
+- L'option `u` affiche un format détaillé orienté utilisateur[^man-ps]. Tu y lis `USER` (compte), `%CPU` (processeur), `%MEM` (mémoire), `STAT` (état) et `COMMAND` (commande complète)[^man-ps].
+
+La commande `ps` prend une photo figée au moment où tu appuies sur Entrée[^man-ps]. Pour surveiller l'évolution en direct, lance plutôt `top`[^man-ps][^man-top]. Le programme `top` affiche un tableau de bord mis à jour en temps réel. En haut figure un résumé du processeur et de la mémoire, suivi de la liste des processus actifs[^man-top].
+
+Dans `top`, tu interagis directement au clavier :
+
+- Appuie sur `P` pour trier par processeur (`%CPU`), ou sur `M` pour trier par mémoire (`%MEM`)[^man-top].
+- Appuie sur `N` pour trier par `PID`, ou sur `T` pour trier par temps cumulé (`TIME+`)[^man-top].
+- Appuie sur `R` pour inverser l'ordre du tri (du plus petit au plus grand, ou l'inverse)[^man-top].
+- Appuie sur `q` (ou `Ctrl+C`) pour quitter `top` et retrouver ton invite de commande[^man-top].
+
+<Astuce>
+
+La sortie de `ps aux` contient souvent des dizaines de lignes. Combine-la avec un **pipe** et `grep` (vus au chapitre 1) pour filtrer, par exemple `ps aux | grep python3`.
+
+</Astuce>
+
+### Arrêter un programme : `Ctrl+C` et `kill`
+
+Sous Linux, le système communique avec les processus en leur envoyant un **signal** (*signal*)[^man-kill][^man-signal]. Chaque signal possède un nom et un numéro[^man-kill][^man-signal]. Trois signaux suffisent pour gérer la quasi-totalité des blocages.
+
+Quand un programme occupe le premier plan de ton terminal, appuie sur `Ctrl+C`. Ce raccourci envoie le signal `SIGINT` (numéro `2`, interruption clavier)[^man-signal][^bash-signals]. Par défaut, `SIGINT` demande au programme de s'interrompre aussitôt[^man-signal]. Un script Python qui le reçoit lève par défaut une exception `KeyboardInterrupt` (s'il ne l'intercepte pas) et s'arrête[^python-exceptions]. Le shell interactif, lui, attrape ce signal pour te rendre la main sans se fermer[^bash-signals].
+
+Si le programme tourne dans un autre terminal ou en arrière-plan, `Ctrl+C` ne l'atteint pas[^bash-job-control]. Envoie alors un signal avec `kill` suivi de son `PID`[^man-kill]. Par défaut, `kill <PID>` envoie le signal `SIGTERM` (numéro `15`)[^man-kill][^man-signal]. Ce signal demande poliment au programme de terminer[^man-signal]. Le programme peut l'intercepter pour sauvegarder un fichier ou fermer une connexion avant de quitter[^man-signal].
+
+Parfois, un programme gelé par un bug ignore `SIGTERM` et refuse de s'arrêter. En dernier recours, envoie `SIGKILL` (numéro `9`) avec `kill -9 <PID>` ou `kill -SIGKILL <PID>`[^man-kill][^man-signal]. Le noyau exécute `SIGKILL` directement : aucun programme ne peut ni l'intercepter, ni le bloquer, ni l'ignorer[^man-signal]. Le processus disparaît sur-le-champ, sans pouvoir sauvegarder ses données en cours.
+
+Pour consulter la liste complète des signaux disponibles sur ta machine, tape `kill -l`[^man-kill].
+
+<Attention>
+
+Garde toujours `kill -9` pour la fin. Si tu tues un script avec `-9` pendant qu'il écrit un fichier CSV, tu risques de corrompre ce fichier. Essaie toujours `Ctrl+C` ou `kill <PID>` d'abord.
+
+</Attention>
+
+### Premier plan et arrière-plan : `&`, `jobs`, `fg`
+
+Par défaut, une commande s'exécute au premier plan. Le shell attend qu'elle finisse avant de t'afficher une nouvelle invite[^bash-job-control]. Pour lancer un serveur sans bloquer ton terminal, ajoute `&` à la fin de la ligne.
+
+Bash démarre alors le programme en arrière-plan. Il affiche son numéro de tâche (*job*) entre crochets, suivi de son `PID`, par exemple `[1] 25647`[^bash-job-control]. Le terminal redevient libre immédiatement. Autre point clé : les processus en arrière-plan ignorent les signaux clavier comme `Ctrl+C`[^bash-job-control].
+
+Pour suivre ce qui tourne en arrière-plan dans ton terminal courant :
+
+- `jobs` affiche les tâches actives du shell avec leur numéro entre crochets (`[1]`, `[2]`…)[^bash-job-control][^bash-job-builtins]. Ajoute `-l` (`jobs -l`) pour voir aussi le `PID` de chaque tâche[^bash-job-builtins].
+- `fg` (*foreground*) ramène la tâche courante au premier plan[^bash-job-builtins]. Si tu as plusieurs tâches, précise son numéro avec `%`, par exemple `fg %1`[^bash-job-control][^bash-job-builtins].
+- La commande interne `kill` de Bash accepte aussi bien un `PID` qu'un numéro de tâche comme `kill %1`[^bash-job-builtins].
+
+### L'analogie de l'atelier de Kara
+
+Imagine les postes de travail dans l'atelier de la coopérative à Kara. Chaque machine allumée est un processus avec son numéro de badge (son `PID`). Passer voir l'atelier avec `ps` donne une photo instantanée des machines en marche. Regarder `top` revient à consulter un écran de surveillance en direct.
+
+Demander un arrêt avec `kill <PID>` (`SIGTERM`) revient à prévenir l'opérateur. Il termine son sac en cours, range ses outils et coupe la machine proprement. Si la machine est bloquée, `kill -9 <PID>` (`SIGKILL`) coupe directement le disjoncteur général. Lancer avec `&` revient à lancer une torréfaction au fond de l'atelier tout en gardant les mains libres.
+
+Cette image a une limite. Dans un vrai atelier, deux ouvriers peuvent partager le même poste. Sous Linux, chaque processus garde sa propre mémoire isolée et son propre `PID`. De plus, un arrêt par `SIGKILL` ne laisse jamais le temps de ranger quoi que ce soit.
+
+![Schéma du cycle d'un processus sous Linux : un programme lancé reçoit un PID unique, tourne au premier plan ou en arrière-plan (&, jobs, fg), s'observe avec ps aux ou top, et s'arrête par signaux : Ctrl+C (SIGINT 2), kill (SIGTERM 15, arrêt propre) ou kill -9 (SIGKILL 9, dernier recours).](./assets/processus-schema.svg)
+
+<Exemple titre="Exemple 1 : lancer un serveur en arrière-plan, le lister et l'arrêter">
+
+Koffi lance le serveur web local Python sur le port `8000` avec `&` pour garder son terminal libre. Il vérifie ensuite la tâche avec `jobs -l`, puis l'arrête proprement avec `kill`.
+
+```bash
+python3 -m http.server 8000 &
+jobs -l
+kill %1
+```
+
+Exemple conforme au manuel officiel GNU Bash (`Job Control Basics` et `Job Control Builtins`), sortie relevée le 23 décembre 2026 :
+
+```text
+[1] 14820
+Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ...
+[1]+ 14820 Running                 python3 -m http.server 8000 &
+[1]+  Terminated              python3 -m http.server 8000
+```
+
+La ligne `[1] 14820` confirme que le job `1` tourne en arrière-plan avec le `PID` `14820`[^bash-job-control]. Le serveur affiche ensuite son message de démarrage (appuie simplement sur `Entrée` pour retrouver une invite propre). Puis `jobs -l` montre l'état `Running` et le `PID`[^bash-job-builtins]. Enfin, `kill %1` envoie `SIGTERM` (15) et Bash signale la fin du job (`Terminated`)[^bash-job-builtins].
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : repérer un script bloqué avec ps aux et top">
+
+Aïcha remarque que son ordinateur chauffe. Elle cherche les processus Python actifs avec `ps aux | grep python3`, puis vérifie leur consommation dans `top`.
+
+```bash
+ps aux | grep python3
+```
+
+Exemple conforme à la page man officielle `ps(1)` d'Ubuntu, sortie relevée le 23 décembre 2026 :
+
+```text
+aicha     4812 97.4  1.2  45210 24180 pts/0    R+   10:14   1:42 python3 import_karite.py
+aicha     4905  0.0  0.0   6480  2140 pts/1    S+   10:16   0:00 grep --color=auto python3
+```
+
+La première ligne montre que `import_karite.py` (PID `4812`) utilise `97,4 %` du processeur (`%CPU`)[^man-ps] (la seconde ligne est simplement la commande `grep` elle-même en train de tourner). Aïcha peut aussi lancer `top`, appuyer sur `P` pour trier par processeur, puis quitter avec `q`[^man-top]. Elle tente d'abord un arrêt propre :
+
+```bash
+kill 4812
+```
+
+Dix secondes plus tard, `ps aux | grep 4812` montre que le script est toujours bloqué. En dernier recours, elle force l'arrêt avec `SIGKILL`[^man-kill][^man-signal] :
+
+```bash
+kill -9 4812
+```
+
+Cette fois, le noyau termine immédiatement le processus `4812`, et la charge du processeur retombe.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : ramener un job au premier plan avec fg et utiliser Ctrl+C">
+
+Koffi a deux scripts en cours dans son terminal. Il affiche ses tâches avec `jobs`, ramène la première au premier plan avec `fg %1`, puis l'interrompt avec `Ctrl+C`.
+
+```bash
+jobs
+fg %1
+```
+
+Exemple conforme au manuel GNU Bash et au module `http.server` de Python, sortie relevée le 23 décembre 2026[^bash-job-builtins][^bash-signals] :
+
+```text
+[1]-  Running                 python3 -m http.server 8000 &
+[2]+  Running                 tail -f sync.log &
+python3 -m http.server 8000
+^C
+Keyboard interrupt received, exiting.
+```
+
+Une fois `fg %1` exécuté, le serveur revient au premier plan. Il reçoit alors `Ctrl+C` (`^C`), qui envoie `SIGINT`[^bash-job-builtins][^bash-signals]. Le module `http.server` intercepte `KeyboardInterrupt`[^python-exceptions]. Il affiche ce message et rend l'invite. (Un script sans gestionnaire s'arrêterait avec un *traceback* complet.)
+
+</Exemple>
+
+<Erreur titre="Utiliser kill -9 dès qu'un programme doit être fermé">
+
+**Symptôme :** Tu tapes `kill -9 <PID>` par réflexe pour fermer un script. Un jour, ton fichier de données reste à moitié écrit.
+
+**Cause :** `kill -9` envoie `SIGKILL`, que le noyau exécute brutalement sans prévenir le programme[^man-signal]. Le script n'a pas le temps de vider ses tampons mémoire ni de fermer ses fichiers.
+
+**Correction :** Commence par `Ctrl+C` (au premier plan) ou `kill <PID>` (`SIGTERM` par défaut)[^man-kill]. Réserve `kill -9 <PID>` uniquement au cas où le programme ne répond plus après quelques secondes.
+
+</Erreur>
+
+<Erreur titre="Ctrl+C ne stoppe pas une commande lancée avec &">
+
+**Symptôme :** Tu as lancé `python3 -m http.server 8000 &`. Tu appuies sur `Ctrl+C`, mais le serveur continue de répondre sur ton navigateur.
+
+**Cause :** Une tâche lancée avec `&` n'appartient pas au groupe de premier plan du terminal. Elle est immunisée contre les signaux clavier comme `SIGINT` (`Ctrl+C`)[^bash-job-control].
+
+**Correction :** Liste tes tâches avec `jobs -l`. Arrête-la ensuite avec `kill %1` (ou `kill <PID>`), ou ramène-la au premier plan avec `fg %1` avant d'appuyer sur `Ctrl+C`[^bash-job-builtins].
+
+</Erreur>
+
+<MiniExercice id="processus-1">
+
+Koffi a lancé `python3 -m http.server 8000 &` dans son terminal. Quelques minutes plus tard, il ne se souvient plus du `PID` du serveur. Quelle suite de deux commandes tape-t-il pour retrouver le `PID` puis arrêter le serveur proprement sans `kill -9` ?
+
+<Solution>
+
+```bash
+jobs -l
+kill %1
+```
+
+Raisonnement : `jobs -l` affiche les tâches actives du terminal courant avec leur numéro (`[1]`) et leur `PID`[^bash-job-builtins]. Ensuite, `kill %1` (ou `kill <PID>`) envoie `SIGTERM` (15), qui arrête le serveur proprement[^man-kill][^bash-job-builtins].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="processus-2">
+
+Dans `ps aux`, Aïcha repère un script bloqué portant le `PID` `6240` qui sature le processeur. Elle tape `kill 6240`, attend 10 secondes, mais le `PID` `6240` reste actif. Explique pourquoi le processus est encore là et écris la commande à taper en dernier recours.
+
+<Solution>
+
+```bash
+kill -9 6240
+```
+
+Raisonnement : `kill 6240` envoie `SIGTERM` (signal `15`), qu'un programme bloqué peut ignorer ou ne pas traiter[^man-kill][^man-signal]. Comme le processus ne répond pas, Aïcha tape `kill -9 6240` pour envoyer `SIGKILL` (signal `9`). Le noyau l'exécute sans laisser le processus l'intercepter[^man-kill][^man-signal].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Tout programme actif est un **processus** identifié par un **PID** unique[^man-ps].
+- `ps aux` affiche un instantané de tous les processus. `top` donne une vue en direct (`P` : CPU, `M` : mémoire, `q` : quitter)[^man-ps][^man-top].
+- `Ctrl+C` envoie `SIGINT` (`2`) au premier plan ; `kill <PID>` envoie `SIGTERM` (`15`, arrêt propre) ; `kill -9 <PID>` envoie `SIGKILL` (`9`, dernier recours)[^man-kill][^man-signal][^bash-signals].
+- `&` lance une commande en arrière-plan ; `jobs` liste les tâches et `fg` en ramène une au premier plan[^bash-job-control][^bash-job-builtins].
+
+</Notion>
+
+<Notion id="nano" titre="Modifier un fichier sans quitter le terminal : nano">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. Ils doivent modifier un fichier `config.env` et corriger une liste de produits. Sur leur PC, ils utilisent souvent VS Code. Mais bientôt, ils se connecteront à un serveur distant. Git leur demandera aussi d'écrire un message de **commit** (enregistrement d'une étape du projet) dans le terminal. Dans ces situations, aucune fenêtre graphique ne s'ouvre.
+
+Tu as besoin d'un éditeur de texte qui fonctionne au clavier, dans le terminal. C'est le rôle de **nano**, un éditeur léger et accessible dès les premiers pas[^doc-nano].
+
+### Pourquoi éditer des fichiers dans le terminal
+
+Trois situations courantes imposent un éditeur en ligne de commande :
+
+- **Travailler sur un serveur distant :** en SSH (chapitre 4), tu n'as que le terminal. VS Code ne s'ouvre pas sur cet écran distant.
+- **Modifier un fichier de configuration :** sous Linux, les réglages vivent dans des fichiers texte (`.bashrc`, `config.env`). Ouvrir `nano` prend une fraction de seconde dans ton dossier courant.
+- **Écrire des messages Git :** lors d'un `git commit` sans `-m`, Git ouvre un éditeur en terminal[^git-commit]. Il le choisit via `GIT_EDITOR`, `core.editor`, `VISUAL` ou `EDITOR`[^git-commit].
+
+### Ouvrir `nano` et comprendre son écran
+
+Pour ouvrir ou créer un fichier, tape `nano` suivi du nom du fichier. Si le fichier n'existe pas, `nano` ouvre une page vierge. Il le créera au moment d'enregistrer. Tu peux aussi viser une ligne précise avec `+numero`, comme `nano +4 config.env`[^man-nano].
+
+Une fois lancé, `nano` affiche une interface en quatre zones, de haut en bas[^doc-nano] :
+
+1. La barre de titre, tout en haut, indique la version de `nano` à gauche[^doc-nano]. Elle affiche le nom du fichier au centre, ou `New Buffer` s'il n'a pas de nom[^doc-nano]. À droite, `Modified` apparaît dès que tu changes une lettre[^doc-nano].
+2. La fenêtre d'édition, au milieu, affiche le texte en cours de modification[^doc-nano].
+3. La barre d'état, au-dessus du bas, affiche les messages et les questions de `nano`[^doc-nano].
+4. Les deux lignes d'aide, tout en bas, rappellent les raccourcis clavier les plus utiles[^doc-nano].
+
+### Un éditeur sans mode : la barre d'aide et la touche `Ctrl`
+
+Contrairement à d'autres éditeurs en terminal, `nano` est un éditeur sans mode (*modeless*)[^doc-nano]. Chaque lettre ou chiffre que tu tapes s'écrit aussitôt dans le texte[^doc-nano]. Pour lancer une commande, tu utilises des raccourcis clavier.
+
+Regarde les deux lignes d'aide en bas de l'écran. Tu y vois des notations comme `^O`, `^X`, `^W` ou `^K`. Le symbole `^` signifie toujours la touche `Ctrl` (Control)[^doc-nano]. Ainsi, `^O` veut dire « maintiens `Ctrl` et appuie sur `O` ». La notation `M-` désigne la touche `Meta`, soit `Alt` sur PC ou `Cmd` sur Mac[^doc-nano].
+
+Si tu oublies un raccourci, appuie sur `Ctrl+G` (`^G`) pour ouvrir l'aide intégrée[^doc-nano]. Tu refermes ensuite cette aide avec `Ctrl+X` (`^X`)[^doc-nano].
+
+### Enregistrer (`Ctrl+O`) et quitter (`Ctrl+X`)
+
+Dans `nano`, tu modifies un **buffer** (en français : tampon), une copie temporaire en mémoire[^doc-nano]. Tant que tu n'enregistres pas, le fichier sur le disque reste intact.
+
+Pour enregistrer sur le disque, appuie sur `Ctrl+O` (`^O`, pour *Write Out*)[^doc-nano]. `nano` affiche alors le nom du fichier dans la barre d'état pour te demander confirmation[^doc-nano]. Appuie sur `Entrée` pour valider ce nom et écrire le **buffer** sur le disque[^doc-nano]. La mention `Modified` disparaît aussitôt de la barre de titre[^doc-nano].
+
+Pour fermer l'éditeur, appuie sur `Ctrl+X` (`^X`)[^doc-nano]. Si tout est enregistré, `nano` se ferme aussitôt[^doc-nano]. Sinon, `nano` te demande si tu veux sauver tes modifications avant de quitter. Si tu acceptes, confirme le nom du fichier avec `Entrée`. Sinon, tu quittes en abandonnant tes derniers changements.
+
+<Note>
+
+Si la connexion coupe, `nano` tente de sauver ton brouillon dans un fichier d'urgence `nom_du_fichier.save` (ou `nano.save`)[^man-nano].
+
+</Note>
+
+### Chercher (`Ctrl+W`) et couper/coller (`Ctrl+K`, `Ctrl+U`)
+
+Dans un long fichier, te déplacer avec les flèches devient vite lent. Trois raccourcis te font gagner du temps :
+
+- **Chercher un mot (`Ctrl+W`) :** appuie sur `Ctrl+W` (*Where Is*), tape le mot, puis appuie sur `Entrée`[^doc-nano]. Par défaut, `nano` cherche vers l'avant sans distinguer majuscules et minuscules[^doc-nano].
+- **Couper une ligne (`Ctrl+K`) :** place le curseur sur la ligne et appuie sur `Ctrl+K`[^doc-nano]. La ligne entre dans le presse-papiers interne de `nano` (le *cutbuffer*)[^doc-nano]. Des `Ctrl+K` successifs s'ajoutent à la suite[^doc-nano]. Mais si tu bouges le curseur, le prochain `Ctrl+K` remplace le contenu coupé[^doc-nano].
+- **Coller (`Ctrl+U`) :** place le curseur où tu veux et appuie sur `Ctrl+U`[^doc-nano]. Le texte coupé s'insère à cet endroit[^doc-nano].
+
+### Et si tu tombes par hasard dans Vim (`:q!`) ?
+
+Parfois, `git commit` ou un outil système ouvre **Vim** à la place de `nano`. Tu le reconnais vite : des tildes `~` bordent la marge gauche[^vim-usr02], et aucune aide n'apparaît en bas. De plus, taper des lettres ne semble rien écrire.
+
+C'est normal : **Vim** est un éditeur modal[^vim-usr02]. Il démarre en mode Normal (pour les commandes), et non en mode Insertion (pour écrire)[^vim-usr02]. Ne ferme pas brutalement ton terminal. Pour quitter sans rien enregistrer :
+
+1. Appuie sur `Échap` (`Esc`) pour revenir en mode Normal[^vim-usr02].
+2. Tape exactement `:q!` (deux-points, `q`, point d'exclamation)[^vim-usr02].
+3. Appuie sur `Entrée`[^vim-usr02].
+
+Le caractère `:` ouvre la commande en bas à gauche, `q` quitte, et `!` ignore les modifications[^vim-usr02].
+
+### L'analogie du bloc-notes sur le bureau
+
+Imagine que `nano` est un bloc-notes sur ton bureau à Lomé. Une fiche mémo reste collée au bas de la feuille. Dès que tu poses ton stylo, tu écris sur la page : c'est le **buffer** en mémoire. L'original sur ton disque reste intact. Il ne change que lorsque tu ranges la feuille dans le classeur (`Ctrl+O` puis `Entrée`).
+
+Cette analogie a une limite. Sur papier, une coupure de courant ne crée pas de copie de secours. Dans le terminal, `nano` tente de sauver ton brouillon en `.save`[^man-nano]. De plus, `Ctrl+K` et `Ctrl+U` utilisent un presse-papiers interne à `nano`, séparé de celui de ton système[^doc-nano].
+
+![Schéma des quatre zones de l'écran de nano : barre de titre en haut, fenêtre d'édition avec buffer en mémoire et raccourcis Ctrl+W, Ctrl+K et Ctrl+U, barre d'état pour les messages, et deux lignes d'aide en bas avec ^ = Ctrl, Ctrl+O puis Entrée pour enregistrer et Ctrl+X pour quitter.](./assets/nano-schema.svg)
+
+<Exemple titre="Exemple 1 : créer et modifier config.env avec nano">
+
+Koffi crée `config.env` pour le site de la coopérative de Kara. Il veut passer le port de test `8000` à `8080`. Comme `nano` est interactif, il le lance depuis son terminal :
+
+{/* ne pas exécuter : nano est un éditeur interactif plein écran qui attend des saisies clavier */}
+```bash
+nano config.env
+```
+
+Koffi saisit les trois lignes de configuration. Exemple d'interface conforme à la documentation officielle GNU `nano`[^doc-nano] (relevé le 23 décembre 2026) :
+
+```text
+  GNU nano                         config.env                       Modified
+SITE_NAME=Cooperative Karite Kara
+PORT=8080
+ENV=prod
+
+
+^G Help      ^O Write Out ^W Where Is  ^K Cut       ^T Execute   ^C Location
+^X Exit      ^R Read File ^\ Replace   ^U Paste     ^J Justify   ^/ Go To Line
+```
+
+Il appuie sur `Ctrl+O` puis sur `Entrée` pour confirmer `config.env`[^doc-nano]. Ensuite, il appuie sur `Ctrl+X` pour quitter[^doc-nano]. De retour au terminal, il vérifie le fichier avec `cat` :
+
+{/* ne pas exécuter : dépend du fichier config.env créé interactivement juste avant */}
+```bash
+cat config.env
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+SITE_NAME=Cooperative Karite Kara
+PORT=8080
+ENV=prod
+```
+
+Le fichier `config.env` est bien enregistré sur le disque, sans avoir ouvert VS Code.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : ouvrir à une ligne précise, chercher et réorganiser">
+
+Aïcha doit corriger un prix dans `catalogue.txt`. Elle sait que la section des huiles commence autour de la ligne 4. Elle ouvre `nano` directement à la ligne 4[^man-nano] :
+
+{/* ne pas exécuter : nano est un éditeur interactif plein écran */}
+```bash
+nano +4 catalogue.txt
+```
+
+Elle cherche le mot `karite` sans lire tout le fichier. Elle appuie sur `Ctrl+W`, tape `karite`, puis appuie sur `Entrée`[^doc-nano]. Le curseur saute aussitôt sur le premier résultat.
+
+Ensuite, elle déplace une ligne deux rangs plus bas. Elle appuie sur `Ctrl+K` pour la couper, descend de deux lignes, puis appuie sur `Ctrl+U`[^doc-nano]. Elle termine par `Ctrl+O`, `Entrée` et `Ctrl+X`[^doc-nano].
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : sortir de Vim (:q!) et choisir nano pour Git">
+
+Koffi tape `git commit` sans `-m`. Son terminal ouvre **Vim** à la place de `nano`. Il voit des `~` à gauche et ses touches ne répondent pas comme d'habitude.
+
+Il appuie sur `Échap`, tape `:q!`, puis appuie sur `Entrée`[^vim-usr02]. Vim se ferme sans rien enregistrer. De retour sur bash, il configure `nano` comme éditeur par défaut pour Git[^git-commit] :
+
+{/* ne pas exécuter : modifie la configuration globale Git de l'utilisateur */}
+```bash
+git config --global core.editor "nano"
+```
+
+Lors de son prochain `git commit`, Git ouvrira directement `nano`.
+
+</Exemple>
+
+<Erreur titre="Tu appuies sur Ctrl+O mais tes modifications sont perdues">
+
+**Symptôme :** Tu modifies un fichier dans `nano` et tu appuies sur `Ctrl+O`. Puis tu fermes le terminal sans valider. À la réouverture, tes changements ont disparu.
+
+**Cause :** `Ctrl+O` demande d'abord le nom du fichier dans la barre d'état[^doc-nano]. Sans `Entrée`, rien n'est écrit sur le disque.
+
+**Correction :** Après `Ctrl+O`, vérifie le nom en bas et appuie sur `Entrée`[^doc-nano]. Appuie ensuite sur `Ctrl+X` pour quitter[^doc-nano].
+
+</Erreur>
+
+<Erreur titre="Bloqué dans un écran plein de tildes (~) où Ctrl+X ne quitte pas">
+
+**Symptôme :** Tu lances `git commit`, tu vois des `~` à gauche, et `Ctrl+X` ne ferme rien.
+
+**Cause :** Tu es dans **Vim**, un éditeur modal où les raccourcis de `nano` sont inactifs[^vim-usr02].
+
+**Correction :** Appuie sur `Échap`, tape `:q!` puis `Entrée` pour quitter sans enregistrer[^vim-usr02]. Règle ensuite `git config --global core.editor "nano"`[^git-commit].
+
+</Erreur>
+
+<MiniExercice id="nano-1">
+
+Koffi ouvre `nano config.env` et remplace `ENV=dev` par `ENV=prod`. Il veut enregistrer sous le même nom et fermer l'éditeur. Donne la suite exacte de touches à presser dans l'ordre.
+
+<Solution>
+
+1. `Ctrl+O` (pour demander l'écriture sur le disque).
+2. `Entrée` (pour confirmer le nom `config.env` dans la barre d'état).
+3. `Ctrl+X` (pour quitter `nano`).
+
+Raisonnement : `^O` demande toujours une confirmation par `Entrée` avant d'écrire sur le disque, puis `^X` ferme l'éditeur[^doc-nano].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="nano-2">
+
+Aïcha lance `git commit` et tombe par surprise dans Vim. Elle a tapé plusieurs lettres au hasard en essayant de sortir. Quelle suite exacte de touches doit-elle presser pour quitter Vim sans rien enregistrer ?
+
+<Solution>
+
+`Échap`, puis `:q!`, puis `Entrée`.
+
+Raisonnement : `Échap` ramène Vim en mode Normal même si le mode Insertion était actif[^vim-usr02]. Ensuite, `:q!` quitte en ignorant les modifications, et `Entrée` valide la commande[^vim-usr02].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `nano fichier` ouvre ou crée un fichier dans le terminal, sans mode caché[^doc-nano].
+- Dans l'aide en bas de l'écran, `^` désigne toujours la touche `Ctrl`[^doc-nano].
+- Pour enregistrer : `Ctrl+O` puis `Entrée` ; pour quitter : `Ctrl+X`[^doc-nano].
+- Pour chercher : `Ctrl+W` ; pour couper une ligne et la coller : `Ctrl+K` puis `Ctrl+U`[^doc-nano].
+- Dans Vim, appuie sur `Échap`, tape `:q!` et valide avec `Entrée` pour quitter sans enregistrer[^vim-usr02].
+
+</Notion>
+
+<Notion id="archives" titre="Télécharger et décompresser : curl, zip et tar">
+
+À Lomé, Koffi et Aïcha préparent la mise en ligne du site de la coopérative de karité de Kara. Leur partenaire leur envoie un lien web vers un export compressé du catalogue. Ils doivent aussi empaqueter leur dossier de pages pour l'envoyer sur le serveur. Sur leur forfait mobile limité, chaque mégaoctet compte.
+
+Tu pourrais ouvrir un navigateur graphique et cliquer partout. Pourtant, le terminal te permet de tout faire en quelques commandes rapides. Tu télécharges avec `curl`, puis tu gères tes fichiers groupés avec `zip`, `unzip` et `tar`.
+
+### Télécharger depuis le terminal avec `curl`
+
+Pour récupérer un fichier depuis une adresse web sans quitter le terminal, on utilise **curl**[^man-curl]. C'est un outil en ligne de commande qui transfère des données depuis ou vers un serveur via une URL[^man-curl]. Par défaut, `curl https://example.com` affiche la réponse brute sur `stdout`, donc sur ton écran[^man-curl].
+
+Pour enregistrer le contenu dans un fichier, tu disposes de deux options principales :
+
+- L'option `-o nom_fichier` (*output*) écrit les données reçues dans le fichier que tu choisis[^man-curl]. C'est idéal pour renommer le fichier tout de suite ou le ranger dans un autre dossier.
+- L'option `-O` (*remote-name*) enregistre le fichier dans ton dossier de travail[^man-curl]. Elle garde le nom présent à la fin de l'URL[^man-curl]. Attention : si ce nom existe déjà dans ton dossier, `curl -O` l'écrase directement[^man-curl].
+
+Deux autres options deviennent vite indispensables au quotidien. Beaucoup de liens publics renvoient vers une nouvelle adresse via une **redirection** HTTP[^man-curl]. Le serveur répond alors avec un code `301` ou `302` et un en-tête `Location:`[^man-curl]. Sans précision, `curl` s'arrête à cette première réponse, souvent vide ou réduite à une page HTML. L'option `-L` (*location*) lui demande de suivre la redirection jusqu'au vrai fichier[^man-curl].
+
+Enfin, l'option `-I` (*head*) ne télécharge pas le corps du fichier[^man-curl]. Elle demande uniquement l'**en-tête** (*header*) HTTP au serveur[^man-curl]. Tu vérifies ainsi si le lien répond `200 OK` ou s'il redirige (`301`, `302`). Tu vois aussi la taille annoncée (`Content-Length`), si le serveur l'envoie, avant de dépenser ton forfait. De son côté, l'option `-s` (*silent*) coupe la barre de progression et les messages d'erreur[^man-curl]. Elle continue pourtant d'écrire les données demandées sur `stdout`[^man-curl]. C'est très pratique dans un script ou devant un pipe.
+
+### Regrouper et compresser : `zip` et `tar`
+
+Envoyer cent petits fichiers un par un sur un serveur est lent et fragile. On préfère les réunir dans une **archive** (*archive*). Ce fichier unique rassemble plusieurs fichiers et dossiers en conservant leurs chemins et leurs dates[^man-zip][^man-tar]. La compression réduit aussi fortement le poids total, souvent d'un facteur 2 à 3 sur du texte[^man-zip].
+
+Sous Linux, deux formats dominent :
+
+1. Le format `.zip` est très répandu car Windows, macOS et Linux savent l'ouvrir. Pour inclure tout un dossier et ses sous-dossiers, ajoute l'option `-r` (*recurse-paths*) à `zip`[^man-zip]. Tu tapes par exemple `zip -r kara-site.zip kara-site/`. Pour décompresser, utilise son compagnon `unzip`[^man-unzip] (si `zip` ou `unzip` manquent sur un Ubuntu WSL neuf, installe-les avec `sudo apt install zip unzip`).
+2. Le format `.tar.gz` est le standard du monde Linux. L'outil **tar** (abréviation de *tape archiver*) regroupe d'abord les fichiers en un bloc `.tar` sans compression[^man-tar]. On lui ajoute l'option `-z` (*gzip*) pour compresser ce bloc en une seule commande[^man-tar]. On obtient alors un fichier `.tar.gz`.
+
+Les options de `tar` suivent une logique simple de lettres collées :
+
+- `-c` (*create*) crée une nouvelle archive, tandis que `-x` (*extract*) en extrait les fichiers[^man-tar].
+- `-t` (*list*) affiche la liste des fichiers contenus dans l'archive sans rien extraire[^man-tar].
+- `-z` (*gzip*) active la compression ou la décompression gzip[^man-tar].
+- `-f nom.tar.gz` (*file*) indique le nom du fichier d'archive[^man-tar]. Quand tu colles des options courtes (`-czf`), place `-f` en dernier avant ce nom[^man-tar]. Sinon, `tar` prendra la lettre suivante pour le nom de l'archive.
+
+### Inspecter avant d'extraire
+
+Par défaut, `unzip archive.zip` et `tar -xzf archive.tar.gz` extraient tout dans ton dossier courant[^man-unzip][^man-tar]. Imagine que l'auteur de l'archive ait oublié de ranger ses fichiers dans un dossier racine. Tu te retrouves alors avec cinquante fichiers éparpillés au milieu de ton projet.
+
+Prends donc deux réflexes systématiques. D'abord, liste le contenu sans extraire. Utilise `unzip -l archive.zip` pour un fichier ZIP[^man-unzip], ou `tar -tf archive.tar.gz` pour une archive tar[^man-tar]. Ensuite, extrais dans un dossier dédié. Avec `unzip`, l'option `-d cible/` extrait les fichiers dans le dossier `cible/`[^man-unzip]. Avec `tar`, l'option `-C cible/` place l'extraction dans le dossier `cible/` existant[^man-tar].
+
+<Attention>
+
+Ne lance jamais une commande `curl -s URL | bash` trouvée sur un blog. Si le site est compromis ou si la connexion coupe, `bash` exécute des instructions incomplètes ou malveillantes. Enregistre d'abord le script avec `curl -L -o install.sh URL`. Lis-le avec `less` ou `cat`, puis exécute-le seulement si tu comprends son action. De même, liste toujours une archive (`unzip -l` ou `tar -tf`) avant de l'extraire. Tu repères ainsi tout fichier inattendu avant qu'il ne touche ton disque. GNU `tar` retire par défaut le `/` initial des chemins absolus lors de la création (sauf avec `-P`)[^man-tar]. Vérifier le contenu reste toutefois indispensable.
+
+</Attention>
+
+### L'analogie du colis de Kara
+
+Imagine un colis envoyé par la coopérative de Kara vers Lomé. `curl` joue le rôle du coursier. Avec `-I`, il lit l'étiquette du colis au guichet sans le porter. Avec `-L`, il suit le changement d'adresse inscrit sur la porte. Avec `-o`, il pose le colis à l'endroit exact que tu indiques.
+
+`zip` et `tar` sont deux façons de ficeler plusieurs petits sachets de karité dans une même caisse. Lister avec `unzip -l` ou `tar -tf` revient à lire le bordereau avant de tout renverser sur la table. Cette image a une limite. Une caisse physique ne s'ouvre pas pour exécuter des ordres toute seule. À l'inverse, un script envoyé de `curl` vers `bash` démarre aussitôt sans relecture.
+
+![Schéma en quatre étapes : 1. Inspecter avec curl -I URL, 2. Télécharger avec curl -L -o ou -O, 3. Lister avant avec unzip -l ou tar -tf, 4. Extraire dans un dossier avec unzip -d ou tar -xzf -C.](./assets/archives-schema.svg)
+
+<Exemple titre="Exemple 1 : inspecter les en-têtes et suivre une redirection avec curl">
+
+Koffi teste une URL HTTP qui redirige vers HTTPS. Il lit d'abord les en-têtes avec `-I` et `-s`, puis filtre les lignes utiles avec `grep`.
+
+```bash
+curl -I -s http://github.com | grep -iE "^(HTTP/|location:|content-length:)"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+HTTP/1.1 301 Moved Permanently
+Location: https://github.com/
+Content-Length: 0
+```
+
+Le code `301` et l'en-tête `Location:` confirment que la page a déménagé. `Content-Length: 0` montre que le corps de cette réponse est vide. Koffi ajoute donc `-L` pour suivre la redirection jusqu'à la réponse finale `200 OK`.
+
+```bash
+curl -I -sL http://github.com | grep -iE "^(HTTP/|location:|content-type:)"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+HTTP/1.1 301 Moved Permanently
+Location: https://github.com/
+HTTP/1.1 200 OK
+```
+
+`curl` a suivi l'adresse indiquée par `Location:` et atteint la page finale (`200 OK`). Pour télécharger un fichier réel derrière ce lien, Koffi ajoutera `-o nom_local` ou `-O`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : créer, lister et extraire une archive tar.gz">
+
+Aïcha prépare une archive du dossier `kara-site` pour la sauvegarde. Elle crée `kara-site.tar.gz` avec `tar -czf`, puis vérifie son contenu avec `tar -tf`.
+
+```bash
+mkdir -p kara-site/pages deploiement
+printf "# Cooperative de Kara\n" > kara-site/README.md
+printf "Beurre de karite\n" > kara-site/pages/catalogue.md
+tar -czf kara-site.tar.gz kara-site
+tar -tf kara-site.tar.gz
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+kara-site/
+kara-site/pages/
+kara-site/pages/catalogue.md
+kara-site/README.md
+```
+
+Tous les fichiers sont bien rangés sous `kara-site/`. Aïcha extrait maintenant l'archive dans le dossier `deploiement/` grâce à `-C`. Elle vérifie ensuite le résultat avec `ls`.
+
+```bash
+tar -xzf kara-site.tar.gz -C deploiement
+ls deploiement/kara-site
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+README.md
+pages
+```
+
+L'extraction s'est faite proprement dans `deploiement/kara-site` sans encombrer le dossier courant. Avec un fichier `.zip`, elle aurait utilisé `unzip -l kara-site.zip` puis `unzip -d deploiement kara-site.zip`[^man-unzip].
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : vérifier un fichier téléchargé avant toute action">
+
+Koffi doit récupérer un petit script de vérification depuis un serveur. Au lieu de l'envoyer dans `bash`, il l'enregistre en silence avec `-s -L -o`. Il inspecte ensuite le début du fichier avec `head -c 80`.
+
+```bash
+curl -sL -o check_local.txt http://example.com
+head -c 80 check_local.txt
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+<!doctype html><html lang=en><head><meta charset=utf-8><link rel=icon href=data:
+```
+
+L'inspection montre aussitôt que le fichier contient du HTML et non du bash. Lire le fichier enregistré évite toute exécution aveugle.
+
+</Exemple>
+
+<Erreur titre="curl -O crée un fichier vide ou une page HTML minuscule">
+
+**Symptôme :** Tu télécharges une archive avec `curl -O https://exemple.org/export.tar.gz`. Le fichier obtenu pèse 0 octet ou contient quelques lignes HTML, et `tar` refuse de l'ouvrir.
+
+**Cause :** L'URL renvoie une redirection HTTP (`301` ou `302`) et `curl` s'arrête sans la suivre[^man-curl].
+
+**Correction :** Vérifie les en-têtes avec `curl -I URL`, puis relance le téléchargement avec `-L` :
+
+```bash
+curl -L -O https://exemple.org/export.tar.gz
+```
+
+</Erreur>
+
+<Erreur titre="tar -xzf ou unzip disperse des dizaines de fichiers dans le dossier courant">
+
+**Symptôme :** Après avoir extrait une archive reçue, ton dossier de travail est envahi par de nombreux fichiers mélangés aux tiens.
+
+**Cause :** L'archive ne contenait pas de dossier racine unique. Tu as lancé l'extraction sans lister son contenu ni préciser de dossier cible[^man-unzip][^man-tar].
+
+**Correction :** Inspecte toujours avant, puis extrais dans un dossier dédié :
+
+```bash
+tar -tf archive.tar.gz
+mkdir -p extrait && tar -xzf archive.tar.gz -C extrait
+```
+
+</Erreur>
+
+<MiniExercice id="archives-1">
+
+Koffi veut télécharger un fichier depuis `https://exemple.org/releases/v2/export.tar.gz` (qui redirige vers un autre serveur). Il veut l'enregistrer sous le nom `kara.tar.gz` dans son dossier courant, sans barre de progression. Écris la commande `curl` complète.
+
+<Solution>
+
+```bash
+curl -sL -o kara.tar.gz https://exemple.org/releases/v2/export.tar.gz
+```
+
+Raisonnement : `-s` active le mode silencieux sans barre de progression. `-L` suit les redirections HTTP. Enfin, `-o kara.tar.gz` impose le nom du fichier enregistré localement (alors que `-O` garderait `export.tar.gz`).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="archives-2">
+
+Aïcha reçoit une archive `donnees_kara.zip`. Écris les deux commandes qu'elle doit exécuter dans l'ordre. Elle veut d'abord inspecter la liste des fichiers sans extraire, puis tout décompresser dans un dossier `import_kara/`.
+
+<Solution>
+
+```bash
+unzip -l donnees_kara.zip
+unzip -d import_kara donnees_kara.zip
+```
+
+Raisonnement : `unzip -l` affiche les noms et tailles des fichiers présents dans l'archive sans toucher au disque. Ensuite, `unzip -d import_kara` extrait tous les fichiers dans le dossier `import_kara/` au lieu du dossier courant.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `curl -I URL` lit les en-têtes HTTP, `-L` suit les redirections, `-o` ou `-O` enregistre, `-s` masque la progression[^man-curl].
+- `zip -r archive.zip dossier/` et `tar -czf archive.tar.gz dossier/` regroupent et compressent un dossier en un seul fichier[^man-zip][^man-tar].
+- Liste toujours une archive (`unzip -l`, `tar -tf`) avant d'extraire dans un dossier cible (`unzip -d`, `tar -xzf -C`)[^man-unzip][^man-tar].
+- N'envoie jamais `curl ... | bash` sans avoir d'abord téléchargé le script avec `-o` et lu son contenu.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="bash: ./deploy.sh: Permission denied">
+
+**Symptôme** : tu lances `./deploy.sh` et le terminal affiche `bash: ./deploy.sh: Permission denied`[^glibc-errors].
+
+**Cause** : le fichier est un fichier texte ordinaire (`-rw-r--r--`), sans le droit d'exécution `x` pour ton utilisateur[^gnu-mode-structure].
+
+**Correction** : ajoute le droit `x` au propriétaire avec `chmod u+x deploy.sh`[^man-chmod], puis relance `./deploy.sh`.
+
+</Erreur>
+
+<Erreur titre="E: Unable to locate package lors d'une installation">
+
+**Symptôme** : tu tapes `sudo apt install jq` sur un Ubuntu WSL tout neuf et `apt` répond `E: Unable to locate package jq`.
+
+**Cause** : l'index local des paquets est encore vide ou périmé : `apt` ne sait pas encore où trouver le paquet[^ubuntu-pkg][^man-apt].
+
+**Correction** : rafraîchis d'abord l'index local avec `sudo apt update`, puis relance `sudo apt install jq`[^ubuntu-pkg].
+
+</Erreur>
+
+<Erreur titre="Écraser $PATH en oubliant :$PATH">
+
+**Symptôme** : tu tapes `export PATH="$HOME/.local/bin"`. Aussitôt, `ls`, `cat` et `which` affichent `command not found`.
+
+**Cause** : sans `:$PATH`, tu remplaces toute la liste des dossiers système par un seul dossier. Bash ne trouve plus les outils de base dans `/usr/bin` ou `/bin`[^bash-vars].
+
+**Correction** : garde toujours l'ancienne liste après les deux-points (`export PATH="$HOME/.local/bin:$PATH"`). Si la session est bloquée, ferme puis rouvre le terminal.
+
+</Erreur>
+
+<Erreur titre="Mon nouvel alias dans ~/.bashrc donne « command not found »">
+
+**Symptôme** : tu as ajouté `alias tk='python3 -m pytest -v'` dans `~/.bashrc`, mais quand tu tapes `tk` dans ton terminal ouvert, bash répond `tk: command not found`.
+
+**Cause** : Bash ne lit `~/.bashrc` qu'au démarrage d'un nouveau shell interactif[^bash-startup]. Ton terminal déjà ouvert garde l'ancienne configuration en mémoire.
+
+**Correction** : recharge le fichier dans le terminal courant avec `source ~/.bashrc`[^bash-startup].
+
+</Erreur>
+
+<Erreur titre="Utiliser kill -9 dès qu'un programme doit être fermé">
+
+**Symptôme** : tu tapes `kill -9 <PID>` par réflexe pour fermer un script, et un jour ton fichier de données reste à moitié écrit.
+
+**Cause** : `kill -9` envoie `SIGKILL`, que le noyau exécute brutalement sans prévenir le programme[^man-signal]. Le script n'a pas le temps de vider ses tampons ni de fermer ses fichiers.
+
+**Correction** : commence toujours par `Ctrl+C` (au premier plan) ou `kill <PID>` (`SIGTERM` par défaut)[^man-kill]. Réserve `kill -9 <PID>` au cas où le programme ne répond plus.
+
+</Erreur>
+
+<Erreur titre="Tu appuies sur Ctrl+O dans nano mais tes modifications sont perdues">
+
+**Symptôme** : tu modifies un fichier dans `nano` et tu appuies sur `Ctrl+O`, puis tu fermes le terminal sans valider. À la réouverture, tes changements ont disparu.
+
+**Cause** : `Ctrl+O` demande d'abord le nom du fichier dans la barre d'état[^doc-nano]. Sans `Entrée`, rien n'est écrit sur le disque.
+
+**Correction** : après `Ctrl+O`, vérifie le nom affiché en bas et appuie sur `Entrée`, puis appuie sur `Ctrl+X` pour quitter[^doc-nano].
+
+</Erreur>
+
+<Resume>
+
+- `ls -l` affiche les droits `rwx` pour `u`, `g` et `o`. `chmod` modifie ces droits (`u+x`, `755`, `644`) et `chown` change le propriétaire ou le groupe.
+- `sudo` exécute une commande avec les privilèges administrateur. `sudo apt update`, `apt show` et `sudo apt install` gèrent les paquets Ubuntu (à ne pas confondre avec `pip` dans un `venv`).
+- Une variable shell reste locale ; `export` la place dans l'environnement. `$PATH` liste les dossiers où Bash cherche les commandes après les fonctions et les builtins.
+- `alias nom='commande'` crée un raccourci en mémoire. Enregistre-le dans `~/.bashrc` et recharge avec `source ~/.bashrc` pour le garder entre les sessions.
+- Chaque programme actif est un processus avec un `PID`. Observe-le avec `ps aux` ou `top`, lance-le en arrière-plan avec `&` (`jobs`, `fg`) et arrête-le avec `Ctrl+C`, `kill <PID>` ou `kill -9 <PID>` en dernier recours.
+- `nano` modifie un fichier dans le terminal (`Ctrl+O` puis `Entrée` pour enregistrer, `Ctrl+X` pour quitter). Si Vim s'ouvre par surprise, quitte avec `Échap`, `:q!`, `Entrée`.
+- `curl` télécharge ou inspecte des URL (`-I`, `-L`, `-o`, `-O`, `-s`). `zip` et `tar` empaquettent des dossiers ; liste toujours une archive (`unzip -l`, `tar -tf`) avant de l'extraire dans un dossier cible (`-d`, `-C`).
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `archive` (l', f.) | *archive* | Fichier unique qui regroupe plusieurs fichiers et dossiers en conservant leur structure, souvent avec compression | — |
+| `buffer` (le) | tampon | Zone de mémoire temporaire où un éditeur comme `nano` garde le texte avant de l'enregistrer sur le disque | « beu-feur » |
+| `builtin` (le) | commande interne | Commande intégrée directement dans le shell (`cd`, `echo`, `export`), exécutée sans chercher de fichier dans `$PATH` | « bil-tinn » |
+| `chmod` | *change mode* | Commande Linux qui modifie les droits d'accès (`rwx`) d'un fichier ou d'un dossier, en mode symbolique ou octal | « cé-ach-mod » |
+| `chown` | *change owner* | Commande Linux qui modifie l'utilisateur propriétaire ou le groupe associé à un fichier ou un dossier | « cé-ach-ôwn » |
+| `curl` | — | Outil en ligne de commande pour transférer des données ou lire des en-têtes depuis une URL (HTTP, HTTPS, FTP) | « keurl » |
+| `droits` (les, m.) | *permissions* | Règles (`r` lecture, `w` écriture, `x` exécution ou traversée) qui fixent ce que le propriétaire (`u`), le groupe (`g`) et les autres (`o`) peuvent faire | — |
+| `gestionnaire de paquets` (le) | *package manager* | Outil (`apt` sous Ubuntu) qui automatise la recherche, l'installation, la mise à jour et la suppression des logiciels et de leurs dépendances | — |
+| `nano` | — | Éditeur de texte simple et sans mode utilisable directement dans le terminal | « na-no » |
+| `PID` (le) | *Process ID*, identifiant de processus | Numéro entier unique attribué par le système à chaque processus actif | « pé-i-dé » |
+| `processus` (le) | *process* | Instance d'un programme en cours d'exécution, avec sa mémoire propre et un `PID` | — |
+| `shell de connexion` (le) | *login shell* | Session shell démarrée lors d'une connexion (SSH ou `--login`), qui lit `/etc/profile` et `~/.bash_profile` | — |
+| `signal` (le) | *signal* | Message court envoyé par le noyau ou un utilisateur à un processus pour l'interrompre ou l'arrêter (`SIGINT`, `SIGTERM`, `SIGKILL`) | — |
+| `tar` | *tape archiver* | Utilitaire Linux qui assemble plusieurs fichiers et dossiers en une archive (souvent compressée en `.tar.gz` avec `-z`) | « tar » |
+| `variable shell` (la) | *shell variable* | Variable définie dans la session shell en cours (`NOM=valeur`), non transmise aux sous-programmes tant qu'elle n'est pas exportée | — |
+| `Vim` | — | Éditeur de texte modal en terminal, souvent configuré par défaut sur les systèmes Unix (quitter sans sauver avec `:q!`) | « vim » |
+| `zsh` | Z shell | Interpréteur de commandes Unix utilisé par défaut sur macOS récent, dont le fichier de configuration est `~/.zshrc` | « zède-ès-ach » |
+
+</Vocabulaire>
+
+[^ubuntu-pkg-jq]: Canonical Ltd., [« Ubuntu – Détails du paquet jq dans noble »](https://packages.ubuntu.com/noble/jq) (français), consultée le 23 décembre 2026.
+[^gnu-mode-structure]: GNU Project / Free Software Foundation, [« Mode Structure (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/Mode-Structure.html) (anglais), consultée le 23 décembre 2026.
+[^man-chmod]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: chmod - change file mode bits »](https://manpages.ubuntu.com/manpages/noble/en/man1/chmod.1.html) (anglais), consultée le 23 décembre 2026.
+[^gnu-ls]: GNU Project / Free Software Foundation, [« What information is listed (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/What-information-is-listed.html) (anglais), consultée le 23 décembre 2026.
+[^man-path-resolution]: Canonical Ltd. / Linux man-pages, [« Ubuntu Manpage: path_resolution - how a pathname is resolved to a file »](https://manpages.ubuntu.com/manpages/noble/en/man7/path_resolution.7.html) (anglais), consultée le 23 décembre 2026.
+[^glibc-errors]: GNU Project / Free Software Foundation, [« Error Codes (The GNU C Library) »](https://sourceware.org/glibc/manual/latest/html_node/Error-Codes.html) (anglais), consultée le 23 décembre 2026.
+[^man-chmod-2]: Canonical Ltd. / Linux man-pages, [« Ubuntu Manpage: chmod, fchmod, fchmodat - change permissions of a file »](https://manpages.ubuntu.com/manpages/noble/en/man2/chmod.2.html) (anglais), consultée le 23 décembre 2026.
+[^gnu-numeric-modes]: GNU Project / Free Software Foundation, [« Numeric Modes (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/Numeric-Modes.html) (anglais), consultée le 23 décembre 2026.
+[^gnu-chown]: GNU Project / Free Software Foundation, [« chown invocation (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/chown-invocation.html) (anglais), consultée le 23 décembre 2026.
+[^man-chown-2]: Linux man-pages project, [« chown(2) - Linux manual page »](https://man7.org/linux/man-pages/man2/chown.2.html) (anglais), consultée le 23 décembre 2026.
+[^man-sudo]: Canonical Ltd. / Todd C. Miller, [« Ubuntu Manpage: sudo, sudoedit »](https://manpages.ubuntu.com/manpages/noble/en/man8/sudo.8.html) (anglais), consultée le 23 décembre 2026.
+[^ubuntu-users]: Canonical Ltd., [« User management - Ubuntu Server documentation »](https://ubuntu.com/server/docs/how-to/security/user-management/) (anglais), consultée le 23 décembre 2026.
+[^ubuntu-pkg]: Canonical Ltd., [« Install and manage packages - Ubuntu Server documentation »](https://documentation.ubuntu.com/server/how-to/software/package-management/index.html) (anglais), consultée le 23 décembre 2026.
+[^man-apt]: Debian / APT team, [« apt(8) — apt — Debian bookworm — Debian Manpages »](https://manpages.debian.org/bookworm/apt/apt.8.en.html) (anglais), consultée le 23 décembre 2026.
+[^man-apt-get]: Debian / APT team, [« apt-get(8) — apt — Debian bookworm — Debian Manpages »](https://manpages.debian.org/bookworm/apt/apt-get.8.en.html) (anglais), consultée le 23 décembre 2026.
+[^pip-doc]: The pip developers, [« pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/) (anglais), consultée le 23 décembre 2026.
+[^pypa-install]: Python Packaging Authority (PyPA), [« Installing Packages - Python Packaging User Guide »](https://packaging.python.org/en/latest/tutorials/installing-packages/) (anglais), consultée le 23 décembre 2026.
+[^bash-env]: Free Software Foundation, [« Environment (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Environment.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins-bourne]: Free Software Foundation, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^man-env]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: env - run a program in a modified environment »](https://manpages.ubuntu.com/manpages/noble/en/man1/env.1.html) (anglais), consultée le 23 décembre 2026.
+[^coreutils-printenv]: Free Software Foundation, [« printenv invocation (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/printenv-invocation.html) (anglais), consultée le 23 décembre 2026.
+[^bash-vars]: Free Software Foundation, [« Bourne Shell Variables (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Variables.html) (anglais), consultée le 23 décembre 2026.
+[^bash-search]: Free Software Foundation, [« Command Search and Execution (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Command-Search-and-Execution.html) (anglais), consultée le 23 décembre 2026.
+[^man-which]: Canonical Ltd. / debianutils, [« Ubuntu Manpage: which - locate a command »](https://manpages.ubuntu.com/manpages/noble/en/man1/which.debianutils.1.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins]: Free Software Foundation, [« Bash Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-startup]: Free Software Foundation, [« Bash Startup Files (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html) (anglais), consultée le 23 décembre 2026.
+[^bash-aliases]: Free Software Foundation, [« Aliases (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Aliases.html) (anglais), consultée le 23 décembre 2026.
+[^bourne-builtins]: Free Software Foundation, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-single-quotes]: Free Software Foundation, [« Single Quotes (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Single-Quotes.html) (anglais), consultée le 23 décembre 2026.
+[^bash-double-quotes]: Free Software Foundation, [« Double Quotes (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Double-Quotes.html) (anglais), consultée le 23 décembre 2026.
+[^apple-zsh]: Apple Inc., [« Use zsh as the default shell on Mac - Apple Support »](https://support.apple.com/en-us/102360) (anglais), consultée le 23 décembre 2026.
+[^man-fork]: Linux man-pages, [« fork(2) - Linux manual page »](https://man7.org/linux/man-pages/man2/fork.2.html) (anglais), consultée le 23 décembre 2026.
+[^man-ps]: Canonical Ltd. / procps, [« Ubuntu Manpage: ps - report a snapshot of the current processes. »](https://manpages.ubuntu.com/manpages/noble/en/man1/ps.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-top]: Linux man-pages / procps, [« top(1) - Linux manual page »](https://man7.org/linux/man-pages/man1/top.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-kill]: Canonical Ltd. / procps, [« Ubuntu Manpage: kill - send a signal to a process »](https://manpages.ubuntu.com/manpages/noble/en/man1/kill.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-signal]: Linux man-pages, [« signal(7) - Linux manual page »](https://man7.org/linux/man-pages/man7/signal.7.html) (anglais), consultée le 23 décembre 2026.
+[^bash-signals]: Free Software Foundation, [« Signals (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Signals.html) (anglais), consultée le 23 décembre 2026.
+[^python-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 23 décembre 2026.
+[^bash-job-control]: Free Software Foundation, [« Job Control Basics (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Job-Control-Basics.html) (anglais), consultée le 23 décembre 2026.
+[^bash-job-builtins]: Free Software Foundation, [« Job Control Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Job-Control-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^doc-nano]: GNU Project / Free Software Foundation, [« The GNU nano text editor »](https://www.nano-editor.org/dist/latest/nano.html) (anglais), consultée le 23 décembre 2026.
+[^git-commit]: Git, [« Git - git-commit Documentation »](https://git-scm.com/docs/git-commit) (anglais), consultée le 23 décembre 2026.
+[^man-nano]: Canonical Ltd. / GNU nano, [« Ubuntu Manpage: nano - Nano's ANOther editor, inspired by Pico »](https://manpages.ubuntu.com/manpages/noble/en/man1/nano.1.html) (anglais), consultée le 23 décembre 2026.
+[^vim-usr02]: Bram Moolenaar / Vim Project, [« Vim: usr_02.txt »](https://vimhelp.org/usr_02.txt.html) (anglais), consultée le 23 décembre 2026.
+[^man-curl]: Daniel Stenberg / curl project, [« curl - How To Use (man page) »](https://curl.se/docs/manpage.html) (anglais), consultée le 26 novembre 2026.
+[^man-zip]: Canonical Ltd. / Info-ZIP, [« Ubuntu Manpage: zip - package and compress (archive) files »](https://manpages.ubuntu.com/manpages/noble/en/man1/zip.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-tar]: Canonical Ltd. / GNU tar, [« Ubuntu Manpage: tar - an archiving utility »](https://manpages.ubuntu.com/manpages/noble/en/man1/tar.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-unzip]: Canonical Ltd. / Info-ZIP, [« Ubuntu Manpage: unzip - list, test and extract compressed files in a ZIP archive »](https://manpages.ubuntu.com/manpages/noble/en/man1/unzip.1.html) (anglais), consultée le 23 décembre 2026.
