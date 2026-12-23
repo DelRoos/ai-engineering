@@ -1,0 +1,1570 @@
+---
+id: "0.2"
+chapitre: 2
+titre: "Traiter du texte au terminal"
+parcours: "00-fondations"
+objectifs: [O2]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-23
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O2** — Compter, trier et dédupliquer du texte (`wc`, `sort`, `uniq`). Extraire des colonnes (`cut`) et remplacer du texte (`sed`). Calculer sur des colonnes (`awk`), transformer des caractères (`tr`, `head`, `tail`) et lire du JSON (`jq`).
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 1 (« Le terminal ») : tu sais naviguer dans les dossiers et lire un fichier. Tu maîtrises `grep`, les pipes (`|`) et les redirections (`>`, `<`).
+- Le module `0.1` (« Python pour l'ingénieur ») : tu connais les notions de *flux* (`stdin`, `stdout`), d'encodage UTF-8 et de format CSV.
+- Aucun compte externe : toutes les commandes tournent hors ligne (moins de 100 Mo de RAM). Seul `jq` demande un téléchargement léger (`64,2 ko` sur Ubuntu 24.04)[^ubuntu-pkg-jq].
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha continuent de développer le site web de la coopérative de karité basée à Kara. Chaque semaine, ils reçoivent de nouveaux fichiers : ventes en CSV ou TSV, fiches Markdown, journaux (`sync.log`) et lots en JSON. Ouvrir un tableur ou écrire un script Python à chaque vérification rapide ralentit leur travail.
+
+Ce chapitre te donne les outils du terminal pour inspecter, nettoyer, transformer et résumer du texte en six étapes :
+
+- leçon 1 : compter les lignes et trier des classements sans doublons (`wc`, `sort`, `uniq`) ;
+- leçon 2 : extraire des colonnes précises dans un TSV, un CSV ou un log (`cut`) ;
+- leçon 3 : remplacer du texte, supprimer des brouillons ou extraire des plages de lignes (`sed`) ;
+- leçon 4 : filtrer selon une valeur et calculer des totaux sur des colonnes (`awk`) ;
+- leçon 5 : normaliser des caractères, lire les bords d'un fichier et suivre un log (`tr`, `head`, `tail`) ;
+- leçon 6 : mettre en forme, filtrer et interroger des données structurées en JSON (`jq`).
+
+</Pourquoi>
+
+<Notion id="compter-trier" titre="Compter et trier : wc, sort, uniq">
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. Ils viennent de recevoir un export nommé `ventes.csv` contenant les commandes de la semaine. Avant d'importer ces données, ils veulent répondre à trois questions. Combien de lignes contient ce fichier ? Quel est le plus petit lot en kilogrammes ? Quel produit revient le plus souvent ?
+
+Tu pourrais écrire un script Python pour obtenir ces réponses. Dans le terminal, trois commandes légères suffisent : `wc`, `sort` et `uniq`. En les reliant avec des **pipes** (`|`), tu obtiens tes chiffres en quelques secondes.
+
+### Compter lignes, mots, caractères et octets avec `wc`
+
+La commande `wc` (pour *word count*) mesure la taille d'un fichier texte[^man-wc]. Par défaut, elle affiche trois nombres : sauts de ligne, mots et octets[^man-wc]. Le nom du fichier suit ces trois compteurs[^man-wc]. Avec plusieurs fichiers, elle ajoute une ligne de total à la fin[^man-wc]. Sans argument, ou avec `-`, `wc` lit l'entrée standard (**stdin**)[^man-wc]. Tu peux donc la placer après un pipe.
+
+Pour `wc`, un mot est une suite non vide de caractères sans espace blanc[^man-wc]. Il est délimité par des espaces, des tabulations ou des sauts de ligne[^man-wc]. Dans un CSV sans espace autour des points-virgules, chaque ligne compte souvent pour un seul mot.
+
+Des **options** sélectionnent le compteur affiché[^man-wc] :
+
+- `-l` (*lines*) affiche le nombre de sauts de ligne[^man-wc]. C'est l'option la plus utile pour compter les lignes d'un fichier.
+- `-w` (*words*) affiche le nombre de mots[^man-wc].
+- `-c` (*bytes*) affiche la taille en octets[^man-wc].
+- `-m` (*chars*) affiche le nombre de caractères[^man-wc].
+
+Si tu combines plusieurs options, `wc` garde toujours un ordre fixe[^man-wc]. Elle affiche d'abord les sauts de ligne, puis les mots, les caractères, les octets et la longueur maximale[^man-wc].
+
+Pourquoi distinguer `-c` et `-m` ? En **encodage** UTF-8, une lettre accentuée comme `é` occupe plusieurs octets. Dans l'exemple 1, `karité` suivi d'un saut de ligne compte 7 caractères (`-m`), mais 8 octets (`-c`). Retiens cette nuance sur les textes en français.
+
+### Trier des lignes et des colonnes avec `sort`
+
+La commande `sort` trie les lignes d'un ou plusieurs fichiers[^man-sort]. Elle écrit le résultat sur la sortie standard (**stdout**)[^man-sort]. Comme `wc`, elle lit `stdin` sans fichier ou avec `-`[^man-sort]. Elle ne modifie jamais le fichier d'origine sur le disque.
+
+Par défaut, `sort` compare les lignes entières caractère par caractère[^man-sort]. Ce tri alphabétique piège souvent sur des nombres. Ainsi, `"100"` passe avant `"2"`, car `'1'` précède `'2'`.
+
+Utilise ces options pour adapter le tri[^man-sort] :
+
+- `-n` (*numeric-sort*) compare selon la valeur numérique (`2` avant `10`, puis `100`)[^man-sort].
+- `-r` (*reverse*) inverse l'ordre du tri, du plus grand au plus petit ou de Z à A[^man-sort].
+- `-u` (*unique*) ne garde que la première des lignes ayant des clés égales[^man-sort]. Elle supprime donc les doublons pendant le tri.
+
+Sur un fichier CSV, tu veux souvent trier selon une colonne précise. L'option `-t` (*field-separator*) fixe le **séparateur** de colonnes, par exemple `-t ';'`[^man-sort]. Sans `-t`, `sort` découpe les champs au passage d'un caractère non blanc à un blanc[^man-sort].
+
+L'option `-k` (*key*) désigne ensuite la **clé de tri** en comptant les colonnes depuis `1`[^man-sort]. Sa syntaxe complète s'écrit `-k DEBUT,FIN`[^man-sort]. Pour trier uniquement sur la colonne 3 en mode numérique, écris `-k 3,3n`[^man-sort]. Le `3,3` borne la clé à la troisième colonne seule[^man-sort]. Sans borne de fin (`-k 3`), `sort` continuerait la comparaison jusqu'à la fin de la ligne[^man-sort].
+
+<Attention>
+
+L'ordre de tri de `sort` dépend de la **locale** (réglage régional de l'environnement)[^man-sort]. Comme le montre l'exemple 2, une locale UTF-8 regroupe `beurre` et `Beurre` ensemble. Pour obtenir l'ordre traditionnel par octets bruts (majuscules ASCII avant minuscules), préfixe par `LC_ALL=C sort`[^man-sort].
+
+</Attention>
+
+### Filtrer et compter les répétitions avec `uniq`
+
+La commande `uniq` lit une entrée (fichier ou `stdin`) et filtre les lignes identiques **adjacentes**[^man-uniq]. Par défaut, elle ne garde que la première occurrence de chaque suite[^man-uniq]. Le mot « adjacentes » est capital : `uniq` compare chaque ligne uniquement à la ligne précédente[^man-uniq]. Si `beurre` apparaît en ligne 1 et en ligne 3, séparé par `noix`, `uniq` garde les deux `beurre`[^man-uniq].
+
+C'est pourquoi on place presque toujours `sort` avant `uniq`[^man-uniq]. Le tri rassemble les lignes identiques côte à côte. Si tu veux seulement retirer les doublons, `sort -u` remplace directement `sort | uniq`[^man-uniq].
+
+L'atout de `uniq` réside dans ses options de comptage et de filtrage[^man-uniq] :
+
+- `-c` (*count*) préfixe chaque ligne par son nombre d'occurrences[^man-uniq].
+- `-d` (*repeated*) n'affiche que les lignes répétées, une fois par groupe[^man-uniq].
+- `-u` (*unique*) n'affiche que les lignes qui apparaissent une seule fois[^man-uniq].
+
+### Le duo gagnant : `sort | uniq -c | sort -rn`
+
+En combinant ces commandes, tu crées un classement rapide. La chaîne `sort | uniq -c | sort -rn` suit quatre étapes. D'abord, `sort` rassemble les lignes identiques. Ensuite, `uniq -c` compte chaque groupe adjacent. Enfin, `sort -rn` classe les compteurs du plus grand au plus petit.
+
+### L'analogie du magasin de Kara
+
+Imagine le magasin de la coopérative à Kara le vendredi soir. `wc` fait l'inventaire rapide à l'entrée : combien de fiches sont posées sur le bureau. `sort` range tous les sacs sur une étagère, par type de produit.
+
+Ensuite, `uniq -c` parcourt l'étagère avec un carnet. Tant qu'il voit le même produit que le sac précédent, il ajoute un bâton. Dès que le produit change, il note le total et repart à zéro. Cette image montre aussi la limite de `uniq`. Un humain repère deux tas de beurre séparés par des noix. `uniq` n'a aucune mémoire et ouvre un nouveau compteur à chaque changement.
+
+![Schéma du pipeline sort | uniq -c | sort -rn en 4 étapes : 1. Entrée brute (beurre, noix, beurre, savon, beurre, noix), 2. sort qui regroupe les identiques, 3. uniq -c qui compte chaque tas adjacent (3 beurre, 2 noix, 1 savon), 4. sort -rn qui classe par nombre décroissant.](./assets/compter-trier-schema.svg)
+
+<Exemple titre="Exemple 1 : inspecter ventes.csv avec wc">
+
+Koffi inspecte `ventes.csv`, qui contient 1 ligne d'en-tête et 6 lots (`lot;produit;kg;prix_fcfa`). Il lance `wc` sans option, puis avec `-l`.
+
+```bash
+wc ventes.csv
+wc -l ventes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+  7   7 159 ventes.csv
+7 ventes.csv
+```
+
+`wc` affiche 7 sauts de ligne, 7 mots et 159 octets. Chaque ligne compte pour un mot car `;` ne contient pas d'espace. Aïcha compare ensuite `-c` et `-m` sur `karité` en UTF-8. La commande `printf` fonctionne comme `echo` mais interprète `\n` comme un retour à la ligne. Placer `LC_ALL=C.UTF-8` juste devant une commande change sa locale uniquement pour cet appel :
+
+```bash
+printf 'karité\n' | LC_ALL=C.UTF-8 wc -c
+printf 'karité\n' | LC_ALL=C.UTF-8 wc -m
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+8
+7
+```
+
+`wc -c` compte 8 octets, tandis que `wc -m` compte bien 7 caractères.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : trier des nombres, des colonnes CSV et tester la locale">
+
+Aïcha trie des quantités (`10`, `2`, `100`) avec `sort` puis `sort -n`.
+
+```bash
+printf '10\n2\n100\n' | sort
+printf '10\n2\n100\n' | sort -n
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+10
+100
+2
+2
+10
+100
+```
+
+Sans `-n`, `100` passe avant `2`. Avec `-n`, l'ordre numérique est respecté. Elle trie ensuite `ventes.csv` par poids croissant (colonne 3), sans l'en-tête :
+
+```bash
+grep -v '^lot;' ventes.csv | sort -t ';' -k 3,3n
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+KAR-03;beurre;10;18000
+KAR-05;beurre;15;27000
+KAR-01;beurre;25;45000
+KAR-04;savon;40;32000
+KAR-06;noix;80;24000
+KAR-02;noix;120;36000
+```
+
+Les lots s'affichent de 10 kg à 120 kg. Enfin, elle compare `LC_ALL=C` et `LC_ALL=en_US.UTF-8` :
+
+```bash
+printf 'Beurre\nbeurre\nKarité\nkarité\n' | LC_ALL=C sort
+printf 'Beurre\nbeurre\nKarité\nkarité\n' | LC_ALL=en_US.UTF-8 sort
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Beurre
+Karité
+beurre
+karité
+beurre
+Beurre
+karité
+Karité
+```
+
+Avec `LC_ALL=C`, toutes les majuscules passent avant les minuscules. En UTF-8, `beurre` et `Beurre` sont regroupés ensemble.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : compter les produits avec sort | uniq -c | sort -rn">
+
+Koffi extrait les 6 produits de `ventes.csv` dans `produits.txt` (`beurre`, `noix`, `beurre`, `savon`, `beurre`, `noix`). Il teste `uniq -c` seul, puis `sort | uniq -c | sort -rn`.
+
+```bash
+uniq -c produits.txt
+sort produits.txt | uniq -c | sort -rn
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+      1 beurre
+      1 noix
+      1 beurre
+      1 savon
+      1 beurre
+      1 noix
+      3 beurre
+      2 noix
+      1 savon
+```
+
+Sans `sort`, `uniq -c` affiche `1` partout car aucun doublon ne se touche. Avec le pipeline complet, `beurre` arrive en tête (3), suivi de `noix` (2) et `savon` (1). Pour afficher uniquement les produits répétés, `sort produits.txt | uniq -d` renvoie `beurre` et `noix`. Pour lister les produits sans doublon, `sort -u produits.txt` suffit.
+
+</Exemple>
+
+<Erreur titre="sort classe 100 avant 2">
+
+**Symptôme :** Tu tries des prix ou des quantités avec `sort`, et `100` apparaît avant `2`.
+
+**Cause :** Par défaut, `sort` compare les textes caractère par caractère[^man-sort]. Comme `'1'` précède `'2'`, `"100"` passe avant `"2"`.
+
+**Correction :** Ajoute `-n` (ou `n` dans `-k 3,3n`) pour activer le tri numérique[^man-sort] :
+
+```bash
+sort -t ';' -k 3,3n ventes.csv
+```
+
+</Erreur>
+
+<Erreur titre="sort -k 3n ignore le séparateur point-virgule">
+
+**Symptôme :** Tu lances `sort -k 3n ventes.csv` sur un fichier CSV séparé par `;`, mais le tri ne bouge pas.
+
+**Cause :** Sans `-t ';'`, `sort` découpe les colonnes sur les espaces blancs[^man-sort]. Il voit toute la ligne comme une seule colonne.
+
+**Correction :** Précise toujours le séparateur avec `-t` et borne la colonne avec `-k 3,3n`[^man-sort] :
+
+```bash
+sort -t ';' -k 3,3n ventes.csv
+```
+
+</Erreur>
+
+<Erreur titre="uniq -c affiche 1 devant chaque ligne">
+
+**Symptôme :** Tu lances `uniq -c produits.txt` et `beurre` apparaît avec `1` à trois endroits différents.
+
+**Cause :** `uniq` ne détecte que les lignes identiques consécutives[^man-uniq]. Dès qu'une autre ligne s'intercale, le compteur repart à 1.
+
+**Correction :** Trie toujours les données avec `sort` avant d'appeler `uniq -c`[^man-uniq] :
+
+```bash
+sort produits.txt | uniq -c
+```
+
+</Erreur>
+
+<MiniExercice id="compter-trier-1">
+
+Le fichier `ventes.csv` commence par une ligne d'en-tête (`lot;produit;kg;prix_fcfa`). Écris une commande en une ligne avec un pipe pour compter uniquement les lots vendus, en utilisant `grep -v` et `wc`.
+
+<Solution>
+
+```bash
+grep -v '^lot;' ventes.csv | wc -l
+```
+
+Raisonnement : `grep -v '^lot;' ventes.csv` exclut la ligne d'en-tête et envoie les 6 lignes restantes sur `stdout`. Le pipe transmet ce flux à `wc -l`, qui affiche `6`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="compter-trier-2">
+
+Aïcha veut trier `ventes.csv` sans l'en-tête, du prix le plus élevé au plus bas (`prix_fcfa` est en colonne 4). Écris la commande avec `grep -v` et `sort`.
+
+<Solution>
+
+```bash
+grep -v '^lot;' ventes.csv | sort -t ';' -k 4,4rn
+```
+
+Raisonnement : `grep -v '^lot;'` retire l'en-tête. Ensuite, `-t ';'` fixe le séparateur et `-k 4,4` vise la colonne 4. Enfin, `n` active le tri numérique et `r` inverse l'ordre (`45000` en premier).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `wc` compte sauts de ligne (`-l`), mots (`-w`), caractères (`-m`) et octets (`-c`) sur un fichier ou `stdin`[^man-wc].
+- `sort` trie selon la locale (`LC_ALL=C` trie par octets bruts)[^man-sort]. Ajoute `-n` pour les nombres, `-r` pour inverser, `-t` et `-k` pour une colonne[^man-sort].
+- `uniq` ne fusionne que les lignes adjacentes : trie avec `sort` avant `uniq -c` ou `uniq -d`, ou utilise `sort -u`[^man-uniq].
+- Le pipeline `sort | uniq -c | sort -rn` regroupe, compte et classe les occurrences de la plus fréquente à la plus rare.
+
+</Notion>
+
+<Notion id="couper-colonnes" titre="Extraire des colonnes : cut">
+
+À Lomé, Koffi et Aïcha gèrent le site de la coopérative de karité de Kara. Ils reçoivent un export de commandes au format **CSV** (`commandes.csv`) et un journal de synchronisation (`sync.log`). Ils veulent afficher uniquement le nom du client et le montant payé en FCFA. Ils n'ont pas besoin d'ouvrir un tableur ni d'écrire un script Python pour cela.
+
+La commande `cut` répond exactement à ce besoin. Elle découpe chaque ligne d'un fichier texte pour n'en garder que les morceaux choisis.
+
+### Lire ligne par ligne et écrire sur `stdout`
+
+La commande `cut` lit chaque ligne d'un ou plusieurs fichiers, l'une après l'autre[^man-cut]. Elle écrit les parties sélectionnées sur la sortie standard (**stdout**)[^man-cut]. Si tu ne donnes aucun nom de fichier, ou si tu passes `-`, `cut` lit l'entrée standard (**stdin**)[^man-cut]. Tu peux donc la placer après un **pipe** (`|`), par exemple derrière `grep`.
+
+Pour découper une ligne, `cut` propose trois modes : `-b` (octets), `-c` (caractères) et `-f` (champs)[^man-cut]. Tu dois choisir un seul de ces trois modes à chaque appel[^man-cut]. En pratique, tu utiliseras presque toujours `-f` sur des tableaux texte et `-c` sur des journaux à largeur fixe.
+
+### Découper par champs avec `-f` et `-d`
+
+Un tableau texte sépare ses colonnes par un caractère spécial appelé **délimiteur** (*delimiter*). Par défaut, `cut` considère que ce délimiteur est la tabulation[^man-cut][^posix-cut]. Ce format s'appelle le **TSV** (pour *Tab-Separated Values*, valeurs séparées par des tabulations). Sur un fichier TSV, `cut -f 2` suffit donc pour extraire la deuxième colonne.
+
+En Afrique francophone, les exports de logiciels utilisent plus souvent la virgule ou le point-virgule. Tu dois alors préciser ce séparateur avec l'option `-d` (pour *delimiter*)[^man-cut]. Par exemple, `cut -d ',' -f 2` indique que les colonnes sont séparées par une virgule. L'option `-d` n'accepte qu'un seul caractère[^posix-cut]. Tu ne peux pas lui passer une chaîne de deux lettres ni plusieurs caractères différents.
+
+Que fait `cut` si une ligne ne contient pas le délimiteur ? Par défaut, l'option `-f` affiche cette ligne en entier sans la modifier[^man-cut]. C'est gênant si ton fichier contient des lignes de commentaires ou des lignes vides. Pour les masquer, ajoute l'option `-s` (pour *only-delimited*)[^man-cut]. Elle supprime de la sortie toutes les lignes qui ne contiennent pas le délimiteur[^man-cut].
+
+### Choisir des plages, inverser et garder l'ordre
+
+Les champs, les caractères et les octets sont toujours numérotés à partir de `1`, jamais à partir de `0`[^man-cut]. Pour sélectionner plusieurs morceaux, tu sépares leurs numéros par une virgule, comme `-f 2,4`[^man-cut]. Tu peux aussi demander une **plage** (*range*) continue[^man-cut] :
+
+- `N-M` sélectionne du N-ième au M-ième élément inclus, par exemple `1-3`[^man-cut].
+- `-M` sélectionne du premier élément jusqu'au M-ième inclus, par exemple `-3`[^man-cut].
+- `N-` sélectionne du N-ième élément jusqu'à la fin de la ligne, par exemple `2-`[^man-cut].
+
+Si tu demandes un numéro de colonne qui n'existe pas sur une ligne, `cut` ne déclenche aucune erreur[^posix-cut]. En revanche, garde une règle importante en tête. `cut` écrit toujours les morceaux dans l'ordre d'origine de la ligne, et une seule fois chacun[^man-cut]. Ainsi, `cut -d ',' -f 5,2` affiche la colonne 2 puis la colonne 5, jamais l'inverse.
+
+Deux options de GNU `cut` complètent cette boîte à outils. L'option `--complement` inverse ta sélection : elle affiche tout sauf les champs ou caractères demandés[^man-cut]. C'est pratique pour retirer une seule colonne sur dix. L'option `--output-delimiter` remplace le séparateur d'entrée dans le résultat affiché[^man-cut], par exemple pour transformer une virgule en tabulation.
+
+### Extraire par position avec `-c`
+
+Certains fichiers n'ont aucun délimiteur régulier, mais gardent une largeur fixe sur chaque ligne. C'est le cas de nombreux journaux d'application (`sync.log`), où la date occupe toujours les dix premiers caractères. Dans ce cas, utilise l'option `-c` (pour *characters*)[^man-cut].
+
+La commande `cut -c 1-10 sync.log` extrait les dix premiers caractères de chaque ligne. Elle accepte les mêmes listes et plages que `-f`, comme `-c 1-10,12-19`. Tu n'as pas besoin d'indiquer `-d` ni `-s`, car `-c` compte uniquement les positions.
+
+### Les limites de `cut`
+
+`cut` est rapide et simple, mais elle reste une commande mécanique qui a deux limites majeures.
+
+Première limite : les séparateurs multiples. `cut` découpe à chaque occurrence du caractère délimiteur, sans jamais les regrouper[^posix-cut]. Si deux mots sont séparés par trois espaces, `cut -d ' '` voit trois coupures. Il crée donc deux champs vides entre les mots. Pour des colonnes alignées avec un nombre variable d'espaces, comme la sortie de `ls -l`, `cut` devient vite pénible.
+
+Seconde limite : les guillemets dans les fichiers CSV. Selon la norme RFC 4180, un champ CSV qui contient une virgule devrait être entouré de guillemets doubles[^rfc-4180]. Par exemple, `"Mensah, Afi"` forme une seule cellule contenant le nom complet. Or, `cut` ne connaît pas les règles du CSV. Il ignore les guillemets et coupe au milieu de `"Mensah, Afi"` dès qu'il voit la virgule. Pour ces fichiers complexes, utilise plutôt `awk` ou un script Python.
+
+### L'analogie du massicot de bureau
+
+Imagine un massicot de bureau muni de repères fixes. En mode `-c`, tu poses ta feuille et tu tranches exactement aux centimètres 1 à 10. En mode `-f`, tu repères chaque trait vertical sur la feuille (le délimiteur). Tu coupes dessus pour ne garder que la deuxième et la quatrième bande.
+
+Cette image montre bien où `cut` s'arrête. Le massicot coupe aveuglément là où il voit un trait. Si un nom entre guillemets contient une virgule, le massicot tranche le nom en deux sans hésiter.
+
+![Schéma de cut : une entrée (fichier ou stdin) est découpée soit par champs avec -d ',' et -f 1,3, soit par positions avec -c 1-10 vers stdout dans l'ordre d'origine. En bas, deux pièges : les espaces multiples créent des champs vides, et une virgule entre guillemets dans un CSV coupe le champ en deux.](./assets/couper-colonnes-schema.svg)
+
+<Exemple titre="Exemple 1 : extraire des colonnes d'un TSV et d'un CSV">
+
+Koffi inspecte d'abord un fichier `commandes.tsv` où les colonnes sont séparées par des tabulations. Il veut afficher uniquement le nom du client (colonne 2) et le montant (colonne 5). Comme la tabulation est le délimiteur par défaut, il n'a pas besoin de `-d`.
+
+```bash
+cut -f 2,5 commandes.tsv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+client	montant_fcfa
+Afi Mensah	62500
+Kossi Agbo	48000
+Nadia Traore	52500
+```
+
+Aïcha travaille ensuite sur `commandes.csv`, séparé par des virgules. Ce fichier se termine par une ligne de commentaire `# Fin export` sans virgule. Elle veut afficher les trois premières colonnes en ignorant cette ligne de fin grâce à `-s`.
+
+```bash
+cut -d ',' -f 1-3 -s commandes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+code_lot,client,produit
+KAR-01,Afi Mensah,beurre_karite
+KAR-02,Kossi Agbo,noix_brutes
+```
+
+La plage `1-3` a gardé les trois premières colonnes, et `-s` a bien masqué `# Fin export`. Pour afficher toutes les colonnes sauf la quantité (colonne 4), elle utilise `--complement` :
+
+```bash
+cut -d ',' -f 4 --complement -s commandes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+code_lot,client,produit,montant_fcfa
+KAR-01,Afi Mensah,beurre_karite,62500
+KAR-02,Kossi Agbo,noix_brutes,48000
+```
+
+L'option `--complement` a retiré la colonne `quantite_kg` tout en conservant l'en-tête et les autres colonnes.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : extraire l'heure des erreurs dans un log avec -c">
+
+Le fichier `sync.log` de la coopérative enregistre chaque ligne au format fixe `AAAA-MM-JJ HH:MM:SS NIVEAU message`. Koffi veut relever l'heure exacte (caractères 12 à 19) de toutes les lignes marquées `ERROR`. Il enchaîne `grep` et `cut` avec un pipe.
+
+```bash
+grep 'ERROR' sync.log | cut -c 12-19
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+08:15:19
+08:17:41
+```
+
+`grep` a d'abord filtré les deux lignes d'erreur sur `stdout`. Ensuite, `cut` a lu ce flux sur `stdin`. Il a extrait uniquement la tranche 12 à 19, soit l'heure.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : les pièges des espaces multiples et des guillemets CSV">
+
+Aïcha reçoit un export mal formaté où trois espaces séparent chaque valeur. Elle essaie d'extraire le prénom du client avec `-d ' '` et `-f 2`.
+
+```bash
+echo "KAR-01   Afi   62500" | cut -d ' ' -f 2
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+
+```
+
+La sortie est une ligne vide. Le premier espace sépare `KAR-01` du champ 2, et le deuxième espace ferme aussitôt ce champ 2 vide. Pour atteindre `Afi`, il faudrait demander le champ 4 (`-f 4`).
+
+Elle teste ensuite un vrai fichier CSV contenant une virgule dans un nom entre guillemets :
+
+```bash
+echo 'KAR-04,"Mensah, Afi",beurre_karite,62500' | cut -d ',' -f 2
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+"Mensah
+```
+
+`cut` a ignoré les guillemets doubles et a coupé à la virgule située entre `Mensah` et `Afi`. La colonne 2 est donc tronquée. Dans ces deux cas, `cut` n'est pas le bon outil.
+
+</Exemple>
+
+<Erreur titre="cut -f 2 commandes.csv affiche chaque ligne en entier">
+
+**Symptôme :** Tu exécutes `cut -f 2 commandes.csv` sur un fichier CSV. Le terminal affiche toutes les colonnes de chaque ligne au lieu de la deuxième.
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+code_lot,client,produit,quantite_kg,montant_fcfa
+KAR-01,Afi Mensah,beurre_karite,25,62500
+KAR-02,Kossi Agbo,noix_brutes,120,48000
+# Fin export
+```
+
+**Cause :** Sans `-d`, `cut` cherche une tabulation sur chaque ligne[^man-cut]. Comme aucune ligne du CSV ne contient de tabulation, `cut` affiche les lignes entières par défaut[^man-cut].
+
+**Correction :** Indique le délimiteur avec `-d ','` (ou `-d ';'`) et ajoute `-s` si tu veux exclure les lignes sans séparateur :
+
+```bash
+cut -d ',' -f 2 -s commandes.csv
+```
+
+</Erreur>
+
+<Erreur titre="cut -d ',' -f 5,2 inverse l'ordre attendu">
+
+**Symptôme :** Tu tapes `cut -d ',' -f 5,2 -s commandes.csv` pour afficher d'abord le montant puis le client. Le terminal affiche pourtant le client avant le montant.
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+client,montant_fcfa
+Afi Mensah,62500
+Kossi Agbo,48000
+```
+
+**Cause :** `cut` réécrit toujours les champs sélectionnés dans l'ordre où ils apparaissent dans la ligne d'origine[^man-cut].
+
+**Correction :** Si l'ordre d'origine convient, garde `cut`. Si tu dois vraiment réordonner les colonnes, utilise `awk` (vu dans une prochaine leçon).
+
+</Erreur>
+
+<MiniExercice id="couper-colonnes-1">
+
+Aïcha possède un fichier `stock.csv` dont les colonnes sont séparées par des points-virgules : `code_lot;produit;quantite_kg;prix_fcfa`. Il contient parfois des lignes vides à la fin. Écris la commande `cut` qui affiche uniquement le produit et le prix, en ignorant les lignes sans point-virgule.
+
+<Solution>
+
+```bash
+cut -d ';' -f 2,4 -s stock.csv
+```
+
+Raisonnement : `-d ';'` indique que le séparateur est le point-virgule. `-f 2,4` sélectionne la deuxième et la quatrième colonne (`produit` et `prix_fcfa`). Enfin, `-s` masque les lignes vides qui ne contiennent aucun point-virgule.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="couper-colonnes-2">
+
+Koffi veut extraire uniquement l'année et le mois (les 7 premiers caractères) de chaque ligne contenant `KAR-01` dans `ventes.log`. Écris la commande en une ligne avec un pipe, sans utiliser `cat`.
+
+<Solution>
+
+```bash
+grep 'KAR-01' ventes.log | cut -c -7
+```
+
+Raisonnement : `grep 'KAR-01' ventes.log` filtre d'abord les lignes concernées et les envoie sur `stdout`. Le pipe transmet ces lignes à `cut` sur `stdin`. L'option `-c -7` (ou `-c 1-7`) extrait les sept premiers caractères de chaque ligne.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `cut` extrait des colonnes ou des caractères d'un fichier ou de `stdin`. La sortie garde l'ordre d'origine[^man-cut].
+- Avec `-f`, le séparateur par défaut est la tabulation. Précise un autre caractère avec `-d` et filtre avec `-s`[^man-cut][^posix-cut].
+- Tu peux sélectionner des listes (`2,4`), des plages (`1-3`, `-3`, `2-`) ou inverser la sélection avec `--complement`[^man-cut].
+- Avec `-c`, tu coupes par position de caractère, sans délimiteur, ce qui convient aux journaux à largeur fixe[^man-cut].
+- `cut` ne regroupe pas les séparateurs répétés et ne comprend pas les guillemets des fichiers CSV[^posix-cut][^rfc-4180].
+
+</Notion>
+
+<Notion id="sed" titre="Remplacer du texte : sed">
+
+À Lomé, Koffi et Aïcha préparent le site web de la coopérative de karité de Kara. Ils viennent de récupérer quinze pages Markdown rédigées à la main. Ces fichiers contiennent trois erreurs répétitives. Le nom du site utilise encore `http://` au lieu de `https://`. Plusieurs lignes de brouillon marquées `BROUILLON` traînent au milieu des fiches. Enfin, le mot `karite` apparaît sans accent, parfois en minuscules, parfois en majuscules.
+
+Ouvrir quinze fichiers un par un dans un éditeur prendrait trop de temps. Tu risques aussi d'oublier une ligne. Pour automatiser ces corrections depuis le terminal, tu utilises la commande `sed`.
+
+### Qu'est-ce que `sed` et comment lit-il ton texte ?
+
+`sed` est un **stream editor** (en français : éditeur de flux)[^man-sed]. Il lit du texte depuis un fichier ou depuis l'entrée standard (**stdin**) via un **pipe** (`|`)[^man-sed]. Il applique des transformations simples sur ce flux, puis écrit le résultat sur la sortie standard (**stdout**)[^man-sed].
+
+Contrairement à un éditeur classique, `sed` lit l'entrée ligne par ligne en une seule passe[^man-sed]. Cette méthode le rend rapide, même sur de gros fichiers[^man-sed]. Pour chaque ligne lue, `sed` suit toujours le même cycle :
+
+1. Il copie la ligne courante dans une mémoire temporaire appelée **pattern space** (espace de motif)[^man-sed].
+2. Il vérifie si la ligne correspond à l'**adresse** demandée (un numéro, une plage ou un motif)[^man-sed].
+3. Si oui, il exécute la commande sur le **pattern space** (remplacer, supprimer ou afficher)[^man-sed].
+4. Par défaut, il affiche le contenu final du **pattern space** sur `stdout`[^ss64-bash-sed]. Puis il vide cette mémoire et passe à la ligne suivante[^man-sed].
+
+Important : sans option particulière, `sed` ne modifie jamais le fichier sur ton disque. Il affiche seulement le texte transformé à l'écran[^ss64-bash-sed].
+
+![Schéma du cycle de sed ligne par ligne : lecture depuis un fichier ou stdin vers le pattern space, test d'adresse (numéro, plage 1,5 ou /motif/), exécution de la commande (s///, p ou d qui saute la ligne), puis écriture vers stdout (test sûr par défaut) ou réécriture sur place avec l'option -i.](./assets/sed-schema.svg)
+
+### L'analogie du tampon sur le tapis roulant
+
+Imagine l'atelier de conditionnement de la coopérative à Kara. Les sacs de beurre de karité passent un par un sur un tapis roulant devant Aïcha. Elle prend un sac et regarde son étiquette. Elle corrige une faute au tampon ou met le sac de côté s'il est périmé. Puis elle pose le sac dans le carton de sortie.
+
+Le sac dans ses mains correspond au **pattern space**. Le tapis roulant avance en une seule passe, sans revenir en arrière. Le carton de sortie est `stdout`. Le stock dans la réserve reste intact tant qu'elle ne remplace pas les anciens sacs.
+
+Cette analogie a une limite. Sur un tapis roulant, Aïcha peut parfois jeter un œil au sac précédent. Avec les commandes de base de `sed`, tu traites une seule ligne à la fois dans le **pattern space**.
+
+### Remplacer du texte avec `s/ancien/nouveau/`
+
+La commande de substitution `s` remplace un texte par un autre. Sa forme de base est `s/ancien/nouveau/`. Sans option `-e` ni `-f`, le premier argument non optionnel est le script `sed`[^man-sed]. Les arguments suivants sont les fichiers à lire[^man-sed].
+
+Par défaut, `sed 's/karite/karité/' catalogue.md` remplace uniquement la **première** occurrence de `karite` sur chaque ligne. Si le mot apparaît deux fois sur la même ligne, le second reste intact.
+
+Pour corriger toutes les occurrences sur chaque ligne, ajoute le **flag** (indicateur d'option) `g` (*global*)[^ss64-bash-sed]. Tu peux aussi ignorer la **casse** (majuscules et minuscules). En GNU `sed`, le flag `I` rend le motif insensible à la casse[^ss64-bash-sed]. Sur macOS, les flags `i` et `I` jouent ce rôle[^ss64-mac-sed]. Tu peux combiner les flags dans n'importe quel ordre, par exemple `gI` ou `Ig`.
+
+### Changer de délimiteur avec `s|ancien|nouveau|g`
+
+Dans `s/ancien/nouveau/`, le caractère `/` sert de **délimiteur** (*delimiter*)[^posix-sed]. Il sépare le motif à chercher, le texte de remplacement et les flags[^posix-sed]. Mais quand Koffi veut remplacer `http://coop-kara.tg` par `https://coop-kara.tg`, l'URL contient déjà des slashs `/`.
+
+Si tu gardes `/` comme délimiteur, `sed` coupe la commande au mauvais endroit. La norme autorise presque n'importe quel caractère juste après `s` comme délimiteur[^posix-sed]. Seuls le backslash `\` et le retour à la ligne sont interdits[^posix-sed]. Le caractère `|` (barre verticale) ou `#` est très lisible pour les URL :
+
+```bash
+sed 's|http://coop-kara.tg|https://coop-kara.tg|g' catalogue.md
+```
+
+Autre astuce utile : le caractère `&` dans le remplacement représente tout le texte trouvé[^posix-sed]. Par exemple, `s/FCFA/& (XOF)/` ajoute ` (XOF)` après `FCFA` sans retaper le mot.
+
+### Cibler des lignes, supprimer (`d`) et extraire (`-n '1,5p'`)
+
+Par défaut, une commande `sed` s'applique à toutes les lignes du flux[^man-sed]. Tu peux la restreindre en plaçant une **adresse** juste avant la commande[^man-sed] :
+
+- **Un numéro de ligne** : `4d` applique la commande `d` (*delete*) à la ligne 4 uniquement[^man-sed]. La commande `d` vide le **pattern space** et passe à la ligne suivante[^man-sed]. La ligne ciblée disparaît donc du résultat.
+- **Un motif entre slashs** : `/BROUILLON/d` supprime toutes les lignes qui contiennent `BROUILLON`[^man-sed].
+- **Une plage de lignes** : `1,5` désigne toutes les lignes de la 1 à la 5 incluse[^man-sed]. L'adresse `$` désigne la dernière ligne du flux[^man-sed]. Ainsi, `5,$d` supprime tout de la ligne 5 jusqu'à la fin.
+
+Pour extraire seulement une plage de lignes, combine l'option `-n` et la commande `p` (*print*)[^man-sed][^ss64-bash-sed]. L'option `-n` coupe l'affichage automatique de fin de cycle[^man-sed]. La commande `p` affiche explicitement le **pattern space**[^man-sed]. Ainsi, `sed -n '1,5p' catalogue.md` n'affiche que les lignes 1 à 5[^ss64-bash-sed]. Si tu oublies `-n`, `sed '1,5p'` affiche tout le fichier et imprime les lignes 1 à 5 en double.
+
+Tu peux aussi enchaîner plusieurs instructions en une seule passe avec l'option `-e` (*expression*)[^man-sed]. Par exemple, `sed -e '/BROUILLON/d' -e 's/karite/karité/gI' catalogue.md` nettoie les brouillons et corrige l'orthographe en une seule lecture. Sans fichier en argument, `sed` lit `stdin`[^man-sed]. Tu peux donc le placer dans un **pipe**, après `grep` ou `cat`. Contrairement à `tr` (vu à la leçon 5), `sed` remplace des mots entiers, pas seulement des caractères isolés.
+
+### Modifier un fichier sur place avec `-i` (toujours tester avant)
+
+Jusqu'ici, `sed` écrit uniquement sur `stdout`. Si tu veux garder le résultat dans un nouveau fichier, utilise une redirection : `sed 's/a/b/g' entree.txt > sortie.txt`. Mais attention : n'écris jamais `sed 's/a/b/g' fichier.txt > fichier.txt`. Le shell vide le fichier de destination avant même que `sed` commence à le lire. Tu perdrais toutes tes données.
+
+Pour enregistrer les modifications directement dans le fichier d'origine, utilise plutôt l'option `-i` (*in-place*)[^man-sed]. Elle gère la réécriture proprement sans vider le fichier avant lecture.
+
+<Attention>
+
+Teste **toujours** ta commande `sed` sans `-i` d'abord pour vérifier le résultat sur `stdout`. Une erreur avec `-i` écrase le fichier d'origine sur le disque. En GNU `sed`, `-i.bak` modifie le fichier et crée une copie `.bak` juste à côté[^man-sed]. Sur macOS (`BSD sed`), `-i` exige toujours un argument d'extension[^ss64-mac-sed]. Écris `sed -i '' 's/a/b/g' fichier.txt` sans sauvegarde, ou `sed -i '.bak' 's/a/b/g' fichier.txt` pour garder une copie[^ss64-mac-sed].
+
+</Attention>
+
+<Exemple titre="Exemple 1 : remplacer avec g et I sur le catalogue de Kara">
+
+Koffi inspecte un extrait du fichier `catalogue.md`. Il veut ajouter un accent à `karite` (`karité`). Ce mot apparaît parfois plusieurs fois par ligne ou avec des majuscules. Voici le contenu de départ de `catalogue.md` :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karite brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+BROUILLON : test interne à retirer
+Lien : http://coop-kara.tg/produits (miroir : http://coop-kara.tg)
+Lot 3 : huile de karite vierge - 3000 fcfa
+```
+
+Il teste d'abord `s/karite/karité/` sans flag :
+
+```bash
+sed 's/karite/karité/' catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karité brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+BROUILLON : test interne à retirer
+Lien : http://coop-kara.tg/produits (miroir : http://coop-kara.tg)
+Lot 3 : huile de karité vierge - 3000 fcfa
+```
+
+Sur la ligne 2, seul le premier `karite` a changé. Le mot `(karite pur)` est resté sans accent. Sur la ligne 3, `Karite` et `KARITE` n'ont pas bougé à cause des majuscules. Koffi ajoute donc les flags `g` et `I` :
+
+```bash
+sed 's/karite/karité/gI' catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karité brut (karité pur) - 2500 fcfa
+Lot 2 : savon au karité (karité bio) - 1500 FCFA
+BROUILLON : test interne à retirer
+Lien : http://coop-kara.tg/produits (miroir : http://coop-kara.tg)
+Lot 3 : huile de karité vierge - 3000 fcfa
+```
+
+Cette fois, toutes les occurrences sur chaque ligne sont corrigées, quelle que soit leur casse. Le fichier `catalogue.md` sur le disque n'a pas encore été modifié.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : changer de délimiteur, supprimer des lignes et extraire une plage">
+
+Aïcha s'occupe maintenant des liens, du nettoyage des brouillons et de la vérification rapide. Pour passer les URL en `https://`, elle remplace `/` par le délimiteur `|` :
+
+```bash
+sed 's|http://coop-kara.tg|https://coop-kara.tg|g' catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karite brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+BROUILLON : test interne à retirer
+Lien : https://coop-kara.tg/produits (miroir : https://coop-kara.tg)
+Lot 3 : huile de karite vierge - 3000 fcfa
+```
+
+Les deux adresses sur la ligne `Lien` sont passées en `https://` sans erreur de syntaxe. Ensuite, Aïcha veut retirer la ligne de brouillon avec `/BROUILLON/d` (elle aurait aussi pu viser son numéro avec `4d`) :
+
+```bash
+sed '/BROUILLON/d' catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karite brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+Lien : http://coop-kara.tg/produits (miroir : http://coop-kara.tg)
+Lot 3 : huile de karite vierge - 3000 fcfa
+```
+
+Enfin, pour relire uniquement les 3 premières lignes de `catalogue.md`, elle combine `-n` et `'1,3p'` :
+
+```bash
+sed -n '1,3p' catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karite brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+```
+
+Seules les lignes 1 à 3 s'affichent grâce à `-n` qui coupe l'impression automatique des autres lignes.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : sauvegarder avant de modifier sur place avec -i.bak">
+
+Une fois ses tests sur `stdout` validés, Koffi applique la mise à jour HTTPS sur place sur une copie `page.md`. Il utilise `-i.bak` sous Linux/WSL pour garder une sauvegarde automatique :
+
+```bash
+sed -i.bak 's|http://coop-kara.tg|https://coop-kara.tg|g' page.md
+ls -1 page.md*
+cat page.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+page.md
+page.md.bak
+# Catalogue Karité de Kara
+Lot 1 : beurre de karite brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+BROUILLON : test interne à retirer
+Lien : https://coop-kara.tg/produits (miroir : https://coop-kara.tg)
+Lot 3 : huile de karite vierge - 3000 fcfa
+```
+
+`sed` a créé `page.md.bak` avec l'ancien contenu et a mis à jour `page.md`. Si Koffi découvre une erreur, il pourra restaurer `page.md.bak` avec `mv page.md.bak page.md`.
+
+</Exemple>
+
+<Erreur titre="sed: -e expression #1, char 10: unknown option to `s'">
+
+**Symptôme :** Tu lances `sed 's/http://coop-kara.tg/https://coop-kara.tg/g' catalogue.md`. Le terminal répond `sed: -e expression #1, char 10: unknown option to `s'` (sortie relevée le 23 décembre 2026).
+
+**Cause :** Les slashs `/` dans `http://` coupent la commande `s///` trop tôt. `sed` lit `s/http://` et prend la lettre `c` de `coop-kara.tg` pour un flag inconnu.
+
+**Correction :** Choisis un délimiteur absent de ton texte, par exemple `|` :
+
+```bash
+sed 's|http://coop-kara.tg|https://coop-kara.tg|g' catalogue.md
+```
+
+</Erreur>
+
+<Erreur titre="Sur macOS, sed -i échoue ou crée un fichier suffixé">
+
+**Symptôme :** Sur un Mac, tu lances `sed -i 's/karite/karité/g' catalogue.md`. La commande échoue avec une erreur ou crée un fichier inattendu.
+
+**Cause :** En GNU `sed`, le suffixe après `-i` est optionnel[^man-sed]. Sur macOS, la version BSD exige toujours une extension après `-i`[^ss64-mac-sed]. Elle lit donc `'s/karite/karité/g'` comme une extension de sauvegarde.
+
+**Correction :** Sur macOS, ajoute `''` (chaîne vide) ou une extension comme `'.bak'` juste après `-i` :
+
+```bash
+sed -i '' 's/karite/karité/g' catalogue.md
+```
+
+</Erreur>
+
+<MiniExercice id="sed-1">
+
+Koffi a un fichier `tarifs.txt` avec la ligne : `Prix : 2500 fcfa (ancien : 2500 fcfa)`. Écris la commande `sed` qui remplace chaque `fcfa` (quelle que soit la casse) par `XOF`. Le fichier sur le disque doit rester intact.
+
+<Solution>
+
+```bash
+sed 's/fcfa/XOF/gI' tarifs.txt
+```
+
+Raisonnement : le flag `g` remplace toutes les occurrences sur chaque ligne. Le flag `I` en GNU `sed` (ou `i` sur macOS) ignore les différences entre majuscules et minuscules. Sans `-i`, `sed` affiche le résultat sur `stdout` et laisse `tarifs.txt` intact.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="sed-2">
+
+Aïcha travaille sur `catalogue.md`. Écris d'abord la commande qui affiche uniquement les lignes 2 à 4 du fichier. Écris ensuite la commande qui prévisualise le fichier sans aucune ligne `# TODO`. Le fichier original doit rester intact.
+
+<Solution>
+
+1. Afficher uniquement les lignes 2 à 4 :
+
+```bash
+sed -n '2,4p' catalogue.md
+```
+
+2. Prévisualiser le fichier sans les lignes `# TODO` :
+
+```bash
+sed '/# TODO/d' catalogue.md
+```
+
+Raisonnement : dans la première commande, `-n` bloque l'affichage automatique et `'2,4p'` imprime la plage 2 à 4. Dans la seconde, l'adresse `/# TODO/` cible ces lignes et `d` les supprime du flux sur `stdout`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `sed` est un **stream editor** qui lit un fichier ou `stdin` ligne par ligne dans un **pattern space**[^man-sed].
+- `s/ancien/nouveau/gI` (ou `gi` sur macOS) remplace toutes les occurrences sur chaque ligne sans tenir compte de la casse[^ss64-bash-sed][^ss64-mac-sed].
+- Quand le texte contient des slashs `/`, utilise un autre **délimiteur** juste après `s`, comme `s|http://|https://|g`[^posix-sed].
+- Place une adresse avant une commande : `/motif/d` ou `Nd` supprime des lignes, et `sed -n '1,5p'` affiche les lignes 1 à 5[^man-sed][^ss64-bash-sed].
+- Teste toujours sans `-i` d'abord ; en GNU `sed`, `-i.bak` sauvegarde, et sur macOS `-i` exige une extension (`-i ''` ou `-i '.bak'`)[^man-sed][^ss64-mac-sed].
+
+</Notion>
+
+<Notion id="awk" titre="Calculer sur des colonnes : les bases d'awk">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. La coopérative leur envoie un export **CSV** (fichier texte à colonnes) nommé `ventes.csv`. Chaque ligne contient trois colonnes séparées par des points-virgules : le produit, la quantité et le montant en FCFA.
+
+Koffi veut d'abord isoler les ventes qui dépassent 5 000 FCFA. Ensuite, il veut additionner tous les montants pour vérifier le chiffre d'affaires total. La commande `cut` sait extraire une colonne, mais elle ne sait ni comparer des nombres ni calculer une somme. C'est pour ce genre de tâche que `awk` existe.
+
+### Le modèle `motif { action }`
+
+La commande `awk` lit un fichier passé en argument, ou bien son entrée standard (**stdin**)[^man-mawk]. Elle avance ligne par ligne, du début jusqu'à la fin[^man-mawk]. Par défaut, une ligne correspond à un **enregistrement** (*record*)[^man-mawk].
+
+Un programme `awk` s'écrit comme une suite de règles de la forme `motif { action }`[^man-mawk]. On entoure ce programme d'apostrophes `'...'` dans le terminal[^man-mawk]. Ces apostrophes empêchent le shell d'interpréter les symboles `$` avant de lancer `awk`[^man-mawk].
+
+Pour chaque ligne lue, `awk` vérifie si le `motif` est vrai[^man-mawk]. Si oui, il exécute le bloc `{ action }` entre accolades[^man-mawk]. Si tu ne mets aucun `motif`, `awk` considère la règle vraie pour toutes les lignes[^gawk-patterns].
+
+### Lire les colonnes : `$0`, `$1`, `NR`, `NF` et `-F`
+
+Dès qu'`awk` lit une ligne, il place la ligne entière dans la variable `$0`[^gawk-fields]. En même temps, il découpe cette ligne en morceaux appelés **champs** (*fields*)[^gawk-fields]. Chaque champ est accessible par son numéro : `$1` pour le premier, `$2` pour le deuxième, `$3` pour le troisième[^gawk-fields].
+
+`awk` met aussi à jour deux compteurs très pratiques à chaque ligne :
+
+- `NR` (*Number of Records*) contient le numéro de la ligne en cours depuis le début de la lecture[^gawk-autoset].
+- `NF` (*Number of Fields*) contient le nombre de champs trouvés sur la ligne en cours[^gawk-fields]. Ainsi, `$NF` désigne toujours le dernier champ de la ligne[^gawk-fields].
+
+Par défaut, `awk` découpe sur toute suite d'espaces ou de tabulations[^gawk-fields]. Ce réglage convient bien aux tableaux alignés avec des espaces. En revanche, un fichier CSV utilise souvent un point-virgule ou une virgule.
+
+Pour changer ce **séparateur de champs** (*field separator*), utilise l'option `-F` suivie du caractère voulu[^gawk-fs]. Par exemple, `-F';'` découpe sur le point-virgule et `-F,` découpe sur la virgule[^gawk-fs]. Attention à la majuscule : `-F` règle le séparateur, alors que `-f` indique un fichier de script[^gawk-fs][^man-mawk].
+
+### Filtrer et calculer : `$3 > 5000` et `END`
+
+Le `motif` peut être une comparaison numérique (`$3 > 5000`) ou textuelle (`$1 == "beurre_karite"`). Tu peux combiner deux conditions avec `&&` (et logique)[^man-mawk]. Ainsi, `NR > 1 && $3 > 5000` saute la ligne d'en-tête et filtre ensuite le montant.
+
+Pour additionner des valeurs, `awk` propose des variables très simples. Tu n'as pas besoin de déclarer une variable avant de t'en servir[^man-mawk]. Lorsqu'elle sert dans un calcul pour la première fois, `awk` l'initialise automatiquement à `0`[^man-mawk][^gawk-begin-end].
+
+L'instruction `{ s += $3 }` ajoute donc la valeur de `$3` à la variable `s` sur chaque ligne retenue. Mais si tu affiches `s` dans cette même accolade, `awk` affiche le total intermédiaire à chaque ligne. Pour n'afficher le résultat final qu'une seule fois, utilise le motif spécial `END`[^gawk-begin-end].
+
+Un bloc `BEGIN` s'exécute une seule fois avant la lecture de la première ligne[^gawk-begin-end]. À l'inverse, un bloc `END` s'exécute une seule fois après la lecture de toutes les lignes[^gawk-begin-end]. La commande `{ s += $3 } END { print s }` additionne donc toute la colonne 3. Puis elle affiche la somme finale.
+
+Enfin, la commande `print` affiche les expressions demandées sur la sortie standard (**stdout**)[^man-mawk]. Quand tu sépares deux valeurs par une virgule (`print $1, $3`), `awk` insère un espace entre elles[^man-mawk]. Sans argument, `print` affiche la ligne entière `$0`[^man-mawk].
+
+### L'analogie du comptable à Kara
+
+Imagine un comptable dans l'entrepôt de la coopérative à Kara. Il tient un registre papier des ventes et une calculatrice. Il lit le registre ligne par ligne, du haut vers le bas. Sur chaque ligne, il repère les colonnes : produit, quantité et montant.
+
+S'il cherche les grosses ventes, il ignore les lignes sous 5 000 FCFA. Sinon, il tape le montant sur sa calculatrice avec la touche `+`. Une fois arrivé au bas de la dernière page (`END`), il lit le total affiché et l'annonce à haute voix.
+
+Cette image a une limite importante. Un comptable humain peut revenir en arrière ou deviner qu'une virgule à l'intérieur de guillemets ne sépare pas deux colonnes. `awk`, lui, lit le texte dans l'ordre et découpe mécaniquement à chaque séparateur `-F`.
+
+![Cycle d'exécution d'awk : 1. Lire une ligne et son numéro NR depuis un fichier ou stdin ; 2. Découper selon -F en champs numérotés avec le total NF ; 3. Tester le motif ; 4. Si le motif est vrai, exécuter l'action puis passer à la ligne suivante ; 5. À la fin du fichier, exécuter le bloc END.](./assets/awk-schema.svg)
+
+<Exemple titre="Exemple 1 : inspecter des colonnes avec NR, NF et $NF">
+
+Koffi ouvre d'abord un fichier texte `ventes.txt` où les colonnes sont séparées par des espaces :
+
+```text
+beurre_karite   25   45000
+noix_brutes    120   30000
+huile_karite    15   37500
+savon_karite    40   24000
+```
+
+Il n'a pas besoin de `-F` ici, car `awk` découpe déjà sur les espaces multiples. Il affiche le numéro de ligne (`NR`), le premier champ (`$1`) et le dernier champ (`$NF`). Il affiche aussi le nombre total de colonnes (`NF`).
+
+```bash
+awk '{ print NR, $1, $NF, NF }' ventes.txt
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+1 beurre_karite 45000 3
+2 noix_brutes 30000 3
+3 huile_karite 37500 3
+4 savon_karite 24000 3
+```
+
+Chaque ligne contient bien 3 champs (`NF` vaut `3`). Comme il n'y a aucun motif devant `{ ... }`, `awk` exécute l'action sur les quatre lignes.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : filtrer les ventes supérieures à 5 000 FCFA avec -F">
+
+Aïcha travaille maintenant sur le fichier `ventes.csv`, séparé par des points-virgules, avec un **en-tête** en première ligne :
+
+```text
+produit;quantite_kg;montant_fcfa
+beurre_karite;10;18000
+savon_karite;4;3200
+huile_karite;5;12500
+noix_brutes;15;4500
+beurre_karite;8;14400
+```
+
+Elle veut afficher uniquement les ventes dont le montant (`$3`) dépasse 5 000 FCFA. Elle ajoute `NR > 1` pour ignorer la ligne d'en-tête.
+
+```bash
+awk -F';' 'NR > 1 && $3 > 5000 { print $1, $3 " FCFA" }' ventes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+beurre_karite 18000 FCFA
+huile_karite 12500 FCFA
+beurre_karite 14400 FCFA
+```
+
+Les deux ventes inférieures à 5 000 FCFA (`3200` et `4500`) sont écartées. Remarque aussi que `$3 " FCFA"` colle le texte `" FCFA"` juste après le nombre, avec un espace devant `FCFA`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : calculer le total des ventes avec END">
+
+La présidente de la coopérative demande le montant total des ventes de `ventes.csv`. Koffi accumule la colonne 3 dans la variable `s` et affiche le bilan dans `END`.
+
+```bash
+awk -F';' 'NR > 1 { s += $3 } END { print "Total :", s, "FCFA" }' ventes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Total : 52600 FCFA
+```
+
+`awk` a additionné les cinq montants (`18000 + 3200 + 12500 + 4500 + 14400`) pour obtenir `52600` FCFA. Si Koffi veut uniquement le total des ventes supérieures à 5 000 FCFA, il combine le filtre et l'agrégation :
+
+```bash
+awk -F';' 'NR > 1 && $3 > 5000 { s += $3 } END { print s }' ventes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+44900
+```
+
+Seuls `18000`, `12500` et `14400` entrent dans la somme, ce qui donne `44900`.
+
+</Exemple>
+
+<Erreur titre="Les colonnes sont vides ou toute la ligne s'affiche dans la première colonne">
+
+**Symptôme :** Tu exécutes `awk '{ print $1, $3 }' ventes.csv`. Chaque ligne entière s'affiche suivie d'un espace, sans la troisième colonne :
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+produit;quantite_kg;montant_fcfa 
+beurre_karite;10;18000 
+```
+
+**Cause :** Sans l'option `-F';'`, `awk` cherche des espaces pour découper la ligne[^gawk-fields]. Comme `ventes.csv` utilise `;`, toute la ligne reste dans `$1`, et `$3` reste vide[^gawk-fields]. Si tu utilises des guillemets doubles `"..."` autour du programme, le shell remplace `$1` et `$3` par du vide. `awk` reçoit alors `{ print ,  }` et échoue avec une erreur de syntaxe (`syntax error`).
+
+**Correction :** Utilise toujours des apostrophes `'...'` et précise le séparateur avec `-F` :
+
+```bash
+awk -F';' '{ print $1, $3 }' ventes.csv
+```
+
+</Erreur>
+
+<Erreur titre="La ligne d'en-tête apparaît dans un filtre numérique">
+
+**Symptôme :** Tu tapes `awk -F';' '$3 > 5000 { print $1, $3 }' ventes.csv` sans `NR > 1`. La ligne d'en-tête `produit montant_fcfa` s'affiche en premier (sortie relevée le 23 décembre 2026).
+
+**Cause :** Sur la ligne 1, `$3` vaut la chaîne non numérique `"montant_fcfa"`. Ici, `awk` compare une chaîne non numérique et un nombre. Il convertit le nombre en texte et compare caractère par caractère[^man-mawk]. Comme `"montant_fcfa"` se classe après `"5000"`, la condition est vraie et l'en-tête passe le filtre.
+
+**Correction :** Saute explicitement la première ligne avec `NR > 1` :
+
+```bash
+awk -F';' 'NR > 1 && $3 > 5000 { print $1, $3 }' ventes.csv
+```
+
+</Erreur>
+
+<MiniExercice id="awk-1">
+
+Koffi inspecte un fichier `stock.csv` séparé par des virgules (`produit,stock_kg,prix_kg`, avec en-tête en ligne 1). Écris une commande `awk` qui saute l'en-tête. Elle doit afficher le nom du produit et le dernier champ si le stock (colonne 2) est inférieur à `20`.
+
+<Solution>
+
+```bash
+awk -F',' 'NR > 1 && $2 < 20 { print $1, $NF }' stock.csv
+```
+
+Raisonnement : `-F','` règle le séparateur sur la virgule. Le motif `NR > 1 && $2 < 20` ignore la ligne 1. Il ne garde que les lignes où la colonne 2 est inférieure à `20`. Enfin, `{ print $1, $NF }` affiche le nom du produit et le dernier champ (`prix_kg`).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="awk-2">
+
+Aïcha travaille sur `ventes.csv` (séparé par `;`, en-tête en ligne 1, montant en colonne 3). Elle veut calculer le total des ventes de `beurre_karite` (colonne 1). Écris la commande `awk` complète qui affiche uniquement ce total final.
+
+<Solution>
+
+```bash
+awk -F';' 'NR > 1 && $1 == "beurre_karite" { s += $3 } END { print s }' ventes.csv
+```
+
+Raisonnement : `-F';'` découpe sur le point-virgule. Le motif `NR > 1 && $1 == "beurre_karite"` saute l'en-tête et sélectionne le produit voulu. L'action `{ s += $3 }` additionne la colonne 3 dans `s`. Ensuite, `END { print s }` affiche la somme une seule fois à la fin.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un programme `awk` s'écrit entre apostrophes `'...'` selon le modèle `motif { action }`[^man-mawk].
+- Sur chaque ligne (`$0`), `NR` donne le numéro de ligne et `NF` le nombre de champs (`$1`, `$2`, `$NF`)[^gawk-fields][^gawk-autoset].
+- L'option `-F` fixe le séparateur de champs (par exemple `-F';'` pour un CSV à points-virgules)[^gawk-fs].
+- `NR > 1 && $3 > 5000` saute l'en-tête et filtre sur la colonne 3.
+- `{ s += $3 }` accumule la colonne 3 dans `s`. Puis `END { print s }` affiche le total à la fin[^man-mawk][^gawk-begin-end].
+
+</Notion>
+
+<Notion id="tr-head-tail" titre="Transformer et parcourir : tr, head, tail">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. Ils viennent de récupérer un fichier d'export de ventes nommé `ventes.csv`. Ce fichier pose trois soucis. Les codes de lots sont en minuscules. Des espaces multiples séparent les colonnes. Enfin, le fichier devient trop long pour l'afficher d'un bloc. De plus, leur script Python d'import écrit un journal d'exécution. Ils veulent le surveiller en direct pendant leurs tests.
+
+Tu pourrais ouvrir `sed` ou `awk` pour tout faire. Pourtant, trois commandes plus simples suffisent ici : `tr`, `head` et `tail`.
+
+### Transformer des caractères sur `stdin` avec `tr`
+
+La commande `tr` (pour *translate*) lit uniquement **stdin** (l'entrée standard)[^man-tr]. Elle écrit son résultat sur **stdout** (la sortie standard)[^man-tr]. Elle ne prend jamais de nom de fichier en argument. Pour lui envoyer un fichier, utilise un **pipe** (`|`) ou une **redirection** (*redirection*, `<`).
+
+Son fonctionnement repose sur une table entre deux chaînes de caractères : `tr CHAINE1 CHAINE2`[^man-tr]. Pour chaque caractère reçu sur `stdin`, `tr` cherche s'il figure dans `CHAINE1`. Si oui, elle le remplace par le caractère placé au même rang dans `CHAINE2`[^man-tr]. Sinon, elle le laisse passer tel quel. Par exemple, avec `tr 'abc' '123'`, tout `a` devient `1`, tout `b` devient `2` et tout `c` devient `3`.
+
+Pour éviter d'écrire tout l'alphabet, utilise une plage ordonnée comme `'a-z'` ou `'A-Z'`[^man-tr]. La commande `tr 'a-z' 'A-Z'` convertit ainsi chaque minuscule ASCII (les caractères de base sans accent) en majuscule. Tu peux aussi utiliser des classes par paires, comme `tr '[:lower:]' '[:upper:]'`[^man-tr]. Si `CHAINE2` est plus courte que `CHAINE1`, `tr` répète son dernier caractère pour combler l'écart[^man-tr]. Par exemple, `tr 'abc' 'X'` remplace `a`, `b` et `c` par `X`. À l'inverse, si `CHAINE2` est plus longue que `CHAINE1`, les caractères en trop sont ignorés[^man-tr].
+
+Trois options rendent `tr` très utile pour nettoyer des exports bruts :
+
+- L'option `-d` (*delete*) supprime les caractères listés dans `CHAINE1`, sans remplacement[^man-tr]. Elle n'accepte donc qu'une seule chaîne en argument.
+- L'option `-s` (*squeeze-repeats*) compresse chaque suite de caractères identiques et consécutifs en un seul caractère[^man-tr]. Par exemple, `tr -s ' '` remplace plusieurs espaces collés par un espace unique. Si tu combines `-s` avec une traduction ou une suppression, la compression s'exécute après[^man-tr].
+- L'option `-c` (*complement*) inverse `CHAINE1` pour viser tous les caractères absents de la liste[^man-tr].
+
+<Attention>
+
+`tr` ne gère pleinement que les encodages à un octet par caractère[^man-tr]. Sur des lettres accentuées en UTF-8 (`é`, `à`, `ç`), `tr 'a-z' 'A-Z'` laisse les accents intacts. Comme `tr` traite chaque octet séparément[^man-tr], une suppression ciblée peut corrompre un caractère UTF-8 codé sur plusieurs octets. Réserve `tr` aux codes ASCII, aux chiffres, aux espaces et aux séparateurs. Pour du texte accentué, préfère `awk` ou un script Python.
+
+</Attention>
+
+### Lire le début et la fin avec `head` et `tail`
+
+Quand un fichier contient des milliers de lignes, `cat` noie l'écran. La commande `head` affiche par défaut les 10 premières lignes d'un fichier sur `stdout`[^man-head]. À l'inverse, `tail` affiche par défaut les 10 dernières lignes[^man-tail].
+
+Contrairement à `tr`, `head` et `tail` acceptent un ou plusieurs fichiers en argument. Si tu passes plusieurs fichiers, un **en-tête** (*header*) indique le nom de chaque fichier[^man-head][^man-tail]. L'option `-q` (*quiet*) masque ces en-têtes si tu veux une sortie brute[^man-head][^man-tail]. Sans fichier (ou avec `-`), elles lisent `stdin`[^man-head][^man-tail]. Tu peux donc les placer en bout de pipe (enchaînement de commandes avec `|`).
+
+De plus, `head` et `tail` peuvent aussi compter en octets avec l'option `-c` (*bytes*)[^man-head][^man-tail]. C'est utile pour inspecter un très long texte sur une seule ligne. Mais au quotidien, `-n` reste l'option la plus courante.
+
+L'option `-n` fixe exactement le nombre de lignes à afficher[^man-head][^man-tail] :
+
+- `head -n 5 ventes.csv` affiche les 5 premières lignes. Avec un signe moins (`head -n -2`), `head` affiche tout sauf les 2 dernières lignes[^man-head].
+- `tail -n 5 ventes.csv` affiche les 5 dernières lignes. Avec un signe plus (`tail -n +2`), `tail` commence à la ligne 2[^man-tail]. Elle saute ainsi la première ligne. C'est l'astuce idéale pour retirer l'en-tête d'un fichier CSV.
+
+### Suivre un journal en direct avec `tail -f`
+
+Un **log** (journal d'événements) grandit au fil de l'exécution d'un programme. Koffi veut voir les nouvelles lignes apparaître sans relancer `tail` à la main. Il utilise alors l'option `-f` (*follow*)[^man-tail].
+
+Avec `tail -f sync.log`, la commande affiche les 10 dernières lignes existantes. Ensuite, elle reste active et affiche chaque nouvelle ligne écrite à la fin du fichier[^man-tail]. Pour rendre la main au terminal, appuie sur `Ctrl+C`.
+
+Par défaut, `-f` suit le fichier via son descripteur interne (le lien maintenu par le système vers le fichier ouvert). Même si le fichier est renommé, `tail` continue à le lire[^man-tail]. Sur un serveur, un outil de rotation archive automatiquement les logs trop grands. Il renomme parfois le log et en crée un neuf. Utilise alors `--follow=name` ou `-F` pour suivre le nom du fichier[^man-tail].
+
+### L'analogie de l'atelier de Kara
+
+Imagine la chaîne de conditionnement à la coopérative de Kara. `tr` joue le rôle d'un tamis posé sur un tuyau. Tout ce qui passe est filtré grain par grain. Mais le tamis ne va jamais chercher les sacs lui-même dans la réserve. `head` et `tail` sont deux fenêtres aux deux bouts du tapis roulant. Tu vois vite les premiers ou les derniers sacs sans tout décharger. Avec `tail -f`, tu restes devant la sortie pour voir chaque nouveau sac arriver.
+
+Cette image a une limite claire. Sur un tapis roulant, tu peux marcher pour regarder le milieu. Avec `head` et `tail` seuls, tu n'inspectes que les bords. Il faut combiner `tail -n +N | head -n M` pour extraire une tranche au milieu.
+
+![Schéma comparant tr, head et tail : tr lit uniquement stdin (via pipe ou redirection) pour remplacer, supprimer (-d) ou compresser (-s) des caractères vers stdout, tandis que head -n N affiche le début et tail -n N ou -f affiche la fin ou suit les ajouts d'un fichier ou d'un flux.](./assets/tr-head-tail-schema.svg)
+
+<Exemple titre="Exemple 1 : nettoyer les espaces et normaliser la casse avec tr">
+
+Koffi veut inspecter les 3 premières lignes de `ventes.csv`. Il souhaite compresser les espaces multiples, puis passer les codes en majuscules. Il crée d'abord un extrait d'essai, puis enchaîne `head` et `tr` avec des pipes.
+
+```bash
+printf "code_lot   produit   quantite_kg\nkar-01   beurre_karite   25\nkar-02   noix_brutes   120\nkar-03   huile_karite   15\n" > ventes.csv
+head -n 3 ventes.csv | tr -s ' ' | tr 'a-z' 'A-Z'
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+CODE_LOT PRODUIT QUANTITE_KG
+KAR-01 BEURRE_KARITE 25
+KAR-02 NOIX_BRUTES 120
+```
+
+`tr -s ' '` a réduit chaque suite d'espaces à un seul espace. Puis `tr 'a-z' 'A-Z'` a converti les minuscules en majuscules. Pour retirer tous les espaces d'un montant avant un calcul, Aïcha utilise `-d` :
+
+```bash
+echo "kar-01;25 000 FCFA" | tr -d ' '
+```
+
+```text
+kar-01;25000FCFA
+```
+
+Sortie relevée le 23 décembre 2026. L'option `-d` a supprimé chaque espace sans toucher aux autres caractères.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : lire le début et sauter l'en-tête avec head et tail">
+
+Avant de lancer son script Python, Aïcha vérifie les 2 premières lignes de `ventes.csv`. Elle contrôle ainsi les noms de colonnes avec `head -n 2`.
+
+```bash
+head -n 2 ventes.csv
+```
+
+```text
+code_lot   produit   quantite_kg
+kar-01   beurre_karite   25
+```
+
+Sortie relevée le 23 décembre 2026. Elle veut maintenant lire les 3 premières lignes de données *sans* l'en-tête. Elle démarre à la ligne 2 avec `tail -n +2`. Puis elle coupe après 3 lignes avec `head -n 3`.
+
+```bash
+tail -n +2 ventes.csv | head -n 3
+```
+
+```text
+kar-01   beurre_karite   25
+kar-02   noix_brutes   120
+kar-03   huile_karite   15
+```
+
+Sortie relevée le 23 décembre 2026. La ligne `code_lot   produit   quantite_kg` a disparu. Seules les trois premières ventes s'affichent.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : surveiller un journal d'exécution avec tail">
+
+Le script d'import de la coopérative écrit sa progression dans `sync.log`. Koffi crée un journal d'exemple et consulte les deux derniers événements avec `tail -n 2`.
+
+```bash
+printf "2026-12-18 09:00:02 INFO Demarrage import\n2026-12-18 09:00:03 INFO Mise a jour page catalogue.md\n2026-12-18 09:00:04 INFO Export termine (0 erreur)\n" > sync.log
+tail -n 2 sync.log
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+2026-12-18 09:00:03 INFO Mise a jour page catalogue.md
+2026-12-18 09:00:04 INFO Export termine (0 erreur)
+```
+
+Pendant le prochain import, il ouvrira un second terminal. Il y lancera la commande en mode suivi :
+
+```bash
+tail -f sync.log
+```
+
+Chaque nouvelle ligne écrite par le script s'affichera aussitôt à l'écran. Koffi appuiera sur `Ctrl+C` pour arrêter le suivi.
+
+</Exemple>
+
+<Erreur titre="tr: extra operand 'ventes.csv'">
+
+**Symptôme :** Tu tapes `tr 'a-z' 'A-Z' ventes.csv`. Le terminal répond `tr: extra operand 'ventes.csv'` (sortie relevée le 18 décembre 2026).
+
+**Cause :** `tr` n'accepte pas de fichier en argument. Elle attend `CHAINE1` et `CHAINE2`, et lit ses données depuis `stdin`[^man-tr].
+
+**Correction :** Passe le fichier par une redirection `<` ou un pipe :
+
+```bash
+tr 'a-z' 'A-Z' < ventes.csv
+```
+
+</Erreur>
+
+<Erreur titre="Les lettres accentuées restent en minuscules avec tr">
+
+**Symptôme :** Sur `"beurre de karité à Kara"`, `tr 'a-z' 'A-Z'` affiche `"BEURRE DE KARITé à KARA"`.
+
+**Cause :** La plage `'a-z'` ne couvre que les 26 lettres ASCII sans accent. De plus, `tr` ne gère pleinement que les locales à un octet par caractère[^man-tr].
+
+**Correction :** Utilise `tr` sur des codes, des séparateurs ou des nombres sans accent. Garde `awk` ou Python pour du texte français accentué.
+
+</Erreur>
+
+<MiniExercice id="tr-head-tail-1">
+
+Koffi a un fichier `ventes.csv` avec un en-tête en ligne 1 et des espaces multiples entre les mots. Écris une commande en une ligne avec des pipes. Elle doit afficher les 3 premières lignes de données (sans l'en-tête), avec un seul espace entre chaque mot.
+
+<Solution>
+
+```bash
+tail -n +2 ventes.csv | head -n 3 | tr -s ' '
+```
+
+Raisonnement : `tail -n +2 ventes.csv` saute la ligne 1 et envoie la suite dans le pipe. Ensuite, `head -n 3` ne garde que les 3 premières lignes de données. Enfin, `tr -s ' '` compresse chaque suite d'espaces en un seul espace.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="tr-head-tail-2">
+
+Aïcha possède un fichier `lots.txt` contenant un code par ligne, comme `LOT-2026-01`. Elle veut supprimer tous les tirets `-`, puis afficher les 5 derniers codes. Écris la commande complète sans utiliser `cat`.
+
+<Solution>
+
+```bash
+tr -d '-' < lots.txt | tail -n 5
+```
+
+Raisonnement : Comme `tr` ne lit que `stdin`, on lui donne `lots.txt` avec `<`. L'option `-d '-'` supprime tous les tirets. Le résultat passe ensuite par le pipe vers `tail -n 5`, qui affiche les 5 dernières lignes.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `tr` lit uniquement `stdin` (via `|` ou `<`) pour remplacer (`tr 'a-z' 'A-Z'`), supprimer (`-d`) ou compresser (`-s`)[^man-tr].
+- `tr` travaille octet par octet : évite-la pour changer la casse de lettres accentuées en UTF-8[^man-tr].
+- `head` affiche les 10 premières lignes d'un fichier ou de `stdin` (`-n N` règle le nombre)[^man-head].
+- `tail` affiche les 10 dernières lignes (`-n +2` saute la première ligne)[^man-tail].
+- `tail -f fichier.log` suit un fichier en direct jusqu'à `Ctrl+C`[^man-tail].
+
+</Notion>
+
+<Notion id="jq" titre="Lire du JSON au terminal : jq">
+
+À Lomé, Koffi et Aïcha reçoivent les exports des commandes de la coopérative de karité de Kara. Le fichier `lots.json` utilise le format **JSON** (*JavaScript Object Notation*). Ce format texte range des objets `{...}` et des listes `[...]`. Mais tout le contenu tient parfois sur une seule ligne illisible. Les outils comme `grep`, `cut` et `awk` lisent ligne par ligne. Ils cassent dès qu'un objet s'étale sur plusieurs lignes.
+
+Pour lire, trier et filtrer ce format sans ouvrir Python, les développeurs utilisent `jq`.
+
+### Installer `jq` sous Ubuntu
+
+`jq` n'est pas toujours installé par défaut sur Ubuntu. Tu peux l'ajouter avec `sudo apt install jq`. Sur Ubuntu 24.04 (`amd64`), le paquet pèse 64,2 ko à télécharger (113,0 ko installé, 20 décembre 2026)[^ubuntu-pkg-jq]. Il reste donc très léger pour ton forfait mobile.
+
+```bash
+sudo apt update && sudo apt install jq
+```
+
+### Comment `jq` lit, filtre et écrit
+
+Par défaut, `jq` lit un flux de valeurs JSON depuis l'entrée standard (**stdin**)[^ubuntu-man-jq]. Tu peux aussi lui passer un ou plusieurs noms de fichiers en argument[^ubuntu-man-jq]. Quand tu relies une commande à `jq` avec un pipe (`echo '{"ville":"Kara"}' | jq '.'`), il lit ce flux directement sans fichier temporaire. Il applique ensuite un **filtre** à chaque valeur reçue et écrit le résultat sur la sortie standard (**stdout**)[^jq-manual].
+
+Dans un **shell** comme `bash`, entoure toujours ton filtre de guillemets simples (`'...'`)[^jq-manual]. Sans eux, `bash` risque d'interpréter les points, les crochets ou la barre `|` avant même de lancer `jq`.
+
+Le filtre le plus simple est le point `.`, appelé filtre identité[^jq-manual]. Il recopie la donnée telle quelle sur `stdout`, tout en vérifiant que le JSON est valide. Par défaut, `jq` indente la sortie et ajoute des retours à la ligne : c'est le **pretty-print** (affichage mis en forme)[^jq-manual].
+
+### Extraire un champ ou un élément : `.champ`, `.[0]`, `.[]`
+
+Une fois le JSON mis en forme, tu veux souvent extraire une seule information. Sur l'objet `{"produit": "beurre", "poids": 25}`, le filtre `.produit` lit la clé `"produit"`[^jq-manual]. Si la clé n'existe pas, `jq` ne plante pas : il renvoie **`null`** (valeur absente en JSON)[^jq-manual]. Tu peux enchaîner deux clés avec `.lot.ville`, ce qui lit `.lot` puis `.ville`[^jq-manual]. Une clé avec un tiret s'écrit entre crochets et guillemets doubles. On écrit alors `.["code-lot"]`[^jq-manual].
+
+Sur un tableau JSON `[a, b, c]`, la syntaxe `.[0]` lit le premier élément. En `jq`, comme en Python, les indices démarrent à `0`. Un indice négatif comme `.[-1]` part de la fin du tableau et lit le dernier élément. Si tu demandes un indice qui dépasse la taille du tableau, `jq` renvoie `null`[^jq-manual].
+
+Quand tu veux traiter tous les éléments d'un tableau, utilise l'itérateur `.[]` sans numéro entre les crochets. Au lieu de renvoyer un seul tableau `[a, b, c]`, `.[]` renvoie `a`, puis `b`, puis `c` comme des résultats séparés. Sur un objet, `.[]` renvoie toutes ses valeurs les unes après les autres[^jq-manual].
+
+### Enchaîner, filtrer, compter et afficher sans guillemets
+
+À l'intérieur des guillemets simples, le pipe interne `|` relie deux filtres `jq`[^jq-manual]. Il fonctionne comme le pipe du terminal : la sortie du filtre de gauche devient l'entrée du filtre de droite[^jq-manual]. Si le filtre de gauche produit plusieurs valeurs (avec `.[]`), le filtre de droite tourne sur chacune d'elles[^jq-manual]. Par exemple, `.[] | .produit` lit le champ `"produit"` de chaque élément du tableau[^jq-manual].
+
+Pour ne garder que certains éléments, place la fonction `select(condition)` dans ton filtre[^jq-manual]. Elle laisse passer l'élément inchangé si la condition vaut `true`, et ne produit rien sinon[^jq-manual]. Par exemple, `.[] | select(.ville == "Kara")` ne garde que les lots venus de Kara. Pour combiner deux conditions, utilise les mots `and` ou `or`, comme `select(.ville == "Kara" and .poids_kg > 20)`[^jq-manual].
+
+Pour compter des éléments, utilise la fonction `length`. Elle compte les éléments d'un tableau ou les paires d'un objet. Sur une chaîne, elle compte les caractères. Sur `null`, elle renvoie `0`, mais elle provoque une erreur sur un booléen (`true` ou `false`)[^jq-manual].
+
+Enfin, par défaut, `jq` affiche une chaîne de texte avec ses guillemets JSON, comme `"beurre"`. Pour envoyer ce texte vers `sort` ou `grep`, ajoute l'option `-r` (`--raw-output`)[^jq-manual]. Elle écrit les chaînes directement sur `stdout` sans guillemets[^jq-manual].
+
+### L'analogie de l'entrepôt de Kara
+
+Imagine une caisse scellée pleine de cartons imbriqués dans l'entrepôt de la coopérative. Utiliser `grep` ou `cut` revient à scier la caisse tranche par tranche : tu risques de couper une étiquette en deux.
+
+`jq` ouvre la caisse proprement. Le filtre `.` range les cartons en rayon pour que tu voies leur contenu. Ensuite, `.[]` sort chaque carton un par un sur la table. Le pipe `|` passe chaque carton au poste suivant. Ensuite, `select(...)` trie selon ton critère, et `-r` enlève l'emballage du texte.
+
+Cette analogie a une limite. Sur une table réelle, tu déplaces les cartons d'origine. Avec `jq`, le fichier source sur ton disque n'est jamais modifié : tout le résultat part uniquement sur `stdout`.
+
+![Schéma du flux dans jq. L'entrée JSON passe dans jq '...' via .[], |, select, .champ ou length vers stdout.](./assets/jq-schema.svg)
+
+<Exemple titre="Exemple 1 : formater et extraire des champs sur lots.json">
+
+Koffi reçoit un fichier `lots.json` compressé sur une seule ligne : `[{"lot":"KAR-01","produit":"beurre de karité","poids_kg":25,"ville":"Kara"},{"lot":"KAR-02","produit":"huile de karité","poids_kg":60,"ville":"Sokodé"}]`. Il commence par le mettre en forme avec `jq '.' lots.json` pour repérer les clés. Ensuite, il lit uniquement le premier lot avec `.[0]`.
+
+```bash
+jq '.[0]' lots.json
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+{
+  "lot": "KAR-01",
+  "produit": "beurre de karité",
+  "poids_kg": 25,
+  "ville": "Kara"
+}
+```
+
+Maintenant, Koffi veut uniquement la liste des noms de produits, sans guillemets, pour la copier dans un rapport. Il déplie le tableau avec `.[]`, enchaîne avec `|` vers `.produit` et active `-r`.
+
+```bash
+jq -r '.[] | .produit' lots.json
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+beurre de karité
+huile de karité
+```
+
+L'option `-r` a retiré les guillemets autour des deux chaînes. Chaque élément du tableau a produit une ligne sur `stdout`. Le fichier `lots.json` sur le disque reste intact.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : filtrer avec select et compter avec length">
+
+Aïcha veut afficher les codes des lots qui pèsent au moins `50` kg. Elle enchaîne `.[]`, `select(.poids_kg >= 50)` et `.lot` dans un seul filtre entre guillemets simples.
+
+```bash
+jq -r '.[] | select(.poids_kg >= 50) | .lot' lots.json
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+KAR-02
+```
+
+Seul `KAR-02` pèse 60 kg et passe le filtre `select`. Ensuite, Aïcha vérifie combien de lots contient le fichier au total avec `length`.
+
+```bash
+jq 'length' lots.json
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+2
+```
+
+Comme `lots.json` est un tableau de 2 objets, `length` renvoie `2`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : combiner jq avec un pipe shell et gérer une clé absente">
+
+Koffi veut lister les villes présentes dans `lots.json`, sans doublon et par ordre alphabétique. Il active `-r` dans `jq`. Ensuite, un pipe shell `|` placé *hors* des guillemets envoie la sortie vers `sort` et `uniq`.
+
+```bash
+jq -r '.[] | .ville' lots.json | sort | uniq
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+Kara
+Sokodé
+```
+
+Koffi demande maintenant un champ absent, comme `.prix`. Au lieu d'échouer, `jq` renvoie `null`.
+
+```bash
+jq '.[0] | .prix' lots.json
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+null
+```
+
+</Exemple>
+
+<Erreur titre="Oublier les guillemets simples autour du filtre">
+
+**Symptôme :** Tu tapes `jq .[] | .produit lots.json`. Le terminal affiche `bash: .produit: command not found` et `jq` attend sur `stdin`.
+
+**Cause :** Sans guillemets simples, le shell `bash` lit la barre `|` comme un pipe Unix. Il essaie alors de lancer un programme nommé `.produit`.
+
+**Correction :** Entoure toujours tout le filtre `jq` avec des guillemets simples `'...'`[^jq-manual] :
+
+```bash
+jq '.[] | .produit' lots.json
+```
+
+</Erreur>
+
+<Erreur titre="Appliquer .champ directement sur un tableau">
+
+**Symptôme :** Tu tapes `jq '.produit' lots.json` et `jq` affiche l'erreur `jq: error (at lots.json:1): Cannot index array with string "produit"`.
+
+**Cause :** Le fichier `lots.json` commence par un tableau `[...]`, pas par un objet `{...}`. Tu ne peux pas demander un nom de champ directement à un tableau.
+
+**Correction :** Déplie d'abord le tableau avec `.[]`, ou choisis un seul élément avec `.[0]` :
+
+```bash
+jq '.[] | .produit' lots.json
+```
+
+</Erreur>
+
+<MiniExercice id="jq-1">
+
+Un fichier `catalogue.json` contient un tableau d'objets `{"produit": "beurre", "prix_fcfa": 2500}`. Écris une commande `jq` qui affiche les noms des produits, un par ligne et sans guillemets.
+
+<Solution>
+
+```bash
+jq -r '.[] | .produit' catalogue.json
+```
+
+Raisonnement : `.[]` extrait chaque objet du tableau un par un. Le pipe interne `|` envoie chaque objet vers `.produit` pour lire son nom. Enfin, `-r` supprime les guillemets JSON autour de chaque nom.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="jq-2">
+
+Le fichier `lots.json` contient un tableau d'objets avec les clés `"lot"`, `"ville"` et `"poids_kg"`. Écris deux commandes `jq`. La première affiche en texte brut les codes `"lot"` de `"Kara"` avec un poids supérieur à `20` kg. La seconde affiche le nombre total de lots.
+
+<Solution>
+
+```bash
+jq -r '.[] | select(.ville == "Kara" and .poids_kg > 20) | .lot' lots.json
+jq 'length' lots.json
+```
+
+Raisonnement : `.[]` déplie le tableau et `select(...)` garde les objets valides. Ensuite, `.lot` extrait le code et `-r` retire les guillemets. Dans la seconde commande, `length` appliqué au tableau racine renvoie directement le nombre d'éléments.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `jq` s'installe avec `sudo apt install jq` et lit du JSON depuis `stdin` ou un fichier[^ubuntu-man-jq].
+- Entoure toujours le filtre de guillemets simples (`'...'`), et utilise `.` pour valider et formater le JSON[^jq-manual].
+- `.champ` lit une clé (`null` si absente), `.[0]` lit le premier élément et `.[]` déplie tout[^jq-manual].
+- Le pipe `|` enchaîne les filtres. `select(...)` filtre, `length` compte les éléments et `-r` retire les guillemets[^jq-manual].
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="sort classe 100 avant 2">
+
+**Symptôme** : tu tries des quantités ou des prix avec `sort` et `100` apparaît avant `2`.
+
+**Cause** : par défaut, `sort` compare les lignes caractère par caractère selon l'ordre alphabétique (`'1'` précède `'2'`)[^man-sort].
+
+**Correction** : ajoute `-n` pour un tri numérique, et précise `-t` et `-k DEBUT,FIN` sur un CSV (`sort -t ';' -k 3,3n ventes.csv`)[^man-sort].
+
+</Erreur>
+
+<Erreur titre="cut -f 2 commandes.csv affiche toute la ligne">
+
+**Symptôme** : tu exécutes `cut -f 2 commandes.csv` et toutes les colonnes s'affichent au lieu de la deuxième.
+
+**Cause** : sans `-d`, `cut` cherche une tabulation (`TSV`). Comme aucune ligne du CSV n'en contient, il affiche la ligne entière par défaut[^man-cut].
+
+**Correction** : indique le délimiteur avec `-d ','` (ou `-d ';'`) et ajoute `-s` pour masquer les lignes sans séparateur[^man-cut].
+
+</Erreur>
+
+<Erreur titre="sed: -e expression #1, char 10: unknown option to `s'">
+
+**Symptôme** : tu remplaces une URL avec `sed 's/http://coop-kara.tg/https://coop-kara.tg/g' catalogue.md` et `sed` échoue.
+
+**Cause** : les slashs `/` contenus dans `http://` coupent la commande `s///` trop tôt[^posix-sed].
+
+**Correction** : choisis un autre délimiteur juste après `s`, par exemple `|` : `sed 's|http://coop-kara.tg|https://coop-kara.tg|g' catalogue.md`[^posix-sed].
+
+</Erreur>
+
+<Erreur titre="awk affiche toute la ligne dans la première colonne ou échoue avec des guillemets doubles">
+
+**Symptôme** : `awk '{ print $1, $3 }' ventes.csv` affiche toute la ligne sans `$3`, ou `awk "{ print $1 }"` provoque une erreur de syntaxe.
+
+**Cause** : sans `-F';'`, `awk` découpe sur les espaces[^gawk-fields]. Avec des guillemets doubles `"..."`, `bash` remplace `$1` et `$3` par du vide avant de lancer `awk`[^man-mawk].
+
+**Correction** : entoure toujours le programme `awk` d'apostrophes `'...'` et précise le séparateur avec `-F` (`awk -F';' '{ print $1, $3 }' ventes.csv`).
+
+</Erreur>
+
+<Erreur titre="jq .[] | .produit échoue dans bash">
+
+**Symptôme** : tu tapes `jq .[] | .produit lots.json` sans guillemets simples et le terminal affiche `bash: .produit: command not found`.
+
+**Cause** : sans apostrophes `'...'`, le shell `bash` interprète le `|` comme un pipe Unix et cherche une commande nommée `.produit`[^jq-manual].
+
+**Correction** : entoure toujours le filtre `jq` d'apostrophes : `jq '.[] | .produit' lots.json`[^jq-manual].
+
+</Erreur>
+
+<Resume>
+
+- `wc` compte lignes (`-l`), mots (`-w`), caractères (`-m`) et octets (`-c`). `sort` trie (`-n`, `-r`, `-t`, `-k`) et `uniq` fusionne ou compte les lignes adjacentes (`sort | uniq -c | sort -rn`).
+- `cut` extrait des colonnes (`-f` avec `-d` et `-s`) ou des positions de caractères (`-c`), toujours dans l'ordre d'origine.
+- `sed` modifie un flux ligne par ligne (`s/ancien/nouveau/gI`, `/motif/d`, `-n '1,5p'`). Teste toujours sur `stdout` avant d'utiliser `-i`.
+- `awk` découpe chaque enregistrement en champs (`$1`, `$2`, `$NF`) selon `-F`, filtre (`NR > 1 && $3 > 5000`) et calcule des totaux avec `END`.
+- `tr` transforme, supprime (`-d`) ou compresse (`-s`) des caractères ASCII sur `stdin`. `head` et `tail` lisent les extrémités (`tail -n +2`, `tail -f`).
+- `jq` formate et déplie des données JSON (`.[]`). Il filtre avec `select(...)` et extrait des champs sans guillemets (`-r`), entre apostrophes `'...'`.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `ASCII` | *American Standard Code for Information Interchange* | Jeu de caractères de base sur un octet (lettres non accentuées, chiffres, ponctuation simple) | « as-ki » |
+| champ (le) | *field* | Morceau d'une ligne découpée par `cut` ou `awk` selon le séparateur (`$1`, `$2`…) | — |
+| délimiteur (le) | *delimiter* | Caractère unique qui sépare deux colonnes (`cut -d`) ou les parties d'une commande `sed` (`s\|\|\|`) | — |
+| enregistrement (l', m.) | *record* | Unité de lecture d'`awk`, qui correspond par défaut à une ligne complète (`$0`) | — |
+| en-tête (l', m.) | *header* | Première ligne d'un fichier CSV ou texte qui donne le nom de chaque colonne | — |
+| `JSON` | *JavaScript Object Notation* | Format texte structuré qui représente des données sous forme d'objets `{...}` et de tableaux `[...]` | « dji-zone » |
+| `locale` (la) | réglage régional | Paramètre système qui fixe la langue, l'encodage et les règles de tri des caractères | « lo-kal » |
+| `null` | valeur nulle | Valeur JSON qui représente l'absence de donnée, renvoyée par `jq` quand une clé est absente | « neul » |
+| `pattern space` (le) | espace de motif | Mémoire temporaire où `sed` place la ligne en cours de lecture pour y appliquer ses commandes | « pa-teurne spèss » |
+| plage (la) | *range* | Intervalle continu de numéros de champs, de caractères (`1-3` dans `cut`) ou de lignes (`1,5` dans `sed`) | — |
+| `pretty-print` (le) | affichage mis en forme | Présentation d'un texte structuré avec des retours à la ligne et une indentation pour le rendre lisible | « pri-ti-printe » |
+| séparateur de champs (le) | *field separator* | Caractère ou motif utilisé par `awk` pour découper chaque ligne en colonnes (réglé avec `-F`) | — |
+| `stream editor` (le) | éditeur de flux | Programme (`sed`) qui modifie un flux de texte ligne par ligne au fil de la lecture | « strim é-di-tor » |
+| `TSV` | *Tab-Separated Values* | Format de tableau texte où les colonnes sont séparées par des tabulations | « té-èss-vé » |
+
+</Vocabulaire>
+
+[^man-wc]: Linux man-pages / GNU Coreutils, [« wc(1) - Linux manual page »](https://www.man7.org/linux/man-pages/man1/wc.1.html) (anglais), consultée le 20 décembre 2026.
+[^man-sort]: Linux man-pages / GNU Coreutils, [« sort(1) - Linux manual page »](https://www.man7.org/linux/man-pages/man1/sort.1.html) (anglais), consultée le 20 décembre 2026.
+[^man-uniq]: Linux man-pages / GNU Coreutils, [« uniq(1) - Linux manual page »](https://www.man7.org/linux/man-pages/man1/uniq.1.html) (anglais), consultée le 20 décembre 2026.
+[^man-cut]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: cut - remove sections from each line of files »](https://manpages.ubuntu.com/manpages/noble/en/man1/cut.1.html) (anglais), consultée le 20 décembre 2026.
+[^posix-cut]: IEEE / The Open Group, [« cut(1p) - Linux manual page (POSIX.1-2017) »](https://man7.org/linux/man-pages/man1/cut.1p.html) (anglais), consultée le 20 décembre 2026.
+[^rfc-4180]: IETF / Y. Shafranovich, [« RFC 4180: Common Format and MIME Type for Comma-Separated Values (CSV) Files »](https://www.rfc-editor.org/rfc/rfc4180) (anglais), consultée le 20 décembre 2026.
+[^man-sed]: Canonical Ltd. / GNU Project, [« Ubuntu Manpage: sed - stream editor for filtering and transforming text »](https://manpages.ubuntu.com/manpages/noble/en/man1/sed.1.html) (anglais), consultée le 20 décembre 2026.
+[^posix-sed]: IEEE and The Open Group, [« sed - stream editor (IEEE Std 1003.1-2017) »](https://pubs.opengroup.org/onlinepubs/9699919799/utilities/sed.html) (anglais), consultée le 20 décembre 2026.
+[^ss64-bash-sed]: SS64.com, [« sed Man Page - Linux »](https://ss64.com/bash/sed.html) (anglais), consultée le 20 décembre 2026.
+[^ss64-mac-sed]: SS64.com, [« SED Command: Stream editor in macOS »](https://ss64.com/mac/sed.html) (anglais), consultée le 20 décembre 2026.
+[^man-mawk]: Canonical Ltd. / Michael D. Brennan, [« Ubuntu Manpage: mawk - pattern scanning and text processing language »](https://manpages.ubuntu.com/manpages/noble/en/man1/mawk.1.html) (anglais), consultée le 23 décembre 2026.
+[^gawk-fields]: Free Software Foundation, [« Fields (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Fields.html) (anglais), consultée le 23 décembre 2026.
+[^gawk-fs]: Free Software Foundation, [« Command Line Field Separator (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Command-Line-Field-Separator.html) (anglais), consultée le 23 décembre 2026.
+[^gawk-autoset]: Free Software Foundation, [« Auto-set (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Auto_002dset.html) (anglais), consultée le 23 décembre 2026.
+[^gawk-begin-end]: Free Software Foundation, [« Using BEGIN/END (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Using-BEGIN_002fEND.html) (anglais), consultée le 23 décembre 2026.
+[^gawk-patterns]: Free Software Foundation, [« Pattern Overview (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Pattern-Overview.html) (anglais), consultée le 23 décembre 2026.
+[^man-tr]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: tr - translate or delete characters »](https://manpages.ubuntu.com/manpages/noble/en/man1/tr.1.html) (anglais), consultée le 18 décembre 2026.
+[^man-head]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: head - output the first part of files »](https://manpages.ubuntu.com/manpages/noble/en/man1/head.1.html) (anglais), consultée le 18 décembre 2026.
+[^man-tail]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: tail - output the last part of files »](https://manpages.ubuntu.com/manpages/noble/en/man1/tail.1.html) (anglais), consultée le 18 décembre 2026.
+[^jq-manual]: jqlang (Stephen Dolan et contributeurs), [« jq 1.8 Manual »](https://jqlang.org/manual/) (anglais), consultée le 20 décembre 2026.
+[^ubuntu-man-jq]: Canonical Ltd. / jqlang, [« Ubuntu Manpage: jq - Command-line JSON processor »](https://manpages.ubuntu.com/manpages/noble/en/man1/jq.1.html) (anglais), consultée le 20 décembre 2026.
+[^ubuntu-pkg-jq]: Canonical Ltd., [« Ubuntu – Détails du paquet jq dans noble »](https://packages.ubuntu.com/noble/jq) (français), consultée le 20 décembre 2026.
