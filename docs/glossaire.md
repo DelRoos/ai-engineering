@@ -509,6 +509,21 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | SSH (le) | A | *Secure Shell* | Protocole et outil qui ouvrent une connexion chiffrée et authentifiée vers une machine distante | « ès-ès-ach » | 0.2 |
 | substitution de commande (la) | B | *command substitution* | Syntaxe `$(commande)` qui exécute une commande et remplace l'expression par sa sortie standard | — | 0.2 |
 | word splitting (le) | A | découpage en mots | Opération par laquelle bash découpe le résultat d'une expansion non protégée sur les caractères de `$IFS` (espaces, tabulations, sauts de ligne) | « weurd spli-ting » | 0.2 |
+| backtick (le) | A | accent grave | Caractère `` ` `` utilisé en Markdown pour délimiter du code en ligne ou des blocs de code clôturés | « bak-tik » | 0.2 |
+| badge (le) | A | indicateur | Lettre (`M`, `U`, `D`) ou pastille chiffrée affichée par VS Code pour signaler l'état des fichiers Git | « badj » | 0.2 |
+| Command Palette (la) | A | palette de commandes | Barre de recherche ouverte avec `Ctrl+Shift+P` (`Cmd+Shift+P`) pour lancer n'importe quelle action de VS Code et voir son raccourci | « ko-mand pa-lèt » | 0.2 |
+| espace de travail (l', m.) | B | *workspace* | Dossier d'un projet ouvert dans VS Code, où sont enregistrés les réglages propres au projet (`.vscode/settings.json`) | « weurk-spèïss » | 0.2 |
+| Explorer (l', m.) | A | explorateur de fichiers | Panneau latéral de VS Code qui affiche les dossiers et fichiers du projet ouvert | « èks-plo-reur » | 0.2 |
+| GFM | A | *GitHub Flavored Markdown* | Dialecte de Markdown utilisé sur GitHub qui ajoute notamment les tableaux et les listes de tâches à CommonMark | « gé-èf-èm » | 0.2 |
+| HTML (le) | A | *HyperText Markup Language* | Langage à balises utilisé pour structurer et afficher les pages web dans un navigateur | « ach-té-èm-èl » | 0.2 |
+| Markdown (le) | A | — | Langage léger qui met en forme du texte brut avec des symboles simples (`#`, `*`, `-`, `>`) avant de le convertir en HTML | « mark-daoun » | 0.2 |
+| Quick Open (le) | A | ouverture rapide | Barre ouverte avec `Ctrl+P` (`Cmd+P`) pour ouvrir rapidement un fichier ou un symbole du projet par son nom | « kouik o-peune » | 0.2 |
+| réglages (les, m.) | B | *settings* | Options de configuration de VS Code enregistrées au format JSON au niveau utilisateur ou espace de travail | — | 0.2 |
+| Source Control (le) | A | contrôle de source | Panneau de VS Code (`Ctrl+Shift+G`) qui pilote Git visuellement pour trier, relire et commiter les changements | « sours kon-trôl » | 0.2 |
+| staging area (la) | A | zone d'attente, *index* | Zone intermédiaire (`Staged Changes`) où l'on place les modifications sélectionnées pour le prochain commit | « sté-djing é-ri-a » | 0.2 |
+| terminal intégré (le) | B | *integrated terminal* | Terminal intégré dans le panneau du bas de VS Code (``Ctrl+` ``) qui démarre directement à la racine du projet | — | 0.2 |
+| texte alternatif (le) | B | *alt text* | Courte description écrite entre crochets pour décrire une image aux lecteurs d'écran ou quand l'image ne charge pas | — | 0.2 |
+| untracked | A | non suivi | État d'un nouveau fichier (`U`) que Git voit sur le disque mais n'a encore jamais enregistré dans un commit | « eun-trakt » | 0.2 |
 
 ## Données et machine learning
 
