@@ -1,0 +1,2017 @@
+---
+id: "0.2"
+chapitre: 6
+titre: "Git sur ton PC"
+parcours: "00-fondations"
+objectifs: [O4]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-24
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O4** — Enregistrer l'historique d'un projet avec Git et revenir en arrière. Tu sais créer un dépôt, commiter, lire l'historique, annuler sans rien casser, utiliser `reset`, ignorer des fichiers et poser des tags.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le module `0.0` (« Préparer son PC ») : tu as installé Git, VS Code et WSL.
+- Les chapitres 1 à 5 : tu sais utiliser le terminal, naviguer dans les dossiers et ouvrir un projet dans VS Code.
+- Aucun compte externe ni dépense : tout se passe en local sur ton PC (8 Go de RAM), sans connexion Internet.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha construisent le site et les scripts de la coopérative de karité de Kara. Jusqu'ici, ils dupliquent leurs dossiers à la main (`site_v2`, `site_final`) pour garder des sauvegardes. Un matin, Aïcha écrase par erreur les modifications de Koffi sur la page des tarifs. Impossible de retrouver la version de la veille ni de savoir qui a changé quoi.
+
+Ce chapitre installe **Git** au cœur de ton travail en huit étapes :
+
+- leçon 1 : comprendre pourquoi versionner son code et comment Git fonctionne en local ;
+- leçon 2 : configurer ton identité, ta branche par défaut et ton éditeur dans Git ;
+- leçon 3 : créer ton premier dépôt (`git init`), trier tes changements (`git add`) et enregistrer un commit (`git commit`) ;
+- leçon 4 : lire l'état et l'historique du projet avec `git status`, `git log`, `git diff` et `git show` ;
+- leçon 5 : revenir en arrière sans rien casser avec `git restore` et `git revert` ;
+- leçon 6 : déplacer la branche et comprendre les trois modes de `git reset` (`--soft`, `--mixed`, `--hard`) ;
+- leçon 7 : exclure les fichiers temporaires et les secrets avec `.gitignore` et `git rm --cached` ;
+- leçon 8 : poser des repères stables sur tes versions importantes avec les tags (`git tag`).
+
+</Pourquoi>
+
+<Notion id="pourquoi-git" titre="Pourquoi versionner son code">
+
+À Lomé, Koffi et Aïcha construisent le site web d'une coopérative de karité située à Kara. Au début, ils sauvegardent leur dossier en le dupliquant à la main : `site_v1`, `site_v2`, puis `site_v2_final`. Chaque soir, ils s'envoient les fichiers modifiés par messagerie. Un matin, Aïcha modifie la page d'accueil `index.md` depuis son propre dossier. Elle envoie le fichier à Koffi, qui le copie chez lui sans se méfier. Il vient d'écraser trois heures de corrections qu'il avait faites la veille.
+
+Comment garder chaque étape d'un projet sans multiplier les dossiers ni perdre le travail d'un collègue ? C'est exactement le problème que résout un outil de **gestion de version** (*version control*, ou **VCS**).
+
+### Pourquoi les copies manuelles finissent par casser
+
+Recopier un dossier entier avant chaque changement semble simple au premier abord[^progit-1-1]. Pourtant, cette habitude est la moins fiable pour suivre un projet[^progit-1-1]. On oublie vite dans quel dossier on est en train de travailler[^progit-1-1]. On finit par éditer `site_v2` en pensant modifier `site_v2_final`, ou par écraser un fichier important[^progit-1-1].
+
+À deux, le problème s'aggrave encore. Sans outil dédié, rien n'indique quelle ligne a changé entre deux envois, ni qui a fait la modification. Si un bug apparaît dans `import.py`, ils doivent rouvrir chaque copie une par une. Ils cherchent à la main la version qui fonctionnait.
+
+### Ce que résout un gestionnaire de versions
+
+Un gestionnaire de versions remplace toutes ces copies par un seul dossier de travail propre. À chaque étape importante, l'outil enregistre l'état du projet au fil du temps[^progit-1-1].
+
+Ce suivi automatique apporte trois gains immédiats :
+
+- **Un historique horodaté :** tu sais exactement qui a modifié quel fichier et à quel moment[^progit-1-1].
+- **Un retour arrière sûr :** si un changement casse le site, tu reviens à un état précédent[^progit-1-1]. Cela marche pour un fichier ou pour tout le projet.
+- **Le travail en parallèle :** chacun modifie le projet sur son propre PC. Ensuite, l'équipe rassemble les changements de façon contrôlée.
+
+Tu as déjà aperçu Git dans VS Code au chapitre précédent. Tu y as vu la zone d'attente (**staging area**) et les fichiers non suivis (**untracked**). Voyons maintenant pourquoi Git fonctionne ainsi sous le capot.
+
+### Centralisé ou distribué : chaque PC garde tout l'historique
+
+Les premiers gestionnaires de versions collaboratifs étaient centralisés (*CVCS*). Un seul serveur central conservait tout l'historique du projet[^progit-1-1]. Chaque développeur s'y connectait pour récupérer les fichiers et envoyer ses modifications[^progit-1-1].
+
+Ce modèle pose deux gros risques sur le terrain[^progit-1-1]. Si le serveur tombe en panne ou si ta connexion mobile coupe, tu ne peux plus enregistrer ton travail[^progit-1-1]. Pire encore : si le disque du serveur lâche sans sauvegarde, tout l'historique du projet disparaît d'un coup[^progit-1-1].
+
+Git suit un autre modèle : c'est un **DVCS** (*Distributed Version Control System*, gestionnaire de versions distribué)[^progit-1-1]. Un **dépôt** (*repository*) est le dossier suivi par Git avec tout son historique. Quand Koffi et Aïcha copient le dépôt sur leurs PC, ils ne prennent pas seulement la dernière version[^progit-1-1]. Chacun reçoit une copie complète de tout l'historique[^progit-1-1].
+
+Ce choix change tout au quotidien :
+
+- **Travail hors connexion :** presque toutes les opérations de Git sont locales, car l'historique complet vit sur ton disque dur[^progit-1-3]. Tu consultes l'historique, compares deux versions et enregistres ton travail même sans réseau[^progit-1-3].
+- **Vitesse :** lire l'historique sur ton propre disque est quasi instantané, sans attente réseau[^progit-1-3].
+- **Sécurité :** si le serveur distant disparaît, chaque dépôt local suffit pour le restaurer[^progit-1-1].
+
+### Le modèle d'instantanés (*snapshots*) de Git
+
+La plupart des autres systèmes stockent l'historique comme une liste de différences par fichier[^progit-1-3]. Ils notent chaque ligne ajoutée ou retirée au fil du temps. Pour retrouver un fichier, ils doivent rejouer toutes ces petites rustines depuis le début[^progit-1-3].
+
+Git voit les données autrement[^progit-1-3]. À chaque **commit** (enregistrement d'une version dans l'historique), Git prend un **instantané** (*snapshot*) de l'ensemble du projet[^progit-1-3]. Il photographie l'état complet de ton espace de travail à cet instant précis[^progit-1-3].
+
+Est-ce que cela gaspille de l'espace disque ? Non. Si un fichier n'a pas changé entre deux commits, Git ne le recopie pas[^progit-1-3]. Il enregistre simplement un lien vers la version déjà stockée lors d'un commit précédent[^progit-1-3]. Seuls les fichiers nouveaux ou modifiés sont enregistrés à nouveau.
+
+De plus, Git vérifie chaque donnée avec une **somme de contrôle** (*checksum*)[^progit-1-3]. C'est une signature unique calculée d'après le contenu du fichier ou du dossier. Dans Git, cette signature est une empreinte SHA-1 de 40 caractères hexadécimaux[^progit-1-3]. Elle utilise uniquement les chiffres de `0` à `9` et les lettres de `a` à `f`. Grâce à elle, personne ne peut altérer un fichier ou son historique sans que Git le détecte[^progit-1-3]. Presque toutes les actions de Git ajoutent des données sans rien effacer[^progit-1-3]. Un commit enregistré est donc très difficile à perdre.
+
+Pour passer d'un brouillon à un instantané, Git utilise trois espaces distincts[^progit-1-3]. Le premier est le répertoire de travail, avec tes fichiers visibles sur le disque. Le deuxième est la **staging area**, où tu prépares le prochain commit. Le troisième est le dossier caché `.git`, qui garde toute la base de données des instantanés.
+
+### L'analogie de l'album photo à Kara
+
+Imagine l'atelier de la coopérative de karité à Kara. Un gestionnaire de versions classique tiendrait un carnet de retouches : « lundi, déplacé trois sacs ; mardi, ajouté deux bidons ». Pour savoir à quoi ressemblait l'atelier jeudi, il faudrait relire tout le carnet.
+
+Git tient plutôt un album photo. Chaque commit est une photo nette de tout l'atelier à un moment donné. Si la presse à karité n'a pas bougé entre lundi et mardi, Git ne la photographie pas deux fois. Il note juste « même presse que sur la photo d'avant ».
+
+Cette image a une limite claire. Dans un album papier, chaque tirage prend de la place physique et tu dois chercher les différences à l'œil nu. Dans Git, les éléments inchangés ne sont pas dupliqués et ton ordinateur compare deux instantanés en une fraction de seconde.
+
+![Schéma en deux parties : en haut, trois instantanés (Commit 1, 2 et 3) montrent que les fichiers modifiés sont enregistrés tandis que les fichiers inchangés pointent vers leur version précédente ; en bas, le PC de Koffi et le PC d'Aïcha possèdent chacun une copie complète du dépôt et de son historique dans le dossier .git.](./assets/pourquoi-git-schema.svg)
+
+<Exemple titre="Exemple 1 : remplacer les copies manuelles par un historique signé">
+
+Koffi et Aïcha abandonnent `site_v2_final` et créent un dépôt Git local. Ils enregistrent un premier état du site. Ensuite, Aïcha met à jour le tarif du beurre de karité dans un second commit. Tu verras `git init`, `git add` et `git commit` en détail plus loin (ici, `-q` masque les messages habituels de Git pour garder l'exemple court). Observe le résultat dans l'historique.
+
+```bash
+mkdir site-karite && cd site-karite
+git init -q -b main
+git config user.name "Koffi"
+git config user.email "koffi@kara-karite.tg"
+
+printf "# Coopérative de karité de Kara\n" > index.md
+printf "Beurre brut : 2 500 FCFA / kg\n" > tarifs.md
+git add index.md tarifs.md
+git commit -q -m "Version initiale du site"
+
+git config user.name "Aïcha"
+git config user.email "aicha@kara-karite.tg"
+printf "Beurre brut : 2 800 FCFA / kg\n" > tarifs.md
+git add tarifs.md
+git commit -q -m "Mise a jour tarif beurre brut"
+
+git log --format="%h %an %ad %s" --date=short
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+e3686d9 Aïcha 2026-12-23 Mise a jour tarif beurre brut
+62873b3 Koffi 2026-12-23 Version initiale du site
+```
+
+Chaque ligne affiche une empreinte courte (`e3686d9`, `62873b3`), l'auteur, la date et le message. Plus besoin de deviner qui a modifié quoi dans quel dossier.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : observer que tout l'historique vit en local dans .git">
+
+Koffi coupe son wifi pour économiser son forfait mobile. Il vérifie d'abord la présence du dossier caché `.git` dans `site-karite`. Puis il affiche les détails du dernier commit sans aucune connexion internet.
+
+```bash
+ls -d .git
+git log --stat -n 1
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+.git
+commit e3686d950c6d6d5752728e1d2a929176ae91913c
+Author: Aïcha <aicha@kara-karite.tg>
+Date:   Wed Dec 23 21:58:45 2026 +0100
+
+    Mise a jour tarif beurre brut
+
+ tarifs.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+```
+
+La sortie montre l'empreinte SHA-1 complète à 40 caractères (`e3686d950c6d6d5752728e1d2a929176ae91913c`) et le fichier touché (`tarifs.md`). Tout a été lu directement dans `.git` sur le PC de Koffi.
+
+</Exemple>
+
+<Erreur titre="Modifier une ancienne copie au lieu du dépôt Git">
+
+**Symptôme :** Tu modifies `site_v2_final/index.md` dans ton éditeur, mais Git n'affiche aucun changement quand tu inspectes ton projet.
+
+**Cause :** Tu as gardé d'anciens dossiers manuels à côté de ton dépôt Git. Tu as ouvert le mauvais fichier.
+
+**Correction :** Vérifie toujours le chemin du dossier ouvert dans VS Code ou dans le terminal (`pwd`). Dès que ton projet est dans Git, vérifie qu'il ne manque rien dans les anciennes copies. Ensuite, archive-les ailleurs ou supprime-les.
+
+</Erreur>
+
+<Erreur titre="Attendre d'avoir du réseau pour enregistrer ses commits">
+
+**Symptôme :** Tu n'oses pas faire de commit parce que ton forfait mobile est épuisé ou que la connexion coupe.
+
+**Cause :** Tu confonds Git (outil local installé sur ton PC) avec un serveur distant comme GitHub.
+
+**Correction :** Enregistre tes commits localement dès qu'une étape propre est terminée. Grâce au modèle distribué, tu synchroniseras ton dépôt avec celui de ton équipe plus tard, quand Internet reviendra[^progit-1-3].
+
+</Erreur>
+
+<MiniExercice id="pourquoi-git-1">
+
+Le dépôt de la coopérative contient trois fichiers : `index.md`, `tarifs.md` et `import.py`. Au commit 1, Koffi enregistre les trois fichiers. Au commit 2, Aïcha modifie uniquement `tarifs.md` et fait un nouveau commit. Combien de fichiers Git stocke-t-il réellement en plus lors du commit 2, et comment représente-t-il `index.md` et `import.py` ?
+
+<Solution>
+
+Git ne stocke qu'un seul nouveau fichier lors du commit 2 : la nouvelle version de `tarifs.md`.
+
+Raisonnement : Git fonctionne par instantanés, mais il évite de dupliquer les fichiers inchangés[^progit-1-3]. `index.md` et `import.py` n'ont pas changé entre les deux commits. Le deuxième instantané garde donc un simple lien vers leur version du commit 1[^progit-1-3].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pourquoi-git-2">
+
+Koffi se déplace à Kara où sa connexion internet coupe pendant 48 heures. Pendant ce temps, Aïcha reste à Lomé et continue de coder sur son PC. Peuvent-ils tous les deux consulter l'historique passé et enregistrer de nouveaux commits pendant la coupure ? Et que se passe-t-il si le serveur distant qui hébergeait leur copie commune tombe définitivement en panne ?
+
+<Solution>
+
+Oui, Koffi et Aïcha peuvent tous les deux consulter tout l'historique passé et enregistrer de nouveaux commits hors connexion[^progit-1-3].
+
+Raisonnement : Git est un gestionnaire de versions distribué (DVCS)[^progit-1-1]. Le PC de Koffi et celui d'Aïcha ont chacun une copie complète du dépôt dans `.git`[^progit-1-1][^progit-1-3]. Si le serveur distant disparaît, chaque dépôt local garde tout l'historique[^progit-1-1]. L'un des deux PC suffit donc pour restaurer le projet sur un nouveau serveur.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Les copies manuelles (`site_v2_final`) mènent aux erreurs de dossier et à l'écrasement du travail à plusieurs[^progit-1-1].
+- Un gestionnaire de versions garde un seul dossier et enregistre un historique horodaté, signé par auteur, avec retour arrière possible[^progit-1-1].
+- Git est distribué (DVCS) : chaque PC conserve tout l'historique en local, ce qui permet de travailler vite et hors connexion[^progit-1-1][^progit-1-3].
+- Git stocke chaque commit comme un instantané (*snapshot*) du projet, sans recopier les fichiers inchangés[^progit-1-3]. Il vérifie aussi chaque donnée avec une somme de contrôle SHA-1[^progit-1-3].
+
+</Notion>
+
+<Notion id="config-git" titre="Configurer Git">
+
+À Lomé, Koffi et Aïcha construisent ensemble le site de la coopérative de karité de Kara. La semaine dernière, Aïcha a écrasé par erreur les modifications de Koffi. Ils décident donc d'installer Git sur leurs ordinateurs. Koffi crée un dossier, ajoute un premier fichier et lance sa première sauvegarde. Mais Git s'arrête net et refuse d'enregistrer quoi que ce soit.
+
+Pourquoi ce blocage ? Avant d'enregistrer la moindre modification, Git exige de savoir qui tu es et comment tu travailles.
+
+### Dire à Git qui tu es : `user.name` et `user.email`
+
+Chaque **commit** (enregistrement de modifications dans l'historique) grave le nom et l'adresse e-mail de son auteur[^pro-git-setup][^git-config-doc]. Cette signature est permanente dans l'historique du projet[^pro-git-setup]. Quand plusieurs personnes travaillent sur le même site, chacun sait ainsi qui a modifié quel fichier.
+
+Sans cette identité, Git refuse de créer un commit. Pour la définir une seule fois pour tous tes projets, tu utilises l'outil `git config` avec l'option `--global`[^pro-git-setup] :
+
+```bash
+git config --global user.name "Koffi Mensah"
+git config --global user.email "koffi@karite-kara.tg"
+```
+
+L'option `--global` applique ces valeurs à tout ton compte utilisateur sur cet ordinateur[^pro-git-setup]. Tu n'as donc pas besoin de les retaper à chaque nouveau projet[^pro-git-setup]. Les variables `user.name` et `user.email` alimentent ensuite automatiquement les champs d'auteur de chaque commit[^git-config-doc].
+
+### Choisir sa branche par défaut et son éditeur
+
+Deux autres réglages rendent ton quotidien plus simple dès le premier jour.
+
+D'abord, quand tu crées un **dépôt** (*repository*, dossier suivi par Git), Git crée une **branche** (*branch*, ligne de travail). Historiquement, cette branche s'appelait `master`[^pro-git-setup]. Depuis la version 2.28, Git te laisse choisir le nom initial avec le paramètre `init.defaultBranch`[^pro-git-setup][^git-config-doc]. Pour remplacer `master`, Pro Git propose `main`[^pro-git-setup] :
+
+```bash
+git config --global init.defaultBranch main
+```
+
+Ensuite, certaines commandes comme `git commit` ouvrent parfois un éditeur de texte pour rédiger un message[^git-config-doc]. Si tu ne choisis rien, Git lance l'éditeur configuré sur le système, souvent `Vim` ou `Vi`[^pro-git-setup]. Or `Vim` déroute les débutants : on ne peut pas taper de texte directement et quitter demande une commande spéciale[^pro-git-setup].
+
+Pour éviter ce blocage, définis `core.editor` avec un éditeur que tu connais déjà, comme `nano`[^git-config-doc] :
+
+```bash
+git config --global core.editor "nano"
+```
+
+### Où Git range tes réglages : `~/.gitconfig` et les trois niveaux
+
+Où `git config` écrit-il ces informations ? Git ne les garde pas en mémoire vive : il les enregistre dans des fichiers texte simples[^pro-git-setup]. Le plus utilisé est le **dotfile** (fichier caché commençant par un point) nommé `.gitconfig`, placé dans ton dossier personnel (`~`)[^pro-git-setup].
+
+Dans ce fichier, chaque réglage suit la même logique que dans la commande[^git-config-doc]. La partie avant le point devient un titre de section entre crochets, comme `[user]`[^git-config-doc]. La partie après le point devient une ligne `clé = valeur` sous cette section. Tu peux donc lire ou modifier `~/.gitconfig` avec `nano` si tu préfères.
+
+Sous Windows natif, Git cherche `.gitconfig` dans `%USERPROFILE%`, souvent `C:\Users\$USER`[^pro-git-setup]. Dans Ubuntu (WSL), `~` pointe vers ton dossier personnel Linux. Les deux environnements gardent donc des fichiers séparés.
+
+Mais `~/.gitconfig` n'est pas seul. Git gère en réalité trois niveaux de configuration, du plus large au plus précis[^pro-git-setup][^git-config-doc] :
+
+- `--system` : lit et écrit `/etc/gitconfig` (sous Windows, dans le dossier d'installation de Git), valable pour toute la machine[^pro-git-setup]. Comme ce fichier touche tout l'ordinateur, sa modification exige des droits administrateur[^pro-git-setup].
+- `--global` : lit et écrit `~/.gitconfig`, valable pour ton utilisateur sur tous ses dépôts[^pro-git-setup][^git-config-doc].
+- `--local` : lit et écrit le fichier `.git/config` à l'intérieur du dépôt courant[^pro-git-setup]. C'est le niveau utilisé par défaut si tu ne précises aucune option à `git config`[^pro-git-setup][^git-config-doc]. Il ne fonctionne que si ton terminal se trouve dans un dépôt Git[^pro-git-setup].
+
+La règle de priorité est simple : chaque niveau surcharge le précédent[^pro-git-setup]. Si un même réglage figure dans plusieurs fichiers, le niveau le plus précis l'emporte. Ainsi, `.git/config` (`--local`) écrase `~/.gitconfig` (`--global`), qui écrase lui-même `/etc/gitconfig` (`--system`)[^pro-git-setup]. Tu peux donc garder ton adresse personnelle en `--global` et fixer une adresse professionnelle en `--local` sur un projet précis[^pro-git-setup].
+
+### Vérifier et diagnostiquer sa configuration
+
+Pour voir tous les paramètres que Git trouve pour ton dépôt actuel, lance `git config --list`[^pro-git-setup]. Git parcourt les fichiers dans l'ordre (`--system`, puis `--global`, puis `--local`) et affiche chaque ligne trouvée.
+
+Si une même clé apparaît deux fois dans la liste, ne panique pas. Git retient toujours la dernière valeur affichée pour cette clé[^pro-git-setup]. Pour connaître directement la valeur active d'un seul paramètre, tape `git config <paramètre>`, par exemple `git config user.email`[^pro-git-setup].
+
+Parfois, tu obtiens une valeur inattendue sans savoir quel fichier l'impose. Ajoute alors l'option `--show-origin` à `git config --list` ou à `git config <paramètre>`[^pro-git-setup]. Git affiche alors le chemin exact du fichier qui a eu le dernier mot[^pro-git-setup].
+
+### L'analogie de l'atelier de Kara
+
+Imagine les consignes affichées à la coopérative de karité de Kara. Le règlement général sur le mur de l'entrée s'applique à toute l'équipe : c'est le niveau `--system`. Ton carnet personnel, que tu gardes dans ta poche d'un atelier à l'autre, correspond au niveau `--global`. Enfin, la fiche collée sur un sac précis représente le niveau `--local`. Elle prime sur tout le reste pour ce sac uniquement.
+
+Cette image a une limite importante. Dans un atelier, n'importe qui peut gribouiller sur une affiche murale. Avec Git, modifier le fichier `--system` demande des droits administrateur[^pro-git-setup]. De plus, le niveau `--local` échoue si le dossier courant n'est pas encore un dépôt Git[^pro-git-setup].
+
+![Schéma des trois niveaux de configuration Git : --system (/etc/gitconfig) s'applique à toute la machine, --global (~/.gitconfig) le surcharge pour ton utilisateur, et --local (.git/config) surcharge les deux pour le dépôt courant afin de donner la valeur active.](./assets/config-git-schema.svg)
+
+<Exemple titre="Exemple 1 : configurer son identité globale et lire ~/.gitconfig">
+
+Koffi vient d'installer Git sur son ordinateur à Lomé. Il configure son nom, son e-mail, sa branche par défaut `main` et l'éditeur `nano`. Il affiche ensuite le contenu du fichier `~/.gitconfig` créé par Git.
+
+```bash
+git config --global user.name "Koffi Mensah"
+git config --global user.email "koffi@karite-kara.tg"
+git config --global init.defaultBranch main
+git config --global core.editor "nano"
+cat ~/.gitconfig
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+[user]
+	name = Koffi Mensah
+	email = koffi@karite-kara.tg
+[init]
+	defaultBranch = main
+[core]
+	editor = nano
+```
+
+Git a créé `~/.gitconfig` et rangé chaque réglage sous sa section entre crochets (`[user]`, `[init]`, `[core]`). Ces quatre valeurs s'appliqueront désormais à tous les futurs projets de Koffi.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : tester init.defaultBranch et surcharger en --local">
+
+Koffi crée le dossier `site-karite` et initialise un dépôt Git. Il vérifie le nom de la branche créée, puis définit une adresse e-mail spécifique uniquement pour ce dépôt avec `--local`.
+
+```bash
+mkdir site-karite && cd site-karite
+git init
+git branch --show-current
+git config --local user.email "koffi@coop-kara.org"
+git config user.email
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Initialized empty Git repository in C:/Users/Public/koffi-demo/site-karite/.git/
+main
+koffi@coop-kara.org
+```
+
+Grâce à `init.defaultBranch main`, le nouveau dépôt démarre directement sur `main`. Ensuite, `git config user.email` renvoie `koffi@coop-kara.org` : la valeur locale écrase l'adresse globale dans ce dépôt.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : voir toutes les valeurs et leur fichier d'origine">
+
+Koffi veut vérifier pourquoi son e-mail a changé dans `site-karite`. Il lance `git config --list --show-origin` pour voir toutes les valeurs et le fichier responsable de chaque ligne.
+
+```bash
+git config --list --show-origin
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+file:C:/Users/Public/koffi-demo/home/.gitconfig	user.name=Koffi Mensah
+file:C:/Users/Public/koffi-demo/home/.gitconfig	user.email=koffi@karite-kara.tg
+file:C:/Users/Public/koffi-demo/home/.gitconfig	init.defaultbranch=main
+file:C:/Users/Public/koffi-demo/home/.gitconfig	core.editor=nano
+file:.git/config	core.repositoryformatversion=0
+file:.git/config	core.filemode=false
+file:.git/config	core.bare=false
+file:.git/config	core.logallrefupdates=true
+file:.git/config	core.symlinks=false
+file:.git/config	core.ignorecase=true
+file:.git/config	user.email=koffi@coop-kara.org
+```
+
+On voit `user.email` apparaître deux fois. La première ligne vient de `.gitconfig`, la dernière vient de `.git/config`. Comme `.git/config` arrive en dernier, c'est cette valeur qui gagne[^pro-git-setup].
+
+</Exemple>
+
+<Erreur titre="Author identity unknown : Git refuse de créer le commit">
+
+**Symptôme :** Tu lances `git commit -m "Premier commit"` et Git échoue (extrait relevé le 23 décembre 2026) :
+
+```text
+Author identity unknown
+
+*** Please tell me who you are.
+
+Run
+
+  git config --global user.email "you@example.com"
+  git config --global user.name "Your Name"
+
+to set your account's default identity.
+Omit --global to set the identity only in this repository.
+
+…
+```
+
+**Cause :** Ni `user.name` ni `user.email` n'ont été configurés pour ton utilisateur ni pour ce dépôt. Git ne peut pas fabriquer un commit anonyme[^pro-git-setup].
+
+**Correction :** Configure ton nom et ton e-mail avec `--global`, puis relance ton `git commit` :
+
+```bash
+git config --global user.name "Aïcha Diallo"
+git config --global user.email "aicha@karite-kara.tg"
+git commit -m "Premier commit"
+```
+
+</Erreur>
+
+<Erreur titre="Un éditeur inconnu (Vim) bloque le terminal">
+
+**Symptôme :** Tu tapes `git commit` sans `-m`. Le terminal se remplit de signes `~` à gauche et ignore tes frappes normales.
+
+**Cause :** `core.editor` n'est pas configuré, donc Git a lancé `Vim` (l'éditeur système par défaut) pour te demander un message[^pro-git-setup].
+
+**Correction :** Quitte `Vim` sans enregistrer en appuyant sur `Echap`, puis en tapant `:q!` suivi d'Entrée. Configure ensuite `core.editor` avec `nano` pour ne plus être bloqué :
+
+```bash
+git config --global core.editor "nano"
+```
+
+</Erreur>
+
+<MiniExercice id="config-git-1">
+
+Aïcha vient d'installer Git sur son portable à Lomé. Écris quatre commandes pour configurer son nom (`Aïcha Diallo`), son e-mail (`aicha@karite-kara.tg`), `main` et `nano` globalement. Ajoute ensuite la commande qui vérifie uniquement son nom actif.
+
+<Solution>
+
+```bash
+git config --global user.name "Aïcha Diallo"
+git config --global user.email "aicha@karite-kara.tg"
+git config --global init.defaultBranch main
+git config --global core.editor "nano"
+git config user.name
+```
+
+Raisonnement : L'option `--global` écrit ces quatre réglages dans `~/.gitconfig` pour qu'ils s'appliquent à tous les dépôts d'Aïcha. Enfin, `git config user.name` lit et affiche uniquement la valeur active de `user.name`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="config-git-2">
+
+Koffi a déjà configuré son e-mail personnel en `--global`. Il travaille maintenant dans le dépôt Git `site-karite/`. Il veut y utiliser `koffi@coop-kara.org` sans changer son réglage global. Quelle commande doit-il taper dans `site-karite/`, et que montrera `git config --list` pour `user.email` ?
+
+<Solution>
+
+```bash
+git config --local user.email "koffi@coop-kara.org"
+```
+
+(Il peut aussi omettre `--local`, car c'est le niveau par défaut dans un dépôt.)
+
+Raisonnement : Cette commande écrit dans `.git/config` uniquement pour `site-karite/`. Dans `git config --list`, `user.email` apparaîtra deux fois : l'adresse globale en premier, puis `user.email=koffi@coop-kara.org` plus bas. Comme Git garde la dernière valeur lue, c'est l'adresse locale qui s'applique dans ce dépôt.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Configure `user.name`, `user.email`, `init.defaultBranch main` et `core.editor` avec `--global` avant ton premier commit[^pro-git-setup].
+- Git range ta configuration personnelle dans `~/.gitconfig`, et la configuration propre à un dépôt dans `.git/config`[^pro-git-setup][^git-config-doc].
+- Trois niveaux s'empilent par priorité croissante : `--system`, puis `--global`, puis `--local` (niveau par défaut)[^pro-git-setup][^git-config-doc].
+- `git config --list` liste tout, `git config <clé>` donne la valeur active, et `--show-origin` montre le fichier source[^pro-git-setup].
+
+</Notion>
+
+<Notion id="premier-commit" titre="Ton premier dépôt : init, add, commit">
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. La veille, Aïcha a modifié `catalogue.md` pour ajouter les tarifs du beurre brut. Sans le vouloir, elle a effacé les descriptions rédigées par Koffi le matin même. Pour ne plus perdre une version de leur travail, ils créent un dépôt Git sur leur ordinateur.
+
+Tu as déjà vu dans **Source Control** que Git classe les fichiers par état, comme **untracked** ou **staging area**. Mais comment créer ce dépôt depuis un simple dossier ? Et que se passe-t-il vraiment sous le capot ? Trois commandes suffisent depuis ton terminal : `git init`, `git add` et `git commit`.
+
+### Créer un dépôt local avec `git init` et le dossier `.git/`
+
+Au départ, un dossier de projet est un dossier ordinaire : Git ne sait rien de lui. Pour le transformer en **dépôt** (*repository*), place-toi dedans avec `cd` et lance `git init`[^progit-demarrer].
+
+Cette commande crée un dépôt Git vide : elle fabrique un sous-dossier caché nommé `.git/`[^git-init][^progit-demarrer]. Ce dossier est un **dotfile** (dossier caché qui commence par un point). Sans l'option `-a`, `ls` ne l'affiche pas. À l'intérieur de `.git/`, Git range les sous-dossiers `objects`, `refs/heads`, `refs/tags` et des fichiers modèles[^git-init]. C'est là que vivra tout l'historique de ton projet[^progit-1-3].
+
+Juste après `git init`, Git prépare aussi une branche initiale, sans aucun commit pour l'instant[^git-init]. Sans réglage préalable, Git nomme cette branche `master`[^git-init]. Tu peux fixer un autre nom avec `-b main` ou le réglage `init.defaultBranch`[^git-init]. Surtout, aucun fichier déjà présent dans ton dossier n'est encore suivi[^progit-demarrer].
+
+<Note>
+
+Relancer `git init` dans un dépôt existant est sans danger. Git n'écrase pas ton historique ni tes fichiers déjà en place[^git-init]. En revanche, si tu supprimes `.git/`, tu perds tout l'historique local.
+
+</Note>
+
+### Les trois zones d'un dépôt Git
+
+Une fois `.git/` créé, ton projet s'organise en trois zones distinctes[^progit-1-3]. Comprendre ces trois zones évite presque toutes les erreurs de débutant.
+
+La première zone est ton **dossier de travail** (*working directory*)[^progit-1-3]. C'est le dossier visible sur ton disque, où tu modifies `README.md` ou `prix.py` dans VS Code[^progit-1-3]. Chaque fichier dedans est soit suivi (connu de Git), soit **untracked** (non suivi, absent du dernier instantané et pas encore indexé)[^progit-enregistrer].
+
+La deuxième zone est la **staging area** (appelée aussi *index* ou zone de préparation)[^git-add][^progit-1-3]. Techniquement, c'est un fichier dans `.git/` qui liste ce qui fera partie du prochain **commit** (instantané enregistré)[^progit-1-3]. Tant qu'un fichier modifié reste dans ton dossier de travail, Git ne l'inclut pas dans le prochain commit[^git-add].
+
+La troisième zone est le **dépôt** local lui-même, c'est-à-dire le dossier `.git/`[^progit-1-3]. C'est la base de données où Git stocke les métadonnées et les objets des instantanés validés[^progit-1-3]. Un fichier traverse ainsi trois états : modifié dans le dossier de travail, indexé dans la staging area, puis validé[^progit-1-3].
+
+### L'analogie de l'expédition à Kara
+
+Imagine l'atelier de la coopérative de karité à Kara avant l'envoi d'une commande vers Lomé. Ton établi est le dossier de travail : tu y fabriques les pots et tu corriges les étiquettes. Sur la table, un carton ouvert représente la staging area : tu y poses uniquement les pots prêts à partir.
+
+Quand le carton est complet, tu le fermes et tu écris le bon de livraison dessus. Tu le ranges ensuite dans l'archive, qui joue le rôle du dépôt local `.git/`. Ce carton scellé porte un numéro de suivi unique : changer un pot changerait ce numéro.
+
+Cette image a toutefois une limite importante. Dans l'atelier, un pot posé dans le carton quitte ton établi. Dans Git, quand tu ajoutes un fichier à la staging area, il reste sur ton disque[^progit-1-3]. Git garde simplement une copie exacte de son contenu à cet instant précis[^git-add].
+
+![Schéma des trois zones de Git : le dossier de travail (working directory) contient les fichiers sur le disque ; git add copie leur état dans la staging area (index) ; git commit -m enregistre cet instantané dans le dépôt local (.git/) avec un hash SHA-1 unique.](./assets/premier-commit-schema.svg)
+
+### Préparer le prochain instantané avec `git add`
+
+Pour faire passer un fichier du dossier de travail vers la staging area, utilise `git add`[^git-add]. Tu peux viser un fichier précis avec `git add README.md`. Tu peux aussi ajouter tout le dossier courant d'un coup avec `git add .`[^git-init].
+
+Une règle essentielle surprend souvent au début. La commande `git add` prend une photo du fichier *au moment exact* où tu la lances[^git-add][^progit-enregistrer]. Tu peux exécuter `git add` plusieurs fois avant de valider[^git-add]. Si tu modifies le fichier après `git add`, la staging area garde l'ancienne version[^git-add]. Il faudra relancer `git add` pour inclure tes nouvelles lignes dans le prochain commit[^git-add].
+
+Avant de valider, prends l'habitude de taper `git status`. Cette commande te montre ce qui est prêt dans la staging area et ce qui reste modifié sur le disque[^progit-enregistrer].
+
+### Enregistrer l'instantané avec `git commit -m` et son hash
+
+Une fois la staging area prête, tu graves l'instantané dans le dépôt local avec `git commit -m "Ton message"`[^git-commit][^progit-enregistrer]. Sans autre argument, `git commit` enregistre uniquement ce qui se trouve dans la staging area[^git-add]. L'option `-m` fournit directement le message sur la ligne de commande, sans ouvrir d'éditeur[^git-commit][^progit-enregistrer].
+
+Si la staging area est vide, ou si rien n'a changé, Git refuse de créer un commit vide[^git-commit]. Chaque commit reçoit un identifiant unique. C'est une empreinte SHA-1 de 40 caractères hexadécimaux (`0` à `9`, `a` à `f`), appelée **hash**[^progit-1-3].
+
+Git calcule ce hash à partir du contenu des fichiers et de la structure du dépôt[^progit-1-3]. C'est une signature d'intégrité : la moindre virgule modifiée produit un tout autre hash[^progit-1-3]. Après `git commit -m`, Git affiche la branche active, les 7 premiers caractères du hash et les statistiques[^progit-enregistrer].
+
+<Exemple titre="Exemple 1 : initialiser le dépôt de la coopérative et faire le premier commit">
+
+Koffi crée le dossier `karite-kara` et initialise un dépôt Git avec la branche `main`. Il inspecte `.git/`, crée `README.md`, l'ajoute à la staging area puis fait son premier commit.
+
+```bash
+mkdir karite-kara && cd karite-kara
+git init -b main
+ls -a .git
+echo "# Coopérative de karité de Kara" > README.md
+git status
+git add README.md
+git commit -m "Initialiser le site de la cooperative"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Initialized empty Git repository in .../karite-kara/.git/
+.
+..
+HEAD
+config
+description
+hooks
+info
+objects
+refs
+On branch main
+
+No commits yet
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	README.md
+
+nothing added to commit but untracked files present (use "git add" to track)
+[main (root-commit) 824221e] Initialiser le site de la cooperative
+ 1 file changed, 1 insertion(+)
+ create mode 100644 README.md
+```
+
+`ls -a .git` montre les sous-dossiers créés par `git init` (`objects`, `refs`, `HEAD`, `config`). Avant `git add`, `README.md` apparaît sous `Untracked files`. Ensuite, `git commit -m` confirme le commit initial sur `main` avec le hash court `824221e`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : ajouter plusieurs fichiers avec git add . et modifier après coup">
+
+Aïcha ajoute maintenant deux fichiers au projet : `catalogue.md` et `prix.py`. Elle indexe tout le dossier avec `git add .`, puis ajoute une ligne dans `catalogue.md` avant son commit.
+
+```bash
+echo "## Beurre brut" > catalogue.md
+echo "price_xof = 2500" > prix.py
+git add .
+echo "## Beurre raffine" >> catalogue.md
+git status
+git commit -m "Ajouter le catalogue et le tarif"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+On branch main
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	new file:   catalogue.md
+	new file:   prix.py
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   catalogue.md
+
+[main 864dc87] Ajouter le catalogue et le tarif
+ 2 files changed, 2 insertions(+)
+ create mode 100644 catalogue.md
+ create mode 100644 prix.py
+```
+
+Regarde `git status` : `catalogue.md` figure dans les deux listes à la fois. Sa première version est dans `Changes to be committed` (la staging area). La ligne ajoutée ensuite reste dans `Changes not staged for commit` (le dossier de travail). Le commit `864dc87` n'enregistre donc que 2 insertions : une ligne par fichier.
+
+</Exemple>
+
+<Erreur titre="nothing added to commit but untracked files present">
+
+**Symptôme :** Tu crées `page.md` et tu lances directement `git commit -m "Premier essai"`. Git répond (sortie relevée le 23 décembre 2026) :
+
+```text
+On branch main
+
+Initial commit
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	page.md
+
+nothing added to commit but untracked files present (use "git add" to track)
+```
+
+**Cause :** La staging area est vide. `git commit` n'enregistre que ce qui a été préparé dans la staging area, pas les fichiers non suivis[^git-add].
+
+**Correction :** Ajoute d'abord le fichier avec `git add`, puis relance le commit :
+
+```bash
+git add page.md
+git commit -m "Premier essai"
+```
+
+</Erreur>
+
+<Erreur titre="Une modification récente manque dans le dernier commit">
+
+**Symptôme :** Tu tapes `git add catalogue.md`, puis tu corriges un prix dans VS Code. Quand tu lances `git commit -m "Mettre a jour les prix"`, la correction manque dans le commit.
+
+**Cause :** `git add` copie le contenu du fichier au moment où tu lances la commande[^git-add]. Toute édition faite après reste dans ton dossier de travail[^git-add].
+
+**Correction :** Relance `git add catalogue.md` après ta dernière modification. Vérifie avec `git status` que rien ne reste dans `Changes not staged for commit`, puis valide.
+
+</Erreur>
+
+<MiniExercice id="premier-commit-1">
+
+Koffi crée un dossier `site-kara` et lance `git init -b main`. Il crée ensuite deux fichiers : `index.md` et `notes.txt`. Il veut enregistrer *uniquement* `index.md` dans son premier commit, avec le message `"Ajouter la page d'accueil"`. Écris les commandes exactes qu'il doit taper.
+
+<Solution>
+
+```bash
+git add index.md
+git commit -m "Ajouter la page d'accueil"
+```
+
+Raisonnement : Il ne faut pas taper `git add .`, car cela placerait aussi `notes.txt` dans la staging area. En passant `index.md` à `git add`, seul ce fichier entre dans la staging area. Ensuite, `git commit -m` enregistre cet instantané dans `.git/`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="premier-commit-2">
+
+Aïcha tape `git add catalogue.md`. Juste après, elle corrige une faute dans `catalogue.md` et sauvegarde dans VS Code. Elle tape aussitôt `git commit -m "Ajouter le catalogue"`. Quelle version de `catalogue.md` se trouve dans le commit, et que doit-elle faire pour enregistrer sa correction ?
+
+<Solution>
+
+La version enregistrée dans le commit est celle d'avant la correction, car `git add` a copié le fichier avant l'édition. Pour enregistrer sa correction, Aïcha doit relancer `git add catalogue.md`. Elle devra ensuite créer un nouveau commit avec `git commit -m "Corriger une faute dans le catalogue"`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git init` transforme un dossier en dépôt Git en créant `.git/`, sans suivre aucun fichier au départ[^git-init][^progit-demarrer].
+- Un projet Git sépare trois zones : dossier de travail (*working directory*), staging area (index) et dépôt local (`.git/`)[^progit-1-3].
+- `git add <fichier>` (ou `git add .`) copie l'état du fichier à cet instant précis dans la staging area[^git-init][^git-add].
+- `git commit -m "..."` enregistre uniquement la staging area dans `.git/` avec un hash SHA-1 unique[^git-add][^git-commit][^progit-1-3].
+
+</Notion>
+
+<Notion id="historique" titre="Lire l'historique : status, log, diff">
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. Ils utilisent désormais Git pour ne plus écraser leur travail. Après quelques jours, le dépôt compte plusieurs fichiers et plusieurs commits. Ce matin, Aïcha modifie les tarifs de livraison et le catalogue des produits. Avant d'enregistrer un nouveau commit, elle hésite. Quels fichiers a-t-elle déjà préparés avec `git add` ? Quelles lignes exactes vont partir dans le prochain commit ? Comment retrouver ce que Koffi a changé hier ?
+
+Enregistrer des commits ne suffit pas si tu ne sais pas inspecter ton dépôt. Git fournit quatre commandes pour répondre à chaque question : `git status`, `git diff`, `git log` et `git show`.
+
+### Comprendre les trois zones d'un dépôt Git
+
+Pour lire ces commandes sans confusion, visualise les trois zones d'un dépôt Git. La première zone est le **working tree** (aussi appelé *working directory* ou dossier de travail dans les leçons précédentes). Ce sont les fichiers visibles dans ton dossier sur le disque, que tu modifies dans VS Code.
+
+La deuxième zone est la **staging area** (zone d'attente, aussi appelée *index*). C'est la salle d'embarquement où tu places les modifications choisies avec `git add` pour le prochain commit[^progit-enregistrer].
+
+La troisième zone est l'historique des commits déjà enregistrés dans le dépôt. Un pointeur nommé **HEAD** (prononcer « hèd ») désigne le commit actuel sur lequel tu travailles[^git-doc-status][^git-doc-show]. En pratique, c'est le dernier commit de ta branche.
+
+### Voir la carte des fichiers avec `git status`
+
+La commande `git status` dresse l'état des lieux entre ces trois zones[^git-doc-status]. Elle liste d'abord les fichiers préparés dans la staging area (différents de `HEAD`). Elle liste ensuite les fichiers modifiés dans le working tree, pas encore ajoutés à la staging area. Enfin, elle signale les fichiers **untracked** (non suivis) qui ne sont pas ignorés[^git-doc-status].
+
+Un détail piège souvent les débutants. Git copie un fichier dans la staging area au moment exact où tu lances `git add`[^progit-enregistrer]. Si tu modifies encore ce fichier ensuite sur ton disque, il apparaît deux fois[^progit-enregistrer]. Une version est prête pour le commit, et une version plus récente attend dans le working tree[^progit-enregistrer].
+
+Quand beaucoup de fichiers changent, l'affichage normal de `git status` devient long. Ajoute l'option `-s` (ou `--short`) pour obtenir un résumé compact[^progit-enregistrer][^git-doc-status]. Chaque ligne commence alors par deux colonnes d'état[^progit-enregistrer] :
+
+- La colonne de gauche indique l'état dans la staging area[^progit-enregistrer].
+- La colonne de droite indique l'état dans le working tree[^progit-enregistrer].
+
+Les codes les plus fréquents sont `A` (nouveau fichier indexé), `M` (fichier modifié) et `??` (non suivi)[^progit-enregistrer]. Par exemple, `MM catalogue.md` indique une modification indexée et une autre modification non indexée.
+
+### Relire les lignes exactes avec `git diff`
+
+`git status` te donne les noms des fichiers modifiés, mais pas leur contenu. Pour voir les lignes exactes ajoutées, modifiées ou supprimées, utilise `git diff`[^progit-enregistrer].
+
+Lancée sans argument, `git diff` compare ton working tree à la staging area[^progit-enregistrer][^git-doc-diff]. Elle montre uniquement les modifications qui ne sont pas encore prêtes pour le prochain commit[^progit-enregistrer]. Les lignes retirées commencent par `-`, et les lignes ajoutées commencent par `+`.
+
+Pour vérifier ce qui partira au prochain `git commit`, ajoute l'option `--staged` (synonyme de `--cached`)[^progit-enregistrer][^git-doc-diff]. La commande `git diff --staged` compare la staging area au dernier commit (`HEAD`)[^progit-enregistrer][^git-doc-diff]. Tu peux ainsi relire chaque ligne avant de valider.
+
+### Parcourir le passé avec `git log` et `git show`
+
+Une fois les commits enregistrés, `git log` affiche la liste des commits passés[^pro-git-historique]. Par défaut, elle remonte le temps en ordre chronologique inversé, du plus récent au plus ancien[^pro-git-historique]. Chaque entrée montre un **hash** (identifiant unique en SHA-1), l'auteur, la date et le message[^pro-git-historique].
+
+Dans un projet actif, `git log` devient vite très long. Deux options le rendent lisible d'un coup d'œil :
+
+- `--oneline` affiche chaque commit sur une seule ligne avec son hash abrégé et son titre[^pro-git-historique].
+- `-n <nombre>` (ou `-2`, `-5`) limite l'affichage aux N derniers commits[^pro-git-historique][^git-doc-log].
+
+Pour ouvrir un commit précis, lance `git show <commit>` avec le hash abrégé trouvé dans `git log`[^git-doc-show]. Sans argument, `git show` affiche `HEAD`[^git-doc-show]. Il montre les informations du commit, son message complet, puis le diff exact des changements[^git-doc-show].
+
+### L'analogie des expéditions à la coopérative de Kara
+
+Imagine la préparation des colis de beurre de karité à Kara. Ton working tree est la table de travail où tu remplis les pots. La staging area est la caisse en carton posée à côté, prête à être scellée. Chaque commit est un bordereau archivé dans le grand registre de la coopérative.
+
+Dans cet atelier, `git status` lit les étiquettes sur la table et sur la caisse. `git diff` regarde ce qui traîne sur la table par rapport à la caisse. `git diff --staged` vérifie ce qu'il y a dans la caisse par rapport au dernier bordereau. Enfin, `git log` feuillette la liste des bordereaux, et `git show` ouvre un bordereau précis.
+
+Cette analogie a une limite. Sur une table réelle, un pot posé dans la caisse n'est plus sur la table. Dans Git, les trois zones gardent chacune leur instantané. Un fichier peut avoir une version dans `HEAD` et une autre dans la staging area. Une troisième version peut même rester sur le disque.
+
+![Schéma des trois zones Git et des commandes d'inspection : git status (-s) donne la vue d'ensemble, git diff compare le working tree à la staging area, git diff --staged compare la staging area à HEAD, tandis que git log et git show inspectent l'historique des commits.](./assets/historique-schema.svg)
+
+<Exemple titre="Exemple 1 : repérer les fichiers prêts et en cours avec git status et git status -s">
+
+Aïcha travaille dans le dépôt `kara-karite`. Elle a modifié `catalogue.md`, l'a ajouté avec `git add`, puis l'a modifié une seconde fois. Elle a aussi modifié `tarifs.md` sans l'ajouter, et créé `notes.txt`. Elle vérifie l'état du dépôt :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git status
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+On branch main
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	modified:   catalogue.md
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   catalogue.md
+	modified:   tarifs.md
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	notes.txt
+```
+
+`catalogue.md` apparaît deux fois : une version est prête, et une autre attend dans le working tree. Aïcha passe ensuite en format court pour lire plus vite :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git status -s
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+MM catalogue.md
+ M tarifs.md
+?? notes.txt
+```
+
+Le double `M` devant `catalogue.md` confirme deux modifications : une en staging area (colonne 1), une en working tree (colonne 2). Pour `tarifs.md`, l'espace puis `M` montrent qu'il n'est pas encore indexé. `??` signale que `notes.txt` est non suivi.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : comparer avant de valider avec git diff et git diff --staged">
+
+Dans la même situation, Aïcha veut voir les lignes sur son disque qui ne sont pas indexées. Elle lance `git diff` sans option :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git diff
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+diff --git a/catalogue.md b/catalogue.md
+index 1f994f9..2b7c2d2 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -2,3 +2,4 @@
+ 
+ - Beurre de karite brut (1 kg) : 3 800 FCFA
+ - Savon au karite (150 g) : 1 200 FCFA
++- Huile de karite (500 ml) : 2 500 FCFA
+diff --git a/tarifs.md b/tarifs.md
+index 1613783..91da0af 100644
+--- a/tarifs.md
++++ b/tarifs.md
+@@ -1,4 +1,4 @@
+ # Livraison
+ 
+-- Kara : 500 FCFA
++- Kara : gratuit des 10 000 FCFA
+ - Lome : 1 500 FCFA
+```
+
+La ligne `+ Huile de karite` et la nouvelle règle de livraison ne sont pas encore indexées. Aïcha vérifie maintenant ce qui est déjà prêt pour le prochain commit :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git diff --staged
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+diff --git a/catalogue.md b/catalogue.md
+index 4f55923..1f994f9 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -1,4 +1,4 @@
+ # Catalogue des produits
+ 
+-- Beurre de karite brut (1 kg) : 3 500 FCFA
++- Beurre de karite brut (1 kg) : 3 800 FCFA
+ - Savon au karite (150 g) : 1 200 FCFA
+```
+
+Seul le passage de `3 500 FCFA` à `3 800 FCFA` partira si elle valide tout de suite. Elle devra donc relancer `git add` avant son commit.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : remonter le fil avec git log et ouvrir un commit avec git show">
+
+Plus tard, Aïcha a tout indexé et enregistré son commit. Elle veut retrouver le commit précédent sur les frais de livraison. Elle affiche les 3 derniers commits sur une ligne :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git log --oneline -n 3
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+4e344d7 Mettre a jour les prix et ajouter l'huile
+5d4d9f2 Ajouter les frais de livraison
+a6b75de Ajouter le catalogue initial
+```
+
+Elle repère le hash abrégé `5d4d9f2` en deuxième position. Elle l'inspecte en détail avec `git show` :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git show 5d4d9f2
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+commit 5d4d9f267e7f31cde4a9550b87ca561fb6cc657b
+Author: Aicha Diallo <aicha@kara-karite.tg>
+Date:   Wed Dec 23 22:01:17 2026 +0100
+
+    Ajouter les frais de livraison
+
+diff --git a/tarifs.md b/tarifs.md
+new file mode 100644
+index 0000000..1613783
+--- /dev/null
++++ b/tarifs.md
+@@ -0,0 +1,4 @@
++# Livraison
++
++- Kara : 500 FCFA
++- Lome : 1 500 FCFA
+```
+
+`git show` affiche l'auteur, la date exacte, le message et le contenu complet du fichier ajouté.
+
+</Exemple>
+
+<Erreur titre="git diff n'affiche rien juste après git add">
+
+**Symptôme :** Tu modifies `catalogue.md`, tu lances `git add catalogue.md`, puis tu tapes `git diff`. Le terminal n'affiche rien du tout.
+
+**Cause :** `git diff` sans option compare le working tree à la staging area[^progit-enregistrer]. Juste après `git add`, les deux zones contiennent exactement la même version. Il n'y a donc aucune différence entre elles.
+
+**Correction :** Utilise `git diff --staged` pour comparer la staging area au dernier commit (`HEAD`)[^git-doc-diff] :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git diff --staged
+```
+
+</Erreur>
+
+<Erreur titre="Le terminal semble bloqué après git log ou git show">
+
+**Symptôme :** Tu tapes `git log` et ton écran affiche `(END)` ou `:` en bas, sans rendre l'invite de commande.
+
+**Cause :** Git envoie par défaut les sorties longues dans un outil de pagination (souvent `less`)[^pro-git-historique].
+
+**Correction :** Appuie sur la touche `q` du clavier pour quitter la pagination. Tu peux aussi limiter la sortie avec `git log -n 5` ou `git log --oneline -n 5`[^git-doc-log].
+
+</Erreur>
+
+<MiniExercice id="historique-1">
+
+Koffi lance `git status -s` dans le dossier du site et obtient :
+
+```text
+M  README.md
+MM catalogue.md
+?? tarifs-2027.csv
+```
+
+1. Que signifie la lettre `M` devant `README.md` (suivie d'un espace) ?
+2. Pourquoi `catalogue.md` a-t-il deux `M`, et que signifie `??` devant `tarifs-2027.csv` ?
+3. Quelle commande doit-il taper pour relire uniquement les modifications prêtes pour le prochain commit ?
+
+<Solution>
+
+1. `M ` (colonne 1 `M`, colonne 2 espace) signifie que `README.md` est modifié et indexé dans la staging area. Il n'a pas changé sur le disque depuis `git add`.
+2. `MM` signifie que `catalogue.md` a une modification indexée (colonne 1). Il a aussi une autre modification non indexée dans le working tree (colonne 2). `??` devant `tarifs-2027.csv` indique un fichier non suivi (*untracked*).
+3. Il doit taper `git diff --staged`. Cette commande compare la staging area à `HEAD` et ignore les changements non indexés.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="historique-2">
+
+Aïcha veut voir qui a modifié l'accueil récemment et quelles lignes ont changé dans l'avant-dernier commit. Écris les deux commandes Git qu'elle doit enchaîner, sans afficher tout l'historique détaillé.
+
+<Solution>
+
+Elle affiche d'abord les derniers commits sur une seule ligne pour repérer le hash abrégé :
+
+```bash
+git log --oneline -n 3
+```
+
+Une fois le hash repéré (par exemple `5d4d9f2` en deuxième ligne), elle l'inspecte avec :
+
+```bash
+git show 5d4d9f2
+```
+
+Raisonnement : `git log --oneline -n 3` évite d'inonder l'écran et donne l'identifiant court du commit voulu. `git show` affiche ensuite son auteur, sa date, son message et les lignes exactes modifiées.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git status` compare le working tree, la staging area et `HEAD`[^git-doc-status].
+- `git status -s` résume cet état sur deux colonnes (`index` à gauche, `working tree` à droite, `??` pour non suivi)[^progit-enregistrer].
+- `git diff` montre les changements entre le working tree et la staging area ; `git diff --staged` compare la staging area à `HEAD`[^progit-enregistrer][^git-doc-diff].
+- `git log` liste les commits du plus récent au plus ancien ; `--oneline` et `-n N` gardent une sortie courte[^pro-git-historique][^git-doc-log].
+- `git show <commit>` affiche le message et le diff d'un commit précis (ou de `HEAD` par défaut)[^git-doc-show].
+
+</Notion>
+
+<Notion id="annuler" titre="Revenir en arrière sans rien casser">
+
+À Lomé, Koffi et Aïcha continuent le site de la coopérative de karité de Kara. Leur dépôt Git tourne bien, mais trois erreurs arrivent dans la même matinée. D'abord, Aïcha modifie `tarifs.md` par mégarde sur son ordinateur, sans avoir lancé `git add`. Ensuite, Koffi tape `git add .` trop vite et envoie un brouillon dans la **staging area** (zone d'attente). Enfin, ils repèrent une faute dans un commit déjà validé. Le prix du kilo de beurre de karité affiche `25 000 FCFA` au lieu de `2 500 FCFA`.
+
+Pour chaque situation, il existe une façon propre de revenir en arrière. Mais utiliser la mauvaise commande au mauvais moment peut effacer ton travail pour de bon.
+
+### Les trois zones de Git avant d'annuler
+
+Pour choisir la bonne commande, repère d'abord où se trouve ta modification. Git sépare ton projet en trois zones distinctes :
+
+- Le **working tree** (répertoire de travail) : ce sont tes fichiers réels sur le disque. Tu les modifies dans VS Code.
+- La staging area (zone d'attente, aussi appelée *index*) : `git add` y place les changements prêts pour le prochain commit.
+- L'historique des commits : ce sont les instantanés déjà enregistrés. Le pointeur **HEAD** (sommet de la branche courante) désigne le dernier commit actif.
+
+Une règle d'or guide tout le reste. Ce qui a déjà été enregistré dans un commit peut presque toujours être retrouvé[^progit-annuler]. En revanche, une modification locale perdue avant tout commit ne peut pas être récupérée via Git[^progit-annuler].
+
+### Annuler un fichier non indexé avec `git restore`
+
+Aïcha a modifié `tarifs.md` dans son working tree, sans lancer `git add`. Elle veut effacer ces changements et retrouver le fichier tel qu'il était avant.
+
+La commande `git restore <fichier>` remet le fichier du working tree dans l'état de la staging area[^git-restore]. Si la staging area ne contient aucune nouvelle version, elle recopie celle du dernier commit (`HEAD`)[^git-restore]. Dans les deux cas, tes modifications locales sur le disque sont écrasées[^progit-annuler].
+
+C'est une action irréversible pour les modifications non validées[^progit-annuler]. Avant de la lancer, vérifie toujours avec `git status` ou `git diff` que tu ne supprimes rien d'utile. Note aussi un cas particulier. Si un fichier suivi manque dans la source de restauration, Git le supprime pour correspondre à cette source[^git-restore].
+
+### Retirer un fichier de la staging area avec `git restore --staged`
+
+Koffi a tapé `git add .` par erreur. Son fichier `notes.txt` est passé dans la staging area, alors qu'il ne veut pas le valider. Pourtant, il veut garder son texte sur le disque pour plus tard.
+
+S'il tape `git restore notes.txt`, il risque de perdre son brouillon. Il ajoute donc l'option `--staged` (ou `-S`) : `git restore --staged notes.txt`. Cette option restaure uniquement la staging area depuis `HEAD`[^git-restore]. Le working tree n'est pas touché[^git-restore]. Ton fichier reste intact sur ton disque, simplement retiré du prochain commit.
+
+Tu veux parfois faire les deux à la fois : désindexer le fichier et effacer ses modifications sur le disque. Tu peux alors enchaîner `git restore --staged <fichier>` puis `git restore <fichier>`. Git permet aussi de combiner `--staged` et `--worktree` avec `--source=HEAD` en une seule commande[^git-restore].
+
+### Pourquoi `git restore` remplace `git checkout --`
+
+Dans d'anciens tutoriels, tu verras parfois la commande `git checkout -- <fichier>` pour annuler des modifications locales. Pendant longtemps, `git checkout` cumulait deux rôles très différents. Elle servait à changer de branche (`git checkout <branche>`) ou à restaurer un fichier (`git checkout -- <fichier>`)[^git-checkout].
+
+Cette double fonction provoquait souvent des confusions chez les débutants. Depuis la version 2.23, Git propose `git restore` pour restaurer des fichiers de façon claire[^git-restore]. Le livre officiel Pro Git recommande désormais `git restore` et `git restore --staged` pour annuler des actions courantes[^progit-annuler].
+
+### Annuler un commit passé avec `git revert`
+
+Le troisième problème de Koffi et Aïcha est déjà validé dans l'historique. Un commit affiche `25 000 FCFA` au lieu de `2 500 FCFA`. Ici, `git restore` ne suffit plus pour corriger l'historique. Effacer un commit déjà partagé pose de gros soucis à toute l'équipe.
+
+La solution sûre s'appelle **revert** (annulation par commit inverse). La commande `git revert <commit>` lit les changements apportés par ce commit passé. Elle calcule ensuite l'opération inverse et enregistre un **nouveau commit** par-dessus `HEAD`[^git-revert]. L'ancien commit reste visible dans l'historique, et la trace de la correction est claire.
+
+Par défaut dans un terminal, `git revert` ouvre ton éditeur de texte pour modifier le message du nouveau commit[^git-revert]. Pour garder le message par défaut sans ouvrir l'éditeur, ajoute `--no-edit`[^git-revert]. L'option `-n` (`--no-commit`) applique l'annulation dans le working tree et la staging area sans créer de commit[^git-revert].
+
+<Attention>
+
+`git revert` exige un working tree propre, sans modification non validée par rapport à `HEAD`[^git-revert]. De plus, si des commits récents ont touché les mêmes lignes, `git revert` peut provoquer un conflit de fusion[^git-revert].
+
+</Attention>
+
+### L'analogie de l'atelier de Kara
+
+À la coopérative de Kara, imagine trois supports de travail :
+
+- Le **working tree** est ton carnet de brouillon au crayon sur la table.
+- La **staging area** est le carton d'expédition ouvert que tu remplis avant de le sceller.
+- L'historique des commits est le registre comptable relié et numéroté.
+
+`git restore <fichier>` passe la gomme sur ton brouillon et recopie ce qui est dans le carton. `git restore --staged <fichier>` retire un pot du carton pour le reposer sur la table, sans le jeter. Enfin, `git revert <commit>` n'arrache jamais une page du registre relié. Il écrit une nouvelle ligne de rectification en bas du registre.
+
+Cette image a une limite importante. Sur un papier gommé, tu peux parfois relire la trace d'un chiffre. Avec `git restore <fichier>`, Git écrase directement le fichier sur le disque sans aucune copie de secours[^progit-annuler].
+
+![Schéma des trois zones de Git (working tree, staging area, historique) montrant comment git restore écrase les modifications non indexées, git restore --staged désindexe sans toucher au disque, et git revert crée un nouveau commit inverse.](./assets/annuler-schema.svg)
+
+<Exemple titre="Exemple 1 : annuler une modification non indexée avec git restore">
+
+Aïcha ajoute par erreur une ligne de prix cassé à la fin de `tarifs.md`. Elle vérifie l'état du dépôt, puis annule sa modification avec `git restore`.
+
+```bash
+echo "Prix casse : 100 FCFA" >> tarifs.md
+git status -s
+git restore tarifs.md
+git status -s
+cat tarifs.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+ M tarifs.md
+# Tarifs de la cooperative de Kara
+Beurre de karite (1 kg) : 2 500 FCFA
+```
+
+Le premier `git status -s` affiche ` M tarifs.md` (modifié dans le working tree, non indexé). Après `git restore tarifs.md`, le second `git status -s` reste vide. `cat tarifs.md` confirme que la ligne ajoutée par erreur a disparu.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : retirer un fichier de la staging area sans perdre ses modifications">
+
+Koffi modifie `tarifs.md`, crée un brouillon `notes.txt`, puis lance `git add .` trop vite. Il utilise `git restore --staged` pour sortir `notes.txt` de la staging area sans le supprimer du disque.
+
+```bash
+git add .
+git status -s
+git restore --staged notes.txt
+git status -s
+cat notes.txt
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+A  notes.txt
+M  tarifs.md
+M  tarifs.md
+?? notes.txt
+Note interne brouillon
+```
+
+Avant `--staged`, `notes.txt` apparaissait avec `A ` (prêt pour le commit). Après `git restore --staged notes.txt`, il repasse à `??` (non suivi dans le working tree). `cat notes.txt` prouve que son contenu est toujours intact sur le disque.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : annuler un commit passé avec git revert">
+
+Koffi et Aïcha ont validé un commit qui fixe le beurre de karité à `25 000 FCFA`. Ils vérifient le log, puis annulent ce dernier commit (`HEAD`) avec `git revert --no-edit`.
+
+```bash
+git log --oneline
+git revert --no-edit HEAD
+git log --oneline
+cat tarifs.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+5459701 Mise a jour prix beurre
+c9231b0 Ajout des tarifs initiaux
+[main efc2134] Revert "Mise a jour prix beurre"
+ Date: Wed Dec 23 22:04:33 2026 +0100
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+efc2134 Revert "Mise a jour prix beurre"
+5459701 Mise a jour prix beurre
+c9231b0 Ajout des tarifs initiaux
+# Tarifs de la cooperative de Kara
+Beurre de karite (1 kg) : 2 500 FCFA
+```
+
+Le commit `5459701` n'a pas été effacé. Git a créé un nouveau commit `efc2134` nommé `Revert "Mise a jour prix beurre"`. Le fichier `tarifs.md` retrouve bien le bon tarif de `2 500 FCFA`.
+
+</Exemple>
+
+<Erreur titre="Écraser son travail en oubliant --staged">
+
+**Symptôme :** Tu voulais retirer un fichier de la staging area, mais tes modifications ont disparu sur le disque.
+
+**Cause :** Tu as tapé `git restore <fichier>` au lieu de `git restore --staged <fichier>`. Sans `--staged`, `git restore` remplace le fichier du working tree par la version indexée ou validée[^git-restore][^progit-annuler].
+
+**Correction :** Vérifie toujours `git status` avant d'annuler. Utilise `git restore --staged <fichier>` pour désindexer en conservant tes modifications locales[^git-restore].
+
+</Erreur>
+
+<Erreur titre="git revert échoue sur un working tree non propre">
+
+**Symptôme :** Tu lances `git revert --no-edit HEAD` et Git répond : `error: Your local changes would be overwritten by merge` puis `fatal: revert failed` (sortie relevée le 23 décembre 2026).
+
+**Cause :** Ton working tree contient des modifications non validées dans le fichier touché par le revert. `git revert` demande un répertoire de travail propre par rapport à `HEAD`[^git-revert].
+
+**Correction :** Enregistre tes changements en cours avec `git commit`, ou annule-les avec `git restore <fichier>` avant de relancer `git revert`.
+
+</Erreur>
+
+<MiniExercice id="annuler-1">
+
+Associe chaque situation d'Aïcha à la commande exacte (`git restore`, `git restore --staged` ou `git revert`) :
+
+1. Elle a modifié `catalogue.md` sur son disque, sans `git add`, et veut annuler ses modifications.
+2. Elle a fait `git add brouillon.md` par erreur, mais veut garder le fichier modifié sur son disque.
+3. Elle a validé le commit `a1b2c3d` hier avec une erreur de tarif, et veut l'annuler sans effacer l'historique.
+
+<Solution>
+
+1. `git restore catalogue.md` : la modification est uniquement dans le working tree, et elle souhaite l'écraser.
+2. `git restore --staged brouillon.md` : l'option `--staged` retire le fichier de la staging area sans toucher au disque.
+3. `git revert a1b2c3d` : le commit est déjà dans l'historique. `git revert` crée un nouveau commit inverse sans réécrire le passé.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="annuler-2">
+
+Koffi a modifié `tarifs.md`, puis a lancé `git add tarifs.md`. Il ne veut garder ni l'ajout dans la staging area, ni ses modifications sur le disque. Écris les deux commandes successives à exécuter pour revenir au dernier commit.
+
+<Solution>
+
+```bash
+git restore --staged tarifs.md
+git restore tarifs.md
+```
+
+Raisonnement : La première commande retire `tarifs.md` de la staging area en le remettant à l'état de `HEAD`[^git-restore]. La seconde recopie cette version propre vers le working tree. Les modifications locales sur le disque sont ainsi effacées[^git-restore]. (En une seule commande, `git restore --source=HEAD --staged --worktree tarifs.md` produit le même résultat[^git-restore].)
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git restore <fichier>` annule les modifications non indexées dans le working tree et les écrase définitivement[^git-restore][^progit-annuler].
+- `git restore --staged <fichier>` retire un fichier de la staging area tout en conservant tes modifications sur le disque[^git-restore].
+- `git restore` remplace l'ancien usage ambigu de `git checkout -- <fichier>`[^git-restore][^git-checkout].
+- `git revert <commit>` crée un nouveau commit qui applique l'inverse d'un commit passé, sans réécrire l'historique[^git-revert].
+
+</Notion>
+
+<Notion id="reset" titre="Comprendre reset : soft, mixed, hard">
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. Ce matin, Koffi a validé un commit trop vite sur `catalogue.md`. Il veut corriger un prix avant d'envoyer son travail. Pendant ce temps, Aïcha a modifié `catalogue.md` pour tester une mise en page. Son essai ne lui plaît pas. Elle veut tout effacer pour retrouver le dernier commit.
+
+Leurs besoins sont opposés : Koffi garde ses changements, mais Aïcha supprime les siens. La commande `git reset` gère ces deux cas grâce à trois modes : `--soft`, `--mixed` et `--hard`.
+
+### Les trois espaces gérés par Git
+
+Pour comprendre `git reset`, regarde où vivent tes fichiers dans un dépôt Git. À tout moment, Git manipule trois espaces distincts.
+
+1. Le pointeur **HEAD** (prononcé « hèd ») désigne la branche courante. Cette branche pointe vers le dernier commit enregistré[^pro-git-reset]. C'est l'archive officielle du projet.
+2. La **staging area** (ou *index*) contient l'instantané préparé pour le prochain commit[^pro-git-reset]. C'est la zone d'attente avant validation.
+3. Le **working tree** (en français : dossier de travail) est le dossier réel sur ton disque[^pro-git-reset]. C'est ton bac à sable dans VS Code[^pro-git-reset].
+
+Quand tu lances `git add` puis `git commit`, tes changements suivent un chemin précis. Ils passent du working tree vers la staging area, puis vers `HEAD`. La commande `git reset` fait le chemin inverse, par étapes[^pro-git-reset].
+
+### Comment `git reset` agit en trois étapes
+
+Lorsque tu lances `git reset` vers un commit cible, Git suit toujours le même ordre[^pro-git-reset]. Le mode choisi (`--soft`, `--mixed` ou `--hard`) indique à Git où s'arrêter[^pro-git-reset]. Avant d'agir, Git note toujours l'ancienne position de la branche dans `ORIG_HEAD`[^doc-git-reset].
+
+**Étape 1 : déplacer la branche (`--soft`)**
+
+D'abord, `git reset <commit>` déplace la branche pointée par `HEAD` vers le commit choisi[^pro-git-reset][^doc-git-reset]. Il fait reculer directement la branche courante elle-même[^pro-git-reset]. Note la notation `HEAD~1` (ou `<commit>~1`) : le suffixe `~1` désigne toujours le commit parent juste avant celui indiqué[^pro-git-reset].
+
+Avec `--soft`, Git s'arrête juste après cette première étape[^pro-git-reset]. Ta staging area et ton working tree restent intacts[^doc-git-reset]. Tu as annulé le dernier `git commit`, mais tes fichiers restent prêts pour un nouveau commit[^pro-git-reset].
+
+**Étape 2 : vider la staging area (`--mixed`, mode par défaut)**
+
+Sans `--soft`, Git passe à la deuxième étape. Il met à jour la staging area pour l'aligner sur le nouveau `HEAD`[^pro-git-reset][^doc-git-reset]. Toutes les modifications en attente dans l'index en sortent.
+
+En revanche, ton working tree sur le disque ne change pas[^doc-git-reset]. C'est le rôle de l'option `--mixed`, le mode par défaut. Si tu tapes `git reset HEAD~1` sans option, Git exécute les étapes 1 et 2, puis s'arrête[^pro-git-reset]. Tu reviens exactement avant ton `git add` et ton `git commit`[^pro-git-reset].
+
+**Étape 3 : écraser le working tree (`--hard`)**
+
+Avec `--hard`, Git franchit la troisième étape. Il aligne aussi ton working tree sur la staging area et le nouveau `HEAD`[^pro-git-reset][^doc-git-reset].
+
+Concrètement, Git remplace les fichiers suivis sur ton disque par leur version du commit cible[^doc-git-reset]. Les fichiers suivis créés après ce commit sont supprimés[^doc-git-reset]. De plus, `--hard` peut écraser un fichier **untracked** (non suivi) s'il entre en conflit avec le commit cible[^doc-git-reset].
+
+<Attention>
+
+`--hard` est l'un des rares cas où Git détruit des données de façon définitive[^pro-git-reset]. Si un fichier modifié ou ajouté avec `git add` n'a jamais été commité, `--hard` l'écrase sans récupération possible[^pro-git-reset]. Vérifie toujours `git status` avant de lancer `--hard`.
+
+</Attention>
+
+### Le cas d'un seul fichier : `git reset <fichier>`
+
+Tu peux aussi passer un nom de fichier, comme `git reset catalogue.md`. Dans ce cas, Git saute la première étape : `HEAD` et la branche ne bougent pas[^pro-git-reset]. Git copie la version du fichier depuis `HEAD` vers la staging area[^pro-git-reset]. C'est l'opposé de `git add catalogue.md`. Tu désindexes le fichier sans perdre tes modifications sur le disque.
+
+### L'analogie des trois ardoises à Kara
+
+Imagine trois ardoises dans l'atelier de la coopérative de Kara. La première (`HEAD` et la branche) est le registre officiel des ventes validées. La deuxième (`staging area`) est le brouillon préparé pour la prochaine page. La troisième (`working tree`) est ton carnet de notes sur la table.
+
+Avec `--soft`, tu recules le marque-page du registre. Ton brouillon et ton carnet restent intacts. Avec `--mixed`, tu recules le marque-page et tu effaces le brouillon. Ton carnet garde tes notes. Avec `--hard`, tu recopies aussi le registre sur ton carnet.
+
+Cette image a une limite. Sur un carnet en papier, on relit parfois ce qui a été gommé. Sur ton PC, `--hard` remplace les modifications non commitées sans copie de secours[^pro-git-reset].
+
+![Schéma des trois espaces de Git (HEAD et branche, staging area, dossier de travail) et de la portée des trois modes de git reset : --soft déplace uniquement HEAD et la branche, --mixed (défaut) met aussi à jour la staging area, et --hard écrase en plus le dossier de travail.](./assets/reset-schema.svg)
+
+### Quand préférer `git revert` plutôt que `git reset` ?
+
+`git reset` convient tant que tu travailles seul sur des commits locaux. En revanche, la documentation officielle avertit de ne pas l'utiliser sur des commits déjà partagés[^doc-git-reset]. Si Koffi a déjà récupéré un commit d'Aïcha, un `git reset` ferait diverger leurs historiques.
+
+Pour annuler un commit déjà partagé, utilise `git revert <commit>`. La commande **revert** ne touche pas aux anciens commits. Elle crée un *nouveau* commit qui applique les modifications inverses du commit fautif[^git-revert]. Ton working tree doit être propre avant de lancer `git revert`[^git-revert].
+
+| Critère | `git reset` | `git revert` |
+| --- | --- | --- |
+| Effet sur l'historique | Recule la branche (réécrit l'histoire)[^pro-git-reset] | Ajoute un nouveau commit inverse[^git-revert] |
+| Usage conseillé | Commits locaux non partagés[^doc-git-reset] | Commits déjà partagés en équipe |
+| État du working tree | Garde ou écrase les changements[^doc-git-reset] | Exige un working tree propre[^git-revert] |
+
+<Exemple titre="Exemple 1 : comparer --soft et --mixed pour corriger un commit">
+
+Koffi a validé un commit sur `catalogue.md` avec un message trop court (`Maj prix`). Il veut refaire ce commit avec un message clair. Il teste `--soft`, puis `--mixed`.
+
+```bash
+git log --oneline -n 2
+git reset --soft HEAD~1
+git status -s
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+5ec6920 Maj prix
+711d367 Initialisation du site
+M  catalogue.md
+```
+
+Le `M` en première colonne montre que `catalogue.md` reste dans la staging area. Koffi peut refaire son commit aussitôt. Il observe ensuite `--mixed` (sans option) :
+
+```bash
+git commit -m "Maj prix beurre de karite"
+git reset HEAD~1
+git status -s
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Unstaged changes after reset:
+M	catalogue.md
+ M catalogue.md
+```
+
+Cette fois, le `M` est en deuxième colonne. `catalogue.md` est sorti de la staging area, mais ses modifications restent dans le working tree.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : nettoyer des changements non commités avec --hard">
+
+Aïcha a ajouté une ligne cassée dans `catalogue.md`, sans faire de commit. Elle veut abandonner cet essai et retrouver le dernier commit (`HEAD`).
+
+```bash
+echo "Ligne cassee par erreur" >> catalogue.md
+git status -s
+git reset --hard HEAD
+git status
+cat catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+ M catalogue.md
+HEAD is now at 58cdb16 Maj prix beurre de karite
+On branch main
+nothing to commit, working tree clean
+Beurre de karité : 2800 FCFA/kg
+```
+
+La ligne ajoutée par erreur a disparu de `catalogue.md`. `git status` indique un working tree propre. Comme ces changements n'étaient pas commités, ils sont perdus définitivement.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : annuler un commit partagé avec git revert">
+
+Aïcha et Koffi ont déjà partagé un commit avec un mauvais numéro dans `accueil.md`. Au lieu d'effacer ce commit avec `git reset`, Aïcha lance `git revert --no-edit HEAD`.
+
+```bash
+git revert --no-edit HEAD
+git log --oneline -n 3
+cat accueil.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+[main 2facf53] Revert "Ajout numero errone"
+ Date: Wed Dec 23 21:59:45 2026 +0100
+ 1 file changed, 1 deletion(-)
+2facf53 Revert "Ajout numero errone"
+20479e7 Ajout numero errone
+58cdb16 Maj prix beurre de karite
+# Coopérative Karité de Kara
+```
+
+L'historique garde les deux commits (`20479e7` puis `2facf53`). Le mauvais numéro a bien été retiré de `accueil.md`. Koffi pourra récupérer ce commit sans conflit.
+
+</Exemple>
+
+<Erreur titre="Perte de travail après git reset --hard">
+
+**Symptôme :** Tu lances `git reset --hard HEAD~1` et tes modifications non commitées disparaissent de VS Code.
+
+**Cause :** L'option `--hard` écrase le working tree pour l'aligner sur le commit cible[^doc-git-reset]. Tout changement non commité est détruit[^pro-git-reset].
+
+**Correction :** Utilise `git reset HEAD~1` (`--mixed`) pour garder tes modifications sur le disque. Sinon, lance `git status` avant un `--hard`.
+
+</Erreur>
+
+<Erreur titre="Historique cassé en équipe après un git reset">
+
+**Symptôme :** Après un `git reset`, tes collègues ont des erreurs ou des commits en double lors de la synchronisation.
+
+**Cause :** `git reset` déplace la branche et réécrit l'historique local[^pro-git-reset]. Les branches de tes collègues ne correspondent plus aux tiennes.
+
+**Correction :** Réserve `git reset` aux commits restés sur ton PC[^doc-git-reset]. Sur un commit déjà partagé, lance `git revert <commit>`[^git-revert].
+
+</Erreur>
+
+<MiniExercice id="reset-1">
+
+Koffi vient de lancer `git commit -m "Ajout tarifs"`. Il a oublié une ligne dans `tarifs.md`. Il veut l'ajouter dans ce même commit sans refaire `git add` sur les autres fichiers. Quelle commande doit-il exécuter ?
+
+<Solution>
+
+```bash
+git reset --soft HEAD~1
+```
+
+Raisonnement : `--soft` recule la branche pointée par `HEAD` d'un commit (`HEAD~1`). La staging area et le working tree restent intacts. Tous les fichiers du commit annulé restent donc indexés pour le prochain commit.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="reset-2">
+
+Aïcha a publié hier un commit `c4d5e6f` sur la branche commune. Koffi l'a déjà récupéré. Ce commit contient une erreur. Aïcha hésite entre `git reset --hard c4d5e6f~1` et `git revert c4d5e6f`. Laquelle choisir, et pourquoi ?
+
+<Solution>
+
+Elle doit choisir `git revert c4d5e6f`.
+
+Raisonnement : le commit `c4d5e6f` est déjà partagé avec Koffi. `git reset` réécrirait l'historique et ferait diverger les deux dépôts. Avec `git revert`, Git crée un nouveau commit qui annule `c4d5e6f` sans casser l'historique commun.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git reset` déplace la branche pointée par `HEAD` et note l'ancien sommet dans `ORIG_HEAD`[^pro-git-reset][^doc-git-reset].
+- `--soft` s'arrête à `HEAD` ; `--mixed` (défaut) vide la staging area mais garde le working tree[^doc-git-reset].
+- `--hard` écrase la staging area et le working tree : les changements non commités sont perdus[^pro-git-reset][^doc-git-reset].
+- `git reset <fichier>` désindexe un fichier sans déplacer `HEAD`[^pro-git-reset].
+- Sur un commit déjà partagé, utilise `git revert` au lieu de `git reset`[^doc-git-reset][^git-revert].
+
+</Notion>
+
+<Notion id="gitignore" titre="Ignorer des fichiers : .gitignore">
+
+À Lomé, Koffi et Aïcha avancent sur le site de la coopérative de karité de Kara. Aïcha installe les paquets Python dans `.venv/` et lance un premier script. Elle tape ensuite `git status` avant de faire un **commit** (enregistrement de modifications). Surprise : Git liste des centaines de fichiers venus de `.venv/` et `__pycache__/`. Il affiche aussi `sync.log`, un export CSV de 120 Mo et son fichier `.env` secret.
+
+Tu ne dois surtout pas envoyer ces fichiers dans ton **dépôt** (*repository*). Ils alourdiraient l'historique ou exposeraient tes mots de passe. Pour dire à Git de ne pas les voir, tu crées un fichier nommé **`.gitignore`**[^git-doc-gitignore].
+
+### Pourquoi ignorer certains fichiers
+
+Un dépôt Git sert à garder ton code source, tes tests et ta documentation. Quatre familles de fichiers n'y ont pas leur place :
+
+- **Les environnements et fichiers générés.** Le dossier `.venv/` pèse souvent plusieurs centaines de mégaoctets. De plus, Python crée automatiquement `__pycache__/` quand il exécute ton code. Chaque développeur recrée ces dossiers sur sa machine. Les journaux d'exécution (`*.log`) changent aussi à chaque lancement[^progit-enregistrer].
+- **Les fichiers volumineux.** Des vidéos, des exports bruts ou des modèles d'IA gonflent le dépôt. Sous connexion lente, cloner un dépôt trop lourd devient pénible.
+- **Les fichiers propres à ton outil.** Ton éditeur crée parfois des réglages locaux comme `.vscode/` ou des sauvegardes temporaires[^progit-enregistrer].
+- **Les secrets.** Un **secret** (*secret*) est une donnée sensible : mot de passe, clé d'API, jeton d'accès ou fichier `.env`. Si tu enregistres un secret dans Git, toute personne ayant accès au dépôt peut le lire. Il reste lisible dans l'historique des commits même si tu le supprimes ensuite[^github-doc-secrets].
+
+<Attention>
+
+Un fichier `.env` contient presque toujours des clés privées ou des mots de passe. Ajoute `.env` dans `.gitignore` dès la création du projet, avant même ton premier `git add`[^progit-enregistrer]. Si un secret a déjà été envoyé sur GitHub, le retirer ensuite ne suffit plus. Tu dois d'abord le révoquer et en créer un nouveau[^github-doc-secrets].
+
+</Attention>
+
+### Comment Git lit le fichier `.gitignore`
+
+Le fichier `.gitignore` est généralement placé à la racine du projet[^progit-enregistrer]. Comme son nom commence par un point, c'est un **dotfile** (fichier caché). Tu le versionnes avec Git comme un fichier normal. Ainsi, Koffi et toute l'équipe partagent exactement les mêmes règles d'exclusion quand ils clonent le dépôt[^git-doc-gitignore].
+
+Chaque ligne de `.gitignore` contient un motif qui décrit un nom de fichier ou de dossier[^git-doc-gitignore]. Une ligne vide aère le fichier sans rien exclure[^git-doc-gitignore]. Une ligne qui commence par `#` est un commentaire ignoré par Git[^git-doc-gitignore].
+
+Lorsque tu lances `git status` ou `git add`, Git parcourt les fichiers **untracked** (non suivis) de ton dossier[^git-doc-gitignore]. Si un fichier non suivi correspond à un motif de `.gitignore`, Git l'ignore. Il ne l'affiche plus dans `git status` et ne l'ajoute pas lors d'un `git add .`[^progit-enregistrer].
+
+Et si tu veux ignorer un fichier personnel de ton poste sans l'imposer à l'équipe ? Par exemple, tes propres notes `brouillon.txt`. Au lieu de modifier `.gitignore`, écris ce motif dans `.git/info/exclude`[^git-doc-gitignore]. Ce fichier reste privé dans ton dépôt local.
+
+### La syntaxe des motifs et l'ordre de lecture
+
+La force de `.gitignore` vient de ses motifs courts. Voici les cinq formes essentielles à connaître :
+
+- **`*.log`** : l'astérisque `*` remplace n'importe quelle suite de caractères, sauf le slash `/`[^git-doc-gitignore]. Sans slash dans le motif, Git cherche cette fin de nom partout, à la racine comme dans les sous-dossiers[^git-doc-gitignore].
+- **`/TODO.txt`** : un slash au début (ou au milieu, comme `docs/brouillon.txt`) ancre le motif au dossier du `.gitignore`[^git-doc-gitignore]. Ici, `/TODO.txt` ignore le fichier à la racine, mais pas `docs/TODO.txt`.
+- **`dossier/`** : un slash à la fin cible uniquement un dossier et tout ce qu'il contient[^git-doc-gitignore]. Un fichier ordinaire nommé `dossier` n'est pas touché[^git-doc-gitignore].
+- **`**/cache/`** : deux astérisques suivis d'un slash (`**/`) ciblent `cache/` à n'importe quelle profondeur[^git-doc-gitignore]. À l'inverse, `abc/**` ignore tout le contenu du dossier `abc`, et `a/**/b` traverse zéro ou plusieurs dossiers intermédiaires[^git-doc-gitignore].
+- **`!important.log`** : le point d'exclamation `!` au début inverse la règle pour ré-inclure un fichier exclu plus haut[^git-doc-gitignore].
+
+Git lit les motifs de haut en bas dans `.gitignore`. Au sein d'un même fichier, **le dernier motif qui correspond décide du résultat**[^git-doc-gitignore]. Si tu écris `*.log` à la ligne 1, puis `!important.log` à la ligne 2, le fichier `important.log` reste visible. Si tu inverses les deux lignes, `*.log` passe en dernier et gagne : `important.log` disparaît.
+
+Il existe une limite importante pour la performance. Si tu exclus un dossier entier avec `logs/`, Git n'entre pas dans ce dossier[^git-doc-gitignore]. Une exception placée ensuite, comme `!logs/important.log`, n'a alors aucun effet[^git-doc-gitignore]. Pour garder un fichier précis dans un dossier, exclus plutôt son contenu avec `logs/*`, puis ajoute `!logs/important.log`.
+
+### Le piège du fichier déjà suivi : `git rm --cached`
+
+Un **fichier suivi** (*tracked file*) est déjà enregistré par Git dans l'index ou dans un commit. Retiens bien cette règle : **`.gitignore` n'agit jamais sur un fichier déjà suivi**[^git-doc-gitignore].
+
+Supposons qu'Aïcha ait déjà inclus `.env` dans un commit par erreur hier. Aujourd'hui, elle ajoute `.env` dans `.gitignore`. Si elle modifie `.env`, `git status` continue de signaler le fichier comme modifié. Git le connaît déjà et surveille ses changements.
+
+Tu veux que Git oublie `.env` sans l'effacer du disque ? Retire-le de la **staging area** (zone d'attente) avec `--cached`[^git-doc-gitignore][^git-doc-rm] :
+
+```bash
+git rm --cached .env
+```
+
+Cette commande supprime le fichier de l'index uniquement et le laisse intact sur ton disque[^git-doc-rm]. Comme `.env` est déjà listé dans `.gitignore`, il ne réapparaîtra plus dans les prochains commits[^git-doc-gitignore]. Il ne te reste qu'à faire un commit pour enregistrer ce retrait dans l'historique.
+
+### L'analogie du hangar de Kara
+
+Imagine le hangar de la coopérative de karité à Kara. Le fichier `.gitignore` est la liste des colis refusés affichée à la porte d'entrée. Quand un nouveau sac arrive de l'extérieur, le gardien lit la liste de haut en bas. La dernière ligne qui correspond au sac décide s'il entre ou reste dehors.
+
+Mais cette image a une limite claire. Si un sac est déjà rangé dans le hangar, son nom sur l'affiche ne le fait pas sortir. Il faut d'abord le rayer du registre interne (`git rm --cached`). En plus, ni `.gitignore` ni `git rm --cached` ne détruisent le fichier sur ton disque.
+
+![Arbre de décision de Git avec .gitignore : Git vérifie d'abord si le fichier est déjà suivi. Si oui, .gitignore est sans effet et il faut utiliser git rm --cached. Si non, Git lit .gitignore de haut en bas et applique le dernier motif qui correspond, pour ignorer ou ré-inclure avec !.](./assets/gitignore-schema.svg)
+
+<Exemple titre="Exemple 1 : protéger le projet de Kara dès le départ">
+
+Aïcha crée un dépôt neuf pour le site de la coopérative. Elle prépare `app.py`, un environnement `.venv/`, du cache Python `__pycache__/`, un journal `sync.log` et un fichier `.env`. Elle observe d'abord `git status -s` (affichage court), puis crée `.gitignore`.
+
+```bash
+mkdir -p .venv __pycache__
+touch app.py .env sync.log .venv/pyvenv.cfg __pycache__/app.cpython-311.pyc
+git status -s
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+?? .env
+?? .venv/
+?? __pycache__/
+?? app.py
+?? sync.log
+```
+
+Tous les fichiers apparaissent avec `??` (non suivis). Aïcha crée alors `.gitignore` à la racine du dépôt, puis relance `git status -s`.
+
+```bash
+cat <<'EOF' > .gitignore
+.venv/
+__pycache__/
+*.log
+.env
+EOF
+git status -s
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+?? .gitignore
+?? app.py
+```
+
+Seuls `.gitignore` et `app.py` restent visibles. Aïcha peut maintenant lancer `git add .` sans risquer d'enregistrer `.venv/` ni ses secrets dans `.env`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : exceptions, sous-dossiers et ordre des motifs">
+
+Koffi veut ignorer tous les journaux dans `logs/`, sauf `logs/important.log`. Il veut aussi exclure tout dossier `cache/` situé n'importe où dans le projet. Il essaie d'abord avec `logs/` suivi de `!logs/important.log`, puis corrige avec `logs/*`.
+
+```bash
+mkdir -p logs data/cache src/cache
+touch logs/debug.log logs/important.log data/cache/page1.html src/cache/tmp.txt
+cat <<'EOF' > .gitignore
+logs/
+!logs/important.log
+**/cache/
+EOF
+git status -s -u
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+?? .gitignore
+```
+
+Avec `logs/`, Git n'explore pas le dossier `logs` : l'exception `!logs/important.log` est ignorée. Koffi remplace `logs/` par `logs/*` (le contenu du dossier, pas le dossier lui-même). L'option `-u` demande à `git status` de lister chaque fichier non suivi.
+
+```bash
+cat <<'EOF' > .gitignore
+logs/*
+!logs/important.log
+**/cache/
+EOF
+git status -s -u
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+?? .gitignore
+?? logs/important.log
+```
+
+`logs/important.log` réapparaît bien, tandis que `logs/debug.log`, `data/cache/` et `src/cache/` restent ignorés.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : arrêter de suivre un fichier .env déjà enregistré">
+
+Aïcha a enregistré `.env` dans un commit par erreur au début du projet. Elle l'ajoute ensuite dans `.gitignore`, puis modifie `.env`. Elle vérifie l'état du dépôt, puis répare l'erreur avec `git rm --cached`.
+
+```bash
+echo "API_KEY=secret_karite_456" > .env
+git status -s
+git rm --cached .env
+git status -s
+ls -a .env
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+ M .env
+rm '.env'
+D  .env
+.env
+```
+
+La première ligne (` M .env`) montre que Git suit encore `.env` malgré `.gitignore`. Après `git rm --cached .env`, `git status -s` affiche `D  .env` : le retrait est prêt dans la staging area. Enfin, `ls -a .env` prouve que le fichier existe toujours sur le disque d'Aïcha. Il lui suffit de lancer `git commit -m "Stop tracking .env"` (et `git add .gitignore` si elle vient de le modifier) pour finaliser le retrait.
+
+</Exemple>
+
+<Erreur titre="Un fichier ajouté dans .gitignore apparaît encore dans git status">
+
+**Symptôme :** Tu as ajouté `config.json` dans `.gitignore`, mais `git status` continue de l'afficher comme `modified` dès que tu le changes.
+
+**Cause :** Ce fichier était déjà suivi par Git avant que tu modifies `.gitignore`. Or `.gitignore` ne s'applique qu'aux fichiers non suivis[^git-doc-gitignore].
+
+**Correction :** Retire le fichier de l'index tout en le gardant sur ton PC, puis valide ce changement :
+
+```bash
+git rm --cached config.json
+git commit -m "Stop tracking config.json"
+```
+
+</Erreur>
+
+<Erreur titre="Une règle d'exception avec ! reste sans effet">
+
+**Symptôme :** Tu as écrit `build/` puis `!build/rapport.txt` dans `.gitignore`, mais `build/rapport.txt` reste ignoré.
+
+**Cause :** Dès qu'un dossier entier (`build/`) est exclu, Git ne regarde plus à l'intérieur pour gagner du temps[^git-doc-gitignore]. Toute règle `!` sur un fichier de ce dossier est donc ignorée[^git-doc-gitignore].
+
+**Correction :** Remplace `build/` par `build/*` pour exclure les fichiers du dossier sans bloquer l'accès au dossier :
+
+```text
+build/*
+!build/rapport.txt
+```
+
+</Erreur>
+
+<MiniExercice id="gitignore-1">
+
+Koffi veut ignorer tous les fichiers `.csv` du dépôt, sauf le fichier `catalogue.csv` placé à la racine du projet. Écris les deux lignes à placer dans `.gitignore`, dans le bon ordre.
+
+<Solution>
+
+```text
+*.csv
+!/catalogue.csv
+```
+
+Raisonnement : Git lit `.gitignore` de haut en bas et le dernier motif qui correspond gagne. La ligne `*.csv` exclut d'abord tous les fichiers CSV partout dans le projet. Ensuite, `!/catalogue.csv` ré-inclut uniquement `catalogue.csv` à la racine grâce au `/` initial.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="gitignore-2">
+
+Aïcha a inclus par mégarde `secrets.env` dans son dernier commit. Elle vient d'ajouter `secrets.env` dans `.gitignore`, mais `git status` continue de signaler ses modifications. Quelles commandes doit-elle taper pour que Git cesse de suivre `secrets.env` sans le supprimer de son disque ?
+
+<Solution>
+
+```bash
+git rm --cached secrets.env
+git add .gitignore
+git commit -m "Stop tracking secrets.env"
+```
+
+Raisonnement : `.gitignore` n'a aucun effet sur un fichier déjà suivi. `git rm --cached secrets.env` le retire uniquement de l'index (staging area) en le laissant sur le disque. Le commit final enregistre l'arrêt du suivi et le nouveau `.gitignore`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `.gitignore` exclut les fichiers non suivis inutiles ou sensibles (`.venv/`, `__pycache__/`, `*.log`, gros fichiers et secrets comme `.env`)[^git-doc-gitignore][^progit-enregistrer].
+- Motifs clés : `*` remplace des caractères sans `/`, `dossier/` cible un dossier[^git-doc-gitignore].
+- `**/` traverse tous les sous-dossiers, et `!` ré-inclut un fichier[^git-doc-gitignore].
+- Git lit `.gitignore` de haut en bas : le dernier motif gagnant décide[^git-doc-gitignore]. Une exception `!` reste sans effet si le dossier parent est exclu[^git-doc-gitignore].
+- Pour cesser de suivre un fichier déjà enregistré dans un commit, retire-le de l'index avec `git rm --cached` puis fais un commit[^git-doc-gitignore][^git-doc-rm].
+
+</Notion>
+
+<Notion id="tags" titre="Marquer une version : les tags">
+
+À Lomé, Koffi et Aïcha terminent la première version complète du site de la coopérative de karité de Kara. La présidente valide les pages et le catalogue de prix. Le site est prêt à être livré. Dès demain, les deux développeurs ajouteront pourtant de nouveaux commits. Comment retrouver cette version stable dans six mois, au milieu de dizaines de commits ?
+
+Tu pourrais noter l'identifiant hexadécimal du commit sur un papier. Mais une suite comme `d6220f9` ne dit rien à personne et s'oublie vite. Git propose un repère lisible et fixe : le **tag** (en français : étiquette)[^pro-git-tags].
+
+### Pourquoi poser un tag sur une version stable
+
+Dans un dépôt Git, la branche courante avance à chaque nouveau commit. Si un bug apparaît deux semaines plus tard, il faut retrouver la version livrée.
+
+Un tag résout ce problème. Il colle un nom parlant, comme `v1.0.0`, sur un commit précis de l'historique[^pro-git-tags]. Contrairement à une branche, ce repère ne bouge plus quand tu ajoutes d'autres commits[^pro-git-tags]. Tu obtiens un point de repère stable, surtout avec un tag annoté, pour chaque **release** (publication officielle d'une version)[^git-tag-doc].
+
+### Tag léger ou tag annoté : deux façons de marquer un commit
+
+Git distingue deux types principaux de tags : le tag léger et le tag annoté[^pro-git-tags]. Leur nom est identique, mais leur contenu interne diffère.
+
+Un **tag léger** (*lightweight tag*) est un simple nom posé sur un commit[^git-tag-doc]. Git enregistre uniquement la somme de contrôle du commit dans un fichier, sans autre information[^pro-git-tags]. Tu le crées avec `git tag` suivi du nom choisi, par exemple `git tag v1.0.0`[^pro-git-tags].
+
+Un **tag annoté** (*annotated tag*) est un objet Git à part entière, enregistré dans la base du dépôt[^pro-git-tags]. Il vise un commit et stocke aussi une somme de contrôle, la date et un message explicatif[^pro-git-tags]. Il contient enfin le nom et l'e-mail du créateur, avec une signature cryptographique (GPG) facultative pour certifier l'auteur[^pro-git-tags].
+
+Tu crées un tag annoté avec `-a` (*annotate*) et `-m` (*message*) : `git tag -a v1.0.0 -m "Première version stable"`[^pro-git-tags]. Sans `-m`, Git ouvre ton éditeur de texte pour saisir le message[^pro-git-tags].
+
+Quel type choisir ? Pour une publication officielle, la documentation recommande le tag annoté[^git-tag-doc]. Il garde la trace de qui a validé la version et pourquoi[^pro-git-tags]. Réserve le tag léger à un repère temporaire ou personnel sur ton PC[^git-tag-doc].
+
+### Lister, inspecter et poser un tag sur un commit passé
+
+Pour afficher tous les tags du dépôt, tape simplement `git tag` sans argument[^pro-git-tags]. Git les classe par ordre alphabétique, et non dans l'ordre chronologique des commits[^pro-git-tags].
+
+Quand un projet grandit, la liste devient longue. Pour filtrer les noms avec un motif joker, ajoute obligatoirement l'option `-l` (ou `--list`), par exemple `git tag -l "v1.*"`[^pro-git-tags].
+
+Pour consulter les détails d'un tag précis, utilise `git show` suivi de son nom[^pro-git-tags] :
+
+- Sur un tag annoté, `git show v1.0.0` affiche le créateur, la date et le message du tag, puis le commit[^pro-git-tags].
+- Sur un tag léger, `git show` affiche directement le commit, sans information complémentaire[^pro-git-tags].
+
+Tu as oublié de poser un tag au bon moment ? Rien n'est perdu. Tu peux étiqueter un ancien commit en ajoutant son identifiant en fin de commande : `git tag -a v0.1.0 bbc30d3 -m "Prototype initial"`[^pro-git-tags].
+
+### Supprimer un tag local
+
+Un tag mal nommé ou un repère temporaire ne sert plus ? Supprime-le avec `-d` (*delete*) : `git tag -d v1.1-test`[^pro-git-tags]. Cette commande supprime la référence de tag dans ton dépôt local sans toucher aux commits[^git-tag-doc].
+
+Par défaut, Git refuse de créer un tag si ce nom existe déjà, sauf avec `-f` (*force*)[^git-tag-doc].
+
+<Note>
+
+Les tags restent sur ton PC tant que tu ne les envoies pas explicitement en ligne. Par défaut, `git push` ne transfère pas les tags vers un dépôt distant[^pro-git-tags]. Tu verras au chapitre 9 (« GitHub ») comment partager tes tags avec ton équipe.
+
+</Note>
+
+### L'analogie du cahier de caisse de Kara
+
+Imagine le grand cahier de caisse de la coopérative de Kara. Chaque page numérotée correspond à un commit. Au fil des mois, la trésorière ajoute de nouvelles pages chaque semaine. Quand elle boucle le bilan annuel, elle colle un marque-page cartonné sur cette page précise. Même cent pages plus loin, elle rouvre le cahier au bon endroit en un geste.
+
+Un tag léger ressemble à un simple post-it vierge posé sur la page. Un tag annoté ressemble à une fiche cartonnée signée, datée et accompagnée d'un motif. Mais l'image a une limite. Un marque-page papier peut glisser ou tomber. Dans Git, un tag reste solidement attaché à son commit tant que tu ne le supprimes pas volontairement avec `git tag -d`.
+
+![Schéma comparant un tag léger et un tag annoté sur une suite de trois commits c1, c2 et c3 classés de l'ancien au récent : le tag léger v1.0-test est un simple pointeur en pointillés vers c2, alors que le tag annoté v1.0.0 est un objet complet contenant auteur, date et message qui pointe vers c2.](./assets/tags-schema.svg)
+
+<Exemple titre="Exemple 1 : marquer la version stable v1.0.0 et l'inspecter">
+
+Koffi initialise le dépôt du site de la coopérative et crée deux commits. Il pose ensuite un tag annoté `v1.0.0`, puis vérifie la liste et les détails.
+
+```bash
+git init -q
+git config user.name "Koffi Mensah"
+git config user.email "koffi@kara-karite.tg"
+
+echo "# Cooperative de karite de Kara" > README.md
+git add README.md
+git commit -q -m "Initialisation du site de Kara"
+
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+git add catalogue.md
+git commit -q -m "Ajout du catalogue de beurre de karite"
+
+git tag -a v1.0.0 -m "Premiere version stable du site de Kara"
+git tag
+git show v1.0.0
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+v1.0.0
+tag v1.0.0
+Tagger: Koffi Mensah <koffi@kara-karite.tg>
+Date:   Wed Dec 23 22:10:31 2026 +0100
+
+Premiere version stable du site de Kara
+
+commit d6220f935f602bd6864fe9b35504d01e439bf064
+Author: Koffi Mensah <koffi@kara-karite.tg>
+Date:   Wed Dec 23 22:10:31 2026 +0100
+
+    Ajout du catalogue de beurre de karite
+
+diff --git a/catalogue.md b/catalogue.md
+new file mode 100644
+index 0000000..6c17af8
+--- /dev/null
++++ b/catalogue.md
+@@ -0,0 +1 @@
++Beurre brut : 2 500 FCFA/kg
+```
+
+La commande `git tag` affiche `v1.0.0`. Ensuite, `git show v1.0.0` montre d'abord la fiche du tag (`Tagger`, `Date`, message). Elle affiche ensuite le commit `d6220f9...` et la modification sur `catalogue.md`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : comparer tag léger et tag annoté, taguer un ancien commit et supprimer">
+
+Koffi ajoute une page de contact et pose un tag léger temporaire `v1.1-test`. Il compare son affichage avec `git show`. Il repère ensuite l'identifiant du premier commit avec `git log --oneline` pour poser `v0.1.0` dessus. Enfin, il filtre les tags `v1.*` et supprime `v1.1-test` (remplace `bbc30d3` par l'identifiant affiché sur ta machine).
+
+```bash
+echo "Contact : Kara, Togo" > contact.md
+git add contact.md
+git commit -q -m "Ajout de la page contact"
+
+git tag v1.1-test
+git show v1.1-test
+
+git log --oneline
+git tag -a v0.1.0 bbc30d3 -m "Prototype initial"
+git tag -l "v1.*"
+git tag -d v1.1-test
+git tag
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+commit 334d9136dc9081403bdc5fb65f80493051cca7da
+Author: Koffi Mensah <koffi@kara-karite.tg>
+Date:   Wed Dec 23 22:10:33 2026 +0100
+
+    Ajout de la page contact
+
+diff --git a/contact.md b/contact.md
+new file mode 100644
+index 0000000..96428e4
+--- /dev/null
++++ b/contact.md
+@@ -0,0 +1 @@
++Contact : Kara, Togo
+334d913 Ajout de la page contact
+d6220f9 Ajout du catalogue de beurre de karite
+bbc30d3 Initialisation du site de Kara
+v1.0.0
+v1.1-test
+Deleted tag 'v1.1-test' (was 334d913)
+v0.1.0
+v1.0.0
+```
+
+Sur `v1.1-test`, `git show` n'affiche aucune ligne `Tagger` : il montre directement le commit `334d913...`. Le filtre `git tag -l "v1.*"` ne retient que `v1.0.0` et `v1.1-test`. Enfin, `git tag -d v1.1-test` supprime l'étiquette temporaire sans toucher au commit. `git tag` liste alors `v0.1.0` avant `v1.0.0` par ordre alphabétique.
+
+</Exemple>
+
+<Erreur titre="fatal: tag 'v1.0.0' already exists">
+
+**Symptôme :** Tu lances `git tag -a v1.0.0 -m "Doublon"`. Git répond `fatal: tag 'v1.0.0' already exists` (sortie relevée le 23 décembre 2026).
+
+**Cause :** Un tag nommé `v1.0.0` existe déjà dans ton dépôt, et Git refuse d'écraser un nom existant par défaut[^git-tag-doc].
+
+**Correction :** Si c'est une nouvelle correction, incrémente le numéro de version (`v1.0.1`). Si tu voulais corriger un tag local pas encore partagé, supprime d'abord l'ancien avant de le recréer :
+
+```bash
+git tag -d v1.0.0
+git tag -a v1.0.0 -m "Premiere version stable corrigee"
+```
+
+</Erreur>
+
+<Erreur titre="git tag -a ouvre un éditeur de texte inattendu">
+
+**Symptôme :** Tu tapes `git tag -a v1.0.0` et le terminal bascule soudain dans `nano` ou `vi`.
+
+**Cause :** Un tag annoté exige un message[^git-tag-doc]. Comme tu n'as pas passé l'option `-m`, Git lance ton éditeur pour que tu saisisses ce message[^pro-git-tags].
+
+**Correction :** Écris ton message dans l'éditeur, enregistre et quitte. Si tu préfères tout taper en une seule ligne sans ouvrir d'éditeur, ferme l'éditeur sans enregistrer et ajoute `-m` :
+
+```bash
+git tag -a v1.0.0 -m "Version stable de la cooperative"
+```
+
+</Erreur>
+
+<MiniExercice id="tags-1">
+
+Koffi veut poser un repère officiel `v1.0.0` pour livrer le site à la présidente de Kara. Le message doit être `"Livraison officielle Kara"`. Juste après, il veut poser un repère personnel nommé `essai-design` sur son commit de travail. Écris les deux commandes exactes. Indique ensuite la différence visible avec `git show` sur chaque tag.
+
+<Solution>
+
+Pour la livraison officielle, Koffi crée un tag annoté :
+
+```bash
+git tag -a v1.0.0 -m "Livraison officielle Kara"
+```
+
+Pour son repère personnel et temporaire, il crée un tag léger :
+
+```bash
+git tag essai-design
+```
+
+Raisonnement : `git show v1.0.0` affichera l'en-tête du tag (`Tagger`, `Date` et le message `"Livraison officielle Kara"`) avant les informations du commit. À l'inverse, `git show essai-design` affichera uniquement les informations du commit, car un tag léger ne stocke aucune métadonnée propre.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="tags-2">
+
+Aïcha a créé par erreur un tag annoté `v1.0.o` (avec la lettre `o` au lieu de `0`). Elle a ensuite enregistré deux nouveaux commits. Elle veut supprimer ce tag erroné et poser `v1.0.0` sur l'ancien commit `4b825dc`. Le message sera `"Version 1.0.0"`. Écris les deux commandes à exécuter.
+
+<Solution>
+
+```bash
+git tag -d v1.0.o
+git tag -a v1.0.0 4b825dc -m "Version 1.0.0"
+```
+
+Raisonnement : `git tag -d v1.0.o` supprime le tag mal nommé en local sans affecter les commits déjà enregistrés. Ensuite, passer l'identifiant `4b825dc` après le nom du tag permet d'attacher `v1.0.0` à cet ancien commit plutôt qu'au commit courant.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **tag** pose un nom fixe sur un commit précis pour retrouver une version stable sans retenir son identifiant[^pro-git-tags].
+- Préfère un **tag annoté** (`git tag -a v1.0.0 -m "..."`) pour les versions publiées : il enregistre le créateur, la date et un message[^pro-git-tags][^git-tag-doc].
+- Un **tag léger** (`git tag nom`) est un simple pointeur sans métadonnée, utile pour un repère temporaire en local[^pro-git-tags][^git-tag-doc].
+- `git tag` liste les tags par ordre alphabétique, `git show <tag>` les inspecte et `git tag -d <tag>` les supprime en local[^pro-git-tags].
+- Par défaut, `git push` n'envoie pas les tags vers un dépôt distant (tu verras comment les partager au chapitre 9)[^pro-git-tags].
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="Author identity unknown : Git refuse de créer le commit">
+
+**Symptôme :** Tu lances `git commit -m "Premier commit"` et Git échoue avec `Author identity unknown` et `Please tell me who you are`[^pro-git-setup].
+
+**Cause :** Ni `user.name` ni `user.email` n'ont été configurés pour ton utilisateur ni pour ce dépôt. Git ne peut pas fabriquer un commit anonyme[^pro-git-setup].
+
+**Correction :** Configure ton nom et ton e-mail avec `--global`, puis relance ton `git commit`[^pro-git-setup] :
+
+```bash
+git config --global user.name "Aïcha Diallo"
+git config --global user.email "aicha@karite-kara.tg"
+git commit -m "Premier commit"
+```
+
+</Erreur>
+
+<Erreur titre="Un éditeur inconnu (Vim) bloque le terminal">
+
+**Symptôme :** Tu tapes `git commit` sans `-m`. Le terminal se remplit de signes `~` à gauche et ignore tes frappes normales.
+
+**Cause :** `core.editor` n'est pas configuré, donc Git a lancé `Vim` (l'éditeur système par défaut) pour te demander un message[^pro-git-setup].
+
+**Correction :** Quitte `Vim` sans enregistrer en appuyant sur `Echap`, puis en tapant `:q!` suivi d'Entrée. Configure ensuite `core.editor` avec `nano` :
+
+```bash
+git config --global core.editor "nano"
+```
+
+</Erreur>
+
+<Erreur titre="nothing added to commit but untracked files present">
+
+**Symptôme :** Tu crées un fichier et tu lances directement `git commit -m "Premier essai"`. Git répond `nothing added to commit but untracked files present (use "git add" to track)`[^git-add].
+
+**Cause :** La staging area est vide. `git commit` n'enregistre que ce qui a été préparé dans la staging area, pas les fichiers non suivis[^git-add].
+
+**Correction :** Ajoute d'abord le fichier avec `git add`, puis relance le commit[^git-add] :
+
+```bash
+git add page.md
+git commit -m "Premier essai"
+```
+
+</Erreur>
+
+<Erreur titre="Un fichier ajouté dans .gitignore apparaît encore dans git status">
+
+**Symptôme :** Tu as ajouté `config.json` dans `.gitignore`, mais `git status` continue de l'afficher comme `modified` dès que tu le changes.
+
+**Cause :** Ce fichier était déjà suivi par Git avant que tu modifies `.gitignore`. Or `.gitignore` ne s'applique qu'aux fichiers non suivis[^git-doc-gitignore].
+
+**Correction :** Retire le fichier de l'index tout en le gardant sur ton PC avec `git rm --cached`, puis valide ce changement[^git-doc-gitignore][^git-doc-rm] :
+
+```bash
+git rm --cached config.json
+git commit -m "Stop tracking config.json"
+```
+
+</Erreur>
+
+<Erreur titre="fatal: tag 'v1.0.0' already exists">
+
+**Symptôme :** Tu lances `git tag -a v1.0.0 -m "Doublon"`. Git répond `fatal: tag 'v1.0.0' already exists`[^git-tag-doc].
+
+**Cause :** Un tag nommé `v1.0.0` existe déjà dans ton dépôt, et Git refuse d'écraser un nom existant par défaut[^git-tag-doc].
+
+**Correction :** Si c'est une nouvelle correction, incrémente le numéro de version (`v1.0.1`). Si tu voulais corriger un tag local pas encore partagé, supprime d'abord l'ancien avec `git tag -d v1.0.0` avant de le recréer[^git-tag-doc].
+
+</Erreur>
+
+<Resume>
+
+- Git est un gestionnaire de versions distribué (DVCS). Chaque PC garde tout l'historique en local sous forme d'instantanés, même sans Internet.
+- Configure `user.name`, `user.email`, `init.defaultBranch main` et `core.editor` avec `git config --global` avant ton premier commit.
+- Un cycle complet suit trois zones : modifie tes fichiers dans le dossier de travail, prépare-les avec `git add` dans la staging area, puis enregistre avec `git commit -m "..."`.
+- Inspecte ton dépôt avec `git status` (état courant), `git diff` (lignes modifiées), `git log` (historique) et `git show` (détail d'un commit).
+- Pour annuler sans casser : `git restore` annule des modifications locales non commitées, et `git revert` annule un commit passé en créant un nouveau commit inverse.
+- `git reset` déplace la branche (`--soft` garde la staging area, `--mixed` la vide, `--hard` écrase aussi le dossier de travail) : réserve-le aux commits locaux non partagés.
+- Liste les fichiers générés, environnements (`.venv/`) et secrets (`.env`) dans `.gitignore` ; utilise `git rm --cached` si un fichier était déjà suivi.
+- Pose des tags annotés (`git tag -a v1.0.0 -m "..."`) sur les commits stables pour retrouver facilement chaque version livrée.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **`.gitignore`** | — | Fichier texte placé dans un dépôt pour lister les fichiers et dossiers (comme `.venv/`) que Git doit ignorer | « guit-ig-nor » |
+| **commit** | — | Enregistrement d'un instantané des modifications dans Git, avec un message, une date et un auteur | « ko-mit » |
+| **dépôt** | *repository*, *repo* | Dossier suivi par Git qui contient les fichiers du projet et tout son historique dans `.git/` | « ri-po » |
+| **dossier de travail** | *working directory* | Dossier visible sur ton disque où tu crées et modifies les fichiers du projet | « weur-king di-rèk-to-ri » |
+| **dotfile** | fichier caché | Fichier ou dossier Linux dont le nom commence par un point (`.git/`, `.gitignore`), masqué par défaut par `ls` | « dot-faïl » |
+| **DVCS** | *Distributed Version Control System* | Gestionnaire de versions distribué (comme Git) où chaque PC garde une copie complète du dépôt | « dé-vé-cé-ès » |
+| **fichier suivi** | *tracked file* | Fichier déjà enregistré dans l'index ou dans un commit de Git, sur lequel `.gitignore` n'a plus d'effet | — |
+| **gestion de version** | *version control*, VCS | Enregistrement de l'évolution d'un projet pour suivre les changements et revenir à un état passé | — |
+| **hash** | empreinte SHA-1 | Identifiant unique de 40 caractères hexadécimaux calculé par Git pour chaque commit (affiché en version courte sur 7 caractères) | « hach » |
+| **HEAD** | sommet de la branche | Pointeur spécial de Git qui désigne la branche courante ou le commit actif | « hèd » |
+| **instantané** | *snapshot* | Photographie complète de l'état de tous les fichiers d'un projet enregistrée par Git à chaque commit | « snap-chot » |
+| **release** | version publiée | Version stable d'un projet livrée ou rendue publique, souvent marquée par un tag annoté | « ri-liz » |
+| **revert** | annulation par commit inverse | Création d'un nouveau commit (`git revert`) qui annule les changements d'un commit passé sans réécrire l'historique | « ri-veurt » |
+| **secret** | *secret* | Donnée sensible (mot de passe, clé d'API, jeton, `.env`) à ne jamais enregistrer dans un dépôt Git | — |
+| **somme de contrôle** | *checksum*, empreinte | Signature unique (SHA-1 dans Git) calculée d'après le contenu d'un fichier pour détecter toute altération | « tchèk-seum » |
+| **Source Control** | contrôle de source | Panneau de VS Code qui pilote Git visuellement pour trier, relire et faire un commit | « sours kon-trôl » |
+| **staging area** | zone d'attente, *index* | Zone intermédiaire où l'on place les modifications sélectionnées avec `git add` pour le prochain commit | « sté-djing é-ri-a » |
+| **tag** | étiquette | Repère fixe et nommé posé sur un commit précis de l'historique Git (léger ou annoté) | « tag » |
+| **tag annoté** | *annotated tag* | Objet Git complet qui pointe vers un commit et stocke auteur, date et message | — |
+| **tag léger** | *lightweight tag* | Simple pointeur nommé vers un commit, sans métadonnée propre | — |
+| **untracked** | non suivi | État d'un nouveau fichier que Git voit dans le dossier de travail mais n'a encore jamais enregistré dans un commit | « eun-trakt » |
+| **working tree** | répertoire de travail | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » |
+
+</Vocabulaire>
+
+[^pro-git-setup]: Scott Chacon et Ben Straub (Pro Git), [« Git - Paramétrage à la première utilisation de Git »](https://git-scm.com/book/fr/v2/D%C3%A9marrage-rapide-Param%C3%A9trage-%C3%A0-la-premi%C3%A8re-utilisation-de-Git) (français), consultée le 23 décembre 2026.
+[^git-add]: Git Project, [« Git - git-add Documentation »](https://git-scm.com/docs/git-add) (anglais), consultée le 23 décembre 2026.
+[^git-doc-gitignore]: Git SCM, [« Git - gitignore Documentation »](https://git-scm.com/docs/gitignore) (anglais), consultée le 23 décembre 2026.
+[^git-doc-rm]: Git SCM, [« Git - git-rm Documentation »](https://git-scm.com/docs/git-rm) (anglais), consultée le 23 décembre 2026.
+[^git-tag-doc]: Git Project, [« Git - git-tag Documentation »](https://git-scm.com/docs/git-tag) (anglais), consultée le 23 décembre 2026.
+[^progit-1-1]: Scott Chacon & Ben Straub (Pro Git), [« Git - À propos de la gestion de version »](https://git-scm.com/book/fr/v2/D%C3%A9marrage-rapide-%C3%80-propos-de-la-gestion-de-version) (français), consultée le 23 décembre 2026.
+[^progit-1-3]: Scott Chacon & Ben Straub (Pro Git), [« Git - Rudiments de Git »](https://git-scm.com/book/fr/v2/D%C3%A9marrage-rapide-Rudiments-de-Git) (français), consultée le 23 décembre 2026.
+[^git-config-doc]: The Git Project, [« Git - git-config Documentation »](https://git-scm.com/docs/git-config) (anglais), consultée le 23 décembre 2026.
+[^git-init]: Git Project, [« Git - git-init Documentation »](https://git-scm.com/docs/git-init) (anglais), consultée le 23 décembre 2026.
+[^git-commit]: Git Project, [« Git - git-commit Documentation »](https://git-scm.com/docs/git-commit) (anglais), consultée le 23 décembre 2026.
+[^progit-demarrer]: Scott Chacon et Ben Straub (Pro Git), [« Git - Démarrer un dépôt Git »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-D%C3%A9marrer-un-d%C3%A9p%C3%B4t-Git) (français), consultée le 3 décembre 2026.
+[^progit-enregistrer]: Scott Chacon et Ben Straub (Pro Git), [« Git - Enregistrer des modifications dans le dépôt »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Enregistrer-des-modifications-dans-le-d%C3%A9p%C3%B4t) (français), consultée le 23 décembre 2026.
+[^pro-git-historique]: Scott Chacon et Ben Straub (Pro Git), [« Git - Visualiser l’historique des validations »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Visualiser-l%E2%80%99historique-des-validations) (français), consultée le 23 décembre 2026.
+[^git-doc-status]: The Git Development Community, [« Git - git-status Documentation »](https://git-scm.com/docs/git-status) (anglais), consultée le 23 décembre 2026.
+[^git-doc-log]: The Git Development Community, [« Git - git-log Documentation »](https://git-scm.com/docs/git-log) (anglais), consultée le 23 décembre 2026.
+[^git-doc-diff]: The Git Development Community, [« Git - git-diff Documentation »](https://git-scm.com/docs/git-diff) (anglais), consultée le 23 décembre 2026.
+[^git-doc-show]: The Git Development Community, [« Git - git-show Documentation »](https://git-scm.com/docs/git-show) (anglais), consultée le 23 décembre 2026.
+[^git-restore]: Git / Software Freedom Conservancy, [« Git - git-restore Documentation »](https://git-scm.com/docs/git-restore) (anglais), consultée le 23 décembre 2026.
+[^git-revert]: Git / Software Freedom Conservancy, [« Git - git-revert Documentation »](https://git-scm.com/docs/git-revert) (anglais), consultée le 23 décembre 2026.
+[^git-checkout]: Git / Software Freedom Conservancy, [« Git - git-checkout Documentation »](https://git-scm.com/docs/git-checkout) (anglais), consultée le 23 décembre 2026.
+[^progit-annuler]: Scott Chacon et Ben Straub (Pro Git), [« Git - Annuler des actions »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Annuler-des-actions) (français), consultée le 23 décembre 2026.
+[^pro-git-reset]: Scott Chacon & Ben Straub (Pro Git), [« Git - Reset démystifié »](https://git-scm.com/book/fr/v2/Utilitaires-Git-Reset-d%C3%A9mystifi%C3%A9) (français), consultée le 23 décembre 2026.
+[^doc-git-reset]: Git Project, [« Git - git-reset Documentation »](https://git-scm.com/docs/git-reset) (anglais), consultée le 23 décembre 2026.
+[^github-doc-secrets]: GitHub Docs, [« Suppression de données sensibles dans un dépôt »](https://docs.github.com/fr/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) (français), consultée le 23 décembre 2026.
+[^pro-git-tags]: Scott Chacon et Ben Straub (Pro Git), [« Git - Étiquetage »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-%C3%89tiquetage) (français), consultée le 23 décembre 2026.

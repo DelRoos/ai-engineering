@@ -190,6 +190,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | Counter (le) | A | compteur (`collections.Counter`) | Sous-classe de dictionnaire du module `collections` qui compte les occurrences d'objets hachables et renvoie `0` pour toute clé absente | « kaoun-teur » | 0.1 |
 | court-circuit (le) | B | *short-circuit* | Évaluation paresseuse de `and` et `or` : Python s'arrête dès que le premier opérande suffit à déterminer le résultat | — | 0.1 |
 | `CSV` (le) | A | *Comma-Separated Values* | Format de fichier texte qui stocke un tableau dont les colonnes sont séparées par un caractère (virgule ou point-virgule) | « cé-èss-vé » | 0.1 |
+| DVCS (le) | A | *Distributed Version Control System* | Gestionnaire de versions distribué (comme Git) où chaque PC garde une copie complète du dépôt | « dé-vé-cé-ès » | 0.2 |
 | `EAFP` | A | *Easier to Ask for Forgiveness than Permission* | Style Python consistant à exécuter directement une opération et à attraper l'exception (`try` / `except`) si elle échoue | « i-a-èf-pi » | 0.1 |
 | early return (l', m.) | A | retour anticipé | Technique qui consiste à quitter tôt une fonction avec `return` dès qu'une condition particulière ou d'erreur est vérifiée, afin d'éviter les blocs imbriqués | « eur-li ri-teurne » | 0.1 |
 | `editable install` (l', m.) | A | installation en mode développement | Installation locale (`pip install -e .`) qui relie le dossier source à l'environnement Python sans copier les fichiers, rendant les modifications de code immédiatement actives | « é-di-ta-beul inn-stôl » | 0.1 |
@@ -218,6 +219,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | expression conditionnelle (l', f.) | B | *conditional expression*, opérateur ternaire | Expression de la forme `a if cond else b` qui évalue `cond` en premier et renvoie `a` si elle est vraie, sinon `b` | — | 0.1 |
 | expression génératrice (l', f.) | B | *generator expression* | Syntaxe proche d'une compréhension entre parenthèses qui produit ses valeurs une par une sans créer de liste en mémoire | — | 0.1 |
 | extension (de VS Code) (l', f.) | B | *extension* | Module qu'on ajoute à VS Code pour lui apprendre une chose de plus (WSL, Python). À ne pas confondre avec l'extension d'un fichier | — | 0.0 |
+| fichier suivi (le) | B | *tracked file* | Fichier déjà enregistré dans l'index ou dans un commit de Git, sur lequel `.gitignore` n'a plus d'effet | — | 0.2 |
 | `FileExistsError` (la) | A | erreur de fichier déjà existant | Exception (sous-classe d'`OSError`) levée lorsqu'on tente de créer un fichier ou un dossier qui existe déjà (notamment avec le mode `"x"` de `open()`) | « faïl-ég-zists-è-reur » | 0.1 |
 | `FileNotFoundError` (la) | A | erreur de fichier introuvable | Exception (sous-classe d'`OSError`) levée quand un fichier ou dossier demandé n'existe pas | « faïl-not-faound-è-reur » | 0.1 |
 | filtre (le) | B | *filter* | Clause `if` placée après un `for` dans une compréhension pour ne garder que les éléments qui vérifient une condition | — | 0.1 |
@@ -253,7 +255,9 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `grep` | A | — | Commande du terminal qui filtre les lignes d'un fichier ou d'un flux selon un motif | « grèp » | 0.2 |
 | groupe de capture (le) | B | *capturing group* | Sous-partie d'un motif entourée de parenthèses `(...)` dont le texte correspondant est récupérable avec `.group()` | — | 0.1 |
 | hachable | B | *hashable* | Se dit d'un objet dont l'empreinte numérique calculée par `hash()` ne change pas pendant sa vie, ce qui l'autorise comme clé de dictionnaire ou élément d'ensemble (`str`, `int`, `tuple` d'immuables) | — | 0.1 |
+| hash (le) | A | empreinte SHA-1 | Identifiant unique de 40 caractères hexadécimaux calculé par Git pour chaque commit (affiché en version courte sur 7 caractères) | « hach » | 0.2 |
 | hashable | A | hachable | Se dit d'un objet dont Python peut calculer une empreinte numérique fixe pendant l'exécution via `hash()` (`str`, `int`, `tuple` d'immuables) | « ha-cha-beul » | 0.1 |
+| HEAD (le) | A | sommet de la branche | Pointeur spécial de Git qui désigne la branche courante ou le commit actif | « hèd » | 0.2 |
 | héritage (l', m.) | B | *inheritance* | Mécanisme qui permet à une classe (sous-classe) de réutiliser et d'étendre les attributs et méthodes d'une classe parente | — | 0.1 |
 | historique (l', m.) | B | *history* | Liste des commandes déjà lancées dans le terminal ; la flèche Haut les rappelle | — | 0.0 |
 | identité (l', f.) | B | *identity* | Fait pour deux variables de désigner exactement le même objet en mémoire, testé avec `is` et `is not` | — | 0.1 |
@@ -269,6 +273,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | indice (l', m.) | B | *index* | Position numérique d'un élément dans une chaîne ou une liste, en commençant à `0` | — | 0.1 |
 | instance (l', f.) | B | *instance* | Objet concret fabriqué à partir d'une classe (`milk = Product()`) | — | 0.1 |
 | instanciation (l', f.) | B | *instantiation* | Action de créer une nouvelle instance en appelant une classe avec des parenthèses (`Product()`) | — | 0.1 |
+| instantané (l', m.) | B | *snapshot* | Photographie complète de l'état de tous les fichiers d'un projet enregistrée par Git à chaque commit | « snap-chot » | 0.2 |
 | instruction (l', f.) | B | *statement* | Ordre complet exécuté par Python qui réalise une action (`for`, `if`, `break`, affectation), à la différence d'une expression qui s'évalue en une valeur | — | 0.1 |
 | instruction conditionnelle (l', f.) | B | *conditional statement* | Instruction (`if`, `elif`, `else`) qui exécute un bloc de code seulement si une condition est vraie | — | 0.1 |
 | int | A | — | Type des nombres entiers en Python, sans virgule et à précision illimitée | « int » | 0.1 |
@@ -394,15 +399,18 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | référence (la) | B | *reference* | Lien entre un nom de variable et un objet en mémoire | — | 0.1 |
 | `regex` (la) | A | expression régulière (*regular expression*) | Petit langage de motifs qui décrit la forme d'un texte pour chercher, valider, extraire ou remplacer | « rè-guèks » | 0.1 |
 | règle LEGB (la) | B | *LEGB rule* | Ordre suivi par Python pour chercher un nom : Local, Enclosing (englobant), Global (module), puis Built-in (intégré) | « èl-e-djé-bé » | 0.1 |
+| release (la) | A | version publiée | Version stable d'un projet livrée ou rendue publique, souvent marquée par un tag annoté | « ri-liz » | 0.2 |
 | REPL (le) | A | *Read-Eval-Print Loop*, mode interactif | Boucle interactive qui lit une instruction, l'évalue, affiche le résultat puis recommence | « ré-peul » | 0.1 |
 | `requirements.txt` (le) | A | — | Fichier texte (UTF-8 par défaut) qui liste les packages et contraintes de version à installer avec `pip install -r` | « ri-kouaï-eur-ments-point-té-iks-té » | 0.1 |
 | responsabilité unique (la) | B | *single responsibility* | Principe selon lequel chaque classe ou fonction n'a qu'un seul rôle clair et une seule raison de changer | — | 0.1 |
 | return (le) | A | — | Mot-clé Python qui évalue une expression, quitte immédiatement la fonction en cours et transmet la valeur obtenue au code appelant | « ri-teurne » | 0.1 |
+| revert (le) | A | annulation par commit inverse | Commande Git (`git revert`) qui annule un commit passé en créant un nouveau commit inverse, sans réécrire l'historique | « ri-veurt » | 0.2 |
 | ruff | A | — | Linter Python rapide qui repère les erreurs de style et les règles enfreintes (`ruff check`) | « reuf » | 0.0 |
 | RuntimeError (la) | A | erreur d'exécution | Exception levée par Python quand une erreur survient pendant l'exécution d'une opération impossible, par exemple modifier la taille d'un dictionnaire pendant son parcours | « reune-taïm-è-reur » | 0.1 |
 | saisie utilisateur (la) | B | *user input* | Donnée tapée au clavier par la personne qui utilise le programme, lue avec `input()` | — | 0.1 |
 | saut de ligne (le) | B | *newline* | Caractère invisible qui fait passer à la ligne suivante ; `print` en ajoute un à la fin | « niou-laïne » | 0.1 |
 | script (le) | B | *script* | Programme enregistré dans un fichier (`.py` pour Python), qu'on lance d'un coup | « skript » | 0.1 |
+| secret (le) | A | *secret* | Donnée sensible (mot de passe, clé d'API, jeton, `.env`) à ne jamais enregistrer dans un dépôt Git | — | 0.2 |
 | `seed` (la) | A | graine | Valeur qui initialise un générateur pseudo-aléatoire pour fixer le point de départ d'une suite et la rendre reproductible | « sid » | 0.1 |
 | `self` | A | — | Premier paramètre d'une méthode d'instance par convention, qui reçoit automatiquement l'objet concerné | « sèlf » | 0.1 |
 | séparateur (le) | B | *delimiter*, *separator* | Caractère ou texte utilisé pour découper ou joindre des morceaux (`split(",")`, `";".join(...)`) | — | 0.1 |
@@ -415,6 +423,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `site-packages` (le) | A | — | Dossier d'un environnement Python (ou d'un `.venv`) où `pip` installe les packages tiers | « saït-pa-ki-djiz » | 0.1 |
 | slicing (le) | A | découpage par tranches | Extraction d'une partie d'une séquence (`liste[debut:fin:pas]`) qui renvoie une nouvelle séquence | « slaï-sing » | 0.1 |
 | snake_case (le) | A | — | Convention de nommage PEP 8 en minuscules avec des tirets bas entre les mots (`unit_price`) | « snèïk-kèïss » | 0.1 |
+| somme de contrôle (la) | B | *checksum*, empreinte | Signature unique (SHA-1 dans Git) calculée d'après le contenu d'un fichier pour détecter toute altération | « tchèk-seum » | 0.2 |
 | sous-classe (la) | B | *subclass* | Classe plus précise qui hérite du comportement d'une classe parente (par exemple `DailyLimitError` qui dérive de `MobileMoneyError`) | — | 0.1 |
 | sous-package (le) | B | *subpackage* | Package placé à l'intérieur d'un autre package pour organiser ses modules par thème | — | 0.1 |
 | sous-chaîne (la) | B | *substring* | Suite de caractères contenue dans une chaîne plus grande | — | 0.1 |
@@ -434,6 +443,9 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `SystemExit` (la) | A | sortie système | Exception (sous-classe de `BaseException`) levée quand un programme demande son arrêt avec `sys.exit()` | « sis-tèm-èg-zit » | 0.1 |
 | `sys.path` | A | — | Liste de chaînes de caractères contenant les dossiers où Python cherche les modules lors d'un import | « sis-point-pass » | 0.1 |
 | TabError (la) | A | erreur de tabulation | Exception (sous-classe d'`IndentationError`) levée quand un fichier mélange tabulations et espaces de façon ambiguë | — | 0.1 |
+| tag (le) | A | étiquette | Repère fixe et nommé posé sur un commit précis de l'historique Git (léger ou annoté) | « tag » | 0.2 |
+| tag annoté (le) | B | *annotated tag* | Objet Git complet qui pointe vers un commit et stocke auteur, date et message | — | 0.2 |
+| tag léger (le) | B | *lightweight tag* | Simple pointeur nommé vers un commit, sans métadonnée propre | — | 0.2 |
 | test (le) | B | *test* | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
 | test d'appartenance (le) | B | *membership test* | Opération qui vérifie avec `in` ou `not in` si une valeur appartient à un conteneur ou apparaît comme sous-chaîne dans un texte | — | 0.1 |
 | test unitaire (le) | B | *unit test* | Test qui vérifie le comportement d'une seule fonction isolée à partir d'entrées choisies | — | 0.1 |
@@ -472,6 +484,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | vue (de dictionnaire) (la) | B | *dictionary view*, *view object* | Objet dynamique renvoyé par `keys()`, `values()` ou `items()` qui reflète en direct le contenu du dictionnaire sans le copier | — | 0.1 |
 | `with` | A | — | Mot-clé Python qui exécute un bloc de code sous le contrôle d'un context manager pour garantir le nettoyage (comme la fermeture d'un fichier) | « ouiss » | 0.1 |
 | workflow (le) | A | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche | « weurk-flo » | 4.6 |
+| working tree (le) | A | répertoire de travail, *working directory* | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » | 0.2 |
 | wrapper (le) | A | enveloppe, fonction enveloppe | Fonction imbriquée définie à l'intérieur d'un décorateur pour encadrer l'appel de la fonction d'origine (`*args`, `**kwargs`) | « ra-peur » | 0.1 |
 | `yield` | A | — | Mot-clé Python qui met en pause une fonction génératrice et renvoie une valeur, en reprenant juste après au prochain `next()` | « yild » | 0.1 |
 | `yield from` | A | *subgenerator delegation* | Syntaxe Python qui délègue directement la production des valeurs à un autre itérable ou sous-générateur | « yild from » | 0.1 |
