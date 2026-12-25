@@ -81,7 +81,9 @@ def executer(cmd: list[str], cwd: Path, env: dict, timeout: int = 120) -> tuple[
         memoire = _memoire_max_windows(proc)
     else:
         import resource
-        memoire = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * 1024
+        # ru_maxrss is in bytes on macOS, in kilobytes on Linux.
+        maxrss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+        memoire = maxrss if sys.platform == "darwin" else maxrss * 1024
     return proc.returncode, sortie, duree, memoire
 
 
