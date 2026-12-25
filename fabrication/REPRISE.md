@@ -329,14 +329,15 @@ Section reconstituée le 25 décembre 2026 à partir des traces (`fabrication/00
 
 - **8 leçons** dans `00-fondations/02-outils/06-git-sur-ton-pc/` : `pourquoi-git`, `config-git`, `premier-commit`, `historique`, `annuler`, `reset`, `gitignore`, `tags` — chacune relue par un expert indépendant (`audits/relecture-1-expert.md`) ; bloquant de `config-git` (nom d'utilisateur et nom de machine réels dans les sorties) corrigé (`C:/Users/Public`). `premier-commit` n'a pas de `journal.md`.
 - **Assemblage et relecture Awa** : `ai-engineer/00-fondations/02-outils/cours/06-git-sur-ton-pc.mdx` (≈ 17 200 mots, 8 SVG copiés dans `assets/`), relecture Awa du 24 décembre (`relecture-eleve-chapitre-6.md` : 0 bloquant, 1 gênant et 4 confort corrigés, 1 confort signalé — chemins Windows dans `config-git` —, 16/16 mini-exercices réussis).
-- **5 exercices (`0.2-ex22` à `0.2-ex26`)** dans `ai-engineer/00-fondations/02-outils/exercices/` (`22-init-config-premier-commit` à `26-tags-de-version`). Aucun résultat de `check.py --production` n'est consigné dans les traces : à relancer.
-- **QCM** : `ai-engineer/00-fondations/02-outils/qcm/06-git-sur-ton-pc.yaml` (16 questions `0.2-q070` à `0.2-q085`, tirage 5, seuil 0.8). Résultat de `qcm.py --valider` non consigné : à relancer.
+- **5 exercices (`0.2-ex22` à `0.2-ex26`)** dans `ai-engineer/00-fondations/02-outils/exercices/` (`22-init-config-premier-commit` à `26-tags-de-version`). `check.py --production --details --chapitre 6` relancé le 25 décembre 2026 : solutions au vert (3,4 à 12,3 s, 40 à 47 Mo) ; mutants détectés 80 %, 90 %, **75 %**, 88 %, **78 %** (alertes `tests-faibles` sur `ex24` et `ex26` : surtout des `raise` supprimés et des `Or → And` non détectés, à renforcer). Le premier passage signalait 41 à 47 Go : erreur de mesure de `check.py` sur macOS (`ru_maxrss` en octets), corrigée le même jour.
+- **Contrôles du cours** (25 décembre 2026) : `contenu.py --executer` 0 bloquant, 1 alerte (phrases longues) ; **QCM** `ai-engineer/00-fondations/02-outils/qcm/06-git-sur-ton-pc.yaml` (16 questions `0.2-q070` à `0.2-q085`, tirage 5, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Verbe « commiter »** remplacé le 25 décembre 2026 dans les chapitres 5 et 6 (cours, QCM, exercices 22, 24 et 25, glossaire, leçons sources de `fabrication/`) : 44 remplacements, contrôles relancés à 0 bloquant.
 - **Glossaire** : 13 termes ajoutés dans `docs/glossaire.md` (`DVCS`, `fichier suivi`, `hash`, `HEAD`, `instantané`, `release`, `revert`, `secret`, `somme de contrôle`, `tag`, `tag annoté`, `tag léger`, `working tree`).
 
 ## Tâche suivante
 
 1. Validation complète du **module 0.0** et du **module 0.1 (chapitres 1–19)** par le mainteneur (lecture sur la plateforme, et relance de `python outils/production/visuel.py 0.1 --chapitre 19` avec accès à Google Fonts).
-2. Relancer les contrôles du **chapitre 6 de 0.2** (`contenu.py --executer`, `check.py --production --details` sur `ex22` à `ex26`, `qcm.py --valider`) et consigner leurs résultats ici et dans le journal de la fiche.
+2. Renforcer les tests de `0.2-ex24` et `0.2-ex26` (75 % et 78 % de mutants détectés), et consigner le chapitre 6 dans le journal des relectures de la fiche 0.2.
 3. Continuer le **module 0.2** (« Outils du développeur ») au **chapitre 7 (« Les branches »)** : 8 leçons (`branches`, `fusionner`, `conflits`, `rebase`, `cherry-pick`, `stash`, `messages-commit`, `workflows-branches`) ; exercices `0.2-ex27` à `ex31` ; QCM à partir de `0.2-q086`.
 
 ## Aperçu sur la plateforme
@@ -350,6 +351,5 @@ Section reconstituée le 25 décembre 2026 à partir des traces (`fabrication/00
 - Glossaire : catégories de « modèle » (B) et « injection de prompt » (B) à confirmer.
 - Fiche 0.2 : la case « 1. Fiche validée par le mainteneur » n'est pas cochée, alors que les chapitres 1 à 6 sont produits ; le journal des relectures de la fiche est vide. À valider et à remplir.
 - Fiches 0.1 et 0.2 : les cases 2 à 8 du circuit ne sont pas cochées, bien que le journal (0.1) et ce fichier (0.2) montrent les étapes faites ; toutes les leçons restent en `statut: brouillon` au lieu de `relu`.
-- Verbe « commiter » (et « commité(e)s ») : interdit par `docs/guide-pedagogique.md` § 3.1 et signalé par l'expert sur `gitignore`, il reste dans `cours/05-vscode-et-markdown.mdx`, `cours/06-git-sur-ton-pc.mdx` (leçon `reset` et cadre), `qcm/05-…` et `qcm/06-…`, et dans la définition de `Source Control` du glossaire. Correction proposée : « faire un commit », « non enregistré dans un commit ».
 - Longueur : les chapitres 3 (≈ 16 600 mots) et 6 (≈ 17 200 mots) de 0.2 dépassent la limite de 16 000 mots par chapitre.
 - Fiche 0.0 : 7 `TODO(vérifier)` restent dans le chapitre 1 (voir le tableau ci-dessus) ; 5 dans la fiche.
