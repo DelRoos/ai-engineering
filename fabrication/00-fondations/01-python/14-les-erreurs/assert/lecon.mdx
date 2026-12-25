@@ -1,0 +1,225 @@
+<Notion id="assert" titre="Vérifier une hypothèse : assert">
+
+Au marché de Sandaga, à Dakar, Fatou vend des sachets de beignets à 500 FCFA. Son neveu Ibrahima écrit une fonction qui applique une remise puis calcule le prix d'un sachet. Si une erreur de calcul produit un total négatif, le programme continue quand même. Il fausse alors toute la caisse du soir.
+
+Pour repérer ce type de bug interne dès qu'il apparaît, Python propose l'instruction **assert**. Elle pose une **assertion** (*assertion*), c'est-à-dire une condition que ton programme tient pour vraie[^python-ref-assert].
+
+### Comment fonctionne `assert`
+
+L'instruction `assert` s'écrit avec une condition, ou toute expression évaluée comme vraie ou fausse[^python-ref-assert]. Tu peux ajouter une virgule et un message d'erreur après cette expression[^python-ref-assert]. Si la condition est vraie, Python passe à la ligne suivante sans rien faire. Si elle est fausse, Python arrête le flux normal. Il lève alors l'exception **AssertionError**, qui signale l'échec d'une assertion[^python-doc-exceptions].
+
+Dans sa forme simple, `assert condition` vérifie uniquement la vérité de `condition`[^python-ref-assert]. Si le test échoue, le traceback affiche la ligne de code en cause. Dans sa forme étendue, `assert condition, message` transmet `message` comme argument à `AssertionError`[^python-ref-assert].
+
+Tu obtiens ainsi une phrase claire dans le message d'erreur. Il est inutile de recopier la condition testée dans ce texte. Python affiche déjà le code de l'expression qui a échoué dans la trace d'appels[^python-ref-assert].
+
+En Python, toutes les exceptions intégrées non fatales héritent de `Exception`[^python-doc-exceptions]. `AssertionError` fait partie de ces exceptions. En pratique, tu ne dois presque jamais attraper `AssertionError` avec un bloc `try ... except`. Seuls des outils spécialisés, comme `pytest` pour lancer des tests automatiques, l'interceptent. Dans un script ordinaire, une assertion qui échoue signale un bug dans ton propre code, pas un imprévu normal.
+
+### Le mécanisme interne : `__debug__` et l'option `-O`
+
+Sous le capot, Python ne traite pas `assert` comme un simple `if ...: raise` ordinaire. L'instruction `assert condition, message` équivaut à tester d'abord la constante intégrée `__debug__`[^python-ref-assert]. Si `__debug__` vaut `True`, Python teste `if not condition:` et lève `AssertionError(message)` quand `condition` est fausse[^python-ref-assert].
+
+La valeur de `__debug__` est fixée une seule fois au démarrage de l'interpréteur[^python-ref-assert]. En fonctionnement normal, elle vaut `True`[^python-ref-assert]. Tu ne peux pas la modifier dans un script. Tenter de réaffecter `__debug__` déclenche une `SyntaxError`[^python-doc-constants].
+
+Si tu lances ton script avec l'option `-O` (`python -O script.py`), `__debug__` passe à `False`[^python-ref-assert]. Python n'émet alors aucun code pour les instructions `assert` quand il prépare le programme avant l'exécution[^python-ref-assert]. Elles disparaissent complètement de l'exécution. Un bloc placé sous `if __debug__:` disparaît aussi. Il sert par exemple à afficher des journaux de débogage détaillés[^python-doc-cmdline].
+
+Tu peux aussi activer ce mode optimisé avec `PYTHONOPTIMIZE`[^python-doc-cmdline]. Une variable d'environnement est un réglage du terminal transmis à Python avant son lancement. Par exemple, `PYTHONOPTIMIZE=1` équivaut à `-O`, et `PYTHONOPTIMIZE=2` équivaut à `-OO`[^python-doc-cmdline]. L'option `-OO` applique `-O` et supprime en plus les docstrings[^python-doc-cmdline].
+
+Par conséquent, une instruction `assert` ne doit jamais modifier une donnée, comme avec `assert items.pop() > 0`. Avec `-O`, l'appel à `pop()` ne serait même plus exécuté[^python-ref-assert].
+
+### `assert` ou `if ...: raise ValueError(...)` ?
+
+Cette suppression automatique avec `-O` impose une règle stricte. Tu ne dois jamais utiliser `assert` pour valider une donnée venue de l'extérieur. Une saisie au clavier, une ligne d'un fichier CSV ou un prix envoyé par un utilisateur peuvent être invalides. Si tu les vérifies avec `assert`, un lancement avec `python -O` supprime toute protection[^python-doc-cmdline].
+
+De la même façon, n'utilise jamais `assert` pour vérifier des droits d'accès ou une permission. En mode optimisé, n'importe qui pourrait contourner le contrôle sans déclencher d'erreur.
+
+Pour toute entrée externe, écris toujours une condition explicite : `if condition_invalide: raise ValueError("...")`. Ce contrôle reste actif dans tous les cas, en mode normal comme avec `-O`. En cas de donnée fausse, le programme rejette l'entrée proprement avec une `ValueError`. Il évite ainsi de planter plus loin ou de laisser passer une valeur absurde.
+
+Réserve donc `assert` aux invariants internes du programme. Un invariant est une propriété qui doit rester vraie à un endroit précis du code. Il suppose que les fonctions précédentes ont déjà fait leur travail. Par exemple, après avoir appliqué une remise déjà validée, le prix net ne peut jamais devenir négatif. Si cela arrive, ce n'est pas la faute de l'utilisateur : c'est un bug dans ton code.
+
+Pense aux traits de contrôle à la craie sur la planche d'un menuisier à Dakar. Pendant la fabrication, ces repères l'aident à voir tout de suite une coupe de travers. Avant de livrer l'armoire, il ponce la craie, mais laisse la serrure en place. En Python, `assert` joue le rôle de la craie, et `if ...: raise ValueError(...)` celui de la serrure. L'analogie s'arrête sur un point : l'option `-O` efface toutes les assertions d'un coup sans toucher au code source[^python-ref-assert].
+
+![Schéma à deux colonnes comparant les données externes, validées par if ...: raise ValueError(...) et toujours actives, aux invariants internes, vérifiés par assert et ignorés avec l'option -O](./assets/assert-schema.svg)
+
+<Exemple titre="Exemple 1 : vérifier un invariant interne avec assert">
+
+Ibrahima écrit une fonction qui calcule le prix net d'un lot de beignets après une remise. Il suppose que le prix net reste toujours positif ou nul. Il pose une assertion pour repérer tout bug de calcul.
+
+```python title="prix_net.py"
+def compute_net_total(gross_total: int, discount: int) -> int:
+    # Calcul interne du montant après remise
+    net_total = gross_total - discount
+    assert net_total >= 0, f"Montant net négatif : {net_total}"
+    return net_total
+
+
+print(compute_net_total(2500, 500))
+print(compute_net_total(1000, 1500))
+```
+
+```text
+2000
+AssertionError: Montant net négatif : -500
+```
+
+Le premier appel affiche `2000` sans aucun message supplémentaire. Au second appel, la remise dépasse le montant brut et `net_total` vaut `-500`. L'assertion échoue et Python lève `AssertionError` avec le message fourni (les lignes intermédiaires du traceback ne sont pas reproduites ici).
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : séparer validation externe et invariant interne">
+
+Dans le programme complet de la boutique, Fatou saisit le nombre de sachets vendus. L'entrée externe est contrôlée avec `if ...: raise ValueError(...)`. Ensuite, le calcul interne vérifie son invariant avec `assert`.
+
+```python title="caisse_sandaga.py"
+def compute_unit_price(total_fcfa: int, bags_count: int) -> float:
+    # Validation d'une donnée externe : toujours active, même avec -O
+    if bags_count <= 0:
+        raise ValueError("Le nombre de sachets doit être strictement positif.")
+    if total_fcfa < 0:
+        raise ValueError("Le total encaissé ne peut pas être négatif.")
+
+    unit_price = total_fcfa / bags_count
+    # Invariant interne : une division de montants positifs reste positive
+    assert unit_price >= 0
+    return unit_price
+
+
+print(compute_unit_price(3000, 6))
+print(compute_unit_price(3000, 0))
+```
+
+```text
+500.0
+ValueError: Le nombre de sachets doit être strictement positif.
+```
+
+Si quelqu'un passe `0` sachet, la fonction lève `ValueError` avant même le calcul. En lançant ce même script avec `python -O caisse_sandaga.py`, Python ignore `assert unit_price >= 0`, mais les deux blocs `if` continuent de protéger la caisse.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège des parenthèses autour d'assert">
+
+Quand un message est long, on est tenté d'entourer la condition et le message de parenthèses. En Python, cette écriture crée un tuple à deux éléments, qui est toujours vrai.
+
+```python title="piege_parentheses.py"
+total_fcfa = -500
+
+# Mauvaise écriture : Python évalue un tuple non vide (toujours vrai)
+assert (total_fcfa >= 0, "Total négatif")
+print("Cette ligne s'affiche malgré le total négatif !")
+```
+
+```text
+Cette ligne s'affiche malgré le total négatif !
+```
+
+Python affiche d'abord un avertissement `SyntaxWarning: assertion is always true, perhaps remove parentheses?` dans le terminal, puis exécute le `print` sans lever `AssertionError`. Le tuple `(-500 >= 0, "Total négatif")` contient deux éléments, donc il vaut toujours vrai dans un test booléen. Il ne faut jamais mettre de parenthèses autour de la paire condition-message.
+
+</Exemple>
+
+<Erreur titre="assert (condition, message) ne déclenche jamais d'erreur">
+
+**Symptôme** : l'instruction `assert (total >= 0, "Total invalide")` affiche un `SyntaxWarning`, puis laisse passer `total = -500` sans lever d'`AssertionError`.
+
+**Cause** : les parenthèses transforment la condition et le message en un tuple à deux éléments. Or, tout tuple non vide est évalué comme vrai en Python.
+
+**Correction** : retire les parenthèses extérieures et sépare la condition et le message par une virgule. Si le message est long, entoure le texte seul de parenthèses : `assert cond, ("...")`.
+
+```python title="correction_parentheses.py"
+total_fcfa = -500
+assert total_fcfa >= 0, (
+    "Total négatif"
+)
+```
+
+```text
+AssertionError: Total négatif
+```
+
+</Erreur>
+
+<Erreur titre="Une vérification de saisie disparaît en mode -O">
+
+**Symptôme** : une fonction accepte soudain une quantité nulle ou négative quand le script est exécuté avec `python -O`.
+
+**Cause** : l'instruction `assert quantity > 0` a été utilisée pour valider une donnée externe. Or l'option `-O` supprime toutes les assertions à la compilation[^python-ref-assert][^python-doc-cmdline].
+
+**Correction** : remplace `assert` par un test `if` qui lève `ValueError`. Ce contrôle reste actif quel que soit le mode de lancement de Python.
+
+```python title="correction_validation.py"
+def record_sale(quantity: int) -> int:
+    # Toujours valider les entrées externes avec if + raise
+    if quantity <= 0:
+        raise ValueError("La quantité doit être supérieure à zéro.")
+    return quantity * 500
+
+
+print(record_sale(0))
+```
+
+```text
+ValueError: La quantité doit être supérieure à zéro.
+```
+
+</Erreur>
+
+<MiniExercice id="assert-1">
+
+Pour chacun des trois contrôles suivants dans l'outil de caisse de Fatou, choisis entre `assert` et `if ...: raise ValueError(...)`. Justifie chaque réponse en une phrase.
+
+1. Vérifier que le prix saisi au clavier par l'utilisateur est supérieur à zéro.
+2. Vérifier le prix final dans une fonction interne après une remise déjà bornée entre 0 % et 50 %.
+3. Vérifier qu'une ligne lue dans un fichier CSV contient bien trois colonnes avant de la convertir.
+
+<Solution>
+
+1. **`if ...: raise ValueError(...)`** : une saisie utilisateur vient de l'extérieur. Elle peut être fausse même si le code n'a aucun bug. Il faut donc que ce contrôle reste actif avec `-O`.
+2. **`assert`** : la remise a déjà été bornée en amont. Un prix final négatif ne peut venir que d'un bug interne dans le calcul de la fonction.
+3. **`if ...: raise ValueError(...)`** : un fichier CSV est une donnée externe. Il peut être corrompu ou modifié à la main, donc il faut le valider sans `assert`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="assert-2">
+
+Ibrahima a écrit la fonction suivante pour calculer le prix moyen d'un beignet dans une boîte. On suppose que `box_price` vient déjà d'un calcul interne validé, mais que `count` est saisi par l'utilisateur. Corrige les deux erreurs de conception de cette fonction.
+
+```python title="exercice_assert.py"
+def average_beignet_price(box_price: int, count: int) -> float:
+    assert (count > 0, "Le nombre de beignets doit être positif")
+    average = box_price / count
+    assert (average >= 0, "Prix moyen négatif")
+    return average
+```
+
+<Solution>
+
+La première ligne valide `count`, qui est une donnée saisie par l'utilisateur. Il faut la remplacer par `if count <= 0: raise ValueError(...)` pour qu'elle reste active même avec `-O`. De plus, les deux instructions `assert` utilisent des parenthèses autour du couple condition-message. Python crée alors des tuples toujours vrais. Il faut donc retirer les parenthèses du second `assert`, qui vérifie l'invariant interne sur `average`.
+
+```python title="exercice_assert_solution.py"
+def average_beignet_price(box_price: int, count: int) -> float:
+    # Entrée externe : toujours vérifiée, même avec python -O
+    if count <= 0:
+        raise ValueError("Le nombre de beignets doit être positif.")
+    average = box_price / count
+    # Invariant interne : sans parenthèses autour du couple condition, message
+    assert average >= 0, "Prix moyen négatif"
+    return average
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `assert condition, message` lève `AssertionError` si `condition` est fausse, et ne fait rien si elle est vraie.
+- Avec `python -O`, `__debug__` vaut `False` et Python supprime toutes les instructions `assert` avant l'exécution.
+- Utilise `assert` uniquement pour vérifier des invariants internes et repérer des bugs du programme.
+- Utilise `if ...: raise ValueError(...)` pour valider toute donnée externe (saisie, fichier, argument d'utilisateur).
+- N'entoure jamais la condition et le message d'un `assert` par des parenthèses : cela forme un tuple non vide toujours vrai.
+
+</Notion>
+
+[^python-ref-assert]: Python Software Foundation, [« 7. Simple statements — The assert statement »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-cmdline]: Python Software Foundation, [« 1. Command line and environment »](https://docs.python.org/3/using/cmdline.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-constants]: Python Software Foundation, [« Built-in Constants »](https://docs.python.org/3/library/constants.html) (anglais), consultée le 17 décembre 2026.

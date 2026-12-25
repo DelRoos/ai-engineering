@@ -1,0 +1,266 @@
+<Notion id="droits" titre="Les droits sur les fichiers">
+
+À Lomé, Koffi et Aïcha préparent la mise en ligne du site de la coopérative de karité de Kara. Aïcha vient d'écrire un script nommé `deploy.sh` pour envoyer les pages sur le serveur. Elle tape `./deploy.sh` dans son terminal, et le système lui répond aussitôt `Permission denied`. En parallèle, elle veut empêcher que d'autres comptes sur le serveur modifient le fichier de configuration du site.
+
+Pour débloquer son script et protéger sa configuration, tu dois gérer les **droits** (*permissions*) sous Linux[^gnu-mode-structure].
+
+### Lire les droits avec `ls -l`
+
+Sous Linux, chaque fichier et chaque dossier appartient à un utilisateur précis et à un groupe d'utilisateurs[^gnu-mode-structure]. Le système distingue donc trois catégories d'accès[^gnu-mode-structure] :
+
+- **u** (*user*) : le propriétaire du fichier[^man-chmod].
+- **g** (*group*) : les autres membres du groupe associé au fichier[^man-chmod].
+- **o** (*others*) : tous les autres utilisateurs du système[^man-chmod].
+
+Pour voir ces informations, lance `ls -l`. Au début de chaque ligne, `ls -l` affiche dix caractères dans le cas standard. Viennent ensuite le nombre de liens, le propriétaire, le groupe, la taille, la date et le nom[^gnu-ls].
+
+Le premier caractère indique le type de l'élément[^gnu-ls] :
+
+- `-` désigne un fichier ordinaire[^gnu-ls].
+- `d` désigne un dossier (*directory*)[^gnu-ls].
+- `l` désigne un lien symbolique (un raccourci vers un autre chemin)[^gnu-ls].
+
+Les neuf caractères suivants forment trois blocs de trois lettres : `u`, `g`, puis `o`[^gnu-mode-structure]. Dans chaque bloc, l'ordre reste fixe : `r` (*read*, lecture), `w` (*write*, écriture) et `x` (*execute*, exécution)[^man-chmod]. Un tiret `-` à la place d'une lettre signifie que ce droit est absent[^gnu-ls].
+
+Par exemple, `-rw-r--r--` décrit un fichier ordinaire (`-`). Le propriétaire a la lecture et l'écriture (`rw-`). Le groupe a seulement la lecture (`r--`). Les autres ont aussi seulement la lecture (`r--`).
+
+### Fichier vs dossier : le rôle clé du droit `x`
+
+Les trois lettres `r`, `w` et `x` existent aussi bien sur les fichiers que sur les dossiers[^gnu-mode-structure]. Mais leur effet concret change selon la nature de l'élément[^gnu-mode-structure] :
+
+| Droit | Sur un fichier ordinaire | Sur un dossier |
+| --- | --- | --- |
+| `r` (lecture) | Lire le contenu du fichier[^gnu-mode-structure] | Lister les noms contenus dans le dossier (`ls`)[^gnu-mode-structure] |
+| `w` (écriture) | Modifier le contenu du fichier[^gnu-mode-structure] | Créer ou supprimer des fichiers dans ce dossier[^gnu-mode-structure] |
+| `x` (exécution) | Lancer le fichier comme un programme[^gnu-mode-structure] | Entrer dans le dossier (`cd`) et accéder à ses fichiers[^gnu-mode-structure] |
+
+Ce tableau révèle un point souvent piégeux pour les débutants. Sur un dossier, le droit `x` ne sert pas à « exécuter » le dossier. Il donne le droit de le traverser pour atteindre ce qu'il contient[^gnu-mode-structure].
+
+Sans le droit `x` sur un dossier, tu ne peux pas faire `cd` dedans. Tu ne peux pas non plus ouvrir un fichier dedans, même avec `r` sur ce fichier[^man-path-resolution]. Inversement, avec `x` sans `r`, tu peux ouvrir un fichier dont tu connais le nom exact[^man-path-resolution]. En revanche, `ls` refusera d'afficher la liste du dossier[^gnu-mode-structure].
+
+### Pourquoi `Permission denied` apparaît
+
+Chaque fois que tu lances une commande sur un fichier ou un dossier, le système vérifie ton compte. Il regarde d'abord si tu es le propriétaire (`u`)[^man-path-resolution]. Sinon, il regarde si tu appartiens au groupe du fichier (`g`)[^man-path-resolution]. Dans le cas contraire, il applique les droits des autres (`o`)[^man-path-resolution].
+
+Si le droit demandé manque dans ta catégorie, le noyau Linux bloque l'action. Le programme reçoit alors le code d'erreur `EACCES`, que le terminal affiche sous la forme `Permission denied`[^glibc-errors]. Ce message veut dire que le fichier existe bien, mais que tes droits actuels interdisent l'opération tentée[^glibc-errors].
+
+### Modifier les droits avec `chmod`
+
+Pour modifier les droits d'un fichier ou d'un dossier, tu utilises la commande **chmod** (*change mode*)[^man-chmod]. Elle accepte deux notations : le mode symbolique et le mode octal[^man-chmod]. Seul le propriétaire du fichier ou un compte privilégié (`root`) peut changer ses droits[^man-chmod-2].
+
+#### Le mode symbolique (`u+x`, `go-w`)
+
+Le mode symbolique est très lisible parce qu'il modifie un droit précis sans toucher aux autres[^man-chmod]. Il s'écrit en trois morceaux collés : qui (`u`, `g`, `o` ou `a`), l'opérateur, puis les droits (`r`, `w`, `x`)[^man-chmod]. L'opérateur vaut `+` pour ajouter, `-` pour retirer, ou `=` pour fixer exactement[^man-chmod].
+
+- `chmod u+x deploy.sh` ajoute le droit d'exécution au propriétaire uniquement[^man-chmod].
+- `chmod go-w config.env` retire le droit d'écriture au groupe et aux autres[^man-chmod].
+- `chmod a+r README.md` donne le droit de lecture à tout le monde (`a` vaut pour `ugo`)[^man-chmod].
+
+Tu peux combiner plusieurs changements en les séparant par une virgule, sans espace : `chmod u+x,go-w deploy.sh`[^man-chmod].
+
+#### Le mode octal (`755`, `644`)
+
+Le mode octal utilise trois chiffres entre `0` et `7` : pour `u`, `g` et `o`[^gnu-numeric-modes]. Chaque droit vaut un nombre fixe : `r` vaut `4`, `w` vaut `2` et `x` vaut `1`[^gnu-numeric-modes]. Pour obtenir le chiffre d'un bloc, tu additionnes les valeurs des droits voulus[^gnu-numeric-modes] :
+
+- `7` (`4 + 2 + 1`) donne `rwx` (tous les droits)[^gnu-numeric-modes].
+- `5` (`4 + 0 + 1`) donne `r-x` (lecture et exécution).
+- `6` (`4 + 2 + 0`) donne `rw-` (lecture et écriture).
+- `4` (`4 + 0 + 0`) donne `r--` (lecture seule).
+- `0` (`0 + 0 + 0`) ne donne aucun droit (`---`)[^gnu-numeric-modes].
+
+Deux combinaisons reviennent sans cesse dans les projets web et Python :
+
+- `chmod 755 deploy.sh` règle `rwxr-xr-x`. Le propriétaire fait tout ; le groupe et les autres peuvent lire et exécuter. C'est le réglage classique des scripts et des dossiers publics.
+- `chmod 644 config.env` règle `rw-r--r--`. Le propriétaire lit et modifie ; le groupe et les autres lisent seulement. C'est le réglage classique des fichiers de texte, pages HTML ou scripts Python importés.
+
+Contrairement au mode symbolique, le mode octal remplace d'un coup les neuf bits de droits[^gnu-numeric-modes]. Il ne tient pas compte des droits précédents[^gnu-numeric-modes].
+
+<Attention>
+
+N'applique jamais `chmod 777` par réflexe pour faire disparaître une erreur. Ce mode donne à tous les utilisateurs du système le droit de modifier ou d'exécuter ton fichier. Sur un serveur partagé, c'est une faille de sécurité directe.
+
+</Attention>
+
+### Changer de propriétaire avec `chown`
+
+Parfois, les droits `rwx` sont bons, mais le fichier appartient au mauvais compte. Par exemple, un fichier créé avec `sudo` appartient souvent à `root`. Dans ce cas, `chmod` ne suffit pas pour te rendre la propriété du fichier.
+
+La commande **chown** (*change owner*) sert à changer le propriétaire, le groupe, ou les deux à la fois[^gnu-chown]. Sa syntaxe courante s'écrit `chown utilisateur:groupe fichier`[^gnu-chown]. Par exemple, `sudo chown aicha:karite deploy.sh` donne le fichier à l'utilisateur `aicha` et au groupe `karite`[^gnu-chown]. Seul un compte privilégié (`root`, via `sudo`) peut transférer un fichier à un autre utilisateur[^man-chown-2].
+
+### L'analogie du bâtiment de la coopérative
+
+Imagine le bâtiment de la coopérative à Kara. Trois badges existent : la directrice (`u`), l'équipe (`g`) et les visiteurs (`o`). Chaque badge porte trois cases.
+
+La case `r` autorise à lire le tableau d'affichage. La case `w` autorise à écrire dessus. La case `x` permet d'actionner une machine ou d'ouvrir un bureau. Sans `x` sur la porte d'un bureau, tu restes bloqué dans le couloir. Tu ne peux pas lire le cahier dedans, même avec `r` sur ce cahier.
+
+Cette analogie a une limite claire. Dans la vie réelle, la directrice peut prêter son badge à un stagiaire. Sous Linux, un fichier n'a qu'un propriétaire et qu'un groupe. Seul le propriétaire ou `root` modifie les droits avec `chmod`[^man-chmod-2].
+
+![Schéma de lecture des droits ls -l : le premier caractère indique le type (- pour fichier, d pour dossier), suivi de trois blocs de trois lettres pour le propriétaire (u), le groupe (g) et les autres (o), avec les valeurs octales r=4, w=2, x=1 (exemple rwxr-xr-x = 755).](./assets/droits-schema.svg)
+
+<Exemple titre="Exemple 1 : lire ls -l et rendre un script exécutable avec chmod u+x">
+
+Aïcha vient de créer `deploy.sh` dans son dossier de projet sous Ubuntu. Elle tente de le lancer, puis inspecte ses droits avec `ls -l`. Elle ajoute ensuite le droit d'exécution avec `chmod u+x`.
+
+```bash
+./deploy.sh
+ls -l deploy.sh
+chmod u+x deploy.sh
+ls -l deploy.sh
+./deploy.sh
+```
+
+Exemple de sortie conforme au manuel GNU Coreutils et à Ubuntu 24.04 (relevé le 23 décembre 2026)[^gnu-ls][^man-chmod] :
+
+```text
+bash: ./deploy.sh: Permission denied
+-rw-r--r-- 1 aicha aicha 142 Dec 23 09:15 deploy.sh
+-rwxr--r-- 1 aicha aicha 142 Dec 23 09:15 deploy.sh
+Déploiement du site de Kara terminé.
+```
+
+Au départ, `ls -l` affiche `-rw-r--r--` : le fichier ordinaire (`-`) n'a aucun `x`. Après `chmod u+x`, seul le premier bloc passe à `rwx`, ce qui suffit à Aïcha pour exécuter `./deploy.sh`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : sécuriser une configuration avec go-w et régler 755 / 644">
+
+Koffi et Aïcha partagent un dossier de projet sur le serveur de la coopérative. Koffi vérifie les droits du fichier `config.env` et du script `deploy.sh`. Il retire l'écriture à `g` et `o` sur `config.env` avec `chmod go-w`. Ensuite, il passe `deploy.sh` en `755` pour que l'équipe puisse aussi l'exécuter.
+
+```bash
+ls -l config.env deploy.sh
+chmod go-w config.env
+chmod 755 deploy.sh
+ls -l config.env deploy.sh
+```
+
+Exemple de sortie conforme au manuel GNU Coreutils et à Ubuntu 24.04 (relevé le 23 décembre 2026)[^gnu-ls][^man-chmod] :
+
+```text
+-rw-rw-rw- 1 koffi karite 210 Dec 23 09:20 config.env
+-rwx------ 1 koffi karite 142 Dec 23 09:20 deploy.sh
+-rw-r--r-- 1 koffi karite 210 Dec 23 09:22 config.env
+-rwxr-xr-x 1 koffi karite 142 Dec 23 09:22 deploy.sh
+```
+
+Avant le réglage, tout le monde pouvait modifier `config.env` (`rw-rw-rw-`). Après `chmod go-w`, seul `koffi` garde le droit `w` (`chmod 644` aurait donné le même résultat). De son côté, `deploy.sh` passe en `rwxr-xr-x` (`755`). Le groupe `karite` et les autres peuvent désormais le lire et le lancer.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège du droit x sur un dossier">
+
+Koffi crée un dossier `archives_kara` pour ranger les factures de la coopérative. Il essaie d'appliquer `chmod 644 archives_kara` en pensant le protéger en lecture seule. Il tente ensuite d'entrer dans le dossier avec `cd`.
+
+```bash
+chmod 644 archives_kara
+ls -ld archives_kara
+cd archives_kara
+chmod 755 archives_kara
+cd archives_kara
+```
+
+Exemple de sortie conforme au manuel GNU Coreutils et à Ubuntu 24.04 (relevé le 23 décembre 2026)[^gnu-ls][^man-chmod] :
+
+```text
+drw-r--r-- 2 koffi karite 4096 Dec 23 09:30 archives_kara
+bash: cd: archives_kara: Permission denied
+```
+
+Avec `644`, le dossier `archives_kara` (`d` au début) n'a plus le droit `x`. `ls -ld` montre `drw-r--r--` : même `koffi`, pourtant propriétaire, reçoit `Permission denied` quand il tape `cd archives_kara`. En rétablissant `755` (`drwxr-xr-x`), il peut de nouveau entrer dans le dossier.
+
+</Exemple>
+
+<Erreur titre="bash: ./deploy.sh: Permission denied">
+
+**Symptôme :** Tu lances `./deploy.sh` et le terminal affiche `bash: ./deploy.sh: Permission denied`[^glibc-errors].
+
+**Cause :** Le fichier est un fichier texte ordinaire (`-rw-r--r--`), sans le droit d'exécution `x` pour ton utilisateur[^gnu-mode-structure].
+
+**Correction :** Ajoute le droit `x` au propriétaire avec `chmod u+x deploy.sh`[^man-chmod], puis relance `./deploy.sh`.
+
+</Erreur>
+
+<Erreur titre="chmod 644 sur un dossier bloque l'accès">
+
+**Symptôme :** Après avoir appliqué `chmod 644` sur un dossier (souvent avec `chmod -R 644 .`), `cd dossier` échoue avec `Permission denied`.
+
+**Cause :** Le mode `644` (`rw-r--r--`) retire le bit `x`[^gnu-numeric-modes]. Or, sur un dossier, le droit `x` est indispensable pour le traverser et accéder aux fichiers qu'il contient[^gnu-mode-structure].
+
+**Correction :** Applique `chmod 755` sur les dossiers pour garder `rwx` chez le propriétaire et `r-x` chez les autres :
+
+```bash
+chmod 755 mon_dossier
+```
+
+</Erreur>
+
+<MiniExercice id="droits-1">
+
+Koffi affiche les droits d'un fichier de tarifs avec `ls -l` et obtient la ligne suivante :
+
+```text
+-rw-r----- 1 koffi karite 420 Dec 23 09:10 tarifs.csv
+```
+
+Indique s'il s'agit d'un fichier ou d'un dossier. Précise ensuite ce que peuvent faire `koffi`, un membre du groupe `karite` et un autre utilisateur.
+
+<Solution>
+
+Le premier caractère est `-` : c'est un fichier ordinaire[^gnu-ls].
+
+- `koffi` (bloc `u` : `rw-`) peut lire et modifier le fichier, mais pas l'exécuter.
+- Un membre du groupe `karite` (bloc `g` : `r--`) peut seulement le lire.
+- Un autre utilisateur (bloc `o` : `---`) n'a aucun droit : ni lecture, ni écriture, ni exécution.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="droits-2">
+
+Aïcha a un script `backup.sh` dont les droits actuels sont `-rw-r--r--` (`644`). Elle veut donner les droits `rwxr-xr--`. Ce réglage donne tout à elle, lecture et exécution au groupe, et lecture seule aux autres. Écris la commande `chmod` en mode symbolique (à partir des droits actuels), puis son équivalent en mode octal.
+
+<Solution>
+
+En mode symbolique, pars de `rw-r--r--`. Il suffit d'ajouter `x` à `u` et `g`, sans toucher à `o` :
+
+```bash
+chmod ug+x backup.sh
+```
+
+En mode octal, additionne `r=4`, `w=2`, `x=1` par bloc (`u=7`, `g=5`, `o=4`) :
+
+```bash
+chmod 754 backup.sh
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `ls -l` affiche le type (`-` fichier, `d` dossier) puis les droits `rwx` pour `u`, `g` et `o`[^gnu-ls][^gnu-mode-structure].
+- Sur un fichier, `x` permet de l'exécuter comme programme[^gnu-mode-structure]. Sur un dossier, `x` permet d'y entrer et d'accéder à ses fichiers[^gnu-mode-structure].
+- `chmod` modifie les droits en mode symbolique (`u+x`, `go-w`) ou en mode octal (`r=4`, `w=2`, `x=1`, d'où `755` et `644`)[^man-chmod][^gnu-numeric-modes].
+- Quand un droit manque pour ton compte, le système renvoie `Permission denied` (`EACCES`)[^glibc-errors].
+- `chown utilisateur:groupe fichier` change le propriétaire ou le groupe d'un fichier[^gnu-chown].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **chmod** | *change mode* | Commande Linux qui modifie les droits d'accès (`rwx`) d'un fichier ou d'un dossier, en mode symbolique ou octal | « cé-ach-mod » |
+| **chown** | *change owner* | Commande Linux qui modifie l'utilisateur propriétaire ou le groupe associé à un fichier ou un dossier | « cé-ach-ôwn » |
+| **droits** | *permissions* | Règles (`r` lecture, `w` écriture, `x` exécution ou traversée) qui fixent ce que le propriétaire (`u`), le groupe (`g`) et les autres (`o`) peuvent faire sur un fichier ou un dossier | — |
+
+</Vocabulaire>
+
+[^gnu-ls]: GNU Project / Free Software Foundation, [« What information is listed (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/What-information-is-listed.html) (anglais), consultée le 23 décembre 2026.
+[^gnu-mode-structure]: GNU Project / Free Software Foundation, [« Mode Structure (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/Mode-Structure.html) (anglais), consultée le 23 décembre 2026.
+[^man-chmod]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: chmod - change file mode bits »](https://manpages.ubuntu.com/manpages/noble/en/man1/chmod.1.html) (anglais), consultée le 23 décembre 2026.
+[^gnu-numeric-modes]: GNU Project / Free Software Foundation, [« Numeric Modes (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/Numeric-Modes.html) (anglais), consultée le 23 décembre 2026.
+[^gnu-chown]: GNU Project / Free Software Foundation, [« chown invocation (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/chown-invocation.html) (anglais), consultée le 23 décembre 2026.
+[^glibc-errors]: GNU Project / Free Software Foundation, [« Error Codes (The GNU C Library) »](https://sourceware.org/glibc/manual/latest/html_node/Error-Codes.html) (anglais), consultée le 23 décembre 2026.
+[^man-path-resolution]: Canonical Ltd. / Linux man-pages, [« Ubuntu Manpage: path_resolution - how a pathname is resolved to a file »](https://manpages.ubuntu.com/manpages/noble/en/man7/path_resolution.7.html) (anglais), consultée le 23 décembre 2026.
+[^man-chmod-2]: Canonical Ltd. / Linux man-pages, [« Ubuntu Manpage: chmod, fchmod, fchmodat - change permissions of a file »](https://manpages.ubuntu.com/manpages/noble/en/man2/chmod.2.html) (anglais), consultée le 23 décembre 2026.
+[^man-chown-2]: Linux man-pages project, [« chown(2) - Linux manual page »](https://man7.org/linux/man-pages/man2/chown.2.html) (anglais), consultée le 23 décembre 2026.

@@ -1,0 +1,238 @@
+<Notion id="sudo-apt" titre="Installer des logiciels avec sudo et apt">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. Ils veulent installer l'outil `jq` sur leur Ubuntu WSL pour lire des fichiers JSON au terminal. Mais quand ils tentent une installation système, Linux bloque l'opération pour protéger les dossiers communs. De plus, ils partagent un forfait mobile limité et veulent connaître la taille exacte avant de télécharger.
+
+Pour installer un outil système proprement, deux mécanismes entrent en jeu. `sudo` donne les droits nécessaires, et `apt` gère les logiciels.
+
+### Obtenir les droits administrateur avec `sudo`
+
+Sous Linux, ton compte utilisateur habituel ne peut modifier que tes propres fichiers dans ton dossier personnel. Les programmes partagés par tout le système vivent dans des dossiers protégés. Le **superutilisateur** (*superuser*, *root*) dispose des droits complets d'administration[^man-sudo][^ubuntu-users].
+
+Sur Ubuntu, la connexion directe au compte `root` est désactivée par défaut pour limiter les accidents[^ubuntu-users]. À la place, tu utilises **sudo** devant une commande précise[^ubuntu-users]. Ce mot permet à un utilisateur autorisé d'exécuter cette commande avec les privilèges administrateur[^man-sudo][^ubuntu-users]. Sur Ubuntu, le premier compte créé à l'installation fait partie du groupe `sudo` et dispose déjà de cette autorisation[^ubuntu-users].
+
+Quand tu lances `sudo`, le terminal demande ton propre mot de passe utilisateur. Tu n'as pas besoin d'un mot de passe `root` séparé[^ubuntu-users]. Par sécurité, rien ne s'affiche à l'écran pendant que tu tapes, même pas d'étoiles. Une fois validé, `sudo` garde ton autorisation en cache pendant 15 minutes dans ce terminal[^man-sudo]. Tu peux donc enchaîner deux ou trois commandes d'administration sans retaper ton mot de passe.
+
+Cette puissance demande de la prudence. Chaque commande lancée avec `sudo` peut être enregistrée dans les journaux du système[^man-sudo]. De plus, `sudo` exécute ce que tu lui donnes sans vérifier si l'action est dangereuse pour tes données. Évite donc de copier-coller une commande `sudo` trouvée en ligne sans comprendre son effet. Évite aussi de lancer un shell complet comme `sudo sh`. Les commandes tapées ensuite échappent alors au contrôle par commande de `sudo`[^man-sudo].
+
+### Gérer les logiciels système avec `apt`
+
+Sous Windows, tu télécharges souvent un fichier d'installation sur un site web. Sous Ubuntu, tu passes plutôt par un **gestionnaire de paquets** (*package manager*) officiel nommé **apt** (pour *Advanced Packaging Tool*)[^ubuntu-pkg]. Un **paquet** (*package*) est une archive `.deb` préparée par Ubuntu qui contient un logiciel prêt à installer[^ubuntu-pkg].
+
+Plutôt que de contacter internet à chaque recherche, `apt` maintient sur ton disque un **index des paquets** (*package index*)[^ubuntu-pkg]. Cet index est une base locale qui liste les logiciels disponibles dans les dépôts configurés sous `/etc/apt/sources.list.d`[^ubuntu-pkg]. Pour travailler sur des informations récentes, tu dois d'abord rafraîchir cet index avec `sudo apt update`[^ubuntu-pkg][^man-apt]. Cette commande télécharge uniquement la liste des versions disponibles, sans installer ni mettre à jour aucun logiciel[^man-apt].
+
+Une fois l'index à jour, tu peux explorer le catalogue sans utiliser `sudo`[^man-apt]. La commande `apt search` cherche un mot ou un motif dans la liste locale des paquets disponibles[^man-apt]. Pour inspecter un paquet précis avant de l'installer, utilise `apt show`[^man-apt]. Cette commande affiche la description du logiciel et chaque **dépendance** (*dependency*) requise[^man-apt]. Elle indique aussi la taille de téléchargement et la taille installée sur le disque[^man-apt].
+
+### Installer, vérifier la taille et supprimer proprement
+
+Quand tu as trouvé le bon paquet, lance `sudo apt install <nom>`[^ubuntu-pkg]. Le gestionnaire `apt` vérifie alors de quels autres paquets ce logiciel a besoin pour fonctionner[^man-apt-get]. Ces paquets requis sont aussi récupérés et installés automatiquement[^man-apt-get]. Tu peux même installer plusieurs paquets d'un coup en les séparant par des espaces[^ubuntu-pkg].
+
+Avant de télécharger, `apt` affiche les paquets concernés, le volume à télécharger et l'espace disque requis. Lorsqu'une confirmation est demandée (`[Y/n]`), vérifie ces chiffres[^man-apt-get]. La lettre `Y` (*Yes*, par défaut avec `Entrée`) confirme, et `n` (*No*) annule sans rien télécharger.
+
+Plus tard, si un logiciel ne te sert plus, tu le retires avec `sudo apt remove <nom>`[^ubuntu-pkg]. Par défaut, `apt remove` supprime le programme mais garde ses fichiers de configuration modifiés. Cela protège ton travail si la suppression était une erreur[^man-apt]. Si tu veux effacer aussi la configuration du paquet, ajoute `--purge`, avec prudence[^ubuntu-pkg].
+
+Enfin, retirer un logiciel laisse parfois derrière lui des dépendances installées automatiquement qui ne servent plus à rien[^man-apt]. La commande `sudo apt autoremove` supprime ces paquets devenus inutiles pour libérer de l'espace disque[^man-apt]. Rassure-toi : les paquets que tu as installés toi-même avec `apt install` ne sont jamais retirés par `autoremove`[^man-apt].
+
+### Ne pas confondre `apt` et `pip`
+
+Tu as déjà croisé **pip** au module 0.0 pour installer des bibliothèques Python. Même si `apt` et `pip` installent tous les deux des logiciels, ils ne gèrent pas le même monde.
+
+Le gestionnaire `apt` installe des outils système pour tout ton Ubuntu, depuis les dépôts Ubuntu, avec `sudo`[^ubuntu-pkg]. De son côté, `pip` installe chaque **package** Python depuis **PyPI** (*Python Package Index*)[^pip-doc]. Tu utilises `pip` sans `sudo`, dans un environnement virtuel (`venv`) propre à ton projet[^pypa-install].
+
+Ne mélange jamais `pip` avec `sudo` sur le Python du système. L'outil `pip` ne se coordonne pas avec `apt`. Modifier le Python système avec `pip` peut laisser ton système dans un état incohérent[^pypa-install].
+
+| Critère | `apt` (avec `sudo`) | `pip` (sans `sudo`) |
+| --- | --- | --- |
+| Ce qu'il installe | Outils et programmes système Ubuntu (`.deb`)[^ubuntu-pkg] | Bibliothèques et packages Python[^pip-doc] |
+| Source principale | Dépôts officiels Ubuntu[^ubuntu-pkg] | PyPI (*Python Package Index*)[^pip-doc] |
+| Portée | Tout le système (dossiers protégés) | L'environnement virtuel du projet (`venv`)[^pypa-install] |
+| Droits requis | `sudo` pour installer ou supprimer | Aucun droit administrateur dans un `venv` |
+
+### L'analogie de l'atelier de Kara
+
+Imagine l'atelier de la coopérative à Kara. Au quotidien, Koffi et Aïcha travaillent à leur établi personnel sans pouvoir déplacer les grosses machines communes. Pour ajouter une presse à karité dans l'atelier, ils demandent au chef d'atelier (`sudo`) d'ouvrir le magasin officiel (`apt`). Ils consultent d'abord le catalogue à jour (`sudo apt update`, puis `apt search`), vérifient l'encombrement (`apt show`), puis valident la livraison (`sudo apt install`).
+
+Cette image a une limite importante. Dans l'atelier, le chef d'atelier vérifie visuellement si une machine est dangereuse avant de l'installer. Dans le terminal, `sudo` ne juge pas tes intentions. Il exécute fidèlement toute commande autorisée, même si elle efface des fichiers critiques.
+
+![Schéma du cycle apt avec sudo en 5 étapes : 1. Dépôts Ubuntu vers 2. Index local via sudo apt update, 3. Lire sans sudo via search et show, 4. Installer avec sudo apt install, 5. Supprimer et nettoyer avec apt remove et apt autoremove ; en dessous, un bloc séparé montre pip install dans un venv sans sudo depuis PyPI.](./assets/sudo-apt-schema.svg)
+
+<Attention>
+
+Ne tape jamais `sudo` devant une commande inconnue copiée depuis un forum, et ne lance pas `sudo pip install`. Utilise `sudo` uniquement quand une commande système l'exige. Vérifie toujours la taille affichée par `apt` avant de confirmer le téléchargement.
+
+</Attention>
+
+<Exemple titre="Exemple 1 : rafraîchir l'index, chercher et vérifier la taille de jq">
+
+Koffi veut installer `jq` pour lire des exports JSON de la coopérative. Il met à jour l'index local, cherche le paquet, puis vérifie sa taille sans `sudo`.
+
+```bash
+sudo apt update
+apt search jq
+apt show jq
+```
+
+Sortie conforme à la fiche Ubuntu 24.04 (`noble`) de `jq` et au manuel `apt(8)`, relevée le 23 décembre 2026[^ubuntu-pkg-jq][^man-apt] :
+
+```text
+Hit:1 http://archive.ubuntu.com/ubuntu noble InRelease
+…
+jq/noble 1.7.1-3ubuntu0.24.04.2 amd64
+  lightweight and flexible command-line JSON processor
+…
+Package: jq
+Version: 1.7.1-3ubuntu0.24.04.2
+Depends: libc6 (>= 2.38), libjq1 (= 1.7.1-3ubuntu0.24.04.2)
+Download-Size: 64.2 kB
+Installed-Size: 113 kB
+Description: lightweight and flexible command-line JSON processor
+```
+
+`sudo apt update` met à jour la liste locale sans installer de logiciel[^man-apt]. `apt show jq` montre la taille de `jq` seul (`64.2 kB` à télécharger, `113 kB` installés) et ses dépendances (`libjq1`)[^ubuntu-pkg-jq]. `apt install` annoncera ensuite le total avec les dépendances.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : installer puis supprimer proprement jq et sa dépendance">
+
+Aïcha installe `jq` sur son Ubuntu WSL, puis le retire après ses tests. Comme `jq` dépend de `libjq1`, `apt install` demande confirmation avant de télécharger[^man-apt-get][^ubuntu-pkg-jq].
+
+```bash
+sudo apt install jq
+sudo apt remove jq
+sudo apt autoremove
+```
+
+Sortie conforme à la fiche Ubuntu de `jq` et au manuel `apt(8)`, relevée le 23 décembre 2026[^ubuntu-pkg][^ubuntu-pkg-jq][^man-apt] :
+
+```text
+The following additional packages will be installed:
+  libjq1
+…
+Do you want to continue? [Y/n] Y
+…
+Removing jq (1.7.1-3ubuntu0.24.04.2) ...
+…
+The following packages will be REMOVED:
+  libjq1
+Do you want to continue? [Y/n] Y
+```
+
+`sudo apt install jq` installe `jq` et sa dépendance `libjq1` après confirmation (`Y` confirme, `n` annule)[^man-apt-get]. Plus tard, `sudo apt remove jq` retire `jq`, puis `sudo apt autoremove` nettoie `libjq1` devenue inutile[^man-apt].
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : choisir entre apt et pip sur le projet de la coopérative">
+
+Pour le site de Kara, Aïcha a besoin de l'outil terminal `jq` et de la bibliothèque Python `requests`. Elle installe l'outil système avec `apt` et `sudo`, puis le package Python dans son environnement virtuel avec `pip`.
+
+```bash
+sudo apt install jq
+python3 -m venv .venv
+source .venv/bin/activate
+pip install requests
+```
+
+Sortie conforme aux documentations Ubuntu Server et PyPA, relevée le 23 décembre 2026[^ubuntu-pkg][^pypa-install] :
+
+```text
+(.venv) $ pip install requests
+Successfully installed requests-...
+```
+
+L'outil `jq` est installé pour tout le système Ubuntu via `apt` et `sudo`[^ubuntu-pkg]. La bibliothèque `requests` reste isolée dans `.venv` grâce à `pip`, sans droits administrateur[^pypa-install].
+
+</Exemple>
+
+<Erreur titre="Permission denied ou lock-frontend lors d'un apt install">
+
+**Symptôme :** Tu tapes `apt update` ou `apt install jq` et le terminal affiche `Permission denied` sur `/var/lib/dpkg/lock-frontend`.
+
+**Cause :** Tu as oublié `sudo`. Un compte utilisateur normal n'a pas le droit de modifier les paquets système[^ubuntu-users].
+
+**Correction :** Ajoute `sudo` devant la commande :
+
+```bash
+sudo apt update
+sudo apt install jq
+```
+
+</Erreur>
+
+<Erreur titre="E: Unable to locate package lors d'une installation">
+
+**Symptôme :** Tu tapes `sudo apt install jq` sur un Ubuntu WSL tout neuf et `apt` répond `E: Unable to locate package jq`.
+
+**Cause :** L'index local des paquets est encore vide ou périmé : `apt` ne sait pas encore où trouver le paquet[^ubuntu-pkg][^man-apt].
+
+**Correction :** Rafraîchis d'abord l'index local avec `sudo apt update`, puis relance l'installation[^ubuntu-pkg] :
+
+```bash
+sudo apt update
+sudo apt install jq
+```
+
+</Erreur>
+
+<MiniExercice id="sudo-apt-1">
+
+Koffi veut installer l'outil `curl` sur son Ubuntu WSL, avec peu de forfait mobile. Quelle suite de commandes doit-il taper pour actualiser l'index, voir la taille sans installer, puis installer ?
+
+<Solution>
+
+```bash
+sudo apt update
+apt show curl
+sudo apt install curl
+```
+
+Raisonnement : `sudo apt update` actualise l'index local des paquets. Ensuite, `apt show curl` lit cet index sans `sudo` pour afficher `Download-Size` et `Installed-Size`. Enfin, `sudo apt install curl` propose la confirmation avec la taille exacte avant de télécharger.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="sudo-apt-2">
+
+Aïcha a besoin du module Python `pytest` pour ses tests, et du programme `nano` au terminal. Pour chacun, indique s'il faut `apt` (avec `sudo`) ou `pip` (dans un `venv`, sans `sudo`) et justifie.
+
+<Solution>
+
+- Pour `nano` : `sudo apt install nano`. C'est un programme système Ubuntu, fourni au format `.deb` par les dépôts officiels pour tout le système.
+- Pour `pytest` : `pip install pytest` dans son environnement virtuel activé. C'est un package Python issu de PyPI, installé sans `sudo` pour rester isolé dans le projet.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `sudo` exécute une commande précise avec les privilèges du **superutilisateur** (`root`), en demandant ton mot de passe utilisateur[^man-sudo][^ubuntu-users].
+- `sudo apt update` rafraîchit l'index local des paquets sans rien installer ; lance-le avant d'installer ou de mettre à jour[^ubuntu-pkg][^man-apt-get].
+- `apt search` et `apt show` lisent l'index local sans `sudo` et montrent les dépendances et la taille avant téléchargement[^man-apt].
+- `sudo apt install` installe un paquet et ses dépendances après confirmation ; `sudo apt remove` le retire et `sudo apt autoremove` nettoie les dépendances inutiles[^man-apt][^man-apt-get].
+- `apt` gère les paquets système Ubuntu (avec `sudo`), tandis que `pip` gère les packages Python dans un `venv` (sans `sudo`)[^ubuntu-pkg][^pip-doc][^pypa-install].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **apt** | APT (*Advanced Packaging Tool*) | Outil d'Ubuntu qui installe, cherche et met à jour les paquets système en ligne de commande | « a-pé-té » |
+| **dépendance** | *dependency* | Paquet ou bibliothèque dont un autre a besoin pour fonctionner ; `apt` ou `pip` l'installent avec lui | — |
+| **gestionnaire de paquets** | *package manager* | Outil qui automatise la recherche, l'installation, la mise à jour et la suppression des logiciels et de leurs dépendances | — |
+| **index des paquets** | *package index* | Liste locale des paquets disponibles et de leurs versions, rafraîchie par `sudo apt update` | — |
+| **package** | paquet | Bibliothèque ou code Python réutilisable, installé depuis PyPI avec `pip` | « pa-kidj » |
+| **paquet** | *package* (Linux) | Archive `.deb` contenant un logiciel système prêt à installer avec `apt` | — |
+| **pip** | — | Gestionnaire de packages de Python qui télécharge les bibliothèques depuis PyPI | « pip » |
+| **PyPI** | *Python Package Index* | Catalogue officiel en ligne des packages Python, utilisé par défaut par `pip` | « paï-pi-aï » |
+| **sudo** | — | Commande placée devant une autre pour l'exécuter avec les privilèges administrateur | « sou-dou » |
+| **superutilisateur** | *superuser*, *root* | Compte Linux qui possède tous les droits sur le système | « rout » |
+
+</Vocabulaire>
+
+[^man-sudo]: Canonical Ltd. / Todd C. Miller, [« Ubuntu Manpage: sudo, sudoedit »](https://manpages.ubuntu.com/manpages/noble/en/man8/sudo.8.html) (anglais), consultée le 23 décembre 2026.
+[^ubuntu-users]: Canonical Ltd., [« User management - Ubuntu Server documentation »](https://ubuntu.com/server/docs/how-to/security/user-management/) (anglais), consultée le 23 décembre 2026.
+[^ubuntu-pkg]: Canonical Ltd., [« Install and manage packages - Ubuntu Server documentation »](https://documentation.ubuntu.com/server/how-to/software/package-management/index.html) (anglais), consultée le 23 décembre 2026.
+[^man-apt]: Debian / APT team, [« apt(8) — apt — Debian bookworm — Debian Manpages »](https://manpages.debian.org/bookworm/apt/apt.8.en.html) (anglais), consultée le 23 décembre 2026.
+[^man-apt-get]: Debian / APT team, [« apt-get(8) — apt — Debian bookworm — Debian Manpages »](https://manpages.debian.org/bookworm/apt/apt-get.8.en.html) (anglais), consultée le 23 décembre 2026.
+[^pip-doc]: The pip developers, [« pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/) (anglais), consultée le 23 décembre 2026.
+[^pypa-install]: Python Packaging Authority (PyPA), [« Installing Packages - Python Packaging User Guide »](https://packaging.python.org/en/latest/tutorials/installing-packages/) (anglais), consultée le 23 décembre 2026.
+[^ubuntu-pkg-jq]: Canonical Ltd., [« Ubuntu – Détails du paquet jq dans noble »](https://packages.ubuntu.com/noble/jq) (français), consultée le 23 décembre 2026.

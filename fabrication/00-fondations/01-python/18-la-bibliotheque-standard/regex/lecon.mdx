@@ -1,0 +1,255 @@
+<Notion id="regex" titre="Chercher des motifs dans du texte : les expressions régulières">
+
+Chaque soir au marché de Sandaga, à Dakar, Fatou reçoit des dizaines de messages de confirmation. Certains clients paient par mobile money, d'autres commandent des beignets par SMS. Chaque message contient un montant en FCFA, un numéro de téléphone ou un code de commande.
+
+Avec l'opérateur `in` ou `split()`, ton programme sait chercher un mot exact, comme `"FCFA"`. En revanche, il ne sait pas reconnaître un nombre variable de chiffres. Il ne peut pas non plus repérer un numéro de téléphone au milieu d'une phrase libre.
+
+Pour résoudre ce problème, Python propose une **regex** (en français : expression régulière) via le module standard `re`. Une regex est un petit langage qui décrit la forme d'un texte plutôt qu'un texte fixe. Tu écris un **motif** (*pattern*) qui résume la structure attendue, par exemple « un `7` suivi de huit chiffres ». Le moteur de `re` lit ce motif, puis vérifie si une chaîne correspond, extrait les morceaux utiles ou les remplace.
+
+### Écrire un motif avec une raw string
+
+Les motifs de regex utilisent souvent l'antislash (`\`) pour désigner des catégories de caractères, comme `\d` pour un chiffre. Or, dans une chaîne Python normale, l'antislash introduit des séquences d'échappement, comme `\n` pour un saut de ligne. À partir de Python 3.12, une séquence invalide dans une chaîne normale déclenche un `SyntaxWarning` (future `SyntaxError`)[^python-doc-re].
+
+Pour éviter ce piège, tu préfixes toujours ton motif avec `r` : c'est une **raw string** (en français : chaîne brute). Dans une chaîne `r"..."`, Python garde l'antislash tel quel sans l'interpréter. Ainsi, `r"\d"` transmet bien les deux caractères `\` et `d` au module `re`, et `r"\n"` reste `\` suivi de `n`[^python-doc-re]. C'est l'habitude à prendre dès ta première regex.
+
+### Décrire la forme du texte : métacaractères, quantificateurs et ancres
+
+Dans un motif, les lettres et les chiffres ordinaires se cherchent eux-mêmes : `r"FCFA"` cherche exactement `FCFA`. Pour décrire des formes variables, tu utilises un **métacaractère** (*metacharacter*), c'est-à-dire un symbole qui a un sens spécial.
+
+Voici les métacaractères les plus courants pour désigner des caractères :
+
+- `.` (point) correspond par défaut à n'importe quel caractère, sauf un saut de ligne[^python-doc-re].
+- `\d` correspond à un chiffre décimal (notamment `0` à `9`)[^python-doc-re].
+- `\w` correspond à un caractère de mot. Il accepte une lettre (même accentuée en Unicode), un chiffre ou le tiret bas `_`[^python-doc-re].
+- `\s` correspond à un caractère d'espacement : espace, tabulation `\t` ou saut de ligne `\n`[^python-doc-re].
+
+Si tu veux chercher un vrai point ou un signe `+` littéral, place un antislash devant : `\.` ou `\+`[^python-doc-re]. L'antislash retire son sens spécial au métacaractère.
+
+Un seul symbole ne décrit qu'un seul caractère. Pour autoriser des répétitions, tu places un **quantificateur** (*quantifier*) juste après l'élément à répéter :
+
+- `*` demande 0 répétition ou plus.
+- `+` demande 1 répétition ou plus.
+- `?` rend l'élément facultatif : 0 ou 1 répétition.
+- `{m,n}` demande entre `m` et `n` répétitions, par exemple `\d{2,4}` pour deux à quatre chiffres. Si tu écris `{4}`, le motif exige exactement quatre répétitions[^python-doc-re].
+
+Ces quantificateurs sont gloutons par défaut : ils essaient de prendre le maximum de caractères possible[^python-doc-re]. Par exemple, sur `"Total 2500"`, le motif `r"\d+"` avance de gauche à droite et capture `"2500"` entier. Il ne s'arrête pas après le premier chiffre `"2"`.
+
+Enfin, deux **ancres** (*anchors*) fixent la position dans la chaîne sans consommer de caractère. Par défaut, `^` force la correspondance au tout début de la chaîne. De son côté, `$` la force à la fin, ou juste avant un saut de ligne `\n` final[^python-doc-re]. Ainsi, `r"^CMD"` ne valide que les textes qui commencent par `CMD`. Le motif `r"FCFA$"` accepte `"2500 FCFA"` et `"2500 FCFA\n"`.
+
+L'analogie est celle d'un formulaire papier avec des cases typées : « deux lettres, un tiret, quatre chiffres ». Chaque case fixe ce qui est permis à cet endroit. L'analogie a toutefois une limite : un formulaire papier a un nombre fixe de cases. Une regex accepte des longueurs variables grâce à `+`, `*` et `{m,n}`.
+
+### Choisir la bonne fonction : search, match ou fullmatch
+
+Le module `re` offre plusieurs fonctions qui ne cherchent pas au même endroit dans la chaîne. C'est une source d'erreur fréquente chez les débutants.
+
+- `re.search(pattern, string)` parcourt toute la chaîne de gauche à droite et s'arrête à la première correspondance[^python-doc-re].
+- `re.match(pattern, string)` vérifie uniquement le tout début de la chaîne[^python-howto-regex]. Depuis Python 3.15, elle se nomme aussi `re.prefixmatch`. Garde `re.match` pour rester compatible avec Python 3.11 à 3.14[^python-doc-re].
+- `re.fullmatch(pattern, string)` exige que la chaîne entière corresponde au motif, du premier au dernier caractère[^python-doc-re].
+
+Ces trois fonctions renvoient un objet `Match` si le motif est trouvé, ou `None` sinon. Un objet `Match` vaut toujours `True` dans une condition `if`. En revanche, `None` est évalué à `False` dans une condition `if`[^python-doc-re]. Tu dois donc toujours vérifier que le résultat n'est pas `None` avant de lire son contenu.
+
+Note la nuance entre `^...$` dans `re.search` et `re.fullmatch`. Avec `re.search(r"^\d+$", "42\n")`, le `$` accepte le `\n` final, donc la recherche réussit. Avec `re.fullmatch(r"\d+", "42\n")`, la chaîne entière doit correspondre, donc le `\n` final est refusé[^python-doc-re]. Pour valider une saisie complète, `re.fullmatch` est donc plus sûr et plus lisible.
+
+### Capturer des morceaux, tout trouver et remplacer
+
+Quand tu veux isoler une partie d'un motif, tu l'entoures de parenthèses `(...)`. C'est un **groupe de capture** (*capturing group*). Sur l'objet `Match` obtenu, `m.group(0)` (ou `m.group()`) renvoie toute la portion trouvée. Ensuite, `m.group(1)` renvoie le texte du premier groupe, `m.group(2)` celui du deuxième, et ainsi de suite[^python-doc-re].
+
+Si tu veux récupérer toutes les occurrences dans un texte, utilise `re.findall(pattern, string)`. Sans groupe de capture, elle renvoie la liste de toutes les correspondances entières. Avec un seul groupe `(...)`, elle renvoie uniquement la liste des textes capturés par ce groupe. Avec plusieurs groupes, elle renvoie une liste de tuples[^python-doc-re].
+
+Pour modifier un texte, `re.sub(pattern, repl, string)` remplace chaque occurrence du motif par `repl` et renvoie la nouvelle chaîne. Si le motif n'apparaît pas, `re.sub` renvoie la chaîne d'origine sans erreur[^python-doc-re].
+
+![Schéma comparant la portée de re.match, re.search, re.fullmatch, re.findall et re.sub avec le motif \d+ sur le texte Prix 500 et 250](./assets/regex-schema.svg)
+
+Ce schéma résume la portée des cinq fonctions sur un même texte `"Prix 500 et 250"`. Tu vois d'un coup d'œil pourquoi `re.match` et `re.fullmatch` renvoient `None` ici, alors que `re.search` et `re.findall` trouvent les nombres.
+
+Enfin, si ton programme réutilise souvent le même motif (par exemple dans une boucle), appelle `re.compile(pattern)`. Tu obtiens un objet `Pattern` compilé une seule fois, plus efficace à réutiliser[^python-doc-re]. En revanche, pour chercher ou remplacer un mot fixe sans motif variable, garde `in` ou `str.replace()`. Ces méthodes natives sont plus simples et plus rapides sur du texte fixe[^python-howto-regex].
+
+<Exemple titre="Extraire des montants en FCFA avec search, group et findall">
+
+```python title="montants.py"
+import re
+
+message = "Client: Moussa | Commande: 15 beignets | Total: 2500 FCFA"
+
+# Chercher le montant n'importe où dans le message et le capturer
+match = re.search(r"Total:\s*(\d+)\s*FCFA", message)
+if match is not None:
+    print("Texte complet :", match.group(0))
+    print("Montant seul  :", match.group(1))
+
+# Récupérer tous les nombres présents dans le message
+all_numbers = re.findall(r"\d+", message)
+print("Tous les nombres :", all_numbers)
+```
+
+```text
+Texte complet : Total: 2500 FCFA
+Montant seul  : 2500
+Tous les nombres : ['15', '2500']
+```
+
+`re.search` trouve `"Total: 2500 FCFA"` au milieu de la phrase. Ensuite, `match.group(1)` isole `"2500"` grâce aux parenthèses `(\d+)`. De son côté, `re.findall(r"\d+", message)` parcourt toute la chaîne et renvoie les deux nombres dans une liste.
+
+</Exemple>
+
+<Exemple titre="Valider un numéro, nettoyer un texte et compiler un motif">
+
+```python title="validation_nettoyage.py"
+import re
+
+# Motif compilé pour un numéro sénégalais (9 chiffres commençant par 7)
+phone_pattern = re.compile(r"7\d{8}")
+
+for candidate in ["771234567", "7712345678", "Tel: 771234567"]:
+    is_valid = phone_pattern.fullmatch(candidate) is not None
+    print(f"{candidate!r} -> valide ? {is_valid}")
+
+# Normaliser les espaces multiples dans un SMS reçu
+raw_sms = "Paiement   reçu  de   Aminata"
+clean_sms = re.sub(r"\s+", " ", raw_sms)
+print("SMS nettoyé :", clean_sms)
+```
+
+```text
+'771234567' -> valide ? True
+'7712345678' -> valide ? False
+'Tel: 771234567' -> valide ? False
+SMS nettoyé : Paiement reçu de Aminata
+```
+
+`fullmatch` refuse `"7712345678"` (trop long) et `"Tel: 771234567"` (caractères en trop au début). Il exige en effet que toute la chaîne corresponde au motif. Ensuite, `re.sub(r"\s+", " ", raw_sms)` remplace chaque suite d'espaces par un seul espace.
+
+</Exemple>
+
+<Erreur titre="re.match renvoie None alors que le motif est dans le texte">
+
+**Symptôme :** tu appelles `re.match(r"\d+", "Total : 5000 FCFA")` et tu obtiens `None`, alors que `5000` est bien présent.
+
+**Cause :** en Python, `re.match` vérifie uniquement le tout début de la chaîne[^python-howto-regex]. Ici, la chaîne commence par `"Total"`, pas par un chiffre.
+
+**Correction :** utilise `re.search` pour chercher n'importe où dans le texte, ou `re.fullmatch` pour valider toute la chaîne[^python-doc-re].
+
+```python title="match_vs_search.py"
+import re
+
+text = "Total : 5000 FCFA"
+print("match  :", re.match(r"\d+", text))
+found = re.search(r"\d+", text)
+print("search :", found.group(0) if found is not None else None)
+```
+
+```text
+match  : None
+search : 5000
+```
+
+</Erreur>
+
+<Erreur titre="AttributeError: 'NoneType' object has no attribute 'group'">
+
+**Symptôme :** ton programme plante avec `AttributeError: 'NoneType' object has no attribute 'group'` quand tu appelles `.group()`.
+
+**Cause :** quand le motif ne correspond pas, `re.search`, `re.match` et `re.fullmatch` renvoient `None`[^python-doc-re]. L'objet `None` n'a pas de méthode `.group()`.
+
+**Correction :** teste toujours `if match is not None:` avant d'appeler `match.group()`. Pense aussi à préfixer le motif avec `r"..."` pour éviter les erreurs d'échappement.
+
+```python title="erreur_none.py"
+import re
+
+match = re.search(r"(\d+)", "Aucun montant ici")
+# Vérifier None évite le plantage AttributeError
+if match is not None:
+    print("Montant :", match.group(1))
+else:
+    print("Aucun montant trouvé")
+```
+
+```text
+Aucun montant trouvé
+```
+
+</Erreur>
+
+<MiniExercice id="regex-1">
+
+Fatou veut vérifier qu'une référence saisie par Ibrahima respecte exactement le format `CMD-` suivi de 4 chiffres (par exemple `CMD-0428`). Complète la fonction `is_valid_order_ref(ref: str) -> bool` pour qu'elle renvoie `True` uniquement si toute la chaîne respecte ce format.
+
+```python
+import re
+
+
+def is_valid_order_ref(ref: str) -> bool:
+    # À toi de compléter avec re.fullmatch
+    ...
+```
+
+<Solution>
+
+```python title="solution_1.py"
+import re
+
+
+def is_valid_order_ref(ref: str) -> bool:
+    # fullmatch impose que toute la chaîne corresponde au motif
+    return re.fullmatch(r"CMD-\d{4}", ref) is not None
+
+
+print(is_valid_order_ref("CMD-0428"))
+print(is_valid_order_ref("CMD-428"))
+print(is_valid_order_ref("Ref: CMD-0428"))
+```
+
+```text
+True
+False
+False
+```
+
+Le quantificateur `\d{4}` exige exactement quatre chiffres. De son côté, `re.fullmatch` garantit qu'il n'y a rien avant `CMD-` ni après les quatre chiffres.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="regex-2">
+
+Écris une fonction `extract_reference(text: str) -> str | None`. Elle cherche une référence mobile money commençant par `REF-`, suivie de caractères de mot (lettres, chiffres ou `_`, sans espace). La fonction cherche ce code n'importe où dans `text`. Elle renvoie la partie après `REF-`, ou `None` si le motif est absent.
+
+<Solution>
+
+```python title="solution_2.py"
+import re
+
+
+def extract_reference(text: str) -> str | None:
+    match = re.search(r"REF-(\w+)", text)
+    if match is None:
+        return None
+    return match.group(1)
+
+
+print(extract_reference("Paiement valide REF-AB129 reçu"))
+print(extract_reference("Aucun code ici"))
+```
+
+```text
+AB129
+None
+```
+
+`re.search` trouve `REF-AB129` au milieu de la phrase, et les parenthèses `(\w+)` capturent uniquement `AB129` dans `match.group(1)`. Si rien ne correspond, la fonction renvoie `None` sans appeler `.group(1)`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Préfixe toujours tes motifs avec `r"..."` (raw string) pour que Python laisse les antislashs intacts.
+- Utilise `re.search` pour chercher partout, `re.match` pour tester le début seul et `re.fullmatch` pour valider toute la chaîne.
+- Vérifie toujours que le résultat n'est pas `None` avant d'appeler `.group()`.
+- Utilise `(...)` pour capturer des sous-parties, `re.findall` pour tout extraire et `re.sub` pour remplacer.
+- Garde `in` ou `str.replace()` quand tu cherches ou remplaces un texte fixe simple.
+
+</Notion>
+
+[^python-doc-re]: Python Software Foundation, [« re — Regular expression operations — Python 3.15.3 documentation »](https://docs.python.org/3/library/re.html) (anglais), consultée le 17 décembre 2026.
+[^python-howto-regex]: Python Software Foundation, [« Regular expression guide — Python 3.15.3 documentation »](https://docs.python.org/3/howto/regex.html) (anglais), consultée le 17 décembre 2026.

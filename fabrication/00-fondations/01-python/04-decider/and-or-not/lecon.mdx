@@ -1,0 +1,280 @@
+<Notion id="and-or-not" titre="Combiner des conditions : and, or, not">
+
+À Abidjan, Moussa gère les livraisons de sa boutique en ligne. Pour offrir la livraison gratuite, une seule comparaison ne suffit pas. Il doit vérifier en même temps le montant de la commande et la ville du client. Il doit aussi bloquer l'envoi si le compte est suspendu.
+
+Tu sais déjà écrire un test avec `if`. Mais enchaîner des `if` imbriqués devient vite illisible. Python propose trois mots-clés pour combiner plusieurs conditions en une seule ligne : `and`, `or` et `not`[^python-stdtypes].
+
+### Les trois opérateurs : `and`, `or` et `not`
+
+Imagine un vigile à l'entrée d'un événement professionnel à Dakar. Avec `and`, il exige un badge **et** une pièce d'identité. Si l'une des deux pièces manque, l'entrée est refusée. Avec `or`, il laisse entrer si tu as un badge **ou** une invitation. Une seule preuve suffit. Avec `not`, il inverse la règle : il autorise l'accès si le nom n'est **pas** sur la liste des exclus.
+
+En Python, le fonctionnement suit exactement cette logique[^python-stdtypes][^python-expressions] :
+
+- `x and y` est vrai seulement si `x` et `y` sont tous les deux vrais.
+- `x or y` est vrai dès que `x` est vrai, ou que `y` est vrai, ou les deux.
+- `not x` renvoie `True` si `x` est faux, et `False` si `x` est vrai.
+
+Le tableau ci-dessous résume tous les cas possibles pour deux conditions `A` et `B` :
+
+| `A` | `B` | `A and B` | `A or B` | `not A` |
+| --- | --- | --- | --- | --- |
+| `True` | `True` | `True` | `True` | `False` |
+| `True` | `False` | `False` | `True` | `False` |
+| `False` | `True` | `False` | `True` | `True` |
+| `False` | `False` | `False` | `False` | `True` |
+
+Ce tableau montre une symétrie utile. Avec `and`, il suffit d'un seul `False` pour tout bloquer. Avec `or`, il suffit d'un seul `True` pour tout autoriser.
+
+Mais l'analogie du vigile s'arrête là. Un vigile laisse juste passer ou bloque la personne. En Python, `and` et `or` ne renvoient pas toujours `True` ou `False`. Nous allons voir juste après pourquoi ils renvoient parfois la valeur elle-même.
+
+![Fonctionnement de and, or et not avec le court-circuit : and s'arrête si A est faux, or s'arrête si A est vrai, et not inverse la valeur de A.](./assets/and-or-not-schema.svg)
+
+### Priorité : dans quel ordre Python lit-il une condition ?
+
+Quand une même condition mélange plusieurs opérateurs, l'ordre de lecture change tout. En mathématiques, la multiplication passe avant l'addition. En Python, il existe aussi une **priorité des opérateurs** (*operator precedence*)[^python-stdtypes].
+
+Python suit cet ordre précis, du plus prioritaire au moins prioritaire[^python-stdtypes][^python-expressions] :
+
+1. Les comparaisons (`==`, `!=`, `<`, `<=`, `>`, `>=`, `is`, et `in` vu à la leçon suivante).
+2. L'opérateur `not`.
+3. L'opérateur `and`.
+4. L'opérateur `or`.
+
+Concrètement, Python commence toujours par calculer chaque comparaison. C'est pour cela que `not a == b` veut dire `not (a == b)`[^python-stdtypes]. Ensuite seulement, il applique `not`, puis `and`, et enfin `or`.
+
+Cette règle cache un piège fréquent quand tu mélanges `and` et `or`. Prends cette condition : `is_vip or amount >= 15000 and city == "Abidjan"`. Comme `and` passe avant `or`, Python regroupe les deux derniers tests ensemble. Il lit `is_vip or (amount >= 15000 and city == "Abidjan")`. Un client VIP à Bouaké obtient donc la livraison gratuite.
+
+Si tu voulais exiger que le client soit à Abidjan dans tous les cas, il fallait des parenthèses. Écris `(is_vip or amount >= 15000) and city == "Abidjan"`. Même quand tu connais l'ordre par cœur, ajoute des parenthèses dès que tu mélanges `and` et `or`. Ton code reste clair pour tout le monde.
+
+Le même soin s'applique avec `not`. Si tu veux exclure Abidjan et Bouaké, écris `not (city == "Abidjan" or city == "Bouaké")`. Sans parenthèses, `not` ne porterait que sur `city == "Abidjan"`, car `not` passe avant `or`[^python-stdtypes]. La condition deviendrait vraie pour Bouaké, à l'inverse de ton intention.
+
+En pratique, réserve `not` aux booléens directs comme `not is_blocked` ou aux tests complexes. Pour une simple comparaison, écris directement l'inverse : `city != "Abidjan"` se lit plus vite que `not city == "Abidjan"`. De même, `amount >= 15000` est plus naturel que `not amount < 15000`.
+
+Par ailleurs, Python permet d'enchaîner les comparaisons comme en mathématiques. Pour vérifier qu'un prix est compris entre deux bornes, tu peux écrire `5000 <= price <= 20000`. C'est équivalent à `5000 <= price and price <= 20000`, mais `price` n'est évalué qu'une seule fois[^python-stdtypes].
+
+### Le court-circuit : Python ne calcule pas l'inutile
+
+Revenons au vigile qui vérifie badge **et** pièce d'identité. Si tu arrives sans badge, il te refuse tout de suite. Il ne prend pas la peine de demander ta pièce d'identité. Python fait pareil grâce à l'évaluation en **court-circuit** (*short-circuit*)[^python-stdtypes].
+
+Avec `x and y`, Python évalue `x` en premier[^python-stdtypes]. Si `x` est faux, le résultat final ne peut déjà plus être vrai. Python s'arrête donc tout de suite et ne touche même pas à `y`.
+
+Avec `x or y`, Python évalue aussi `x` en premier[^python-stdtypes]. Si `x` est vrai, le résultat global est déjà gagné. Python s'arrête là et ignore complètement `y`.
+
+Ce mécanisme n'est pas qu'un gain de vitesse. Il sert surtout à protéger ton programme contre des erreurs. Imagine que tu as une variable `note` qui peut contenir `None` ou un texte. Si tu écris `len(note) > 0`, Python plante avec une `TypeError` quand `note` vaut `None`.
+
+Grâce au court-circuit, tu écris `if note is not None and len(note) > 0:`. Si `note` vaut `None`, la première partie est fausse. Python s'arrête immédiatement et n'appelle jamais `len(note)`. Ton programme ne plante pas.
+
+<Exemple titre="Exemple 1 : règles de livraison gratuite à Abidjan">
+
+```python title="livraison.py"
+amount = 18000
+city = "Abidjan"
+is_blocked = False
+
+# Livraison gratuite à Abidjan dès 15 000 FCFA, si le compte est actif
+if amount >= 15000 and city == "Abidjan" and not is_blocked:
+    print("Livraison gratuite accordée.")
+else:
+    print("Frais de livraison : 1 500 FCFA.")
+```
+
+```text
+Livraison gratuite accordée.
+```
+
+Suivons l'évaluation étape par étape :
+
+1. `amount >= 15000` compare `18000` et `15000`, ce qui donne `True`.
+2. `city == "Abidjan"` donne `True`.
+3. `not is_blocked` inverse `False` et donne `True`.
+4. Tous les morceaux valent `True`, donc Python exécute le bloc `if`.
+
+</Exemple>
+
+### Ce que `and`, `or` et `not` renvoient vraiment
+
+Voici un détail important qui surprend souvent au début. Dans un `if`, Python regarde si une valeur est considérée comme vraie ou fausse. Les valeurs fausses sont `False`, `None`, zéro (`0`, `0.0`) et le texte vide `""`. Les groupes vides, vus aux chapitres 6 et 7, sont aussi faux[^python-expressions]. Toutes les autres valeurs sont considérées comme vraies[^python-expressions].
+
+Or, `and` et `or` ne fabriquent pas un nouveau booléen. Ils renvoient le dernier **opérande** (*operand*) évalué, c'est-à-dire la valeur placée à gauche ou à droite de l'opérateur[^python-expressions].
+
+Pour `x and y`, si `x` est faux, Python renvoie `x` ; sinon, il renvoie `y`[^python-stdtypes]. Pour `x or y`, si `x` est vrai, Python renvoie `x` ; sinon, il renvoie `y`[^python-stdtypes]. Seul `not` fabrique une nouvelle valeur et renvoie toujours `True` ou `False`[^python-expressions].
+
+Cela permet une astuce très pratique en Python pour donner une valeur par défaut[^python-expressions]. Si l'utilisateur laisse sa ville vide (`""`), l'expression `user_city or "Abidjan"` renvoie `"Abidjan"`. Si l'utilisateur a tapé `"Bouaké"`, la chaîne n'est pas vide, donc Python la garde telle quelle.
+
+Attention toutefois à ne pas confondre `not x` et `x is None`. Si un client a une remise de `0` FCFA, `not discount` vaut `True`, car `0` est considéré comme faux[^python-expressions]. De même, `delivery_fee or 1500` remplace `0` par `1500`, alors que la livraison était gratuite. Si `0` est une valeur valide, teste explicitement `is None` au lieu d'utiliser `or` ou `not`.
+
+<Exemple titre="Exemple 2 : parenthèses et comparaisons enchaînées">
+
+```python title="reduction.py"
+is_vip = True
+amount = 8000
+city = "Bouaké"
+
+# Sans parenthèses, and passe avant or
+free_wrong = is_vip or amount >= 15000 and city == "Abidjan"
+
+# Avec parenthèses, la ville Abidjan reste obligatoire
+free_right = (is_vip or amount >= 15000) and city == "Abidjan"
+
+# Comparaison enchaînée pour vérifier une tranche de prix
+valid_amount = 5000 <= amount <= 50000
+
+print(f"Sans parenthèses : {free_wrong}")
+print(f"Avec parenthèses : {free_right}")
+print(f"Montant dans la tranche : {valid_amount}")
+```
+
+```text
+Sans parenthèses : True
+Avec parenthèses : False
+Montant dans la tranche : True
+```
+
+Sans parenthèses, `is_vip` suffit à rendre toute l'expression vraie, même à Bouaké. Avec les parenthèses, Python exige d'abord la condition entre parenthèses, puis vérifie la ville. Pour `valid_amount`, Python lit la comparaison comme `5000 <= amount and amount <= 50000`, en n'évaluant `amount` qu'une seule fois.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : court-circuit sur None et valeur par défaut avec or">
+
+```python title="profil_client.py"
+note = None
+
+# Le court-circuit évite d'appeler len(None)
+if note is not None and len(note) > 0:
+    print(f"Note : {note}")
+else:
+    print("Aucune note sur cette commande.")
+
+# Valeur par défaut avec or si la saisie est vide
+raw_city = ""
+delivery_city = raw_city or "Abidjan"
+print(f"Ville retenue : {delivery_city}")
+```
+
+```text
+Aucune note sur cette commande.
+Ville retenue : Abidjan
+```
+
+Dans le premier bloc, `note is not None` est faux, donc Python n'exécute jamais `len(note)`. Sans ce test préalable, le programme aurait planté avec une `TypeError`. Dans le second bloc, `raw_city` est une chaîne vide (fausse), donc `or` renvoie `"Abidjan"`.
+
+</Exemple>
+
+<Erreur titre="Oublier de répéter la variable après or">
+
+Si tu veux tester deux villes, tu pourrais être tenté d'écrire `city == "Abidjan" or "Bouaké"`. Cette condition sera toujours vraie, même si `city` vaut `"Bafoussam"`.
+
+Python lit cette ligne comme `(city == "Abidjan") or ("Bouaké")`. Or la chaîne `"Bouaké"` n'est pas vide, donc elle est toujours considérée comme vraie[^python-expressions]. Il faut répéter la variable de chaque côté de `or`.
+
+```python title="villes.py"
+city = "Bafoussam"
+
+# Mauvais : "Bouaké" est toujours vrai
+# if city == "Abidjan" or "Bouaké":
+
+# Correct : on répète la comparaison complète
+if city == "Abidjan" or city == "Bouaké":
+    print("Zone desservie.")
+else:
+    print("Zone non desservie.")
+```
+
+```text
+Zone non desservie.
+```
+
+</Erreur>
+
+<Erreur titre="SyntaxError avec a == not b">
+
+Si tu écris `if status == not is_blocked:`, Python s'arrête avant même de lancer le script avec une `SyntaxError`[^python-stdtypes].
+
+La cause vient de la priorité : `==` est plus prioritaire que `not`[^python-stdtypes]. Python attend donc une valeur juste après `==`, avant d'appliquer `not`. Il rejette le mot-clé `not` placé directement à droite de `==`. Pour corriger, mets des parenthèses autour de `not is_blocked` ou inverse toute la comparaison.
+
+```python title="syntaxe_not.py"
+status = True
+is_blocked = False
+
+# Correct : parenthèses autour de not
+if status == (not is_blocked):
+    print("Compte actif et autorisé.")
+```
+
+```text
+Compte actif et autorisé.
+```
+
+</Erreur>
+
+<MiniExercice id="and-or-not-1">
+
+Écris un script Python qui vérifie si un paiement mobile money est valide. Le paiement est accepté si `amount` vaut au moins `1000` et si `is_blocked` est faux. Le mode `method` doit aussi valoir `"mobile_money"` ou `"cash"`. Teste ton code avec `amount = 2500`, `method = "cash"` et `is_blocked = False`.
+
+<Solution>
+
+Il faut grouper les deux modes de paiement entre parenthèses avec `or`, puis relier le tout avec `and` et `not`.
+
+```python title="paiement.py"
+amount = 2500
+method = "cash"
+is_blocked = False
+
+if amount >= 1000 and (method == "mobile_money" or method == "cash") and not is_blocked:
+    print("Paiement accepté.")
+else:
+    print("Paiement refusé.")
+```
+
+```text
+Paiement accepté.
+```
+
+Sans les parenthèses, `and` lierait `amount >= 1000` à `method == "mobile_money"`, et `method == "cash"` à `not is_blocked`. Un paiement en `"cash"` passerait même sous `1000`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="and-or-not-2">
+
+Prédis ce que ce code affiche, puis exécute-le pour vérifier ta réponse :
+
+```python title="prediction.py"
+coupon = None
+has_discount = coupon is not None and coupon.startswith("PROMO")
+default_currency = "" or "FCFA"
+
+print(has_discount)
+print(default_currency)
+print(not "Dakar")
+```
+
+<Solution>
+
+Voici le raisonnement ligne par ligne :
+
+1. `coupon is not None` vaut `False`. Par court-circuit, Python n'appelle pas `coupon.startswith("PROMO")` et renvoie `False`.
+2. `""` est une chaîne vide, donc fausse. L'opérateur `or` évalue et renvoie le second opérande, soit `"FCFA"`.
+3. `"Dakar"` est une chaîne non vide, donc vraie. L'opérateur `not` renvoie toujours un booléen inversé, soit `False`[^python-expressions].
+
+```text
+False
+FCFA
+False
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `and` exige que les deux côtés soient vrais.
+- `or` exige qu'au moins un côté soit vrai, et `not` inverse la valeur de vérité.
+- Python évalue les comparaisons d'abord, puis `not`, puis `and`, puis `or`.
+- Mets des parenthèses dès que tu mélanges `and` et `or`.
+- Grâce au court-circuit, `and` et `or` s'arrêtent dès que le résultat est connu.
+- `and` et `or` renvoient le dernier opérande évalué, alors que `not` renvoie toujours `True` ou `False`.
+
+</Notion>
+
+[^python-stdtypes]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 8 décembre 2026.
+[^python-expressions]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 8 décembre 2026.

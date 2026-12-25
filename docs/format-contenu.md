@@ -104,7 +104,7 @@ Sous Windows, Python s'installe avec le Python install manager[^python-doc-windo
 - Une définition contient : l'éditeur ou l'auteur, un **lien Markdown** vers la page (jamais une URL nue : elle déborde de l'écran d'un téléphone), la langue et la date de consultation.
 - Un code exécuté et sa sortie n'ont pas besoin de renvoi : le contrôle les exécute.
 
-Le dossier de recherche de chaque leçon (`sources.yaml` : sources, faits et citations exactes) est gardé dans le dépôt de fabrication, avec toute la trace de production (voir `outils/production/README.md`).
+Le dossier de recherche de chaque leçon (`sources.yaml` : sources, faits et citations exactes) est gardé dans le dossier `fabrication/`, avec toute la trace de production (voir `outils/production/README.md`).
 
 ---
 

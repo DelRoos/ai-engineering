@@ -1,0 +1,137 @@
+---
+id: "0.2"
+chapitre: 2
+titre: "Traiter du texte au terminal"
+parcours: "00-fondations"
+objectifs: [O2]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-23
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O2** — Compter, trier et dédupliquer du texte (`wc`, `sort`, `uniq`). Extraire des colonnes (`cut`) et remplacer du texte (`sed`). Calculer sur des colonnes (`awk`), transformer des caractères (`tr`, `head`, `tail`) et lire du JSON (`jq`).
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 1 (« Le terminal ») : tu sais naviguer dans les dossiers et lire un fichier. Tu maîtrises `grep`, les pipes (`|`) et les redirections (`>`, `<`).
+- Le module `0.1` (« Python pour l'ingénieur ») : tu connais les notions de *flux* (`stdin`, `stdout`), d'encodage UTF-8 et de format CSV.
+- Aucun compte externe : toutes les commandes tournent hors ligne (moins de 100 Mo de RAM). Seul `jq` demande un téléchargement léger (`64,2 ko` sur Ubuntu 24.04)[^ubuntu-pkg-jq].
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha continuent de développer le site web de la coopérative de karité basée à Kara. Chaque semaine, ils reçoivent de nouveaux fichiers : ventes en CSV ou TSV, fiches Markdown, journaux (`sync.log`) et lots en JSON. Ouvrir un tableur ou écrire un script Python à chaque vérification rapide ralentit leur travail.
+
+Ce chapitre te donne les outils du terminal pour inspecter, nettoyer, transformer et résumer du texte en six étapes :
+
+- leçon 1 : compter les lignes et trier des classements sans doublons (`wc`, `sort`, `uniq`) ;
+- leçon 2 : extraire des colonnes précises dans un TSV, un CSV ou un log (`cut`) ;
+- leçon 3 : remplacer du texte, supprimer des brouillons ou extraire des plages de lignes (`sed`) ;
+- leçon 4 : filtrer selon une valeur et calculer des totaux sur des colonnes (`awk`) ;
+- leçon 5 : normaliser des caractères, lire les bords d'un fichier et suivre un log (`tr`, `head`, `tail`) ;
+- leçon 6 : mettre en forme, filtrer et interroger des données structurées en JSON (`jq`).
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="sort classe 100 avant 2">
+
+**Symptôme** : tu tries des quantités ou des prix avec `sort` et `100` apparaît avant `2`.
+
+**Cause** : par défaut, `sort` compare les lignes caractère par caractère selon l'ordre alphabétique (`'1'` précède `'2'`)[^man-sort].
+
+**Correction** : ajoute `-n` pour un tri numérique, et précise `-t` et `-k DEBUT,FIN` sur un CSV (`sort -t ';' -k 3,3n ventes.csv`)[^man-sort].
+
+</Erreur>
+
+<Erreur titre="cut -f 2 commandes.csv affiche toute la ligne">
+
+**Symptôme** : tu exécutes `cut -f 2 commandes.csv` et toutes les colonnes s'affichent au lieu de la deuxième.
+
+**Cause** : sans `-d`, `cut` cherche une tabulation (`TSV`). Comme aucune ligne du CSV n'en contient, il affiche la ligne entière par défaut[^man-cut].
+
+**Correction** : indique le délimiteur avec `-d ','` (ou `-d ';'`) et ajoute `-s` pour masquer les lignes sans séparateur[^man-cut].
+
+</Erreur>
+
+<Erreur titre="sed: -e expression #1, char 10: unknown option to `s'">
+
+**Symptôme** : tu remplaces une URL avec `sed 's/http://coop-kara.tg/https://coop-kara.tg/g' catalogue.md` et `sed` échoue.
+
+**Cause** : les slashs `/` contenus dans `http://` coupent la commande `s///` trop tôt[^posix-sed].
+
+**Correction** : choisis un autre délimiteur juste après `s`, par exemple `|` : `sed 's|http://coop-kara.tg|https://coop-kara.tg|g' catalogue.md`[^posix-sed].
+
+</Erreur>
+
+<Erreur titre="awk affiche toute la ligne dans la première colonne ou échoue avec des guillemets doubles">
+
+**Symptôme** : `awk '{ print $1, $3 }' ventes.csv` affiche toute la ligne sans `$3`, ou `awk "{ print $1 }"` provoque une erreur de syntaxe.
+
+**Cause** : sans `-F';'`, `awk` découpe sur les espaces[^gawk-fields]. Avec des guillemets doubles `"..."`, `bash` remplace `$1` et `$3` par du vide avant de lancer `awk`[^man-mawk].
+
+**Correction** : entoure toujours le programme `awk` d'apostrophes `'...'` et précise le séparateur avec `-F` (`awk -F';' '{ print $1, $3 }' ventes.csv`).
+
+</Erreur>
+
+<Erreur titre="jq .[] | .produit échoue dans bash">
+
+**Symptôme** : tu tapes `jq .[] | .produit lots.json` sans guillemets simples et le terminal affiche `bash: .produit: command not found`.
+
+**Cause** : sans apostrophes `'...'`, le shell `bash` interprète le `|` comme un pipe Unix et cherche une commande nommée `.produit`[^jq-manual].
+
+**Correction** : entoure toujours le filtre `jq` d'apostrophes : `jq '.[] | .produit' lots.json`[^jq-manual].
+
+</Erreur>
+
+<Resume>
+
+- `wc` compte lignes (`-l`), mots (`-w`), caractères (`-m`) et octets (`-c`). `sort` trie (`-n`, `-r`, `-t`, `-k`) et `uniq` fusionne ou compte les lignes adjacentes (`sort | uniq -c | sort -rn`).
+- `cut` extrait des colonnes (`-f` avec `-d` et `-s`) ou des positions de caractères (`-c`), toujours dans l'ordre d'origine.
+- `sed` modifie un flux ligne par ligne (`s/ancien/nouveau/gI`, `/motif/d`, `-n '1,5p'`). Teste toujours sur `stdout` avant d'utiliser `-i`.
+- `awk` découpe chaque enregistrement en champs (`$1`, `$2`, `$NF`) selon `-F`, filtre (`NR > 1 && $3 > 5000`) et calcule des totaux avec `END`.
+- `tr` transforme, supprime (`-d`) ou compresse (`-s`) des caractères ASCII sur `stdin`. `head` et `tail` lisent les extrémités (`tail -n +2`, `tail -f`).
+- `jq` formate et déplie des données JSON (`.[]`). Il filtre avec `select(...)` et extrait des champs sans guillemets (`-r`), entre apostrophes `'...'`.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `ASCII` | *American Standard Code for Information Interchange* | Jeu de caractères de base sur un octet (lettres non accentuées, chiffres, ponctuation simple) | « as-ki » |
+| champ (le) | *field* | Morceau d'une ligne découpée par `cut` ou `awk` selon le séparateur (`$1`, `$2`…) | — |
+| délimiteur (le) | *delimiter* | Caractère unique qui sépare deux colonnes (`cut -d`) ou les parties d'une commande `sed` (`s\|\|\|`) | — |
+| enregistrement (l', m.) | *record* | Unité de lecture d'`awk`, qui correspond par défaut à une ligne complète (`$0`) | — |
+| en-tête (l', m.) | *header* | Première ligne d'un fichier CSV ou texte qui donne le nom de chaque colonne | — |
+| `JSON` | *JavaScript Object Notation* | Format texte structuré qui représente des données sous forme d'objets `{...}` et de tableaux `[...]` | « dji-zone » |
+| `locale` (la) | réglage régional | Paramètre système qui fixe la langue, l'encodage et les règles de tri des caractères | « lo-kal » |
+| `null` | valeur nulle | Valeur JSON qui représente l'absence de donnée, renvoyée par `jq` quand une clé est absente | « neul » |
+| `pattern space` (le) | espace de motif | Mémoire temporaire où `sed` place la ligne en cours de lecture pour y appliquer ses commandes | « pa-teurne spèss » |
+| plage (la) | *range* | Intervalle continu de numéros de champs, de caractères (`1-3` dans `cut`) ou de lignes (`1,5` dans `sed`) | — |
+| `pretty-print` (le) | affichage mis en forme | Présentation d'un texte structuré avec des retours à la ligne et une indentation pour le rendre lisible | « pri-ti-printe » |
+| séparateur de champs (le) | *field separator* | Caractère ou motif utilisé par `awk` pour découper chaque ligne en colonnes (réglé avec `-F`) | — |
+| `stream editor` (le) | éditeur de flux | Programme (`sed`) qui modifie un flux de texte ligne par ligne au fil de la lecture | « strim é-di-tor » |
+| `TSV` | *Tab-Separated Values* | Format de tableau texte où les colonnes sont séparées par des tabulations | « té-èss-vé » |
+
+</Vocabulaire>
+
+[^ubuntu-pkg-jq]: Canonical Ltd., [« Ubuntu – Détails du paquet jq dans noble »](https://packages.ubuntu.com/noble/jq) (français), consultée le 20 décembre 2026.
+[^man-sort]: Linux man-pages / GNU Coreutils, [« sort(1) - Linux manual page »](https://www.man7.org/linux/man-pages/man1/sort.1.html) (anglais), consultée le 20 décembre 2026.
+[^man-cut]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: cut - remove sections from each line of files »](https://manpages.ubuntu.com/manpages/noble/en/man1/cut.1.html) (anglais), consultée le 20 décembre 2026.
+[^posix-sed]: IEEE and The Open Group, [« sed - stream editor (IEEE Std 1003.1-2017) »](https://pubs.opengroup.org/onlinepubs/9699919799/utilities/sed.html) (anglais), consultée le 20 décembre 2026.
+[^gawk-fields]: Free Software Foundation, [« Fields (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Fields.html) (anglais), consultée le 23 décembre 2026.
+[^man-mawk]: Canonical Ltd. / Michael D. Brennan, [« Ubuntu Manpage: mawk - pattern scanning and text processing language »](https://manpages.ubuntu.com/manpages/noble/en/man1/mawk.1.html) (anglais), consultée le 23 décembre 2026.
+[^jq-manual]: jqlang (Stephen Dolan et contributeurs), [« jq 1.8 Manual »](https://jqlang.org/manual/) (anglais), consultée le 20 décembre 2026.

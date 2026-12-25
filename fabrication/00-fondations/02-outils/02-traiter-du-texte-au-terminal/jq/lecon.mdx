@@ -1,0 +1,226 @@
+<Notion id="jq" titre="Lire du JSON au terminal : jq">
+
+À Lomé, Koffi et Aïcha reçoivent les exports des commandes de la coopérative de karité de Kara. Le fichier `lots.json` utilise le format **JSON** (*JavaScript Object Notation*). Ce format texte range des objets `{...}` et des listes `[...]`. Mais tout le contenu tient parfois sur une seule ligne illisible. Les outils comme `grep`, `cut` et `awk` lisent ligne par ligne. Ils cassent dès qu'un objet s'étale sur plusieurs lignes.
+
+Pour lire, trier et filtrer ce format sans ouvrir Python, les développeurs utilisent `jq`.
+
+### Installer `jq` sous Ubuntu
+
+`jq` n'est pas toujours installé par défaut sur Ubuntu. Tu peux l'ajouter avec `sudo apt install jq`. Sur Ubuntu 24.04 (`amd64`), le paquet pèse 64,2 ko à télécharger (113,0 ko installé, 20 décembre 2026)[^ubuntu-pkg-jq]. Il reste donc très léger pour ton forfait mobile.
+
+```bash
+sudo apt update && sudo apt install jq
+```
+
+### Comment `jq` lit, filtre et écrit
+
+Par défaut, `jq` lit un flux de valeurs JSON depuis l'entrée standard (**stdin**)[^ubuntu-man-jq]. Tu peux aussi lui passer un ou plusieurs noms de fichiers en argument[^ubuntu-man-jq]. Quand tu relies une commande à `jq` avec un pipe (`echo '{"ville":"Kara"}' | jq '.'`), il lit ce flux directement sans fichier temporaire. Il applique ensuite un **filtre** à chaque valeur reçue et écrit le résultat sur la sortie standard (**stdout**)[^jq-manual].
+
+Dans un **shell** comme `bash`, entoure toujours ton filtre de guillemets simples (`'...'`)[^jq-manual]. Sans eux, `bash` risque d'interpréter les points, les crochets ou la barre `|` avant même de lancer `jq`.
+
+Le filtre le plus simple est le point `.`, appelé filtre identité[^jq-manual]. Il recopie la donnée telle quelle sur `stdout`, tout en vérifiant que le JSON est valide. Par défaut, `jq` indente la sortie et ajoute des retours à la ligne : c'est le **pretty-print** (affichage mis en forme)[^jq-manual].
+
+### Extraire un champ ou un élément : `.champ`, `.[0]`, `.[]`
+
+Une fois le JSON mis en forme, tu veux souvent extraire une seule information. Sur l'objet `{"produit": "beurre", "poids": 25}`, le filtre `.produit` lit la clé `"produit"`[^jq-manual]. Si la clé n'existe pas, `jq` ne plante pas : il renvoie **`null`** (valeur absente en JSON)[^jq-manual]. Tu peux enchaîner deux clés avec `.lot.ville`, ce qui lit `.lot` puis `.ville`[^jq-manual]. Une clé avec un tiret s'écrit entre crochets et guillemets doubles. On écrit alors `.["code-lot"]`[^jq-manual].
+
+Sur un tableau JSON `[a, b, c]`, la syntaxe `.[0]` lit le premier élément. En `jq`, comme en Python, les indices démarrent à `0`. Un indice négatif comme `.[-1]` part de la fin du tableau et lit le dernier élément. Si tu demandes un indice qui dépasse la taille du tableau, `jq` renvoie `null`[^jq-manual].
+
+Quand tu veux traiter tous les éléments d'un tableau, utilise l'itérateur `.[]` sans numéro entre les crochets. Au lieu de renvoyer un seul tableau `[a, b, c]`, `.[]` renvoie `a`, puis `b`, puis `c` comme des résultats séparés. Sur un objet, `.[]` renvoie toutes ses valeurs les unes après les autres[^jq-manual].
+
+### Enchaîner, filtrer, compter et afficher sans guillemets
+
+À l'intérieur des guillemets simples, le pipe interne `|` relie deux filtres `jq`[^jq-manual]. Il fonctionne comme le pipe du terminal : la sortie du filtre de gauche devient l'entrée du filtre de droite[^jq-manual]. Si le filtre de gauche produit plusieurs valeurs (avec `.[]`), le filtre de droite tourne sur chacune d'elles[^jq-manual]. Par exemple, `.[] | .produit` lit le champ `"produit"` de chaque élément du tableau[^jq-manual].
+
+Pour ne garder que certains éléments, place la fonction `select(condition)` dans ton filtre[^jq-manual]. Elle laisse passer l'élément inchangé si la condition vaut `true`, et ne produit rien sinon[^jq-manual]. Par exemple, `.[] | select(.ville == "Kara")` ne garde que les lots venus de Kara.
+
+Pour compter des éléments, utilise la fonction `length`. Elle compte les éléments d'un tableau ou les paires d'un objet. Sur une chaîne, elle compte les caractères. Sur `null`, elle renvoie `0`, mais elle provoque une erreur sur un booléen (`true` ou `false`)[^jq-manual].
+
+Enfin, par défaut, `jq` affiche une chaîne de texte avec ses guillemets JSON, comme `"beurre"`. Pour envoyer ce texte vers `sort` ou `grep`, ajoute l'option `-r` (`--raw-output`)[^jq-manual]. Elle écrit les chaînes directement sur `stdout` sans guillemets[^jq-manual].
+
+### L'analogie de l'entrepôt de Kara
+
+Imagine une caisse scellée pleine de cartons imbriqués dans l'entrepôt de la coopérative. Utiliser `grep` ou `cut` revient à scier la caisse tranche par tranche : tu risques de couper une étiquette en deux.
+
+`jq` ouvre la caisse proprement. Le filtre `.` range les cartons en rayon pour que tu voies leur contenu. Ensuite, `.[]` sort chaque carton un par un sur la table. Le pipe `|` passe chaque carton au poste suivant. Ensuite, `select(...)` trie selon ton critère, et `-r` enlève l'emballage du texte.
+
+Cette analogie a une limite. Sur une table réelle, tu déplaces les cartons d'origine. Avec `jq`, le fichier source sur ton disque n'est jamais modifié : tout le résultat part uniquement sur `stdout`.
+
+![Schéma du flux dans jq. L'entrée JSON passe dans jq '...' via .[], |, select, .champ ou length vers stdout.](./assets/jq-schema.svg)
+
+<Exemple titre="Exemple 1 : formater et extraire des champs sur lots.json">
+
+Koffi reçoit un fichier `lots.json` compressé sur une seule ligne : `[{"lot":"KAR-01","produit":"beurre de karité","poids_kg":25,"ville":"Kara"},{"lot":"KAR-02","produit":"huile de karité","poids_kg":60,"ville":"Sokodé"}]`. Il commence par le mettre en forme avec `jq '.' lots.json` pour repérer les clés. Ensuite, il lit uniquement le premier lot avec `.[0]`.
+
+```bash
+jq '.[0]' lots.json
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+{
+  "lot": "KAR-01",
+  "produit": "beurre de karité",
+  "poids_kg": 25,
+  "ville": "Kara"
+}
+```
+
+Maintenant, Koffi veut uniquement la liste des noms de produits, sans guillemets, pour la copier dans un rapport. Il déplie le tableau avec `.[]`, enchaîne avec `|` vers `.produit` et active `-r`.
+
+```bash
+jq -r '.[] | .produit' lots.json
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+beurre de karité
+huile de karité
+```
+
+L'option `-r` a retiré les guillemets autour des deux chaînes. Chaque élément du tableau a produit une ligne sur `stdout`. Le fichier `lots.json` sur le disque reste intact.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : filtrer avec select et compter avec length">
+
+Aïcha veut afficher les codes des lots qui pèsent au moins `50` kg. Elle enchaîne `.[]`, `select(.poids_kg >= 50)` et `.lot` dans un seul filtre entre guillemets simples.
+
+```bash
+jq -r '.[] | select(.poids_kg >= 50) | .lot' lots.json
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+KAR-02
+```
+
+Seul `KAR-02` pèse 60 kg et passe le filtre `select`. Ensuite, Aïcha vérifie combien de lots contient le fichier au total avec `length`.
+
+```bash
+jq 'length' lots.json
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+2
+```
+
+Comme `lots.json` est un tableau de 2 objets, `length` renvoie `2`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : combiner jq avec un pipe shell et gérer une clé absente">
+
+Koffi veut lister les villes présentes dans `lots.json`, sans doublon et par ordre alphabétique. Il active `-r` dans `jq`. Ensuite, un pipe shell `|` placé *hors* des guillemets envoie la sortie vers `sort` et `uniq`.
+
+```bash
+jq -r '.[] | .ville' lots.json | sort | uniq
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+Kara
+Sokodé
+```
+
+Koffi demande maintenant un champ absent, comme `.prix`. Au lieu d'échouer, `jq` renvoie `null`.
+
+```bash
+jq '.[0] | .prix' lots.json
+```
+
+Sortie relevée le 23 décembre 2026 (vérifiée d'après le manuel officiel `jq` 1.8)[^jq-manual] :
+
+```text
+null
+```
+
+</Exemple>
+
+<Erreur titre="Oublier les guillemets simples autour du filtre">
+
+**Symptôme :** Tu tapes `jq .[] | .produit lots.json`. Le terminal affiche `bash: .produit: command not found` et `jq` attend sur `stdin`.
+
+**Cause :** Sans guillemets simples, le shell `bash` lit la barre `|` comme un pipe Unix. Il essaie alors de lancer un programme nommé `.produit`.
+
+**Correction :** Entoure toujours tout le filtre `jq` avec des guillemets simples `'...'`[^jq-manual] :
+
+```bash
+jq '.[] | .produit' lots.json
+```
+
+</Erreur>
+
+<Erreur titre="Appliquer .champ directement sur un tableau">
+
+**Symptôme :** Tu tapes `jq '.produit' lots.json` et `jq` affiche l'erreur `jq: error (at lots.json:1): Cannot index array with string "produit"`.
+
+**Cause :** Le fichier `lots.json` commence par un tableau `[...]`, pas par un objet `{...}`. Tu ne peux pas demander un nom de champ directement à un tableau.
+
+**Correction :** Déplie d'abord le tableau avec `.[]`, ou choisis un seul élément avec `.[0]` :
+
+```bash
+jq '.[] | .produit' lots.json
+```
+
+</Erreur>
+
+<MiniExercice id="jq-1">
+
+Un fichier `catalogue.json` contient un tableau d'objets `{"produit": "beurre", "prix_fcfa": 2500}`. Écris une commande `jq` qui affiche les noms des produits, un par ligne et sans guillemets.
+
+<Solution>
+
+```bash
+jq -r '.[] | .produit' catalogue.json
+```
+
+Raisonnement : `.[]` extrait chaque objet du tableau un par un. Le pipe interne `|` envoie chaque objet vers `.produit` pour lire son nom. Enfin, `-r` supprime les guillemets JSON autour de chaque nom.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="jq-2">
+
+Le fichier `lots.json` contient un tableau d'objets avec les clés `"lot"`, `"ville"` et `"poids_kg"`. Écris deux commandes `jq`. La première affiche en texte brut les codes `"lot"` de `"Kara"` avec un poids supérieur à `20` kg. La seconde affiche le nombre total de lots.
+
+<Solution>
+
+```bash
+jq -r '.[] | select(.ville == "Kara" and .poids_kg > 20) | .lot' lots.json
+jq 'length' lots.json
+```
+
+Raisonnement : `.[]` déplie le tableau et `select(...)` garde les objets valides. Ensuite, `.lot` extrait le code et `-r` retire les guillemets. Dans la seconde commande, `length` appliqué au tableau racine renvoie directement le nombre d'éléments.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `jq` s'installe avec `sudo apt install jq` et lit du JSON depuis `stdin` ou un fichier[^ubuntu-man-jq].
+- Entoure toujours le filtre de guillemets simples (`'...'`), et utilise `.` pour valider et formater le JSON[^jq-manual].
+- `.champ` lit une clé (`null` si absente), `.[0]` lit le premier élément et `.[]` déplie tout[^jq-manual].
+- Le pipe `|` enchaîne les filtres. `select(...)` filtre, `length` compte les éléments et `-r` retire les guillemets[^jq-manual].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **JSON** | *JavaScript Object Notation* | Format texte structuré qui représente des données sous forme d'objets clé-valeur et de tableaux | « dji-zone » |
+| **null** | valeur nulle | Valeur JSON qui représente l'absence de donnée, renvoyée par `jq` quand une clé est absente | « neul » |
+| **pretty-print** | affichage mis en forme | Présentation d'un texte structuré avec des retours à la ligne et une indentation pour le rendre lisible | « pri-ti-printe » |
+
+</Vocabulaire>
+
+[^jq-manual]: jqlang (Stephen Dolan et contributeurs), [« jq 1.8 Manual »](https://jqlang.org/manual/) (anglais), consultée le 20 décembre 2026.
+[^ubuntu-man-jq]: Canonical Ltd. / jqlang, [« Ubuntu Manpage: jq - Command-line JSON processor »](https://manpages.ubuntu.com/manpages/noble/en/man1/jq.1.html) (anglais), consultée le 20 décembre 2026.
+[^ubuntu-pkg-jq]: Canonical Ltd., [« Ubuntu – Détails du paquet jq dans noble »](https://packages.ubuntu.com/noble/jq) (français), consultée le 20 décembre 2026.

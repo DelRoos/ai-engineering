@@ -1,0 +1,275 @@
+<Notion id="copie-listes" titre="Deux noms pour une même liste : copier sans surprise">
+
+À Dakar, Fatou prépare ses tarifs du matin au marché de Sandaga. Son neveu Ibrahima range les prix de trois sachets de beignets dans une liste `prices = [500, 750, 1000]`. Pour la fin de journée, il veut lancer une promotion sans perdre les prix normaux. Il écrit donc `promo_prices = prices`, puis modifie le premier élément avec `promo_prices[0] = 400`.
+
+Quand il vérifie ensuite la liste `prices`, il a une mauvaise surprise. Elle affiche `[400, 750, 1000]` au lieu de `[500, 750, 1000]`. Les tarifs normaux de Fatou ont disparu. Pourquoi Python a-t-il changé les deux listes en même temps, et comment éviter ce piège ?
+
+### Une variable est un nom, pas une boîte
+
+Pour comprendre cette surprise, il faut regarder comment Python range les données en mémoire. En Python, une affectation avec `=` ne copie jamais un objet[^python-copy]. Une variable est simplement un nom qui désigne un objet[^python-faq]. Ce lien entre un nom et un objet s'appelle une **référence** (*reference*).
+
+Quand Ibrahima écrit `prices = [500, 750, 1000]`, Python fabrique une liste en mémoire. Il attache ensuite l'étiquette `prices` à cette liste. Lorsqu'Ibrahima écrit ensuite `promo_prices = prices`, Python ne fabrique pas une deuxième liste. Il crée simplement un second nom, `promo_prices`, qui pointe vers la même liste que `prices`[^python-faq].
+
+Pense à une caisse en bois fermée au marché de Sandaga. Fatou et Ibrahima ont chacun une clé qui ouvre exactement la même caisse. Ibrahima ouvre la caisse et remplace un billet de `500` FCFA par `400` FCFA. Fatou verra alors `400` FCFA en ouvrant sa caisse. Il n'y a qu'une seule caisse pour deux clés.
+
+L'analogie s'arrête toutefois quand on passe à d'autres types de données, ou quand une caisse contient elle-même d'autres boîtes fermées. En programmation, donner deux noms au même objet s'appelle parfois créer un alias. Tant que deux noms pointent vers la même liste, toute modification faite par un nom est visible par l'autre[^python-faq].
+
+![Schéma comparant un alias et une copie. En haut, b = a partage la même liste. En bas, c = a.copy() crée deux listes séparées.](./assets/copie-listes-schema.svg)
+
+### Pourquoi les listes réagissent autrement que les nombres
+
+Tu as peut-être déjà écrit `a = 500`, puis `b = a`, puis `b = b - 100`. Dans ce cas, `a` vaut toujours `500` et `b` vaut `400`. Pourquoi ce code ne change-t-il pas `a`, alors que le code sur les listes change `prices` ?
+
+La réponse tient à la nature de l'objet. Les listes sont modifiables : on peut changer leur contenu après leur création[^python-faq]. Quand tu écris `promo_prices[0] = 400` ou `promo_prices.append(1200)`, tu modifies la liste sur place. Python ne crée pas de nouvelle liste, donc tous les noms qui pointent vers elle voient le nouveau contenu[^python-faq].
+
+À l'inverse, un nombre entier est **immuable** (*immutable*), c'est-à-dire impossible à modifier sur place[^python-faq]. C'est aussi le cas des chaînes de caractères, comme tu l'as vu au chapitre 3. Quand tu écris `b = b - 100`, Python ne change pas le nombre `500`. Il fabrique un nouvel objet `400` en mémoire et déplace l'étiquette `b` vers ce nouvel objet[^python-faq]. L'étiquette `a` reste accrochée à `500`.
+
+### Vérifier si deux noms partagent la même liste : == contre is
+
+Comment savoir si deux variables pointent vers la même liste ou vers deux listes séparées ? Python propose deux opérateurs de comparaison différents.
+
+L'opérateur `==` compare le contenu des deux listes. Si deux listes séparées contiennent toutes les deux `[500, 750, 1000]`, le test `list_a == list_b` renvoie `True`.
+
+L'opérateur `is` vérifie autre chose : il teste l'identité de l'objet[^python-stdtypes]. Le test `list_a is list_b` renvoie `True` uniquement si `list_a` et `list_b` désignent exactement le même objet en mémoire. La fonction intégrée `id()` permet aussi de vérifier cette identité. Elle renvoie un entier unique et constant pour chaque objet pendant toute sa durée de vie[^python-functions]. Si `id(list_a) == id(list_b)`, alors les deux noms pointent vers la même liste.
+
+### Copier une liste simple : trois façons équivalentes
+
+Pour garder les tarifs normaux intacts, Ibrahima doit créer une vraie copie avant de modifier quoi que ce soit. Pour une liste de nombres ou de texte, Python offre trois écritures équivalentes. Chacune crée une nouvelle liste indépendante.
+
+La méthode la plus lisible est `.copy()`. Tu écris `promo_prices = prices.copy()`[^python-copy]. Python construit une nouvelle liste et y place les mêmes éléments que dans `prices`.
+
+La deuxième écriture utilise le découpage complet de la liste avec `[:]` : `promo_prices = prices[:]`[^python-stdtypes]. Comme tu l'as vu dans la leçon sur le slicing, découper une liste produit toujours une nouvelle liste. En omettant le début et la fin, tu demandes toute la liste. Les deux écritures `.copy()` et `[:]` produisent exactement le même résultat[^python-stdtypes].
+
+La troisième écriture passe par le constructeur `list()` : `promo_prices = list(prices)`. Quand tu passes une liste existante à `list()`, Python en fabrique et en renvoie une copie, comme avec `prices[:]`[^python-stdtypes]. Ces trois façons conviennent très bien pour une liste simple. En pratique, `.copy()` est souvent la plus claire à relire.
+
+<Exemple titre="Exemple 1 : le piège de l'affectation comparé à .copy()">
+
+```python title="copy_prices.py"
+# Tarifs normaux de Fatou (en FCFA)
+prices = [500, 750, 1000]
+
+# Piège : simple alias vers la même liste
+bad_promo = prices
+bad_promo[0] = 400
+print("Après bad_promo :", prices)
+
+# Bonne pratique : rétablir et utiliser .copy()
+prices = [500, 750, 1000]
+good_promo = prices.copy()
+good_promo[0] = 400
+
+print("Tarifs normaux :", prices)
+print("Tarifs promo :", good_promo)
+print("Même contenu ?", prices == good_promo)
+print("Même objet ?", prices is good_promo)
+```
+
+```text
+Après bad_promo : [400, 750, 1000]
+Tarifs normaux : [500, 750, 1000]
+Tarifs promo : [400, 750, 1000]
+Même contenu ? False
+Même objet ? False
+```
+
+Avec `bad_promo = prices`, modifier `bad_promo[0]` change aussi `prices`. Avec `prices.copy()`, les tarifs normaux restent `[500, 750, 1000]` et `prices is good_promo` vaut `False`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : copier avec [:], list() et .copy()">
+
+```python title="three_copies.py"
+# Recettes du matin au marché de Sandaga (en FCFA)
+morning_sales = [12000, 8500, 15000]
+
+alias_sales = morning_sales
+slice_copy = morning_sales[:]
+list_copy = list(morning_sales)
+method_copy = morning_sales.copy()
+
+print("Alias même id ?", id(morning_sales) == id(alias_sales))
+print("Slice même id ?", id(morning_sales) == id(slice_copy))
+print("list() même id ?", id(morning_sales) == id(list_copy))
+print("copy() même id ?", id(morning_sales) == id(method_copy))
+print("Même contenu ?", morning_sales == slice_copy == list_copy == method_copy)
+```
+
+```text
+Alias même id ? True
+Slice même id ? False
+list() même id ? False
+copy() même id ? False
+Même contenu ? True
+```
+
+L'alias garde exactement le même identifiant `id()` que `morning_sales`. Les trois copies ont chacune un nouvel identifiant, tout en gardant le même contenu au départ.
+
+</Exemple>
+
+### Le piège des listes dans des listes : copie superficielle contre copie profonde
+
+Imagine maintenant qu'Ibrahima note les commandes de deux étals différents dans une liste de listes : `orders = [[500, 750], [1000, 1500]]`. Chaque sous-liste représente les montants d'un étal.
+
+Si Ibrahima écrit `backup = orders.copy()`, il obtient une **copie superficielle** (*shallow copy*)[^python-copy]. Cette copie fabrique une nouvelle liste externe. Mais elle y insère des références vers les objets trouvés dans l'originale[^python-copy]. Autrement dit, `orders` et `backup` sont deux caisses séparées, mais elles pointent vers les deux mêmes sous-listes internes.
+
+Si Ibrahima modifie alors `backup[0][0] = 400`, il change la première sous-liste partagée. La liste `orders` d'origine affiche alors `[[400, 750], [1000, 1500]]`, même s'il a utilisé `.copy()`. Les trois écritures `[:]`, `list()` et `.copy()` font toutes une copie superficielle[^python-stdtypes].
+
+Pour copier une liste de listes de façon totalement indépendante, il faut une **copie profonde** (*deep copy*). Une copie profonde construit une nouvelle liste et recopie aussi, niveau après niveau, les objets contenus à l'intérieur[^python-copy].
+
+Python fournit cet outil dans le module standard `copy`. Pour t'en servir, tu écris `import copy` au début de ton script, puis tu appelles `copy.deepcopy(orders)`[^python-copy]. L'instruction `import` charge une boîte à outils déjà présente dans Python, sans rien télécharger. Tu verras en détail le fonctionnement des imports au chapitre 9.
+
+<Note>
+
+Une liste contient parfois seulement des nombres, des booléens ou des chaînes (des objets immuables). Dans ce cas, une copie superficielle avec `.copy()` suffit largement. Garde `copy.deepcopy()` pour les listes qui contiennent d'autres listes ou d'autres objets modifiables.
+
+</Note>
+
+<Exemple titre="Exemple 3 : copie superficielle vs copie profonde sur des listes imbriquées">
+
+```python title="deep_copy_orders.py"
+import copy
+
+# Commandes de deux étals (en FCFA)
+orders = [[500, 750], [1000, 1500]]
+
+# Copie superficielle : les sous-listes restent partagées
+shallow = orders.copy()
+shallow[0][0] = 400
+print("Après shallow :", orders)
+
+# Réinitialiser et faire une copie profonde
+orders = [[500, 750], [1000, 1500]]
+deep = copy.deepcopy(orders)
+deep[0][0] = 400
+
+print("Original intact :", orders)
+print("Copie profonde :", deep)
+```
+
+```text
+Après shallow : [[400, 750], [1000, 1500]]
+Original intact : [[500, 750], [1000, 1500]]
+Copie profonde : [[400, 750], [1000, 1500]]
+```
+
+Avec `orders.copy()`, modifier `shallow[0][0]` altère `orders[0][0]`. Avec `copy.deepcopy(orders)`, la sous-liste de `deep` est indépendante et `orders` reste intacte.
+
+</Exemple>
+
+<Erreur titre="La liste d'origine change quand je modifie sa sauvegarde">
+
+**Symptôme** : tu écris `saved_prices = prices`, tu modifies `prices`, et tu découvres que `saved_prices` a changé aussi.
+
+**Cause** : le signe `=` ne copie pas une liste ; il crée un second nom vers le même objet en mémoire.
+
+**Correction** : copie explicitement la liste dès le départ avec `.copy()` ou `[:]`.
+
+```python title="fix_alias.py"
+prices = [500, 750, 1000]
+saved_prices = prices.copy()
+prices[0] = 600
+
+print("Sauvegarde :", saved_prices)
+print("Nouveaux prix :", prices)
+```
+
+```text
+Sauvegarde : [500, 750, 1000]
+Nouveaux prix : [600, 750, 1000]
+```
+
+</Erreur>
+
+<Erreur titre="Modifier une sous-liste dans une copie .copy() change encore l'originale">
+
+**Symptôme** : tu as utilisé `.copy()` sur une liste de listes, mais modifier un élément interne change toujours l'originale.
+
+**Cause** : `.copy()`, `[:]` et `list()` réalisent une copie superficielle qui partage les sous-listes internes.
+
+**Correction** : importe `copy` et utilise `copy.deepcopy()` pour copier aussi les sous-listes.
+
+</Erreur>
+
+<MiniExercice id="copie-listes-1">
+
+Sans lancer Python, prédis ce qu'affiche ce programme à la fin :
+
+```python title="predict_copy.py"
+a = [100, 200]
+b = a
+c = a.copy()
+
+b.append(300)
+c[0] = 50
+
+print("a =", a)
+print("b =", b)
+print("c =", c)
+print(a is b, a is c)
+```
+
+<Solution>
+
+```text
+a = [100, 200, 300]
+b = [100, 200, 300]
+c = [50, 200]
+True False
+```
+
+`a` et `b` valent tous deux `[100, 200, 300]`, car `b = a` crée un alias vers la même liste. L'ajout de `300` via `b` modifie donc aussi `a`. En revanche, `c = a.copy()` fabrique une nouvelle liste indépendante au départ `[100, 200]`, qui devient `[50, 200]` après `c[0] = 50`. Enfin, `a is b` vaut `True` (même objet) et `a is c` vaut `False` (deux objets distincts).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="copie-listes-2">
+
+Ce script gère les prix de deux plateaux (`catalog`) dans une boulangerie à Abidjan. On veut copier `catalog` pour baisser le premier prix à `900` FCFA dans `promo_catalog`, sans modifier `catalog`. Corrige le script pour que `catalog` reste `[[1000, 1500], [2000]]`.
+
+{/* ne pas exécuter : code volontairement bogué à corriger par l'apprenant */}
+```python title="broken_catalog.py"
+catalog = [[1000, 1500], [2000]]
+promo_catalog = catalog.copy()
+promo_catalog[0][0] = 900
+
+print("Catalogue :", catalog)
+print("Promo :", promo_catalog)
+```
+
+<Solution>
+
+Comme `catalog` contient des sous-listes, `catalog.copy()` ne fait qu'une copie superficielle et partage les sous-listes. Il faut importer `copy` et utiliser `copy.deepcopy(catalog)` :
+
+```python title="fixed_catalog.py"
+import copy
+
+catalog = [[1000, 1500], [2000]]
+promo_catalog = copy.deepcopy(catalog)
+promo_catalog[0][0] = 900
+
+print("Catalogue :", catalog)
+print("Promo :", promo_catalog)
+```
+
+```text
+Catalogue : [[1000, 1500], [2000]]
+Promo : [[900, 1500], [2000]]
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Écrire `b = a` ne copie pas la liste : `a` et `b` deviennent deux noms pour le même objet en mémoire.
+- `==` compare le contenu des listes, tandis que `is` vérifie si deux variables désignent exactement le même objet.
+- Pour copier une liste simple de nombres ou de texte, utilise `a.copy()`, `a[:]` ou `list(a)`.
+- Ces trois écritures font une copie superficielle : si la liste contient d'autres listes, les sous-listes restent partagées.
+- Pour copier indépendamment une liste de listes, utilise `copy.deepcopy(a)` après `import copy`.
+
+</Notion>
+
+[^python-faq]: Python Software Foundation, [« Programming FAQ — Python 3.15.3 documentation »](https://docs.python.org/3/faq/programming.html) (anglais), consultée le 9 décembre 2026.
+[^python-copy]: Python Software Foundation, [« copy — Shallow and deep copy operations — Python 3.15.3 documentation »](https://docs.python.org/3/library/copy.html) (anglais), consultée le 9 décembre 2026.
+[^python-stdtypes]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 9 décembre 2026.
+[^python-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 9 décembre 2026.

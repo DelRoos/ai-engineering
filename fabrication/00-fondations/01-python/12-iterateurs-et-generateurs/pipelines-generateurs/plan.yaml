@@ -1,0 +1,60 @@
+lecon: "0.1/pipelines-generateurs"
+objectif: "Assembler plusieurs générateurs en chaîne (pipeline) et déléguer avec yield from pour traiter un flux ligne par ligne sans charger toutes les données en mémoire."
+probleme_de_depart: "Au marché de Sandaga, Ibrahima reçoit des journaux de ventes de plus en plus longs (plusieurs centaines de milliers de lignes). S'il nettoie, filtre et calcule les montants dans des listes successives, son PC de 8 Go de RAM finit par saturer avant même d'afficher le total."
+idee_cle: "En branchant des fonctions génératrices les unes derrière les autres en pipeline, chaque ligne traverse toutes les étapes une par une à la demande, si bien qu'une seule donnée reste en mémoire à la fois."
+mecanisme:
+  - "Chaque étape du traitement est une petite fonction génératrice qui reçoit un itérable en entrée et produit ses résultats avec yield."
+  - "On branche la sortie d'une étape sur l'entrée de la suivante : lire les lignes, nettoyer le texte, filtrer les ventes valides, puis calculer le montant."
+  - "Au moment du branchement, aucun calcul ne démarre : Python crée seulement une chaîne de générateurs en attente."
+  - "C'est le consommateur final (une boucle for, sum() ou itertools.islice()) qui tire la première valeur à la fin du tuyau, ce qui déclenche en cascade la lecture d'une seule ligne depuis la source."
+  - "Un flux texte comme io.StringIO (ou un fichier ouvert au chapitre 13) supporte le protocole d'itération et fournit ses lignes une à une sans tout charger."
+  - "Quand une étape doit fusionner plusieurs sources ou déléguer à un sous-générateur, yield from transmet directement ses valeurs à l'appelant sans boucle for intermédiaire."
+analogie:
+  image: "Une chaîne d'embouteillage de jus de bissap à Dakar : une personne rince une bouteille, la passe à celle qui la remplit, qui la passe à celle qui pose le bouchon. On n'attend pas d'avoir rincé dix mille bouteilles pour remplir la première."
+  limite: "Dans un atelier réel, plusieurs personnes travaillent en même temps sur différentes bouteilles ; en Python, un pipeline de générateurs avance d'une seule ligne à la fois, tirée depuis la fin."
+schema:
+  montre: "Un pipeline à quatre étapes où le consommateur final (sum) tire une seule ligne à travers la source, le nettoyage, le filtre et le calcul."
+  elements:
+    - "1. Flux texte (lignes)"
+    - "2. Nettoyer (strip)"
+    - "3. Filtrer (valides)"
+    - "4. Extraire (montant)"
+    - "5. Consommateur (sum)"
+exemples:
+  - description: "Exemple 1 : construire un pipeline à trois étapes sur un flux io.StringIO (lecture, nettoyage, conversion en montant) et observer l'ordre d'exécution paresseux ligne par ligne."
+    langage: python
+    executable: true
+  - description: "Exemple 2 : brancher un filtre, inspecter seulement les 2 premières ventes avec itertools.islice sans lire tout le flux, puis calculer le total avec sum()."
+    langage: python
+    executable: true
+  - description: "Exemple 3 : fusionner les relevés de deux points de vente (Sandaga et Plateau) avec yield from dans un pipeline commun."
+    langage: python
+    executable: true
+erreurs:
+  - symptome: "Le pipeline s'arrête sans rien afficher ou renvoie 0 alors que les données existent."
+    cause: "Un générateur intermédiaire du pipeline a déjà été consommé (par exemple pour afficher un aperçu avec list()) avant d'être passé à sum()."
+    correction: "Ne jamais consommer deux fois le même maillon : utiliser itertools.islice() uniquement pour un test isolé, ou recréer toute la chaîne depuis la source."
+  - symptome: "Une fonction intermédiaire renvoie un générateur imbriqué (<generator object ...>) au lieu des valeurs."
+    cause: "On a écrit yield sub_gen(x) au lieu de yield from sub_gen(x)."
+    correction: "Remplacer yield par yield from pour déléguer la production des valeurs du sous-générateur."
+mini_exercices:
+  - consigne: "Prédire dans quel ordre s'affichent les messages de trace quand un pipeline de deux générateurs (read_lines puis parse_amounts) est parcouru avec itertools.islice(..., 1)."
+    reponse: "Le consommateur tire 1 élément : parse_amounts demande 1 ligne à read_lines, qui lit seulement la première ligne du flux. La deuxième ligne n'est jamais lue."
+  - consigne: "Écrire une fonction génératrice merge_streams(streams) qui utilise yield from pour enchaîner plusieurs flux de lignes (par exemple deux listes de lignes) dans un seul pipeline."
+    reponse: "Parcourir streams avec for stream in streams: et écrire yield from stream, puis vérifier avec list()."
+a_retenir:
+  - "Un pipeline de générateurs relie des fonctions génératrices simples : chacune transforme ou filtre un itérable reçu en paramètre et produit les valeurs une par une."
+  - "Tant que le consommateur final (for, sum(), list(), itertools.islice()) ne tire pas de valeur, le pipeline ne fait aucun calcul."
+  - "Un flux texte (io.StringIO aujourd'hui, un fichier ouvert au chapitre 13) se parcourt ligne par ligne sans tout copier en RAM."
+  - "yield from permet à un générateur de déléguer directement la production des valeurs à un autre itérable ou sous-générateur."
+  - "Ne consomme jamais un maillon intermédiaire du pipeline deux fois : recrée le pipeline complet pour chaque nouveau parcours."
+notions_prealables: [for, def, itertools, iterateurs, generateurs, expressions-generatrices]
+termes_nouveaux:
+  - terme: "pipeline"
+    categorie: A
+  - terme: "flux"
+    categorie: B
+  - terme: "yield from"
+    categorie: A
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9]
+resume: "Un pipeline de générateurs enchaîne de petites fonctions génératrices (et yield from pour déléguer) afin de traiter un flux ligne par ligne à la demande sans saturer la RAM."

@@ -1,0 +1,296 @@
+<Notion id="methodes-classe-statiques" titre="Méthodes de classe et méthodes statiques">
+
+À Bamako, Mariam gère les commandes de mangues séchées de sa coopérative avec une classe `Order`. Elle reçoit souvent des commandes sous forme de ligne CSV ou de dictionnaire. Elle veut créer un objet `Order` directement depuis ces formats. Elle veut aussi vérifier si une quantité est valide avant même de créer une commande.
+
+Avec une méthode ordinaire, Mariam est bloquée. Une méthode d'instance attend toujours un objet déjà créé via `self`. Or, quand Mariam lit une ligne CSV, l'objet `Order` n'existe pas encore. Faut-il alors sortir ces fonctions de la classe ?
+
+Non, Python propose deux décorateurs intégrés pour garder ces fonctions dans la classe[^python-doc-functions]. Le premier est `@classmethod`, pour écrire une méthode de classe. Le second est `@staticmethod`, pour écrire une méthode statique.
+
+### Ce que Python passe en premier argument
+
+Tu sais déjà comment fonctionne une méthode d'instance classique. Quand tu écris `order.total()`, Python passe automatiquement l'instance `order` comme premier argument. Par convention, tu nommes ce premier paramètre `self`. Sans instance déjà créée, une telle méthode ne peut pas tourner toute seule.
+
+Une **méthode de classe** (*class method*) fonctionne sur le même principe, mais à l'étage au-dessus. Au lieu de recevoir l'instance, elle reçoit la classe elle-même comme premier argument implicite[^python-doc-functions]. Par convention, ce premier paramètre se nomme **`cls`** (abréviation de *class*, la classe). Grâce à `cls`, la méthode connaît la classe qui l'appelle sans avoir besoin d'un objet existant.
+
+Une **méthode statique** (*static method*) suit une troisième règle. Elle ne reçoit aucun premier argument automatique : ni `self`, ni `cls`[^python-doc-functions]. Python te rend simplement la fonction d'origine, sans la transformer en méthode liée[^python-doc-descriptors][^python-ref-datamodel]. Elle se comporte donc comme une fonction classique, mais rangée à l'intérieur de la classe.
+
+![Schéma du passage automatique du premier argument : order.total() envoie order dans self, ExpressOrder.from_dict(data) envoie ExpressOrder dans cls, et Order.is_valid_quantity(5) n'envoie aucun argument caché.](./assets/methodes-classe-statiques-schema.svg)
+
+Pense à un atelier de couture à Bamako. Retoucher un boubou déjà cousu demande ce boubou précis : c'est la méthode d'instance avec `self`. Le comptoir des patrons coupe un nouveau boubou depuis une fiche de mesures. C'est la méthode de classe avec `cls`. Le tableau qui convertit les yards en mètres sert à tout l'atelier sans toucher aucun boubou. C'est la méthode statique.
+
+Cette image a une limite importante. Dans l'atelier, on ne demande pas à un boubou fini de lire le tableau du mur. En Python, tu peux appeler une méthode de classe ou statique sur la classe *et* sur une instance[^python-doc-functions]. Sur une instance, Python ignore ses données et ne garde que sa classe pour `@classmethod`[^python-doc-functions]. Pour `@staticmethod`, Python ignore totalement l'instance et appelle juste la fonction[^python-doc-descriptors].
+
+### `@classmethod` et les constructeurs alternatifs
+
+Pour déclarer une méthode de classe, place `@classmethod` juste au-dessus de `def`[^python-doc-functions]. Par convention, son premier paramètre s'appelle `cls`. À l'intérieur de la méthode, `cls` désigne la classe qui a reçu l'appel. Tu peux alors accéder à ses attributs de classe ou créer de nouveaux objets.
+
+À quoi sert `cls` concrètement ? L'un de ses usages courants est de créer un **constructeur alternatif** (*alternate constructor*)[^python-doc-functions][^python-doc-descriptors]. Le constructeur habituel `__init__` attend des arguments déjà séparés, comme `Order("mangue", 4, 2500)`. Mais tes données arrivent souvent en texte brut, en ligne CSV ou en dictionnaire JSON.
+
+Une méthode de classe comme `from_csv_line(cls, line)` découpe la ligne et convertit les nombres. Ensuite, elle appelle `cls(product, quantity, unit_price)`. Cet appel revient exactement à écrire `Order(product, quantity, unit_price)` et renvoie un nouvel objet `Order`. Ainsi, `__init__` reste simple et chaque format d'entrée a sa propre porte d'entrée claire.
+
+Pourquoi passer par `cls(...)` plutôt que d'écrire `Order(...)` en dur ? Imagine que tu crées plus tard une sous-classe `ExpressOrder` qui hérite de `Order`. Si tu appelles `ExpressOrder.from_csv_line(...)`, Python passe `ExpressOrder` dans `cls`[^python-doc-functions]. L'appel `cls(...)` fabrique donc un objet `ExpressOrder`, et non un simple `Order`.
+
+Tu peux aussi utiliser `@classmethod` pour lire ou modifier un attribut de classe partagé. La méthode n'a besoin que de la classe, jamais des données d'une instance précise[^python-doc-descriptors]. C'est utile par exemple pour ajuster un tarif commun ou un taux de remise global.
+
+<Exemple titre="Exemple 1 : constructeur alternatif et validation dans Order">
+
+```python title="order_csv.py"
+class Order:
+    def __init__(self, product: str, quantity: int, unit_price: int) -> None:
+        if not self.is_valid_quantity(quantity):
+            raise ValueError("La quantité doit être positive.")
+        self.product = product
+        self.quantity = quantity
+        self.unit_price = unit_price
+
+    def total(self) -> int:
+        # Méthode d'instance : lit self.quantity et self.unit_price
+        return self.quantity * self.unit_price
+
+    @classmethod
+    def from_csv_line(cls, line: str) -> "Order":
+        # Reçoit la classe (cls) pour construire une nouvelle instance
+        product, raw_qty, raw_price = line.strip().split(",")
+        return cls(product, int(raw_qty), int(raw_price))
+
+    @staticmethod
+    def is_valid_quantity(quantity: int) -> bool:
+        # Utilitaire sans self ni cls
+        return quantity > 0
+
+
+# Vérifier une donnée avant même de créer un objet
+print(Order.is_valid_quantity(5))
+print(Order.is_valid_quantity(-2))
+
+# Créer une commande depuis une ligne CSV
+order = Order.from_csv_line("mangues séchées,4,2500")
+print(order.product, order.total())
+```
+
+```text
+True
+False
+mangues séchées 10000
+```
+
+Dans `from_csv_line`, l'annotation de retour `-> "Order"` est entre guillemets. En effet, la classe `Order` est encore en cours de définition à cette ligne. La sortie confirme trois comportements clés. `Order.is_valid_quantity` s'exécute sans aucune instance et renvoie `True` ou `False`. `Order.from_csv_line` découpe la chaîne, convertit les nombres et renvoie un objet `Order` prêt à calculer son total.
+
+</Exemple>
+
+### `@staticmethod` pour les utilitaires liés à la classe
+
+Pour déclarer une méthode statique, place `@staticmethod` juste au-dessus de `def`[^python-doc-functions]. N'ajoute ni `self` ni `cls` dans les parenthèses. La fonction prend uniquement les paramètres dont elle a besoin pour son calcul[^python-doc-functions].
+
+Une méthode statique est une fonction normale rangée dans l'espace de la classe[^python-doc-descriptors]. Elle ne peut ni lire les attributs d'une instance, ni accéder à la classe via `cls`. Elle convient quand une petite fonction appartient au thème de la classe, mais n'utilise pas `self`[^python-doc-descriptors].
+
+Par exemple, convertir une unité ou formater un prix appartient logiquement à `Order`. En la rangeant avec `@staticmethod`, tu évites d'éparpiller ces aides dans tout ton fichier. N'importe qui peut l'appeler via `Order.is_valid_quantity(5)` ou via `order.is_valid_quantity(5)`[^python-doc-functions]. Le code appelant reste ainsi plus lisible et mieux organisé.
+
+Dans l'exemple suivant, Mariam ajoute `from_dict` et crée une variante `ExpressOrder` pour les livraisons rapides vers Ségou. La syntaxe `class ExpressOrder(Order):` crée une sous-classe qui hérite de `Order` (chapitre 16) tout en changeant `delivery_fee`. Regarde comment `cls` s'adapte à la classe utilisée lors de l'appel (`type(objet).__name__` affiche le nom de cette classe).
+
+<Exemple titre="Exemple 2 : from_dict, classe dérivée et appel depuis une instance">
+
+```python title="order_dict.py"
+class Order:
+    delivery_fee = 1000
+
+    def __init__(self, product: str, quantity: int, unit_price: int) -> None:
+        self.product = product
+        self.quantity = quantity
+        self.unit_price = unit_price
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Order":
+        # cls vaut Order ou ExpressOrder selon la classe appelée
+        return cls(data["product"], data["quantity"], data["unit_price"])
+
+    @classmethod
+    def get_delivery_fee(cls) -> int:
+        # Lit l'attribut de classe sur la classe appelante
+        return cls.delivery_fee
+
+    @staticmethod
+    def format_fcfa(amount: int) -> str:
+        # Remplace la virgule anglaise par une espace pour les milliers
+        return f"{amount:,}".replace(",", " ") + " FCFA"
+
+    def total_with_delivery(self) -> int:
+        return self.quantity * self.unit_price + self.delivery_fee
+
+
+class ExpressOrder(Order):
+    delivery_fee = 2500
+
+
+payload = {"product": "beurre de karité", "quantity": 3, "unit_price": 4000}
+
+standard = Order.from_dict(payload)
+express = ExpressOrder.from_dict(payload)
+
+print(type(standard).__name__, Order.get_delivery_fee(), standard.format_fcfa(standard.total_with_delivery()))
+print(type(express).__name__, ExpressOrder.get_delivery_fee(), express.format_fcfa(express.total_with_delivery()))
+```
+
+```text
+Order 1000 13 000 FCFA
+ExpressOrder 2500 14 500 FCFA
+```
+
+Grâce à `cls`, `ExpressOrder.from_dict(payload)` crée un objet `ExpressOrder` avec ses propres frais de livraison. `ExpressOrder.get_delivery_fee()` lit `cls.delivery_fee` et renvoie bien `2500`. La méthode statique `format_fcfa` fonctionne aussi bien depuis une instance que depuis la classe.
+
+</Exemple>
+
+### Comment choisir entre les trois méthodes
+
+Face à une nouvelle fonction dans une classe, pose-toi toujours la question dans cet ordre précis.
+
+1. La méthode doit-elle lire ou modifier les données d'un objet précis (`self.stock`, `self.product`) ? Écris une méthode d'instance avec `self`.
+2. La méthode doit-elle créer une instance (constructeur alternatif) ou utiliser la classe (`cls.delivery_fee`) ? Écris une méthode de classe avec `@classmethod` et `cls`.
+3. La méthode n'a-t-elle besoin ni d'une instance ni de la classe, tout en restant liée au sujet ? Écris une méthode statique avec `@staticmethod`[^python-doc-descriptors].
+
+Si ta fonction n'a aucun lien particulier avec la classe, laisse-la simplement en dehors, au niveau du module. En cas de doute entre fonction libre et `@staticmethod`, demande-toi si quelqu'un chercherait cet outil sous `Order`.
+
+<Erreur titre="Oublier cls dans une méthode @classmethod">
+
+```python title="erreur_cls.py"
+class Order:
+    def __init__(self, product: str, quantity: int) -> None:
+        self.product = product
+        self.quantity = quantity
+
+    @classmethod
+    def from_csv_line(line: str) -> "Order":
+        product, raw_qty = line.split(",")
+        return Order(product, int(raw_qty))
+
+
+order = Order.from_csv_line("mil,10")
+```
+
+```text
+TypeError: Order.from_csv_line() takes 1 positional argument but 2 were given
+```
+
+**Cause** : le décorateur `@classmethod` envoie toujours la classe en premier argument implicite[^python-doc-functions]. Comme `cls` manque dans `def`, Python envoie deux arguments (`Order` et `"mil,10"`) à une fonction qui n'en attend qu'un.
+
+**Correction** : ajoute `cls` comme premier paramètre : `def from_csv_line(cls, line: str) -> "Order":` et appelle `cls(product, int(raw_qty))`.
+
+</Erreur>
+
+<Erreur titre="Oublier @staticmethod sur une méthode utilitaire">
+
+```python title="erreur_static.py"
+class Order:
+    def __init__(self, product: str, quantity: int) -> None:
+        self.product = product
+        self.quantity = quantity
+
+    def is_valid_quantity(quantity: int) -> bool:
+        return quantity > 0
+
+
+order = Order("niébé", 5)
+print(order.is_valid_quantity(5))
+```
+
+```text
+TypeError: Order.is_valid_quantity() takes 1 positional argument but 2 were given
+```
+
+**Cause** : sans `@staticmethod`, Python traite `is_valid_quantity` comme une méthode d'instance ordinaire. Un appel sur la classe (`Order.is_valid_quantity(5)`) réussirait par hasard. Mais sur l'instance `order`, Python passe `order` devant `5`.
+
+**Correction** : place `@staticmethod` juste au-dessus de `def is_valid_quantity(quantity: int) -> bool:`. Python ne passe alors plus aucun argument automatique[^python-doc-functions].
+
+</Erreur>
+
+<MiniExercice id="methodes-classe-statiques-1">
+
+À Lomé, Koffi gère des colis vers Kara avec la classe `Parcel`. Il reçoit parfois les données d'un colis dans un dictionnaire comme `{"recipient": "Afi", "weight_kg": 4.5}`.
+
+Ajoute à `Parcel` un constructeur alternatif `from_dict` avec `@classmethod` qui lit ce dictionnaire et renvoie un nouvel objet `Parcel`. Vérifie ton code en affichant le destinataire et le poids du colis créé.
+
+<Solution>
+
+```python title="parcel_solution.py"
+class Parcel:
+    def __init__(self, recipient: str, weight_kg: float) -> None:
+        self.recipient = recipient
+        self.weight_kg = weight_kg
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Parcel":
+        # Utilise cls pour créer une instance depuis le dictionnaire
+        return cls(data["recipient"], data["weight_kg"])
+
+
+parcel = Parcel.from_dict({"recipient": "Afi", "weight_kg": 4.5})
+print(parcel.recipient, parcel.weight_kg)
+```
+
+```text
+Afi 4.5
+```
+
+`from_dict` reçoit la classe `Parcel` dans `cls`. Elle extrait ensuite les deux clés du dictionnaire. Enfin, elle appelle `cls(...)` pour créer et renvoyer l'objet.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="methodes-classe-statiques-2">
+
+À Abidjan, Aminata modélise des transferts mobile money avec une classe `MobileTransfer(recipient, amount)`.
+
+1. Pour chacune des trois opérations suivantes, indique si elle doit être une méthode d'instance, une `@classmethod` ou une `@staticmethod` :
+   - `apply_fee(rate)` : modifie `self.amount` pour ajouter des frais.
+   - `from_sms(text)` : crée un `MobileTransfer` à partir d'un message texte reçu.
+   - `is_valid_amount(amount)` : vérifie si un montant entier est compris entre `100` et `500_000` FCFA inclus.
+2. Écris la classe `MobileTransfer` avec `__init__` et la méthode `is_valid_amount`, puis teste-la avec `25000` et `50`.
+
+<Solution>
+
+1. Choix du type de méthode :
+   - `apply_fee(self, rate)` : méthode d'instance, car elle modifie `self.amount`.
+   - `from_sms(cls, text)` : `@classmethod`, car c'est un constructeur alternatif qui fabrique un objet.
+   - `is_valid_amount(amount)` : `@staticmethod`, car elle vérifie un nombre sans lire `self` ni `cls`.
+
+2. Code complet :
+
+```python title="transfer_solution.py"
+class MobileTransfer:
+    def __init__(self, recipient: str, amount: int) -> None:
+        self.recipient = recipient
+        self.amount = amount
+
+    @staticmethod
+    def is_valid_amount(amount: int) -> bool:
+        # Aucun accès à self ou cls nécessaire pour vérifier les bornes
+        return 100 <= amount <= 500_000
+
+
+print(MobileTransfer.is_valid_amount(25_000))
+print(MobileTransfer.is_valid_amount(50))
+```
+
+```text
+True
+False
+```
+
+`is_valid_amount` ne dépend d'aucun transfert précis ni d'attribut de classe. Le décorateur `@staticmethod` permet de l'appeler directement sur `MobileTransfer` avant de créer l'objet.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une méthode d'instance reçoit `self`, et une méthode de classe (`@classmethod`) reçoit `cls`.
+- Une méthode statique (`@staticmethod`) ne reçoit aucun argument automatique.
+- Utilise `@classmethod` pour créer des constructeurs alternatifs (`from_csv_line`, `from_dict`) qui retournent `cls(...)`.
+- Sur une sous-classe, `@classmethod` reçoit la sous-classe dans `cls` et construit donc le bon type d'objet.
+- Utilise `@staticmethod` pour ranger dans la classe une fonction utilitaire qui n'a besoin ni de `self` ni de `cls`.
+
+</Notion>
+
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-descriptors]: Python Software Foundation, [« Descriptor guide — Python 3.15.3 documentation »](https://docs.python.org/3/howto/descriptor.html) (anglais), consultée le 17 décembre 2026.
+[^python-ref-datamodel]: Python Software Foundation, [« 3. Data model — Python 3.15.2 documentation »](https://docs.python.org/3/reference/datamodel.html) (anglais), consultée le 17 décembre 2026.

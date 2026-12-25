@@ -1,0 +1,223 @@
+<Notion id="input" titre="Demander une valeur à l'utilisateur : input">
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets chauds chaque matin. Son neveu Ibrahima a écrit un premier script Python pour calculer le total d'une commande. Mais il a un souci pratique. Dans son code, le nombre de beignets est figé à `quantity = 10`. À chaque nouveau client, il doit ouvrir le fichier, changer le chiffre, enregistrer et relancer le programme.
+
+Un programme utile doit poser la question au vendeur et lire sa réponse en direct. Pour dialoguer ainsi dans le terminal, Python propose une fonction intégrée : `input()`.
+
+### Comment fonctionne `input()` étape par étape ?
+
+Lorsque tu appelles `input()`, tu déclenches une **saisie utilisateur** (*user input*) : le programme s'arrête et attend une réponse au clavier. Imagine un guichet de commande au marché de Sandaga. Fatou pose une question au client. Puis elle garde son stylo en l'air et attend sa réponse avant de l'écrire sur son carnet.
+
+En Python, le mécanisme suit exactement quatre étapes précises.
+
+Premièrement, tu peux passer un texte entre les parenthèses de `input()`. On appelle ce texte l'invite (*prompt*). Si cet argument est présent, Python l'affiche dans le terminal *sans retour à la ligne* à la fin[^python-functions]. Le curseur reste donc collé juste après ton texte. C'est pour cela qu'on termine presque toujours l'invite par deux points et un espace, comme `"Quantité : "`. Si tu n'écris rien entre les parenthèses, Python n'affiche aucun message et attend en silence.
+
+Deuxièmement, le programme se met en pause. Il attend que la personne devant l'écran tape des caractères au clavier. Tant qu'elle n'appuie pas sur la touche Entrée, Python reste bloqué sur cette ligne.
+
+Troisièmement, dès que l'utilisateur valide avec Entrée, `input()` lit toute la ligne tapée. La fonction retire automatiquement le caractère de saut de ligne final, puis renvoie le texte lu[^python-functions].
+
+Quatrièmement, tu dois ranger ce résultat dans une variable avec `=`. Si tu écris simplement `input("Prénom : ")` sans variable devant, Python lit la réponse et l'oublie aussitôt. Tu ne pourras plus afficher cette valeur ni calculer avec elle dans la suite du script.
+
+![Schéma du fonctionnement de input() en quatre étapes : affichage de l'invite sans saut de ligne, pause et saisie au clavier, retour obligatoire d'une chaîne str sans le saut de ligne, puis conversion sûre avec int() ou float() vers un nombre ou ValueError si le texte est invalide, avec rappel de ne jamais utiliser eval().](./assets/input-schema.svg)
+
+### Le piège classique : `input()` renvoie toujours un `str`
+
+Reprenons l'analogie du guichet de Fatou, et voyons où elle s'arrête. À l'oral, un client répond parfois un mot (« Aminata ») et parfois un nombre (« douze »). Fatou sait tout de suite faire la différence. En Python, `input()` ne devine jamais ce que tu veux. La fonction renvoie *toujours* une chaîne de caractères de type `str`[^python-functions].
+
+Même si l'utilisateur tape `12` ou `500`, Python te donne les textes `"12"` et `"500"`. Que se passe-t-il si tu oublies ce détail et que tu fais un calcul ? Si tu additionnes `"12" + "3"`, Python colle les deux textes et obtient `"123"`. Si tu multiplies `"12" * 100`, Python répète le texte `"12"` cent fois au lieu de calculer `1200`.
+
+Pour calculer, tu dois convertir la saisie avec `int()` ou `float()`[^python-functions]. Tu peux écrire cette conversion en deux étapes : d'abord lire le texte, puis le convertir. Tu peux aussi tout écrire sur une seule ligne en entourant `input()` par `int()`. L'écriture en deux lignes reste souvent plus facile à lire quand tu débutes.
+
+### Soigner l'invite et nettoyer la saisie
+
+Une bonne invite guide l'utilisateur pour éviter les erreurs dès le départ. Indique toujours l'unité attendue et le format, par exemple `"Prix en FCFA (nombre entier) : "`. Pense aussi à laisser un espace après les deux points. Sans cet espace, ce que tape l'utilisateur reste collé au texte de la question.
+
+Fais aussi attention aux espaces tapés par erreur avant ou après un mot. Contrairement à `int()` et `float()` qui ignorent les espaces autour d'un nombre, `input()` garde tout ce que l'utilisateur tape. Si un client appuie sur la barre d'espace avant son prénom, la variable contient `"  Moussa "`. Pour nettoyer ces espaces inutiles sur un texte, tu peux enchaîner la méthode `.strip()` juste après `input()`, comme `name = input("Prénom : ").strip()`.
+
+### Que se passe-t-il si la saisie s'interrompt ou est invalide ?
+
+Deux situations particulières peuvent bloquer ton script lors d'une saisie.
+
+D'abord, l'utilisateur peut envoyer une fin de fichier (*End Of File*, ou EOF) sans rien taper. Cela arrive sous Unix (comme Ubuntu) avec `Ctrl+D`, et sous Windows avec `Ctrl+Z`[^python-tutorial-interpreter]. Cela arrive aussi si le programme lit ses données depuis un fichier vide. Dans ce cas, `input()` lève l'exception **EOFError** (erreur de fin de fichier)[^python-exceptions].
+
+Ensuite, l'utilisateur peut taper un texte impossible à convertir en nombre. S'il écrit `"cinq"`, `"500 FCFA"`, `"2,5"` avec une virgule, ou s'il appuie juste sur Entrée, la conversion échoue. Python arrête alors le programme avec une `ValueError`[^python-exceptions]. Nous verrons au chapitre 5 comment redemander la saisie en boucle. Au chapitre 14, tu apprendras aussi à attraper cette erreur proprement.
+
+<Attention>
+
+Sécurité : n'utilise jamais `eval()` sur une saisie de l'utilisateur. Tu verras parfois sur Internet l'astuce `eval(input())` pour convertir automatiquement un texte en nombre. Ne le fais jamais. La fonction `eval()` prend une chaîne de caractères et l'exécute comme du code Python arbitraire[^python-functions]. Si une personne malveillante tape du code Python au lieu d'un nombre, ton programme l'exécute. Cela crée une grave faille de sécurité[^python-functions]. Utilise toujours `int()` ou `float()` pour convertir un nombre saisi par l'utilisateur.
+
+</Attention>
+
+<Exemple titre="Exemple 1 : accueillir un client au marché de Sandaga">
+
+{/* ne pas exécuter : attend une saisie au clavier */}
+```python title="welcome_customer.py"
+# Demander le prénom du client, nettoyer les espaces et afficher son type
+customer_name = input("Ton prénom : ").strip()
+print(f"Bienvenue au stand de Fatou, {customer_name} !")
+print("Type de la variable :", type(customer_name))
+```
+
+```text
+Ton prénom :   Moussa 
+Bienvenue au stand de Fatou, Moussa !
+Type de la variable : <class 'str'>
+```
+
+Le texte `"Ton prénom : "` s'affiche et le curseur reste sur la même ligne après l'espace. L'utilisateur tape `  Moussa ` puis appuie sur Entrée. La méthode `.strip()` retire les espaces en trop autour du prénom. Python stocke `"Moussa"` dans `customer_name`, avec le type `str`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : calculer une commande de beignets et de farine">
+
+{/* ne pas exécuter : attend une saisie au clavier */}
+```python title="order_calculator.py"
+# Prix fixe d'un beignet en FCFA
+unit_price = 100
+
+# Lire la quantité sous forme de texte puis convertir en entier
+raw_quantity = input("Nombre de beignets : ")
+quantity = int(raw_quantity)
+
+# Conversion directe en nombre décimal sur une seule ligne
+flour_kg = float(input("Poids de farine en kg (ex. 2.5) : "))
+
+beignets_total = quantity * unit_price
+print(f"{quantity} beignets coûtent {beignets_total} FCFA.")
+print(f"Stock de farine noté : {flour_kg} kg.")
+```
+
+```text
+Nombre de beignets : 8
+Poids de farine en kg (ex. 2.5) : 1.5
+8 beignets coûtent 800 FCFA.
+Stock de farine noté : 1.5 kg.
+```
+
+Ici, `raw_quantity` vaut `"8"`, puis `int(raw_quantity)` fabrique l'entier `8` pour permettre la multiplication. Pour la farine, `float(input(...))` enchaîne la lecture et la conversion sur une seule ligne. N'oublie pas que le point (`.`) est obligatoire pour les décimaux.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : pourquoi la conversion est indispensable avant tout calcul">
+
+```python title="string_vs_int.py"
+# Simulation de deux saisies reçues par input() (toujours de type str)
+morning_sales = "12"
+afternoon_sales = "3"
+
+# Sans conversion : Python colle les deux textes
+wrong_total = morning_sales + afternoon_sales
+print("Sans int() :", wrong_total)
+
+# Avec conversion : Python additionne les deux nombres
+real_total = int(morning_sales) + int(afternoon_sales)
+print("Avec int() :", real_total)
+```
+
+```text
+Sans int() : 123
+Avec int() : 15
+```
+
+Cet exemple montre ce qui arrive quand on oublie de convertir après `input()`. L'opérateur `+` entre deux chaînes `"12"` et `"3"` donne `"123"` au lieu de `15`. Dès que tu convertis chaque saisie avec `int()`, l'addition mathématique fonctionne comme attendu.
+
+</Exemple>
+
+<Erreur titre="Additionner ou multiplier directement le résultat de input()">
+
+Symptôme : tu tapes `5` et `3` au clavier, mais le programme affiche `53` au lieu de `8`. Ou bien tu multiplies par `100` et le terminal affiche `55555...` cent fois.
+
+Cause : tu as oublié que `input()` renvoie toujours un `str`, jamais un `int` ni un `float`. L'opérateur `+` colle les textes et `*` les répète.
+
+Correction : convertis chaque saisie numérique avec `int()` ou `float()` avant de calculer.
+
+{/* ne pas exécuter : attend une saisie au clavier */}
+```python title="fix_addition.py"
+# Mauvaise approche : price_a + price_b collerait deux textes
+price_a = int(input("Premier montant (FCFA) : "))
+price_b = int(input("Deuxième montant (FCFA) : "))
+print(f"Total : {price_a + price_b} FCFA")
+```
+
+</Erreur>
+
+<Erreur titre="ValueError: invalid literal for int() with base 10: '500 FCFA'">
+
+Symptôme : le script plante juste après la saisie avec `ValueError` quand on passe la réponse à `int()`.
+
+Cause : la personne a tapé des lettres, une unité comme `FCFA`, une virgule (`2,5`) ou une ligne vide. `int()` échoue dès que le texte contient des lettres, une unité ou une virgule.
+
+```python title="bad_conversion.py"
+raw_price = "500 FCFA"
+price = int(raw_price)
+```
+
+```text
+ValueError: invalid literal for int() with base 10: '500 FCFA'
+```
+
+Correction : rédige une invite très claire pour guider la saisie, par exemple `"Montant en FCFA (chiffres uniquement) : "`. Au chapitre 5, tu apprendras à redemander tant que la saisie est incorrecte.
+
+</Erreur>
+
+<MiniExercice id="input-1">
+
+Sans lancer Python, prédis ce qu'affiche ce petit programme si l'utilisateur à Bafoussam tape `4` puis appuie sur Entrée. Corrige ensuite la deuxième ligne pour afficher `8`.
+
+{/* ne pas exécuter : attend une saisie au clavier */}
+```python
+qty = input("Combien de mangues ? ")
+print(qty + qty)
+```
+
+<Solution>
+
+Le programme affiche `44`. En effet, `input()` renvoie toujours une chaîne de caractères, donc `qty` contient `"4"` (type `str`). L'opérateur `+` entre deux chaînes les colle bout à bout.
+
+Pour obtenir `8`, il faut convertir `qty` en entier avec `int()` avant l'addition :
+
+{/* ne pas exécuter : attend une saisie au clavier */}
+```python
+qty = int(input("Combien de mangues ? "))
+print(qty + qty)
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="input-2">
+
+Écris un court script pour Ibrahima à Dakar. Le programme doit demander le prix d'un sac de farine (nombre entier) et le nombre de sacs achetés (nombre entier). Il affiche ensuite le coût total en francs CFA avec une `f-string`.
+
+<Solution>
+
+Il faut deux appels à `input()`, chacun converti avec `int()`, puis une multiplication et un affichage avec une `f-string` :
+
+{/* ne pas exécuter : attend une saisie au clavier */}
+```python title="flour_cost.py"
+# Saisie et conversion des deux entiers
+bag_price = int(input("Prix d'un sac de farine (en FCFA) : "))
+bag_count = int(input("Nombre de sacs achetés : "))
+
+# Calcul et affichage du total
+total_cost = bag_price * bag_count
+print(f"Coût total pour {bag_count} sacs : {total_cost} FCFA")
+```
+
+Avec `18500` et `3`, le script affiche `Coût total pour 3 sacs : 55500 FCFA`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `input(invite)` affiche l'invite sans saut de ligne, met le programme en pause et renvoie toujours un `str`.
+- Pense à enregistrer la valeur renvoyée par `input()` dans une variable pour pouvoir l'utiliser ensuite.
+- Convertis la saisie avec `int()` ou `float()` avant tout calcul, et n'utilise jamais `eval()` sur une saisie utilisateur.
+- Une saisie non numérique lève `ValueError` lors de la conversion ; une fin de fichier sans donnée lève `EOFError`.
+
+</Notion>
+
+[^python-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 6 décembre 2026.
+[^python-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 6 décembre 2026.
+[^python-tutorial-interpreter]: Python Software Foundation, [« 2. Using the Python Interpreter — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/interpreter.html) (anglais), consultée le 6 décembre 2026.

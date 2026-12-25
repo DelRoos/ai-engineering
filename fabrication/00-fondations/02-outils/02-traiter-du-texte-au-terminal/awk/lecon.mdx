@@ -1,0 +1,231 @@
+<Notion id="awk" titre="Calculer sur des colonnes : les bases d'awk">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. La coopérative leur envoie un export **CSV** (fichier texte à colonnes) nommé `ventes.csv`. Chaque ligne contient trois colonnes séparées par des points-virgules : le produit, la quantité et le montant en FCFA.
+
+Koffi veut d'abord isoler les ventes qui dépassent 5 000 FCFA. Ensuite, il veut additionner tous les montants pour vérifier le chiffre d'affaires total. La commande `cut` sait extraire une colonne, mais elle ne sait ni comparer des nombres ni calculer une somme. C'est pour ce genre de tâche que `awk` existe.
+
+### Le modèle `motif { action }`
+
+La commande `awk` lit un fichier passé en argument, ou bien son entrée standard (**stdin**)[^man-mawk]. Elle avance ligne par ligne, du début jusqu'à la fin[^man-mawk]. Par défaut, une ligne correspond à un **enregistrement** (*record*)[^man-mawk].
+
+Un programme `awk` s'écrit comme une suite de règles de la forme `motif { action }`[^man-mawk]. On entoure ce programme d'apostrophes `'...'` dans le terminal[^man-mawk]. Ces apostrophes empêchent le shell d'interpréter les symboles `$` avant de lancer `awk`[^man-mawk].
+
+Pour chaque ligne lue, `awk` vérifie si le `motif` est vrai[^man-mawk]. Si oui, il exécute le bloc `{ action }` entre accolades[^man-mawk]. Si tu ne mets aucun `motif`, `awk` considère la règle vraie pour toutes les lignes[^gawk-patterns].
+
+### Lire les colonnes : `$0`, `$1`, `NR`, `NF` et `-F`
+
+Dès qu'`awk` lit une ligne, il place la ligne entière dans la variable `$0`[^gawk-fields]. En même temps, il découpe cette ligne en morceaux appelés **champs** (*fields*)[^gawk-fields]. Chaque champ est accessible par son numéro : `$1` pour le premier, `$2` pour le deuxième, `$3` pour le troisième[^gawk-fields].
+
+`awk` met aussi à jour deux compteurs très pratiques à chaque ligne :
+
+- `NR` (*Number of Records*) contient le numéro de la ligne en cours depuis le début de la lecture[^gawk-autoset].
+- `NF` (*Number of Fields*) contient le nombre de champs trouvés sur la ligne en cours[^gawk-fields]. Ainsi, `$NF` désigne toujours le dernier champ de la ligne[^gawk-fields].
+
+Par défaut, `awk` découpe sur toute suite d'espaces ou de tabulations[^gawk-fields]. Ce réglage convient bien aux tableaux alignés avec des espaces. En revanche, un fichier CSV utilise souvent un point-virgule ou une virgule.
+
+Pour changer ce **séparateur de champs** (*field separator*), utilise l'option `-F` suivie du caractère voulu[^gawk-fs]. Par exemple, `-F';'` découpe sur le point-virgule et `-F,` découpe sur la virgule[^gawk-fs]. Attention à la majuscule : `-F` règle le séparateur, alors que `-f` indique un fichier de script[^gawk-fs][^man-mawk].
+
+### Filtrer et calculer : `$3 > 5000` et `END`
+
+Le `motif` peut être une comparaison numérique ou textuelle. Par exemple, `$3 > 5000` ne retient que les lignes où la troisième colonne dépasse 5 000. Tu peux combiner deux conditions avec `&&` (et logique)[^man-mawk]. Ainsi, `NR > 1 && $3 > 5000` saute la ligne d'en-tête et filtre ensuite le montant.
+
+Pour additionner des valeurs, `awk` propose des variables très simples. Tu n'as pas besoin de déclarer une variable avant de t'en servir[^man-mawk]. Lorsqu'elle sert dans un calcul pour la première fois, `awk` l'initialise automatiquement à `0`[^man-mawk][^gawk-begin-end].
+
+L'instruction `{ s += $3 }` ajoute donc la valeur de `$3` à la variable `s` sur chaque ligne retenue. Mais si tu affiches `s` dans cette même accolade, `awk` affiche le total intermédiaire à chaque ligne. Pour n'afficher le résultat final qu'une seule fois, utilise le motif spécial `END`[^gawk-begin-end].
+
+Un bloc `BEGIN` s'exécute une seule fois avant la lecture de la première ligne[^gawk-begin-end]. À l'inverse, un bloc `END` s'exécute une seule fois après la lecture de toutes les lignes[^gawk-begin-end]. La commande `{ s += $3 } END { print s }` additionne donc toute la colonne 3. Puis elle affiche la somme finale.
+
+Enfin, la commande `print` affiche les expressions demandées sur la sortie standard (**stdout**)[^man-mawk]. Quand tu sépares deux valeurs par une virgule (`print $1, $3`), `awk` insère un espace entre elles[^man-mawk]. Sans argument, `print` affiche la ligne entière `$0`[^man-mawk].
+
+### L'analogie du comptable à Kara
+
+Imagine un comptable dans l'entrepôt de la coopérative à Kara. Il tient un registre papier des ventes et une calculatrice. Il lit le registre ligne par ligne, du haut vers le bas. Sur chaque ligne, il repère les colonnes : produit, quantité et montant.
+
+S'il cherche les grosses ventes, il ignore les lignes sous 5 000 FCFA. Sinon, il tape le montant sur sa calculatrice avec la touche `+`. Une fois arrivé au bas de la dernière page (`END`), il lit le total affiché et l'annonce à haute voix.
+
+Cette image a une limite importante. Un comptable humain peut revenir en arrière ou deviner qu'une virgule à l'intérieur de guillemets ne sépare pas deux colonnes. `awk`, lui, lit le texte dans l'ordre et découpe mécaniquement à chaque séparateur `-F`.
+
+![Cycle d'exécution d'awk : 1. Lire une ligne et son numéro NR depuis un fichier ou stdin ; 2. Découper selon -F en champs numérotés avec le total NF ; 3. Tester le motif ; 4. Si le motif est vrai, exécuter l'action puis passer à la ligne suivante ; 5. À la fin du fichier, exécuter le bloc END.](./assets/awk-schema.svg)
+
+<Exemple titre="Exemple 1 : inspecter des colonnes avec NR, NF et $NF">
+
+Koffi ouvre d'abord un fichier texte `ventes.txt` où les colonnes sont séparées par des espaces :
+
+```text
+beurre_karite   25   45000
+noix_brutes    120   30000
+huile_karite    15   37500
+savon_karite    40   24000
+```
+
+Il n'a pas besoin de `-F` ici, car `awk` découpe déjà sur les espaces multiples. Il affiche le numéro de ligne (`NR`), le premier champ (`$1`) et le dernier champ (`$NF`). Il affiche aussi le nombre total de colonnes (`NF`).
+
+```bash
+awk '{ print NR, $1, $NF, NF }' ventes.txt
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+1 beurre_karite 45000 3
+2 noix_brutes 30000 3
+3 huile_karite 37500 3
+4 savon_karite 24000 3
+```
+
+Chaque ligne contient bien 3 champs (`NF` vaut `3`). Comme il n'y a aucun motif devant `{ ... }`, `awk` exécute l'action sur les quatre lignes.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : filtrer les ventes supérieures à 5 000 FCFA avec -F">
+
+Aïcha travaille maintenant sur le fichier `ventes.csv`, séparé par des points-virgules, avec un **en-tête** en première ligne :
+
+```text
+produit;quantite_kg;montant_fcfa
+beurre_karite;10;18000
+savon_karite;4;3200
+huile_karite;5;12500
+noix_brutes;15;4500
+beurre_karite;8;14400
+```
+
+Elle veut afficher uniquement les ventes dont le montant (`$3`) dépasse 5 000 FCFA. Elle ajoute `NR > 1` pour ignorer la ligne d'en-tête.
+
+```bash
+awk -F';' 'NR > 1 && $3 > 5000 { print $1, $3 " FCFA" }' ventes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+beurre_karite 18000 FCFA
+huile_karite 12500 FCFA
+beurre_karite 14400 FCFA
+```
+
+Les deux ventes inférieures à 5 000 FCFA (`3200` et `4500`) sont écartées. Remarque aussi que `$3 " FCFA"` colle le texte `" FCFA"` juste après le nombre, avec un espace devant `FCFA`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : calculer le total des ventes avec END">
+
+La présidente de la coopérative demande le montant total des ventes de `ventes.csv`. Koffi accumule la colonne 3 dans la variable `s` et affiche le bilan dans `END`.
+
+```bash
+awk -F';' 'NR > 1 { s += $3 } END { print "Total :", s, "FCFA" }' ventes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Total : 52600 FCFA
+```
+
+`awk` a additionné les cinq montants (`18000 + 3200 + 12500 + 4500 + 14400`) pour obtenir `52600` FCFA. Si Koffi veut uniquement le total des ventes supérieures à 5 000 FCFA, il combine le filtre et l'agrégation :
+
+```bash
+awk -F';' 'NR > 1 && $3 > 5000 { s += $3 } END { print s }' ventes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+44900
+```
+
+Seuls `18000`, `12500` et `14400` entrent dans la somme, ce qui donne `44900`.
+
+</Exemple>
+
+<Erreur titre="Les colonnes sont vides ou toute la ligne s'affiche dans la première colonne">
+
+**Symptôme :** Tu exécutes `awk '{ print $1, $3 }' ventes.csv`. Chaque ligne entière s'affiche suivie d'un espace, sans la troisième colonne :
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+produit;quantite_kg;montant_fcfa 
+beurre_karite;10;18000 
+```
+
+**Cause :** Sans l'option `-F';'`, `awk` cherche des espaces pour découper la ligne[^gawk-fields]. Comme `ventes.csv` utilise `;`, toute la ligne reste dans `$1`, et `$3` reste vide[^gawk-fields]. Si tu utilises des guillemets doubles `"..."` autour du programme, le shell remplace `$1` et `$3` par du vide. `awk` reçoit alors `{ print ,  }` et échoue avec une erreur de syntaxe (`syntax error`).
+
+**Correction :** Utilise toujours des apostrophes `'...'` et précise le séparateur avec `-F` :
+
+```bash
+awk -F';' '{ print $1, $3 }' ventes.csv
+```
+
+</Erreur>
+
+<Erreur titre="La ligne d'en-tête apparaît dans un filtre numérique">
+
+**Symptôme :** Tu tapes `awk -F';' '$3 > 5000 { print $1, $3 }' ventes.csv` sans `NR > 1`. La ligne d'en-tête `produit montant_fcfa` s'affiche en premier (sortie relevée le 23 décembre 2026).
+
+**Cause :** Sur la ligne 1, `$3` vaut la chaîne non numérique `"montant_fcfa"`. Ici, `awk` compare une chaîne non numérique et un nombre. Il convertit le nombre en texte et compare caractère par caractère[^man-mawk]. Comme `"montant_fcfa"` se classe après `"5000"`, la condition est vraie et l'en-tête passe le filtre.
+
+**Correction :** Saute explicitement la première ligne avec `NR > 1` :
+
+```bash
+awk -F';' 'NR > 1 && $3 > 5000 { print $1, $3 }' ventes.csv
+```
+
+</Erreur>
+
+<MiniExercice id="awk-1">
+
+Koffi inspecte un fichier `stock.csv` séparé par des virgules (`produit,stock_kg,prix_kg`, avec en-tête en ligne 1). Écris une commande `awk` qui saute l'en-tête. Elle doit afficher le nom du produit et le dernier champ si le stock (colonne 2) est inférieur à `20`.
+
+<Solution>
+
+```bash
+awk -F',' 'NR > 1 && $2 < 20 { print $1, $NF }' stock.csv
+```
+
+Raisonnement : `-F','` règle le séparateur sur la virgule. Le motif `NR > 1 && $2 < 20` ignore la ligne 1. Il ne garde que les lignes où la colonne 2 est inférieure à `20`. Enfin, `{ print $1, $NF }` affiche le nom du produit et le dernier champ (`prix_kg`).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="awk-2">
+
+Aïcha travaille sur `ventes.csv` (séparé par `;`, en-tête en ligne 1, montant en colonne 3). Elle veut calculer le total des ventes de `beurre_karite` (colonne 1). Écris la commande `awk` complète qui affiche uniquement ce total final.
+
+<Solution>
+
+```bash
+awk -F';' 'NR > 1 && $1 == "beurre_karite" { s += $3 } END { print s }' ventes.csv
+```
+
+Raisonnement : `-F';'` découpe sur le point-virgule. Le motif `NR > 1 && $1 == "beurre_karite"` saute l'en-tête et sélectionne le produit voulu. L'action `{ s += $3 }` additionne la colonne 3 dans `s`. Ensuite, `END { print s }` affiche la somme une seule fois à la fin.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un programme `awk` s'écrit entre apostrophes `'...'` selon le modèle `motif { action }`[^man-mawk].
+- Sur chaque ligne (`$0`), `NR` donne le numéro de ligne et `NF` le nombre de champs (`$1`, `$2`, `$NF`)[^gawk-fields][^gawk-autoset].
+- L'option `-F` fixe le séparateur de champs (par exemple `-F';'` pour un CSV à points-virgules)[^gawk-fs].
+- `NR > 1 && $3 > 5000` saute l'en-tête et filtre sur la colonne 3.
+- `{ s += $3 }` accumule la colonne 3 dans `s`. Puis `END { print s }` affiche le total à la fin[^man-mawk][^gawk-begin-end].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **champ** | *field* | Morceau d'une ligne découpée par `awk` selon le séparateur (`$1`, `$2`…) | — |
+| **enregistrement** | *record* | Unité de lecture d'`awk`, qui correspond par défaut à une ligne complète (`$0`) | — |
+| **séparateur de champs** | *field separator* | Caractère ou motif utilisé par `awk` pour découper chaque ligne en colonnes (réglé avec `-F`) | — |
+
+</Vocabulaire>
+
+[^man-mawk]: Canonical Ltd. / Michael D. Brennan, [« Ubuntu Manpage: mawk - pattern scanning and text processing language »](https://manpages.ubuntu.com/manpages/noble/en/man1/mawk.1.html) (anglais), consultée le 23 décembre 2026.
+[^gawk-fields]: Free Software Foundation, [« Fields (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Fields.html) (anglais), consultée le 23 décembre 2026.
+[^gawk-fs]: Free Software Foundation, [« Command Line Field Separator (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Command-Line-Field-Separator.html) (anglais), consultée le 23 décembre 2026.
+[^gawk-autoset]: Free Software Foundation, [« Auto-set (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Auto_002dset.html) (anglais), consultée le 23 décembre 2026.
+[^gawk-begin-end]: Free Software Foundation, [« Using BEGIN/END (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Using-BEGIN_002fEND.html) (anglais), consultée le 23 décembre 2026.
+[^gawk-patterns]: Free Software Foundation, [« Pattern Overview (The GNU Awk User’s Guide) »](https://www.gnu.org/software/gawk/manual/html_node/Pattern-Overview.html) (anglais), consultée le 23 décembre 2026.

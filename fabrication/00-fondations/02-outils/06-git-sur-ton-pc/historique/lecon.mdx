@@ -1,0 +1,298 @@
+<Notion id="historique" titre="Lire l'historique : status, log, diff">
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. Ils utilisent désormais Git pour ne plus écraser leur travail. Après quelques jours, le dépôt compte plusieurs fichiers et plusieurs commits. Ce matin, Aïcha modifie les tarifs de livraison et le catalogue des produits. Avant d'enregistrer un nouveau commit, elle hésite. Quels fichiers a-t-elle déjà préparés avec `git add` ? Quelles lignes exactes vont partir dans le prochain commit ? Comment retrouver ce que Koffi a changé hier ?
+
+Enregistrer des commits ne suffit pas si tu ne sais pas inspecter ton dépôt. Git fournit quatre commandes pour répondre à chaque question : `git status`, `git diff`, `git log` et `git show`.
+
+### Comprendre les trois zones d'un dépôt Git
+
+Pour lire ces commandes sans confusion, visualise les trois zones d'un dépôt Git. La première zone est le **working tree** (en français : répertoire de travail). Ce sont les fichiers visibles dans ton dossier sur le disque, que tu modifies dans VS Code.
+
+La deuxième zone est la **staging area** (zone d'attente, aussi appelée *index*). C'est la salle d'embarquement où tu places les modifications choisies avec `git add` pour le prochain commit[^pro-git-enregistrer].
+
+La troisième zone est l'historique des commits déjà enregistrés dans le dépôt. Un pointeur nommé **HEAD** (prononcer « hèd ») désigne le commit actuel sur lequel tu travailles[^git-doc-status][^git-doc-show]. En pratique, c'est le dernier commit de ta branche.
+
+### Voir la carte des fichiers avec `git status`
+
+La commande `git status` dresse l'état des lieux entre ces trois zones[^git-doc-status]. Elle liste d'abord les fichiers préparés dans la staging area (différents de `HEAD`). Elle liste ensuite les fichiers modifiés dans le working tree, pas encore ajoutés à la staging area. Enfin, elle signale les fichiers **untracked** (non suivis) qui ne sont pas ignorés[^git-doc-status].
+
+Un détail piège souvent les débutants. Git copie un fichier dans la staging area au moment exact où tu lances `git add`[^pro-git-enregistrer]. Si tu modifies encore ce fichier ensuite sur ton disque, il apparaît deux fois[^pro-git-enregistrer]. Une version est prête pour le commit, et une version plus récente attend dans le working tree[^pro-git-enregistrer].
+
+Quand beaucoup de fichiers changent, l'affichage normal de `git status` devient long. Ajoute l'option `-s` (ou `--short`) pour obtenir un résumé compact[^pro-git-enregistrer][^git-doc-status]. Chaque ligne commence alors par deux colonnes d'état[^pro-git-enregistrer] :
+
+- La colonne de gauche indique l'état dans la staging area[^pro-git-enregistrer].
+- La colonne de droite indique l'état dans le working tree[^pro-git-enregistrer].
+
+Les codes les plus fréquents sont `A` (nouveau fichier indexé), `M` (fichier modifié) et `??` (non suivi)[^pro-git-enregistrer]. Par exemple, `MM catalogue.md` indique une modification indexée et une autre modification non indexée.
+
+### Relire les lignes exactes avec `git diff`
+
+`git status` te donne les noms des fichiers modifiés, mais pas leur contenu. Pour voir les lignes exactes ajoutées, modifiées ou supprimées, utilise `git diff`[^pro-git-enregistrer].
+
+Lancée sans argument, `git diff` compare ton working tree à la staging area[^pro-git-enregistrer][^git-doc-diff]. Elle montre uniquement les modifications qui ne sont pas encore prêtes pour le prochain commit[^pro-git-enregistrer]. Les lignes retirées commencent par `-`, et les lignes ajoutées commencent par `+`.
+
+Pour vérifier ce qui partira au prochain `git commit`, ajoute l'option `--staged` (synonyme de `--cached`)[^pro-git-enregistrer][^git-doc-diff]. La commande `git diff --staged` compare la staging area au dernier commit (`HEAD`)[^pro-git-enregistrer][^git-doc-diff]. Tu peux ainsi relire chaque ligne avant de valider.
+
+### Parcourir le passé avec `git log` et `git show`
+
+Une fois les commits enregistrés, `git log` affiche la liste des commits passés[^pro-git-historique]. Par défaut, elle remonte le temps en ordre chronologique inversé, du plus récent au plus ancien[^pro-git-historique]. Chaque entrée montre un **hash** (identifiant unique en SHA-1), l'auteur, la date et le message[^pro-git-historique].
+
+Dans un projet actif, `git log` devient vite très long. Deux options le rendent lisible d'un coup d'œil :
+
+- `--oneline` affiche chaque commit sur une seule ligne avec son hash abrégé et son titre[^pro-git-historique].
+- `-n <nombre>` (ou `-2`, `-5`) limite l'affichage aux N derniers commits[^pro-git-historique][^git-doc-log].
+
+Pour ouvrir un commit précis, lance `git show <commit>` avec le hash abrégé trouvé dans `git log`[^git-doc-show]. Sans argument, `git show` affiche `HEAD`[^git-doc-show]. Il montre les informations du commit, son message complet, puis le diff exact des changements[^git-doc-show].
+
+### L'analogie des expéditions à la coopérative de Kara
+
+Imagine la préparation des colis de beurre de karité à Kara. Ton working tree est la table de travail où tu remplis les pots. La staging area est la caisse en carton posée à côté, prête à être scellée. Chaque commit est un bordereau archivé dans le grand registre de la coopérative.
+
+Dans cet atelier, `git status` lit les étiquettes sur la table et sur la caisse. `git diff` regarde ce qui traîne sur la table par rapport à la caisse. `git diff --staged` vérifie ce qu'il y a dans la caisse par rapport au dernier bordereau. Enfin, `git log` feuillette la liste des bordereaux, et `git show` ouvre un bordereau précis.
+
+Cette analogie a une limite. Sur une table réelle, un pot posé dans la caisse n'est plus sur la table. Dans Git, les trois zones gardent chacune leur instantané. Un fichier peut avoir une version dans `HEAD` et une autre dans la staging area. Une troisième version peut même rester sur le disque.
+
+![Schéma des trois zones Git et des commandes d'inspection : git status (-s) donne la vue d'ensemble, git diff compare le working tree à la staging area, git diff --staged compare la staging area à HEAD, tandis que git log et git show inspectent l'historique des commits.](./assets/historique-schema.svg)
+
+<Exemple titre="Exemple 1 : repérer les fichiers prêts et en cours avec git status et git status -s">
+
+Aïcha travaille dans le dépôt `kara-karite`. Elle a modifié `catalogue.md`, l'a ajouté avec `git add`, puis l'a modifié une seconde fois. Elle a aussi modifié `tarifs.md` sans l'ajouter, et créé `notes.txt`. Elle vérifie l'état du dépôt :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git status
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+On branch main
+Changes to be committed:
+  (use "git restore --staged <file>..." to unstage)
+	modified:   catalogue.md
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   catalogue.md
+	modified:   tarifs.md
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	notes.txt
+```
+
+`catalogue.md` apparaît deux fois : une version est prête, et une autre attend dans le working tree. Aïcha passe ensuite en format court pour lire plus vite :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git status -s
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+MM catalogue.md
+ M tarifs.md
+?? notes.txt
+```
+
+Le double `M` devant `catalogue.md` confirme deux modifications : une en staging area (colonne 1), une en working tree (colonne 2). Pour `tarifs.md`, l'espace puis `M` montrent qu'il n'est pas encore indexé. `??` signale que `notes.txt` est non suivi.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : comparer avant de valider avec git diff et git diff --staged">
+
+Dans la même situation, Aïcha veut voir les lignes sur son disque qui ne sont pas indexées. Elle lance `git diff` sans option :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git diff
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+diff --git a/catalogue.md b/catalogue.md
+index 1f994f9..2b7c2d2 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -2,3 +2,4 @@
+ 
+ - Beurre de karite brut (1 kg) : 3 800 FCFA
+ - Savon au karite (150 g) : 1 200 FCFA
++- Huile de karite (500 ml) : 2 500 FCFA
+diff --git a/tarifs.md b/tarifs.md
+index 1613783..91da0af 100644
+--- a/tarifs.md
++++ b/tarifs.md
+@@ -1,4 +1,4 @@
+ # Livraison
+ 
+-- Kara : 500 FCFA
++- Kara : gratuit des 10 000 FCFA
+ - Lome : 1 500 FCFA
+```
+
+La ligne `+ Huile de karite` et la nouvelle règle de livraison ne sont pas encore indexées. Aïcha vérifie maintenant ce qui est déjà prêt pour le prochain commit :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git diff --staged
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+diff --git a/catalogue.md b/catalogue.md
+index 4f55923..1f994f9 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -1,4 +1,4 @@
+ # Catalogue des produits
+ 
+-- Beurre de karite brut (1 kg) : 3 500 FCFA
++- Beurre de karite brut (1 kg) : 3 800 FCFA
+ - Savon au karite (150 g) : 1 200 FCFA
+```
+
+Seul le passage de `3 500 FCFA` à `3 800 FCFA` partira si elle valide tout de suite. Elle devra donc relancer `git add` avant son commit.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : remonter le fil avec git log et ouvrir un commit avec git show">
+
+Plus tard, Aïcha a tout indexé et enregistré son commit. Elle veut retrouver le commit précédent sur les frais de livraison. Elle affiche les 3 derniers commits sur une ligne :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git log --oneline -n 3
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+4e344d7 Mettre a jour les prix et ajouter l'huile
+5d4d9f2 Ajouter les frais de livraison
+a6b75de Ajouter le catalogue initial
+```
+
+Elle repère le hash abrégé `5d4d9f2` en deuxième position. Elle l'inspecte en détail avec `git show` :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git show 5d4d9f2
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+commit 5d4d9f267e7f31cde4a9550b87ca561fb6cc657b
+Author: Aicha Diallo <aicha@kara-karite.tg>
+Date:   Wed Dec 23 22:01:17 2026 +0100
+
+    Ajouter les frais de livraison
+
+diff --git a/tarifs.md b/tarifs.md
+new file mode 100644
+index 0000000..1613783
+--- /dev/null
++++ b/tarifs.md
+@@ -0,0 +1,4 @@
++# Livraison
++
++- Kara : 500 FCFA
++- Lome : 1 500 FCFA
+```
+
+`git show` affiche l'auteur, la date exacte, le message et le contenu complet du fichier ajouté.
+
+</Exemple>
+
+<Erreur titre="git diff n'affiche rien juste après git add">
+
+**Symptôme :** Tu modifies `catalogue.md`, tu lances `git add catalogue.md`, puis tu tapes `git diff`. Le terminal n'affiche rien du tout.
+
+**Cause :** `git diff` sans option compare le working tree à la staging area[^pro-git-enregistrer]. Juste après `git add`, les deux zones contiennent exactement la même version. Il n'y a donc aucune différence entre elles.
+
+**Correction :** Utilise `git diff --staged` pour comparer la staging area au dernier commit (`HEAD`)[^git-doc-diff] :
+
+{/* ne pas exécuter : commande git dans un dépôt local temporaire */}
+```bash
+git diff --staged
+```
+
+</Erreur>
+
+<Erreur titre="Le terminal semble bloqué après git log ou git show">
+
+**Symptôme :** Tu tapes `git log` et ton écran affiche `(END)` ou `:` en bas, sans rendre l'invite de commande.
+
+**Cause :** Git envoie par défaut les sorties longues dans un outil de pagination (souvent `less`)[^pro-git-historique].
+
+**Correction :** Appuie sur la touche `q` du clavier pour quitter la pagination. Tu peux aussi limiter la sortie avec `git log -n 5` ou `git log --oneline -n 5`[^git-doc-log].
+
+</Erreur>
+
+<MiniExercice id="historique-1">
+
+Koffi lance `git status -s` dans le dossier du site et obtient :
+
+```text
+M  README.md
+MM catalogue.md
+?? tarifs-2027.csv
+```
+
+1. Que signifie la lettre `M` devant `README.md` (suivie d'un espace) ?
+2. Pourquoi `catalogue.md` a-t-il deux `M`, et que signifie `??` devant `tarifs-2027.csv` ?
+3. Quelle commande doit-il taper pour relire uniquement les modifications prêtes pour le prochain commit ?
+
+<Solution>
+
+1. `M ` (colonne 1 `M`, colonne 2 espace) signifie que `README.md` est modifié et indexé dans la staging area. Il n'a pas changé sur le disque depuis `git add`.
+2. `MM` signifie que `catalogue.md` a une modification indexée (colonne 1). Il a aussi une autre modification non indexée dans le working tree (colonne 2). `??` devant `tarifs-2027.csv` indique un fichier non suivi (*untracked*).
+3. Il doit taper `git diff --staged`. Cette commande compare la staging area à `HEAD` et ignore les changements non indexés.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="historique-2">
+
+Aïcha veut voir qui a modifié l'accueil récemment et quelles lignes ont changé dans l'avant-dernier commit. Écris les deux commandes Git qu'elle doit enchaîner, sans afficher tout l'historique détaillé.
+
+<Solution>
+
+Elle affiche d'abord les derniers commits sur une seule ligne pour repérer le hash abrégé :
+
+```bash
+git log --oneline -n 3
+```
+
+Une fois le hash repéré (par exemple `5d4d9f2` en deuxième ligne), elle l'inspecte avec :
+
+```bash
+git show 5d4d9f2
+```
+
+Raisonnement : `git log --oneline -n 3` évite d'inonder l'écran et donne l'identifiant court du commit voulu. `git show` affiche ensuite son auteur, sa date, son message et les lignes exactes modifiées.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git status` compare le working tree, la staging area et `HEAD`[^git-doc-status].
+- `git status -s` résume cet état sur deux colonnes (`index` à gauche, `working tree` à droite, `??` pour non suivi)[^pro-git-enregistrer].
+- `git diff` montre les changements entre le working tree et la staging area ; `git diff --staged` compare la staging area à `HEAD`[^pro-git-enregistrer][^git-doc-diff].
+- `git log` liste les commits du plus récent au plus ancien ; `--oneline` et `-n N` gardent une sortie courte[^pro-git-historique][^git-doc-log].
+- `git show <commit>` affiche le message et le diff d'un commit précis (ou de `HEAD` par défaut)[^git-doc-show].
+
+</Notion>
+
+[^pro-git-enregistrer]: Scott Chacon et Ben Straub (Pro Git), [« Git - Enregistrer des modifications dans le dépôt »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Enregistrer-des-modifications-dans-le-d%C3%A9p%C3%B4t) (français), consultée le 23 décembre 2026.
+[^pro-git-historique]: Scott Chacon et Ben Straub (Pro Git), [« Git - Visualiser l’historique des validations »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Visualiser-l%E2%80%99historique-des-validations) (français), consultée le 23 décembre 2026.
+[^git-doc-status]: The Git Development Community, [« Git - git-status Documentation »](https://git-scm.com/docs/git-status) (anglais), consultée le 23 décembre 2026.
+[^git-doc-log]: The Git Development Community, [« Git - git-log Documentation »](https://git-scm.com/docs/git-log) (anglais), consultée le 23 décembre 2026.
+[^git-doc-diff]: The Git Development Community, [« Git - git-diff Documentation »](https://git-scm.com/docs/git-diff) (anglais), consultée le 23 décembre 2026.
+[^git-doc-show]: The Git Development Community, [« Git - git-show Documentation »](https://git-scm.com/docs/git-show) (anglais), consultée le 23 décembre 2026.

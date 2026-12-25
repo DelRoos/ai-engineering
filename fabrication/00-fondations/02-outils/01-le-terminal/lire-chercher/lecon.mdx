@@ -1,0 +1,255 @@
+<Notion id="lire-chercher" titre="Lire un fichier et chercher dedans avec grep">
+
+À Lomé, Koffi et Aïcha construisent le site d'une coopérative de karité basée à Kara. Le projet contient déjà plusieurs pages Markdown, un catalogue de produits et un petit script Python. Un matin, la présidente de la coopérative demande à vérifier le prix du beurre brut. Le fichier `catalogue.md` fait une quinzaine de lignes, mais le journal d'accès du serveur en compte plus de deux mille. Comment lire un fichier directement dans le terminal sans ouvrir un éditeur lourd ? Et comment repérer une ligne précise dans dix fichiers différents en une seconde ?
+
+Pour répondre à ce besoin, le terminal offre trois outils complémentaires. Chacun lit les fichiers sans jamais les modifier. Chaque outil répond à une taille de texte précise.
+
+### Afficher un fichier court avec `cat`
+
+Lorsque le fichier ne contient que quelques lignes, tu veux voir son contenu tout de suite. La commande `cat` lit un ou plusieurs fichiers et envoie tout leur texte vers la sortie standard, c'est-à-dire ton écran[^man-cat]. Son nom vient de l'anglais *concatenate* (concaténer), car elle sait aussi coller plusieurs fichiers bout à bout[^man-cat].
+
+Pour afficher les numéros de ligne devant chaque ligne du fichier, tu ajoutes l'option `-n`[^man-cat]. Une **option** (*option*) est un argument facultatif précédé d'un tiret. Tu la places après la commande pour changer son comportement.
+
+L'intérêt de `cat` est sa rapidité sur un petit fichier de configuration ou une courte page. En revanche, sur un fichier de mille lignes, tout défile d'un coup et tu ne vois plus que la fin.
+
+### Feuilleter un fichier long avec `less`
+
+Quand un fichier dépasse la hauteur de ton écran, tu as besoin de lire page par page. La commande `less` affiche le début du fichier dans le terminal et attend tes ordres au clavier[^man-less]. Contrairement à un éditeur complet, `less` n'a pas besoin de charger tout le fichier avant de s'ouvrir[^man-less]. Il reste donc très rapide sur de gros journaux.
+
+Dans `less`, tu descends avec Espace ou Entrée, et tu remontes avec `b`[^man-less]. Pour chercher un mot, tape `/` suivi du texte, puis Entrée. La commande `less` saute alors vers l'avant jusqu'à la première ligne correspondante[^man-less]. Par défaut, cette recherche distingue les majuscules des minuscules[^man-less]. Quand tu as fini ta lecture, appuie simplement sur `q` pour quitter `less` et retrouver l'invite du terminal[^man-less].
+
+### Filtrer les lignes avec `grep`
+
+Feuilleter un fichier à la main fonctionne bien pour un seul document. Mais Koffi veut retrouver le mot « karité » dans douze pages différentes. Ouvrir chaque fichier prendrait beaucoup trop de temps. C'est le rôle de `grep`, un outil qui inspecte des fichiers ligne par ligne. Il n'affiche que les lignes contenant le texte cherché.
+
+La syntaxe générale s'écrit `grep [option]... [motifs] [fichier]...`[^gnu-grep-invoking]. Tu donnes d'abord les options éventuelles, puis le **motif** (*pattern*) recherché, puis le ou les fichiers. Il est recommandé de toujours placer le motif entre guillemets dans le terminal[^gnu-grep-invoking]. Sans guillemets, le shell coupe les espaces dans ton motif. Il risque aussi d'interpréter des caractères spéciaux avant `grep`.
+
+Lorsque tu cherches dans plusieurs fichiers à la fois, `grep` affiche automatiquement le nom du fichier devant chaque ligne trouvée[^gnu-grep-prefix]. Tu sais ainsi tout de suite quelle page modifier.
+
+### Les options essentielles de `grep`
+
+Pour adapter la recherche à chaque situation, `grep` propose des options courtes que tu peux combiner ensemble :
+
+- `-i` ignore la différence entre majuscules et minuscules : `Karité`, `karité` et `KARITÉ` correspondent tous au même motif[^gnu-grep-matching].
+- `-n` ajoute au début de chaque ligne trouvée son numéro de ligne dans le fichier, en commençant à `1`[^gnu-grep-prefix].
+- `-r` parcourt récursivement tous les fichiers d'un dossier et de ses sous-dossiers[^gnu-grep-files]. Si tu ne donnes aucun fichier avec `-r`, `grep` fouille le dossier de travail courant[^gnu-grep-files].
+- `-v` inverse le filtre : `grep` garde uniquement les lignes sans le motif[^gnu-grep-matching]. C'est très utile pour masquer des lignes de bruit dans un journal.
+- `-c` remplace l'affichage des lignes par un simple compteur : il indique combien de lignes correspondent dans chaque fichier[^gnu-grep-output].
+
+### Écrire un motif simple avec une regex
+
+Parfois, tu ne cherches pas un mot fixe, mais une forme de ligne. Tu peux par exemple cibler les titres Markdown commençant par `#`. Pour décrire cette forme, `grep` utilise une **regex** (abréviation de *regular expression*, expression régulière).
+
+Dans les motifs de base de `grep`, quatre symboles te suffisent pour couvrir la majorité des besoins :
+
+- Le point `.` remplace n'importe quel caractère unique[^gnu-grep-regex].
+- L'étoile `*` répète l'élément qui la précède zéro fois ou plus[^gnu-grep-regex].
+- L'accent circonflexe `^` force le motif à correspondre au tout début de la ligne[^gnu-grep-anchoring].
+- Le dollar `$` force le motif à correspondre à la toute fin de la ligne[^gnu-grep-anchoring].
+
+Pense à un grand registre papier posé sur le bureau de la coopérative à Kara. La commande `cat` lit toute la page à voix haute d'une traite. La commande `less` te laisse tourner les pages une à une avec un marque-page. La commande `grep` pose un calque opaque sur le registre. Seules les lignes contenant le mot choisi restent visibles. Attention toutefois aux limites de cette image : sur papier, tu pourrais rayer une ligne au stylo. Dans le terminal, `cat`, `less` et `grep` ne modifient jamais tes fichiers.
+
+![Schéma de décision montrant trois outils selon le besoin : cat pour afficher un fichier court d'un coup, less pour feuilleter un fichier long avec / et q, et grep avec ses options (-i, -n, -r, -v, -c) pour filtrer des lignes.](./assets/lire-chercher-schema.svg)
+
+<Exemple titre="Exemple 1 : lire un fichier court avec cat et feuilleter un journal avec less">
+
+Aïcha veut d'abord vérifier les tarifs du catalogue dans `catalogue.md`. Le fichier ne fait que cinq lignes : elle utilise `cat` avec `-n` pour voir les numéros de ligne.
+
+```bash
+cat -n catalogue.md
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+     1  # Catalogue Kara Karite
+     2  - Beurre brut 1 kg : 2500 FCFA
+     3  - Savon karite 100 g : 600 FCFA
+     4  - Huile de karite 250 ml : 1800 FCFA
+     5  - Baume levres : 1200 FCFA
+```
+
+La sortie affiche tout le fichier numéroté d'un seul bloc, ce qui reste parfaitement lisible sur un petit écran.
+
+Ensuite, Koffi doit inspecter `acces.log`, un journal de deux mille lignes. S'il tapait `cat acces.log`, le texte défilerait trop vite. Il ouvre donc le fichier avec `less` pour chercher la première erreur `500` :
+
+```bash
+less acces.log
+# Dans less : taper /500 puis Entrée pour sauter à la ligne
+# Taper q pour quitter less
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+192.168.1.14 - "GET /catalogue.md" 200
+192.168.1.22 - "POST /commande" 500
+:
+```
+
+Grâce à `/500`, `less` saute directement sur la ligne problématique. Koffi n'a pas besoin de lire les centaines de requêtes précédentes. La touche `q` referme ensuite l'affichage proprement.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : filtrer avec grep et ses options (-i, -n, -c, -v)">
+
+Aïcha cherche toutes les lignes parlant de `karite` dans `catalogue.md`, sans tenir compte des majuscules. Elle combine `-i` et `-n` dans `-in` :
+
+```bash
+grep -in 'karite' catalogue.md
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+1:# Catalogue Kara Karite
+3:- Savon karite 100 g : 600 FCFA
+4:- Huile de karite 250 ml : 1800 FCFA
+```
+
+La ligne 1 ressort aussi grâce à `-i`, même si `Karite` y prend une majuscule.
+
+Elle veut ensuite compter les lignes contenant `karite` avec `-c`. Puis elle affiche les lignes sans `karite` grâce à `-v` :
+
+```bash
+grep -ic 'karite' catalogue.md
+grep -iv 'karite' catalogue.md
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+3
+- Beurre brut 1 kg : 2500 FCFA
+- Baume levres : 1200 FCFA
+```
+
+La première commande renvoie uniquement le total `3`, pratique pour un bilan rapide. La seconde commande exclut ces trois lignes et montre les deux produits restants.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : chercher dans tout un dossier avec -r et utiliser un motif simple">
+
+Le site de la coopérative grandit et possède désormais un dossier `pages/` avec plusieurs fichiers Markdown. Koffi veut lister tous les titres Markdown commençant par `#` dans `pages/`. Il utilise `-rn` pour obtenir le fichier et la ligne :
+
+```bash
+grep -rn '^#' pages/
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+pages/accueil.md:1:# Cooperative Femmes de Kara
+pages/accueil.md:5:## Notre histoire
+pages/produits.md:1:# Nos produits au karite
+pages/contact.md:1:# Nous trouver a Lome et Kara
+```
+
+Le préfixe `pages/accueil.md:5:` indique à la fois le chemin du fichier et la ligne exacte. Grâce à l'ancre `^`, un `#` en milieu de phrase est ignoré. Seuls les vrais débuts de titres apparaissent.
+
+Enfin, Koffi combine `.` et `*` avec l'ancre `$` pour trouver les produits au karité qui terminent par `FCFA` :
+
+```bash
+grep -in 'karite.*FCFA$' catalogue.md
+```
+
+Sortie relevée le 18 décembre 2026 :
+
+```text
+3:- Savon karite 100 g : 600 FCFA
+4:- Huile de karite 250 ml : 1800 FCFA
+```
+
+Le motif `.*` accepte n'importe quelle suite de caractères entre `karite` et `FCFA`. L'ancre `$` garantit que `FCFA` se trouve bien en fin de ligne.
+
+</Exemple>
+
+<Erreur titre="Motif sans guillemets coupé par le shell">
+
+**Symptôme :** tu tapes `grep beurre brut catalogue.md` et `grep` répond `grep: brut: No such file or directory`.
+
+**Cause :** sans guillemets, le shell découpe ta commande sur chaque espace. Il croit que `beurre` est le motif et que `brut` est le nom d'un premier fichier à lire.
+
+**Correction :** entoure toujours ton motif de guillemets simples. C'est indispensable s'il contient un espace ou des symboles comme `$` ou `*` :
+
+```bash
+grep 'beurre brut' catalogue.md
+```
+
+</Erreur>
+
+<Erreur titre="Oublier -r sur un dossier ou lancer grep -r sans cible">
+
+**Symptôme :** tu tapes `grep 'karite' pages/` et `grep` répond `grep: pages/: Is a directory`. À l'inverse, tu tapes `grep -r 'karite'` sans nom de dossier et le terminal affiche des dizaines de fichiers inattendus.
+
+**Cause :** par défaut, `grep` attend des fichiers, pas un dossier. Avec `-r`, si tu ne précises aucun dossier, il fouille tout ton dossier de travail courant et ses sous-dossiers.
+
+**Correction :** ajoute `-r` quand tu cibles un dossier, et indique toujours explicitement ce dossier :
+
+```bash
+grep -rn 'karite' pages/
+```
+
+</Erreur>
+
+<MiniExercice id="lire-chercher-1">
+
+Koffi se trouve devant trois situations sur le projet de Kara. Quelle commande précise (et quelles options) doit-il lancer dans chaque cas ?
+
+1. Lire d'un coup le fichier `README.md` qui fait 12 lignes.
+2. Ouvrir le fichier `ventes_2026.log` de 4 000 lignes, chercher le mot `ERREUR` puis refermer le lecteur.
+3. Afficher avec leur numéro de ligne toutes les occurrences du mot `lome` (en minuscules ou majuscules) dans le fichier `pages/contact.md`.
+
+<Solution>
+
+1. `cat README.md` : le fichier est court, `cat` l'affiche entièrement sans défilement excessif.
+2. `less ventes_2026.log`, puis taper `/ERREUR` et Entrée pour sauter à l'erreur, puis `q` pour quitter `less`.
+3. `grep -in 'lome' pages/contact.md` : `-i` ignore la casse (`Lome`, `LOME`, `lome`) et `-n` affiche le numéro de ligne.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="lire-chercher-2">
+
+Dans le dossier `commandes/`, chaque ligne d'un fichier `.txt` a le format `STATUT;client;montant`, par exemple `PAYE;Koffi;2500` ou `ANNULE;Amina;1200`. Écris deux commandes `grep` :
+
+1. Compter dans tout le dossier `commandes/` le nombre de lignes qui commencent par `PAYE` sans tenir compte des majuscules.
+2. Afficher, avec nom de fichier et numéro de ligne, les lignes de `commandes/` sans `ANNULE`.
+
+<Solution>
+
+1. `grep -ric '^PAYE' commandes/` : `-r` parcourt le dossier et `-i` ignore les majuscules. `-c` compte les lignes et `^` ancre `PAYE` au début.
+2. `grep -rnv 'ANNULE' commandes/` : `-r` parcourt le dossier et `-n` affiche le numéro de ligne. `-v` inverse la sélection pour garder les lignes sans `ANNULE`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Utilise `cat` pour un fichier court et `less` pour un fichier long (`/` cherche, `q` quitte).
+- `grep 'motif' fichier` n'affiche que les lignes qui correspondent au motif ; protège toujours le motif avec des guillemets.
+- Combine les options de `grep` : `-i` (casse), `-n` (numéro), `-r` (dossier), `-v` (inverser) et `-c` (compter).
+- Les motifs `^` (début), `$` (fin), `.` (un caractère) et `*` (répétition) ciblent tes recherches.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **grep** | — | Commande du terminal qui filtre et affiche les lignes d'un fichier correspondant à un motif | « grèp » |
+| **option** | *option* | Argument facultatif placé après une commande (`-i`, `-n`, `-r`) pour modifier son comportement | — |
+| **motif** | *pattern* | Chaîne de caractères ou expression décrivant le texte recherché par `grep` | « pa-teurne » |
+| **regex** | expression régulière (*regular expression*) | Petit langage de symboles (`^`, `$`, `.`, `*`) servant à décrire la forme d'un texte à chercher | « rè-guèks » |
+
+</Vocabulaire>
+
+[^man-cat]: Linux man-pages project (GNU coreutils 9.12), [« cat(1) - Linux manual page »](https://man7.org/linux/man-pages/man1/cat.1.html) (anglais), consultée le 18 décembre 2026.
+[^man-less]: Linux man-pages project, [« less(1) - Linux manual page »](https://man7.org/linux/man-pages/man1/less.1.html) (anglais), consultée le 18 décembre 2026.
+[^gnu-grep-invoking]: Free Software Foundation, [« Invoking (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/Invoking.html) (anglais), consultée le 18 décembre 2026.
+[^gnu-grep-matching]: Free Software Foundation, [« Matching Control (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/Matching-Control.html) (anglais), consultée le 18 décembre 2026.
+[^gnu-grep-output]: Free Software Foundation, [« General Output Control (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/General-Output-Control.html) (anglais), consultée le 18 décembre 2026.
+[^gnu-grep-prefix]: Free Software Foundation, [« Output Line Prefix Control (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/Output-Line-Prefix-Control.html) (anglais), consultée le 18 décembre 2026.
+[^gnu-grep-files]: Free Software Foundation, [« File and Directory Selection (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/File-and-Directory-Selection.html) (anglais), consultée le 18 décembre 2026.
+[^gnu-grep-regex]: Free Software Foundation, [« Fundamental Structure (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/Fundamental-Structure.html) (anglais), consultée le 18 décembre 2026.
+[^gnu-grep-anchoring]: Free Software Foundation, [« Anchoring (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/Anchoring.html) (anglais), consultée le 18 décembre 2026.

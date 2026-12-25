@@ -1,0 +1,327 @@
+<Notion id="concevoir-classes" titre="Concevoir ses classes : responsabilités et modélisation">
+
+À Dakar, Ibrahima veut informatiser la caisse du stand de beignets de Fatou au marché de Sandaga. Il écrit d'abord une seule classe `StandManager` qui fait tout. Elle lit la saisie avec `input()` et calcule le prix. Ensuite, elle retire du stock, écrit le reçu dans un fichier et l'affiche avec `print()`.
+
+Au bout d'une semaine, Fatou veut ajouter une remise pour les gros clients. Ibrahima modifie sa classe, mais il casse l'écriture du fichier. Pour vérifier son calcul de remise, il doit aussi retaper des chiffres au clavier à chaque essai.
+
+Le problème ne vient pas de Python. Il vient de la façon dont le code est découpé avant même d'écrire la première ligne. Quand une seule classe mélange saisie, calcul, stock et affichage, chaque modification risque de casser le reste.
+
+### Une responsabilité claire par classe
+
+En Python, une **classe** (*class*) regroupe des données et des fonctions qui agissent sur ces données[^python-doc-classes]. Mais regrouper ne veut pas dire tout mélanger au même endroit. Le principe de **responsabilité unique** (*single responsibility*) donne un seul rôle clair à chaque brique du programme.
+
+Pose-toi cette question : « pour quelle raison cette classe doit-elle changer ? » Si tu trouves deux raisons différentes, découpe la classe. Par exemple, le format du reçu et la règle de remise n'évoluent jamais pour les mêmes motifs.
+
+Le guide de conception de Python rappelle que la simplicité vaut mieux que la complexité[^pep-0020]. Si une implémentation s'explique facilement, elle part souvent sur une bonne base[^pep-0020]. Une petite brique qui fait une seule chose reste plus facile à spécifier et à écrire qu'un gros bloc[^python-howto-functional].
+
+Pour le stand de Sandaga, on sépare quatre rôles distincts :
+
+- représenter une ligne de vente (produit, quantité, prix unitaire) ;
+- calculer un total ou une remise ;
+- suivre les quantités disponibles en stock ;
+- dialoguer avec l'utilisateur et enregistrer les reçus sur disque.
+
+### Fonction simple, dataclass ou vraie classe ?
+
+Python accepte la programmation orientée objet, mais il ne l'impose pas partout[^python-howto-functional]. Avant d'écrire `class`, pose-toi trois questions simples pour choisir l'outil le plus léger.
+
+Si tu dois juste faire un calcul sans état à retenir, écris une **fonction** (*function*). Calculer une remise ou une taxe dépend uniquement des arguments reçus. Une fonction suffit, et tu évites une classe inutile avec une seule méthode.
+
+Si tu veux seulement grouper plusieurs champs nommés, utilise une **dataclass** (classe de données). Le décorateur `@dataclass` génère automatiquement `__init__()` et `__repr__()` à partir de tes attributs typés[^python-doc-dataclasses]. Avec `frozen=True`, Python lève même une erreur si on tente de modifier un champ[^python-doc-dataclasses].
+
+Crée une vraie classe seulement quand un état interne et ses règles doivent vivre ensemble[^python-doc-classes]. C'est le cas d'un stock : il retient les quantités et bloque les retraits impossibles. Nomme tes classes en `CapWords` (une majuscule à chaque mot, comme `SaleLine`) selon PEP 8[^pep-0008]. Décide quels attributs sont publics, et expose directement les données simples sans accesseurs (méthodes `get_...` inutiles)[^pep-0008].
+
+### Préférer la composition à l'héritage
+
+Une fois tes classes identifiées, comment les relier entre elles ? Python propose deux chemins : l'héritage et la composition.
+
+L'héritage modélise une relation « est un ». Une sous-classe reprend les méthodes de sa classe de base et peut en redéfinir certaines[^python-doc-classes]. C'est utile pour spécialiser une exception métier ou une variante précise d'un même type d'objet.
+
+La composition modélise une relation « a un ». Une caisse n'est pas un stock : elle *a un* stock. Place un objet `Stock` dans un attribut de `CashRegister`. Tu pourras ainsi remplacer ce composant ou le tester à part sans réécrire la caisse.
+
+L'héritage excessif crée vite un piège. Imagine deux modes de paiement et deux formats de reçu. Avec l'héritage, il faudrait quatre sous-classes pour couvrir toutes les combinaisons. Avec la composition, tu assembles juste deux petits objets indépendants selon le besoin.
+
+Parfois, plusieurs composants doivent offrir les mêmes méthodes, comme deux façons d'enregistrer un reçu. Utilise alors le module `abc` pour définir une classe de base abstraite qui fixe le contrat[^python-doc-abc]. Python empêche d'instancier une sous-classe tant que ses méthodes abstraites ne sont pas toutes écrites[^python-doc-abc].
+
+### Isoler la logique métier des entrées/sorties
+
+Dans le stand de Fatou, les calculs, remises et contrôles de stock forment la **logique métier** (*business logic*). À l'opposé, `input()`, `print()` et les fichiers forment les **entrées/sorties** (*input/output*).
+
+Afficher à l'écran ou écrire sur disque sont des effets de bord qui touchent le monde extérieur[^python-howto-functional]. Si tu mets `input()` et `print()` dans tes calculs, tes tests devront simuler un clavier. Tu ne pourras pas non plus réutiliser ce code dans un autre contexte, comme une interface web.
+
+La bonne pratique consiste à isoler la logique métier au centre du programme. Tes fonctions et classes reçoivent des paramètres, renvoient des résultats ou lèvent `ValueError`. Tout en haut, une fine couche d'interface gère `input()`, `print()` et les fichiers. Une fonction isolée sans dépendance au système se teste ainsi facilement unitairement[^python-howto-functional]. Utilise par exemple `assert` pour vérifier chaque cas en une ligne.
+
+Pense à un étal bien organisé à Sandaga : Fatou prépare les beignets et Ibrahima tient la caisse. Un livreur assure les courses : s'il change de moto, Fatou ne change pas sa recette. En code, c'est pareil, mais chaque classe garde une frontière encore plus stricte qu'au marché.
+
+![Schéma de séparation entre la couche entrées/sorties (input, print, fichiers CSV) en haut et la logique métier testable au centre, avec CashRegister (record) qui contient un Stock (remove), SaleLine en dataclass et la fonction pure compute_discount()](./assets/concevoir-classes-schema.svg)
+
+<Exemple titre="Exemple 1 : fonction, dataclass et classe selon le rôle">
+
+```python title="sandaga_core.py"
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class SaleLine:
+    """Représente une ligne de vente immuable."""
+
+    item: str
+    quantity: int
+    unit_price: int
+
+
+def compute_discount(amount: int, rate: float) -> int:
+    """Calcule le montant net après remise (sans état interne)."""
+    if not 0 <= rate <= 1:
+        raise ValueError("Le taux doit être entre 0 et 1.")
+    return round(amount * (1 - rate))
+
+
+class Stock:
+    """Gère les quantités disponibles (état + règles métier)."""
+
+    def __init__(self, quantities: dict[str, int]) -> None:
+        # On copie le dictionnaire pour protéger l'état interne
+        self._quantities = dict(quantities)
+
+    def remove(self, item: str, quantity: int) -> None:
+        if quantity <= 0:
+            raise ValueError("La quantité doit être positive.")
+        available = self._quantities.get(item, 0)
+        if quantity > available:
+            raise ValueError(f"Stock insuffisant pour {item}.")
+        self._quantities[item] -= quantity
+
+    def remaining(self, item: str) -> int:
+        return self._quantities.get(item, 0)
+
+
+line = SaleLine(item="beignet", quantity=10, unit_price=100)
+stock = Stock({"beignet": 50})
+stock.remove(line.item, line.quantity)
+net = compute_discount(line.quantity * line.unit_price, 0.1)
+
+print(f"{line.item} : {net} FCFA, reste {stock.remaining('beignet')}")
+```
+
+```text
+beignet : 900 FCFA, reste 40
+```
+
+Chaque brique a un rôle précis : `SaleLine` porte les données et `compute_discount` calcule sans état. De son côté, `Stock` protège les quantités, et l'affichage final confirme le montant net (`900 FCFA`) et le reste (`40`).
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : composition et contrat abstrait pour tester sans fichier">
+
+```python title="sandaga_export.py"
+from abc import ABC, abstractmethod
+
+
+class ReceiptWriter(ABC):
+    """Contrat abstrait pour enregistrer un reçu."""
+
+    @abstractmethod
+    def write(self, text: str) -> None:
+        """Enregistre le texte du reçu."""
+
+
+class MemoryWriter(ReceiptWriter):
+    """Faux composant en mémoire pour les tests."""
+
+    def __init__(self) -> None:
+        self.saved: list[str] = []
+
+    def write(self, text: str) -> None:
+        self.saved.append(text)
+
+
+class CashRegister:
+    """Caisse qui délègue l'enregistrement par composition."""
+
+    def __init__(self, writer: ReceiptWriter) -> None:
+        self.writer = writer
+
+    def record(self, item: str, total: int) -> None:
+        self.writer.write(f"{item}: {total} FCFA")
+
+
+writer = MemoryWriter()
+register = CashRegister(writer)
+register.record("bissap", 1500)
+
+assert writer.saved == ["bissap: 1500 FCFA"]
+print("Reçus enregistrés :", writer.saved)
+```
+
+```text
+Reçus enregistrés : ['bissap: 1500 FCFA']
+```
+
+`CashRegister` possède un `ReceiptWriter` par composition et ignore où le texte part vraiment. Avec `MemoryWriter`, on vérifie la caisse en mémoire sans créer aucun fichier sur disque.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : isoler la logique métier des entrées/sorties">
+
+```python title="sandaga_separation.py"
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class OrderResult:
+    item: str
+    quantity: int
+    total: int
+
+
+def process_order(
+    stock: dict[str, int], item: str, quantity: int, unit_price: int
+) -> OrderResult:
+    """Logique métier : valide, met à jour le stock et renvoie le résultat."""
+    if quantity <= 0:
+        raise ValueError("La quantité doit être positive.")
+    available = stock.get(item, 0)
+    if quantity > available:
+        raise ValueError("Stock insuffisant.")
+    stock[item] = available - quantity
+    return OrderResult(item=item, quantity=quantity, total=quantity * unit_price)
+
+
+def format_receipt(result: OrderResult) -> str:
+    """Prépare le texte sans l'afficher directement."""
+    return f"Vente : {result.quantity} {result.item} = {result.total} FCFA"
+
+
+# Tests rapides de la logique métier sans input() ni print()
+inventory = {"beignet": 20}
+result = process_order(inventory, "beignet", 5, 100)
+assert result.total == 500
+assert inventory["beignet"] == 15
+
+# Couche d'affichage tout au bout
+print(format_receipt(result))
+```
+
+```text
+Vente : 5 beignet = 500 FCFA
+```
+
+La fonction `process_order` ne contient ni `input()` ni `print()`. Elle renvoie un `OrderResult` vérifié par les deux `assert`, tandis que `print()` reste tout en bas.
+
+</Exemple>
+
+<Erreur titre="Créer une classe pour un simple calcul sans état">
+
+Quand on débute, on transforme parfois chaque fonction en classe, même sans donnée à conserver :
+
+```python
+class DiscountCalculator:
+    def apply(self, amount: int, rate: float) -> int:
+        return round(amount * (1 - rate))
+```
+
+Cette classe n'a aucun attribut dans `__init__` et oblige à écrire `DiscountCalculator().apply(1000, 0.1)`. Remplace-la par une simple fonction :
+
+```python
+def apply_discount(amount: int, rate: float) -> int:
+    return round(amount * (1 - rate))
+```
+
+</Erreur>
+
+<Erreur titre="Mélanger input() ou print() dans la logique métier">
+
+Si tu écris `input()` ou `print()` dans une méthode de calcul, tu bloques tes tests automatiques :
+
+```python
+class Stock:
+    def sell(self, available: int) -> None:
+        qty = int(input("Quantité ? "))
+        if qty > available:
+            print("Pas assez de stock !")
+```
+
+Impossible ici de tester la règle avec `assert` sans bloquer sur le clavier. Passe `qty` en paramètre et lève `ValueError` si le stock manque :
+
+```python
+class Stock:
+    def check_available(self, qty: int, available: int) -> None:
+        if qty > available:
+            raise ValueError("Pas assez de stock.")
+```
+
+</Erreur>
+
+<MiniExercice id="concevoir-classes-1">
+
+À Abidjan, Aminata gère un kiosque de jus de bissap et de gingembre. Pour chaque besoin, choisis entre une fonction simple, une dataclass ou une classe avec méthodes. Justifie chaque choix en une phrase :
+
+1. Représenter un flacon vendu avec son parfum, son volume en millilitres et son prix.
+2. Calculer les frais de 2 % d'un paiement mobile à partir d'un montant donné.
+3. Suivre la caisse du jour en encaissant des ventes et en refusant un retrait trop grand.
+
+<Solution>
+
+1. Dataclass (`@dataclass(frozen=True)`) : il faut juste grouper des données nommées sans état complexe.
+2. Fonction simple : c'est un calcul pur sans état interne à mémoriser entre deux appels.
+3. Classe avec méthodes : il faut garder l'état du solde et protéger les règles d'encaissement et de retrait.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="concevoir-classes-2">
+
+Ibrahima a écrit cette fonction difficile à tester parce qu'elle lit le clavier et affiche le résultat :
+
+```python
+def ask_and_compute_fee() -> None:
+    amount = int(input("Montant en FCFA : "))
+    if amount <= 0:
+        print("Montant invalide")
+    else:
+        print("Frais :", round(amount * 0.02))
+```
+
+Écris une fonction `compute_fee(amount: int) -> int` qui lève `ValueError` si `amount` vaut zéro ou moins. Vérifie ensuite le cas normal et le cas d'erreur avec `assert`.
+
+<Solution>
+
+```python
+def compute_fee(amount: int) -> int:
+    """Calcule les frais de 2 % sur un montant positif."""
+    if amount <= 0:
+        raise ValueError("Le montant doit être positif.")
+    return round(amount * 0.02)
+
+
+assert compute_fee(1000) == 20
+
+try:
+    compute_fee(0)
+    assert False, "Une ValueError aurait dû être levée"
+except ValueError:
+    pass
+```
+
+En retirant `input()` et `print()`, `compute_fee` reçoit un entier, renvoie un entier ou lève `ValueError`. Les deux `assert` valident la règle métier automatiquement sans saisie clavier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Donne une responsabilité unique et facile à expliquer à chaque classe ou fonction.
+- Utilise une fonction pour un calcul pur et une `dataclass` pour grouper des données.
+- Réserve la classe complète aux cas qui lient un état interne et ses règles.
+- Préfère la composition (« a un ») à l'héritage (« est un ») pour échanger des composants sans casser le reste.
+- Isole la logique métier des entrées/sorties (`input()`, `print()`, fichiers) afin de la tester automatiquement avec `assert`.
+
+</Notion>
+
+[^pep-0020]: Python Software Foundation, [« PEP 20 – The Zen of Python | peps.python.org »](https://peps.python.org/pep-0020/) (anglais), consultée le 17 décembre 2026.
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code | peps.python.org »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.
+[^python-doc-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-dataclasses]: Python Software Foundation, [« dataclasses — Data Classes — Python 3.15.3 documentation »](https://docs.python.org/3/library/dataclasses.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-abc]: Python Software Foundation, [« abc — Abstract Base Classes — Python 3.15.3 documentation »](https://docs.python.org/3/library/abc.html) (anglais), consultée le 17 décembre 2026.
+[^python-howto-functional]: Python Software Foundation, [« Functional Programming HOWTO — Python 3.15.3 documentation »](https://docs.python.org/3/howto/functional.html) (anglais), consultée le 17 décembre 2026.

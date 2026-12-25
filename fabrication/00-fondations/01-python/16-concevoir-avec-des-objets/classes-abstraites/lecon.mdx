@@ -1,0 +1,296 @@
+<Notion id="classes-abstraites" titre="Des interfaces : les classes abstraites">
+
+Au marché de Sandaga à Dakar, Fatou encaisse ses ventes de beignets de trois façons. Elle accepte les espèces, Wave et Orange Money. Son neveu Ibrahima crée une classe pour chaque moyen de paiement. Chaque classe doit proposer une méthode `pay(amount)` pour valider l'encaissement et afficher le reçu.
+
+Avec un héritage ordinaire, Ibrahima écrit une classe parente `PaymentMethod` avec une méthode `pay()` vide contenant `pass`. Il pourrait aussi y lever `NotImplementedError`. Mais rien n'empêche d'ajouter une classe `FreeMoneyPayment` en oubliant d'écrire `pay()`. Rien n'empêche non plus d'appeler `PaymentMethod()` directement.
+
+Dans les deux cas, Python crée l'objet sans aucune alerte. Le programme tourne pendant des heures sans erreur. Le bug n'éclate que plus tard, au moment précis où un client paie. Si ce moyen de paiement est rare, l'oubli peut passer inaperçu pendant des semaines.
+
+Pour détecter cet oubli tout de suite, Python propose les **classes abstraites** (*abstract base classes*, abrégées en **ABC**). Elles vivent dans le module standard `abc`[^python-doc-abc].
+
+### Définir un contrat avec `ABC` et `@abstractmethod`
+
+Une classe abstraite est un modèle incomplet qui sert uniquement de base à d'autres classes[^python-doc-abc]. Elle joue le rôle d'interface, c'est-à-dire la liste des méthodes publiques promises. Elle complète ainsi le typage souple de Python[^python-doc-glossary]. Elle fixe la liste des méthodes qu'une sous-classe doit obligatoirement fournir[^python-doc-abc].
+
+Pour créer une classe abstraite, importe `ABC` et `abstractmethod` depuis le module `abc`[^python-doc-abc]. Fais ensuite hériter ta classe parente de `ABC`[^python-doc-abc]. En coulisses, `ABC` donne à ta classe la métaclasse `ABCMeta`, c'est-à-dire la machinerie interne qui fabrique et contrôle la classe. Tu n'as donc pas besoin de manipuler de métaclasse à la main[^python-doc-abc].
+
+Place ensuite le décorateur `@abstractmethod` au-dessus de chaque méthode obligatoire[^python-doc-abc]. Une **méthode abstraite** (*abstract method*) fixe le nom et les paramètres attendus. Son corps reste souvent vide avec `pass`[^python-doc-abc]. Pour que `@abstractmethod` bloque une classe incomplète, la classe doit hériter de `ABC`, ou utiliser `ABCMeta` comme métaclasse[^python-doc-abc].
+
+Tu peux voir une classe abstraite comme un formulaire type d'agrément de la mairie de Dakar. Ce document fixe les rubriques obligatoires pour ouvrir un point de paiement. On ne peut pas encaisser un client avec le formulaire vierge lui-même. Il faut d'abord un dossier complet déposé par un opérateur réel.
+
+Cette image a une limite. Sur papier, un dossier incomplet passe parfois au guichet avant d'être rejeté. En Python, le contrôle bloque dès la création de l'objet[^python-doc-abc].
+
+![Schéma d'une classe abstraite PaymentMethod(ABC) : une instanciation directe ou une sous-classe sans pay() lève TypeError, tandis qu'une sous-classe complète qui redéfinit pay() crée un objet valide.](./assets/classes-abstraites-schema.svg)
+
+### Ce qui se passe à l'instanciation
+
+Quand Python exécute `MaClasse()`, il inspecte la classe. S'il reste au moins une méthode ou propriété abstraite non redéfinie, Python refuse l'instanciation[^python-doc-abc]. Comme on le verra dans l'exemple 2, ce refus lève une `TypeError` dans deux cas :
+
+- tu essaies d'instancier la classe abstraite elle-même, comme `PaymentMethod()` ;
+- tu essaies d'instancier une sous-classe qui n'a pas redéfini toutes les méthodes abstraites héritées[^python-doc-abc].
+
+Dès qu'une sous-classe redéfinit toutes les méthodes marquées `@abstractmethod`, elle devient concrète. Python autorise alors la création d'instances normalement[^python-doc-abc]. Une classe qui hérite de `ABC` sans aucune `@abstractmethod` est d'ailleurs déjà concrète et instanciable. De plus, chaque instance réussit le test `isinstance(objet, PaymentMethod)`. Une fonction qui reçoit un paiement peut donc vérifier ce type facilement avant d'encaisser.
+
+Ce contrôle précoce évite les mauvaises surprises en production. Avec une classe ordinaire qui lève `NotImplementedError`, le programme accepte de démarrer. Le crash n'arrive que si un utilisateur emprunte ce chemin précis. Avec `ABC`, l'oubli bloque dès la première instanciation de la classe fautive, pendant tes tests ou au démarrage.
+
+Si tu crées une sous-classe intermédiaire qui ne redéfinit pas tout, cette sous-classe reste abstraite. Elle peut même ajouter de nouvelles méthodes abstraites pour ses propres filles. Seules les classes concrètes qui implémentent tout le contrat deviennent instanciables[^python-doc-abc].
+
+### Méthodes concrètes et logique partagée
+
+Une classe abstraite ne contient pas uniquement des méthodes vides. Elle peut aussi inclure des méthodes concrètes ordinaires, sans `@abstractmethod`[^python-doc-abc]. Toutes les sous-classes héritent de ces méthodes communes. Elles n'ont pas besoin de les réécrire[^python-doc-abc].
+
+Python possède aussi une particularité utile par rapport à des langages comme Java. Une méthode abstraite peut contenir une implémentation de base[^python-doc-abc]. La sous-classe reste obligée de redéfinir cette méthode. Mais elle peut appeler la version parente avec `super()` pour réutiliser une vérification commune[^python-doc-abc].
+
+Par exemple, `PaymentMethod` peut vérifier que `amount` est positif avant d'encaisser. Chaque sous-classe appelle `super().pay(amount)` au début de sa propre méthode `pay()`. Tu utilises d'ailleurs déjà des classes abstraites dans la bibliothèque standard `collections.abc`, comme `Iterable` ou `Sequence`[^python-doc-glossary].
+
+<Exemple titre="Exemple 1 : contrat PaymentMethod(ABC) et méthode concrète partagée">
+
+```python
+from abc import ABC, abstractmethod
+
+
+class PaymentMethod(ABC):
+    # Méthode abstraite avec vérification commune via super()
+    @abstractmethod
+    def pay(self, amount: int) -> str:
+        if amount <= 0:
+            raise ValueError("Le montant doit être positif.")
+        return ""
+
+    # Méthode concrète : partagée telle quelle par toutes les sous-classes
+    def receipt(self, amount: int) -> str:
+        status = self.pay(amount)
+        return f"[Reçu Sandaga] {status}"
+
+
+class CashPayment(PaymentMethod):
+    def pay(self, amount: int) -> str:
+        super().pay(amount)
+        return f"Espèces reçues : {amount} FCFA"
+
+
+class WavePayment(PaymentMethod):
+    def __init__(self, phone: str) -> None:
+        self.phone = phone
+
+    def pay(self, amount: int) -> str:
+        super().pay(amount)
+        return f"Wave ({self.phone}) : {amount} FCFA"
+
+
+cash = CashPayment()
+wave = WavePayment("77 123 45 67")
+
+print(cash.receipt(1500))
+print(wave.receipt(2500))
+print(isinstance(wave, PaymentMethod))
+```
+
+```text
+[Reçu Sandaga] Espèces reçues : 1500 FCFA
+[Reçu Sandaga] Wave (77 123 45 67) : 2500 FCFA
+True
+```
+
+Les deux sous-classes implémentent `pay()` et réutilisent la vérification de `super().pay(amount)`. Elles héritent aussi gratuitement de `receipt()`. Fatou obtient un reçu uniforme pour chaque vente. L'appel à `isinstance(wave, PaymentMethod)` renvoie bien `True`.
+
+</Exemple>
+
+### Combiner `@abstractmethod` avec `@property` et vérifier les erreurs
+
+Tu as vu `@property` dans la leçon précédente pour créer des attributs calculés. On peut aussi rendre une propriété abstraite. Chaque sous-classe est alors obligée de fournir cet attribut[^python-doc-abc].
+
+Respecte simplement l'ordre des décorateurs. Place toujours `@abstractmethod` en dernier, juste au-dessus de `def`[^python-doc-abc]. Si tu mets `@property` sous `@abstractmethod`, Python lève aussitôt une `AttributeError` à la définition de la classe. La même règle vaut avec `@classmethod` ou `@staticmethod`[^python-doc-abc].
+
+Dans l'exemple suivant, vérifions le blocage immédiat avec `TypeError`.
+
+<Exemple titre="Exemple 2 : blocage TypeError et propriété abstraite">
+
+```python
+from abc import ABC, abstractmethod
+
+
+class PaymentMethod(ABC):
+    @property
+    @abstractmethod
+    def provider_name(self) -> str:
+        pass
+
+    @abstractmethod
+    def pay(self, amount: int) -> str:
+        pass
+
+
+class IncompleteWave(PaymentMethod):
+    # Oubli volontaire de pay() pour voir l'erreur
+    @property
+    def provider_name(self) -> str:
+        return "Wave"
+
+
+class OrangeMoneyPayment(PaymentMethod):
+    @property
+    def provider_name(self) -> str:
+        return "Orange Money"
+
+    def pay(self, amount: int) -> str:
+        return f"{self.provider_name} : {amount} FCFA validés"
+
+
+for cls in (PaymentMethod, IncompleteWave):
+    try:
+        cls()
+    except TypeError as error:
+        print(error)
+
+om = OrangeMoneyPayment()
+print(om.pay(3000))
+```
+
+```text
+Can't instantiate abstract class PaymentMethod without an implementation for abstract methods 'pay', 'provider_name'
+Can't instantiate abstract class IncompleteWave without an implementation for abstract method 'pay'
+Orange Money : 3000 FCFA validés
+```
+
+Python liste exactement les méthodes ou propriétés manquantes. Sous Python 3.11, le message affiche `with abstract method...` au lieu de `without an implementation...`. L'erreur survient dès l'instanciation, avant le moindre encaissement. Dès qu'une sous-classe complète tout le contrat, l'objet se crée sans erreur.
+
+</Exemple>
+
+### Contrat explicite (`ABC`) ou interface structurelle (`Protocol`) ?
+
+En Python, l'héritage explicite n'est pas la seule option pour définir une interface. Le module `typing` propose aussi `Protocol`[^python-doc-typing].
+
+Un **Protocol** (en français : protocole structurel) décrit les méthodes attendues sans imposer d'héritage[^python-doc-typing]. Un **type checker**, comme `mypy`, contrôle le code avant l'exécution. Il vérifie si la classe possède les méthodes demandées[^python-doc-typing]. On parle de sous-typage structurel : la forme de l'objet suffit[^python-doc-typing].
+
+On ne peut pas instancier directement un `Protocol` (cela lève `TypeError`). En revanche, comme les autres classes n'en héritent pas, Python ne contrôle pas à l'exécution si elles respectent le protocole. Elles ne récupèrent pas non plus de méthodes communes depuis ce `Protocol`, contrairement à une `ABC`.
+
+Sans le décorateur `@runtime_checkable` du module `typing`, un `Protocol` refuse aussi `isinstance()` et `issubclass()`[^python-doc-typing]. Même avec `@runtime_checkable`, il vérifie seulement la présence des noms, sans contrôler les signatures[^python-doc-typing].
+
+En pratique, choisis selon ton besoin :
+
+- utilise `ABC` pour une famille de classes qui partagent un tronc commun et des méthodes concrètes ;
+- utilise `Protocol` pour accepter des classes existantes ou tierces sans toucher à leur héritage[^python-doc-typing].
+
+<Exemple titre="Exemple 3 : un Protocol accepté sans héritage">
+
+```python
+from typing import Protocol
+
+
+class Payable(Protocol):
+    def pay(self, amount: int) -> str:
+        ...
+
+
+# Aucun héritage de Payable ici
+class MobileCredit:
+    def pay(self, amount: int) -> str:
+        return f"Crédit téléphonique : {amount} FCFA"
+
+
+def process_sale(method: Payable, amount: int) -> None:
+    print(method.pay(amount))
+
+
+credit = MobileCredit()
+process_sale(credit, 500)
+```
+
+```text
+Crédit téléphonique : 500 FCFA
+```
+
+Dans ce code, `MobileCredit` n'hérite pas de `Payable`. Dans un `Protocol`, les trois points `...` remplacent `pass` pour indiquer un corps vide et s'exécutent sans erreur. Un type checker valide `process_sale(credit, 500)`, car `MobileCredit` possède bien la méthode `pay(self, amount: int) -> str` attendue[^python-doc-typing].
+
+</Exemple>
+
+### Deux erreurs fréquentes à éviter
+
+<Erreur titre="Oublier d'hériter de ABC">
+
+**Symptôme :** tu places `@abstractmethod` sur une méthode. Pourtant, Python crée la classe mère et les sous-classes incomplètes sans lever `TypeError`.
+
+**Cause :** le décorateur `@abstractmethod` seul ne bloque rien si la classe n'a pas `ABCMeta` comme métaclasse[^python-doc-abc].
+
+**Correction :** fais toujours hériter ta classe abstraite de `ABC` avec `class PaymentMethod(ABC):`.
+
+</Erreur>
+
+<Erreur titre="Oublier une méthode abstraite dans une sous-classe">
+
+**Symptôme :** Python lève `TypeError: Can't instantiate abstract class ... without an implementation for abstract method ...`.
+
+**Cause :** tu instancies une classe abstraite ou une sous-classe qui n'a pas redéfini toutes les méthodes abstraites[^python-doc-abc].
+
+**Correction :** implémente chaque méthode ou propriété marquée `@abstractmethod` dans ta sous-classe, avec le même nom et les mêmes paramètres.
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="classes-abstraites-1">
+
+Fatou veut aussi gérer ses livraisons dans Dakar. Crée une classe abstraite `DeliveryMode(ABC)` avec une méthode abstraite `cost(self, distance_km: int) -> int`. Crée ensuite une sous-classe `MotoDelivery(DeliveryMode)` qui facture 500 FCFA fixes plus 200 FCFA par kilomètre.
+
+Vérifie avec `try/except TypeError` que `DeliveryMode()` est refusé. Affiche enfin le coût pour 4 km avec `MotoDelivery`.
+
+<Solution>
+
+```python
+from abc import ABC, abstractmethod
+
+
+class DeliveryMode(ABC):
+    @abstractmethod
+    def cost(self, distance_km: int) -> int:
+        pass
+
+
+class MotoDelivery(DeliveryMode):
+    def cost(self, distance_km: int) -> int:
+        return 500 + 200 * distance_km
+
+
+try:
+    DeliveryMode()
+except TypeError as error:
+    print(error)
+
+moto = MotoDelivery()
+print(f"Livraison 4 km : {moto.cost(4)} FCFA")
+```
+
+Il faut hériter de `ABC` et décorer `cost` avec `@abstractmethod`. Comme `MotoDelivery` redéfinit `cost`, son instanciation réussit et renvoie `1300` FCFA. En revanche, `DeliveryMode()` lève `TypeError`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="classes-abstraites-2">
+
+Pour chacun des deux besoins suivants, choisis entre `ABC` et `typing.Protocol`. Justifie ta réponse en une phrase :
+
+1. Tu crées trois classes d'export de ventes (`CsvExport`, `JsonExport`, `TextExport`). Elles doivent partager une méthode concrète `format_header()` et bloquer toute classe incomplète dès l'instanciation.
+2. Tu écris une fonction `notify_client(sender, message)`. Elle doit accepter ta classe `SmsSender` et une classe externe d'une bibliothèque que tu ne peux pas modifier. Les deux ont simplement une méthode `.send(message)`.
+
+<Solution>
+
+1. `ABC` : les trois classes partagent une méthode concrète (`format_header()`) et doivent bloquer l'instanciation tant que `export(rows)` manque.
+2. `typing.Protocol` : tu ne peux pas modifier l'héritage de la classe externe, et il suffit qu'elle possède `.send(message)`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une classe abstraite hérite de `abc.ABC` et déclare des méthodes abstraites avec `@abstractmethod`[^python-doc-abc].
+- Tant qu'il reste au moins une méthode abstraite non redéfinie, Python refuse l'instanciation avec une `TypeError`[^python-doc-abc].
+- Une classe abstraite peut contenir des méthodes concrètes partagées par ses sous-classes[^python-doc-abc].
+- Avec `@property`, `@classmethod` ou `@staticmethod`, `@abstractmethod` se place toujours au plus près de `def`[^python-doc-abc].
+- `ABC` impose un contrat par héritage à l'exécution, tandis que `typing.Protocol` décrit un contrat structurel sans héritage[^python-doc-typing].
+
+</Notion>
+
+[^python-doc-abc]: Python Software Foundation, [« abc — Abstract Base Classes — Python 3.15.3 documentation »](https://docs.python.org/3/library/abc.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-typing]: Python Software Foundation, [« typing — Support for type hints — Python 3.15.3 documentation »](https://docs.python.org/3/library/typing.html) (anglais), consultée le 17 décembre 2026.

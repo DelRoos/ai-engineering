@@ -1,0 +1,284 @@
+<Notion id="venv-pip" titre="Environnement virtuel et pip">
+
+À Abidjan, Mariam développe deux outils Python sur le même ordinateur portable. Le premier gère les livraisons de vivriers dans la ville. Le second calcule les tarifs de transport vers Bouaké. Chaque projet utilise des bibliothèques externes qui ne viennent pas avec la **bibliothèque standard** (*standard library*) de Python[^python-tutorial-venv].
+
+Un matin, son second projet exige la version `2.0` d'un **package** (code réutilisable qu'on installe). Mariam la met à jour sur sa machine. Aussitôt, le premier outil plante, car il attend la version `1.0` du même package. Une seule installation de Python ne peut pas garder deux versions d'un même module au même endroit[^python-tutorial-venv].
+
+### Pourquoi isoler chaque projet
+
+La solution consiste à créer un **environnement virtuel** (*virtual environment*, souvent abrégé en `venv`) pour chaque projet[^python-tutorial-venv]. Un environnement virtuel est un dossier isolé qui contient son propre interpréteur Python et ses propres packages. Il s'appuie sur le Python déjà installé sur ton ordinateur, appelé Python de base[^python-lib-venv].
+
+Par défaut, cet environnement reste isolé des packages du Python de base. Ainsi, seuls les packages installés dans ce projet sont visibles par son code[^python-lib-venv]. Le projet de livraisons garde la version `1.0` dans son coin. Le projet de transport utilise la version `2.0` dans le sien. Mettre à jour l'un ne casse plus l'autre[^python-tutorial-venv].
+
+Pense à un restaurant qui prépare deux plats très différents. Plutôt que de tout mélanger sur une étagère, chaque cuisinier garde ses épices dans son propre placard. Cette image a une limite : les environnements virtuels partagent quand même le Python de base installé sur la machine[^python-lib-venv].
+
+![Schéma montrant le Python du système, PyPI en ligne, deux projets isolés chacun dans son dossier .venv et l'exclusion par .gitignore](./assets/venv-pip-schema.svg)
+
+### Créer un environnement virtuel avec venv
+
+Python intègre le module `venv` dans sa bibliothèque standard pour créer ces environnements[^python-lib-venv]. Place-toi dans le dossier de ton projet, puis crée un sous-dossier nommé `.venv`[^python-tutorial-venv]. Sous Ubuntu (WSL) ou Linux, utilise `python3` si la commande `python` manque.
+
+```bash
+cd ~/projets/livraisons-abidjan
+python3 -m venv .venv
+```
+
+Sous Windows dans PowerShell, la commande est similaire[^python-lib-venv] :
+
+```powershell
+cd C:\Users\mariam\projets\livraisons-abidjan
+python -m venv .venv
+```
+
+Le module `venv` installe la version de Python qui a lancé la commande. Le nom `.venv` est une convention pratique. Le point au début garde le dossier caché dans le **shell** (interpréteur de commandes). Cela évite aussi de confondre ce dossier avec un fichier `.env` de configuration[^python-tutorial-venv].
+
+À l'intérieur de `.venv`, Python crée trois éléments principaux[^python-lib-venv] :
+
+- Un fichier `pyvenv.cfg` qui pointe vers le Python de base sur ta machine.
+- Un dossier `bin` sous Linux et macOS, ou `Scripts` sous Windows, avec l'exécutable Python et les scripts d'activation.
+- Un dossier **site-packages** (où les packages tiers sont rangés), dans `lib/pythonX.Y/site-packages` (Linux, macOS) ou `Lib\site-packages` (Windows).
+
+Sauf avec l'option `--without-pip`, `venv` appelle `ensurepip` pour installer **pip** (le gestionnaire de packages de Python) dans cet environnement[^python-lib-venv]. Tu n'as donc rien à installer à la main pour commencer.
+
+### Activer et désactiver l'environnement
+
+Créer `.venv` ne suffit pas pour l'utiliser avec la commande `python` courte. Il faut d'abord l'activer dans ton terminal. L'activation ajoute le dossier `bin` ou `Scripts` au début du **PATH** (dossiers où le shell cherche les commandes)[^python-lib-venv].
+
+La commande d'activation change selon ton système et ton shell[^python-lib-venv].
+
+Sous Ubuntu (WSL), Linux ou macOS avec `bash` ou `zsh`, lance le script `activate` avec `source`[^python-lib-venv] :
+
+```bash
+source .venv/bin/activate
+```
+
+Sous Windows dans PowerShell, exécute le script `Activate.ps1`[^python-lib-venv] :
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Sous Windows dans l'Invite de commandes (`cmd.exe`), exécute le script `.venv\Scripts\activate.bat`[^python-lib-venv].
+
+Une fois activé, l'invite du terminal affiche `(.venv)` au début de la ligne[^python-tutorial-venv]. La variable d'environnement `VIRTUAL_ENV` prend aussi le chemin du dossier `.venv`. Taper `python` ou `python -m pip` utilise alors automatiquement l'environnement du projet[^python-lib-venv].
+
+En Python, tu peux vérifier si ton script tourne dans un environnement isolé. Il suffit de comparer `sys.prefix` (le dossier actif) et `sys.base_prefix` (le dossier du Python de base)[^python-lib-venv].
+
+<Exemple titre="Exemple 1 : vérifier l'isolation en Python">
+
+```python title="check_prefix.py"
+import sys
+
+# Si sys.prefix diffère de sys.base_prefix, un venv est actif
+in_venv = sys.prefix != sys.base_prefix
+same_dir = sys.prefix == sys.base_prefix
+
+print("Environnement virtuel actif :", in_venv)
+print("Même dossier que Python de base :", same_dir)
+```
+
+```text
+Environnement virtuel actif : False
+Même dossier que Python de base : True
+```
+
+</Exemple>
+
+Ici, les deux attributs sont identiques, donc le script tourne dans le Python global et `in_venv` vaut `False`. Dans un environnement `.venv` activé, `sys.prefix` pointe vers `.venv`, donc `in_venv` devient `True`[^python-lib-venv].
+
+Quand tu as fini de travailler, quitte l'environnement virtuel avec la commande `deactivate`, identique sur tous les systèmes[^python-tutorial-venv] :
+
+```bash
+deactivate
+```
+
+Le préfixe `(.venv)` disparaît aussitôt de ton invite de terminal. Ton shell retrouve alors le Python normal du système.
+
+### Installer et gérer des packages avec pip
+
+Une fois ton `.venv` activé, gère les dépendances de ton projet avec `pip`. Par défaut, `pip` télécharge les packages depuis **PyPI** (*Python Package Index*, le catalogue officiel en ligne des packages Python)[^pip-getting-started].
+
+Lance toujours `pip` avec `python -m pip` plutôt que `pip` seul. Cette forme garantit que tu installes les packages pour l'interpréteur `python` actif, et pas pour un autre Python du PC.
+
+Voici les quatre commandes essentielles à lancer une fois l'environnement activé[^python-tutorial-venv] :
+
+- Installer la dernière version d'un package : `python -m pip install requests`.
+- Installer une version précise avec `==` : `python -m pip install requests==2.6.0` (en remplaçant par le numéro voulu).
+- Mettre à jour un package déjà installé : `python -m pip install --upgrade requests`.
+- Désinstaller un package inutile : `python -m pip uninstall requests`.
+
+Lors d'une désinstallation, `pip` affiche les fichiers concernés et demande confirmation avec `Proceed (Y/n)?` avant de supprimer[^pip-getting-started].
+
+Pour voir ce qui se trouve dans ton environnement virtuel, utilise `python -m pip list`[^python-tutorial-venv]. Cette commande affiche tous les packages installés dans l'environnement actif, triés par ordre alphabétique[^pip-list-doc].
+
+```bash
+python -m pip list
+```
+
+Sortie réelle (relevée le 18 décembre 2026 dans un `.venv` neuf sous Python 3.13) :
+
+```text
+Package Version
+------- -------
+pip     25.1.1
+```
+
+Pour obtenir les détails d'un package précis, utilise `python -m pip show` suivi de son nom[^pip-show-doc]. Tu verras sa version, son résumé, sa licence, son emplacement (`Location`) et ses dépendances (`Requires`)[^pip-show-doc].
+
+```bash
+python -m pip show pip
+```
+
+Sortie réelle (extrait relevé le 18 décembre 2026, chemin raccourci) :
+
+```text
+Name: pip
+Version: 25.1.1
+Summary: The PyPA recommended tool for installing Python packages.
+Home-page: https://pip.pypa.io/
+Author: 
+Author-email: The pip developers <distutils-sig@python.org>
+License: MIT
+Location: ...\test_venv\Lib\site-packages
+Requires: 
+Required-by: 
+```
+
+Chaque téléchargement utilise ta connexion internet. Avant d'installer un gros package sur un forfait limité, regarde sa taille sur sa page PyPI (*Download files*). Installe-le ensuite seulement dans le projet concerné.
+
+<Exemple titre="Exemple 2 : script de diagnostic d'environnement pour un projet">
+
+```python title="check_env.py"
+import sys
+
+
+def check_project_env(min_version: tuple[int, int] = (3, 11)) -> bool:
+    """Vérifie la version de Python et l'activation d'un venv."""
+    current = (sys.version_info.major, sys.version_info.minor)
+    if current < min_version:
+        print(f"Python {min_version[0]}.{min_version[1]}+ requis.")
+        return False
+
+    if sys.prefix == sys.base_prefix:
+        print("Attention : aucun environnement virtuel actif.")
+        return False
+
+    print("Environnement prêt pour le projet.")
+    return True
+
+
+ready = check_project_env()
+print("Diagnostic OK :", ready)
+```
+
+```text
+Attention : aucun environnement virtuel actif.
+Diagnostic OK : False
+```
+
+</Exemple>
+
+Ce script vérifie deux règles avant de démarrer : la version minimale de Python via `sys.version_info`, et l'isolation via `sys.prefix`[^python-lib-venv]. Si Mariam lance le script hors de `.venv`, elle reçoit un avertissement clair en français.
+
+### Ne jamais enregistrer .venv dans Git
+
+Un environnement virtuel est jetable. Il ne contient pas ton code, mais de nombreux fichiers générés pour `pip` et les dépendances. De plus, il n'est pas déplaçable d'un PC à un autre, car il contient des chemins absolus locaux[^python-lib-venv].
+
+Pour le supprimer proprement et repartir à zéro, il suffit de désactiver l'environnement puis d'effacer le dossier `.venv`. Sous Ubuntu (WSL), lance `rm -rf .venv` ; sous Windows PowerShell, lance `Remove-Item -Recurse -Force .venv`.
+
+Pour toutes ces raisons, ne mets jamais le dossier `.venv/` dans un **commit** Git[^python-lib-venv]. L'envoyer sur GitHub alourdit inutilement le dépôt et consomme du forfait pour rien.
+
+Depuis Python 3.13, `venv` crée un fichier **.gitignore** (fichier listant les fichiers et dossiers que Git ignore) dans l'environnement[^python-lib-venv]. Avec Python 3.11 ou 3.12, ajoute `.venv/` dans le `.gitignore` à la racine du dépôt.
+
+```text title=".gitignore"
+.venv/
+```
+
+Ainsi, `git status` ignore `.venv/` et ne risque plus de l'envoyer en ligne. Dans la prochaine leçon, tu verras comment noter la liste des packages installés pour recréer le même `.venv` ailleurs.
+
+<Erreur titre="ModuleNotFoundError juste après pip install">
+
+**Symptôme :** Tu as installé un package avec `pip install`, mais ton script échoue avec `ModuleNotFoundError: No module named '...'`.
+
+**Cause :** L'environnement `.venv` n'était pas activé lors de l'installation, ou tu as lancé un autre interpréteur Python.
+
+**Correction :** Active `.venv` dans ton terminal, vérifie avec `python -m pip list`, puis lance ton script avec le même `python`.
+
+</Erreur>
+
+<Erreur titre="PowerShell bloque le script Activate.ps1 sous Windows">
+
+**Symptôme :** Sous Windows PowerShell, `.venv\Scripts\Activate.ps1` affiche une erreur rouge indiquant que l'exécution de scripts est désactivée.
+
+**Cause :** Par défaut, PowerShell bloque l'exécution des scripts locaux non signés pour des raisons de sécurité[^python-lib-venv].
+
+**Correction :** Autorise les scripts locaux pour ton compte utilisateur avec la commande ci-dessous, puis relance l'activation[^python-lib-venv]. Tu peux aussi travailler dans Ubuntu (WSL), qui n'a pas ce blocage.
+
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+</Erreur>
+
+<MiniExercice id="venv-pip-1">
+
+Mariam se trouve dans le dossier `tarifs-bouake` sous Ubuntu (WSL). Écris, dans l'ordre, les quatre commandes terminal pour créer un `.venv`, l'activer, lister les packages installés et quitter l'environnement.
+
+<Solution>
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip list
+deactivate
+```
+
+La commande `python3 -m venv .venv` crée le dossier caché `.venv`[^python-tutorial-venv]. Ensuite, `source .venv/bin/activate` place `.venv/bin` en tête du `PATH` dans bash[^python-lib-venv]. Enfin, `python -m pip list` (ou `python3 -m pip list`) liste les packages installés[^pip-list-doc], puis `deactivate` restaure le terminal normal[^python-tutorial-venv].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="venv-pip-2">
+
+Complète la fonction `is_isolated_env()` ci-dessous pour qu'elle renvoie `True` si le programme tourne dans un environnement virtuel, et `False` sinon.
+
+```python title="exo_venv.py"
+import sys
+
+
+def is_isolated_env() -> bool:
+    """Renvoie True si un environnement virtuel est actif."""
+    # À toi de compléter
+    pass
+```
+
+<Solution>
+
+```python title="exo_venv.py"
+import sys
+
+
+def is_isolated_env() -> bool:
+    """Renvoie True si un environnement virtuel est actif."""
+    return sys.prefix != sys.base_prefix
+```
+
+Dans un environnement virtuel, `sys.prefix` pointe vers le dossier de l'environnement virtuel. Au contraire, `sys.base_prefix` pointe vers le Python de base. Les comparer avec `!=` suffit pour détecter l'isolation[^python-lib-venv].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un environnement virtuel `.venv` isole les packages d'un projet pour éviter les conflits de versions.
+- On le crée avec `python -m venv .venv` et on l'active selon son shell (`source .venv/bin/activate` sous Linux/WSL, `.venv\Scripts\Activate.ps1` sous PowerShell).
+- Dans l'environnement actif, `python -m pip install`, `list`, `show` et `uninstall` gèrent uniquement les packages de ce projet.
+- On quitte l'environnement avec `deactivate`, et on ne met jamais `.venv/` dans Git grâce à `.gitignore`.
+
+</Notion>
+
+[^python-tutorial-venv]: Python Software Foundation, [« 12. Virtual Environments and Packages — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/venv.html) (anglais), consultée le 18 décembre 2026.
+[^python-lib-venv]: Python Software Foundation, [« venv — Creation of virtual environments — Python 3.15.3 documentation »](https://docs.python.org/3/library/venv.html) (anglais), consultée le 18 décembre 2026.
+[^pip-getting-started]: PyPA (Python Packaging Authority), [« Getting Started - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/getting-started/) (anglais), consultée le 18 décembre 2026.
+[^pip-list-doc]: PyPA (Python Packaging Authority), [« pip list - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/cli/pip_list/) (anglais), consultée le 18 décembre 2026.
+[^pip-show-doc]: PyPA (Python Packaging Authority), [« pip show - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/cli/pip_show/) (anglais), consultée le 18 décembre 2026.

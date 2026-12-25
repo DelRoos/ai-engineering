@@ -1,0 +1,146 @@
+---
+id: "0.1"
+chapitre: 16
+titre: "Concevoir avec des objets"
+parcours: "00-fondations"
+objectifs: [O6]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-17
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O6** — concevoir un programme modulaire en combinant héritage, composition, propriétés, contrats et polymorphisme.
+- Spécialiser une classe parente par héritage, redéfinir une méthode avec `super()` et tester avec `isinstance()` ou `issubclass()`.
+- Assembler des objets par composition (« a un ») et déléguer des tâches pour remplacer un composant facilement.
+- Exposer des attributs calculés en lecture seule ou validés à l'écriture avec `@property` et `@nom.setter`.
+- Définir un contrat explicite avec `abc.ABC` et `@abstractmethod`, ou structurel avec `typing.Protocol`.
+- Remplacer les cascades de `if isinstance(...)` par le polymorphisme, le *duck typing* et le style EAFP.
+- Découper un programme par responsabilité unique et isoler la logique métier des entrées/sorties.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 15 du module `0.1` (classes, `__init__`, `self`, méthodes spéciales et `dataclass`).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Tu sais maintenant écrire une classe isolée pour regrouper des données et des méthodes. Mais dès qu'une application grandit, une seule classe ne suffit plus. À la gare routière d'Adjamé à Abidjan, Kouassi gère des colis standards, express et réfrigérés sans copier-coller ses calculs. À Cotonou, Mireille veut combiner espèces, Mobile Money et remises dans sa boutique de tissus. À Dakar, Fatou et son neveu Ibrahima veulent fiabiliser la caisse de leur étal à Sandaga.
+
+Concevoir avec des objets, c'est choisir les bonnes relations entre tes classes. Ton code reste ainsi simple à faire évoluer et à tester. Ce seizième chapitre te guide en six leçons :
+
+- leçon 1 : réutiliser et spécialiser une classe par héritage avec `super()` et `issubclass()` ;
+- leçon 2 : assembler des objets indépendants par composition et délégation ;
+- leçon 3 : exposer des attributs calculés ou validés avec `@property` et `@nom.setter` ;
+- leçon 4 : imposer un contrat de méthodes avec les classes abstraites (`ABC`) et `Protocol` ;
+- leçon 5 : tirer parti du polymorphisme, du *duck typing* et du style EAFP ;
+- leçon 6 : donner une responsabilité unique à chaque brique et isoler la logique métier des entrées/sorties.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="AttributeError après avoir oublié super().__init__()">
+
+**Symptôme** : Python lève `AttributeError: 'RefrigeratedParcel' object has no attribute 'weight_kg'` quand tu accèdes à un attribut du parent.
+
+**Cause** : tu as redéfini `__init__` dans la sous-classe sans appeler `super().__init__(...)` (leçon 1). Les attributs du parent n'ont donc jamais été créés.
+
+**Correction** : appelle `super().__init__(...)` avec les arguments attendus au tout début du `__init__` de la sous-classe.
+
+</Erreur>
+
+<Erreur titre="TypeError en passant une instance à issubclass()">
+
+**Symptôme** : Python lève `TypeError: issubclass() arg 1 must be a class` lors d'une vérification de type.
+
+**Cause** : tu as passé une instance (créée avec des parenthèses, comme `ExpressParcel()`) à `issubclass()` au lieu d'une classe (leçon 1).
+
+**Correction** : utilise `isinstance(objet, Classe)` pour tester une instance. Réserve `issubclass(SousClasse, ClasseParente)` pour comparer deux classes.
+
+</Erreur>
+
+<Erreur titre="RecursionError : oublier le tiret bas dans un setter">
+
+**Symptôme** : Python plante à la création ou à la modification de l'objet avec `RecursionError: maximum recursion depth exceeded`.
+
+**Cause** : dans la méthode décorée par `@price.setter`, tu as écrit `self.price = value` au lieu de `self._price = value` (leçon 3). Le setter s'appelle lui-même en boucle infinie.
+
+**Correction** : stocke toujours la donnée interne dans `self._attribut` dans le getter et le setter. Garde `self.attribut` dehors et dans `__init__`.
+
+</Erreur>
+
+<Erreur titre="AttributeError : property '...' of '...' object has no setter">
+
+**Symptôme** : tu modifies un attribut `@property` (comme `lot.total = 5000`) et Python lève `AttributeError: property 'total' of 'BeignetBatch' object has no setter`.
+
+**Cause** : la property est en lecture seule (aucun setter défini). Ou bien tu as donné au setter un autre nom que le getter (leçon 3).
+
+**Correction** : si l'attribut doit rester calculé, ne le modifie pas directement. Sinon, écris `@nom.setter` sur une méthode portant exactement le même nom.
+
+</Erreur>
+
+<Erreur titre="TypeError : Can't instantiate abstract class ...">
+
+**Symptôme** : Python lève `TypeError: Can't instantiate abstract class IncompleteWave without an implementation for abstract method 'pay'` (ou `with abstract method` en 3.11).
+
+**Cause** : tu instancies une classe abstraite (`ABC`) ou une sous-classe incomplète. Au moins une méthode ou propriété `@abstractmethod` manque encore (leçon 4).
+
+**Correction** : crée uniquement des instances de sous-classes concrètes. Implémente chaque méthode abstraite héritée avec la même signature.
+
+</Erreur>
+
+<Resume>
+
+- L'**héritage** (`class Enfant(Parent):`) modélise « est un » ; `super()` réutilise le parent et `issubclass()` vérifie le lien entre deux classes.
+- La **composition** modélise « a un » : une classe reçoit un composant dans `__init__` et lui délègue une tâche.
+- `@property` expose un attribut calculé en lecture seule ; `@nom.setter` valide l'écriture et stocke dans `self._nom`.
+- `abc.ABC` et `@abstractmethod` bloquent l'instanciation d'une classe incomplète ; `typing.Protocol` décrit un contrat sans héritage.
+- Le **polymorphisme** et le *duck typing* remplacent les cascades de `if isinstance(...)` par un appel direct, souvent en style EAFP.
+- Donne une responsabilité unique à chaque brique et isole la logique métier des entrées/sorties (`input()`, `print()`, fichiers).
+- Passe maintenant aux exercices `0.1-ex70` à `0.1-ex73`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `ABC` (l', f.) | *Abstract Base Class* | Abréviation usuelle de classe de base abstraite en Python (`abc.ABC`) | « a-bé-cé » |
+| `AttributeError` (l', f.) | erreur d'attribut | Exception levée par Python quand on tente d'accéder à un attribut inexistant ou de modifier un attribut en lecture seule | « a-tri-biout-è-reur » |
+| classe abstraite (la) | *abstract class*, *abstract base class*, `ABC` | Modèle incomplet héritant de `abc.ABC` qui définit un contrat de méthodes obligatoires et ne peut pas être instancié tant qu'il reste au moins une méthode abstraite non redéfinie | — |
+| classe parente (la) | *parent class*, *base class* | Classe dont une autre classe hérite des attributs et des méthodes | — |
+| composition (la) | *composition* | Conception où une classe contient des objets d'autres classes dans ses attributs (relation « a un ») pour leur déléguer des tâches | — |
+| délégation (la) | *delegation* | Technique orientée objet où une classe confie une tâche à un autre objet qu'elle conserve en attribut | — |
+| `duck typing` (le) | typage par comportement | Style de programmation qui ne vérifie pas le type d'un objet avant d'agir, mais appelle directement la méthode attendue en supposant qu'elle existe | « deuk taï-ping » |
+| `EAFP` | *Easier to Ask for Forgiveness than Permission* | Style Python consistant à exécuter directement une opération et à attraper l'exception (`try` / `except`) si elle échoue | « i-a-èf-pi » |
+| entrées/sorties (les, f.) | *input/output*, *I/O* | Échanges d'un programme avec l'extérieur (saisie clavier avec `input()`, affichage avec `print()`, lecture ou écriture de fichiers) | — |
+| `getter` (le) | accesseur, fonction de lecture | Méthode décorée par `@property` appelée automatiquement lors de la lecture d'un attribut | « gué-teur » |
+| héritage (l', m.) | *inheritance* | Mécanisme qui permet à une classe (sous-classe) de réutiliser et d'étendre les attributs et méthodes d'une classe parente | — |
+| `issubclass` | — | Fonction intégrée qui renvoie `True` si une classe est une sous-classe directe ou indirecte d'une autre classe (ou d'elle-même) | « iz-seub-klass » |
+| `LBYL` | *Look Before You Leap* | Style de programmation qui teste explicitement les préconditions avec des `if` avant d'exécuter une opération, à l'opposé d'EAFP | « èl-bi-waï-èl » |
+| logique métier (la) | *business logic* | Ensemble des règles, calculs et validations propres au problème traité, indépendants de l'affichage ou du stockage | — |
+| méthode abstraite (la) | *abstract method* | Méthode décorée par `@abstractmethod` dans une classe abstraite, que toute sous-classe concrète doit obligatoirement redéfinir | — |
+| polymorphisme (le) | *polymorphism* | Capacité d'appeler une même méthode sur des objets de classes différentes, chacun exécutant le comportement propre à sa classe | — |
+| `property` (la) | propriété gérée | Attribut géré par des méthodes de lecture (`@property`), d'écriture (`@nom.setter`) ou de suppression (`@nom.deleter`) via une syntaxe d'attribut simple | « pro-peur-ti » |
+| `Protocol` (le) | protocole structurel | Classe de base du module `typing` qui décrit une interface structurelle vérifiée par un type checker sans imposer d'héritage | « pro-to-kol » |
+| `RecursionError` (la) | erreur de récursion | Exception (sous-classe de `RuntimeError`) levée lorsque l'interpréteur dépasse la profondeur maximale d'appels récursifs | « ri-keur-cheune-è-reur » |
+| redéfinition (la) | *overriding* | Réécriture dans une sous-classe d'une méthode déjà définie dans sa classe parente pour en adapter le comportement | — |
+| responsabilité unique (la) | *single responsibility* | Principe selon lequel chaque classe ou fonction n'a qu'un seul rôle clair et une seule raison de changer | — |
+| `setter` (le) | mutateur, fonction d'écriture | Méthode décorée par `@nom.setter` appelée automatiquement lors de l'affectation d'un attribut pour valider ou transformer la valeur | « sé-teur » |
+| sous-classe (la) | *subclass* | Classe plus précise qui hérite du comportement d'une classe parente (par exemple `ExpressParcel` qui dérive de `Parcel`) | — |
+| `super` | — | Outil intégré appelé comme une fonction qui renvoie un objet intermédiaire pour appeler une méthode de la classe parente (`super().__init__(...)`) | « sou-peur » |
+| `type checker` (le) | vérificateur de types | Outil qui analyse le code sans l'exécuter pour vérifier que les types utilisés correspondent aux type hints (`mypy`, etc.) | « taïp tchè-keur » |
+
+</Vocabulaire>

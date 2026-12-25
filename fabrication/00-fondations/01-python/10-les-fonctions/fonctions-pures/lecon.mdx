@@ -1,0 +1,280 @@
+<Notion id="fonctions-pures" titre="Des fonctions sans effet de bord">
+
+Au marché de Sandaga, Fatou prépare une promotion de fin de mois sur ses beignets et ses jus. Elle demande à son neveu Ibrahima de calculer les nouveaux prix avec une remise. Elle veut aussi garder l'ancienne liste de prix pour comparer ses recettes sur son cahier.
+
+Ibrahima écrit une fonction qui modifie directement la liste reçue. Sa fonction affiche aussi le résultat avec `print()`. Quand Fatou veut relire les anciens prix, ils ont disparu. Elle ne peut pas non plus réutiliser le résultat ailleurs, car `print()` ne renvoie rien.
+
+Pour éviter ces surprises, écris des fonctions qui calculent sans rien modifier autour d'elles. C'est le principe d'une **fonction pure** (*pure function*).
+
+### Qu'est-ce qu'un effet de bord ?
+
+Tu appelles une fonction avec des arguments. Tu attends qu'elle fasse un calcul et renvoie un résultat avec `return`. Mais parfois, une fonction agit en plus sur le reste du programme. Elle modifie une liste reçue, change une variable globale ou affiche du texte à l'écran.
+
+Toute action visible hors de la fonction, en dehors de son `return`, est un **effet de bord** (*side effect*)[^python-doc-functional-en]. Même `print()` produit un effet de bord. Il envoie du texte à l'écran et ne renvoie aucune valeur utile[^python-doc-functional-en].
+
+À l'inverse, une fonction pure suit deux règles simples. D'abord, son résultat dépend uniquement des arguments que tu lui donnes[^python-doc-functional-en]. Ensuite, elle ne produit aucun effet de bord[^python-doc-functional-en]. À entrées identiques, une fonction pure renvoie toujours la même sortie.
+
+Imagine une calculatrice de poche. Quand tu tapes `500 * 0.9`, l'écran affiche `450`. Les chiffres écrits sur ton cahier de comptes ne changent pas. Une fonction avec effet de bord agit autrement. Elle prend ton cahier, raye les anciens prix au stylo et écrit les nouveaux par-dessus. L'information de départ est perdue.
+
+Cette image a une limite. Un vrai programme finit toujours par interagir avec l'extérieur. Il affiche un ticket avec `print()` ou enregistre des ventes dans un fichier. Le but n'est pas de supprimer tout effet de bord. Il faut plutôt les garder à la fin, hors des fonctions de calcul.
+
+### Pourquoi une fonction peut modifier une liste
+
+Tu te demandes sûrement comment une fonction modifie une liste créée dehors. En Python, une variable est un nom qui pointe vers un objet en mémoire[^python-doc-faq-en]. Lors d'un appel, Python passe une **référence** (*reference*) vers cet objet, et non une copie[^python-doc-controlflow-en].
+
+Le paramètre et la variable d'origine pointent alors vers le même objet en mémoire[^python-doc-faq-en]. La suite dépend du type de cet objet :
+
+- Un objet **immuable** (*immutable*), comme `int`, `str` ou `tuple`, ne peut pas changer[^python-doc-faq-en]. Toute opération qui transforme la valeur crée un nouvel objet sans toucher à l'original[^python-doc-faq-en].
+- Un objet **modifiable** (*mutable*), comme `list`, `dict` ou `set`, peut changer **en place** (*in-place*)[^python-doc-faq-en]. Toutes les variables qui pointent vers lui voient alors la modification[^python-doc-faq-en].
+
+C'est ce qui arrive avec `.append()`, `.sort()` ou `prices[0] = 450`. La liste d'origine est modifiée dans le dos du code appelant.
+
+De même, une fonction peut lire une variable globale définie hors de son bloc. Si elle la modifie avec `global`, elle crée un autre effet de bord[^python-doc-functional-en]. Une fonction pure évite cela : elle travaille uniquement avec ses paramètres et ses variables locales[^python-doc-functional-en].
+
+### Renvoyer une nouvelle valeur au lieu de modifier
+
+Pour garder tes fonctions pures, ne modifie pas les collections reçues en argument. Construis une nouvelle liste ou un nouveau dictionnaire dans la fonction. Renvoie ensuite ce nouvel objet avec `return`.
+
+Dans une fonction pure, tu peux tout à fait utiliser des variables locales et des boucles[^python-doc-functional-en]. Tant que ces changements restent internes à la fonction, elle reste pure[^python-doc-functional-en].
+
+Python donne déjà un bon exemple avec le tri. La méthode `list.sort()` modifie la liste sur place et renvoie `None` pour éviter toute confusion[^python-doc-sorting-en]. À l'opposé, `sorted()` ne touche pas à l'original et construit une nouvelle liste triée[^python-doc-sorting-en].
+
+Parfois, tu dois partir d'une liste ou d'un dictionnaire existant. Fais d'abord une copie avant de modifier quoi que ce soit. Copie une liste avec `[:]` et un dictionnaire avec `.copy()`[^python-doc-faq-en]. Cette copie superficielle suffit pour des valeurs simples. Si la collection contient d'autres listes ou dictionnaires, ces sous-objets restent partagés. Et pour renvoyer plusieurs résultats sans toucher aux arguments, renvoie un `tuple`[^python-doc-faq-en]. L'appelant peut ensuite déballer ce tuple dans plusieurs variables.
+
+![Comparaison entre une fonction avec effet de bord qui modifie la liste en place et une fonction pure qui renvoie une nouvelle liste sans toucher à l'original](./assets/fonctions-pures-schema.svg)
+
+<Exemple titre="Exemple 1 : modifier en place contre fonction pure">
+
+Voici la première version écrite par Ibrahima, puis sa version corrigée et pure.
+
+```python title="remise.py"
+# Version avec effet de bord : modifie la liste reçue
+def apply_discount_in_place(prices, rate):
+    for i in range(len(prices)):
+        prices[i] = round(prices[i] * (1 - rate))
+
+
+# Version pure : crée et renvoie une nouvelle liste
+def compute_discounted_prices(prices, rate):
+    # On construit une nouvelle liste locale sans toucher à prices
+    return [round(price * (1 - rate)) for price in prices]
+
+
+original_prices = [500, 750, 1000]
+promo_prices = compute_discounted_prices(original_prices, 0.10)
+print("Prix d'origine :", original_prices)
+print("Prix en promo  :", promo_prices)
+
+apply_discount_in_place(original_prices, 0.10)
+print("Après appel en place :", original_prices)
+```
+
+```text
+Prix d'origine : [500, 750, 1000]
+Prix en promo  : [450, 675, 900]
+Après appel en place : [450, 675, 900]
+```
+
+Avec `compute_discounted_prices()`, `original_prices` garde ses valeurs de départ. Avec `apply_discount_in_place()`, la liste d'origine est écrasée dès l'appel.
+
+</Exemple>
+
+### Séparer le calcul pur de l'affichage
+
+Un autre réflexe courant consiste à mettre `print()` à la fin d'une fonction de calcul. C'est une mauvaise habitude pour deux raisons.
+
+D'abord, une fonction sans `return` renvoie automatiquement `None`[^python-doc-controlflow-en]. Si tu essaies d'additionner ce `None` avec un nombre, ton programme plante.
+
+Ensuite, tu mélanges deux tâches différentes : calculer un nombre et l'afficher à l'écran. Demain, Fatou voudra peut-être enregistrer ses totaux dans un fichier. Une fonction qui affiche directement dans le terminal devient alors inutilisable.
+
+La bonne pratique est simple. La fonction pure calcule la valeur et la renvoie avec `return`. Le code principal récupère ce résultat, puis l'affiche avec `print()`.
+
+<Exemple titre="Exemple 2 : séparer calcul, copie de dictionnaire et affichage">
+
+Fatou ajoute un produit au tarif du vendredi sans changer la carte habituelle. Elle calcule ensuite le total d'une commande.
+
+```python title="tarifs_sandaga.py"
+def add_daily_item(menu, item_name, price):
+    # On copie le dictionnaire pour ne pas modifier la carte habituelle
+    updated_menu = menu.copy()
+    updated_menu[item_name] = price
+    return updated_menu
+
+
+def compute_order_total(menu, order):
+    # Calcul pur : on additionne sans rien afficher
+    total = 0
+    for item_name, quantity in order.items():
+        total += menu[item_name] * quantity
+    return total
+
+
+base_menu = {"beignet": 100, "bissap": 300}
+friday_menu = add_daily_item(base_menu, "thiakry", 500)
+customer_order = {"beignet": 4, "thiakry": 2}
+
+order_total = compute_order_total(friday_menu, customer_order)
+
+# L'affichage se fait uniquement à l'extérieur des fonctions de calcul
+print("Carte habituelle :", base_menu)
+print("Carte du vendredi :", friday_menu)
+print(f"Total à payer : {order_total} FCFA")
+```
+
+```text
+Carte habituelle : {'beignet': 100, 'bissap': 300}
+Carte du vendredi : {'beignet': 100, 'bissap': 300, 'thiakry': 500}
+Total à payer : 1400 FCFA
+```
+
+La carte habituelle `base_menu` reste intacte après l'ajout du thiakry. De plus, `order_total` est un entier réutilisable pour d'autres calculs.
+
+</Exemple>
+
+### Des fonctions faciles à tester et à déboguer
+
+Écrire des fonctions pures te fait gagner beaucoup de temps quand ton programme grandit. En effet, une fonction pure est bien plus simple à tester[^python-doc-functional-en]. Un test unitaire vérifie automatiquement qu'une fonction renvoie le bon résultat.
+
+Pour tester une fonction pure, tu ne prépares aucune variable globale ni aucun fichier[^python-doc-functional-en]. Tu lui donnes une entrée précise. Tu vérifies ensuite que sa sortie correspond à la valeur attendue[^python-doc-functional-en].
+
+Le débogage devient lui aussi plus rapide[^python-doc-functional-en]. Si le calcul final est faux, chaque fonction forme une étape claire. Tu contrôles ses entrées et ses sorties pour isoler vite l'erreur[^python-doc-functional-en].
+
+<Exemple titre="Exemple 3 : vérifier une fonction pure avec des tests simples">
+
+Ibrahima écrit quelques vérifications rapides pour sa fonction de remise.
+
+```python title="test_remise.py"
+def compute_discounted_prices(prices, rate):
+    return [round(price * (1 - rate)) for price in prices]
+
+
+# Tests simples : on vérifie les sorties et l'absence d'effet de bord
+sample = [500, 1000]
+result = compute_discounted_prices(sample, 0.20)
+
+print("Calcul correct :", result == [400, 800])
+print("Liste intacte  :", sample == [500, 1000])
+print("Liste vide     :", compute_discounted_prices([], 0.20) == [])
+```
+
+```text
+Calcul correct : True
+Liste intacte  : True
+Liste vide     : True
+```
+
+Chaque vérification affiche `True`. Tu vois tout de suite que le calcul est juste, même sur une liste vide. Tu confirmes aussi que `sample` n'a pas bougé.
+
+</Exemple>
+
+<Erreur titre="La liste d'origine change après l'appel de la fonction">
+
+**Symptôme** : après un appel à `sort_prices(prices)` ou `add_fee(prices)`, la liste `prices` a changé dehors.
+
+**Cause** : la fonction a utilisé une opération en place (`.sort()`, `.append()`, `prices[i] = ...`) sur la référence reçue.
+
+**Correction** : crée une nouvelle liste ou utilise `sorted()`, puis renvoie le résultat avec `return`.
+
+```python title="correction_liste.py"
+def sorted_prices(prices):
+    # sorted() renvoie une nouvelle liste sans modifier l'originale
+    return sorted(prices)
+
+
+prices = [750, 500, 1000]
+ordered = sorted_prices(prices)
+print("Originale :", prices)
+print("Triée     :", ordered)
+```
+
+```text
+Originale : [750, 500, 1000]
+Triée     : [500, 750, 1000]
+```
+
+</Erreur>
+
+<Erreur titre="TypeError en réutilisant le résultat d'une fonction qui fait print()">
+
+**Symptôme** : Python lève `TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'` après l'appel.
+
+**Cause** : la fonction affiche avec `print()` au lieu de `return` et renvoie donc `None` (comme vu à la leçon 3).
+
+**Correction** : remplace `print()` par `return` dans la fonction, puis affiche le résultat à l'extérieur.
+
+</Erreur>
+
+<MiniExercice id="fonctions-pures-1">
+
+Lis les deux fonctions ci-dessous et réponds aux questions sans exécuter le code :
+
+```python title="analyse_caisse.py"
+def record_sale(sales, amount):
+    sales.append(amount)
+    print("Vente ajoutée :", amount)
+
+
+def compute_average(sales):
+    return sum(sales) / len(sales)
+```
+
+1. Laquelle de ces deux fonctions est pure ?
+2. Quels sont les deux effets de bord présents dans `record_sale` ?
+3. Que renvoie `record_sale(day_sales, 500)` (en supposant `day_sales` déjà défini comme une liste) ?
+
+<Solution>
+
+1. La fonction `compute_average` est pure. Elle lit `sales`, calcule la moyenne et la renvoie avec `return` sans rien modifier ni afficher.
+2. `record_sale` produit deux effets de bord : elle modifie `sales` en place avec `.append(amount)` et affiche avec `print()`.
+3. Comme `record_sale` n'a pas d'instruction `return`, elle renvoie `None`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="fonctions-pures-2">
+
+Réécris la fonction `apply_tax_in_place(prices, tax_rate)` en une fonction pure nommée `compute_prices_with_tax(prices, tax_rate)`. Elle doit renvoyer une nouvelle liste d'entiers arrondis avec `round()`, sans modifier `prices`. Écris ensuite deux vérifications qui affichent `True`. La première teste `[1000, 2000]` avec un taux de `0.18`. La seconde vérifie que la liste d'origine reste intacte.
+
+```python title="exercice_taxe.py"
+def apply_tax_in_place(prices, tax_rate):
+    for i in range(len(prices)):
+        prices[i] = round(prices[i] * (1 + tax_rate))
+```
+
+<Solution>
+
+```python title="solution_taxe.py"
+def compute_prices_with_tax(prices, tax_rate):
+    return [round(price * (1 + tax_rate)) for price in prices]
+
+
+base_prices = [1000, 2000]
+taxed_prices = compute_prices_with_tax(base_prices, 0.18)
+
+print("Calcul correct :", taxed_prices == [1180, 2360])
+print("Liste intacte  :", base_prices == [1000, 2000])
+```
+
+```text
+Calcul correct : True
+Liste intacte  : True
+```
+
+La compréhension de liste crée une nouvelle liste au lieu de modifier `prices` par indice. La liste `base_prices` garde donc ses valeurs d'origine.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une fonction pure dépend uniquement de ses arguments et ne produit aucun effet de bord.
+- En Python, une fonction reçoit une référence vers les objets : modifier une liste en place change l'objet d'origine dehors.
+- Pour rester pur, crée et renvoie une nouvelle valeur (ou une copie avec `[:]` ou `.copy()`) via `return`.
+- Sépare toujours le calcul pur (`return`) de l'affichage (`print()`) pour réutiliser et tester tes fonctions.
+
+</Notion>
+
+[^python-doc-functional-en]: Python Software Foundation, [« Functional Programming HOWTO — Python 3.15.3 documentation »](https://docs.python.org/3/howto/functional.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-controlflow-en]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 6 décembre 2026.
+[^python-doc-faq-en]: Python Software Foundation, [« Programming FAQ — Python 3.15.3 documentation »](https://docs.python.org/3/faq/programming.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-sorting-en]: Python Software Foundation, [« Sorting Techniques — Python 3.15.3 documentation »](https://docs.python.org/3/howto/sorting.html) (anglais), consultée le 9 décembre 2026.

@@ -1,0 +1,231 @@
+<Notion id="reset" titre="Comprendre reset : soft, mixed, hard">
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. Ce matin, Koffi a validé un commit trop vite sur `catalogue.md`. Il veut corriger un prix avant d'envoyer son travail. Pendant ce temps, Aïcha a modifié `catalogue.md` pour tester une mise en page. Son essai ne lui plaît pas. Elle veut tout effacer pour retrouver le dernier commit.
+
+Leurs besoins sont opposés : Koffi garde ses changements, mais Aïcha supprime les siens. La commande `git reset` gère ces deux cas grâce à trois modes : `--soft`, `--mixed` et `--hard`.
+
+### Les trois espaces gérés par Git
+
+Pour comprendre `git reset`, regarde où vivent tes fichiers dans un dépôt Git. À tout moment, Git manipule trois espaces distincts.
+
+1. Le pointeur **HEAD** (prononcé « hèd ») désigne la branche courante. Cette branche pointe vers le dernier commit enregistré[^pro-git-reset]. C'est l'archive officielle du projet.
+2. La **staging area** (ou *index*) contient l'instantané préparé pour le prochain commit[^pro-git-reset]. C'est la zone d'attente avant validation.
+3. Le **working tree** (en français : dossier de travail) est le dossier réel sur ton disque[^pro-git-reset]. C'est ton bac à sable dans VS Code[^pro-git-reset].
+
+Quand tu lances `git add` puis `git commit`, tes changements suivent un chemin précis. Ils passent du working tree vers la staging area, puis vers `HEAD`. La commande `git reset` fait le chemin inverse, par étapes[^pro-git-reset].
+
+### Comment `git reset` agit en trois étapes
+
+Lorsque tu lances `git reset` vers un commit cible, Git suit toujours le même ordre[^pro-git-reset]. Le mode choisi (`--soft`, `--mixed` ou `--hard`) indique à Git où s'arrêter[^pro-git-reset]. Avant d'agir, Git note toujours l'ancienne position de la branche dans `ORIG_HEAD`[^doc-git-reset].
+
+**Étape 1 : déplacer la branche (`--soft`)**
+
+D'abord, `git reset <commit>` déplace la branche pointée par `HEAD` vers le commit choisi[^pro-git-reset][^doc-git-reset]. Contrairement à `git checkout`, `git reset` ne détache pas `HEAD`. Il fait bien reculer la branche courante elle-même[^pro-git-reset].
+
+Avec `--soft`, Git s'arrête juste après cette première étape[^pro-git-reset]. Ta staging area et ton working tree restent intacts[^doc-git-reset]. Tu as annulé le dernier `git commit`, mais tes fichiers restent prêts pour un nouveau commit[^pro-git-reset].
+
+**Étape 2 : vider la staging area (`--mixed`, mode par défaut)**
+
+Sans `--soft`, Git passe à la deuxième étape. Il met à jour la staging area pour l'aligner sur le nouveau `HEAD`[^pro-git-reset][^doc-git-reset]. Toutes les modifications en attente dans l'index en sortent.
+
+En revanche, ton working tree sur le disque ne change pas[^doc-git-reset]. C'est le rôle de l'option `--mixed`, le mode par défaut. Si tu tapes `git reset HEAD~1` sans option, Git exécute les étapes 1 et 2, puis s'arrête[^pro-git-reset]. Tu reviens exactement avant ton `git add` et ton `git commit`[^pro-git-reset].
+
+**Étape 3 : écraser le working tree (`--hard`)**
+
+Avec `--hard`, Git franchit la troisième étape. Il aligne aussi ton working tree sur la staging area et le nouveau `HEAD`[^pro-git-reset][^doc-git-reset].
+
+Concrètement, Git remplace les fichiers suivis sur ton disque par leur version du commit cible[^doc-git-reset]. Les fichiers suivis créés après ce commit sont supprimés[^doc-git-reset]. De plus, `--hard` peut écraser un fichier **untracked** (non suivi) s'il entre en conflit avec le commit cible[^doc-git-reset].
+
+<Attention>
+
+`--hard` est l'un des rares cas où Git détruit des données de façon définitive[^pro-git-reset]. Si un fichier modifié ou ajouté avec `git add` n'a jamais été commité, `--hard` l'écrase sans récupération possible[^pro-git-reset]. Vérifie toujours `git status` avant de lancer `--hard`.
+
+</Attention>
+
+### Le cas d'un seul fichier : `git reset <fichier>`
+
+Tu peux aussi passer un nom de fichier, comme `git reset catalogue.md`. Dans ce cas, Git saute la première étape : `HEAD` et la branche ne bougent pas[^pro-git-reset]. Git copie la version du fichier depuis `HEAD` vers la staging area[^pro-git-reset]. C'est l'opposé de `git add catalogue.md`. Tu désindexes le fichier sans perdre tes modifications sur le disque.
+
+### L'analogie des trois ardoises à Kara
+
+Imagine trois ardoises dans l'atelier de la coopérative de Kara. La première (`HEAD` et la branche) est le registre officiel des ventes validées. La deuxième (`staging area`) est le brouillon préparé pour la prochaine page. La troisième (`working tree`) est ton carnet de notes sur la table.
+
+Avec `--soft`, tu recules le marque-page du registre. Ton brouillon et ton carnet restent intacts. Avec `--mixed`, tu recules le marque-page et tu effaces le brouillon. Ton carnet garde tes notes. Avec `--hard`, tu recopies aussi le registre sur ton carnet.
+
+Cette image a une limite. Sur un carnet en papier, on relit parfois ce qui a été gommé. Sur ton PC, `--hard` remplace les modifications non commitées sans copie de secours[^pro-git-reset].
+
+![Schéma des trois espaces de Git (HEAD et branche, staging area, dossier de travail) et de la portée des trois modes de git reset : --soft déplace uniquement HEAD et la branche, --mixed (défaut) met aussi à jour la staging area, et --hard écrase en plus le dossier de travail.](./assets/reset-schema.svg)
+
+### Quand préférer `git revert` plutôt que `git reset` ?
+
+`git reset` convient tant que tu travailles seul sur des commits locaux. En revanche, la documentation officielle avertit de ne pas l'utiliser sur des commits déjà partagés[^doc-git-reset]. Si Koffi a déjà récupéré un commit d'Aïcha, un `git reset` ferait diverger leurs historiques.
+
+Pour annuler un commit déjà partagé, utilise `git revert <commit>`. La commande **revert** ne touche pas aux anciens commits. Elle crée un *nouveau* commit qui applique les modifications inverses du commit fautif[^doc-git-revert]. Ton working tree doit être propre avant de lancer `git revert`[^doc-git-revert].
+
+| Critère | `git reset` | `git revert` |
+| --- | --- | --- |
+| Effet sur l'historique | Recule la branche (réécrit l'histoire)[^pro-git-reset] | Ajoute un nouveau commit inverse[^doc-git-revert] |
+| Usage conseillé | Commits locaux non partagés[^doc-git-reset] | Commits déjà partagés en équipe |
+| État du working tree | Garde ou écrase les changements[^doc-git-reset] | Exige un working tree propre[^doc-git-revert] |
+
+<Exemple titre="Exemple 1 : comparer --soft et --mixed pour corriger un commit">
+
+Koffi a validé un commit sur `catalogue.md` avec un message trop court (`Maj prix`). Il veut refaire ce commit avec un message clair. Il teste `--soft`, puis `--mixed`.
+
+```bash
+git log --oneline -n 2
+git reset --soft HEAD~1
+git status -s
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+5ec6920 Maj prix
+711d367 Initialisation du site
+M  catalogue.md
+```
+
+Le `M` en première colonne montre que `catalogue.md` reste dans la staging area. Koffi peut refaire son commit aussitôt. Il observe ensuite `--mixed` (sans option) :
+
+```bash
+git commit -m "Maj prix beurre de karite"
+git reset HEAD~1
+git status -s
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Unstaged changes after reset:
+M	catalogue.md
+ M catalogue.md
+```
+
+Cette fois, le `M` est en deuxième colonne. `catalogue.md` est sorti de la staging area, mais ses modifications restent dans le working tree.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : nettoyer des changements non commités avec --hard">
+
+Aïcha a ajouté une ligne cassée dans `catalogue.md`, sans faire de commit. Elle veut abandonner cet essai et retrouver le dernier commit (`HEAD`).
+
+```bash
+echo "Ligne cassee par erreur" >> catalogue.md
+git status -s
+git reset --hard HEAD
+git status
+cat catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+ M catalogue.md
+HEAD is now at 58cdb16 Maj prix beurre de karite
+On branch main
+nothing to commit, working tree clean
+Beurre de karité : 2800 FCFA/kg
+```
+
+La ligne ajoutée par erreur a disparu de `catalogue.md`. `git status` indique un working tree propre. Comme ces changements n'étaient pas commités, ils sont perdus définitivement.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : annuler un commit partagé avec git revert">
+
+Aïcha et Koffi ont déjà partagé un commit avec un mauvais numéro dans `accueil.md`. Au lieu d'effacer ce commit avec `git reset`, Aïcha lance `git revert --no-edit HEAD`.
+
+```bash
+git revert --no-edit HEAD
+git log --oneline -n 3
+cat accueil.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+[main 2facf53] Revert "Ajout numero errone"
+ Date: Wed Dec 23 21:59:45 2026 +0100
+ 1 file changed, 1 deletion(-)
+2facf53 Revert "Ajout numero errone"
+20479e7 Ajout numero errone
+58cdb16 Maj prix beurre de karite
+# Coopérative Karité de Kara
+```
+
+L'historique garde les deux commits (`20479e7` puis `2facf53`). Le mauvais numéro a bien été retiré de `accueil.md`. Koffi pourra récupérer ce commit sans conflit.
+
+</Exemple>
+
+<Erreur titre="Perte de travail après git reset --hard">
+
+**Symptôme :** Tu lances `git reset --hard HEAD~1` et tes modifications non commitées disparaissent de VS Code.
+
+**Cause :** L'option `--hard` écrase le working tree pour l'aligner sur le commit cible[^doc-git-reset]. Tout changement non commité est détruit[^pro-git-reset].
+
+**Correction :** Utilise `git reset HEAD~1` (`--mixed`) pour garder tes modifications sur le disque. Sinon, lance `git status` avant un `--hard`.
+
+</Erreur>
+
+<Erreur titre="Historique cassé en équipe après un git reset">
+
+**Symptôme :** Après un `git reset`, tes collègues ont des erreurs ou des commits en double lors de la synchronisation.
+
+**Cause :** `git reset` déplace la branche et réécrit l'historique local[^pro-git-reset]. Les branches de tes collègues ne correspondent plus aux tiennes.
+
+**Correction :** Réserve `git reset` aux commits restés sur ton PC[^doc-git-reset]. Sur un commit déjà partagé, lance `git revert <commit>`[^doc-git-revert].
+
+</Erreur>
+
+<MiniExercice id="reset-1">
+
+Koffi vient de lancer `git commit -m "Ajout tarifs"`. Il a oublié une ligne dans `tarifs.md`. Il veut l'ajouter dans ce même commit sans refaire `git add` sur les autres fichiers. Quelle commande doit-il exécuter ?
+
+<Solution>
+
+```bash
+git reset --soft HEAD~1
+```
+
+Raisonnement : `--soft` recule la branche pointée par `HEAD` d'un commit (`HEAD~1`). La staging area et le working tree restent intacts. Tous les fichiers du commit annulé restent donc indexés pour le prochain commit.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="reset-2">
+
+Aïcha a publié hier un commit `c4d5e6f` sur la branche commune. Koffi l'a déjà récupéré. Ce commit contient une erreur. Aïcha hésite entre `git reset --hard c4d5e6f~1` et `git revert c4d5e6f`. Laquelle choisir, et pourquoi ?
+
+<Solution>
+
+Elle doit choisir `git revert c4d5e6f`.
+
+Raisonnement : le commit `c4d5e6f` est déjà partagé avec Koffi. `git reset` réécrirait l'historique et ferait diverger les deux dépôts. Avec `git revert`, Git crée un nouveau commit qui annule `c4d5e6f` sans casser l'historique commun.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git reset` déplace la branche pointée par `HEAD` et note l'ancien sommet dans `ORIG_HEAD`[^pro-git-reset][^doc-git-reset].
+- `--soft` s'arrête à `HEAD` ; `--mixed` (défaut) vide la staging area mais garde le working tree[^doc-git-reset].
+- `--hard` écrase la staging area et le working tree : les changements non commités sont perdus[^pro-git-reset][^doc-git-reset].
+- `git reset <fichier>` désindexe un fichier sans déplacer `HEAD`[^pro-git-reset].
+- Sur un commit déjà partagé, utilise `git revert` au lieu de `git reset`[^doc-git-reset][^doc-git-revert].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **HEAD** | — | Pointeur spécial de Git qui désigne la branche courante ou le commit actuel | « hèd » |
+| **revert** | — | Commande Git (`git revert`) qui annule un commit passé en créant un nouveau commit inverse, sans réécrire l'historique | « ri-veurt » |
+| **working tree** | dossier de travail, *working directory* | Dossier réel sur ton disque où tu modifies les fichiers du dépôt avant de les indexer | « weur-king tri » |
+
+</Vocabulaire>
+
+[^pro-git-reset]: Scott Chacon & Ben Straub (Pro Git), [« Git - Reset démystifié »](https://git-scm.com/book/fr/v2/Utilitaires-Git-Reset-d%C3%A9mystifi%C3%A9) (français), consultée le 23 décembre 2026.
+[^doc-git-reset]: Git Project, [« Git - git-reset Documentation »](https://git-scm.com/docs/git-reset) (anglais), consultée le 23 décembre 2026.
+[^doc-git-revert]: Git Project, [« Git - git-revert Documentation »](https://git-scm.com/docs/git-revert) (anglais), consultée le 23 décembre 2026.

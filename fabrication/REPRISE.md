@@ -1,0 +1,340 @@
+# Reprise du travail (pour une nouvelle discussion avec Claude Code)
+
+Dis simplement à Claude : « Lis `../ai-engineer-fabrication/REPRISE.md` et continue. »
+Mis à jour le 18 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa).
+
+## Règles en vigueur
+
+- **Claude rédige** le contenu (décision du 28 novembre 2026, AGENTS.md § 9 bis). Gemini ne produit plus ; ses anciennes leçons restent valables et suivent le même circuit.
+- **Leçon fournie** : 1 200 à 2 000 mots, mécanisme pas à pas, schéma SVG, 2 ou 3 exemples, erreurs fréquentes, 2 mini-exercices, « À retenir ». Chapitre : 3 à 8 notions, 16 000 mots au plus.
+- **Circuit d'une leçon** : sources lues (`lire_page.py`) → `sources.yaml` avec citations exactes → `plan.yaml` → `lecon.mdx` et schéma → relire contre la liste des défauts de `outils/production/consignes/redaction.md` → `contenu.py --lecon … --executer` et `sources.py` à 0 bloquant → `tableau_faits.py` → relecture expert (sous-agent) → corrections → contrôles.
+- **Relecture élève (Awa, modèle Sonnet)** : sur le chapitre assemblé, lu dans l'ordre. L'expert reste sur le modèle le plus fort, leçon par leçon.
+- **Une session par chapitre** : mettre ce fichier à jour à la fin de chaque chapitre, puis repartir dans une conversation neuve.
+- Le dépôt de fabrication n'a pas de dépôt distant : on commite, on ne pousse pas. Ne jamais le pousser dans `ai-engineering`.
+
+## Où en est la production
+
+Cinq leçons « de démonstration », une par famille, réécrites par Claude et relues (Awa + expert, relecture 2, corrections appliquées), contrôles et tests visuels à 0 bloquant et 0 alerte :
+
+| Module | Leçon | Mots | Rapport |
+| --- | --- | --- | --- |
+| 0.1 | `premier-programme` | ≈ 1 570 | `00-fondations/01-python/01-premiers-pas/premier-programme/audits/relecture-2-relecteurs.md` |
+| 1.4 | `apprendre` | ≈ 1 950 | `01-ml/04-fondements-ml/01-qu-est-ce-qu-apprendre/apprendre/audits/relecture-2-relecteurs.md` |
+| 3.4 | `pourquoi-rag` | ≈ 2 000 | `03-llm/04-rag/01-le-principe/pourquoi-rag/audits/relecture-2-relecteurs.md` |
+| 4.2 | `api-serveur` | ≈ 1 900 | `04-production/02-api/01-une-api-cote-serveur/api-serveur/audits/relecture-2-relecteurs.md` |
+| 5.1 | `owasp-llm` | ≈ 1 960 | `05-securite/01-securite-llm/01-les-menaces/owasp-llm/audits/relecture-2-relecteurs.md` |
+
+Aucune n'a encore son chapitre complet (cadre, exercices, QCM). Aucune n'est assemblée dans `cours/` du dépôt principal.
+
+Module 0.0 : fiche redécoupée en 5 chapitres (28 novembre) ; `autres-cas` reste une notion à part (30 novembre). Les leçons de Gemini sont à l'ancien format : voir la tâche en cours.
+
+## Chapitre 1 du module 0.0, « Ton PC est-il prêt ? » : rédigé et relu (30 novembre 2026), en attente du mainteneur
+
+Les 5 leçons sont réécrites au format fourni (1 500 à 2 000 mots, un schéma chacune), relues par l'expert (sous-agent, une relecture par leçon) et corrigées ; le chapitre assemblé a été relu par Awa (Sonnet) et corrigé. Contrôles : `contenu.py` et `sources.py` à 0 bloquant ; `visuel.py` 0 bloquant, 0 alerte.
+
+| # | Notion | Mots | TODO restants | Rapports (dans le dossier de la leçon, `audits/`) |
+| --- | --- | --- | --- | --- |
+| 1 | `pc-pret` | ≈ 1 990 | 3 (Virtualisation sous Windows 11 ; cœurs sur Mac ; cœurs et autres bureaux sous Linux) | `relecture-6-expert.md` |
+| 2 | `pc-pas-pret` | ≈ 1 990 | 0 | `relecture-4-expert.md` |
+| 3 | `passer-64-bits` | ≈ 1 990 | 2 (licence 32 → 64 bits ; libellé « options recommandées ») | `relecture-3-expert.md` |
+| 4 | `installer-64-bits` (avec l'ancien `remettre-en-etat`) | ≈ 1 950 | 1 (nom de la colonne des tailles) | `relecture-3-expert.md` |
+| 5 | `autres-cas` | ≈ 1 800 | 1 (règle sous 4 Go de RAM) | `relecture-2-expert.md` |
+
+- Cadre : `00-fondations/00-preparer-son-pc/01-connaitre-ton-pc-et-ton-terminal/cadre.mdx`. Relecture Awa et points ouverts : `…/relecture-eleve-chapitre-1.md` (10 questions pour le mainteneur).
+- Assemblage : le pilote (`produire.py chapitre 1`) cherche le dossier `01-ton-pc-est-il-pret`, alors que le dossier de fabrication garde son ancien nom ; le chapitre a été assemblé par un script de session (même logique que `assembler`, plus la copie des SVG dans `assets/` du module). À trancher : renommer le dossier de fabrication, ou garder le script.
+- Fichiers produits dans `ai-engineer` (non commités) : `00-fondations/00-preparer-son-pc/cours/01-ton-pc-est-il-pret.mdx`, `assets/*.svg` (5), `docs/glossaire.md` (11 termes ajoutés), une ligne au journal des relectures de la fiche.
+- Leçons apprises : `lire_page.py` sans `--rafraichir` renvoie le cache ; la date « consultée le » doit être celle du cache (`pages/*.json`, `lue_le`). La plateforme affiche les images sur fond clair ; les schémas ont désormais des cases à fond clair opaque et du texte foncé.
+- Coût : expert 87 000 à 125 000 tokens par leçon ; Awa 116 000 pour le chapitre entier.
+
+## Chapitre 2 du module 0.0, « Te repérer dans ton PC et ton terminal » : rédigé et relu (30 novembre 2026), en attente du mainteneur
+
+Dossier de fabrication : `00-fondations/00-preparer-son-pc/02-te-reperer-dans-ton-pc-et-ton-terminal/<notion>/` (nom attendu par le pilote : `produire.py 0.0 chapitre 2` peut assembler).
+
+Décision du mainteneur (30 novembre) : sous Windows, le chapitre 2 se pratique dans **PowerShell** (WSL n'arrive qu'au chapitre 3). Les leçons préviennent qu'à partir du chapitre 3 les mêmes commandes se tapent dans Ubuntu.
+
+| # | Notion | Contenu | Rédigée | Contrôles + tableau | Expert | Corrigée |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `fichiers-dossiers` | fichier, dossier, extension (afficher les extensions), arborescence, dossier personnel, chemin | ≈ 1 980 mots | 0 bloquant | 0 / 7 / 14 | oui (1 TODO : noms traduits de l'Explorateur) |
+| 2 | `a-quoi-sert` | Python, Git, VS Code, WSL, terminal : le problème que résout chacun | ≈ 2 000 mots | 0 bloquant | 0 / 6 / 11 | oui |
+| 3 | `terminal` | ouvrir PowerShell / Terminal (Mac) / Terminal (Linux), invite, commande, sortie, erreur | ≈ 1 770 mots | 0 bloquant | 1 / 3 / 12 | oui |
+| 4 | `naviguer` | `pwd`, `ls`, `cd`, `cd ..`, `~`, chemins absolus et relatifs | ≈ 1 600 mots | 0 bloquant | 0 / 5 / 9 | oui (1 TODO : noms traduits) |
+| 5 | `terminal-bases` | copier-coller, historique (flèche haut), Tab, `Ctrl+C`, `clear` | ≈ 1 600 mots | 0 bloquant | 2 / 5 / 11 | oui (2 TODO : option Ctrl de la console ; Mac) |
+
+- Cadre écrit (`cadre.mdx`), chapitre assemblé dans `ai-engineer/00-fondations/00-preparer-son-pc/cours/02-te-reperer-dans-ton-pc-et-ton-terminal.mdx` par `scripts/assembler.py` du dépôt de fabrication (à lancer depuis `ai-engineer` : `produire.assembler` + copie des SVG dans `assets/`). `contenu.py` : 0 bloquant ; `visuel.py` : 0 bloquant, 0 alerte (après passage des longs paths en blocs de code).
+- Relecture Awa (Sonnet) du chapitre : 0 bloquant franc, 1 bloquant conditionnel (OneDrive), 9 gênants ; appliquée. Suite donnée et 6 points ouverts : `relecture-eleve-chapitre-2.md`.
+- Fichiers produits dans `ai-engineer` (non commités) : `00-fondations/00-preparer-son-pc/cours/02-te-reperer-dans-ton-pc-et-ton-terminal.mdx`, `assets/*.svg` (5), `docs/glossaire.md` (≈ 20 termes ajoutés ou revus : fichier, dossier, extension, path, shell, invite, commande, alias, Git, VS Code…), une ligne au journal des relectures de la fiche.
+- Coût : expert 69 000 à 117 000 tokens par leçon ; Awa 115 000 pour le chapitre.
+- Leçons apprises : la pratique dans PowerShell 5.1 diffère d'Ubuntu (casse ignorée, `cd` seul ne bouge pas, `Ctrl+C` = PSReadLine) ; et Ubuntu du chapitre 3 tourne dans la console Windows (WSL), pas dans le Terminal GNOME. Relever chaque comportement sur le PC (Windows 10, PowerShell 5.1, en anglais) ; les messages en français viennent de pages lues. `gnu.org` était injoignable : man7.org pour bash.
+
+## Chapitre 3 du module 0.0, « Installer tes outils » : rédigé et relu (2 décembre 2026), en attente du mainteneur
+
+Dossier : `00-fondations/00-preparer-son-pc/03-installer-tes-outils/`. Relevés réels des 1er et 2 décembre 2026 : `releves-1-decembre-2026.md`, `releve-code-point.txt`.
+
+Décisions du mainteneur (1er décembre 2026) :
+- Sous Windows, Python et Git vivent seulement dans Ubuntu (WSL), installés avec apt ; côté Windows, seulement VS Code et l'extension WSL.
+- `python3` au chapitre 3 ; `python` seulement dans l'environnement virtuel (chapitre 4). Pas de `python-is-python3`.
+- Linux natif trop ancien (Python < 3.11) : passer de LTS en LTS (24.04 donne 3.12), pas de PPA.
+- Relevés réels autorisés sur le PC de rédaction : Ubuntu 26.04.1 est installé dans WSL (compte `awa`). Ubuntu Insights refusé (registre `UbuntuInsightsConsent = 0`).
+
+Écarts avec le plan validé, à signaler au mainteneur :
+- `python3-pip` n'est plus installé : `python3-venv` seul (2,6 Mo contre 90,8 Mo), pip arrive dans chaque venv (relevé, doc Python). L'expert l'a validé.
+- Sur Mac, Python 3.14 (même série qu'Ubuntu 26.04) plutôt que 3.15 : règle de la formation, à confirmer.
+- Leçon VS Code : les mentions de Copilot sont mises entre « » (libellés cités) pour passer le contrôle `assistant-ia-etape-0`, puisqu'il s'agit de dire de refuser Copilot.
+
+| # | Notion | État | Rapport expert (audits/) |
+| --- | --- | --- | --- |
+| 1 | `mettre-a-jour-systeme` | rédigée, relue (0 bloquant, 9 majeurs, 12 mineurs), budget complété avec les extensions VS Code (~75 Mo, ~1,6 Go au total), ramenée sous 2 000 mots, contrôles à 0 bloquant | `relecture-1-expert.md` |
+| 2 | `wsl` | rédigée, relue (1 bloquant, 10 majeurs, 15 mineurs), corrections appliquées (dont option hors connexion et retours Awa), contrôles à 0 bloquant | `relecture-1-expert.md` |
+| 3 | `installer-python` | rédigée, relue (1 bloquant, 9 majeurs, 11 mineurs), corrections appliquées, contrôles à 0 bloquant | `relecture-1-expert.md` |
+| 4 | `installer-git` | rédigée, relue (2 bloquants, 8 majeurs, 8 mineurs), corrections appliquées (dont débordement mobile et précision GitHub), contrôles à 0 bloquant | `relecture-1-expert.md` |
+| 5 | `installer-vscode` | rédigée, relevés intégrés (`code .` 631 Mo sur disque, extensions 2,6 Mo WSL + 72 Mo / 265 Mo Python), relue (0 bloquant, 4 majeurs, 3 mineurs), corrigée, contrôles à 0 bloquant | `relecture-1-expert.md` |
+
+- Cadre écrit (`cadre.mdx`), chapitre assemblé dans `ai-engineer/00-fondations/00-preparer-son-pc/cours/03-installer-tes-outils.mdx` (`assembler.py 0.0 3`), `contenu.py` : 0 bloquant ; `visuel.py` : 0 bloquant, 0 alerte (après passage de `user.email=fatou.projets@example.com` en bloc de code).
+- Relecture Awa (Flash) du chapitre : 0 bloquant, 5 gênants, 12 confort, 10/10 mini-exercices réussis (`relecture-eleve-chapitre-3.md`) ; les 5 gênants ont été corrigés.
+- Fichiers produits/modifiés dans `ai-engineer` (non commités) : `00-fondations/00-preparer-son-pc/cours/03-installer-tes-outils.mdx`, `assets/*.svg` (5), `docs/glossaire.md` (ajout de `barre d'état`), `fiche.md` (journal et budget matériel).
+
+## Chapitre 4 du module 0.0, « Récupérer la formation » : rédigé et relu (3 décembre 2026), en attente du mainteneur
+
+Dossier : `00-fondations/00-preparer-son-pc/04-recuperer-la-formation/`.
+
+| # | Notion | État | Rapport expert (audits/) |
+| --- | --- | --- | --- |
+| 1 | `cloner-depot` | rédigée, relue (0 bloquant, 6 majeurs, 5 mineurs), corrections appliquées (relevé `git clone` 4,2 Mo sur disque le 3 décembre 2026), contrôles à 0 bloquant et 0 sortie sans date | `relecture-1-expert.md` |
+| 2 | `ouvrir-depot` | rédigée, relue (0 bloquant, 2 majeurs, 5 mineurs), corrections appliquées, contrôles à 0 bloquant | `relecture-1-expert.md` |
+| 3 | `installer-outils` | rédigée, relue (0 bloquant, 3 majeurs, 4 mineurs), corrections appliquées (relevé `.venv` 55 Mo sur disque le 3 décembre 2026 + retours Awa), contrôles à 0 bloquant | `relecture-1-expert.md` |
+| 4 | `mettre-a-jour` | rédigée, relue (1 bloquant, 4 majeurs, 4 mineurs), corrections appliquées (bloquant `--ff-only` corrigé, relevé erreur `Your local changes...`, `git pull` ajouté au glossaire + retours Awa), contrôles à 0 bloquant | `relecture-1-expert.md` |
+| 5 | `hors-ligne` | rédigée, relue (0 bloquant, 0 majeur, 4 mineurs), corrections appliquées + passage de `pip download` à `pip wheel` après relecture Awa (testé 100 % hors ligne dans WSL), contrôles à 0 bloquant | `relecture-1-expert.md` |
+
+- Cadre écrit (`cadre.mdx`), chapitre assemblé dans `ai-engineer/00-fondations/00-preparer-son-pc/cours/04-recuperer-la-formation.mdx` (`assembler.py 0.0 4`), `contenu.py` : 0 bloquant ; `visuel.py` : 0 bloquant, 0 alerte.
+- Relecture Awa (Flash) du chapitre : 1 bloquant (`pip download` sur `PyYAML` `.tar.gz`, résolu par `pip wheel -r ... -w ~/paquets` testé dans WSL), 4 gênants (corrigés), 5 confort, 10/10 mini-exercices réussis (`relecture-eleve-chapitre-4.md`).
+- Fichiers produits/modifiés dans `ai-engineer` (non commités) : `00-fondations/00-preparer-son-pc/cours/04-recuperer-la-formation.mdx`, `assets/*.svg` (5), `docs/glossaire.md` (`cloner`, `dépôt` mis à 0.0, `git pull`), `fiche.md` (journal et catégories vocabulaire).
+
+## Chapitre 5 du module 0.0, « Sauvegarder et vérifier » : rédigé et relu (3 décembre 2026), en attente du mainteneur
+
+Dossier : `00-fondations/00-preparer-son-pc/05-sauvegarder-et-verifier/`.
+
+| # | Notion | État | Rapport expert (audits/) |
+| --- | --- | --- | --- |
+| 1 | `sauvegarder` | rédigée, relue (0 bloquant, 3 majeurs, 2 mineurs), corrections appliquées (dont retours Awa), contrôles à 0 bloquant et 0 alerte | `relecture-1-expert.md` |
+| 2 | `verification` | rédigée, relue (2 bloquants sur `ruff`/`--details` dans `check.py`, 2 majeurs, 3 mineurs), corrections appliquées (dont retrait de `code --version` sous WSL et ajout `pytest`/`ruff` au glossaire), contrôles à 0 bloquant | `relecture-1-expert.md` |
+| 3 | `lire-erreur` | rédigée, relue (1 bloquant `SyntaxError` Python 3.11+, 4 majeurs, 5 mineurs), corrections appliquées (exemple `while True print(...)`, SVG lisible, `exception`/`traceback` au glossaire), contrôles à 0 bloquant | `relecture-1-expert.md` |
+| 4 | `depanner` | rédigée, relue (1 bloquant `is:answered`, 4 majeurs, 4 mineurs), corrections appliquées (`GitHub Discussions` au glossaire, lecture sans compte vs création au module 0.2), contrôles à 0 bloquant | `relecture-1-expert.md` |
+| 5 | `securite` | rédigée, relue (1 bloquant timeout `sudo`, 5 majeurs, 4 mineurs), corrections appliquées (cohérence ch. 3 sur Python WSL, SVG 360px, `double authentification` et `gestionnaire de mots de passe` au glossaire), contrôles à 0 bloquant | `relecture-1-expert.md` |
+
+- Cadre écrit (`cadre.mdx`, aligné sur la sauvegarde sans GitHub), chapitre assemblé dans `ai-engineer/00-fondations/00-preparer-son-pc/cours/05-sauvegarder-et-verifier.mdx` (`assembler.py 0.0 5`), `contenu.py` : 0 bloquant.
+- Relecture Awa (Flash) du chapitre : 2 bloquants (cadre vs leçon 1 ; `code --version` dans WSL), 5 gênants, 4 conforts, 10/10 mini-exercices réussis (`audits/relecture-1-eleve.md`) ; tous les bloquants et gênants ont été corrigés.
+- Fichiers produits/modifiés dans `ai-engineer` (non commités) : `00-fondations/00-preparer-son-pc/cours/05-sauvegarder-et-verifier.mdx`, `assets/*.svg` (5), `docs/glossaire.md` (7 termes ajoutés), `fiche.md` (circuit et journal).
+
+## Exercice clé `0.0-ex01` (« La vérification de ton installation ») : produit et validé (3 décembre 2026)
+
+- Dossier : `ai-engineer/00-fondations/00-preparer-son-pc/exercices/01-verification-installation/` (`solution/`, `tests/`, `starter/`, `ENONCE.md`, `indices.md`).
+- Contrôle `python outils/check.py ... --production --details` : **0 bloquant, 0 alerte** (solution au vert en 1,3 s, 36 Mo RAM max, 20/20 versions fausses détectées = 100 %, `ruff` au vert).
+
+## Module 0.1, chapitre 1 (« Premiers pas ») : complet (3 décembre 2026)
+
+- Fiche validée par le mainteneur le 3 décembre 2026 (`00-fondations/01-python/fiche.md`).
+- **8 leçons** dans `00-fondations/01-python/01-premiers-pas/` : `premier-programme`, `executer-script`, `mode-interactif`, `variables`, `type-isinstance`, `commentaires`, `erreurs-debutant`, `aide` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/01-premiers-pas.mdx` (8 SVG copiés dans `assets/`), relecture Awa (`audits/relecture-1-eleve.md` : 0 bloquant, 7 gênants corrigés, 16/16 mini-exercices), `contenu.py --executer` **0 bloquant**, `visuel.py --chapitre 1` **0 bloquant, 0 alerte**.
+- **5 exercices (`0.1-ex01` à `0.1-ex05`)** dans `ai-engineer/00-fondations/01-python/exercices/` (`01-affichage-etal` à `05-bilan-premiers-pas`) : tous validés par `check.py --production` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/01-premiers-pas.yaml` (16 questions, tirage 8, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 13 termes ajoutés dans `docs/glossaire.md` (`affectation`, `casse`, `commentaire`, `documentation`, `mode interactif`, `mot-clé`, `objet`, `PEP 8`, `REPL`, `signature`, `snake_case`, `type`, `TypeError`).
+
+## Module 0.1, chapitre 2 (« Les nombres ») : complet (6 décembre 2026)
+
+- **6 leçons** dans `00-fondations/01-python/02-les-nombres/` : `nombres`, `operateurs`, `priorite-operateurs`, `flottants`, `arrondir`, `conversions` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/02-les-nombres.mdx` (6 SVG copiés dans `assets/`), relecture Awa (`audits/relecture-1-eleve.md` : 0 bloquant, 5 gênants corrigés, 12/12 mini-exercices), `contenu.py --executer` **0 bloquant**, `visuel.py --chapitre 2` **0 bloquant, 0 alerte**.
+- **4 exercices (`0.1-ex06` à `0.1-ex09`)** dans `ai-engineer/00-fondations/01-python/exercices/` (`06-calcul-partage` à `09-conversion-saisie`) : tous validés par `check.py --production` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/02-les-nombres.yaml` (12 questions `0.1-q17` à `q28`, tirage 6, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 14 termes ajoutés dans `docs/glossaire.md` (`associativité`, `binaire`, `conversion`, `division entière`, `expression`, `float`, `IEEE 754`, `int`, `modulo`, `opérande`, `opérateur`, `priorité des opérateurs`, `troncature`, `valeur absolue`, `ValueError` — 15 lignes avec `ZeroDivisionError`).
+
+## Module 0.1, chapitre 3 (« Le texte ») : complet (6 décembre 2026)
+
+- **7 leçons** dans `00-fondations/01-python/03-le-texte/` : `chaines`, `indices-chaines`, `caracteres-speciaux`, `methodes-chaines`, `chercher-texte`, `f-strings`, `input` (avec rappel sécurité `eval()`) — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/03-le-texte.mdx` (7 SVG copiés dans `assets/`), relecture Awa (`audits/relecture-1-eleve.md` : 0 bloquant, 6 gênants corrigés, 14/14 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 3` **0 bloquant, 2 alertes**.
+- **5 exercices (`0.1-ex10` à `0.1-ex14`)** dans `ai-engineer/00-fondations/01-python/exercices/` (`10-nettoyer-texte` à `14-saisie-securisee`) : tous validés par `check.py --production` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/03-le-texte.yaml` (14 questions `0.1-q29` à `q42`, tirage 7, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 18 termes ajoutés dans `docs/glossaire.md` (`antislash`, `chaîne de caractères`, `concaténation`, `EOFError`, `f-string`, `immuable`, `IndexError`, `indice`, `méthode`, `préfixe`, `raw string`, `saisie utilisateur`, `séparateur`, `séquence d'échappement`, `sous-chaîne`, `spécificateur de format`, `str`, `suffixe`).
+
+## Module 0.1, chapitre 4 (« Décider ») : complet (8 décembre 2026)
+
+- **8 leçons** dans `00-fondations/01-python/04-decider/` : `booleens`, `none`, `indentation`, `if`, `pass`, `and-or-not`, `in-appartenance`, `match` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/04-decider.mdx` (8 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 5 gênants corrigés, 16/16 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 4` **0 bloquant, 0 alerte**.
+- **5 exercices (`0.1-ex15` à `0.1-ex19`)** dans `ai-engineer/00-fondations/01-python/exercices/` (`15-comparer-stock` à `19-menu-caisse-match`) : tous validés par `check.py --production` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/04-decider.yaml` (16 questions `0.1-q43` à `q58`, tirage 8, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 18 termes ajoutés dans `docs/glossaire.md` (`bloc de code`, `bool`, `booléen`, `clause`, `comparaison enchaînée`, `conteneur (Python)`, `court-circuit`, `garde`, `indentation`, `IndentationError`, `instruction conditionnelle`, `mot-clé contextuel`, `None`, `NoneType`, `pass`, `pattern matching`, `placeholder`, `singleton`, `TabError`, `test d'appartenance` — 20 entrées au total).
+
+## Module 0.1, chapitre 5 (« Répéter ») : complet (9 décembre 2026)
+
+- **8 leçons** dans `00-fondations/01-python/05-repeter/` : `while`, `for`, `range`, `accumulateurs`, `break-continue`, `else-boucles`, `boucles-imbriquees`, `valider-saisie` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/05-repeter.mdx` (8 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 3 gênants corrigés, 16/16 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 5` **0 bloquant, 0 alerte**.
+- **5 exercices (`0.1-ex20` à `0.1-ex24`)** dans `ai-engineer/00-fondations/01-python/exercices/` (`20-simuler-service-while` à `24-valider-saisie-caisse`) : tous validés par `check.py --production` (**0 bloquant, 0 alerte**).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/05-repeter.yaml` (16 questions `0.1-q59` à `q74`, tirage 8, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 19 termes ajoutés dans `docs/glossaire.md` (`accumulateur`, `affectation augmentée`, `boucle`, `boucle externe`, `boucle imbriquée`, `boucle infinie`, `boucle interne`, `break`, `compteur`, `continue`, `entrée vide`, `flag`, `itérable`, `itération`, `KeyboardInterrupt`, `pas`, `range`, `séquence`, `validation de saisie`).
+
+## Module 0.1, chapitre 6 (« Les listes ») : complet (9 décembre 2026)
+
+- **7 leçons** dans `00-fondations/01-python/06-listes/` : `listes`, `slicing`, `methodes-listes`, `resumer-liste`, `copie-listes`, `enumerate-zip`, `trier` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/06-les-listes.mdx` (7 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 3 gênants corrigés, 14/14 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 6` **0 bloquant, 0 alerte**.
+- **5 exercices (`0.1-ex25` à `0.1-ex29`)** dans `ai-engineer/00-fondations/01-python/exercices/` (`25-gerer-commandes-listes` à `29-trier-catalogue`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/06-listes.yaml` (14 questions `0.1-q75` à `q88`, tirage 7, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 16 termes ajoutés dans `docs/glossaire.md` (`copie profonde`, `copie superficielle`, `en place`, `enumerate`, `fonction intégrée`, `key`, `list`, `modifiable`, `mutable`, `référence`, `slicing`, `tri en place`, `tri stable`, `tuple`, `valeur par défaut`, `zip`).
+
+## Module 0.1, chapitre 7 (« Tuples, dictionnaires et ensembles ») : complet (9 décembre 2026)
+
+- **8 leçons** dans `00-fondations/01-python/07-tuples-dictionnaires-et-ensembles/` : `tuples`, `unpacking`, `dictionnaires`, `methodes-dict`, `parcourir-dict`, `donnees-imbriquees`, `ensembles`, `operations-ensembles` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/07-tuples-dictionnaires-et-ensembles.mdx` (8 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 5 gênants corrigés, 16/16 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 7` **0 bloquant, 0 alerte**.
+- **5 exercices (`0.1-ex30` à `0.1-ex34`, difficulté 2)** dans `ai-engineer/00-fondations/01-python/exercices/` (`30-coordonnees-et-unpacking` à `34-clients-et-stocks-ensembles`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/07-tuples-dictionnaires-ensembles.yaml` (16 questions `0.1-q89` à `q104`, tirage 8, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 15 termes ajoutés dans `docs/glossaire.md` (`dictionnaire`, `différence symétrique`, `donnée imbriquée`, `ensemble`, `hachable`, `hashable`, `intersection`, `KeyError`, `paire clé-valeur`, `RuntimeError`, `tuple packing`, `union`, `unpacking`, `valeur de hachage`, `vue (de dictionnaire)`).
+
+## Module 0.1, chapitre 8 (« Les compréhensions ») : complet (9 décembre 2026)
+
+- **5 leçons** dans `00-fondations/01-python/08-les-comprehensions/` : `comprehensions`, `comprehensions-imbriquees`, `comprehensions-dict`, `any-all`, `comprehension-ou-boucle` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/08-les-comprehensions.mdx` (5 SVG copiés dans `assets/`), relecture Awa (2 bloquants corrigés, 10/10 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 8` **0 bloquant, 0 alerte**.
+- **3 exercices (`0.1-ex35` à `0.1-ex37`, difficulté 2)** dans `ai-engineer/00-fondations/01-python/exercices/` (`35-filtrer-transformer-comprehensions` à `37-verifier-lots-any-all`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/08-les-comprehensions.yaml` (10 questions `0.1-q105` à `q114`, tirage 5, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 12 termes ajoutés dans `docs/glossaire.md` (`all`, `any`, `aplatissement`, `compréhension de dictionnaire`, `compréhension de liste`, `compréhension d'ensemble`, `effet de bord`, `expression conditionnelle`, `expression génératrice`, `filtre`, `instruction`, `lisibilité`).
+
+## Module 0.1, chapitre 9 (« Des collections bien outillées ») : complet (9 décembre 2026)
+
+- **6 leçons** dans `00-fondations/01-python/09-des-collections-bien-outillees/` : `import`, `counter`, `defaultdict`, `namedtuple`, `itertools`, `comparer-sequences` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/09-des-collections-bien-outillees.mdx` (6 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 4 gênants corrigés, 12/12 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 9` **0 bloquant, 0 alerte**.
+- **4 exercices (`0.1-ex38` à `0.1-ex41`, difficulté 2)** dans `ai-engineer/00-fondations/01-python/exercices/` (`38-compter-ventes-counter` à `41-combiner-itineraires-itertools`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/09-des-collections-bien-outillees.yaml` (12 questions `0.1-q115` à `q126`, tirage 6, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 15 termes ajoutés dans `docs/glossaire.md` (`attribut`, `AttributeError`, `bibliothèque standard`, `Counter`, `default_factory`, `defaultdict`, `espace de nommage`, `évaluation paresseuse`, `identité`, `import`, `itérateur`, `multiset`, `namedtuple`, `ordre lexicographique`, `produit cartésien`).
+
+## Module 0.1, chapitre 10 (« Les fonctions ») : complet (16 décembre 2026)
+
+- **8 leçons** dans `00-fondations/01-python/10-les-fonctions/` : `pourquoi-fonctions`, `def`, `return`, `arguments`, `defaut-modifiable`, `portee`, `fonctions-pures`, `decouper` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/10-les-fonctions.mdx` (8 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 8 gênants corrigés, 16/16 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 10` **0 bloquant, 1 alerte**.
+- **5 exercices (`0.1-ex42` à `0.1-ex46`, difficulté 2)** dans `ai-engineer/00-fondations/01-python/exercices/` (`42-tarif-livraison-def-return` à `46-decouper-bulletin-notes`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/10-les-fonctions.yaml` (16 questions `0.1-q127` à `q142`, tirage 8, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 17 termes ajoutés dans `docs/glossaire.md` (`argument positionnel`, `composabilité`, `def`, `docstring`, `duplication de code`, `early return`, `fonction pure`, `modularité`, `mutable default`, `paramètre (de fonction)`, `portée`, `règle LEGB`, `return`, `test unitaire`, `UnboundLocalError`, `valeur de retour`, `valeur sentinelle`).
+
+## Module 0.1, chapitre 11 (« Aller plus loin avec les fonctions ») : complet (16 décembre 2026)
+
+- **8 leçons** dans `00-fondations/01-python/11-aller-plus-loin-avec-les-fonctions/` : `args-kwargs`, `parametres-speciaux`, `lambda`, `fonction-argument`, `decorateurs`, `annotations`, `types-avances`, `docstrings` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/11-aller-plus-loin-avec-les-fonctions.mdx` (8 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 2 gênants corrigés, 16/16 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 11` **0 bloquant, 0 alerte**.
+- **5 exercices (`0.1-ex47` à `0.1-ex51`, difficulté 2)** dans `ai-engineer/00-fondations/01-python/exercices/` (`47-ticket-caisse-args-kwargs` à `51-documenter-convertisseur-cfa`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/11-aller-plus-loin-avec-les-fonctions.yaml` (16 questions `0.1-q143` à `q158`, tirage 8, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 18 termes ajoutés dans `docs/glossaire.md` (`*args`, `**kwargs`, `alias générique`, `autocomplétion`, `callback`, `décorateur`, `fonction anonyme`, `fonction d'ordre supérieur`, `lambda`, `Optional`, `paramètre seulement nommé`, `paramètre seulement positionnel`, `prédicat`, `sucre syntaxique`, `type checker`, `type hint`, `type union`, `wrapper`).
+
+## Module 0.1, chapitre 12 (« Itérateurs et générateurs ») : complet (16 décembre 2026)
+
+- **5 leçons** dans `00-fondations/01-python/12-iterateurs-et-generateurs/` : `iterateurs`, `generateurs`, `expressions-generatrices`, `protocole-iteration`, `pipelines-generateurs` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/12-iterateurs-et-generateurs.mdx` (5 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 3 gênants corrigés, 10/10 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 12` **0 bloquant, 0 alerte**.
+- **3 exercices (`0.1-ex52` à `0.1-ex54`, difficulté 2)** dans `ai-engineer/00-fondations/01-python/exercices/` (`52-generateur-ventes-sandaga` à `54-pipeline-transactions-momo`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/12-iterateurs-et-generateurs.yaml` (10 questions `0.1-q159` à `q168`, tirage 5, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 12 termes ajoutés dans `docs/glossaire.md` (`__iter__`, `__next__`, `épuisé, épuisée`, `flux`, `fonction génératrice`, `générateur`, `iter`, `next`, `protocole d'itération`, `StopIteration`, `yield`, `yield from`).
+
+## Module 0.1, chapitre 13 (« Les fichiers ») : complet (17 décembre 2026)
+
+- **7 leçons** dans `00-fondations/01-python/13-les-fichiers/` : `lire-fichier`, `with`, `encodage`, `ecrire-fichier`, `pathlib`, `os-shutil`, `csv` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/13-les-fichiers.mdx` (7 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 4 gênants corrigés, 14/14 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 13` **0 bloquant, 0 alerte**.
+- **5 exercices (`0.1-ex55` à `0.1-ex59`, difficulté 2–3)** dans `ai-engineer/00-fondations/01-python/exercices/` (`55-lire-journal-caisse` à `59-analyse-marche-csv`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/13-les-fichiers.yaml` (14 questions `0.1-q169` à `q182`, tirage 7, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 16 termes ajoutés dans `docs/glossaire.md` (`arborescence`, `bytes`, `context manager`, `CSV`, `encodage`, `en-tête`, `FileExistsError`, `FileNotFoundError`, `glob`, `métadonnées`, `mode d'ouverture`, `objet fichier`, `OSError`, `path-like`, `UnicodeDecodeError`, `UTF-8`, `with`).
+
+## Module 0.1, chapitre 14 (« Les erreurs ») : complet (17 décembre 2026)
+
+- **8 leçons** dans `00-fondations/01-python/14-les-erreurs/` : `lire-erreur`, `try-except`, `plusieurs-exceptions`, `else-finally`, `raise`, `chainer-exceptions`, `exceptions-perso`, `assert` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/14-les-erreurs.mdx` (8 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 6 gênants corrigés, 16/16 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 14` **0 bloquant, 0 alerte**.
+- **4 exercices (`0.1-ex60` à `0.1-ex63`, difficulté 2–3)** dans `ai-engineer/00-fondations/01-python/exercices/` (`60-lecture-saisie-securisee` à `63-controle-stock-assert`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/14-les-erreurs.yaml` (16 questions `0.1-q183` à `q198`, tirage 8, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 22 termes ajoutés dans `docs/glossaire.md` (`__cause__`, `__context__`, `action de nettoyage`, `assert`, `assertion`, `AssertionError`, `BaseException`, `CapWords`, `chaînage d'exceptions`, `except`, `Exception`, `exception active`, `exception personnalisée`, `finally`, `frame`, `gestionnaire d'exception`, `LookupError`, `PermissionError`, `pile d'appels`, `raise`, `sous-classe`, `SystemExit`, `try`).
+
+## Module 0.1, chapitre 15 (« Les classes ») et exercice `0.1-ex64` : complets (17 décembre 2026)
+
+- **Exercice `0.1-ex64`** (`64-diagnostic-installation`, objectifs `O4, O5`, difficulté 3) : validé par `check.py --production --details` (**0 bloquant, 0 alerte**, 40/40 mutants tués).
+- **8 leçons** dans `00-fondations/01-python/15-les-classes/` : `classes`, `init-self`, `methodes`, `variables-classe`, `methodes-classe-statiques`, `prive`, `methodes-speciales`, `dataclasses` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/15-les-classes.mdx` (8 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 8 gênants corrigés, 16/16 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 15` **0 bloquant, 0 alerte**.
+- **5 exercices (`0.1-ex65` à `0.1-ex69`, difficulté 2–3)** dans `ai-engineer/00-fondations/01-python/exercices/` (`65-etals-marche-init-methodes` à `69-billets-car-dataclasses`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/15-les-classes.yaml` (16 questions `0.1-q199` à `q214`, tirage 8, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 24 termes ajoutés dans `docs/glossaire.md` (`__eq__`, `__init__`, `__len__`, `__repr__`, `__str__`, `champ`, `classe`, `cls`, `constructeur`, `constructeur alternatif`, `dataclass`, `dunder`, `FrozenInstanceError`, `instance`, `instanciation`, `isinstance`, `méthode de classe`, `méthode spéciale`, `méthode statique`, `name mangling`, `NotImplemented`, `self`, `variable de classe`, `variable d'instance`).
+
+## Module 0.1, chapitre 16 (« Concevoir avec des objets ») : complet (17 décembre 2026)
+
+- **6 leçons** dans `00-fondations/01-python/16-concevoir-avec-des-objets/` : `heritage`, `composition`, `property`, `classes-abstraites`, `polymorphisme`, `concevoir-classes` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/16-concevoir-avec-des-objets.mdx` (6 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 4 gênants corrigés, 12/12 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 16` **0 bloquant, 0 alerte**.
+- **4 exercices (`0.1-ex70` à `0.1-ex73`, difficulté 2–3)** dans `ai-engineer/00-fondations/01-python/exercices/` (`70-vehicules-livraison-heritage` à `73-station-solaire-composition`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/16-concevoir-avec-des-objets.yaml` (12 questions `0.1-q215` à `q226`, tirage 6, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 22 termes ajoutés dans `docs/glossaire.md` (`ABC`, `classe abstraite`, `classe parente`, `composition`, `délégation`, `duck typing`, `EAFP`, `entrées/sorties`, `getter`, `héritage`, `issubclass`, `LBYL`, `logique métier`, `méthode abstraite`, `polymorphisme`, `property`, `Protocol`, `RecursionError`, `redéfinition`, `responsabilité unique`, `setter`, `super`).
+
+## Module 0.1, chapitre 17 (« Modules et paquets ») : complet (17 décembre 2026)
+
+- **5 leçons** dans `00-fondations/01-python/17-modules-et-paquets/` : `plusieurs-fichiers`, `paquets`, `chemin-import`, `main`, `installer-paquet-local` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/17-modules-et-paquets.mdx` (5 SVG copiés dans `assets/`), relecture Awa (1 bloquant et 4 gênants corrigés, 10/10 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 17` **0 bloquant, 0 alerte**.
+- **3 exercices (`0.1-ex74` à `0.1-ex76`, difficulté 2–3)** dans `ai-engineer/00-fondations/01-python/exercices/` (`74-decouper-en-paquet` à `76-paquet-editable-pyproject`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/17-modules-et-paquets.yaml` (10 questions `0.1-q227` à `q236`, tirage 5, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 18 termes ajoutés dans `docs/glossaire.md` (`__all__`, `__init__.py`, `__main__`, `__name__`, `editable install`, `import absolu`, `import circulaire`, `import relatif`, `masquage`, `ModuleNotFoundError`, `namespace package`, `package régulier`, `point d'entrée`, `pyproject.toml`, `PYTHONPATH`, `sous-package`, `src layout`, `sys.path`).
+
+## Module 0.1, chapitre 18 (« La bibliothèque standard ») : complet (18 décembre 2026)
+
+- **6 leçons** dans `00-fondations/01-python/18-la-bibliotheque-standard/` : `bibliotheque-standard`, `statistics`, `dates-heures`, `decimal`, `regex`, `os-sys` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/18-la-bibliotheque-standard.mdx` (6 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 7 gênants corrigés, 12/12 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte**, `visuel.py --chapitre 18` **0 bloquant, 0 alerte**.
+- **4 exercices (`0.1-ex77` à `0.1-ex80`, difficulté 2–3)** dans `ai-engineer/00-fondations/01-python/exercices/` (`77-math-random-statistics` à `80-cli-os-sys`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 92–100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/18-la-bibliotheque-standard.yaml` (12 questions `0.1-q237` à `q248`, tirage 6, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 21 termes ajoutés dans `docs/glossaire.md` (`ancre`, `aware`, `code de sortie`, `Decimal`, `écart-type`, `groupe de capture`, `InvalidOperation`, `médiane`, `métacaractère`, `motif`, `naïf`, `pseudo-aléatoire`, `quantile`, `quantificateur`, `quantize`, `regex`, `seed`, `stderr`, `UTC`, `variable d'environnement`, `virgule fixe`).
+
+## Module 0.1, chapitre 19 (« Un vrai projet Python ») : complet (18 décembre 2026)
+
+- **6 leçons** dans `00-fondations/01-python/19-un-vrai-projet-python/` : `argparse`, `venv-pip`, `requirements`, `pep8-ruff`, `structure-projet`, `ruff-format` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/01-python/cours/19-un-vrai-projet-python.mdx` (6 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 7 gênants corrigés, 12/12 mini-exercices), `contenu.py --executer` **0 bloquant, 0 alerte** (`visuel.py --chapitre 19` bloqué hors ligne par Google Fonts dans `next build`).
+- **4 exercices (`0.1-ex81` à `0.1-ex84`, difficulté 2–3)** dans `ai-engineer/00-fondations/01-python/exercices/` (`81-cli-argparse` à `84-pep8-et-ruff`) : tous validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 95–100 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/01-python/qcm/19-un-vrai-projet-python.yaml` (12 questions `0.1-q249` à `q260`, tirage 6, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 17 termes ajoutés dans `docs/glossaire.md` (`.gitignore`, `analyse statique`, `argparse`, `constante`, `dépendance transitive`, `diff`, `flat layout`, `formatter`, `Namespace`, `noqa`, `option`, `pinning`, `pre-commit`, `PyPI`, `racine`, `requirements.txt`, `site-packages`).
+
+## Module 0.2, chapitre 1 (« Le terminal ») : complet (18 décembre 2026)
+
+- **7 leçons** dans `00-fondations/02-outils/01-le-terminal/` : `se-reperer`, `gerer-fichiers`, `jokers`, `trouver-fichiers`, `lire-chercher`, `redirections`, `pipes` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/02-outils/cours/01-le-terminal.mdx` (14 572 mots, 7 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 3 gênants/8 confort traités, 14/14 mini-exercices), `contenu.py --executer` **0 bloquant, 1 alerte**.
+- **5 exercices (`0.2-ex01` à `0.2-ex05`, difficulté 1)** dans `ai-engineer/00-fondations/02-outils/exercices/` (`01-se-reperer-et-chemins` à `05-redirections-et-pipes`) : validés par `check.py --production --details` (**0 bloquant, 0 alerte**).
+- **QCM** : `ai-engineer/00-fondations/02-outils/qcm/01-le-terminal.yaml` (14 questions `0.2-q001` à `0.2-q014`, tirage 5, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 11 termes ajoutés dans `docs/glossaire.md` (`caractère d'échappement`, `dotfile`, `expansion des noms de fichiers`, `globbing`, `grep`, `joker`, `pipe`, `récursif`, `redirection`, `stdin`, `stdout`).
+
+## Module 0.2, chapitre 2 (« Traiter du texte au terminal ») : complet (23 décembre 2026)
+
+- **6 leçons** dans `00-fondations/02-outils/02-traiter-du-texte-au-terminal/` : `compter-trier`, `couper-colonnes`, `sed`, `awk`, `tr-head-tail`, `jq` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/02-outils/cours/02-traiter-du-texte-au-terminal.mdx` (13 249 mots, 6 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 2 gênants/4 confort corrigés, 10/12 mini-exercices du premier coup puis clarifications ajoutées), `contenu.py --executer` **0 bloquant, 0 alerte**.
+- **4 exercices (`0.2-ex06` à `0.2-ex09`, difficulté 1)** dans `ai-engineer/00-fondations/02-outils/exercices/` (`06-compter-trier-et-cut` à `09-jq-json-et-pipeline`) : validés par `check.py --production --details` (**0 bloquant, 0 alerte**).
+- **QCM** : `ai-engineer/00-fondations/02-outils/qcm/02-traiter-du-texte-au-terminal.yaml` (12 questions `0.2-q015` à `0.2-q026`, tirage 5, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 12 termes ajoutés dans `docs/glossaire.md` (`ASCII`, `délimiteur`, `enregistrement`, `JSON`, `locale`, `null`, `pattern space`, `plage`, `pretty-print`, `séparateur de champs`, `stream editor`, `TSV`) + complément sur `champ`.
+
+## Module 0.2, chapitre 3 (« Le système Linux ») : complet (23 décembre 2026)
+
+- **7 leçons** dans `00-fondations/02-outils/03-le-systeme-linux/` : `droits`, `sudo-apt`, `path`, `alias-config`, `processus`, `nano`, `archives` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/02-outils/cours/03-le-systeme-linux.mdx` (16 604 mots, 7 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 5 gênants/4 confort corrigés, 14/14 mini-exercices réussis), `contenu.py --executer` **0 bloquant, 1 alerte**.
+- **5 exercices (`0.2-ex10` à `0.2-ex14`, difficulté 1)** dans `ai-engineer/00-fondations/02-outils/exercices/` (`10-droits-et-chmod` à `14-archives-tar-et-zip`) : validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 80–92 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/02-outils/qcm/03-le-systeme-linux.yaml` (14 questions `0.2-q027` à `0.2-q040`, tirage 5, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 17 termes ajoutés dans `docs/glossaire.md` (`archive`, `buffer`, `builtin`, `chmod`, `chown`, `curl`, `droits`, `gestionnaire de paquets`, `nano`, `PID`, `processus`, `shell de connexion`, `signal`, `tar`, `variable shell`, `Vim`, `zsh`).
+
+## Module 0.2, chapitre 4 (« Scripts shell ») : complet (23 décembre 2026)
+
+- **6 leçons** dans `00-fondations/02-outils/04-scripts-shell/` : `script-shell`, `variables-shell`, `conditions-shell`, `ssh-distant`, `fonctions-shell`, `planifier-cron` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/02-outils/cours/04-scripts-shell.mdx` (6 SVG copiés dans `assets/`), relecture Awa (0 bloquant, 4 gênants/8 confort corrigés, 12/12 mini-exercices réussis), `contenu.py --executer` **0 bloquant, 1 alerte**.
+- **4 exercices (`0.2-ex15` à `0.2-ex18`, difficulté 2)** dans `ai-engineer/00-fondations/02-outils/exercices/` (`15-premier-script-et-variables` à `18-cron-planification`) : validés par `check.py --production` (**0 bloquant, 0 alerte**).
+- **QCM** : `ai-engineer/00-fondations/02-outils/qcm/04-scripts-shell.yaml` (`qcm.py --valider` **0 bloquant, 0 alerte**).
+
+## Module 0.2, chapitre 5 (« VS Code et Markdown ») : complet (23 décembre 2026)
+
+- **5 leçons** dans `00-fondations/02-outils/05-vscode-et-markdown/` : `vscode`, `vscode-extensions`, `vscode-git`, `markdown`, `markdown-avance` — toutes relues par un expert indépendant, corrigées, contrôles à 0 bloquant.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/02-outils/cours/05-vscode-et-markdown.mdx` (12 143 mots, 6 SVG copiés dans `assets/` dont `logo-kara.svg`), relecture Awa (0 bloquant, 4 gênants/4 confort corrigés, 10/10 mini-exercices réussis), `contenu.py --executer` **0 bloquant, 1 alerte**.
+- **3 exercices (`0.2-ex19` à `0.2-ex21`, difficulté 2)** dans `ai-engineer/00-fondations/02-outils/exercices/` (`19-vscode-reglages-et-workspace` à `21-markdown-readme-kara`) : validés par `check.py --production --details` (**0 bloquant, 0 alerte**, 82–90 % mutants détectés).
+- **QCM** : `ai-engineer/00-fondations/02-outils/qcm/05-vscode-et-markdown.yaml` (15 questions `0.2-q055` à `0.2-q069`, tirage 5, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
+- **Glossaire** : 15 entrées ajoutées dans `docs/glossaire.md` (`backtick`, `badge`, `Command Palette`, `espace de travail`, `Explorer`, `GFM`, `HTML`, `Markdown`, `Quick Open`, `réglages`, `Source Control`, `staging area`, `terminal intégré`, `texte alternatif`, `untracked`).
+
+## Tâche suivante
+
+1. Validation complète du **module 0.0** et du **module 0.1 (chapitres 1–19)** par le mainteneur (lecture sur la plateforme, et relance de `python outils/production/visuel.py 0.1 --chapitre 19` avec accès à Google Fonts).
+2. Continuer le **module 0.2** (« Outils du développeur ») au **chapitre 6 (« Git sur ton PC »)** : 8 leçons (`pourquoi-git`, `config-git`, `premier-commit`, `historique`, `annuler`, `reset`, `gitignore`, `tags`).
+
+## Aperçu sur la plateforme
+
+- `plateforme/demo/zz-familles/` (id « familles », un chapitre par leçon) et `zz-apercu/` (0.0), non commités, construits par le script `apercu.py` du dossier temporaire de la session (à recréer si perdu : il copie chaque `lecon.mdx` et son `assets/` dans un module de démonstration).
+- `cd plateforme && npm run dev -- -p 3000` puis http://localhost:3000/cours/familles
+- Tests visuels : `python outils/production/visuel.py plateforme/demo/zz-familles`
+
+## Points ouverts pour le mainteneur
+
+- Glossaire : catégories de « modèle » (B) et « injection de prompt » (B) à confirmer.
+- Fiche 0.0 : 7 `TODO(vérifier)` restent dans le chapitre 1 (voir le tableau ci-dessus) ; 5 dans la fiche.

@@ -1,0 +1,246 @@
+<Notion id="itertools" titre="Combiner et enchaîner : itertools">
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets toute la journée. Son neveu Ibrahima note les ventes dans trois listes séparées : le matin, l'après-midi et les commandes par téléphone. Le soir, il veut parcourir toutes ces ventes d'un seul coup pour calculer la recette. S'il utilise l'opérateur `+`, Python fabrique une nouvelle liste en mémoire et recopie chaque élément.
+
+Sur un petit cahier de dix ventes, cette copie passe inaperçue. Sur des milliers de lignes, elle ralentit le programme et consomme de la mémoire vive pour rien. Le lendemain, Fatou veut aussi proposer des formules « beignet et boisson » à ses clients. Ibrahima pourrait écrire deux boucles `for` imbriquées, mais le code devient vite lourd. Comment enchaîner, découper et combiner des collections sans gaspiller de mémoire ?
+
+### Une boîte à outils d'itérateurs
+
+Python propose le module `itertools` dans sa bibliothèque standard[^python-itertools-doc]. Ce module rassemble des outils rapides et économes en mémoire pour parcourir et assembler des collections. Ses fonctions s'utilisent seules ou combinées entre elles comme des briques de construction.
+
+Pour comprendre l'intérêt de `itertools`, regarde ce que ses fonctions renvoient. Contrairement aux listes classiques, elles ne fabriquent pas tout le résultat d'un seul coup. Elles renvoient un **itérateur** (*iterator*), un objet qui produit les éléments un par un à la demande[^python-itertools-doc].
+
+Imagine un distributeur de tickets au guichet d'une gare routière à Abidjan. Le distributeur n'imprime pas mille tickets sur le comptoir avant l'ouverture. Il imprime le ticket suivant uniquement quand un voyageur tire dessus. Cette approche s'appelle l'**évaluation paresseuse** (*lazy evaluation*). On calcule une valeur seulement au moment où la boucle `for` la réclame.
+
+L'analogie a toutefois une limite importante. Sur un rouleau papier, tu vois vite combien de tickets il reste. Avec un itérateur Python, tu ne connais pas sa taille d'avance, car les valeurs ne sont pas encore construites. De plus, une fois tous les tickets tirés, le distributeur est vide. Tu ne peux donc parcourir un itérateur qu'une seule fois.
+
+![Schéma montrant chain, islice, product et combinations sur les listes A et B vers des flux un par un](./assets/itertools-schema.svg)
+
+### Enchaîner plusieurs listes avec chain()
+
+Pour lire les trois listes de ventes de Fatou à la suite, on utilise `chain()`. Cette fonction prend plusieurs itérables en arguments. Elle parcourt d'abord le premier jusqu'à épuisement[^python-itertools-doc]. Ensuite, elle passe automatiquement au suivant sans rien copier en mémoire.
+
+Quand la boucle `for` demande un élément, `chain()` lit simplement la case suivante de la liste active. Aucune nouvelle liste géante n'est créée en RAM. C'est très utile quand tu assembles des données venant de plusieurs sources différentes.
+
+Que se passe-t-il si Ibrahima a déjà rangé ses trois listes dans une grande liste `daily_lists` ? Au lieu de tout déballer à la main, il appelle `chain.from_iterable(daily_lists)`. Cette variante attend un seul argument contenant les sous-listes[^python-itertools-doc]. Elle ouvre chaque sous-liste paresseusement, l'une après l'autre, au fil du parcours.
+
+### Découper un flux avec islice()
+
+Tu connais déjà le découpage par tranches sur les listes avec `sales[0:3]`. Sur un itérateur renvoyé par `chain()`, les crochets ne fonctionnent pas. La fonction `islice()` prend le relais pour extraire une tranche d'un itérable ou d'un itérateur[^python-itertools-doc].
+
+Tu peux appeler `islice(iterable, stop)` pour prendre les premiers éléments. Tu peux aussi écrire `islice(iterable, start, stop)` ou ajouter un pas avec `islice(iterable, start, stop, step)`[^python-itertools-doc]. Si `start` vaut `0` ou `None`, le parcours commence au tout début[^python-itertools-doc]. Si `stop` vaut `None`, la lecture continue jusqu'à épuiser l'itérable[^python-itertools-doc].
+
+Cette fonction sert souvent pour afficher une page de résultats à la fois. Par exemple, tu peux afficher les ventes de l'indice `0` à `5`, puis celles de `5` à `10`. Tu n'as pas besoin de tout charger dans une liste avant de couper.
+
+Attention à une différence majeure avec le slicing classique. La fonction `islice()` refuse les nombres négatifs pour `start`, `stop` ou `step`[^python-itertools-doc]. Un itérateur ne connaît pas sa fin à l'avance, donc il ne peut pas compter en reculant. De plus, même quand `step` saute des éléments, l'itérateur les lit et les consomme jusqu'à `stop`[^python-itertools-doc].
+
+<Exemple titre="Enchaîner les cahiers de Fatou et lire les 3 premières ventes">
+
+```python title="cahiers_sandaga.py"
+from itertools import chain, islice
+
+# Ventes en FCFA selon le moment de la journée
+morning_sales = [500, 1000]
+afternoon_sales = [750, 1500, 2000]
+phone_orders = [3000, 1250]
+
+# Enchaîner trois listes sans créer de copie
+all_sales = chain(morning_sales, afternoon_sales, phone_orders)
+first_three = list(islice(all_sales, 3))
+print("Trois premières ventes :", first_three)
+
+# Lire la suite du même flux (les 2 ventes suivantes)
+next_two = list(islice(all_sales, 2))
+print("Deux ventes suivantes :", next_two)
+
+# Même idée à partir d'une liste de listes
+groups = [morning_sales, afternoon_sales, phone_orders]
+total = sum(chain.from_iterable(groups))
+print("Recette totale :", total, "FCFA")
+```
+
+```text
+Trois premières ventes : [500, 1000, 750]
+Deux ventes suivantes : [1500, 2000]
+Recette totale : 10000 FCFA
+```
+
+Dans la première partie, `chain()` relie les trois listes bout à bout. Le premier `islice()` lit trois éléments et s'arrête. Le second `islice()` reprend exactement là où le premier s'est arrêté, car `all_sales` est un itérateur. Ensuite, `chain.from_iterable(groups)` permet à `sum()` d'additionner les sept montants sans créer de liste intermédiaire.
+
+</Exemple>
+
+### Combiner avec product() et combinations()
+
+Revenons aux menus de Fatou. Elle veut afficher toutes les paires possibles entre ses beignets et ses boissons. En mathématiques, associer chaque élément d'une liste avec chaque élément d'une autre s'appelle le **produit cartésien** (*cartesian product*).
+
+La fonction `product()` remplace avantageusement deux boucles `for` imbriquées[^python-itertools-doc]. Tu lui passes tes listes séparées par des virgules, et elle produit tous les couples sous forme de tuples. L'élément le plus à droite avance en premier, comme les chiffres d'un compteur kilométrique[^python-itertools-doc]. Tu peux aussi passer une seule liste avec `repeat=2` pour la croiser avec elle-même[^python-itertools-doc].
+
+Contrairement à `chain()`, `product()` a besoin de connaître toutes les valeurs pour les associer. Elle consomme donc entièrement les itérables d'entrée et les garde en mémoire avant de démarrer[^python-itertools-doc]. Utilise-la uniquement avec des collections finies.
+
+Parfois, l'ordre ne compte pas et on ne veut pas associer un élément avec lui-même. Fatou veut lancer des sachets « duo de saveurs » contenant deux beignets différents. Si elle met du mil et du coco, c'est le même sachet que coco et mil.
+
+C'est le rôle de `combinations(iterable, r)`[^python-itertools-doc]. Elle produit tous les groupes de taille `r` sans répétition ni doublon d'ordre. Les combinaisons sortent dans l'ordre d'origine de la liste d'entrée[^python-itertools-doc]. Note qu'elle distingue les éléments par leur position dans la liste, pas par leur valeur[^python-itertools-doc]. Si ta liste de départ ne contient pas de doublons, chaque combinaison aura uniquement des valeurs uniques.
+
+<Exemple titre="Composer des formules et des sachets duo">
+
+```python title="menus_sandaga.py"
+from itertools import combinations, product
+
+flavors = ["mil", "coco", "banane"]
+drinks = ["bissap", "gingembre"]
+
+# Toutes les formules (beignet + boisson)
+menus = list(product(flavors, drinks))
+print("Formules :", menus)
+
+# Tous les sachets de 2 saveurs différentes
+duos = list(combinations(flavors, 2))
+print("Sachets duo :", duos)
+
+# Tirer 2 codes de caisse possibles avec les chiffres 1 et 2
+codes = list(product([1, 2], repeat=2))
+print("Codes :", codes)
+```
+
+```text
+Formules : [('mil', 'bissap'), ('mil', 'gingembre'), ('coco', 'bissap'), ('coco', 'gingembre'), ('banane', 'bissap'), ('banane', 'gingembre')]
+Sachets duo : [('mil', 'coco'), ('mil', 'banane'), ('coco', 'banane')]
+Codes : [(1, 1), (1, 2), (2, 1), (2, 2)]
+```
+
+Avec `product()`, les 3 saveurs et les 2 boissons donnent exactement 6 formules. Avec `combinations()`, on obtient seulement 3 sachets duo. En effet, l'ordre ne compte pas et une saveur n'est jamais associée à elle-même. Enfin, `repeat=2` croise `[1, 2]` avec lui-même pour donner les 4 paires possibles.
+
+</Exemple>
+
+<Exemple titre="Attention à l'épuisement d'un itérateur">
+
+```python title="epuisement.py"
+from itertools import chain
+
+morning = [500, 1000]
+afternoon = [750]
+
+stream = chain(morning, afternoon)
+
+# Premier parcours : l'itérateur donne ses 3 valeurs
+print("Premier tour :", list(stream))
+
+# Deuxième parcours : le distributeur est déjà vide
+print("Deuxième tour :", list(stream))
+```
+
+```text
+Premier tour : [500, 1000, 750]
+Deuxième tour : []
+```
+
+Le premier appel à `list(stream)` consomme tous les éléments produits par `chain()`. Au second appel, l'itérateur est arrivé au bout de son parcours et renvoie une liste vide.
+
+</Exemple>
+
+<Erreur titre="La deuxième boucle n'affiche rien">
+
+**Symptôme :** Tu ranges le résultat de `chain()` ou `product()` dans une variable. Tu la parcours une première fois, puis une deuxième boucle `for` dessus n'affiche rien.
+
+**Cause :** Une fonction de `itertools` renvoie un itérateur à usage unique, pas une liste. Le premier parcours le vide complètement.
+
+**Correction :** Si tu dois relire les mêmes données plusieurs fois, convertis-les d'abord avec `list()`. Sinon, rappelle simplement la fonction `itertools`.
+
+```python
+from itertools import chain
+
+all_sales = list(chain([500, 1000], [750]))
+print(sum(all_sales))
+print(len(all_sales))
+```
+
+```text
+2250
+3
+```
+
+</Erreur>
+
+<Erreur titre="ValueError avec des indices négatifs dans islice()">
+
+**Symptôme :** `islice(sales, -2, None)` lève une exception `ValueError`.
+
+**Cause :** Contrairement au slicing sur une liste, `islice()` ne permet pas de compter depuis la fin avec un nombre négatif[^python-itertools-doc].
+
+**Correction :** Utilise des indices positifs ou nuls. Pour un petit flux, convertis d'abord en liste avant d'utiliser les crochets négatifs.
+
+```python
+from itertools import islice
+
+sales = [500, 1000, 750, 1500]
+# Prendre les éléments d'indice 1 à 3 exclu
+print(list(islice(sales, 1, 3)))
+```
+
+```text
+[1000, 750]
+```
+
+</Erreur>
+
+<MiniExercice id="itertools-1">
+
+À partir de `morning = [500, 1000]` et `afternoon = [750, 1500, 2000]`, écris un court script. Il doit enchaîner les deux listes avec `chain()`, puis récupérer et afficher la liste des 3 premières ventes avec `islice()`.
+
+<Solution>
+
+```python
+from itertools import chain, islice
+
+morning = [500, 1000]
+afternoon = [750, 1500, 2000]
+
+combined = chain(morning, afternoon)
+first_three = list(islice(combined, 3))
+print(first_three)
+```
+
+```text
+[500, 1000, 750]
+```
+
+`chain()` relie `morning` et `afternoon` dans un seul itérateur. Ensuite, `islice(combined, 3)` s'arrête après le troisième élément pour produire `[500, 1000, 750]`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="itertools-2">
+
+Fatou propose les saveurs `flavors = ["mil", "coco", "banane"]`. Elle veut préparer des sachets contenant 2 saveurs différentes, sans doublon d'ordre. Doit-elle utiliser `product()` ou `combinations()` ? Écris le code et vérifie la liste affichée.
+
+<Solution>
+
+Elle doit utiliser `combinations()` car l'ordre ne compte pas et chaque saveur apparaît au plus une fois par sachet.
+
+```python
+from itertools import combinations
+
+flavors = ["mil", "coco", "banane"]
+duos = list(combinations(flavors, 2))
+print(duos)
+```
+
+```text
+[('mil', 'coco'), ('mil', 'banane'), ('coco', 'banane')]
+```
+
+Le programme affiche `[('mil', 'coco'), ('mil', 'banane'), ('coco', 'banane')]`, soit 3 sachets différents.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Les fonctions de `itertools` renvoient des itérateurs : ils produisent les valeurs une à une et s'épuisent vite.
+- `chain(a, b)` et `chain.from_iterable(groups)` enchaînent plusieurs itérables bout à bout sans copier les listes.
+- `islice()` découpe un itérable ou un itérateur avec des indices positifs ou nuls uniquement.
+- `product()` calcule toutes les paires entre plusieurs listes finies, et `combinations()` forme des groupes de taille fixe sans répétition.
+
+</Notion>
+
+[^python-itertools-doc]: Python Software Foundation, [« itertools — Functions creating iterators for efficient looping »](https://docs.python.org/3/library/itertools.html) (anglais), consultée le 9 décembre 2026.

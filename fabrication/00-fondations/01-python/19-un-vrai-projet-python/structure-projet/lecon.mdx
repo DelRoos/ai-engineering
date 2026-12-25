@@ -1,0 +1,283 @@
+<Notion id="structure-projet" titre="La structure d'un projet Python : src, tests, docs">
+
+Au marché de Sandaga, à Dakar, l'application de suivi des ventes de Fatou prend de l'ampleur. Ibrahima a commencé avec un seul script. Aujourd'hui, le dossier contient plusieurs modules, des tests et des relevés de ventes. Tout vit au même endroit, sans classement. Quand Ibrahima lance Python depuis ce dossier, il doute : exécute-t-il le package installé ou une vieille copie oubliée ?
+
+Pour éviter cette confusion, les projets Python suivent une organisation précise. Tout part d'un dossier principal appelé la **racine** (*root directory*). C'est le premier niveau du projet, qui contient les fichiers de repère et les grands sous-dossiers.
+
+### La racine et ses fichiers de repère
+
+La racine d'un projet rassemble uniquement les fichiers qui décrivent et pilotent l'ensemble. Le fichier `pyproject.toml` regroupe les métadonnées du projet. On y trouve son nom, sa version, sa description, sa licence et la version de Python requise[^packaging-projects]. Juste à côté, un fichier `LICENSE` indique les conditions d'utilisation du code[^packaging-projects].
+
+Deux autres fichiers vivent à la racine : `README.md` présente le projet, et `.gitignore` liste les fichiers ignorés. Aucun module de calcul métier ni aucun fichier de test ne traîne directement à ce niveau.
+
+### Le piège du flat layout et la réponse du src layout
+
+Quand un projet grandit, deux façons de ranger le code existent. Dans le **flat layout** (organisation à plat), la configuration et les packages importables sont posés à la racine[^src-vs-flat]. Cette disposition paraît simple au début, car on peut importer le package sans rien installer[^src-vs-flat].
+
+Elle cache pourtant deux pièges liés au fonctionnement de Python. D'abord, en mode interactif ou avec `python -m` (hors option `-P`), Python place le dossier courant en tête de `sys.path`[^src-vs-flat]. Si tu le lances depuis la racine, il charge donc le dossier local avant le package installé[^src-vs-flat]. Ensuite, en mode développement (**editable install**), le flat layout ajoute parfois les fichiers de la racine au chemin d'import[^src-vs-flat]. Des imports semblent alors marcher chez toi, mais échouent après une installation normale[^src-vs-flat].
+
+Le **src layout** règle ces deux problèmes en déplaçant tout le code importable dans un sous-dossier `src/`[^src-vs-flat]. À l'intérieur, on crée un dossier au nom du package, par exemple `src/sandaga_ventes/`. On y place un fichier `__init__.py` pour en faire un package régulier[^packaging-projects]. Ainsi, le dossier courant ne contient plus directement `sandaga_ventes`. Python est obligé d'utiliser le package installé[^src-vs-flat].
+
+En contrepartie, tu dois installer le projet (souvent avec `pip install -e .`) ou étendre `PYTHONPATH` avant de le lancer[^src-vs-flat].
+
+### Séparer les tests dans `tests/`
+
+Les tests automatiques vérifient ton programme sans faire partie du code livré aux utilisateurs. On les place donc dans un dossier `tests/` séparé, au même niveau que `src/`[^pytest-goodpractices]. L'outil `pytest` parcourt récursivement les dossiers à la recherche de fichiers `test_*.py` ou `*_test.py`[^pytest-goodpractices]. Dans ces fichiers, il collecte les fonctions préfixées par `test` et les méthodes `test_*` des classes `Test*` sans `__init__`[^pytest-goodpractices].
+
+Placer `tests/` hors de `src/` permet de lancer `pytest` contre le package installé dans `.venv`[^pytest-goodpractices]. C'est l'organisation recommandée pour le développement. Tu installes ton package en editable install avec `pytest` dans `.venv`. Tu modifies ensuite le code dans `src/` et tu relances `pytest` aussitôt[^pytest-goodpractices].
+
+Sans editable install, il faut étendre le chemin de recherche. Tu peux lancer `PYTHONPATH=src pytest` ou configurer `pythonpath = ["src"]` dans `pytest.toml`[^pytest-goodpractices].
+
+### Présenter dans `README.md` et détailler dans `docs/`
+
+Un code clair reste difficile à reprendre six mois plus tard sans explications[^writethedocs-guide]. Le fichier `README.md` à la racine est souvent la première page vue par un visiteur. Les plateformes d'hébergement l'affichent automatiquement en HTML dès l'ouverture du dépôt[^writethedocs-guide]. Un bon `README.md` va à l'essentiel. Il explique le problème résolu, comment l'installer, un court exemple d'utilisation et la licence[^writethedocs-guide].
+
+Quand le projet s'étoffe, tout mettre dans le `README.md` le rend illisible. On crée alors un dossier `docs/` à la racine. Il reçoit les guides détaillés, l'architecture ou les choix techniques. Le `README.md` sert de vitrine rapide, et `docs/` accueille le manuel complet.
+
+### Garder un dépôt propre avec `.gitignore`
+
+Dans ton dossier de travail, Python et tes outils créent des fichiers locaux. On y trouve l'environnement virtuel `.venv/`, les caches `__pycache__/` ou des fichiers `.pyc`. Tu ne dois pas envoyer ces fichiers générés dans Git. Un fichier **.gitignore** placé à la racine liste les fichiers non suivis que Git doit ignorer[^git-gitignore]. Il est lui-même suivi par Git pour que toute personne qui clone le dépôt partage ces règles[^git-gitignore].
+
+Dans un `.gitignore`, une ligne qui commence par `#` est un commentaire[^git-gitignore]. Une barre oblique `/` à la fin d'un motif cible uniquement un dossier et son contenu[^git-gitignore]. C'est le cas pour `.venv/` ou `__pycache__/`. Attention : `.gitignore` ne s'applique qu'aux fichiers non suivis[^git-gitignore]. Si un fichier est déjà suivi dans Git (module 0.2), il reste suivi. Il faut alors le retirer avec `git rm --cached`[^git-gitignore].
+
+### L'analogie de l'étal au marché
+
+Imagine l'étal de beignets de Fatou à Sandaga. Derrière le comptoir, elle range les ingrédients et la caisse dans des bacs fermés : c'est `src/`. Sur une tablette à part, elle garde les échantillons pour goûter la cuisson : c'est `tests/`. Devant l'étal, une pancarte affiche le nom, les prix et comment commander : c'est `README.md`. Sous le comptoir, un classeur rassemble les recettes détaillées et les comptes : c'est `docs/`.
+
+Enfin, une poubelle reçoit les emballages vides à ne pas garder : c'est `.gitignore`. Cette image a une limite. Au marché, Fatou peut poser un bac n'importe où et s'y retrouver. Avec Python et `pytest`, les règles d'import (`sys.path`, `__init__.py`, `test_*.py`) sont strictes. Si tu déplaces un dossier sans installer le package ni régler `PYTHONPATH`, l'outil ne le trouve plus.
+
+![Organisation d'un projet Python en src layout autour de la racine : 1. Racine (pyproject.toml, README.md, .gitignore), 2. src/sandaga_ventes/, 3. tests/test_sales.py hors du code, 4. docs/ et 5. .venv/ ignoré par Git en pointillés](./assets/structure-projet-schema.svg)
+
+<Exemple titre="Exemple 1 : construire et inspecter une arborescence en src layout">
+
+Ce script crée l'arborescence du projet `sandaga-ventes` dans un dossier temporaire. Il affiche ensuite tous les dossiers et fichiers générés.
+
+```python title="build_layout.py"
+import tempfile
+from pathlib import Path
+
+# Créer les dossiers et fichiers types d'un projet en src layout
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir) / "sandaga-ventes"
+    package_dir = root / "src" / "sandaga_ventes"
+    tests_dir = root / "tests"
+    docs_dir = root / "docs"
+
+    for folder in (package_dir, tests_dir, docs_dir):
+        folder.mkdir(parents=True, exist_ok=True)
+
+    files = [
+        root / "pyproject.toml",
+        root / "README.md",
+        root / ".gitignore",
+        package_dir / "__init__.py",
+        package_dir / "sales.py",
+        tests_dir / "test_sales.py",
+        docs_dir / "guide.md",
+    ]
+    for file_path in files:
+        file_path.write_text("", encoding="utf-8")
+
+    # Afficher chaque chemin relatif trié sans tenir compte de la casse
+    for path in sorted(root.rglob("*"), key=lambda p: p.as_posix().lower()):
+        label = f"{path.relative_to(root).as_posix()}"
+        if path.is_dir():
+            label += "/"
+        print(label)
+```
+
+```text
+.gitignore
+docs/
+docs/guide.md
+pyproject.toml
+README.md
+src/
+src/sandaga_ventes/
+src/sandaga_ventes/__init__.py
+src/sandaga_ventes/sales.py
+tests/
+tests/test_sales.py
+```
+
+La sortie montre quatre zones bien séparées sous la racine. On distingue les fichiers de repère, le package dans `src/sandaga_ventes/`, les tests dans `tests/` et les guides dans `docs/`. Le module `tempfile` simule le projet sans rien laisser sur ton disque.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : voir pourquoi le src layout évite l'import accidentel">
+
+Ce script compare ce que `importlib.util.find_spec` trouve en flat layout et en src layout.
+
+```python title="compare_layouts.py"
+import importlib.util
+import sys
+import tempfile
+from pathlib import Path
+
+
+def create_package(base_dir: Path, message: str) -> None:
+    """Crée un package minimal sandaga_ventes dans base_dir."""
+    pkg = base_dir / "sandaga_ventes"
+    pkg.mkdir(parents=True, exist_ok=True)
+    (pkg / "__init__.py").write_text(f'LABEL = "{message}"\n', encoding="utf-8")
+
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    tmp_path = Path(tmp_dir)
+
+    # Cas 1 : flat layout à la racine du projet
+    flat_root = tmp_path / "flat_project"
+    create_package(flat_root, "copie locale non installée")
+
+    # Cas 2 : src layout, le package est rangé dans src/
+    src_root = tmp_path / "src_project"
+    create_package(src_root / "src", "code dans src/")
+
+    for name, cwd in (("flat layout", flat_root), ("src layout", src_root)):
+        # Simuler la présence du dossier courant en tête de sys.path
+        sys.path.insert(0, str(cwd))
+        spec = importlib.util.find_spec("sandaga_ventes")
+        sys.path.pop(0)
+        found = spec.origin if spec else "aucun import accidentel"
+        print(f"{name} -> {Path(found).name if spec else found}")
+```
+
+```text
+flat layout -> __init__.py
+src layout -> aucun import accidentel
+```
+
+La fonction `importlib.util.find_spec` cherche un module dans `sys.path` sans l'exécuter. Elle renvoie `None` si elle ne trouve rien, ou un objet dont l'attribut `.origin` contient le chemin du fichier repéré.
+
+En flat layout, Python repère le package dès que le dossier courant est la racine, même sans installation. En src layout, la racine ne contient pas directement `sandaga_ventes`. Python ne peut donc pas l'importer par erreur.
+
+</Exemple>
+
+<Erreur titre="ModuleNotFoundError au lancement de pytest en src layout">
+
+**Symptôme :** tu lances `pytest` à la racine et Python affiche `ModuleNotFoundError: No module named 'sandaga_ventes'`.
+
+**Cause :** en src layout, `src/` n'est pas dans `sys.path` tant que le package n'est pas installé dans `.venv`[^src-vs-flat].
+
+**Correction :** active `.venv` puis installe le projet en editable install, ou ajoute `src` au chemin de `pytest`[^pytest-goodpractices] :
+
+```bash
+python -m pip install -e .
+pytest
+```
+
+Sans editable install, lance `PYTHONPATH=src pytest` dans ton terminal Ubuntu. Tu peux aussi créer un fichier `pytest.toml` à la racine avec cette configuration[^pytest-goodpractices] :
+
+```toml title="pytest.toml"
+[pytest]
+pythonpath = ["src"]
+```
+
+</Erreur>
+
+<Erreur titre="Des fichiers de .venv/ ou __pycache__/ restent visibles dans git status">
+
+**Symptôme :** tu as ajouté `.venv/` et `__pycache__/` dans `.gitignore`, mais `git status` signale encore des fichiers dedans.
+
+**Cause :** ces fichiers existaient dans Git avant le `.gitignore`. Or `.gitignore` n'affecte pas les fichiers déjà suivis[^git-gitignore].
+
+**Correction :** si ton dépôt utilise Git (module 0.2), retire ces chemins de la zone de suivi. Enregistre ensuite un **commit**[^git-gitignore] :
+
+```bash
+git rm -r --cached .venv
+git commit -m "Ignorer .venv"
+```
+
+Si tu veux retirer plusieurs dossiers d'un coup sans erreur quand l'un manque, ajoute `--ignore-unmatch` à `git rm -r --cached`.
+
+</Erreur>
+
+<MiniExercice id="structure-projet-1">
+
+Voici l'arborescence d'un projet proposé par un camarade à Abidjan pour suivre des livraisons :
+
+```text
+abidjan-colis/
+├── abidjan_colis/
+│   ├── __init__.py
+│   └── tarifs.py
+├── tests/
+│   └── tarifs_checks.py
+├── docs/
+│   └── guide.md
+├── pyproject.toml
+├── LICENSE
+├── README.md
+└── .gitignore
+```
+
+Repère deux problèmes dans cette structure et explique comment les corriger.
+
+<Solution>
+
+1. Le package `abidjan_colis/` est placé à la racine (flat layout). Déplace-le dans `src/abidjan_colis/` pour passer au src layout et éviter les imports accidentels.
+2. Le fichier `tests/tarifs_checks.py` ne suit pas la convention de `pytest` (`test_*.py` ou `*_test.py`). Renomme-le en `tests/test_tarifs.py` pour que `pytest` le découvre automatiquement.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="structure-projet-2">
+
+Écris une fonction `check_project_layout(root: Path) -> list[str]`. Elle vérifie la présence de `src`, `tests`, `docs`, `README.md`, `pyproject.toml` et `.gitignore`. Elle renvoie la liste des noms manquants, dans cet ordre. Teste-la sur un dossier temporaire où il manque `docs` et `.gitignore`.
+
+<Solution>
+
+Parcours la liste des éléments attendus et garde ceux dont `(root / item).exists()` vaut `False` :
+
+```python title="check_layout.py"
+import tempfile
+from pathlib import Path
+
+EXPECTED_ITEMS = [
+    "src",
+    "tests",
+    "docs",
+    "README.md",
+    "pyproject.toml",
+    ".gitignore",
+]
+
+
+def check_project_layout(root: Path) -> list[str]:
+    """Renvoie les éléments obligatoires absents à la racine du projet."""
+    return [item for item in EXPECTED_ITEMS if not (root / item).exists()]
+
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    project_root = Path(tmp_dir) / "projet_test"
+    (project_root / "src").mkdir(parents=True)
+    (project_root / "tests").mkdir()
+    (project_root / "README.md").write_text("# Projet\n", encoding="utf-8")
+    (project_root / "pyproject.toml").write_text("", encoding="utf-8")
+
+    print(check_project_layout(project_root))
+```
+
+```text
+['docs', '.gitignore']
+```
+
+La fonction repère bien les deux éléments absents (`docs` et `.gitignore`) sans modifier le reste du dossier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- La **racine** regroupe `pyproject.toml`, `README.md`, `LICENSE` et `.gitignore`, sans code applicatif mélangé.
+- Le **src layout** range le package importable dans `src/<package>/__init__.py` pour éviter les imports accidentels.
+- Le dossier `tests/` reste hors de `src/` et contient des fichiers `test_*.py` lancés sur le package installé.
+- `README.md` présente le projet à la racine, `docs/` rassemble les guides détaillés, et `.gitignore` exclut `.venv/` et `__pycache__/`.
+
+</Notion>
+
+[^src-vs-flat]: Python Packaging Authority (PyPA), [« src layout vs flat layout - Python Packaging User Guide »](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/) (anglais), consultée le 18 décembre 2026.
+[^packaging-projects]: Python Packaging Authority (PyPA), [« Packaging Python Projects - Python Packaging User Guide »](https://packaging.python.org/en/latest/tutorials/packaging-projects/) (anglais), consultée le 18 décembre 2026.
+[^pytest-goodpractices]: pytest, [« Good Integration Practices - pytest documentation »](https://docs.pytest.org/en/stable/explanation/goodpractices.html) (anglais), consultée le 18 décembre 2026.
+[^writethedocs-guide]: Write the Docs, [« How to write software documentation — Write the Docs »](https://www.writethedocs.org/guide/writing/beginners-guide-to-docs/) (anglais), consultée le 18 décembre 2026.
+[^git-gitignore]: Git, [« Git - gitignore Documentation »](https://git-scm.com/docs/gitignore) (anglais), consultée le 18 décembre 2026.

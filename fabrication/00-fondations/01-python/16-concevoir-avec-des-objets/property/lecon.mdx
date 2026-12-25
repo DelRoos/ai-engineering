@@ -1,0 +1,327 @@
+<Notion id="property" titre="Des attributs calculés : property">
+
+Au marché de Sandaga, à Dakar, Fatou suit ses fournées de beignets dans une classe `BeignetBatch`. Chaque lot possède une quantité (`quantity`) et un prix unitaire (`price`) en francs CFA. Si tu calcules `self.total = quantity * price` une seule fois dans `__init__`, un problème apparaît vite. Dès qu'Ibrahima ajuste la quantité après une nouvelle cuisson, `lot.total` reste figé à l'ancien montant. De plus, rien n'empêche d'écrire `lot.price = -150` par erreur.
+
+Tu pourrais remplacer `lot.total` par une méthode `lot.total()`. Mais si d'autres parties du programme lisent déjà `lot.total` comme un attribut, ce changement casse tout ce code. Python résout ce dilemme avec la fonction intégrée `property()`[^python-doc-functions]. Elle permet d'exposer un calcul ou un contrôle derrière une simple lecture ou écriture d'attribut[^python-doc-descriptor].
+
+### Transformer une méthode en attribut calculé
+
+Une **property** (en français : propriété gérée) associe des fonctions à un nom d'attribut. Pour créer un attribut calculé, tu places le décorateur `@property` (qui transforme une méthode) juste au-dessus de ta méthode. Cette méthode devient alors un **getter** (fonction de lecture)[^python-doc-functions].
+
+Sous le capot, Python passe ta méthode à la fonction `property()` comme fonction de lecture (`fget`). À la place d'une simple méthode, la classe reçoit un objet `property` capable d'intercepter l'accès par le point[^python-doc-functions].
+
+Quand tu écris `lot.total` sans parenthèses, Python appelle automatiquement cette méthode et renvoie son résultat[^python-doc-functions]. Si `quantity` ou `price` change entre deux lectures, `lot.total` renvoie toujours le montant exact. Tu gardes ainsi une seule source de vérité pour tes données. Rien n'est stocké en double, car le résultat est recalculé à chaque accès[^python-doc-descriptor].
+
+Une **property** copie aussi la docstring de sa méthode de lecture si tu n'en fournis pas d'autre[^python-doc-functions]. Un appel à `help(BeignetBatch.total)` affiche donc directement la documentation que tu as écrite.
+
+### Protéger un attribut en lecture seule
+
+Par défaut, `@property` ne définit que la lecture. La fonction interne d'écriture (`fset`) reste à `None`. Cet attribut devient donc un attribut en lecture seule[^python-doc-functions].
+
+Si quelqu'un essaie d'écrire `lot.total = 5000`, Python refuse et lève une exception `AttributeError`[^python-doc-descriptor]. Fatou garde ainsi la garantie que personne ne peut falsifier le total calculé d'un lot. Sans cette protection, une faute de frappe ou une affectation directe écraserait le montant calculé par une valeur incohérente.
+
+### Valider une affectation avec un setter
+
+Souvent, tu veux autoriser la modification d'un attribut, mais en contrôlant sa valeur. Par exemple, le prix unitaire d'un beignet doit rester strictement positif. Un objet **property** possède une méthode `setter` utilisable comme décorateur[^python-doc-functions].
+
+Tu ajoutes alors une seconde méthode décorée par `@price.setter` juste après la première. Ce décorateur crée une nouvelle copie de la property en y ajoutant la fonction d'écriture (`fset`). Cette fonction joue le rôle de **setter** (fonction d'écriture)[^python-doc-functions]. Elle reçoit l'instance `self` et la nouvelle valeur proposée.
+
+Attention à une règle stricte : la méthode du setter doit porter exactement le même nom que la property d'origine[^python-doc-functions]. Ici, les deux méthodes s'appellent donc `price`. Si la nouvelle valeur est négative ou nulle, le setter lève une `ValueError`. Cette exception signale un argument du bon type, mais avec une valeur invalide[^python-doc-exceptions].
+
+### Le stockage interne dans `_attribut`
+
+Où le setter range-t-il la valeur une fois qu'il l'a validée ? S'il écrivait `self.price = value`, Python rappellerait aussitôt le setter de `price`. Ce setter écrirait à nouveau `self.price = value`, en boucle infinie. L'interpréteur impose une profondeur maximale d'appels et plante alors avec une `RecursionError`[^python-doc-exceptions].
+
+Pour éviter ce piège, tu stockes la donnée réelle dans un attribut interne préfixé par un tiret bas, comme `self._price`. Comme vu au chapitre précédent, ce tiret bas signale un détail interne. Les autres développeurs ne doivent pas y toucher directement. Le getter lit `self._price` et le setter écrit dans `self._price`[^python-doc-descriptor].
+
+Dans le constructeur `__init__`, écris `self.price = price` au lieu de `self._price = price`. Ainsi, même la création de l'objet passe par le setter et profite de la validation dès le départ. Si quelqu'un tente de créer `BeignetBatch(10, -50)`, le setter lève `ValueError` et la création de l'objet échoue aussitôt.
+
+C'est comme une balance électronique posée sur l'étal de Fatou. Quand elle ajoute des beignets sur le plateau, l'écran recalcule et affiche le total en direct. Personne ne peut écrire un faux total à la main sur l'afficheur. L'analogie s'arrête au setter : en Python, une property peut aussi recevoir une nouvelle valeur et la vérifier avant de l'enregistrer.
+
+![Fonctionnement d'une property Python : lecture via getter, écriture validée via setter vers _price, et blocage en écriture sans setter](./assets/property-schema.svg)
+
+Le schéma ci-dessus résume les trois chemins possibles. La lecture passe par `@property`, l'écriture validée passe par `.setter` vers `_price`, et une property sans setter bloque l'écriture.
+
+### Quand utiliser `@property` selon PEP 8
+
+En Python, on n'écrit pas de getters et de setters pour chaque attribut par réflexe. Le guide de style PEP 8 conseille d'exposer directement les attributs simples sans accesseurs inutiles[^pep-0008]. Tu commences donc avec un attribut normal comme `self.quantity`. Tant qu'aucune règle de validation ne s'applique à lui, un attribut direct reste plus simple et plus lisible.
+
+Si un besoin de calcul ou de validation apparaît plus tard, tu transformes cet attribut en property[^pep-0008]. Le code qui utilise ta classe continue de fonctionner sans aucune modification[^python-doc-descriptor]. Tu n'as pas besoin de tout prévoir dès le premier jour. Tu peux aussi définir un `@nom.deleter` pour `del`[^python-doc-functions].
+
+<Attention titre="Évite les calculs lents dans une property">
+
+PEP 8 déconseille d'utiliser une property pour des opérations coûteuses. Quand quelqu'un lit `lot.total`, cette syntaxe lui laisse croire que la lecture est immédiate[^pep-0008]. Ton calcul doit lire un gros fichier ou parcourir des millions de lignes ? Écris plutôt une méthode explicite comme `compute_total()`.
+
+</Attention>
+
+<Exemple titre="Exemple 1 : attribut calculé à la volée et lecture seule">
+
+```python title="beignet_total.py"
+class BeignetBatch:
+    """Lot de beignets avec un total calculé à la volée."""
+
+    def __init__(self, quantity: int, price: int) -> None:
+        self.quantity = quantity
+        self.price = price
+
+    @property
+    def total(self) -> int:
+        """Renvoie la valeur totale du lot en FCFA."""
+        return self.quantity * self.price
+
+
+lot = BeignetBatch(20, 100)
+print(f"Total initial : {lot.total} FCFA")
+
+# Fatou ajoute 10 beignets au lot
+lot.quantity = 30
+print(f"Total après ajout : {lot.total} FCFA")
+
+# Tenter de modifier une property sans setter lève AttributeError
+try:
+    lot.total = 5000
+except AttributeError as error:
+    print(f"Modification refusée : {error}")
+```
+
+```text
+Total initial : 2000 FCFA
+Total après ajout : 3000 FCFA
+Modification refusée : property 'total' of 'BeignetBatch' object has no setter
+```
+
+Quand `lot.quantity` passe de `20` à `30`, la lecture de `lot.total` renvoie `3000` sans aucun recalcul manuel. L'affectation `lot.total = 5000` est bloquée et lève une `AttributeError`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : valider le prix avec un setter et _price">
+
+```python title="beignet_setter.py"
+class BeignetBatch:
+    """Lot de beignets avec validation du prix unitaire."""
+
+    def __init__(self, quantity: int, price: int) -> None:
+        self.quantity = quantity
+        # Passe par le setter pour valider dès la création
+        self.price = price
+
+    @property
+    def price(self) -> int:
+        """Prix unitaire d'un beignet en FCFA."""
+        return self._price
+
+    @price.setter
+    def price(self, value: int) -> None:
+        if value <= 0:
+            raise ValueError("Le prix doit être strictement positif.")
+        self._price = value
+
+    @property
+    def total(self) -> int:
+        return self.quantity * self._price
+
+
+lot = BeignetBatch(15, 100)
+print(f"Prix unitaire : {lot.price} FCFA, total : {lot.total} FCFA")
+
+lot.price = 150
+print(f"Nouveau prix : {lot.price} FCFA, total : {lot.total} FCFA")
+
+# Un prix négatif ou nul est rejeté immédiatement
+try:
+    lot.price = -50
+except ValueError as error:
+    print(f"Erreur capturée : {error}")
+```
+
+```text
+Prix unitaire : 100 FCFA, total : 1500 FCFA
+Nouveau prix : 150 FCFA, total : 2250 FCFA
+Erreur capturée : Le prix doit être strictement positif.
+```
+
+Le setter protège `lot.price` aussi bien à la création qu'à la modification. La valeur validée reste rangée dans `self._price` tandis que `lot.total` utilise ce nouvel état.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : ajouter une règle sans casser le code client">
+
+Au début, Ibrahima stocke simplement `price` et `quantity` en attributs publics. Plus tard, Fatou décide d'appliquer un prix minimum de `50` FCFA par beignet. Grâce à `@property`, tu ajoutes ce contrôle sans changer une seule ligne du code qui lit `lot.price`.
+
+```python title="evolution_sans_casse.py"
+class BeignetBatch:
+    def __init__(self, quantity: int, price: int) -> None:
+        self.quantity = quantity
+        self.price = price
+
+    @property
+    def price(self) -> int:
+        return self._price
+
+    @price.setter
+    def price(self, value: int) -> None:
+        if value < 50:
+            raise ValueError("Le prix minimum est de 50 FCFA.")
+        self._price = value
+
+
+def print_receipt(batch: BeignetBatch) -> None:
+    # Ce code n'a pas changé : il lit toujours batch.price
+    print(f"{batch.quantity} beignets à {batch.price} FCFA")
+
+
+morning_batch = BeignetBatch(25, 100)
+print_receipt(morning_batch)
+
+try:
+    BeignetBatch(25, 30)
+except ValueError as error:
+    print(f"Règle appliquée : {error}")
+```
+
+```text
+25 beignets à 100 FCFA
+Règle appliquée : Le prix minimum est de 50 FCFA.
+```
+
+La fonction `print_receipt()` continue d'utiliser `batch.price` comme un simple attribut. Elle profite pourtant de la nouvelle règle de validation ajoutée dans `BeignetBatch`.
+
+</Exemple>
+
+<Erreur titre="RecursionError : oublier le tiret bas devant l'attribut interne">
+
+Si tu écris `self.price = value` à l'intérieur du setter de `price`, le setter s'appelle lui-même indéfiniment. Python finit par interrompre le programme avec une `RecursionError`[^python-doc-exceptions].
+
+```python title="erreur_recursion.py"
+class BeignetBatch:
+    def __init__(self, price: int) -> None:
+        self.price = price
+
+    @property
+    def price(self) -> int:
+        return self._price
+
+    @price.setter
+    def price(self, value: int) -> None:
+        # Erreur : self.price rappelle ce même setter en boucle
+        self.price = value
+
+
+BeignetBatch(100)
+```
+
+```text
+RecursionError: maximum recursion depth exceeded
+```
+
+Pour corriger ce bug, utilise toujours `self._price` à l'intérieur du getter et du setter[^python-doc-descriptor]. Garde `self.price` uniquement pour les appels depuis l'extérieur et dans `__init__`.
+
+</Erreur>
+
+<Erreur titre="Donner un nom différent à la méthode du setter">
+
+Si la méthode décorée par `@price.setter` porte un autre nom que `price`, Python crée deux attributs distincts dans la classe. L'affectation `lot.price = 200` échoue alors avec `AttributeError` comme s'il n'y avait pas de setter[^python-doc-functions].
+
+```python title="mauvais_nom_setter.py"
+class BeignetBatch:
+    def __init__(self, price: int) -> None:
+        self._price = price
+
+    @property
+    def price(self) -> int:
+        return self._price
+
+    @price.setter
+    def set_price(self, value: int) -> None:
+        self._price = value
+
+
+lot = BeignetBatch(100)
+lot.price = 200
+```
+
+```text
+AttributeError: property 'price' of 'BeignetBatch' object has no setter
+```
+
+La correction consiste à nommer les deux méthodes exactement `price`[^python-doc-functions].
+
+</Erreur>
+
+<MiniExercice id="property-1">
+
+Dans une classe `MangoCrate` (caisse de mangues à Abidjan), `__init__` reçoit `weight_kg: float` et `price_per_kg: int`. Aujourd'hui, `weight_kg` est un attribut public simple. Ajoute une `@property` pour `weight_kg` avec un `@weight_kg.setter`. Ce setter lève une `ValueError` si le poids vaut `0` ou moins. Garde aussi une property `total_price` en lecture seule calculée avec `weight_kg * price_per_kg`.
+
+<Solution>
+
+```python title="mango_crate.py"
+class MangoCrate:
+    def __init__(self, weight_kg: float, price_per_kg: int) -> None:
+        self.weight_kg = weight_kg
+        self.price_per_kg = price_per_kg
+
+    @property
+    def weight_kg(self) -> float:
+        return self._weight_kg
+
+    @weight_kg.setter
+    def weight_kg(self, value: float) -> None:
+        if value <= 0:
+            raise ValueError("Le poids doit être strictement positif.")
+        self._weight_kg = value
+
+    @property
+    def total_price(self) -> float:
+        return self._weight_kg * self.price_per_kg
+```
+
+Le constructeur passe par `self.weight_kg = weight_kg` pour déclencher la validation dès l'instanciation. La donnée réelle est rangée dans `self._weight_kg` pour éviter la boucle infinie. Enfin, `total_price` n'a pas de setter et reste donc en lecture seule.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="property-2">
+
+Ibrahima veut suivre la caisse quotidienne d'un stand de jus de bissap. Écris une classe `DailyStand` avec un attribut `revenue` (recette en FCFA) validé comme positif ou nul (`>= 0`, sinon `ValueError`). Ajoute une property en lecture seule `net_profit`. Elle renvoie la recette moins `1500` FCFA de frais fixes, sans jamais descendre sous `0` (indice : utilise `max(0, ...)`).
+
+<Solution>
+
+```python title="daily_stand.py"
+class DailyStand:
+    def __init__(self, revenue: int) -> None:
+        self.revenue = revenue
+
+    @property
+    def revenue(self) -> int:
+        return self._revenue
+
+    @revenue.setter
+    def revenue(self, value: int) -> None:
+        if value < 0:
+            raise ValueError("La recette ne peut pas être négative.")
+        self._revenue = value
+
+    @property
+    def net_profit(self) -> int:
+        return max(0, self._revenue - 1500)
+```
+
+Ici, `revenue` peut valoir `0` si aucune vente n'a eu lieu, donc on rejette uniquement `value < 0`. La property `net_profit` se calcule à la volée à chaque lecture et bloque toute modification directe.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `@property` transforme une méthode en **getter** appelé automatiquement à la lecture d'un attribut, sans parenthèses.
+- Sans setter, une **property** est en lecture seule : toute affectation lève une `AttributeError`.
+- `@nom.setter` sur une méthode de même nom intercepte l'affectation pour valider la valeur et lever `ValueError` si besoin.
+- Range la valeur interne dans `self._attribut` pour éviter une boucle infinie (`RecursionError`), et passe par `self.attribut` dans `__init__`.
+- Selon PEP 8, garde des attributs publics simples tant qu'aucun calcul ni contrôle n'est nécessaire.
+
+</Notion>
+
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-descriptor]: Python Software Foundation, [« Descriptor guide — Python 3.15.3 documentation »](https://docs.python.org/3/howto/descriptor.html) (anglais), consultée le 17 décembre 2026.
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.

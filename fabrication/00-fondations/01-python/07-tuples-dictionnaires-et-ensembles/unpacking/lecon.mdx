@@ -1,0 +1,328 @@
+<Notion id="unpacking" titre="Déballer plusieurs valeurs d'un coup">
+
+Au marché de Sandaga, Ibrahima enregistre chaque vente de Fatou dans un tuple.
+Chaque tuple regroupe le produit, le prix unitaire et la quantité vendue.
+Pour calculer le montant, il écrit `sale[1] * sale[2]` et `sale[0]` pour le nom.
+À la longue, ces indices chiffrés rendent son script pénible à relire.
+Ils augmentent aussi le risque de confondre deux positions dans un calcul.
+Comment donner un nom clair à chaque élément du tuple en une seule ligne ?
+
+### L'idée : associer position par position
+
+Imagine que Fatou reçoit un colis fermé contenant trois articles rangés dans l'ordre.
+Au lieu de sortir les articles un par un à la main, tu ouvres le colis.
+D'un seul geste, tu poses chaque article à sa place précise sur l'étal.
+En Python, ce geste s'appelle l'**unpacking** (en français : déballage)[^python-tutorial-datastructures].
+
+Lorsque tu écris plusieurs variables séparées par des virgules à gauche de `=`, Python attend un itérable à droite[^python-reference-simple-stmts].
+Un itérable est un objet que Python parcourt élément par élément.
+Cela fonctionne donc avec un tuple, mais aussi avec une liste, une chaîne de caractères ou un `range`[^python-tutorial-datastructures].
+Python évalue l'objet à droite, puis range ses éléments dans tes variables, de gauche à droite[^python-reference-simple-stmts].
+Le premier élément va dans la première variable, le deuxième dans la deuxième, et ainsi de suite.
+
+L'analogie du colis a toutefois une limite importante.
+Dans la réalité, tu peux laisser un objet au fond du carton sans le sortir.
+En Python, sans étoile `*`, le nombre de variables à gauche doit égaler le nombre d'éléments à droite[^python-tutorial-datastructures].
+S'il manque une variable ou s'il y en a une de trop, Python lève une erreur `ValueError`.
+Il préfère bloquer l'affectation plutôt que d'ignorer une donnée en silence.
+
+![Schéma montrant le déballage exact de trois valeurs vers trois variables, puis le déballage étendu avec astérisque qui regroupe les valeurs du milieu dans une liste](./assets/unpacking-schema.svg)
+
+### Échanger deux valeurs et ignorer ce qui ne sert pas
+
+L'unpacking permet aussi une astuce très pratique : échanger deux variables sur une seule ligne.
+Sans cette astuce, si tu écris `a = b` puis `b = a`, tu perds la valeur initiale de `a`.
+Tu dois alors créer une troisième variable temporaire `temp` pour la sauvegarder.
+En Python, tu écris simplement `price_a, price_b = price_b, price_a`.
+
+Pourquoi la première variable n'est-elle pas écrasée avant d'être copiée ?
+Python évalue toujours tout le côté droit du signe `=` avant de modifier le côté gauche.
+En écrivant `price_b, price_a` à droite, il fabrique d'abord un tuple en mémoire avec les deux valeurs actuelles[^python-tutorial-datastructures].
+Les développeurs appellent cette création implicite le *tuple packing* (emballage en tuple).
+Ensuite seulement, Python déballe ce tuple dans les variables de gauche[^python-tutorial-datastructures].
+L'affectation multiple combine donc emballage puis déballage en une seule instruction.
+
+Parfois, un tuple contient une information dont tu n'as pas besoin pour ton calcul.
+Tu dois quand même prévoir une variable à sa position pour respecter le compte exact.
+Par convention, les développeurs utilisent le nom `_` (tiret bas) pour une valeur ignorée.
+Pour Python, `_` reste une variable ordinaire.
+Ce nom signale simplement à toute personne qui relit le code que cette valeur ne sert pas.
+
+<Exemple titre="Exemple 1 : déballer une vente et échanger deux prix">
+
+```python title="deballer_vente.py"
+# Un tuple représente une vente : (produit, prix unitaire, quantité)
+sale = ("beignet sucré", 100, 15)
+
+# On déballe les trois valeurs en une ligne
+product, unit_price, quantity = sale
+total = unit_price * quantity
+print(f"{product} : {quantity} x {unit_price} FCFA = {total} FCFA")
+
+# Fatou inverse les prix de deux formules de jus
+bissap_price = 500
+ginger_price = 600
+bissap_price, ginger_price = ginger_price, bissap_price
+print(f"Nouveau prix bissap : {bissap_price} FCFA, gingembre : {ginger_price} FCFA")
+
+# Le déballage fonctionne aussi sur une chaîne de caractères
+c1, c2, c3 = "CFA"
+print(c1, c2, c3)
+```
+
+```text
+beignet sucré : 15 x 100 FCFA = 1500 FCFA
+Nouveau prix bissap : 600 FCFA, gingembre : 500 FCFA
+C F A
+```
+
+Les trois variables `product`, `unit_price` et `quantity` rendent le calcul immédiat à lire.
+L'échange inverse bien `500` et `600` sans aucune variable temporaire.
+La dernière partie montre que le déballage découpe aussi une chaîne de trois caractères lettre par lettre.
+
+</Exemple>
+
+### Capturer le reste avec une étoile `*`
+
+Que faire quand tu ne connais pas à l'avance le nombre d'éléments d'une liste ?
+Suppose qu'Ibrahima note les recettes de la semaine dans une liste.
+Sa longueur change selon les jours où le stand de Fatou reste ouvert.
+Tu veux isoler la recette du premier jour, celle du dernier jour, et garder toutes les autres ensemble.
+
+Python résout ce problème en plaçant un astérisque `*` devant *une seule* variable à gauche du signe `=`[^pep-3132].
+Python attribue d'abord les variables placées avant l'étoile.
+Il attribue ensuite les derniers éléments aux variables placées après l'étoile, de gauche à droite[^python-reference-simple-stmts].
+Tous les éléments restants sont rangés dans une liste affectée à la variable étoilée[^python-reference-simple-stmts].
+
+Tu peux placer l'étoile au début (`*others, last`), au milieu (`first, *middle, last`) ou à la fin (`first, *rest`).
+Deux règles encadrent toutefois cette écriture pour éviter toute ambiguïté :
+
+- Tu ne peux mettre qu'une seule étoile par affectation[^pep-3132]. Avec deux étoiles, Python ne saurait pas comment partager les éléments du milieu et lèverait une `SyntaxError`.
+- La variable étoilée reçoit toujours une `list`, même s'il reste un seul élément ou aucun[^python-reference-simple-stmts].
+- S'il ne reste aucun élément, elle vaut simplement `[]`[^python-reference-simple-stmts]. L'itérable doit toutefois contenir assez d'éléments pour toutes les variables sans étoile[^python-reference-simple-stmts]. Sinon, Python échoue avec une erreur `ValueError`.
+
+<Exemple titre="Exemple 2 : isoler le premier, le reste et le dernier élément">
+
+```python title="recettes_semaine.py"
+# Recettes journalières en FCFA du lundi au vendredi
+revenues = [18500, 21000, 19500, 24000, 27500]
+
+# On extrait le premier jour, le dernier jour et la liste du milieu
+monday, *middle_days, friday = revenues
+print(f"Lundi : {monday} FCFA")
+print(f"Mardi à jeudi : {middle_days}")
+print(f"Vendredi : {friday} FCFA")
+
+# Cas limite : deux éléments seulement, la liste étoilée est vide
+short_week = [15000, 20000]
+first_day, *other_days, last_day = short_week
+print(f"Reste sur semaine courte : {other_days}")
+
+# On ignore le prix unitaire avec _ pour garder seulement nom et quantité
+order = ("fataya", 250, 8)
+item_name, _, item_qty = order
+print(f"À préparer : {item_qty} {item_name}")
+```
+
+```text
+Lundi : 18500 FCFA
+Mardi à jeudi : [21000, 19500, 24000]
+Vendredi : 27500 FCFA
+Reste sur semaine courte : []
+À préparer : 8 fataya
+```
+
+Sur la semaine de cinq jours, `middle_days` capture les trois valeurs centrales dans une liste.
+Sur la semaine de deux jours, `first_day` et `last_day` prennent chacun une valeur.
+La variable `other_days` devient alors une liste vide `[]` sans provoquer d'erreur.
+
+</Exemple>
+
+### Déballer directement dans une boucle `for`
+
+Tu as déjà croisé un usage courant de l'unpacking au chapitre précédent avec `enumerate()` et `zip()`.
+Ces fonctions produisent des paires sous forme de tuples à chaque tour de boucle.
+Quand tu écris `for index, product in enumerate(products):`, Python déballe chaque paire en silence.
+Il range le numéro dans `index` et le nom dans `product` avant d'entrer dans le bloc.
+De la même façon, `for product, price in zip(products, prices):` associe puis déballe chaque couple d'éléments.
+
+Cette mécanique fonctionne pour n'importe quelle liste contenant des tuples ou des listes de même structure.
+Python appelle cela une affectation implicite.
+Même le déballage avec `*` est autorisé dans une boucle `for`[^pep-3132].
+
+Au lieu de lire `sale[0]`, `sale[1]` et `sale[2]` dans la boucle, tu écris `for product, price, qty in sales:`.
+À chaque tour, Python prend le tuple suivant et place ses valeurs dans tes trois variables.
+Il exécute ensuite le bloc indenté avec des noms clairs.
+Le corps de la boucle devient plus court, plus lisible et plus facile à maintenir.
+
+<Exemple titre="Exemple 3 : calculer la caisse du soir dans une boucle for">
+
+```python title="caisse_sandaga.py"
+# Chaque tuple contient : (produit, prix unitaire en FCFA, quantité vendue)
+daily_sales = [
+    ("beignet nature", 50, 40),
+    ("beignet coco", 100, 25),
+    ("jus de bissap", 500, 12),
+]
+
+grand_total = 0
+
+# La boucle déballe directement les trois valeurs de chaque tuple
+for product, unit_price, quantity in daily_sales:
+    line_total = unit_price * quantity
+    grand_total += line_total
+    print(f"- {product} : {line_total} FCFA")
+
+print(f"Total de la journée : {grand_total} FCFA")
+```
+
+```text
+- beignet nature : 2000 FCFA
+- beignet coco : 2500 FCFA
+- jus de bissap : 6000 FCFA
+Total de la journée : 10500 FCFA
+```
+
+Chaque ligne de `daily_sales` est déballée automatiquement à chaque tour de boucle.
+Tu manipules directement `product`, `unit_price` et `quantity` sans aucun crochet ni indice numérique.
+
+</Exemple>
+
+### Erreurs fréquentes
+
+<Erreur titre="ValueError: not enough values to unpack / too many values to unpack">
+
+**Symptôme :** Python s'arrête avec `ValueError: not enough values to unpack` ou `ValueError: too many values to unpack`.
+
+```python
+sale = ("beignet nature", 50, 40)
+product, price = sale
+```
+
+```text
+ValueError: too many values to unpack (expected 2)
+```
+
+**Cause :** Sans étoile `*`, le nombre de variables à gauche diffère du nombre d'éléments à droite[^python-tutorial-datastructures].
+Ici, `sale` contient trois valeurs, mais deux variables seulement attendent à gauche.
+
+**Correction :** Ajoute autant de variables qu'il y a d'éléments, ou utilise `_` pour ignorer une valeur.
+Tu peux aussi placer `*` devant une variable pour absorber le reste dans une liste :
+
+```python
+sale = ("beignet nature", 50, 40)
+product, price, _ = sale
+print(product, price)
+```
+
+```text
+beignet nature 50
+```
+
+</Erreur>
+
+<Erreur titre="SyntaxError avec une cible étoilée (*)">
+
+**Symptôme :** Python refuse de lancer le fichier.
+Il affiche `SyntaxError: multiple starred expressions in assignment` ou `SyntaxError: starred assignment target must be in a list or tuple`.
+
+```python
+*all_prices = [100, 200, 300]
+```
+
+```text
+SyntaxError: starred assignment target must be in a list or tuple
+```
+
+**Cause :** On ne peut pas mettre deux étoiles dans la même affectation[^pep-3132].
+De plus, une cible étoilée ne peut pas apparaître toute seule sans virgule[^pep-3132].
+
+**Correction :** Garde une seule variable avec `*` par ligne.
+Si elle est seule, ajoute une virgule après son nom pour former une cible de tuple :
+
+```python
+*all_prices, = [100, 200, 300]
+print(all_prices)
+```
+
+```text
+[100, 200, 300]
+```
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="unpacking-1">
+
+Lis le code suivant sans l'exécuter et prédis ce qu'il affiche :
+
+```python
+delivery = ("Thiès", 25, 10)
+city, boxes, _ = delivery
+a, b = city, boxes
+a, b = b, a
+print(a, b)
+```
+
+Écris ensuite ce script dans ton terminal pour vérifier ta réponse.
+
+<Solution>
+
+1. `city, boxes, _ = delivery` affecte `"Thiès"` à `city`, `25` à `boxes` et ignore `10` dans `_`.
+2. `a, b = city, boxes` donne `a = "Thiès"` et `b = 25`.
+3. `a, b = b, a` échange les deux valeurs par emballage puis déballage.
+
+Sortie affichée :
+
+```text
+25 Thiès
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="unpacking-2">
+
+Ibrahima relève les prix du sac de farine sur cinq marchés de Cotonou dans une liste :
+`flour_prices = [14500, 15000, 14800, 15200, 16000]`.
+Écris un script qui utilise l'unpacking avec `*` pour ranger le premier prix dans `first_price`.
+Range les prix du milieu dans `middle_prices` et le dernier dans `last_price`.
+Affiche enfin la somme de `middle_prices`.
+
+<Solution>
+
+```python title="farine_cotonou.py"
+flour_prices = [14500, 15000, 14800, 15200, 16000]
+
+# *middle_prices capture tous les éléments entre le premier et le dernier
+first_price, *middle_prices, last_price = flour_prices
+
+print(f"Premier : {first_price} FCFA, dernier : {last_price} FCFA")
+print(f"Somme des prix intermédiaires : {sum(middle_prices)} FCFA")
+```
+
+```text
+Premier : 14500 FCFA, dernier : 16000 FCFA
+Somme des prix intermédiaires : 45000 FCFA
+```
+
+`first_price` reçoit le premier élément (`14500`) et `last_price` reçoit le dernier (`16000`).
+La variable `middle_prices` récupère la liste `[15000, 14800, 15200]`, dont la somme vaut `45000`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'**unpacking** attribue chaque élément d'un itérable (tuple, liste, chaîne) à une variable, de gauche à droite.
+- Sans étoile `*`, il faut autant de variables à gauche que d'éléments à droite, sinon Python lève `ValueError`.
+- `a, b = b, a` échange deux variables sans variable temporaire grâce au *tuple packing* suivi du déballage.
+- La convention `_` ignore une valeur inutile. Une cible `*nom` (une seule fois) capture le reste dans une liste.
+- Dans une boucle `for`, tu peux déballer chaque tuple directement dans l'en-tête (`for product, price in sales:`).
+
+</Notion>
+
+[^python-tutorial-datastructures]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.
+[^python-reference-simple-stmts]: Python Software Foundation, [« 7. Simple statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 6 décembre 2026.
+[^pep-3132]: Python Software Foundation, [« PEP 3132 – Extended Iterable Unpacking »](https://peps.python.org/pep-3132/) (anglais), consultée le 9 décembre 2026.

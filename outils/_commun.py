@@ -23,9 +23,9 @@ if hasattr(sys.stdout, "reconfigure"):
 
 
 def dossier_fabrication() -> Path:
-    """Dépôt séparé qui garde les traces de fabrication (sources, brouillons, sessions)."""
+    """Dossier `fabrication/` du dépôt : traces de fabrication (sources, plans, versions, relectures)."""
     env = os.environ.get("AI_ENGINEER_FABRICATION")
-    return Path(env) if env else RACINE.parent / "ai-engineer-fabrication"
+    return Path(env) if env else RACINE / "fabrication"
 
 
 def slugify(texte: str) -> str:

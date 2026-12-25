@@ -1,0 +1,205 @@
+<Notion id="trouver-fichiers" titre="Retrouver un fichier : find">
+
+Koffi et Aïcha construisent le site d'une coopérative de karité basée à Kara. Leur dossier `cooperative-kara` contient des fiches Markdown, des images et des scripts Python. Au bout de quelques jours, des dizaines de fichiers s'entassent dans plusieurs sous-dossiers. Comment retrouver les images lourdes ou les fiches récentes sans ouvrir chaque dossier à la main ?
+
+La commande `ls` ne montre qu'un seul dossier à la fois. Pour fouiller toute une **arborescence** (*directory tree*) selon des critères précis, tu utilises la commande `find`.
+
+### Comment `find` parcourt tes dossiers
+
+La commande `find` suit un fonctionnement **récursif** (*recursive*). Elle entre dans un dossier, examine chaque élément, puis plonge dans chaque sous-dossier trouvé[^gnu-findutils]. Tu lui donnes d'abord un point de départ, puis des critères de tri. Sans dossier de départ, `find` démarre dans le dossier courant `.`[^gnu-findutils].
+
+Imagine un inventaire dans l'entrepôt de la coopérative à Kara. Un magasinier n'inspecte pas seulement les caisses posées devant la porte. Il ouvre chaque salle et chaque étagère avec une liste de contrôle. Cette image montre bien la visite complète des lieux, mais elle a une limite. Le magasinier peut ouvrir un sac de karité pour voir dedans. En revanche, `find` ne lit jamais le contenu des fichiers : il examine uniquement leur nom et leurs propriétés.
+
+À chaque entrée rencontrée, `find` évalue tes critères de gauche à droite[^gnu-findutils]. Deux critères placés côte à côte sont reliés par un ET logique implicite[^gnu-findutils]. L'entrée est retenue uniquement si tous les critères sont vrais. Quand les tests réussissent, `find` exécute une action. Par défaut, il affiche le chemin trouvé grâce à l'action implicite `-print`[^gnu-findutils].
+
+![Schéma du fonctionnement de find : point de départ, descente bornée par -maxdepth, évaluation des tests, puis action -print ou -exec](./assets/trouver-fichiers-schema.svg)
+
+### Filtrer par nom sans piéger le shell
+
+Pour chercher un fichier par son nom, tu utilises le test `-name` suivi d'un **motif** (*pattern*)[^gnu-findutils]. Ce motif accepte les jokers comme `*` ou `?`. Il s'applique uniquement au nom final du fichier, sans les dossiers parents[^gnu-findutils].
+
+Attention : `-name` tient compte de la casse, c'est-à-dire de la différence entre majuscules et minuscules[^gnu-findutils]. Un fichier nommé `Brouillon.MD` ne correspond pas au motif `'*.md'`. Pour ignorer la casse, utilise `-iname` à la place de `-name`[^gnu-findutils].
+
+Dès qu'un motif contient un joker, entoure-le de guillemets simples ou doubles, par exemple `'*.md'`[^gnu-findutils]. Sans guillemets, le shell lit l'étoile `*` avant même de lancer `find`[^gnu-bash]. Il la remplace alors par les fichiers du dossier courant qui correspondent au motif[^gnu-bash]. Les guillemets simples bloquent cette transformation : `find` reçoit ainsi le motif intact[^gnu-bash].
+
+### Filtrer par type et limiter la profondeur
+
+Une arborescence mélange fichiers ordinaires, dossiers et liens. Le test `-type` permet de ne garder qu'une sorte d'entrée[^gnu-findutils] :
+
+- `-type f` sélectionne uniquement les fichiers ordinaires[^gnu-findutils] ;
+- `-type d` sélectionne uniquement les dossiers[^gnu-findutils] ;
+- `-type l` sélectionne uniquement les liens symboliques[^gnu-findutils].
+
+Parfois, tu ne veux pas fouiller dix niveaux de sous-dossiers. L'option `-maxdepth` suivie d'un entier positif ou nul limite la descente sous le point de départ[^gnu-findutils]. Avec `-maxdepth 1`, `find` examine seulement le point de départ et son contenu direct. Comme `-maxdepth` est une option globale, place-la de préférence juste après le point de départ, avant tes tests[^gnu-findutils].
+
+<Exemple titre="Exemple 1 : retrouver les fiches Markdown du site">
+
+Koffi veut lister toutes les fiches Markdown de `cooperative-kara`, quelle que soit la casse de l'extension. Ensuite, il veut voir uniquement les fichiers à la racine du projet. Sortie relevée le 18 décembre 2026 avec GNU findutils 4.10.0 :
+
+```bash
+find cooperative-kara -type f -iname '*.md'
+```
+
+```text
+cooperative-kara/pages/beurre.md
+cooperative-kara/pages/Brouillon.MD
+cooperative-kara/pages/savon.md
+cooperative-kara/README.md
+```
+
+```bash
+find cooperative-kara -maxdepth 1 -type f
+```
+
+```text
+cooperative-kara/README.md
+```
+
+La première commande descend dans `pages/` et repère `Brouillon.MD` grâce à `-iname`. La seconde reste au premier niveau grâce à `-maxdepth 1` et ignore les sous-dossiers.
+
+</Exemple>
+
+### Filtrer par taille et par date de modification
+
+Sur un forfait mobile limité, Aïcha veut repérer les images lourdes avant de les publier. Le test `-size` filtre les fichiers selon leur taille[^gnu-findutils]. Tu écris un nombre suivi d'une unité : `c` pour les octets et `k` pour les kibioctets (`KiB`, 1 024 octets). Utilise `M` pour les mébioctets (`MiB`) et `G` pour les gibioctets (`GiB`)[^gnu-findutils]. Sans lettre d'unité, `find` compte en blocs de 512 octets[^gnu-findutils].
+
+Tu ajoutes `+` devant le nombre pour « plus grand que », ou `-` pour « plus petit que »[^gnu-findutils]. Sans signe, le test cherche une valeur exacte[^gnu-findutils]. Ainsi, `-size +50k` cherche les fichiers qui dépassent 50 KiB. Attention à l'arrondi : `find` arrondit toujours la taille réelle vers l'unité supérieure avant de comparer[^gnu-findutils]. Un fichier de 100 octets pèse donc 1 MiB arrondi et échoue au test `-size -1M`[^gnu-findutils].
+
+Pour suivre les fichiers récents, tu utilises `-mtime` suivi d'un nombre de jours, comptés par tranches de 24 heures[^gnu-findutils]. Ce nombre est arrondi vers le bas : `0` signifie moins de 24 heures, `1` entre 24 et 48 heures[^gnu-findutils]. Avec `-`, `-mtime -7` trouve les fichiers modifiés il y a moins de 7 jours[^gnu-findutils]. Avec `+`, `-mtime +30` trouve les fichiers modifiés il y a plus de 30 jours[^gnu-findutils].
+
+<Exemple titre="Exemple 2 : repérer les images récentes et volumineuses">
+
+Aïcha vérifie dans `cooperative-kara/assets` quelles images dépassent 50 KiB et datent de moins de 7 jours. Sortie relevée le 18 décembre 2026 avec GNU findutils 4.10.0 :
+
+```bash
+find cooperative-kara/assets -type f -size +50k -mtime -7
+```
+
+```text
+cooperative-kara/assets/banniere.jpg
+```
+
+L'image `icone.png` (12 KiB) est ignorée car elle ne vérifie pas `-size +50k`. Les deux tests étant reliés par un ET implicite, seule `banniere.jpg` (80 KiB) s'affiche.
+
+</Exemple>
+
+### Lancer une commande sur les fichiers trouvés
+
+Afficher des chemins est utile, mais tu peux aussi agir sur chaque résultat avec `-exec`. Dès que `find` voit `-exec`, il n'applique plus l'affichage par défaut `-print`[^gnu-findutils].
+
+Dans `-exec`, tu écris la commande à lancer, puis `{}` là où `find` insère le chemin trouvé[^posix-find]. Tu termines l'action par `\;` ou par `+`[^posix-find]. L'antislash sert de **caractère d'échappement** (*escape character*). Il empêche le shell de couper la ligne au point-virgule avant que `find` ne le lise[^gnu-bash].
+
+La différence entre `\;` et `+` change la vitesse d'exécution :
+
+- avec `\;`, `find` lance la commande une fois séparément pour chaque fichier trouvé[^posix-find] ;
+- avec `{} +`, `find` groupe un maximum de chemins dans un seul appel[^gnu-findutils].
+
+Pour utiliser `+`, le bloc `{}` doit être placé tout à la fin, juste avant le `+`[^gnu-findutils].
+
+<Exemple titre="Exemple 3 : compter les lignes des fiches Markdown">
+
+Koffi veut compter les lignes des fiches dans `cooperative-kara/pages` avec `wc -l`. Il compare la version en lot (`+`) et la version fichier par fichier (`\;`). Sortie relevée le 18 décembre 2026 avec GNU findutils 4.10.0 :
+
+```bash
+find cooperative-kara/pages -type f -iname '*.md' -exec wc -l {} +
+```
+
+```text
+ 2 cooperative-kara/pages/beurre.md
+ 1 cooperative-kara/pages/Brouillon.MD
+ 4 cooperative-kara/pages/savon.md
+ 7 total
+```
+
+```bash
+find cooperative-kara/pages -type f -iname '*.md' -exec wc -l {} \;
+```
+
+```text
+2 cooperative-kara/pages/beurre.md
+1 cooperative-kara/pages/Brouillon.MD
+4 cooperative-kara/pages/savon.md
+```
+
+Avec `+`, `wc -l` reçoit tous les fichiers en une fois et affiche `7 total`. Avec `\;`, `wc -l` tourne trois fois séparément et n'affiche aucun total.
+
+</Exemple>
+
+### Les erreurs fréquentes avec `find`
+
+<Erreur titre="find: paths must precede expression">
+
+**Symptôme** : tu tapes `find . -name *.md` et le terminal affiche cette erreur (relevée le 18 décembre 2026 avec GNU findutils 4.10.0) :
+
+```text
+find: paths must precede expression: `a.md'
+find: possible unquoted pattern after predicate `-name'?
+```
+
+**Cause** : tu as oublié les guillemets autour de `*.md`. Le shell a remplacé `*.md` par `README.md a.md b.md` avant de lancer `find`, ce qui casse la commande[^gnu-findutils][^gnu-bash]. Même avec un seul fichier `.md` à la racine, `find` ratera tous les sous-dossiers.
+
+**Correction** : entoure toujours le motif de guillemets simples :
+
+```bash
+find . -name '*.md'
+```
+
+</Erreur>
+
+<Erreur titre="find . -type f -size -1M ne renvoie que les fichiers vides">
+
+**Symptôme** : tu lances `find cooperative-kara -type f -size -1M`, mais `find` n'affiche que les fichiers de 0 octet.
+
+**Cause** : `find` arrondit la taille de chaque fichier à l'unité supérieure avant de tester[^gnu-findutils]. Un fichier de 1 octet ou de 80 KiB devient 1 MiB arrondi. Comme `-1M` exige moins de 1 MiB, seul un fichier vide (0 octet) passe[^gnu-findutils].
+
+**Correction** : utilise une unité plus petite, comme le kibioctet (`k`) ou l'octet (`c`) :
+
+```bash
+find cooperative-kara -type f -size -1024k
+```
+
+</Erreur>
+
+<MiniExercice id="trouver-fichiers-1">
+
+Koffi veut lister uniquement les dossiers dans `cooperative-kara`, sans descendre à plus de 2 niveaux de profondeur. Écris la commande `find` complète.
+
+<Solution>
+
+Indique le point de départ `cooperative-kara`, place `-maxdepth 2` juste après, puis ajoute `-type d` pour garder uniquement les dossiers :
+
+```bash
+find cooperative-kara -maxdepth 2 -type d
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="trouver-fichiers-2">
+
+Aïcha veut afficher les 5 premières lignes de chaque script `.py` du projet `cooperative-kara` avec `head -n 5`. Elle souhaite lancer `head` le moins de fois possible. Écris la commande `find` correspondante.
+
+<Solution>
+
+Filtre les fichiers ordinaires (`-type f`) dont le nom finit par `.py` (`-name '*.py'` entre guillemets). Ajoute ensuite `-exec ... {} +` pour tout grouper en un appel à `head` :
+
+```bash
+find cooperative-kara -type f -name '*.py' -exec head -n 5 {} +
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `find` parcourt les sous-dossiers depuis un point de départ (`.` par défaut) et relie les tests par un ET implicite.
+- Entoure les motifs de `-name` et `-iname` de guillemets (`'*.md'`) pour bloquer l'expansion par le shell.
+- Utilise `-type f` pour les fichiers, `-type d` pour les dossiers et `-maxdepth N` au début pour limiter la profondeur.
+- Avec `-size` et `-mtime`, `+n` signifie plus grand et `-n` plus petit ; choisis `k` ou `c` pour éviter l'arrondi à `1M`.
+- Utilise `-exec commande {} +` pour traiter les résultats en lot, ou `\;` pour lancer la commande fichier par fichier.
+
+</Notion>
+
+[^gnu-findutils]: Free Software Foundation, [« GNU Findutils 4.11.0 »](https://www.gnu.org/software/findutils/manual/find.html) (anglais), consultée le 18 décembre 2026.
+[^posix-find]: IEEE and The Open Group, [« find — The Open Group Base Specifications Issue 7, 2018 edition »](https://pubs.opengroup.org/onlinepubs/9699919799/utilities/find.html) (anglais), consultée le 18 décembre 2026.
+[^gnu-bash]: Free Software Foundation, [« Bash Reference Manual (Edition 5.3) »](https://www.gnu.org/software/bash/manual/bash.html) (anglais), consultée le 18 décembre 2026.

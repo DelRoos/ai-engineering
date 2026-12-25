@@ -1,0 +1,335 @@
+<Notion id="methodes-speciales" titre="Les méthodes spéciales : __str__ et __eq__">
+
+À Abidjan, Kouassi gère les expéditions de colis entre Adjamé, Bouaké et Korhogo avec une classe `Parcel`. Quand il écrit `print(parcel)`, Python affiche `<__main__.Parcel object at 0x000001...>`, un texte illisible pour ses clients. De plus, lorsqu'il compare deux colis créés avec les mêmes informations (`p1 == p2`), Python répond `False`.
+
+Pourtant, Python sait déjà afficher joliment une liste ou comparer deux chaînes avec `==`. Tes propres classes peuvent adopter exactement les mêmes réflexes. Il suffit d'y écrire des méthodes aux noms particuliers que Python appelle en coulisses.
+
+### Comment fonctionnent les méthodes spéciales
+
+Une **méthode spéciale** (*special method*, aussi appelée *dunder method*) porte un nom entouré de deux tirets bas, comme `__init__`. Tu en connais déjà une, puisque Python exécute `__init__` tout seul à la création d'un objet. En Python, une classe peut personnaliser des opérations déclenchées par une syntaxe précise grâce à ces méthodes[^python-ref-datamodel].
+
+Tu n'appelles presque jamais `objet.__str__()` directement dans ton code. À la place, tu écris `print(objet)`, `str(objet)`, `objet_1 == objet_2` ou `len(objet)`. Python traduit alors automatiquement cette écriture en un appel vers la méthode spéciale correspondante[^python-ref-datamodel].
+
+Pense au guichet d'une gare routière à Adjamé. Pour le client, l'agent colle une étiquette claire sur le sac : « Colis Bouaké - 2 500 FCFA ». Dans le registre interne, il note une fiche technique complète pour retrouver ce colis sans erreur. Enfin, pour vérifier si deux fiches parlent du même envoi, il compare leur contenu. Il ne regarde pas le numéro de la feuille.
+
+Une méthode spéciale reste une méthode normale de ta classe : elle reçoit `self` en premier paramètre. Tu peux donc y lire tous les attributs de l'instance avec `self.attribut`. La seule différence est que Python la déclenche tout seul au bon moment.
+
+L'analogie s'arrête sur un point précis : un collègue humain tolère une fiche un peu vague. Python, lui, exige des types de retour stricts pour chaque méthode spéciale et applique des règles automatiques sur le hachage.
+
+![Correspondance entre les appels Python et les méthodes spéciales : print et str appellent __str__, repr appelle __repr__, l'opérateur == appelle __eq__, et len appelle __len__.](./assets/methodes-speciales-schema.svg)
+
+### Afficher un objet : `__str__` et `__repr__`
+
+Quand tu passes un objet à `print()`, Python convertit d'abord cet objet en texte comme le fait `str()`[^python-doc-functions]. La fonction `str(objet)` appelle ensuite la méthode **`__str__`** de l'objet. Cette méthode doit renvoyer une chaîne de caractères (`str`) facile à lire pour un humain[^python-ref-datamodel].
+
+Contrairement à `__repr__`, `__str__` n'a pas besoin de ressembler à du code Python valide. Un texte court et clair, comme `"Colis vers Bouaké (2500 FCFA)"`, est parfait pour un écran client. Tu peux aussi utiliser une f-string pour construire cette phrase proprement[^python-ref-datamodel].
+
+À côté de `__str__`, Python propose la méthode **`__repr__`**, appelée par la fonction intégrée `repr()`. Son rôle est différent : elle fournit la représentation officielle de l'objet, surtout utile pour le débogage. Elle doit donc rester précise, complète et sans ambiguïté[^python-ref-datamodel]. Tu la vois aussi dans le mode interactif ou en affichant une liste d'objets.
+
+Idéalement, `__repr__` renvoie un texte qui ressemble à un appel Python capable de recréer le même objet. Par exemple, `Parcel('Bouaké', 2500)` indique tout de suite la classe et ses arguments exacts. Si ce n'est pas possible, la documentation recommande une description entourée de chevrons, comme `<Parcel Bouaké>`[^python-ref-datamodel].
+
+Que se passe-t-il si tu définis seulement l'une des deux méthodes ? Si une classe définit `__repr__` sans définir `__str__`, Python utilise `__repr__` pour `str()` et `print()`. En effet, la version par défaut de `__str__` héritée de `object` appelle simplement `__repr__`[^python-ref-datamodel]. À l'inverse, définir `__str__` seul laisse `repr()` afficher l'adresse mémoire par défaut. Si tu n'écris qu'une seule méthode d'affichage, commence donc par `__repr__`.
+
+<Exemple titre="Exemple 1 : __str__ pour l'utilisateur, __repr__ pour le débogage">
+
+```python title="parcel_display.py"
+class Parcel:
+    def __init__(self, city: str, fee: int) -> None:
+        self.city = city
+        self.fee = fee
+
+    def __repr__(self) -> str:
+        # !r applique repr() pour garder les guillemets autour du texte
+        return f"Parcel({self.city!r}, {self.fee!r})"
+
+    def __str__(self) -> str:
+        return f"Colis vers {self.city} ({self.fee} FCFA)"
+
+
+parcel = Parcel("Bouaké", 2500)
+print(parcel)
+print(str(parcel))
+print(repr(parcel))
+print([parcel])
+```
+
+```text
+Colis vers Bouaké (2500 FCFA)
+Colis vers Bouaké (2500 FCFA)
+Parcel('Bouaké', 2500)
+[Parcel('Bouaké', 2500)]
+```
+
+Les deux premières lignes passent par `__str__`, car `print(parcel)` convertit l'objet avec `str()`. La troisième ligne appelle `repr(parcel)`, qui affiche la forme technique `Parcel('Bouaké', 2500)`. La quatrième montre qu'une liste utilise `__repr__` pour chacun de ses éléments. Dans la f-string de `__repr__`, le suffixe `!r` appelle `repr()` sur chaque attribut. Cela garde les guillemets autour de `'Bouaké'`.
+
+</Exemple>
+
+### Comparer par valeur : `__eq__` et `NotImplemented`
+
+Par défaut, `==` passe par `object.__eq__`, qui ne compare que l'**identité** (*identity*) des objets (`a is b`). Deux instances créées séparément sont donc considérées comme différentes, même avec des valeurs identiques[^python-ref-datamodel].
+
+Pour comparer deux colis selon leurs données, tu écris la méthode **`__eq__`** avec les paramètres `(self, other)`. Quand tu évalues `p1 == p2`, Python appelle `p1.__eq__(p2)`. Quand tu écris `p1 != p2`, Python appelle `__ne__`, qui inverse `__eq__` par défaut sauf si celui-ci vaut `NotImplemented`[^python-ref-datamodel]. Tu n'as donc pas besoin d'écrire `__ne__` dans la plupart des cas.
+
+Mais que faire si quelqu'un compare ton colis à une chaîne de caractères (`p1 == "Bouaké"`) ? Ta méthode `__eq__` doit d'abord vérifier avec `isinstance()` que `other` est bien un `Parcel`. Si ce n'est pas le cas, renvoie le **singleton** **`NotImplemented`**[^python-ref-datamodel].
+
+`NotImplemented` signale à Python que ta classe ne sait pas comparer ces deux types ensemble[^python-ref-datamodel]. Python essaie alors la comparaison dans l'autre sens, en demandant à l'autre objet s'il sait se comparer au tien[^python-doc-constants]. Si aucune méthode ne répond, `==` se replie sur `is` et renvoie donc `False` si les deux objets sont distincts[^python-ref-datamodel].
+
+Attention à ne pas confondre `NotImplemented` et `NotImplementedError`. `NotImplemented` est une valeur à renvoyer avec `return`, tandis que `NotImplementedError` est une exception différente. Tu ne dois jamais non plus tester `NotImplemented` dans un contexte booléen[^python-doc-constants].
+
+<Exemple titre="Exemple 2 : comparer deux colis avec __eq__ et NotImplemented">
+
+```python title="parcel_compare.py"
+class Parcel:
+    def __init__(self, city: str, fee: int) -> None:
+        self.city = city
+        self.fee = fee
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Parcel):
+            return NotImplemented
+        return self.city == other.city and self.fee == other.fee
+
+
+p1 = Parcel("Korhogo", 3500)
+p2 = Parcel("Korhogo", 3500)
+p3 = Parcel("Daloa", 2000)
+
+print(p1 == p2)
+print(p1 != p3)
+print(p2 in [p1, p3])
+print(p1 == "Korhogo")
+```
+
+```text
+True
+True
+True
+False
+```
+
+Ici, `p1` et `p2` sont deux objets distincts en mémoire, mais `p1 == p2` renvoie `True` grâce à `__eq__`. L'expression `p1 != p3` inverse le résultat de `p1 == p3` (`False`) et donne `True`. De plus, `p2 in [p1, p3]` renvoie `True`, car `in` s'appuie sur l'égalité. Enfin, `p1 == "Korhogo"` renvoie `False` sans planter, car `Parcel.__eq__` retourne `NotImplemented`.
+
+</Exemple>
+
+### L'effet de `__eq__` sur le hachage et le cas de `__len__`
+
+Définir `__eq__` a une conséquence importante souvent oubliée. Par défaut, une classe sans `__eq__` est **hachable** (*hashable*), donc utilisable dans un ensemble (`set`) ou comme clé de dictionnaire. Mais dès que tu redéfinis `__eq__` sans définir `__hash__`, Python met automatiquement `__hash__` à `None`[^python-ref-datamodel].
+
+Tes objets deviennent alors non hachables : les placer dans un `set` ou un `dict` lève une **TypeError**. Python impose cette règle par sécurité. En effet, deux objets égaux doivent toujours garder la même valeur de hachage[^python-ref-datamodel]. Si leurs attributs peuvent changer, cette empreinte risquerait de changer aussi.
+
+D'autres méthodes spéciales fonctionnent selon le même principe d'appel automatique. Prenons un lot de colis `ParcelBatch`. Tu peux y écrire **`__len__`** avec `(self)` pour que `len(lot)` renvoie le nombre de colis. Cette méthode doit toujours renvoyer un entier supérieur ou égal à `0`. Sans méthode `__bool__`, Python appelle aussi `__len__` dans un test `if lot:` et considère un lot vide (`0`) comme faux[^python-ref-datamodel].
+
+<Exemple titre="Exemple 3 : __len__ sur un lot et effet de __eq__ sur un ensemble">
+
+```python title="parcel_batch.py"
+class Parcel:
+    def __init__(self, city: str, fee: int) -> None:
+        self.city = city
+        self.fee = fee
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Parcel):
+            return NotImplemented
+        return (self.city, self.fee) == (other.city, other.fee)
+
+
+class ParcelBatch:
+    def __init__(self, parcels: list[Parcel]) -> None:
+        self.parcels = list(parcels)
+
+    def __len__(self) -> int:
+        return len(self.parcels)
+
+
+batch = ParcelBatch([Parcel("Bouaké", 2500), Parcel("Korhogo", 3500)])
+print("Nombre de colis :", len(batch))
+
+try:
+    unique_parcels = {Parcel("Bouaké", 2500)}
+except TypeError as error:
+    print("Erreur de hachage :", error)
+```
+
+```text
+Nombre de colis : 2
+Erreur de hachage : unhashable type: 'Parcel'
+```
+
+L'appel `len(batch)` déclenche `ParcelBatch.__len__()` et renvoie `2`. En revanche, créer l'ensemble `{Parcel("Bouaké", 2500)}` échoue avec `TypeError`. `Parcel` définit en effet `__eq__` sans `__hash__`. Pour comparer des colis par valeur sans doublons, utilise plutôt une liste avec `if parcel not in list_parcels:`.
+
+</Exemple>
+
+### Deux erreurs fréquentes à éviter
+
+<Erreur titre="TypeError: __str__ returned non-string (type NoneType)">
+
+```python title="erreur_str_print.py"
+class Parcel:
+    def __init__(self, city: str) -> None:
+        self.city = city
+
+    def __str__(self) -> str:
+        # Erreur : print() affiche puis renvoie None
+        print(f"Colis vers {self.city}")
+
+
+p = Parcel("San-Pédro")
+print(p)
+```
+
+```text
+TypeError: __str__ returned non-string (type NoneType)
+```
+
+**Cause** : tu as écrit `print(...)` à l'intérieur de `__str__` au lieu de `return`. Python affiche d'abord `Colis vers San-Pédro`, puis la méthode renvoie `None`. Python refuse ce retour, car `__str__` et `__repr__` doivent toujours renvoyer une `str`[^python-ref-datamodel].
+
+**Correction** : remplace `print(...)` par `return f"Colis vers {self.city}"`.
+
+</Erreur>
+
+<Erreur titre="AttributeError dans __eq__ face à un autre type">
+
+```python title="erreur_eq_type.py"
+class Parcel:
+    def __init__(self, city: str) -> None:
+        self.city = city
+
+    def __eq__(self, other: object) -> bool:
+        # Erreur : suppose que other a toujours un attribut city
+        return self.city == other.city
+
+
+p = Parcel("Yamoussoukro")
+print(p == "Yamoussoukro")
+```
+
+```text
+AttributeError: 'str' object has no attribute 'city'
+```
+
+**Cause** : `other` peut être n'importe quel objet (une chaîne, `None`, un entier). Lire `other.city` sans vérifier son type provoque une **AttributeError**.
+
+**Correction** : commence toujours `__eq__` par `if not isinstance(other, Parcel): return NotImplemented`.
+
+</Erreur>
+
+### À toi de jouer
+
+<MiniExercice id="methodes-speciales-1">
+
+Écris une classe `BusTicket` avec `__init__(self, route: str, price: int)`. Ajoute :
+
+1. `__str__` qui renvoie `"Ticket Abidjan-Yamoussoukro : 5000 FCFA"` (avec les attributs de l'instance) ;
+2. `__repr__` qui renvoie `"BusTicket('Abidjan-Yamoussoukro', 5000)"` ;
+3. `__eq__` qui compare `route` et `price`, et renvoie `NotImplemented` si `other` n'est pas un `BusTicket`.
+
+Teste ensuite `print(ticket)`, `repr(ticket)` et la comparaison entre deux tickets identiques.
+
+<Solution>
+
+```python title="solution_bus_ticket.py"
+class BusTicket:
+    def __init__(self, route: str, price: int) -> None:
+        self.route = route
+        self.price = price
+
+    def __str__(self) -> str:
+        return f"Ticket {self.route} : {self.price} FCFA"
+
+    def __repr__(self) -> str:
+        return f"BusTicket({self.route!r}, {self.price!r})"
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, BusTicket):
+            return NotImplemented
+        return (self.route, self.price) == (other.route, other.price)
+
+
+t1 = BusTicket("Abidjan-Yamoussoukro", 5000)
+t2 = BusTicket("Abidjan-Yamoussoukro", 5000)
+print(t1)
+print(repr(t1))
+print(t1 == t2)
+```
+
+```text
+Ticket Abidjan-Yamoussoukro : 5000 FCFA
+BusTicket('Abidjan-Yamoussoukro', 5000)
+True
+```
+
+Le tuple `(self.route, self.price) == (other.route, other.price)` compare les deux attributs en une ligne claire. La garde `isinstance` protège contre un objet d'un autre type en renvoyant `NotImplemented`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="methodes-speciales-2">
+
+Observe cette classe écrite par une collègue à Cotonou :
+
+```python title="exercice_depot.py"
+class MobileAgent:
+    def __init__(self, name: str, city: str) -> None:
+        self.name = name
+        self.city = city
+
+    def __repr__(self) -> str:
+        return f"MobileAgent({self.name!r}, {self.city!r})"
+
+    def __eq__(self, other: object) -> bool:
+        return self.name == other.name and self.city == other.city
+```
+
+1. Qu'affiche `print(MobileAgent("Amina", "Cotonou"))` même sans `__str__` ?
+2. Que se passe-t-il si tu exécutes `agent == "Amina"`, puis `{agent}` ?
+3. Corrige `__eq__` pour qu'elle gère proprement les autres types.
+
+<Solution>
+
+1. `print()` affiche `MobileAgent('Amina', 'Cotonou')` car, sans `__str__`, Python se replie sur `__repr__`.
+2. `agent == "Amina"` lève une `AttributeError` car `"Amina"` n'a pas d'attribut `.name`. Quant à `{agent}`, il lève une `TypeError` car définir `__eq__` sans `__hash__` rend `MobileAgent` non hachable.
+3. Il faut ajouter la vérification de type avec `NotImplemented` :
+
+```python title="solution_agent.py"
+class MobileAgent:
+    def __init__(self, name: str, city: str) -> None:
+        self.name = name
+        self.city = city
+
+    def __repr__(self) -> str:
+        return f"MobileAgent({self.name!r}, {self.city!r})"
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, MobileAgent):
+            return NotImplemented
+        return (self.name, self.city) == (other.name, other.city)
+
+
+agent = MobileAgent("Amina", "Cotonou")
+print(agent)
+print(agent == "Amina")
+```
+
+```text
+MobileAgent('Amina', 'Cotonou')
+False
+```
+
+Avec `return NotImplemented`, la comparaison `agent == "Amina"` renvoie proprement `False` au lieu de planter.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Python appelle automatiquement `__str__` pour `print()` et `str()`, et `__repr__` pour `repr()` (ou en secours si `__str__` manque).
+- `__str__` produit un texte lisible pour l'humain ; `__repr__` produit une description technique précise et sans ambiguïté pour le débogage.
+- Par défaut, `==` compare l'identité (`is`). Écris `__eq__` pour comparer par valeur et renvoie `NotImplemented` si le type diffère.
+- Redéfinir `__eq__` sans `__hash__` rend tes instances non hachables (`TypeError` dans un `set` ou comme clé de `dict`).
+- D'autres fonctions intégrées suivent le même mécanisme, comme `len(objet)` qui appelle `__len__`.
+
+</Notion>
+
+[^python-ref-datamodel]: Python Software Foundation, [« 3. Data model — Python 3.15.2 documentation »](https://docs.python.org/3/reference/datamodel.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-constants]: Python Software Foundation, [« Built-in Constants — Python 3.15.2 documentation »](https://docs.python.org/3/library/constants.html) (anglais), consultée le 17 décembre 2026.

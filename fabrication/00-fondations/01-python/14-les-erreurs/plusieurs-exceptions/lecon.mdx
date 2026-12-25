@@ -1,0 +1,285 @@
+<Notion id="plusieurs-exceptions" titre="Attraper plusieurs sortes d'erreurs">
+
+À Bouaké, Aminata tient une petite boutique d'alimentation et un point mobile money. Elle écrit un script Python pour calculer le total d'une commande client en FCFA. Son programme cherche d'abord le prix d'un produit dans un dictionnaire, puis convertit la quantité saisie en nombre entier. Dans la leçon précédente, tu as vu comment attraper une seule erreur avec un bloc `try` et une clause `except`.
+
+Mais dans un vrai programme, un même morceau de code peut échouer pour plusieurs raisons très différentes. Le produit demandé peut manquer dans le dictionnaire, ce qui lève une `KeyError`. La quantité saisie peut aussi être du texte invalide, ce qui lève une `ValueError`. Si Aminata n'attrape que `ValueError`, son script plante dès qu'un client demande un article inconnu. Et si elle écrivait un seul message vague pour tout, elle ne saurait plus quelle panne corriger.
+
+Python te permet de gérer chaque problème avec une réponse claire. Tu peux enchaîner plusieurs clauses `except`, regrouper des erreurs proches et choisir le bon ordre.
+
+### Enchaîner plusieurs clauses except
+
+Une même instruction `try` peut contenir plusieurs clauses `except` placées les unes sous les autres[^python-doc-errors]. Chaque clause indique le nom d'une exception précise et le code à exécuter pour ce cas. Quand une erreur survient dans le bloc `try`, Python arrête le reste de ce bloc immédiatement. Il parcourt ensuite les clauses `except` de haut en bas, dans l'ordre où tu les as écrites.
+
+Dès qu'une clause correspond à l'erreur survenue, Python exécute son bloc et s'arrête là. Pour un même `try`, une seule clause `except` au maximum est exécutée. Les clauses placées en dessous sont ignorées, même si elles pourraient aussi correspondre. Une clause `except` surveille uniquement le bloc `try` d'origine, jamais les autres clauses `except` de la même instruction `try`[^python-doc-errors].
+
+Si aucune clause ne correspond à l'erreur, celle-ci sort du `try` et continue de remonter le programme. Sans autre `try` autour pour l'arrêter, Python affiche le message d'erreur habituel et stoppe le script.
+
+<Exemple titre="Gérer un produit absent et une quantité invalide">
+
+```python title="commande_boutique.py"
+PRICES = {
+    "attieke": 500,
+    "poisson": 1500,
+    "bissap": 300,
+}
+
+
+def compute_order(product: str, raw_quantity: str) -> int | None:
+    """Calcule le montant en FCFA ou renvoie None si une donnée est invalide."""
+    try:
+        # Peut lever KeyError si le produit n'existe pas
+        unit_price = PRICES[product]
+        # Peut lever ValueError si le texte n'est pas un entier
+        quantity = int(raw_quantity)
+        return unit_price * quantity
+    except KeyError:
+        print(f"Produit inconnu : {product}.")
+        return None
+    except ValueError:
+        print(f"Quantité invalide : {raw_quantity!r}.")
+        return None
+
+
+print("Cas 1 :", compute_order("attieke", "3"))
+print("Cas 2 :", compute_order("riz", "2"))
+print("Cas 3 :", compute_order("bissap", "deux"))
+```
+
+```text
+Cas 1 : 1500
+Produit inconnu : riz.
+Cas 2 : None
+Quantité invalide : 'deux'.
+Cas 3 : None
+```
+
+</Exemple>
+
+Dans cet exemple, chaque appel teste une situation différente dans la fonction `compute_order`. Pour `"riz"`, `PRICES["riz"]` échoue avant même d'atteindre `int("2")`. Python saute directement à `except KeyError:`, affiche le message adapté et renvoie `None`. Pour `"deux"`, le produit `"bissap"` existe bien, mais `int("deux")` lève une `ValueError` attrapée par la deuxième clause.
+
+### Regrouper plusieurs exceptions dans une même clause
+
+Parfois, deux ou trois erreurs différentes demandent exactement la même réaction de la part du programme. Recopier trois fois le même `print` ou le même `return` alourdit le code inutilement. Python autorise alors une même clause `except` à nommer plusieurs exceptions à la fois[^python-doc-errors].
+
+Pour regrouper ces exceptions, entoure-les avec des parenthèses, comme un tuple : `except (KeyError, IndexError):`. Sépare simplement les types par des virgules entre parenthèses. Si l'une des exceptions listées survient dans le `try`, cette clause unique l'attrape.
+
+Tu peux aussi récupérer l'objet erreur avec `as err` après la parenthèse fermante : `except (ValueError, TypeError) as err:`. Cela te permet d'afficher le détail exact de la panne tout en gardant un seul bloc de gestion.
+
+<Exemple titre="Regrouper KeyError et IndexError dans une seule clause">
+
+```python title="recherche_catalogue.py"
+CATALOG = {"riz": 750, "huile": 1200}
+DAILY_PROMOS = ["riz", "bissap"]
+
+
+def read_promo_price(promo_index: int) -> int | None:
+    """Lit le prix d'une promotion du jour selon sa position."""
+    try:
+        # Peut lever IndexError si l'indice dépasse la liste
+        product_name = DAILY_PROMOS[promo_index]
+        # Peut lever KeyError si le produit manque dans CATALOG
+        return CATALOG[product_name]
+    except (IndexError, KeyError) as err:
+        print(f"Impossible de trouver cette promotion ({type(err).__name__}).")
+        return None
+
+
+print("Promo 0 :", read_promo_price(0))
+print("Promo 1 :", read_promo_price(1))
+print("Promo 5 :", read_promo_price(5))
+```
+
+```text
+Promo 0 : 750
+Impossible de trouver cette promotion (KeyError).
+Promo 1 : None
+Impossible de trouver cette promotion (IndexError).
+Promo 5 : None
+```
+
+</Exemple>
+
+Ici, l'indice `5` sort de la liste et `"bissap"` manque dans `CATALOG`. Dans les deux cas, la promotion est indisponible. L'expression `type(err).__name__` affiche le nom exact de l'erreur (`KeyError` ou `IndexError`). Tu évites ainsi de dupliquer le bloc `except`.
+
+### La hiérarchie des exceptions en Python
+
+Pour bien ordonner tes clauses `except`, tu dois savoir comment Python range ses erreurs. Les exceptions ne forment pas une simple liste plate. Elles sont organisées en hiérarchie, des catégories générales vers des cas particuliers[^python-doc-exceptions]. Une catégorie générale joue le rôle de parent, et les erreurs précises en dessous sont ses enfants.
+
+Lorsqu'une clause `except` nomme une catégorie parente, elle attrape cette exception mais aussi toutes ses exceptions enfants. En revanche, l'inverse est faux : nommer une exception enfant n'attrape jamais sa catégorie parente[^python-doc-errors]. Voici les familles que tu croiseras le plus souvent en Python :
+
+- `OSError` regroupe les erreurs liées au système et aux fichiers, comme un disque plein. Elle contient `FileNotFoundError` (fichier absent) et **PermissionError** (droits d'accès insuffisants)[^python-doc-exceptions].
+- **LookupError** regroupe les erreurs de recherche quand une clé ou une position manque. Elle contient `KeyError` (clé absente) et `IndexError` (indice hors limites)[^python-doc-exceptions].
+- `ValueError` signale une valeur invalide malgré un bon type, comme `int("abc")`[^python-doc-exceptions].
+- **Exception** est la catégorie générale qui coiffe toutes les erreurs non fatales d'un programme[^python-doc-errors].
+
+Tout au sommet de l'arbre se trouve `BaseException`. Elle contient `Exception`, mais aussi des cas spéciaux placés à part, comme `KeyboardInterrupt` (touche `Ctrl+C`) et `SystemExit` (fermeture du programme). Python sépare ces cas d'`Exception` exprès. Un bloc `except Exception:` ne bloque donc pas l'arrêt du script au clavier[^python-doc-errors].
+
+Pense au tri du courrier au guichet postal de Bouaké. Les agents regardent d'abord les étiquettes précises (« Colis fragile », « Lettre recommandée »). Ils utilisent le bac général « Autre courrier » ensuite. Si le bac « Autre courrier » était devant l'entrée, tous les envois tomberaient dedans. Les bacs spécialisés resteraient alors vides.
+
+L'analogie a une limite. À la poste, un agent peut sortir un colis d'un mauvais bac. En Python, dès qu'une clause `except` correspond, les suivantes sont définitivement ignorées.
+
+![Hiérarchie simplifiée des exceptions Python avec BaseException au sommet, KeyboardInterrupt à part, Exception contenant OSError, LookupError et ValueError, et en bas l'ordre except du plus précis au plus général](./assets/plusieurs-exceptions-schema.svg)
+
+### Ordonner les clauses du plus spécifique au plus général
+
+Python s'arrête à la première clause `except` compatible, et un parent attrape ses enfants[^python-doc-errors]. L'ordre des clauses est donc capital. Écris toujours les exceptions précises en premier, puis leurs familles générales. Place `Exception` tout en bas seulement si tu en as besoin.
+
+Si tu inverses cet ordre, la clause générale capture l'erreur avant la clause précise. Le code écrit dans la clause précise en dessous ne s'exécute alors jamais.
+
+La documentation officielle recommande de rester le plus précis possible sur les exceptions attrapées[^python-doc-errors]. Attraper `Exception` tout en haut masque de vrais bugs, comme une faute de frappe. Le programme ne signale plus ces problèmes graves. Garde `except Exception as err:` uniquement en dernier recours pour journaliser une erreur imprévue.
+
+<Exemple titre="Comparer un mauvais ordre et le bon ordre des clauses">
+
+```python title="ordre_clauses.py"
+def load_bad_order(path: str) -> None:
+    """Exemple piégé : OSError masque FileNotFoundError."""
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            print(file.read())
+    except OSError:
+        print("Mauvais ordre : attrapé par OSError.")
+    except FileNotFoundError:
+        print("Ce message ne s'affichera jamais.")
+
+
+def load_good_order(path: str) -> None:
+    """Bon ordre : du plus spécifique au plus général."""
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            print(file.read())
+    except FileNotFoundError:
+        print(f"Bon ordre : fichier absent ({path}).")
+    except PermissionError:
+        print(f"Bon ordre : accès refusé ({path}).")
+    except OSError as err:
+        print(f"Bon ordre : autre erreur système ({err}).")
+    except Exception as err:
+        print(f"Erreur imprévue : {type(err).__name__} - {err}")
+
+
+load_bad_order("tarifs_absents.txt")
+load_good_order("tarifs_absents.txt")
+```
+
+```text
+Mauvais ordre : attrapé par OSError.
+Bon ordre : fichier absent (tarifs_absents.txt).
+```
+
+</Exemple>
+
+Les deux fonctions ouvrent le même fichier inexistant `"tarifs_absents.txt"`, ce qui lève une `FileNotFoundError`. Dans `load_bad_order`, `except OSError:` passe en premier. Il attrape l'erreur car `FileNotFoundError` est un enfant d'`OSError`. La clause `except FileNotFoundError:` placée dessous devient inutile. Dans `load_good_order`, `FileNotFoundError` est testée avant `OSError`, ce qui affiche le diagnostic exact.
+
+<Erreur titre="La clause précise ne s'exécute jamais">
+
+**Symptôme :** Tu as écrit `except FileNotFoundError:` ou `except KeyError:`, mais ton message personnalisé n'apparaît jamais quand l'erreur se produit.
+
+**Cause :** Une clause parente (`OSError`, `LookupError` ou `Exception`) est placée plus haut dans le même `try`. Comme Python exécute la première clause compatible de haut en bas, la clause générale intercepte l'erreur en premier[^python-doc-errors].
+
+**Correction :** Remonte les exceptions précises avant leur famille : `FileNotFoundError` et `PermissionError` avant `OSError`. Place `KeyError` et `IndexError` avant `LookupError`, et `Exception` en dernier.
+
+</Erreur>
+
+<Erreur titre="Oublier les parenthèses autour de plusieurs exceptions">
+
+**Symptôme :** Python lève une `SyntaxError` sur une ligne comme `except ValueError, KeyError as err:`.
+
+**Cause :** Tu dois regrouper plusieurs types d'exceptions entre parenthèses sous forme de tuple avant `as err`.
+
+**Correction :** Ajoute des parenthèses autour des noms d'exceptions :
+
+```python title="parentheses_except.py"
+try:
+    total = int("abc")
+except (ValueError, KeyError) as err:
+    print(f"Donnée invalide ou introuvable ({type(err).__name__}).")
+```
+
+```text
+Donnée invalide ou introuvable (ValueError).
+```
+
+</Erreur>
+
+<MiniExercice id="plusieurs-exceptions-1">
+
+Observe le code ci-dessous et prédis exactement ce qu'il affiche quand `product` vaut `"sucre"`. Explique pourquoi, puis propose la correction.
+
+```python
+stock = {"riz": 12, "huile": 5}
+product = "sucre"
+
+try:
+    print(stock[product])
+except LookupError:
+    print("Erreur de recherche.")
+except KeyError:
+    print("Produit absent du stock.")
+```
+
+<Solution>
+
+Le code affiche `Erreur de recherche.`.
+
+Raisonnement : `stock["sucre"]` lève une `KeyError`, qui est un enfant de la famille `LookupError`. Python parcourt les clauses `except` de haut en bas et s'arrête à la première qui correspond. `except LookupError:` intercepte donc l'erreur avant `except KeyError:`. Pour corriger, il faut placer `except KeyError:` avant `except LookupError:`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="plusieurs-exceptions-2">
+
+Écris une fonction `compute_share(orders, index, raw_people)` qui lit le montant `orders[index]`. Elle convertit `raw_people` en `int`, puis renvoie `amount // people`. Protège la fonction avec un bloc `try` et des clauses `except` adaptées. Affiche un message clair et renvoie `None` si une erreur survient : `IndexError`, `ValueError` ou `ZeroDivisionError`. Teste-la sur un cas valide et sur chacune des trois erreurs.
+
+<Solution>
+
+```python title="partage_commande.py"
+def compute_share(orders: list[int], index: int, raw_people: str) -> int | None:
+    """Calcule la part par personne ou renvoie None si une donnée échoue."""
+    try:
+        amount = orders[index]
+        people = int(raw_people)
+        return amount // people
+    except IndexError:
+        print(f"Aucune commande à la position {index}.")
+        return None
+    except ValueError:
+        print(f"Nombre de personnes invalide : {raw_people!r}.")
+        return None
+    except ZeroDivisionError:
+        print("Impossible de partager par zéro personne.")
+        return None
+
+
+sample_orders = [6000, 4500]
+print(compute_share(sample_orders, 0, "3"))
+print(compute_share(sample_orders, 4, "2"))
+print(compute_share(sample_orders, 1, "abc"))
+print(compute_share(sample_orders, 1, "0"))
+```
+
+```text
+2000
+Aucune commande à la position 4.
+None
+Nombre de personnes invalide : 'abc'.
+None
+Impossible de partager par zéro personne.
+None
+```
+
+Raisonnement : chaque opération risquée (`orders[index]`, `int(raw_people)`, `amount // people`) peut lever une exception différente. Trois clauses `except` distinctes affichent un message précis pour chaque panne et renvoient `None`. Pour un message unique sur `ValueError` et `ZeroDivisionError`, regroupe-les avec `except (ValueError, ZeroDivisionError):`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un bloc `try` peut avoir plusieurs clauses `except` : Python exécute au plus la première qui correspond.
+- Utilise `except (TypeA, TypeB):` avec des parenthèses pour appliquer le même traitement à plusieurs exceptions.
+- `OSError` regroupe `FileNotFoundError` et `PermissionError` ; `LookupError` regroupe `KeyError` et `IndexError`.
+- Place toujours les exceptions spécifiques avant leur famille générale, et garde `except Exception:` pour le dernier recours.
+
+</Notion>
+
+[^python-doc-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.

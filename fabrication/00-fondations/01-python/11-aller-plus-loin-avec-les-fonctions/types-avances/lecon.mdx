@@ -1,0 +1,228 @@
+<Notion id="types-avances" titre="Annoter des listes, des dictionnaires et des valeurs optionnelles">
+
+Au marché de Sandaga, à Dakar, Ibrahima aide sa tante Fatou à tenir ses comptes en Python. Il sait déjà annoter une fonction simple avec `int`, `float` ou `str`. Mais son cahier contient aussi des listes de ventes quotidiennes et un dictionnaire de prix par produit. S'il écrit seulement `sales: list` ou `catalog: dict`, personne ne sait ce que ces collections contiennent. Une fonction attend-elle une liste de nombres ou une liste de noms ? Et comment prévenir qu'une recherche de produit peut renvoyer `None` quand l'article manque ?
+
+Pour résoudre ce problème, Python permet de préciser le contenu des collections entre crochets. Il permet aussi d'indiquer plusieurs types possibles avec une barre verticale.
+
+### Préciser le contenu d'une liste ou d'un ensemble
+
+Imagine les caisses en bois au stand de Fatou. Écrire seulement « caisse » sur une étiquette n'aide pas Ibrahima à ranger les livraisons. Écrire « caisse [mangues] » ou « registre [produit -> prix] » lui indique tout de suite quoi mettre dedans. En Python, les annotations avancées jouent exactement ce rôle d'étiquette précise.
+
+Depuis Python 3.9, les collections intégrées acceptent des crochets pour décrire le type de leurs éléments[^pep-585]. On appelle cette forme un **alias générique** (*generic alias*)[^python-doc-stdtypes-en]. Pour une liste de prix entiers en FCFA, tu écris `list[int]`[^python-doc-stdtypes-en]. Pour un ensemble de noms de produits sans doublon, tu écris `set[str]`[^python-doc-stdtypes-en].
+
+Pourquoi Python ajoute-t-il cette syntaxe alors qu'il connaît déjà `list` ? Sans crochets, une fonction qui reçoit `list` pourrait recevoir des nombres, des textes ou des booléens. Avec `list[int]`, ton éditeur de code sait immédiatement que chaque élément extrait de la liste est un entier. Il peut alors te proposer les bonnes opérations et repérer une erreur avant même le lancement du script[^python-doc-typing-en].
+
+La règle pour `list` et `set` est simple : ils n'acceptent qu'un seul type entre crochets[^python-doc-typing-en]. Python suppose que tous les éléments d'une même liste partagent ce type[^python-doc-typing-en]. Si tu essaies d'écrire `list[int, str]`, un outil d'analyse statique signale une erreur[^python-doc-typing-en].
+
+Mais attention à la limite de notre analogie du marché. Sur un étal, une étiquette « mangues » n'empêche pas quelqu'un de glisser un oignon dans la caisse. En Python, c'est pareil : l'interpréteur n'impose pas les annotations de type pendant l'exécution[^python-doc-typing-en]. Si tu passes une chaîne dans une liste annotée `list[int]`, Python ne bloque pas le programme. L'objet créé reste une simple `list` ordinaire, sans vérification sur ses éléments[^python-doc-stdtypes-en]. Ces annotations servent d'abord aux développeurs, aux éditeurs de code et aux vérificateurs de types[^python-doc-typing-en].
+
+Dans du vieux code écrit avant Python 3.9, tu verras parfois `List[int]` ou `Set[str]` importés depuis `typing`[^python-doc-typing-en]. Ces alias en majuscules sont aujourd'hui dépréciés, mais ils restent équivalents aux formes modernes en minuscules[^python-doc-typing-en].
+
+<Exemple titre="Exemple 1 : annoter une liste de ventes et un ensemble de produits">
+
+```python title="ventes_sandaga.py"
+def total_sales(amounts: list[int]) -> int:
+    # Calcule la recette totale en FCFA à partir d'une liste d'entiers.
+    return sum(amounts)
+
+
+def unique_products(products: list[str]) -> set[str]:
+    # Renvoie les noms de produits sans doublon.
+    return set(products)
+
+
+morning_sales = [1500, 2000, 750]
+sold_items = ["beignet", "bissap", "beignet", "gingembre"]
+
+print("Total :", total_sales(morning_sales), "FCFA")
+print("Produits distincts :", sorted(unique_products(sold_items)))
+```
+
+```text
+Total : 4250 FCFA
+Produits distincts : ['beignet', 'bissap', 'gingembre']
+```
+
+La fonction `total_sales` annonce clairement qu'elle attend une liste d'entiers et renvoie un entier. La fonction `unique_products` transforme une liste de textes en ensemble de textes.
+
+</Exemple>
+
+### Annoter un dictionnaire et un tuple
+
+Un dictionnaire associe des clés à des valeurs. Pour le décrire, un seul type ne suffit plus. Le type `dict` attend donc deux types entre crochets : celui des clés, puis celui des valeurs[^python-doc-stdtypes-en]. Par exemple, `dict[str, int]` décrit un catalogue où chaque clé est un nom de produit et chaque valeur un prix entier[^python-doc-stdtypes-en].
+
+Tu peux aussi imbriquer les types entre crochets pour décrire des structures complexes. Si Fatou note plusieurs ventes par jour pour chaque produit, tu écris `dict[str, list[int]]`. Chaque clé est une chaîne, et chaque valeur est une liste d'entiers. De la même façon, une liste de paires produit-prix s'annote `list[tuple[str, int]]`. Cette lecture de l'extérieur vers l'intérieur te permet de comprendre n'importe quelle structure en un coup d'œil.
+
+Le tuple fonctionne différemment des autres collections. Souvent, ses éléments n'ont pas tous le même type. Pour un tuple de taille fixe, tu listes chaque type dans l'ordre entre crochets[^python-doc-typing-en]. Par exemple, `tuple[str, int]` décrit une paire avec d'abord un nom de produit, puis son prix[^python-doc-typing-en].
+
+Mais que faire si un tuple contient un nombre variable d'éléments du même type ? Tu ajoutes trois points (`...`) après le type : `tuple[int, ...]`[^python-doc-typing-en]. Cette syntaxe indique un tuple d'entiers de n'importe quelle longueur, même vide[^python-doc-typing-en]. Pour un tuple toujours vide, on écrit `tuple[()]`[^python-doc-typing-en].
+
+![Quatre formes d'annotations avancées : list[int], dict[str, int], tuple[str, int] et int | None](./assets/types-avances-schema.svg)
+
+<Exemple titre="Exemple 2 : annoter un catalogue et des tuples">
+
+```python title="catalogue_tuples.py"
+def build_receipt_line(
+    catalog: dict[str, int],
+    product: str,
+    quantity: int,
+) -> tuple[str, int]:
+    # Renvoie une paire fixe : (nom du produit, montant total).
+    unit_price = catalog.get(product, 0)
+    return (product, unit_price * quantity)
+
+
+def sum_lot(lot_prices: tuple[int, ...]) -> int:
+    # Additionne un tuple d'entiers de longueur quelconque.
+    return sum(lot_prices)
+
+
+prices = {"beignet": 150, "bissap": 300, "bouye": 500}
+print(build_receipt_line(prices, "bissap", 4))
+print("Lot :", sum_lot((150, 300, 500)))
+```
+
+```text
+('bissap', 1200)
+Lot : 950
+```
+
+Dans `build_receipt_line`, le retour `tuple[str, int]` garantit à la lecture que la fonction renvoie toujours un texte suivi d'un entier. Dans `sum_lot`, `tuple[int, ...]` accepte aussi bien deux prix que dix prix.
+
+</Exemple>
+
+### Exprimer plusieurs types ou une valeur absente : `X | None`
+
+Parfois, une fonction peut accepter deux types différents, ou ne rien trouver et renvoyer `None`. Depuis Python 3.10, la barre verticale `|` permet d'écrire un **type union** (*union type*)[^python-doc-typing-en]. L'annotation `int | float` signifie que la valeur peut être soit un entier, soit un nombre décimal[^python-doc-stdtypes-en].
+
+Pour indiquer qu'une valeur peut être absente, on écrit `X | None`, par exemple `int | None`[^python-doc-stdtypes-en]. Avant Python 3.10, on utilisait `Union[int, float]` et **Optional** (`Optional[int]`) depuis le module `typing`[^python-doc-typing-en]. La syntaxe moderne avec `|` est aujourd'hui recommandée car elle est plus courte et évite tout import[^python-doc-typing-en].
+
+Attention à une confusion très fréquente sur le mot `Optional`. Un paramètre qui possède une valeur par défaut, comme `discount: int = 0`, est facultatif à l'appel, mais son type reste `int`[^python-doc-typing-en]. Tu n'as pas besoin d'écrire `int | None` juste parce qu'il a une valeur par défaut[^python-doc-typing-en]. On utilise `X | None` uniquement quand `None` lui-même est une valeur acceptée ou renvoyée[^python-doc-typing-en].
+
+Un autre détail important concerne `isinstance()` à l'exécution. Tu ne peux pas appeler `isinstance(x, list[int])`, car Python lève une erreur `TypeError`[^python-doc-stdtypes-en]. En revanche, `isinstance(x, int | None)` ou `isinstance(x, int | str)` fonctionne directement depuis Python 3.10[^pep-604].
+
+<Exemple titre="Exemple 3 : recherche pouvant renvoyer None et remise optionnelle">
+
+```python title="recherche_prix.py"
+def find_price(catalog: dict[str, int], product: str) -> int | None:
+    # Renvoie le prix entier si le produit existe, sinon None.
+    return catalog.get(product)
+
+
+def apply_discount(price: int, discount: int | None = None) -> int:
+    # Applique une remise seulement si une valeur entière est fournie.
+    if discount is not None:
+        return max(0, price - discount)
+    return price
+
+
+stall = {"mil": 450, "arachide": 600}
+found = find_price(stall, "cajou")
+print("Prix cajou :", found)
+print("Prix après remise :", apply_discount(600, 100))
+print("Test isinstance :", isinstance(found, int | None))
+```
+
+```text
+Prix cajou : None
+Prix après remise : 500
+Test isinstance : True
+```
+
+Ici, `find_price` prévient clairement que le résultat peut être `None`. Dans `apply_discount`, `discount` accepte `None` par défaut, et `isinstance(found, int | None)` renvoie `True` sans erreur.
+
+</Exemple>
+
+### Pièges fréquents avec les annotations avancées
+
+Deux erreurs reviennent souvent quand on commence à annoter des collections. La première consiste à tester un type générique paramétré avec `isinstance()` pendant l'exécution.
+
+<Erreur titre="TypeError avec isinstance() et list[int]">
+
+Si tu exécutes le code suivant pour vérifier le contenu d'une liste, Python s'arrête :
+
+```python title="erreur_isinstance.py"
+sales = [500, 1000]
+print(isinstance(sales, list[int]))
+```
+
+```text
+TypeError: isinstance() argument 2 cannot be a parameterized generic
+```
+
+**Cause :** Python ne vérifie pas le type des éléments d'une liste avec `isinstance()`[^python-doc-stdtypes-en]. Les crochets dans `list[int]` servent uniquement aux outils d'analyse avant l'exécution[^python-doc-stdtypes-en].
+
+**Correction :** teste d'abord `isinstance(sales, list)`, puis vérifie chaque élément avec une boucle ou `all()` si nécessaire.
+
+</Erreur>
+
+<Erreur titre="Mettre deux types dans list[] ou confondre valeur par défaut et None">
+
+Un débutant écrit parfois `items: list[str, int]` en pensant décrire une liste qui mélange textes et entiers. De même, il écrit parfois `tax: float | None = 0.0` alors que `None` n'est jamais passé.
+
+**Cause :** `list` n'accepte qu'un seul type entre crochets, contrairement à `dict` ou `tuple`[^python-doc-typing-en]. Et `| None` ne sert pas à signaler une valeur par défaut comme `0.0`, mais à autoriser la valeur `None`[^python-doc-typing-en].
+
+**Correction :** écris `list[str | int]` pour une liste mixte, et garde `tax: float = 0.0` si `None` n'est pas autorisé.
+
+</Erreur>
+
+<MiniExercice id="types-avances-1">
+
+Choisis l'annotation exacte pour ces trois cas du stand de Fatou :
+
+1. Une liste contenant les prénoms des clientes du jour.
+2. Un dictionnaire associant chaque nom de marché (texte) au nombre de caisses livrées (entier).
+3. Le retour d'une fonction qui cherche le prénom d'un livreur disponible, ou renvoie `None` si aucun n'est libre.
+
+<Solution>
+
+1. `list[str]` : une liste dont tous les éléments sont des chaînes de caractères.
+2. `dict[str, int]` : un dictionnaire avec des clés de type `str` et des valeurs de type `int`.
+3. `str | None` : le résultat est soit une chaîne de caractères, soit `None`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="types-avances-2">
+
+Écris et annote une fonction `top_product(catalog)` qui reçoit un dictionnaire associant un nom de produit à son prix entier. Si le dictionnaire est vide, elle renvoie `None`. Sinon, elle renvoie un tuple fixe contenant le nom du produit le plus cher et son prix. Teste-la sur `{"bissap": 300, "bouye": 500}` et sur `{}`.
+
+<Solution>
+
+Il faut annoter `catalog` avec `dict[str, int]` et le retour avec `tuple[str, int] | None`. On traite d'abord le cas vide avec `if not catalog: return None`. Ensuite, on cherche la paire de prix maximal avec `max()` et une fonction `lambda`.
+
+```python title="top_product.py"
+def top_product(catalog: dict[str, int]) -> tuple[str, int] | None:
+    # Renvoie le produit le plus cher, ou None si le catalogue est vide.
+    if not catalog:
+        return None
+    return max(catalog.items(), key=lambda item: item[1])
+
+
+print(top_product({"bissap": 300, "bouye": 500}))
+print(top_product({}))
+```
+
+```text
+('bouye', 500)
+None
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Utilise les crochets sur les collections intégrées depuis Python 3.9 : `list[T]`, `set[T]` et `dict[K, V]`.
+- Pour un tuple, liste les types fixes (`tuple[str, int]`) ou utilise `tuple[T, ...]` pour une longueur quelconque.
+- Utilise la barre verticale `|` depuis Python 3.10 pour un choix de types (`int | float`).
+- Écris `X | None` quand une valeur peut être absente.
+- N'utilise `X | None` que si `None` est vraiment autorisé, pas simplement parce qu'un paramètre a une valeur par défaut.
+- Python n'impose pas ces annotations à l'exécution, et `isinstance()` refuse les types paramétrés comme `list[int]`.
+
+</Notion>
+
+[^python-doc-stdtypes-en]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-typing-en]: Python Software Foundation, [« typing — Support for type hints — Python 3.15.3 documentation »](https://docs.python.org/3/library/typing.html) (anglais), consultée le 16 décembre 2026.
+[^pep-585]: Python Software Foundation, [« PEP 585 – Type Hinting Generics In Standard Collections »](https://peps.python.org/pep-0585/) (anglais), consultée le 16 décembre 2026.
+[^pep-604]: Python Software Foundation, [« PEP 604 – Allow writing union types as X | Y »](https://peps.python.org/pep-0604/) (anglais), consultée le 16 décembre 2026.

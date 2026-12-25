@@ -1,0 +1,287 @@
+<Notion id="defaultdict" titre="Des dictionnaires avec une valeur par défaut : defaultdict">
+
+Au marché de Sandaga, Fatou note chaque vente de beignets dans son cahier. Elle veut regrouper les montants par type de client : étudiant, commerçant ou bureau. Avec un dictionnaire classique, chaque nouvelle clé pose un problème. Si elle écrit `groups[client_type].append(amount)`, Python s'arrête avec une erreur `KeyError`.
+
+Pour éviter cette erreur, il faut tester si la clé existe avec `if`. On peut aussi appeler `setdefault()` à chaque tour de boucle. Mais `d.setdefault(client_type, [])` fabrique une liste vide à chaque passage, même si la clé existe déjà. Le module `collections` offre une solution plus nette et plus rapide : **defaultdict**[^python-collections-defaultdict].
+
+### Comment fonctionne defaultdict ?
+
+Le type **defaultdict** est une variante du dictionnaire classique `dict`[^python-collections-defaultdict]. Il fonctionne presque pareil : tu peux lire, modifier et parcourir tes paires clé-valeur comme d'habitude. Sa particularité tient à un seul réglage appelé **default_factory** (en français : fabrique par défaut)[^python-collections-defaultdict].
+
+Ce réglage garde en mémoire une recette pour créer une valeur de départ. Lorsque tu crées un `defaultdict`, tu lui donnes cette recette en premier argument[^python-collections-defaultdict]. Si tu ne donnes rien, `default_factory` vaut `None`[^python-collections-defaultdict]. Dans ce cas précis, lire une clé absente par crochets lève toujours une erreur `KeyError`[^python-collections-defaultdict].
+
+Quand `default_factory` contient une fonction, le comportement change lors d'un accès par crochets `d[key]`[^python-collections-defaultdict]. Python cherche d'abord si `key` existe déjà dans le dictionnaire. Si la clé est présente, il renvoie simplement sa valeur actuelle.
+
+Si la clé est absente, Python ne plante pas. Il appelle `default_factory()` sans aucun argument pour fabriquer une valeur neuve[^python-collections-defaultdict]. Ensuite, il range cette valeur dans le dictionnaire sous la clé `key`, puis il la renvoie[^python-collections-defaultdict]. Tu peux alors modifier cette valeur tout de suite, sur la même ligne.
+
+Pense à un classeur de marché avec des chemises vierges en réserve. Dès qu'un nouveau client passe commande, le vendeur sort une chemise neuve déjà préparée. Il n'a pas besoin de vérifier si une chemise existait avant. En revanche, l'analogie s'arrête sur un point important. Dans un vrai classeur, jeter un œil ne crée rien. Dans un `defaultdict`, lire `d[key]` pour une clé absente crée vraiment l'entrée en mémoire.
+
+### Passer la fabrique sans parenthèses
+
+Pour créer un `defaultdict`, tu utilises des fonctions intégrées que tu connais déjà : `list`, `int` ou `set`. Attention à un détail essentiel : tu écris `defaultdict(list)`, sans parenthèses après `list`.
+
+Pourquoi sans parenthèses ? Si tu écris `list()`, Python exécute la fonction tout de suite. Il obtient alors une liste vide `[]`. Or `defaultdict` n'attend pas une valeur déjà prête. Il attend le nom de la fabrique à appeler plus tard. Chaque nouvelle clé doit recevoir sa propre liste neuve au moment où elle apparaît.
+
+Si Python acceptait une liste `[]`, toutes les clés partageraient le même objet. Les données de tous les clients finiraient mélangées. Pour éviter ce piège, Python refuse une liste ici et lève une erreur `TypeError`. Sans parenthèses, `defaultdict` garde la recette `list` et l'appelle à la demande.
+
+![Accès d[cle] dans un defaultdict(list) : chemin selon la présence de la clé](./assets/defaultdict-schema.svg)
+
+### Trois fabriques intégrées et comment choisir
+
+Selon ton besoin, tu choisis l'une des trois fabriques intégrées suivantes :
+
+- `list` : `list()` renvoie une liste vide `[]`. C'est l'outil idéal pour regrouper plusieurs valeurs sous une même clé[^python-collections-defaultdict]. La documentation Python indique que cette approche est plus simple et plus rapide que `dict.setdefault()`[^python-collections-defaultdict].
+- `int` : `int()` renvoie `0`. C'est pratique pour compter ou additionner, car chaque nouvelle clé démarre à zéro[^python-collections-defaultdict]. Tu peux ensuite ajouter `1` ou un montant avec `+=`.
+- `set` : `set()` renvoie un ensemble vide `set()`. Cela permet de collecter des éléments uniques par clé sans jamais garder de doublons[^python-collections-defaultdict].
+
+Comment choisir entre `defaultdict(int)` et `Counter`, vu dans la leçon précédente ? Si tu comptes des éléments un par un, `Counter` reste souvent plus direct. En revanche, `defaultdict(int)` est plus souple quand tu additionnes des montants variables avec `+=`.
+
+Tu peux aussi vérifier la fabrique utilisée à tout moment avec l'attribut `d.default_factory`[^python-collections-defaultdict]. Depuis Python 3.9, `defaultdict` accepte aussi les opérateurs de fusion `|` et de mise à jour `|=`[^python-collections-defaultdict]. Enfin, `dict(d)` transforme ton `defaultdict` en dictionnaire normal quand tu as fini de le remplir.
+
+### Attention à get() et aux lectures simples
+
+Le mécanisme automatique de `defaultdict` ne s'active que lors d'un accès par crochets `d[key]`[^python-collections-defaultdict]. Si tu utilises la méthode `d.get(key)`, Python se comporte comme avec un dictionnaire normal[^python-collections-defaultdict]. Pour une clé absente, `d.get(key)` renvoie `None` et n'appelle pas `default_factory`[^python-collections-defaultdict].
+
+C'est très utile pour inspecter ton dictionnaire sans le salir. Si tu veux savoir si une clé existe sans la créer, utilise `key in d` ou `d.get(key)`. Une simple lecture avec `print(d["inconnue"])` ajouterait la clé `"inconnue"` avec sa valeur par défaut.
+
+De la même façon, si tu transmets ton dictionnaire à une autre partie du programme, convertis-le avec `dict(d)`. Un dictionnaire classique protège tes données contre des lectures accidentelles qui créeraient des clés vides.
+
+<Exemple titre="Exemple 1 : regrouper les ventes par type de client">
+
+Fatou a noté cinq ventes de la matinée sous forme de paires `(type_de_client, montant_en_fcfa)`. Elle veut regrouper tous les montants par catégorie de client.
+
+```python title="regrouper_ventes.py"
+from collections import defaultdict
+
+# Liste des ventes : (catégorie de client, montant en FCFA)
+sales = [
+    ("student", 500),
+    ("shopkeeper", 1500),
+    ("student", 750),
+    ("office", 2000),
+    ("shopkeeper", 1000),
+]
+
+# On passe list sans parenthèses pour démarrer chaque clé avec []
+by_category = defaultdict(list)
+
+for client_type, amount in sales:
+    # Si client_type est absent, Python crée [] puis ajoute amount
+    by_category[client_type].append(amount)
+
+for client_type, amounts in by_category.items():
+    print(f"{client_type} : {amounts}")
+```
+
+```text
+student : [500, 750]
+shopkeeper : [1500, 1000]
+office : [2000]
+```
+
+Chaque catégorie reçoit sa propre liste de montants sans aucun test `if` dans la boucle. Avec un dictionnaire classique, il aurait fallu écrire trois lignes pour tester `if client_type not in by_category`. Ici, une seule ligne suffit. Quand `"student"` apparaît une seconde fois, `by_category["student"]` existe déjà et reçoit simplement `750`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : compter les recettes et lister les parfums uniques">
+
+Ibrahima aide Fatou à faire le bilan du jour. Il additionne les montants par quartier avec `int`. Il liste aussi les parfums uniques vendus dans chaque quartier avec `set`.
+
+```python title="bilan_jour.py"
+from collections import defaultdict
+
+deliveries = [
+    ("Plateau", "sucre", 1500),
+    ("Medina", "vanille", 1000),
+    ("Plateau", "sucre", 2000),
+    ("Plateau", "chocolat", 1500),
+    ("Medina", "vanille", 500),
+]
+
+# Compter le total en FCFA par quartier (int() donne 0 par défaut)
+totals_by_district = defaultdict(int)
+# Garder les parfums uniques par quartier (set() donne un ensemble vide)
+flavors_by_district = defaultdict(set)
+
+for district, flavor, amount in deliveries:
+    totals_by_district[district] += amount
+    flavors_by_district[district].add(flavor)
+
+for district in totals_by_district:
+    total = totals_by_district[district]
+    # sorted() rend l'affichage des parfums stable et lisible
+    flavors = sorted(flavors_by_district[district])
+    print(f"{district} : {total} FCFA, parfums = {flavors}")
+```
+
+```text
+Plateau : 5000 FCFA, parfums = ['chocolat', 'sucre']
+Medina : 1500 FCFA, parfums = ['vanille']
+```
+
+Avec `int`, l'opérateur `+=` démarre à `0` pour chaque nouveau quartier. Avec `set`, `.add()` ignore automatiquement les doublons `"sucre"` à Plateau et `"vanille"` à Medina.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : lecture sans création et mise à jour avec |=">
+
+Ibrahima vérifie si un quartier apparaît dans le bilan. Ensuite, il ajoute les recettes du soir au dictionnaire de la journée.
+
+```python title="verifier_et_fusionner.py"
+from collections import defaultdict
+
+morning = defaultdict(int)
+morning["Plateau"] += 3000
+
+# Vérifier avec get() ne modifie pas le dictionnaire
+print("Parcelles (get) :", morning.get("Parcelles"))
+print("Clés après get() :", list(morning.keys()))
+
+# Vérifier avec [] crée la clé avec 0
+print("Parcelles ([]) :", morning["Parcelles"])
+print("Clés après [] :", list(morning.keys()))
+
+# Mettre à jour avec |= depuis un autre dictionnaire
+evening = {"Medina": 2500}
+morning |= evening
+print("Bilan complet :", dict(morning))
+```
+
+```text
+Parcelles (get) : None
+Clés après get() : ['Plateau']
+Parcelles ([]) : 0
+Clés après [] : ['Plateau', 'Parcelles']
+Bilan complet : {'Plateau': 3000, 'Parcelles': 0, 'Medina': 2500}
+```
+
+La sortie montre bien la différence entre les deux lectures. L'appel `get("Parcelles")` laisse les clés intactes, alors que `morning["Parcelles"]` ajoute la clé avec `0`. L'opérateur `|=` met à jour le `defaultdict` en place avec les données du soir.
+
+</Exemple>
+
+<Erreur titre="TypeError: first argument must be callable or None">
+
+**Symptôme :** Python affiche `TypeError: first argument must be callable or None` dès la création du dictionnaire.
+
+**Cause :** Tu as mis des parenthèses après la fabrique, par exemple `defaultdict(list())`. Python exécute `list()` tout de suite et reçoit `[]` au lieu de la fonction `list`. La même erreur arrive avec `defaultdict(0)`, car `0` est un nombre et non une fonction appelable.
+
+**Correction :** Retire les parenthèses et passe le nom de la fabrique seul. Pour démarrer à zéro, passe `int`, car `int()` renvoie `0`.
+
+```python
+from collections import defaultdict
+
+# Correct : on passe le nom list, sans parenthèses
+groups = defaultdict(list)
+groups["student"].append(500)
+print(dict(groups))
+```
+
+```text
+{'student': [500]}
+```
+
+</Erreur>
+
+<Erreur titre="Des clés vides apparaissent après une lecture">
+
+**Symptôme :** Ton dictionnaire contient des clés avec `[]` ou `0`. Pourtant, tu voulais seulement afficher une valeur pour vérifier.
+
+**Cause :** Écrire `print(groups["Guediawaye"])` utilise les crochets `[]`, ce qui déclenche `default_factory` et insère la clé absente.
+
+**Correction :** Utilise `in` pour tester l'existence d'une clé, ou `.get()` pour la lire sans modifier le dictionnaire.
+
+```python
+from collections import defaultdict
+
+groups = defaultdict(list)
+groups["Plateau"].append(1500)
+
+# Lecture sûre sans insertion
+if "Guediawaye" in groups:
+    print(groups["Guediawaye"])
+else:
+    print("Aucune vente à Guédiawaye")
+
+print("Clés enregistrées :", list(groups.keys()))
+```
+
+```text
+Aucune vente à Guédiawaye
+Clés enregistrées : ['Plateau']
+```
+
+</Erreur>
+
+<MiniExercice id="defaultdict-1">
+
+Ibrahima relève les ventes de la semaine dans une liste de paires `(jour, montant)` :
+
+`records = [("lundi", 1200), ("mardi", 800), ("lundi", 1500), ("mercredi", 1000)]`
+
+Écris un script complet avec `defaultdict(list)` qui regroupe les montants par jour. Affiche ensuite chaque jour suivi de sa liste de montants.
+
+<Solution>
+
+On importe `defaultdict` depuis `collections` et on lui passe `list` sans parenthèses. Dans la boucle `for`, on déballe chaque paire `(day, amount)`. On ajoute ensuite le montant dans la liste du jour avec `.append()`. Comme le dictionnaire conserve l'ordre d'insertion, les jours s'affichent dans leur ordre d'apparition : `lundi`, `mardi`, puis `mercredi`.
+
+```python
+from collections import defaultdict
+
+records = [("lundi", 1200), ("mardi", 800), ("lundi", 1500), ("mercredi", 1000)]
+by_day = defaultdict(list)
+
+for day, amount in records:
+    by_day[day].append(amount)
+
+for day, amounts in by_day.items():
+    print(f"{day} : {amounts}")
+```
+
+```text
+lundi : [1200, 1500]
+mardi : [800]
+mercredi : [1000]
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="defaultdict-2">
+
+Observe ce code sans le lancer tout de suite, puis prédis les trois lignes qu'il va afficher :
+
+```python
+from collections import defaultdict
+
+stock = defaultdict(int)
+print(stock.get("sucre"))
+print(stock["sucre"])
+print(list(stock.keys()))
+```
+
+<Solution>
+
+Voici les trois lignes affichées :
+
+```text
+None
+0
+['sucre']
+```
+
+Explication : `stock.get("sucre")` ne déclenche pas `default_factory` et renvoie `None` sans rien insérer. Même avec `int` comme fabrique, `.get()` garde le comportement d'un dictionnaire ordinaire. Ensuite, `stock["sucre"]` utilise les crochets sur une clé absente. Python appelle `int()`, insère `"sucre": 0` dans le dictionnaire et affiche `0`. Enfin, `list(stock.keys())` montre que `"sucre"` fait maintenant partie des clés. Si tu convertis ensuite avec `dict(stock)`, tu obtiens `{'sucre': 0}`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `defaultdict` s'importe depuis `collections` et crée automatiquement une valeur de départ pour chaque nouvelle clé.
+- On passe la fabrique sans parenthèses : `defaultdict(list)` pour grouper, `defaultdict(int)` pour compter, `defaultdict(set)` pour dédupliquer.
+- Le mécanisme ne s'active qu'avec les crochets `d[cle]` : une simple lecture crée la clé en mémoire.
+- Pour vérifier une clé sans l'ajouter, utilise `cle in d` ou `d.get(cle)`.
+- Utilise `dict(d)` pour retrouver un dictionnaire normal une fois le regroupement terminé.
+
+</Notion>
+
+[^python-collections-defaultdict]: Python Software Foundation, [« collections — Container datatypes »](https://docs.python.org/3/library/collections.html) (anglais), consultée le 9 décembre 2026.

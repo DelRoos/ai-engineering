@@ -1,0 +1,248 @@
+<Notion id="couper-colonnes" titre="Extraire des colonnes : cut">
+
+À Lomé, Koffi et Aïcha gèrent le site de la coopérative de karité de Kara. Ils reçoivent un export de commandes au format **CSV** (`commandes.csv`) et un journal de synchronisation (`sync.log`). Ils veulent afficher uniquement le nom du client et le montant payé en FCFA. Ils n'ont pas besoin d'ouvrir un tableur ni d'écrire un script Python pour cela.
+
+La commande `cut` répond exactement à ce besoin. Elle découpe chaque ligne d'un fichier texte pour n'en garder que les morceaux choisis.
+
+### Lire ligne par ligne et écrire sur `stdout`
+
+La commande `cut` lit chaque ligne d'un ou plusieurs fichiers, l'une après l'autre[^man-cut]. Elle écrit les parties sélectionnées sur la sortie standard (**stdout**)[^man-cut]. Si tu ne donnes aucun nom de fichier, ou si tu passes `-`, `cut` lit l'entrée standard (**stdin**)[^man-cut]. Tu peux donc la placer après un **pipe** (`|`), par exemple derrière `grep`.
+
+Pour découper une ligne, `cut` propose trois modes : `-b` (octets), `-c` (caractères) et `-f` (champs)[^man-cut]. Tu dois choisir un seul de ces trois modes à chaque appel[^man-cut]. En pratique, tu utiliseras presque toujours `-f` sur des tableaux texte et `-c` sur des journaux à largeur fixe.
+
+### Découper par champs avec `-f` et `-d`
+
+Un tableau texte sépare ses colonnes par un caractère spécial appelé **délimiteur** (*delimiter*). Par défaut, `cut` considère que ce délimiteur est la tabulation[^man-cut][^posix-cut]. Ce format s'appelle le **TSV** (pour *Tab-Separated Values*, valeurs séparées par des tabulations). Sur un fichier TSV, `cut -f 2` suffit donc pour extraire la deuxième colonne.
+
+En Afrique francophone, les exports de logiciels utilisent plus souvent la virgule ou le point-virgule. Tu dois alors préciser ce séparateur avec l'option `-d` (pour *delimiter*)[^man-cut]. Par exemple, `cut -d ',' -f 2` indique que les colonnes sont séparées par une virgule. L'option `-d` n'accepte qu'un seul caractère[^posix-cut]. Tu ne peux pas lui passer une chaîne de deux lettres ni plusieurs caractères différents.
+
+Que fait `cut` si une ligne ne contient pas le délimiteur ? Par défaut, l'option `-f` affiche cette ligne en entier sans la modifier[^man-cut]. C'est gênant si ton fichier contient des lignes de commentaires ou des lignes vides. Pour les masquer, ajoute l'option `-s` (pour *only-delimited*)[^man-cut]. Elle supprime de la sortie toutes les lignes qui ne contiennent pas le délimiteur[^man-cut].
+
+### Choisir des plages, inverser et garder l'ordre
+
+Les champs, les caractères et les octets sont toujours numérotés à partir de `1`, jamais à partir de `0`[^man-cut]. Pour sélectionner plusieurs morceaux, tu sépares leurs numéros par une virgule, comme `-f 2,4`[^man-cut]. Tu peux aussi demander une **plage** (*range*) continue[^man-cut] :
+
+- `N-M` sélectionne du N-ième au M-ième élément inclus, par exemple `1-3`[^man-cut].
+- `-M` sélectionne du premier élément jusqu'au M-ième inclus, par exemple `-3`[^man-cut].
+- `N-` sélectionne du N-ième élément jusqu'à la fin de la ligne, par exemple `2-`[^man-cut].
+
+Si tu demandes un numéro de colonne qui n'existe pas sur une ligne, `cut` ne déclenche aucune erreur[^posix-cut]. En revanche, garde une règle importante en tête. `cut` écrit toujours les morceaux dans l'ordre d'origine de la ligne, et une seule fois chacun[^man-cut]. Ainsi, `cut -d ',' -f 5,2` affiche la colonne 2 puis la colonne 5, jamais l'inverse.
+
+Deux options de GNU `cut` complètent cette boîte à outils. L'option `--complement` inverse ta sélection : elle affiche tout sauf les champs ou caractères demandés[^man-cut]. C'est pratique pour retirer une seule colonne sur dix. L'option `--output-delimiter` remplace le séparateur d'entrée dans le résultat affiché[^man-cut], par exemple pour transformer une virgule en tabulation.
+
+### Extraire par position avec `-c`
+
+Certains fichiers n'ont aucun délimiteur régulier, mais gardent une largeur fixe sur chaque ligne. C'est le cas de nombreux journaux d'application (`sync.log`), où la date occupe toujours les dix premiers caractères. Dans ce cas, utilise l'option `-c` (pour *characters*)[^man-cut].
+
+La commande `cut -c 1-10 sync.log` extrait les dix premiers caractères de chaque ligne. Elle accepte les mêmes listes et plages que `-f`, comme `-c 1-10,12-19`. Tu n'as pas besoin d'indiquer `-d` ni `-s`, car `-c` compte uniquement les positions.
+
+### Les limites de `cut`
+
+`cut` est rapide et simple, mais elle reste une commande mécanique qui a deux limites majeures.
+
+Première limite : les séparateurs multiples. `cut` découpe à chaque occurrence du caractère délimiteur, sans jamais les regrouper[^posix-cut]. Si deux mots sont séparés par trois espaces, `cut -d ' '` voit trois coupures. Il crée donc deux champs vides entre les mots. Pour des colonnes alignées avec un nombre variable d'espaces, comme la sortie de `ls -l`, `cut` devient vite pénible.
+
+Seconde limite : les guillemets dans les fichiers CSV. Selon la norme RFC 4180, un champ CSV qui contient une virgule devrait être entouré de guillemets doubles[^rfc-4180]. Par exemple, `"Mensah, Afi"` forme une seule cellule contenant le nom complet. Or, `cut` ne connaît pas les règles du CSV. Il ignore les guillemets et coupe au milieu de `"Mensah, Afi"` dès qu'il voit la virgule. Pour ces fichiers complexes, utilise plutôt `awk` ou un script Python.
+
+### L'analogie du massicot de bureau
+
+Imagine un massicot de bureau muni de repères fixes. En mode `-c`, tu poses ta feuille et tu tranches exactement aux centimètres 1 à 10. En mode `-f`, tu repères chaque trait vertical sur la feuille (le délimiteur). Tu coupes dessus pour ne garder que la deuxième et la quatrième bande.
+
+Cette image montre bien où `cut` s'arrête. Le massicot coupe aveuglément là où il voit un trait. Si un nom entre guillemets contient une virgule, le massicot tranche le nom en deux sans hésiter.
+
+![Schéma de cut : une entrée (fichier ou stdin) est découpée soit par champs avec -d ',' et -f 1,3, soit par positions avec -c 1-10 vers stdout dans l'ordre d'origine. En bas, deux pièges : les espaces multiples créent des champs vides, et une virgule entre guillemets dans un CSV coupe le champ en deux.](./assets/couper-colonnes-schema.svg)
+
+<Exemple titre="Exemple 1 : extraire des colonnes d'un TSV et d'un CSV">
+
+Koffi inspecte d'abord un fichier `commandes.tsv` où les colonnes sont séparées par des tabulations. Il veut afficher uniquement le nom du client (colonne 2) et le montant (colonne 5). Comme la tabulation est le délimiteur par défaut, il n'a pas besoin de `-d`.
+
+```bash
+cut -f 2,5 commandes.tsv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+client	montant_fcfa
+Afi Mensah	62500
+Kossi Agbo	48000
+Nadia Traore	52500
+```
+
+Aïcha travaille ensuite sur `commandes.csv`, séparé par des virgules. Ce fichier se termine par une ligne de commentaire `# Fin export` sans virgule. Elle veut afficher les trois premières colonnes en ignorant cette ligne de fin grâce à `-s`.
+
+```bash
+cut -d ',' -f 1-3 -s commandes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+code_lot,client,produit
+KAR-01,Afi Mensah,beurre_karite
+KAR-02,Kossi Agbo,noix_brutes
+```
+
+La plage `1-3` a gardé les trois premières colonnes, et `-s` a bien masqué `# Fin export`. Pour afficher toutes les colonnes sauf la quantité (colonne 4), elle utilise `--complement` :
+
+```bash
+cut -d ',' -f 4 --complement -s commandes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+code_lot,client,produit,montant_fcfa
+KAR-01,Afi Mensah,beurre_karite,62500
+KAR-02,Kossi Agbo,noix_brutes,48000
+```
+
+L'option `--complement` a retiré la colonne `quantite_kg` tout en conservant l'en-tête et les autres colonnes.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : extraire l'heure des erreurs dans un log avec -c">
+
+Le fichier `sync.log` de la coopérative enregistre chaque ligne au format fixe `AAAA-MM-JJ HH:MM:SS NIVEAU message`. Koffi veut relever l'heure exacte (caractères 12 à 19) de toutes les lignes marquées `ERROR`. Il enchaîne `grep` et `cut` avec un pipe.
+
+```bash
+grep 'ERROR' sync.log | cut -c 12-19
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+08:15:19
+08:17:41
+```
+
+`grep` a d'abord filtré les deux lignes d'erreur sur `stdout`. Ensuite, `cut` a lu ce flux sur `stdin`. Il a extrait uniquement la tranche 12 à 19, soit l'heure.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : les pièges des espaces multiples et des guillemets CSV">
+
+Aïcha reçoit un export mal formaté où trois espaces séparent chaque valeur. Elle essaie d'extraire le prénom du client avec `-d ' '` et `-f 2`.
+
+```bash
+echo "KAR-01   Afi   62500" | cut -d ' ' -f 2
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+
+```
+
+La sortie est une ligne vide. Le premier espace sépare `KAR-01` du champ 2, et le deuxième espace ferme aussitôt ce champ 2 vide. Pour atteindre `Afi`, il faudrait demander le champ 4 (`-f 4`).
+
+Elle teste ensuite un vrai fichier CSV contenant une virgule dans un nom entre guillemets :
+
+```bash
+echo 'KAR-04,"Mensah, Afi",beurre_karite,62500' | cut -d ',' -f 2
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+"Mensah
+```
+
+`cut` a ignoré les guillemets doubles et a coupé à la virgule située entre `Mensah` et `Afi`. La colonne 2 est donc tronquée. Dans ces deux cas, `cut` n'est pas le bon outil.
+
+</Exemple>
+
+<Erreur titre="cut -f 2 commandes.csv affiche chaque ligne en entier">
+
+**Symptôme :** Tu exécutes `cut -f 2 commandes.csv` sur un fichier CSV. Le terminal affiche toutes les colonnes de chaque ligne au lieu de la deuxième.
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+code_lot,client,produit,quantite_kg,montant_fcfa
+KAR-01,Afi Mensah,beurre_karite,25,62500
+KAR-02,Kossi Agbo,noix_brutes,120,48000
+# Fin export
+```
+
+**Cause :** Sans `-d`, `cut` cherche une tabulation sur chaque ligne[^man-cut]. Comme aucune ligne du CSV ne contient de tabulation, `cut` affiche les lignes entières par défaut[^man-cut].
+
+**Correction :** Indique le délimiteur avec `-d ','` (ou `-d ';'`) et ajoute `-s` si tu veux exclure les lignes sans séparateur :
+
+```bash
+cut -d ',' -f 2 -s commandes.csv
+```
+
+</Erreur>
+
+<Erreur titre="cut -d ',' -f 5,2 inverse l'ordre attendu">
+
+**Symptôme :** Tu tapes `cut -d ',' -f 5,2 -s commandes.csv` pour afficher d'abord le montant puis le client. Le terminal affiche pourtant le client avant le montant.
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+client,montant_fcfa
+Afi Mensah,62500
+Kossi Agbo,48000
+```
+
+**Cause :** `cut` réécrit toujours les champs sélectionnés dans l'ordre où ils apparaissent dans la ligne d'origine[^man-cut].
+
+**Correction :** Si l'ordre d'origine convient, garde `cut`. Si tu dois vraiment réordonner les colonnes, utilise `awk` (vu dans une prochaine leçon).
+
+</Erreur>
+
+<MiniExercice id="couper-colonnes-1">
+
+Aïcha possède un fichier `stock.csv` dont les colonnes sont séparées par des points-virgules : `code_lot;produit;quantite_kg;prix_fcfa`. Il contient parfois des lignes vides à la fin. Écris la commande `cut` qui affiche uniquement le produit et le prix, en ignorant les lignes sans point-virgule.
+
+<Solution>
+
+```bash
+cut -d ';' -f 2,4 -s stock.csv
+```
+
+Raisonnement : `-d ';'` indique que le séparateur est le point-virgule. `-f 2,4` sélectionne la deuxième et la quatrième colonne (`produit` et `prix_fcfa`). Enfin, `-s` masque les lignes vides qui ne contiennent aucun point-virgule.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="couper-colonnes-2">
+
+Koffi veut extraire uniquement l'année et le mois (les 7 premiers caractères) de chaque ligne contenant `KAR-01` dans `ventes.log`. Écris la commande en une ligne avec un pipe, sans utiliser `cat`.
+
+<Solution>
+
+```bash
+grep 'KAR-01' ventes.log | cut -c -7
+```
+
+Raisonnement : `grep 'KAR-01' ventes.log` filtre d'abord les lignes concernées et les envoie sur `stdout`. Le pipe transmet ces lignes à `cut` sur `stdin`. L'option `-c -7` (ou `-c 1-7`) extrait les sept premiers caractères de chaque ligne.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `cut` extrait des colonnes ou des caractères d'un fichier ou de `stdin`. La sortie garde l'ordre d'origine[^man-cut].
+- Avec `-f`, le séparateur par défaut est la tabulation. Précise un autre caractère avec `-d` et filtre avec `-s`[^man-cut][^posix-cut].
+- Tu peux sélectionner des listes (`2,4`), des plages (`1-3`, `-3`, `2-`) ou inverser la sélection avec `--complement`[^man-cut].
+- Avec `-c`, tu coupes par position de caractère, sans délimiteur, ce qui convient aux journaux à largeur fixe[^man-cut].
+- `cut` ne regroupe pas les séparateurs répétés et ne comprend pas les guillemets des fichiers CSV[^posix-cut][^rfc-4180].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **délimiteur** | *delimiter* | Caractère unique qui marque la frontière entre deux colonnes d'une ligne texte | — |
+| **plage** | *range* | Intervalle continu de numéros de champs ou de caractères (par exemple `1-3`) | — |
+| **TSV** | *Tab-Separated Values* | Format de tableau texte où les colonnes sont séparées par des tabulations | « té-èss-vé » |
+
+</Vocabulaire>
+
+[^man-cut]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: cut - remove sections from each line of files »](https://manpages.ubuntu.com/manpages/noble/en/man1/cut.1.html) (anglais), consultée le 20 décembre 2026.
+[^posix-cut]: IEEE / The Open Group, [« cut(1p) - Linux manual page (POSIX.1-2017) »](https://man7.org/linux/man-pages/man1/cut.1p.html) (anglais), consultée le 20 décembre 2026.
+[^rfc-4180]: IETF / Y. Shafranovich, [« RFC 4180: Common Format and MIME Type for Comma-Separated Values (CSV) Files »](https://www.rfc-editor.org/rfc/rfc4180) (anglais), consultée le 20 décembre 2026.

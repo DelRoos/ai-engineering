@@ -1,0 +1,247 @@
+<Notion id="prive" titre="Le privé en Python : la convention du _">
+
+À Dakar, Fatou développe une classe `MobileWallet` pour gérer le solde en FCFA et les opérations de ses clients. Un matin, elle découvre un bug gênant. Un collègue a écrit `wallet.balance = -5000` directement dans son script.
+
+Cette ligne contourne les vérifications prévues dans les méthodes `deposit()` et `withdraw()`. Le solde devient négatif sans aucune erreur. Fatou veut donc protéger les données internes de sa classe.
+
+Dans certains langages comme Java ou C++, un mot-clé bloque tout accès depuis l'extérieur. En Python, il n'existe pas de variables d'instance véritablement privées inaccessibles hors de l'objet[^python-doc-classes]. Python mise sur une règle simple de confiance : la convention du tiret bas (`_`).
+
+### Public ou non public : la règle du simple tiret bas
+
+En Python, un attribut ou une méthode sans tiret bas au début est *public*. Tu l'exposes aux utilisateurs externes de ta classe, avec l'engagement d'éviter les changements incompatibles avec l'existant[^pep-0008].
+
+À l'inverse, un nom préfixé par un seul tiret bas, comme `_balance`, doit être traité comme non public. Ce préfixe avertit les autres développeurs que cet élément est un détail interne, susceptible de changer sans préavis[^python-doc-classes].
+
+Concrètement, Python n'interdit pas d'écrire `wallet._balance` depuis l'extérieur. Ce simple tiret bas est un indicateur faible d'usage interne. Il a tout de même un effet technique. Quand on importe tout un module avec `from mon_module import *` (chapitre 17), Python ignore les noms commençant par `_`[^pep-0008].
+
+Pense à une boutique de transfert d'argent à Dakar. Le guichet avec le tarif et le bordereau est l'interface publique, ouverte aux clients. L'arrière-boutique avec le coffre porte une pancarte « Réservé au personnel » : c'est le préfixe `_`.
+
+La porte de l'arrière-boutique n'est pas blindée. Un collègue curieux peut quand même l'ouvrir s'il insiste. Mais la pancarte lui rappelle clairement qu'il ne doit pas y toucher.
+
+### Quand choisir public ou non public ?
+
+Au moment de créer une classe, pose-toi la question pour chaque attribut et chaque méthode. Si tu hésites entre public et non public, choisis non public. Il est plus facile de rendre un attribut public plus tard que de faire l'inverse[^pep-0008].
+
+Pour les données publiques simples, PEP 8 conseille d'exposer directement l'attribut, sans écrire de méthodes d'accès compliquées. En effet, Python permet de cacher plus tard une logique de calcul derrière la même syntaxe d'accès[^pep-0008]. Par exemple, le nom du propriétaire `wallet.owner` peut rester un simple attribut public.
+
+En revanche, une donnée soumise à des règles, comme le solde `_balance`, gagne à rester non publique. Les clients passent alors par `deposit()` et `withdraw()`, qui valident chaque montant avant de modifier `_balance`. Cette convention du `_` s'applique aussi hors des classes : une fonction `_compute_tax()` dans un module signale un usage interne[^python-doc-classes].
+
+![Les trois niveaux de visibilité dans MobileWallet : public (owner), non public avec un tiret bas (_balance) et name mangling avec deux tirets bas (__fee_rate).](./assets/prive-schema.svg)
+
+<Exemple titre="Exemple 1 : protéger _balance et _transactions dans MobileWallet">
+
+```python title="mobile_wallet.py"
+class MobileWallet:
+    def __init__(self, owner: str, initial_balance: int = 0) -> None:
+        # Attribut public : simple lecture sans règle cachée
+        self.owner = owner
+        # Attributs internes : modifiés uniquement via les méthodes
+        self._balance = initial_balance
+        self._transactions: list[int] = []
+
+    def deposit(self, amount: int) -> None:
+        if amount <= 0:
+            raise ValueError("Le montant du dépôt doit être positif.")
+        self._balance += amount
+        self._transactions.append(amount)
+
+    def current_balance(self) -> int:
+        return self._balance
+
+
+wallet = MobileWallet("Aissatou", 10_000)
+wallet.deposit(5_000)
+print(wallet.owner, wallet.current_balance())
+# Techniquement possible, mais déconseillé par convention
+print(wallet._balance)
+```
+
+```text
+Aissatou 15000
+15000
+```
+
+La sortie montre que `wallet.current_balance()` renvoie bien `15000` après le dépôt. La dernière ligne prouve aussi que `wallet._balance` reste lisible depuis l'extérieur : Python fait confiance au développeur.
+
+</Exemple>
+
+### Le double tiret bas et le name mangling
+
+Parfois, une classe est prévue pour être étendue par des sous-classes (vues au chapitre 16). Imagine que la classe parente définisse `_fee_rate`, et qu'une sous-classe écrive aussi `_fee_rate`. Leurs noms entrent en collision et la sous-classe écrase la valeur du parent.
+
+Pour éviter ce conflit, Python propose le **name mangling** (en français : altération de nom)[^python-doc-classes]. Ne le confonds pas avec un décorateur `@` : ici, Python modifie juste le nom. Tu nommes un attribut ou une méthode avec au moins deux tirets bas au début, comme `__fee_rate`. Python réécrit alors ce nom automatiquement à l'intérieur de la classe[^python-doc-classes].
+
+Cette réécriture suit une règle précise. Tout identifiant de la forme `__spam`, avec au moins deux tirets bas devant et au plus un derrière, devient `_NomClasse__spam`. Si le nom de la classe commence lui-même par des tirets bas, Python les retire dans le préfixe[^python-doc-classes].
+
+Grâce à ce renommage automatique, une sous-classe peut utiliser le même nom `__fee_rate` sans écraser celui de la classe mère[^python-doc-classes]. Dans la classe mère `MobileWallet`, l'attribut devient `_MobileWallet__fee_rate`. Dans la sous-classe `MerchantWallet`, il devient `_MerchantWallet__fee_rate`.
+
+C'est ici que notre analogie de la boutique s'arrête. Le double tiret bas ressemble à un coffre fermé, mais ce n'en est pas un. Le name mangling vise surtout à éviter les accidents de noms dans les sous-classes[^python-doc-classes].
+
+N'importe qui peut toujours lire ou modifier cet attribut avec son nom altéré, comme `wallet._MobileWallet__fee_rate`. Cet accès reste même utile dans un débogueur pour inspecter l'état interne d'un objet. De plus, ce renommage ne s'applique pas à `getattr()`. Cette fonction lit un attribut depuis son nom en texte. Il ne s'applique pas non plus au dictionnaire interne `__dict__` de l'objet[^python-doc-classes].
+
+PEP 8 recommande donc, en règle générale, de réserver le double tiret bas aux classes pensées pour l'héritage[^pep-0008]. Son but est d'éviter les conflits de noms avec des sous-classes. Dans tous les autres cas courants, préfère un seul tiret bas `_`.
+
+<Exemple titre="Exemple 2 : éviter une collision avec __fee_rate">
+
+```python title="wallet_inheritance.py"
+class MobileWallet:
+    def __init__(self, owner: str) -> None:
+        self.owner = owner
+        # Devient _MobileWallet__fee_rate en interne
+        self.__fee_rate = 0.02
+
+    def base_fee(self, amount: int) -> int:
+        return int(amount * self.__fee_rate)
+
+
+class MerchantWallet(MobileWallet):
+    def __init__(self, owner: str) -> None:
+        super().__init__(owner)
+        # Devient _MerchantWallet__fee_rate : aucune collision
+        self.__fee_rate = 0.01
+
+    def merchant_fee(self, amount: int) -> int:
+        return int(amount * self.__fee_rate)
+
+
+shop = MerchantWallet("Boutique Plateau")
+print("Frais base :", shop.base_fee(10_000))
+print("Frais marchand :", shop.merchant_fee(10_000))
+print("Accès direct au nom altéré :", shop._MobileWallet__fee_rate)
+```
+
+```text
+Frais base : 200
+Frais marchand : 100
+Accès direct au nom altéré : 0.02
+```
+
+La syntaxe `class MerchantWallet(MobileWallet):` crée une sous-classe qui hérite de `MobileWallet` (chapitre 16). L'appel `super().__init__(owner)` appelle le constructeur du parent pour initialiser `self.owner` sans le passer à la main. Les deux classes cohabitent sans s'écraser, et la dernière ligne montre que l'attribut reste lisible via `_MobileWallet__fee_rate`.
+
+</Exemple>
+
+### Les deux autres formes avec tiret bas
+
+Tu croiseras aussi deux autres usages du tiret bas dans du code Python conforme à PEP 8. Le premier place un seul tiret bas *à la fin* du nom, comme `class_` ou `from_`. Cette forme sert par convention à éviter un conflit avec un mot-clé réservé de Python[^pep-0008]. Elle n'a aucun lien avec le caractère privé ou interne de l'attribut.
+
+Le second usage entoure le nom de deux tirets bas de chaque côté, comme `__init__` ou `__file__`[^pep-0008]. On appelle ces identifiants des noms **dunder** (abréviation de *double underscore*, double tiret bas).
+
+Ces noms sont réservés aux mécanismes spéciaux de Python[^pep-0008]. Ils ne déclenchent pas de name mangling, car ils se terminent par deux tirets bas[^python-doc-classes]. N'invente jamais tes propres noms dunder : utilise uniquement ceux documentés par Python[^pep-0008].
+
+<Erreur titre="AttributeError lors de l'accès à __fee_rate">
+
+Quand un débutant voit `self.__fee_rate` dans une classe, il essaie souvent de le lire depuis l'extérieur avec `wallet.__fee_rate`. Python lève alors une `AttributeError`, car l'attribut s'appelle en réalité `_MobileWallet__fee_rate`.
+
+```python title="erreur_mangling.py"
+class MobileWallet:
+    def __init__(self) -> None:
+        self.__fee_rate = 0.02
+
+
+wallet = MobileWallet()
+print(wallet.__fee_rate)
+```
+
+```text
+AttributeError: 'MobileWallet' object has no attribute '__fee_rate'
+```
+
+Pour corriger cela, utilise un simple tiret bas `_fee_rate` si l'attribut est juste interne, ou expose une méthode publique dédiée :
+
+```python title="correction_mangling.py"
+class MobileWallet:
+    def __init__(self) -> None:
+        self.__fee_rate = 0.02
+
+    def fee_rate(self) -> float:
+        return self.__fee_rate
+
+
+wallet = MobileWallet()
+print(wallet.fee_rate())
+```
+
+```text
+0.02
+```
+
+</Erreur>
+
+<Erreur titre="Croire que _balance empêche la modification">
+
+Une autre erreur fréquente consiste à croire que `_balance` bloque toute modification externe. Un programme appelant peut toujours écraser `wallet._balance = -5000` sans erreur de syntaxe ni exception.
+
+```python title="correction_convention.py"
+class MobileWallet:
+    def __init__(self, initial_balance: int = 0) -> None:
+        self._balance = initial_balance
+
+    def deposit(self, amount: int) -> None:
+        if amount <= 0:
+            raise ValueError("Le montant doit être positif.")
+        self._balance += amount
+
+
+wallet = MobileWallet(1_000)
+wallet.deposit(500)
+print(wallet._balance)
+```
+
+```text
+1500
+```
+
+Le simple tiret bas est une convention de lecture et de maintenance, pas une barrière technique. Documente l'interface publique (`deposit()`) et valide les valeurs à l'entrée de ces méthodes.
+
+</Erreur>
+
+<MiniExercice id="prive-1">
+
+À Abidjan, un service de livraison entre Abidjan et Bouaké utilise une classe `Parcel`. Associe chacun des quatre noms suivants à son rôle selon PEP 8 : `tracking_code`, `_internal_note`, `from_` et `__init__`.
+
+<Solution>
+
+- `tracking_code` : attribut *public*, il fait partie de l'interface normale de la classe.
+- `_internal_note` : attribut *non public*, réservé à l'usage interne et susceptible de changer sans préavis.
+- `from_` : nom public avec un tiret bas final, choisi pour éviter un conflit avec le mot-clé réservé `from`.
+- `__init__` : nom *dunder* (méthode spéciale documentée de Python), qui ne doit pas être confondu avec du privé.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="prive-2">
+
+À Yaoundé, une tontine gère les cotisations en FCFA avec une classe `TontineMember`. Écris cette classe avec un attribut public `name` et un attribut non public `_total_paid` initialisé à `0`. Ajoute une méthode `pay(amount)` qui lève `ValueError` si `amount <= 0` avant d'ajouter `amount` à `_total_paid`.
+
+<Solution>
+
+```python
+class TontineMember:
+    def __init__(self, name: str) -> None:
+        # Nom public et total interne protégé par la convention _
+        self.name = name
+        self._total_paid = 0
+
+    def pay(self, amount: int) -> None:
+        if amount <= 0:
+            raise ValueError("Le montant doit être strictement positif.")
+        self._total_paid += amount
+```
+
+L'attribut `name` reste public sans tiret bas, car il n'exige aucune vérification particulière. L'attribut `_total_paid` commence par `_` pour signaler qu'il doit être modifié uniquement via `pay()`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- En Python, aucun attribut n'est techniquement inaccessible depuis l'extérieur d'un objet.
+- Un simple tiret bas (`_nom`) signale un attribut ou une méthode non public, réservé à l'usage interne.
+- Un double tiret bas (`__nom`) déclenche le name mangling (`_Classe__nom`) pour éviter les collisions avec des sous-classes.
+- Un tiret bas final (`class_`) évite un conflit avec un mot-clé. Les noms `__nom__` (dunder) sont réservés aux noms spéciaux documentés.
+- En cas de doute selon PEP 8, choisis non public (`_`). Expose les données publiques simples sans méthodes d'accès inutiles.
+
+</Notion>
+
+[^python-doc-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 17 décembre 2026.
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.

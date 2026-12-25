@@ -1,0 +1,283 @@
+<Notion id="compter-trier" titre="Compter et trier : wc, sort, uniq">
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. Ils viennent de recevoir un export nommé `ventes.csv` contenant les commandes de la semaine. Avant d'importer ces données, ils veulent répondre à trois questions. Combien de lignes contient ce fichier ? Quel est le plus petit lot en kilogrammes ? Quel produit revient le plus souvent ?
+
+Tu pourrais écrire un script Python pour obtenir ces réponses. Dans le terminal, trois commandes légères suffisent : `wc`, `sort` et `uniq`. En les reliant avec des **pipes** (`|`), tu obtiens tes chiffres en quelques secondes.
+
+### Compter lignes, mots, caractères et octets avec `wc`
+
+La commande `wc` (pour *word count*) mesure la taille d'un fichier texte[^man-wc]. Par défaut, elle affiche trois nombres : sauts de ligne, mots et octets[^man-wc]. Le nom du fichier suit ces trois compteurs[^man-wc]. Avec plusieurs fichiers, elle ajoute une ligne de total à la fin[^man-wc]. Sans argument, ou avec `-`, `wc` lit l'entrée standard (**stdin**)[^man-wc]. Tu peux donc la placer après un pipe.
+
+Pour `wc`, un mot est une suite non vide de caractères sans espace blanc[^man-wc]. Il est délimité par des espaces, des tabulations ou des sauts de ligne[^man-wc]. Dans un CSV sans espace autour des points-virgules, chaque ligne compte souvent pour un seul mot.
+
+Des **options** sélectionnent le compteur affiché[^man-wc] :
+
+- `-l` (*lines*) affiche le nombre de sauts de ligne[^man-wc]. C'est l'option la plus utile pour compter les lignes d'un fichier.
+- `-w` (*words*) affiche le nombre de mots[^man-wc].
+- `-c` (*bytes*) affiche la taille en octets[^man-wc].
+- `-m` (*chars*) affiche le nombre de caractères[^man-wc].
+
+Si tu combines plusieurs options, `wc` garde toujours un ordre fixe[^man-wc]. Elle affiche d'abord les sauts de ligne, puis les mots, les caractères, les octets et la longueur maximale[^man-wc].
+
+Pourquoi distinguer `-c` et `-m` ? En **encodage** UTF-8, une lettre accentuée comme `é` occupe plusieurs octets. Dans l'exemple 1, `karité` suivi d'un saut de ligne compte 7 caractères (`-m`), mais 8 octets (`-c`). Retiens cette nuance sur les textes en français.
+
+### Trier des lignes et des colonnes avec `sort`
+
+La commande `sort` trie les lignes d'un ou plusieurs fichiers[^man-sort]. Elle écrit le résultat sur la sortie standard (**stdout**)[^man-sort]. Comme `wc`, elle lit `stdin` sans fichier ou avec `-`[^man-sort]. Elle ne modifie jamais le fichier d'origine sur le disque.
+
+Par défaut, `sort` compare les lignes entières caractère par caractère[^man-sort]. Ce tri alphabétique piège souvent sur des nombres. Ainsi, `"100"` passe avant `"2"`, car `'1'` précède `'2'`.
+
+Utilise ces options pour adapter le tri[^man-sort] :
+
+- `-n` (*numeric-sort*) compare selon la valeur numérique (`2` avant `10`, puis `100`)[^man-sort].
+- `-r` (*reverse*) inverse l'ordre du tri, du plus grand au plus petit ou de Z à A[^man-sort].
+- `-u` (*unique*) ne garde que la première des lignes ayant des clés égales[^man-sort]. Elle supprime donc les doublons pendant le tri.
+
+Sur un fichier CSV, tu veux souvent trier selon une colonne précise. L'option `-t` (*field-separator*) fixe le **séparateur** de colonnes, par exemple `-t ';'`[^man-sort]. Sans `-t`, `sort` découpe les champs au passage d'un caractère non blanc à un blanc[^man-sort].
+
+L'option `-k` (*key*) désigne ensuite la **clé de tri** en comptant les colonnes depuis `1`[^man-sort]. Sa syntaxe complète s'écrit `-k DEBUT,FIN`[^man-sort]. Pour trier uniquement sur la colonne 3 en mode numérique, écris `-k 3,3n`[^man-sort]. Le `3,3` borne la clé à la troisième colonne seule[^man-sort]. Sans borne de fin (`-k 3`), `sort` continuerait la comparaison jusqu'à la fin de la ligne[^man-sort].
+
+<Attention>
+
+L'ordre de tri de `sort` dépend de la **locale** (réglage régional de l'environnement)[^man-sort]. Comme le montre l'exemple 2, une locale UTF-8 regroupe `beurre` et `Beurre` ensemble. Pour obtenir l'ordre traditionnel par octets bruts (majuscules ASCII avant minuscules), préfixe par `LC_ALL=C sort`[^man-sort].
+
+</Attention>
+
+### Filtrer et compter les répétitions avec `uniq`
+
+La commande `uniq` lit une entrée (fichier ou `stdin`) et filtre les lignes identiques **adjacentes**[^man-uniq]. Par défaut, elle ne garde que la première occurrence de chaque suite[^man-uniq]. Le mot « adjacentes » est capital : `uniq` compare chaque ligne uniquement à la ligne précédente[^man-uniq]. Si `beurre` apparaît en ligne 1 et en ligne 3, séparé par `noix`, `uniq` garde les deux `beurre`[^man-uniq].
+
+C'est pourquoi on place presque toujours `sort` avant `uniq`[^man-uniq]. Le tri rassemble les lignes identiques côte à côte. Si tu veux seulement retirer les doublons, `sort -u` remplace directement `sort | uniq`[^man-uniq].
+
+L'atout de `uniq` réside dans ses options de comptage et de filtrage[^man-uniq] :
+
+- `-c` (*count*) préfixe chaque ligne par son nombre d'occurrences[^man-uniq].
+- `-d` (*repeated*) n'affiche que les lignes répétées, une fois par groupe[^man-uniq].
+- `-u` (*unique*) n'affiche que les lignes qui apparaissent une seule fois[^man-uniq].
+
+### Le duo gagnant : `sort | uniq -c | sort -rn`
+
+En combinant ces commandes, tu crées un classement rapide. La chaîne `sort | uniq -c | sort -rn` suit quatre étapes. D'abord, `sort` rassemble les lignes identiques. Ensuite, `uniq -c` compte chaque groupe adjacent. Enfin, `sort -rn` classe les compteurs du plus grand au plus petit.
+
+### L'analogie du magasin de Kara
+
+Imagine le magasin de la coopérative à Kara le vendredi soir. `wc` fait l'inventaire rapide à l'entrée : combien de fiches sont posées sur le bureau. `sort` range tous les sacs sur une étagère, par type de produit.
+
+Ensuite, `uniq -c` parcourt l'étagère avec un carnet. Tant qu'il voit le même produit que le sac précédent, il ajoute un bâton. Dès que le produit change, il note le total et repart à zéro. Cette image montre aussi la limite de `uniq`. Un humain repère deux tas de beurre séparés par des noix. `uniq` n'a aucune mémoire et ouvre un nouveau compteur à chaque changement.
+
+![Schéma du pipeline sort | uniq -c | sort -rn en 4 étapes : 1. Entrée brute (beurre, noix, beurre, savon, beurre, noix), 2. sort qui regroupe les identiques, 3. uniq -c qui compte chaque tas adjacent (3 beurre, 2 noix, 1 savon), 4. sort -rn qui classe par nombre décroissant.](./assets/compter-trier-schema.svg)
+
+<Exemple titre="Exemple 1 : inspecter ventes.csv avec wc">
+
+Koffi inspecte `ventes.csv`, qui contient 1 ligne d'en-tête et 6 lots (`lot;produit;kg;prix_fcfa`). Il lance `wc` sans option, puis avec `-l`.
+
+```bash
+wc ventes.csv
+wc -l ventes.csv
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+  7   7 159 ventes.csv
+7 ventes.csv
+```
+
+`wc` affiche 7 sauts de ligne, 7 mots et 159 octets. Chaque ligne compte pour un mot car `;` ne contient pas d'espace. Aïcha compare ensuite `-c` et `-m` sur `karité` en UTF-8 :
+
+```bash
+printf 'karité\n' | LC_ALL=C.UTF-8 wc -c
+printf 'karité\n' | LC_ALL=C.UTF-8 wc -m
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+8
+7
+```
+
+`wc -c` compte 8 octets, tandis que `wc -m` compte bien 7 caractères.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : trier des nombres, des colonnes CSV et tester la locale">
+
+Aïcha trie des quantités (`10`, `2`, `100`) avec `sort` puis `sort -n`.
+
+```bash
+printf '10\n2\n100\n' | sort
+printf '10\n2\n100\n' | sort -n
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+10
+100
+2
+2
+10
+100
+```
+
+Sans `-n`, `100` passe avant `2`. Avec `-n`, l'ordre numérique est respecté. Elle trie ensuite `ventes.csv` par poids croissant (colonne 3), sans l'en-tête :
+
+```bash
+grep -v '^lot;' ventes.csv | sort -t ';' -k 3,3n
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+KAR-03;beurre;10;18000
+KAR-05;beurre;15;27000
+KAR-01;beurre;25;45000
+KAR-04;savon;40;32000
+KAR-06;noix;80;24000
+KAR-02;noix;120;36000
+```
+
+Les lots s'affichent de 10 kg à 120 kg. Enfin, elle compare `LC_ALL=C` et `LC_ALL=en_US.UTF-8` :
+
+```bash
+printf 'Beurre\nbeurre\nKarité\nkarité\n' | LC_ALL=C sort
+printf 'Beurre\nbeurre\nKarité\nkarité\n' | LC_ALL=en_US.UTF-8 sort
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Beurre
+Karité
+beurre
+karité
+beurre
+Beurre
+karité
+Karité
+```
+
+Avec `LC_ALL=C`, toutes les majuscules passent avant les minuscules. En UTF-8, `beurre` et `Beurre` sont regroupés ensemble.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : compter les produits avec sort | uniq -c | sort -rn">
+
+Koffi extrait les 6 produits de `ventes.csv` dans `produits.txt` (`beurre`, `noix`, `beurre`, `savon`, `beurre`, `noix`). Il teste `uniq -c` seul, puis `sort | uniq -c | sort -rn`.
+
+```bash
+uniq -c produits.txt
+sort produits.txt | uniq -c | sort -rn
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+      1 beurre
+      1 noix
+      1 beurre
+      1 savon
+      1 beurre
+      1 noix
+      3 beurre
+      2 noix
+      1 savon
+```
+
+Sans `sort`, `uniq -c` affiche `1` partout car aucun doublon ne se touche. Avec le pipeline complet, `beurre` arrive en tête (3), suivi de `noix` (2) et `savon` (1). Pour afficher uniquement les produits répétés, `sort produits.txt | uniq -d` renvoie `beurre` et `noix`. Pour lister les produits sans doublon, `sort -u produits.txt` suffit.
+
+</Exemple>
+
+<Erreur titre="sort classe 100 avant 2">
+
+**Symptôme :** Tu tries des prix ou des quantités avec `sort`, et `100` apparaît avant `2`.
+
+**Cause :** Par défaut, `sort` compare les textes caractère par caractère[^man-sort]. Comme `'1'` précède `'2'`, `"100"` passe avant `"2"`.
+
+**Correction :** Ajoute `-n` (ou `n` dans `-k 3,3n`) pour activer le tri numérique[^man-sort] :
+
+```bash
+sort -t ';' -k 3,3n ventes.csv
+```
+
+</Erreur>
+
+<Erreur titre="sort -k 3n ignore le séparateur point-virgule">
+
+**Symptôme :** Tu lances `sort -k 3n ventes.csv` sur un fichier CSV séparé par `;`, mais le tri ne bouge pas.
+
+**Cause :** Sans `-t ';'`, `sort` découpe les colonnes sur les espaces blancs[^man-sort]. Il voit toute la ligne comme une seule colonne.
+
+**Correction :** Précise toujours le séparateur avec `-t` et borne la colonne avec `-k 3,3n`[^man-sort] :
+
+```bash
+sort -t ';' -k 3,3n ventes.csv
+```
+
+</Erreur>
+
+<Erreur titre="uniq -c affiche 1 devant chaque ligne">
+
+**Symptôme :** Tu lances `uniq -c produits.txt` et `beurre` apparaît avec `1` à trois endroits différents.
+
+**Cause :** `uniq` ne détecte que les lignes identiques consécutives[^man-uniq]. Dès qu'une autre ligne s'intercale, le compteur repart à 1.
+
+**Correction :** Trie toujours les données avec `sort` avant d'appeler `uniq -c`[^man-uniq] :
+
+```bash
+sort produits.txt | uniq -c
+```
+
+</Erreur>
+
+<MiniExercice id="compter-trier-1">
+
+Le fichier `ventes.csv` commence par une ligne d'en-tête (`lot;produit;kg;prix_fcfa`). Écris une commande en une ligne avec un pipe pour compter uniquement les lots vendus, en utilisant `grep -v` et `wc`.
+
+<Solution>
+
+```bash
+grep -v '^lot;' ventes.csv | wc -l
+```
+
+Raisonnement : `grep -v '^lot;' ventes.csv` exclut la ligne d'en-tête et envoie les 6 lignes restantes sur `stdout`. Le pipe transmet ce flux à `wc -l`, qui affiche `6`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="compter-trier-2">
+
+Aïcha veut trier `ventes.csv` sans l'en-tête, du prix le plus élevé au plus bas (`prix_fcfa` est en colonne 4). Écris la commande avec `grep -v` et `sort`.
+
+<Solution>
+
+```bash
+grep -v '^lot;' ventes.csv | sort -t ';' -k 4,4rn
+```
+
+Raisonnement : `grep -v '^lot;'` retire l'en-tête. Ensuite, `-t ';'` fixe le séparateur et `-k 4,4` vise la colonne 4. Enfin, `n` active le tri numérique et `r` inverse l'ordre (`45000` en premier).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `wc` compte sauts de ligne (`-l`), mots (`-w`), caractères (`-m`) et octets (`-c`) sur un fichier ou `stdin`[^man-wc].
+- `sort` trie selon la locale (`LC_ALL=C` trie par octets bruts)[^man-sort]. Ajoute `-n` pour les nombres, `-r` pour inverser, `-t` et `-k` pour une colonne[^man-sort].
+- `uniq` ne fusionne que les lignes adjacentes : trie avec `sort` avant `uniq -c` ou `uniq -d`, ou utilise `sort -u`[^man-uniq].
+- Le pipeline `sort | uniq -c | sort -rn` regroupe, compte et classe les occurrences de la plus fréquente à la plus rare.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **locale** | réglage régional | Paramètre système qui fixe la langue, l'encodage et les règles de tri des caractères | « lo-kal » |
+
+</Vocabulaire>
+
+[^man-wc]: Linux man-pages / GNU Coreutils, [« wc(1) - Linux manual page »](https://www.man7.org/linux/man-pages/man1/wc.1.html) (anglais), consultée le 20 décembre 2026.
+[^man-sort]: Linux man-pages / GNU Coreutils, [« sort(1) - Linux manual page »](https://www.man7.org/linux/man-pages/man1/sort.1.html) (anglais), consultée le 20 décembre 2026.
+[^man-uniq]: Linux man-pages / GNU Coreutils, [« uniq(1) - Linux manual page »](https://www.man7.org/linux/man-pages/man1/uniq.1.html) (anglais), consultée le 20 décembre 2026.

@@ -1,0 +1,236 @@
+<Notion id="flottants" titre="Pourquoi 0,1 + 0,2 ne donne pas 0,3">
+
+À Dakar, Moussa écrit un petit script pour vérifier les taux de frais sur des transferts mobile money. Il additionne un taux de `0.1` (10 %) et un taux de `0.2` (20 %). Ensuite, il demande à Python si la somme vaut `0.3`. À sa grande surprise, Python affiche `0.30000000000000004` et répond `False`. Moussa pense d'abord à une panne de son ordinateur ou à une faute de frappe.
+
+Pourtant, son code est juste. Ce comportement déroute presque tous les débutants, et même des développeurs expérimentés. Comprendre comment l'ordinateur range les nombres à virgule t'évitera des bugs silencieux.
+
+### Comment l'ordinateur range les nombres à virgule
+
+Nous comptons tous les jours en base 10, avec dix chiffres de `0` à `9`. En base 10, certaines fractions tombent juste, comme `1/2 = 0,5` ou `1/4 = 0,25`. D'autres fractions, au contraire, ne tombent jamais juste. Si tu divises `1` par `3`, tu obtiens `0,333333...` à l'infini[^python-floatingpoint]. Comme tu ne peux pas écrire une infinité de chiffres, tu finis par couper et arrondir.
+
+Un ordinateur fonctionne de la même façon, mais il ne compte pas en base 10. Il compte en **binaire** (*binary*), en base 2, avec deux chiffres : `0` et `1`[^python-floatingpoint]. Les nombres à virgule s'appellent des **float** (nombres à virgule flottante). Ils sont stockés en mémoire comme des fractions de puissances de 2 (`1/2`, `1/4`, `1/8`...)[^python-floatingpoint].
+
+Le problème vient de ce changement de base. Des nombres qui tombent juste en base 10 ne tombent pas forcément juste en base 2[^python-floatingpoint]. Par exemple, `0,5` vaut `1/2` : il s'écrit de manière exacte en binaire. En revanche, `0,1` (soit `1/10`) devient en base 2 une suite infinie de chiffres qui se répète sans fin[^python-floatingpoint]. Peu importe le nombre de chiffres binaires disponibles, `0,1` ne peut pas être représenté exactement en base 2[^python-floatingpoint].
+
+Imagine que tu doives partager un billet de 1 000 FCFA en trois parts égales sans pièces de monnaie. Tu donnes 333 FCFA à chacune des trois personnes. Quand tu additionnes `333 + 333 + 333`, tu obtiens `999` FCFA, et non `1 000` FCFA. L'ordinateur rencontre exactement ce souci quand il range `0,1` en binaire.
+
+Cette analogie a toutefois une limite importante. Avec le billet de 1 000 FCFA, tu vois tout de suite qu'il manque 1 franc. En Python, l'écart est minuscule, de l'ordre de quelques milliardièmes de milliardièmes. Il reste donc caché au premier regard, jusqu'au moment où tu additionnes deux nombres ou compares deux résultats.
+
+### Pourquoi Python affiche `0.1`, puis `0.30000000000000004`
+
+Sur presque tous les ordinateurs actuels, Python utilise la norme **IEEE 754** (format *binary64*, sur 64 bits) pour chaque `float`[^python-floatingpoint]. Cette norme réserve 53 bits de précision pour garder la fraction binaire la plus proche[^python-floatingpoint]. Un bit est la plus petite case mémoire d'un ordinateur, valant `0` ou `1`.
+
+Quand tu écris `0.1`, l'ordinateur coupe la suite infinie. Il garde la fraction de 53 bits la plus proche[^python-floatingpoint]. En réalité, la valeur exacte stockée en mémoire est légèrement plus grande que `0,1` : elle commence par `0.10000000000000000555...`[^python-floatingpoint].
+
+Pourquoi Python affiche-t-il alors simplement `0.1` quand tu tapes `print(0.1)` ? Parce qu'il arrondit l'affichage pour rester lisible par un humain[^python-floatingpoint]. Il choisit le nombre décimal le plus court qui correspond à cette même case mémoire[^python-floatingpoint]. Ainsi, l'approximation reste invisible tant que tu affiches `0.1` tout seul.
+
+Tout change quand tu fais `0.1 + 0.2`. Le nombre `0.2` est lui aussi légèrement arrondi vers le haut en mémoire. Lorsque tu additionnes les deux, leurs deux petits écarts s'ajoutent. La somme s'éloigne suffisamment de `0,3` pour que Python ne puisse plus afficher `0.3` sans ambiguïté. Il affiche alors `0.30000000000000004`.
+
+Ce comportement n'est pas un bug de Python, ni une erreur dans ton code[^python-floatingpoint]. Tu obtiendras le même résultat dans la plupart des langages de programmation. Tous s'appuient sur les mêmes circuits de calcul binaire[^python-floatingpoint].
+
+![Schéma en quatre étapes : le nombre 0.1 en base 10 devient une suite infinie en base 2, est arrondi sur 53 bits selon IEEE 754 en mémoire, puis l'addition 0.1 + 0.2 cumule les deux écarts et affiche 0.30000000000000004](./assets/flottants-schema.svg)
+
+<Exemple titre="Exemple 1 : observer 0.1 + 0.2 sur les taux de Moussa">
+
+Voici le script que Moussa a lancé dans son terminal à Dakar pour vérifier ses deux taux de frais.
+
+```python title="fees_check.py"
+# Taux de frais de deux opérations mobile money
+fee_rate_a = 0.1
+fee_rate_b = 0.2
+
+total_rate = fee_rate_a + fee_rate_b
+print("Somme calculée :", total_rate)
+print("Égal à 0.3 ?", total_rate == 0.3)
+```
+
+```text
+Somme calculée : 0.30000000000000004
+Égal à 0.3 ? False
+```
+
+Le double signe égal `==` demande à Python si deux valeurs sont strictement identiques. Comme `total_rate` vaut `0.30000000000000004` en mémoire et non la valeur stockée pour `0.3`, Python affiche `False`.
+
+</Exemple>
+
+### Comment comparer deux flottants sans surprise
+
+Deux `float` peuvent différer de quelques milliardièmes après un calcul. Tu ne dois donc jamais les comparer avec `==` (le double égal teste l'égalité stricte). À la place, tu vérifies s'ils sont *suffisamment proches* l'un de l'autre. Python fournit pour cela la fonction `math.isclose()` dans son module standard `math`[^python-math].
+
+Un module standard est une boîte à outils incluse avec Python. Pour l'utiliser, tu écris `import math` en haut du script. Tu appelles ensuite ses fonctions en mettant le nom du module devant, comme `math.isclose(a, b)`.
+
+La fonction `math.isclose(a, b)` renvoie `True` si `a` et `b` sont proches, et `False` sinon[^python-math]. Par défaut, elle accepte un écart relatif de `1e-09` (notation scientifique pour $10^{-9}$, soit un milliardième). Les deux nombres doivent donc s'accorder sur environ 9 chiffres décimaux[^python-math]. Cet écart absorbe les minuscules arrondis binaires tout en détectant une vraie différence.
+
+Fais attention à un cas particulier : comparer un résultat à zéro (`0.0`). Un écart relatif se calcule par rapport à la valeur cible. Or, une fraction de `0.0` vaut toujours `0`. Par défaut, la tolérance absolue `abs_tol` de `math.isclose()` vaut `0.0`[^python-math]. La comparaison à zéro échoue donc pour tout nombre non nul, même minuscule[^python-math]. Pour comparer un calcul à `0.0`, ajoute une tolérance absolue explicite, par exemple `abs_tol=1e-09`[^python-math].
+
+<Exemple titre="Exemple 2 : comparer des poids au marché avec math.isclose()">
+
+À Cotonou, Nadège pèse deux sachets de gingembre de `0.1` kg et `0.2` kg sur une balance électronique. Elle veut vérifier si le total correspond bien à un paquet de `0.3` kg.
+
+```python title="weight_check.py"
+import math
+
+bag_one = 0.1
+bag_two = 0.2
+total_weight = bag_one + bag_two
+
+# Comparaison fiable avec une tolérance par défaut
+print("Proche de 0.3 kg ?", math.isclose(total_weight, 0.3))
+
+# Comparaison de l'écart à zéro : il faut préciser abs_tol
+difference = total_weight - 0.3
+print("Écart nul (sans abs_tol) ?", math.isclose(difference, 0.0))
+print("Écart nul (avec abs_tol) ?", math.isclose(difference, 0.0, abs_tol=1e-09))
+```
+
+```text
+Proche de 0.3 kg ? True
+Écart nul (sans abs_tol) ? False
+Écart nul (avec abs_tol) ? True
+```
+
+La ligne `import math` charge la boîte à outils mathématique incluse avec Python. Sans `abs_tol`, `math.isclose(difference, 0.0)` renvoie `False` alors que l'écart vaut à peine `5.55e-17`. Avec `abs_tol=1e-09`, Python confirme que cet écart est négligeable.
+
+</Exemple>
+
+### Quand utiliser des entiers ou le module `decimal`
+
+Dans la vie de tous les jours, tu n'as pas toujours besoin de tolérance. Si tu gères de l'argent, une caisse ou des factures, tu veux des comptes exacts au franc près. Deux solutions simples existent.
+
+La première solution est d'utiliser uniquement des entiers (`int`). En Afrique francophone, un montant courant en FCFA est un entier, sans centimes. Si tu manipules des centimes en euros ou en dollars, compte en centimes entiers (`10 + 20 = 30`). Divise par `100` seulement au moment d'afficher. Les entiers `int` ne subissent aucune erreur d'arrondi binaire.
+
+Pour garder des nombres à virgule exacts en base 10, utilise le module `decimal` de Python[^python-decimal]. Il calcule en base 10, comme à l'école. Les logiciels comptables l'emploient pour garder des égalités strictes[^python-decimal]. Pour éviter de répéter `decimal.Decimal`, on écrit `from decimal import Decimal`. On importe ainsi directement le type `Decimal` (avec une majuscule). Compare toujours un `Decimal` à un autre `Decimal`, jamais à un `float` (`Decimal("0.3") == 0.3` vaut `False`).
+
+<Exemple titre="Exemple 3 : calculer des montants exacts avec Decimal">
+
+Koffi tient la comptabilité d'une boutique à Abidjan et enregistre des taux ou des montants en base 10. Il utilise `Decimal` pour éviter tout écart binaire.
+
+```python title="exact_decimal.py"
+from decimal import Decimal
+
+# Passer les nombres entre guillemets pour garder leur valeur exacte
+rate_a = Decimal("0.1")
+rate_b = Decimal("0.2")
+total_rate = rate_a + rate_b
+
+print("Somme exacte :", total_rate)
+print("Égal à 0.3 ?", total_rate == Decimal("0.3"))
+```
+
+```text
+Somme exacte : 0.3
+Égal à 0.3 ? True
+```
+
+La ligne `from decimal import Decimal` importe l'outil `Decimal` depuis le module `decimal`. Grâce aux guillemets autour de `"0.1"` et `"0.2"`, Python lit directement les chiffres en base 10 et obtient exactement `0.3`[^python-decimal].
+
+</Exemple>
+
+<Erreur titre="Comparer deux float avec ==">
+
+Symptôme : `0.1 + 0.2 == 0.3` renvoie `False` dans un test ou une condition.
+
+Cause : L'opérateur `==` vérifie si les deux valeurs sont identiques au bit près, alors que `0.1 + 0.2` vaut `0.30000000000000004` en mémoire.
+
+Correction : Remplace `==` par `math.isclose(a, b)` pour des mesures, ou passe à des entiers ou à `Decimal` pour de la comptabilité.
+
+```python title="compare_fix.py"
+import math
+
+print(math.isclose(0.1 + 0.2, 0.3))
+```
+
+```text
+True
+```
+
+</Erreur>
+
+<Erreur titre="Passer un float sans guillemets à Decimal()">
+
+Symptôme : `Decimal(0.1)` affiche 55 décimales inattendues au lieu de `0.1` :
+
+```text
+Decimal('0.1000000000000000055511151231257827021181583404541015625')
+```
+
+Cause : Avant même d'appeler `Decimal()`, Python a déjà converti `0.1` en `float` binaire approximatif. `Decimal(0.1)` recopie donc fidèlement cette approximation binaire[^python-decimal].
+
+Correction : Écris toujours le nombre entre guillemets, sous forme de texte : `Decimal("0.1")`[^python-decimal].
+
+```python title="decimal_fix.py"
+from decimal import Decimal
+
+print(Decimal("0.1"))
+```
+
+```text
+0.1
+```
+
+</Erreur>
+
+<MiniExercice id="flottants-1">
+
+À Bafoussam, Awa écrit le calcul `0.3 - 0.1` en Python. Sans lancer le code, prédis ce que va afficher `print(0.3 - 0.1 == 0.2)`. Ensuite, écris un petit script pour vérifier ta prédiction et corriger la comparaison avec `math.isclose()`.
+
+<Solution>
+
+`0.3 - 0.1 == 0.2` affiche `False`, car `0.3` et `0.1` sont approchés en binaire et leur différence vaut `0.19999999999999998`. Pour comparer proprement les deux valeurs, il faut utiliser `math.isclose()`.
+
+```python title="mini_exo_1.py"
+import math
+
+result = 0.3 - 0.1
+print("Résultat brut :", result)
+print("Avec == :", result == 0.2)
+print("Avec math.isclose :", math.isclose(result, 0.2))
+```
+
+```text
+Résultat brut : 0.19999999999999998
+Avec == : False
+Avec math.isclose : True
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="flottants-2">
+
+Dans un calcul de frais, tu dois additionner trois taux : `0.1`, `0.2` et `0.3`. Écris un script qui affiche d'abord la somme avec des `float`, puis la somme exacte avec `Decimal`. Vérifie dans les deux cas si la somme égale `0.6` (en utilisant `Decimal("0.6")` dans le second cas).
+
+<Solution>
+
+Avec des `float`, les petites approximations s'ajoutent et donnent `0.6000000000000001`. Avec `Decimal` et des nombres entre guillemets, le calcul reste en base 10 et donne exactement `0.6`.
+
+```python title="mini_exo_2.py"
+from decimal import Decimal
+
+float_sum = 0.1 + 0.2 + 0.3
+print("Float :", float_sum, float_sum == 0.6)
+
+decimal_sum = Decimal("0.1") + Decimal("0.2") + Decimal("0.3")
+print("Decimal :", decimal_sum, decimal_sum == Decimal("0.6"))
+```
+
+```text
+Float : 0.6000000000000001 False
+Decimal : 0.6 True
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un `float` est stocké en **binaire** (base 2) sur 53 bits selon la norme **IEEE 754**. Des nombres comme `0.1` ou `0.2` y sont donc approchés.
+- `0.1 + 0.2` donne `0.30000000000000004` à cause de l'addition de ces deux écarts, et non d'un bug de Python.
+- Ne compare jamais deux `float` avec `==` : utilise `math.isclose(a, b)` (en ajoutant `abs_tol` pour comparer à `0.0`).
+- Pour des calculs d'argent ou des égalités strictes, utilise des entiers (`int`) ou `Decimal("0.1")` avec des guillemets.
+
+</Notion>
+
+[^python-floatingpoint]: Python Software Foundation, [« 15. Floating-Point Arithmetic: Issues and Limitations »](https://docs.python.org/3/tutorial/floatingpoint.html) (anglais), consultée le 6 décembre 2026.
+[^python-math]: Python Software Foundation, [« math — Mathematical functions »](https://docs.python.org/3/library/math.html) (anglais), consultée le 6 décembre 2026.
+[^python-decimal]: Python Software Foundation, [« decimal — Decimal fixed-point and floating-point arithmetic »](https://docs.python.org/3/library/decimal.html) (anglais), consultée le 6 décembre 2026.

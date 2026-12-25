@@ -1,0 +1,186 @@
+<Notion id="installer-outils" titre="Installer les outils de la formation dans un environnement virtuel">
+
+Awa a cloné le dépôt de la formation et l'a ouvert dans VS Code. Elle veut maintenant installer les outils Python qui vérifient les exercices, comme `pytest` et `ruff`. Au chapitre 3, elle n'a installé aucune bibliothèque dans le Python de son système. Elle se demande où installer ces **packages** (en français : paquets, du code réutilisable qu'on installe avec `pip`), et pourquoi ne pas tout mettre au même endroit.
+
+Cette leçon répond à ces questions. Tu vas comprendre à quoi sert un environnement virtuel. Tu verras comment le créer dans le dépôt avec `venv`, puis comment l'activer. Enfin, tu y installeras tous les outils de la formation en une commande.
+
+### Pourquoi isoler les outils dans un environnement virtuel ?
+
+Les programmes Python utilisent souvent des packages externes qui ne sont pas dans Python de base[^python-doc-venv-tuto]. Parfois, un projet A demande la version 1.0 d'une bibliothèque, tandis qu'un projet B demande la version 2.0[^python-doc-venv-tuto]. Si tu installes tout dans le seul Python du système, les deux projets entrent en conflit[^python-doc-venv-tuto].
+
+La solution est de créer un **environnement virtuel**[^python-doc-venv-tuto]. C'est un dossier isolé qui contient sa propre copie de Python et ses propres packages[^python-doc-venv-tuto]. Chaque projet a ainsi son propre environnement, indépendant des autres[^python-doc-venv-lib].
+
+Pense à une trousse à outils dédiée à un seul chantier. Tu y ranges exactement les clés demandées par ce chantier, sans les mélanger avec celles d'un autre. L'image a une limite : cette trousse est liée au chemin exact de son dossier. Si tu déplaces le dossier du projet, il faut supprimer l'environnement et le recréer[^python-doc-venv-lib].
+
+![Quatre étapes de haut en bas. Bloc 1 : le Python du système reste intact. Bloc 2 : python3 -m venv .venv crée le dossier jetable .venv/ avec python et pip. Bloc 3 : source .venv/bin/activate active l'environnement et l'invite affiche (.venv). Bloc 4 : pip install -r outils/requirements.txt installe pytest, ruff, PyYAML et jsonschema dans .venv/ uniquement.](./assets/installer-outils-schema.svg)
+
+### Créer l'environnement `.venv`
+
+Place-toi à la racine du dépôt cloné, puis crée un environnement virtuel nommé `.venv` :
+
+```bash
+cd ~/projets/ai-engineering
+python3 -m venv .venv
+```
+
+Le nom `.venv` est une convention courante[^python-doc-venv-tuto]. Comme il commence par un point, ce dossier reste caché et discret[^python-doc-venv-tuto]. Le module `venv` crée ce dossier avec une copie (ou un lien) de Python. Il lance ensuite son outil interne `ensurepip` pour y installer `pip` automatiquement[^python-doc-venv-lib]. C'est pour cela que nous avons installé `python3-venv` au chapitre 3.
+
+Ce dossier `.venv` contient uniquement des copies d'outils : tu n'y mets jamais ton propre code[^python-doc-venv-lib]. Il est jetable : en cas de souci, tu le supprimes et tu le recrées[^python-doc-venv-lib]. De plus, il est déjà ignoré par Git dans le dépôt, car on n'enregistre jamais un environnement virtuel dans Git[^python-doc-venv-lib].
+
+### Activer l'environnement virtuel
+
+Créer `.venv` ne suffit pas. Pour que ton terminal l'utilise, tu dois l'activer[^python-doc-venv-tuto].
+
+**Dans Ubuntu (WSL), sous Linux et sur Mac**, tape :
+
+```bash
+source .venv/bin/activate
+```
+
+**Sous Windows natif (PowerShell)**, si tu n'utilises pas WSL, la commande serait `.venv\Scripts\Activate.ps1`[^python-doc-venv-lib].
+
+Que change l'activation ? Le script place le dossier `.venv/bin` tout au début de ton **PATH**[^python-doc-venv-lib]. Comme vu au chapitre 3, le PATH est la liste des dossiers où le shell cherche les commandes. Quand tu tapes `python`, `pip` ou `pytest`, le shell les trouve d'abord dans `.venv`[^python-doc-venv-lib]. L'invite de ton terminal affiche aussi `(.venv)` au début de la ligne[^python-doc-venv-tuto].
+
+Cette modification ne vaut que pour le terminal où tu as tapé `source .venv/bin/activate`. Si tu ouvres un nouvel onglet ou une autre fenêtre, son PATH est intact. Il faudra donc y réactiver `.venv`. Quand tu as fini de travailler dans un terminal, tu peux revenir au Python normal en tapant `deactivate`[^python-doc-venv-tuto].
+
+### Installer les outils avec `pip`
+
+**pip** installe, met à jour et supprime des packages Python depuis le catalogue officiel PyPI (*Python Package Index*)[^python-doc-venv-tuto]. Quand ton environnement `.venv` est activé, `pip` installe les packages uniquement dans `.venv`[^python-doc-venv-lib]. Il ne touche pas au Python du système.
+
+Pour ne pas installer chaque outil un par un, la formation liste ses dépendances dans `outils/requirements.txt`. Ce fichier texte fixe la version exacte de quatre outils :
+- `pytest`, qui lance les tests automatiques des exercices et des projets ;
+- `ruff`, qui vérifie la propreté et le style de ton code Python ;
+- `PyYAML` et `jsonschema`, qui lisent et vérifient les fichiers de cours et de QCM.
+
+Lance l'installation en une seule commande :
+
+```bash
+pip install -r outils/requirements.txt
+```
+
+L'option `-r` demande à `pip` de lire la liste des packages dans le fichier indiqué[^python-doc-venv-tuto]. Le téléchargement pèse quelques mégaoctets. Le 3 décembre 2026, le dossier `.venv` complet pesait 55 Mo sur le disque après installation (relevé). Si tu relances cette commande plus tard, `pip` voit les versions déjà présentes. Il ne télécharge alors rien de nouveau[^python-doc-venv-tuto]. Tu peux vérifier les outils installés avec `pytest --version`, `ruff --version`, ou voir toute la liste avec `pip list`[^python-doc-venv-tuto].
+
+### Comment `.venv` travaille avec VS Code
+
+Quand tu ouvres un terminal intégré dans VS Code, regarde le début de l'invite. Si `(.venv)` n'apparaît pas encore, tape `source .venv/bin/activate`. Parfois, l'extension Python de VS Code active même `.venv` automatiquement à l'ouverture d'un nouveau terminal intégré. Dans le doute, un coup d'œil à `(.venv)` devant ton invite te donne la certitude en une seconde.
+
+Si tu ouvres un fichier Python dans VS Code, la barre d'état en bas à droite affiche l'interpréteur Python utilisé. Vérifie qu'il mentionne `.venv` pour que les erreurs soulignées et le lancement utilisent bien les outils du projet. S'il affiche un autre Python, clique dessus en bas à droite (ou tape `Ctrl+Maj+P` puis `Python: Select Interpreter`) et choisis `.venv`.
+
+<Exemple titre="Exemple 1 : créer .venv et installer les outils">
+
+Awa est dans `~/projets/ai-engineering`. Elle crée `.venv`, l'active, vérifie `python` et `pip`, puis installe `outils/requirements.txt` (extrait, relevé le 3 décembre 2026) :
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python --version
+pip --version
+pip install -r outils/requirements.txt
+```
+
+```text
+Python 3.14.4
+pip 25.1.1 from /home/awa/projets/ai-engineering/.venv/lib/python3.14/site-packages/pip (python 3.14)
+...
+Successfully installed PyYAML-6.0.2 ... jsonschema-4.26.0 ... pytest-9.0.3 ... ruff-0.17.6
+```
+
+Le chemin de `pip` montre bien `.venv` : tout est isolé dans le dépôt. La dernière ligne confirme que les quatre outils de la formation sont prêts.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : réactiver .venv dans un nouveau terminal">
+
+Le lendemain, Awa ouvre VS Code et un nouveau terminal intégré. L'invite affiche `awa@nom-du-PC:~/projets/ai-engineering$`, sans `(.venv)`. Elle essaie de lancer `pytest`, mais Ubuntu répond que la commande est introuvable. Elle réactive l'environnement (relevé le 3 décembre 2026) :
+
+```bash
+source .venv/bin/activate
+pytest --version
+```
+
+```text
+pytest 9.0.3
+```
+
+L'invite affiche de nouveau `(.venv)`, et `pytest` répond aussitôt.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : sortir de .venv avec deactivate">
+
+Moussa veut vérifier que son Python du système est resté propre. Il tape `deactivate` dans son terminal activé[^python-doc-venv-tuto]. Le préfixe `(.venv)` disparaît aussitôt de son invite. S'il tape `pytest --version` ensuite, le terminal ne trouve plus `pytest` : l'outil reste bien enfermé dans `.venv`. Même `python` ne répond plus dans Ubuntu, car `python` ne vit que dans `.venv`. Pour travailler de nouveau sur la formation, il lui suffit de retaper `source .venv/bin/activate`.
+
+</Exemple>
+
+<Erreur titre="ModuleNotFoundError ou commande pytest introuvable">
+
+**Symptôme** : tu lances `pytest` ou `python outils/check.py`, et le terminal répond que `pytest` ou le module `yaml` est introuvable.
+
+**Cause** : tu es dans un nouveau terminal où `.venv` n'est pas activé. Regarde le début de ton invite : `(.venv)` manque.
+
+**Correction** : place-toi dans `~/projets/ai-engineering` et active l'environnement avec `source .venv/bin/activate`.
+
+</Erreur>
+
+<Erreur titre="pip introuvable ou erreur externally-managed-environment">
+
+**Symptôme** : tu tapes `pip install ...` dans Ubuntu, et le terminal répond que `pip` est introuvable (ou affiche `externally-managed-environment` si `pip` est installé globalement).
+
+**Cause** : `.venv` n'est pas activé (ou pas encore créé). Dans Ubuntu, `pip` vit dans `.venv`, et le système protège son Python contre les installations globales.
+
+**Correction** : crée `.venv` avec `python3 -m venv .venv` s'il manque, puis active-le avec `source .venv/bin/activate` avant de relancer `pip`[^python-doc-venv-lib].
+
+</Erreur>
+
+<Erreur titre="Les outils ne marchent plus après avoir déplacé le dossier">
+
+**Symptôme** : tu as renommé ou déplacé `ai-engineering` vers un autre dossier. Ensuite, `pip` ou `pytest` ne trouve plus le bon interpréteur.
+
+**Cause** : un environnement virtuel enregistre le chemin exact de sa création. Il ne se déplace pas et ne se copie pas[^python-doc-venv-lib].
+
+**Correction** : vérifie d'abord que tu es bien dans le dossier du projet avec `pwd`. Puis supprime l'ancien `.venv` avec `rm -rf .venv`. Ici, `rm` supprime, `-r` efface le dossier, et `-f` évite de confirmer chaque fichier. Ne mets surtout pas d'espace entre `.` et `venv`. Recrée-le ensuite avec `python3 -m venv .venv` et relance `pip install -r outils/requirements.txt`[^python-doc-venv-lib].
+
+</Erreur>
+
+<MiniExercice id="installer-outils-1">
+
+Moussa vient de cloner le dépôt dans `~/projets/ai-engineering`. Écris dans l'ordre les trois commandes pour créer `.venv`, l'activer dans Ubuntu, puis installer les dépendances de `outils/requirements.txt`.
+
+<Solution>
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r outils/requirements.txt
+```
+
+La première commande crée le dossier isolé `.venv` avec `python` et `pip`. La deuxième l'active dans le terminal courant. La troisième installe tous les packages listés dans `outils/requirements.txt` à l'intérieur de `.venv`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="installer-outils-2">
+
+Fatou a bien installé `outils/requirements.txt` hier dans `.venv`. Aujourd'hui, elle ouvre un nouveau terminal Ubuntu, va dans `~/projets/ai-engineering`, et tape `python outils/check.py`. Que se passe-t-il, et quelle commande règle le problème ?
+
+<Solution>
+
+Ubuntu répond que la commande `python` est introuvable (ou `check.py` échoue faute de packages). En effet, `.venv` n'est pas activé dans ce nouveau terminal. L'activation ne dure que le temps du terminal ouvert.
+
+Elle doit taper `source .venv/bin/activate` pour voir apparaître `(.venv)` dans son invite, puis relancer `python outils/check.py`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un environnement virtuel `.venv` isole les bibliothèques d'un projet de celles du système, sans créer de conflits.
+- Crée-le une fois à la racine du dépôt avec `python3 -m venv .venv` ; il est jetable et ignoré par Git.
+- Active-le dans chaque nouveau terminal avec `source .venv/bin/activate` (l'invite affiche `(.venv)`).
+- Installe les outils du cours avec `pip install -r outils/requirements.txt` ; sors de `.venv` avec `deactivate`.
+- Ne déplace jamais le dossier du projet sans recréer `.venv` au nouvel endroit.
+
+</Notion>
+
+[^python-doc-venv-lib]: Python Software Foundation, [« venv --- Creation of virtual environments — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/library/venv.html) (français et anglais), consultée le 3 décembre 2026.
+[^python-doc-venv-tuto]: Python Software Foundation, [« 12. Environnements virtuels et paquets — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/venv.html) (français et anglais), consultée le 3 décembre 2026.

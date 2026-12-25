@@ -1,0 +1,262 @@
+<Notion id="portee" titre="La portée des variables">
+
+Au marché de Sandaga, Ibrahima aide sa tante Fatou à tenir le cahier des ventes. Il écrit une fonction pour appliquer une remise de fidélité sur une commande. Dans son script, une variable `daily_total` stocke la recette du jour. Pourtant, quand il appelle sa fonction, la recette affichée à la fin ne change pas. Pire encore : lorsqu'il tente d'additionner directement dans la fonction, Python s'arrête avec une erreur `UnboundLocalError`.
+
+Pourquoi une fonction ne voit-elle pas toujours les variables comme le reste du fichier ? Parce que Python isole chaque appel de fonction dans une zone séparée. Comprendre cette règle évite des bugs silencieux et rend ton code prévisible.
+
+### Espace local et espace global : deux tiroirs séparés
+
+Pour ranger les noms, Python utilise un **espace de nommage** (*namespace*)[^python-doc-classes-en]. C'est une correspondance qui relie chaque nom à un objet en mémoire[^python-doc-classes-en]. La zone du code où cet espace est directement accessible s'appelle la **portée** (*scope*)[^python-doc-classes-en].
+
+En dehors de toute fonction, la portée locale et la portée globale désignent le même espace[^python-doc-classes-en]. C'est l'espace du fichier Python, appelé le module[^python-doc-classes-en]. Quand tu crées `daily_total = 15000` au début de ton script, cette variable vit dans l'espace global.
+
+Tout change dès que Python exécute une fonction. À chaque appel, il crée un nouvel espace de nommage local[^python-doc-controlflow-en]. Cet espace est réservé aux paramètres et aux variables créées dans cette fonction[^python-doc-controlflow-en]. Dès que la fonction se termine (`return` ou fin de bloc) ou lève une erreur non gérée, cet espace disparaît[^python-doc-classes-en]. Les variables créées à l'intérieur n'existent donc plus après l'appel.
+
+Imagine la cuisine d'un restaurant à Dakar. Au milieu de la salle, un grand sac de riz est visible par toute l'équipe : c'est l'espace global. Chaque cuisinier dispose aussi d'un petit bol sur son plan de travail : c'est l'espace local. Il y prépare une commande précise. Une fois le plat servi, on lave et on range le bol. Mais cette image a une limite. En cuisine, un cuisinier peut verser du riz directement dans le grand sac. En Python, une fonction ne modifie pas une variable globale simplement en lui affectant une valeur.
+
+![Les quatre portées imbriquées de la règle LEGB : 1 Local, 2 Enclosing, 3 Global, 4 Built-in](./assets/portee-schema.svg)
+
+### Comment Python cherche un nom : la règle LEGB
+
+Quand ton code lit une variable dans une fonction, Python ne devine pas au hasard. Il parcourt jusqu'à quatre portées imbriquées, toujours dans le même ordre[^python-doc-classes-en]. On résume cet ordre par la **règle LEGB** (*LEGB rule*), formée de quatre initiales anglaises :
+
+1. L — Local : Python regarde d'abord dans l'espace local de la fonction en cours[^python-doc-controlflow-en].
+2. E — Enclosing (englobante) : s'il ne trouve pas le nom, il monte vers les fonctions englobantes[^python-doc-controlflow-en]. Ce cas arrive quand une fonction est définie dans une autre fonction.
+3. G — Global : ensuite, il vérifie l'espace global du module courant[^python-doc-controlflow-en].
+4. B — Built-in (intégré) : en dernier recours, il cherche dans les noms intégrés de Python, comme `len` ou `print`[^python-doc-controlflow-en].
+
+Si le nom reste introuvable après ces quatre étapes, Python lève une `NameError`[^python-ref-executionmodel].
+
+Cette règle explique un point important. Une fonction peut lire sans problème une variable globale qu'elle ne modifie pas[^python-faq-programming]. Par exemple, si tu définis un tarif fixe `DELIVERY_FEE = 500` en haut du fichier, chaque fonction peut le lire. Python cherche dans Local, ne trouve rien, passe à Enclosing, puis trouve `DELIVERY_FEE` dans Global.
+
+<Exemple titre="Exemple 1 : variable locale isolée et variable globale intacte">
+
+```python title="caisse_sandaga.py"
+daily_total = 12000  # Variable globale du module
+
+
+def apply_discount(amount):
+    # Nouvelle variable locale : elle ne touche pas au module
+    discount = 500
+    daily_total = amount - discount
+    print("Dans la fonction :", daily_total)
+    return daily_total
+
+
+ticket = apply_discount(4500)
+print("Ticket retourné :", ticket)
+print("Total du jour :", daily_total)
+```
+
+```text
+Dans la fonction : 4000
+Ticket retourné : 4000
+Total du jour : 12000
+```
+
+La fonction crée sa propre variable locale `daily_total` qui vaut `4000`. À la fin de l'appel, la variable globale `daily_total` du module vaut toujours `12000`.
+
+</Exemple>
+
+L'exemple suivant montre les quatre niveaux de la règle LEGB dans un même script. La fonction interne lit quatre noms différents. Chacun provient d'une portée distincte : locale, englobante, globale et intégrée.
+
+<Exemple titre="Exemple 2 : la règle LEGB avec une fonction imbriquée">
+
+```python title="legb_beignets.py"
+market_name = "Sandaga"  # G : Global (module)
+
+
+def prepare_order(client_name):
+    unit_price = 150  # E : Enclosing (fonction englobante)
+
+    def format_line(quantity):
+        subtotal = quantity * unit_price  # L : Local (unit_price vient de E)
+        # len() vient de B (Built-in), market_name vient de G (Global)
+        label_length = len(client_name)
+        return f"{client_name} ({label_length} lettres) à {market_name} : {subtotal} FCFA"
+
+    return format_line(4)
+
+
+print(prepare_order("Awa"))
+```
+
+```text
+Awa (3 lettres) à Sandaga : 600 FCFA
+```
+
+Dans `format_line`, Python trouve `subtotal` en Local et `unit_price` en Enclosing. Il trouve ensuite `market_name` en Global et `len` en Built-in. Aucune de ces variables externes n'est modifiée.
+
+</Exemple>
+
+### Affecter une variable la rend locale (et le piège UnboundLocalError)
+
+Lire une variable globale depuis une fonction marche sans effort[^python-faq-programming]. Mais une autre règle s'applique dès qu'il y a une affectation (`=` ou `+=`). Si un nom reçoit une valeur n'importe où dans la fonction, Python le classe par défaut comme local[^python-faq-programming]. Ce classement vaut pour tout le corps de la fonction[^python-faq-programming]. Cette variable locale masque alors toute variable du même nom dans une portée extérieure[^python-faq-programming].
+
+Python repère les variables locales en parcourant tout le bloc avant l'exécution[^python-ref-executionmodel]. Ce choix protège ton programme contre des modifications cachées d'une variable globale[^python-faq-programming].
+
+Mais ce mécanisme provoque souvent une surprise quand tu écris `daily_total += amount`. Décomposons ce qui se passe étape par étape :
+
+1. Avant l'exécution, Python repère l'affectation `+=` dans le corps de la fonction.
+2. Il décide donc que `daily_total` est une variable locale à cette fonction[^python-faq-programming].
+3. Au moment d'exécuter `daily_total += amount`, Python doit d'abord lire `daily_total` pour ajouter `amount`.
+4. Comme `daily_total` est locale mais n'a encore reçu aucune valeur, la lecture échoue[^python-faq-programming].
+
+Python lève alors une **UnboundLocalError** (erreur de variable locale non liée)[^python-faq-programming].
+
+### Le mot-clé global : pourquoi l'éviter en général
+
+Python propose le mot-clé `global` pour réaffecter une variable du module depuis une fonction[^python-doc-classes-en]. Il existe aussi `nonlocal` pour réaffecter une variable d'une fonction englobante (tu le croiseras rarement)[^python-doc-classes-en]. Exiger `global` sert de garde-fou[^python-faq-programming]. Tu signales ainsi clairement que la fonction modifie l'état du module[^python-faq-programming].
+
+En pratique, évite `global` dans tes programmes. Modifier une variable globale à distance rend le code difficile à lire et à tester. Si trois fonctions modifient `daily_total` en secret, trouver l'origine d'un bug devient pénible. L'ordre des appels change alors tout le comportement du script.
+
+La bonne méthode est simple : passe la valeur en paramètre et renvoie le résultat avec `return`. La fonction ne dépend plus d'un état caché.
+
+<Exemple titre="Exemple 3 : reproduire UnboundLocalError puis corriger proprement">
+
+Ce premier bloc reproduit l'erreur fréquente quand on essaie d'augmenter une variable globale directement avec `+=`.
+
+```python title="bug_portee.py"
+daily_total = 10000
+
+
+def add_sale(amount):
+    daily_total += amount  # Lit puis réaffecte : Python classe daily_total en local
+
+
+add_sale(2500)
+```
+
+```text
+UnboundLocalError: cannot access local variable 'daily_total' where it is not associated with a value
+```
+
+Voici la version propre. On passe le total actuel en paramètre et on renvoie le nouveau total avec `return`, sans `global`.
+
+```python title="portee_propre.py"
+daily_total = 10000
+
+
+def add_sale(current_total, amount):
+    # Calcul pur à partir des paramètres, puis renvoi du résultat
+    return current_total + amount
+
+
+daily_total = add_sale(daily_total, 2500)
+print("Nouveau total :", daily_total)
+```
+
+```text
+Nouveau total : 12500
+```
+
+Avec cette écriture, la signature de `add_sale` montre clairement ses entrées et sa sortie.
+
+</Exemple>
+
+<Erreur titre="UnboundLocalError lors d'une mise à jour avec +=">
+
+**Symptôme :** Python affiche `UnboundLocalError: cannot access local variable 'daily_total' where it is not associated with a value`.
+
+**Cause :** La fonction lit la variable puis la réaffecte dans le même corps, par exemple avec `+=`. Python la traite donc comme locale avant même qu'elle ait une valeur[^python-faq-programming].
+
+**Correction :** Passe la valeur en paramètre à la fonction et renvoie le résultat avec `return`. Mets ensuite à jour la variable appelante : `daily_total = add_sale(daily_total, amount)`.
+
+</Erreur>
+
+<Erreur titre="NameError après la fin d'une fonction">
+
+**Symptôme :** Python affiche `NameError: name 'discount' is not defined` après l'appel d'une fonction.
+
+**Cause :** La variable `discount` a été créée dans la fonction. Son espace de nommage local a été supprimé à la fin de l'appel[^python-doc-classes-en].
+
+**Correction :** Renvoie `discount` avec `return discount` et récupère la valeur à l'extérieur de la fonction.
+
+</Erreur>
+
+<MiniExercice id="portee-1">
+
+Lis le script suivant et prédis exactement les trois lignes qu'il va afficher, sans l'exécuter.
+
+```python
+bissap_price = 500
+
+
+def promo_day():
+    bissap_price = 350
+    print("Pendant la promo :", bissap_price)
+
+
+print("Avant :", bissap_price)
+promo_day()
+print("Après :", bissap_price)
+```
+
+<Solution>
+
+Le programme affiche :
+
+```text
+Avant : 500
+Pendant la promo : 350
+Après : 500
+```
+
+**Raisonnement :** `bissap_price = 500` est une variable globale du module. Dans `promo_day()`, l'affectation `bissap_price = 350` crée une variable locale distincte. Elle masque temporairement la variable globale. Quand `promo_day()` se termine, son espace local est détruit. La variable globale vaut donc toujours `500`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="portee-2">
+
+Le script ci-dessous plante avec une `UnboundLocalError` quand Fatou compte les clients servis. Corrige `register_client` sans utiliser `global`, puis vérifie que le compteur final vaut `2`.
+
+```python
+clients_served = 0
+
+
+def register_client():
+    clients_served += 1
+```
+
+<Solution>
+
+Il faut passer le compteur en paramètre et renvoyer la nouvelle valeur avec `return` :
+
+```python
+clients_served = 0
+
+
+def register_client(current_count):
+    # On renvoie le compteur augmenté sans toucher à l'espace global
+    return current_count + 1
+
+
+clients_served = register_client(clients_served)
+clients_served = register_client(clients_served)
+print(clients_served)
+```
+
+```text
+2
+```
+
+**Raisonnement :** en recevant `current_count` en paramètre, la fonction n'affecte plus de variable globale. Elle renvoie `current_count + 1` et reste facile à tester.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Chaque appel de fonction crée un espace de nommage local neuf, détruit à la fin de l'appel.
+- En lecture, Python suit la règle LEGB : Local, Enclosing (englobant), Global (module), puis Built-in (intégré).
+- Toute affectation dans une fonction rend la variable locale et masque une variable extérieure du même nom.
+- Lire puis réaffecter une variable globale dans une fonction sans `global` lève une `UnboundLocalError`.
+- Évite `global` : transmets les données par paramètres et renvoie le résultat avec `return`.
+
+</Notion>
+
+[^python-doc-classes-en]: Python Software Foundation, [« 9. Classes — Python Scopes and Namespaces »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-controlflow-en]: Python Software Foundation, [« 4. More Control Flow Tools — Defining Functions »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 9 décembre 2026.
+[^python-faq-programming]: Python Software Foundation, [« Programming FAQ »](https://docs.python.org/3/faq/programming.html) (anglais), consultée le 9 décembre 2026.
+[^python-ref-executionmodel]: Python Software Foundation, [« 4. Execution model »](https://docs.python.org/3/reference/executionmodel.html) (anglais), consultée le 16 décembre 2026.

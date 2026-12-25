@@ -1,0 +1,248 @@
+<Notion id="tags" titre="Marquer une version : les tags">
+
+À Lomé, Koffi et Aïcha terminent la première version complète du site de la coopérative de karité de Kara. La présidente valide les pages et le catalogue de prix. Le site est prêt à être livré. Dès demain, les deux développeurs ajouteront pourtant de nouveaux commits. Comment retrouver cette version stable dans six mois, au milieu de dizaines de commits ?
+
+Tu pourrais noter l'identifiant hexadécimal du commit sur un papier. Mais une suite comme `d6220f9` ne dit rien à personne et s'oublie vite. Git propose un repère lisible et fixe : le **tag** (en français : étiquette)[^pro-git-tags].
+
+### Pourquoi poser un tag sur une version stable
+
+Dans un dépôt Git, la branche courante avance à chaque nouveau commit. Si un bug apparaît deux semaines plus tard, il faut retrouver la version livrée.
+
+Un tag résout ce problème. Il colle un nom parlant, comme `v1.0.0`, sur un commit précis de l'historique[^pro-git-tags]. Contrairement à une branche, ce repère ne bouge plus quand tu ajoutes d'autres commits[^pro-git-tags]. Tu obtiens un point de repère stable, surtout avec un tag annoté, pour chaque **release** (publication officielle d'une version)[^git-tag-doc].
+
+### Tag léger ou tag annoté : deux façons de marquer un commit
+
+Git distingue deux types principaux de tags : le tag léger et le tag annoté[^pro-git-tags]. Leur nom est identique, mais leur contenu interne diffère.
+
+Un **tag léger** (*lightweight tag*) est un simple nom posé sur un commit[^git-tag-doc]. Git enregistre uniquement la somme de contrôle du commit dans un fichier, sans autre information[^pro-git-tags]. Tu le crées avec `git tag` suivi du nom choisi, par exemple `git tag v1.0.0`[^pro-git-tags].
+
+Un **tag annoté** (*annotated tag*) est un objet Git à part entière, enregistré dans la base du dépôt[^pro-git-tags]. Il vise un commit et stocke aussi une somme de contrôle, la date et un message explicatif[^pro-git-tags]. Il contient enfin le nom et l'e-mail du créateur, avec une signature cryptographique (GPG) possible[^pro-git-tags].
+
+Tu crées un tag annoté avec `-a` (*annotate*) et `-m` (*message*) : `git tag -a v1.0.0 -m "Première version stable"`[^pro-git-tags]. Sans `-m`, Git ouvre ton éditeur de texte pour saisir le message[^pro-git-tags].
+
+Quel type choisir ? Pour une publication officielle, la documentation recommande le tag annoté[^git-tag-doc]. Il garde la trace de qui a validé la version et pourquoi[^pro-git-tags]. Réserve le tag léger à un repère temporaire ou personnel sur ton PC[^git-tag-doc].
+
+### Lister, inspecter et poser un tag sur un commit passé
+
+Pour afficher tous les tags du dépôt, tape simplement `git tag` sans argument[^pro-git-tags]. Git les classe par ordre alphabétique, et non dans l'ordre chronologique des commits[^pro-git-tags].
+
+Quand un projet grandit, la liste devient longue. Pour filtrer les noms avec un motif joker, ajoute obligatoirement l'option `-l` (ou `--list`), par exemple `git tag -l "v1.*"`[^pro-git-tags].
+
+Pour consulter les détails d'un tag précis, utilise `git show` suivi de son nom[^pro-git-tags] :
+
+- Sur un tag annoté, `git show v1.0.0` affiche le créateur, la date et le message du tag, puis le commit[^pro-git-tags].
+- Sur un tag léger, `git show` affiche directement le commit, sans information complémentaire[^pro-git-tags].
+
+Tu as oublié de poser un tag au bon moment ? Rien n'est perdu. Tu peux étiqueter un ancien commit en ajoutant son identifiant en fin de commande : `git tag -a v0.1.0 bbc30d3 -m "Prototype initial"`[^pro-git-tags].
+
+### Supprimer un tag local
+
+Un tag mal nommé ou un repère temporaire ne sert plus ? Supprime-le avec `-d` (*delete*) : `git tag -d v1.1-test`[^pro-git-tags]. Cette commande supprime la référence de tag dans ton dépôt local sans toucher aux commits[^git-tag-doc].
+
+Par défaut, Git refuse de créer un tag si ce nom existe déjà, sauf avec `-f` (*force*)[^git-tag-doc].
+
+<Note>
+
+Les tags restent sur ton PC tant que tu ne les envoies pas explicitement en ligne. Par défaut, `git push` ne transfère pas les tags vers un dépôt distant[^pro-git-tags]. Tu verras au chapitre 9 (« GitHub ») comment partager tes tags avec ton équipe.
+
+</Note>
+
+### L'analogie du cahier de caisse de Kara
+
+Imagine le grand cahier de caisse de la coopérative de Kara. Chaque page numérotée correspond à un commit. Au fil des mois, la trésorière ajoute de nouvelles pages chaque semaine. Quand elle boucle le bilan annuel, elle colle un marque-page cartonné sur cette page précise. Même cent pages plus loin, elle rouvre le cahier au bon endroit en un geste.
+
+Un tag léger ressemble à un simple post-it vierge posé sur la page. Un tag annoté ressemble à une fiche cartonnée signée, datée et accompagnée d'un motif. Mais l'image a une limite. Un marque-page papier peut glisser ou tomber. Dans Git, un tag reste solidement attaché à son commit tant que tu ne le supprimes pas volontairement avec `git tag -d`.
+
+![Schéma comparant un tag léger et un tag annoté sur une suite de trois commits c1, c2 et c3 classés de l'ancien au récent : le tag léger v1.0-test est un simple pointeur en pointillés vers c2, alors que le tag annoté v1.0.0 est un objet complet contenant auteur, date et message qui pointe vers c2.](./assets/tags-schema.svg)
+
+<Exemple titre="Exemple 1 : marquer la version stable v1.0.0 et l'inspecter">
+
+Koffi initialise le dépôt du site de la coopérative et crée deux commits. Il pose ensuite un tag annoté `v1.0.0`, puis vérifie la liste et les détails.
+
+```bash
+git init -q
+git config user.name "Koffi Mensah"
+git config user.email "koffi@kara-karite.tg"
+
+echo "# Cooperative de karite de Kara" > README.md
+git add README.md
+git commit -q -m "Initialisation du site de Kara"
+
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+git add catalogue.md
+git commit -q -m "Ajout du catalogue de beurre de karite"
+
+git tag -a v1.0.0 -m "Premiere version stable du site de Kara"
+git tag
+git show v1.0.0
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+v1.0.0
+tag v1.0.0
+Tagger: Koffi Mensah <koffi@kara-karite.tg>
+Date:   Wed Dec 23 22:10:31 2026 +0100
+
+Premiere version stable du site de Kara
+
+commit d6220f935f602bd6864fe9b35504d01e439bf064
+Author: Koffi Mensah <koffi@kara-karite.tg>
+Date:   Wed Dec 23 22:10:31 2026 +0100
+
+    Ajout du catalogue de beurre de karite
+
+diff --git a/catalogue.md b/catalogue.md
+new file mode 100644
+index 0000000..6c17af8
+--- /dev/null
++++ b/catalogue.md
+@@ -0,0 +1 @@
++Beurre brut : 2 500 FCFA/kg
+```
+
+La commande `git tag` affiche `v1.0.0`. Ensuite, `git show v1.0.0` montre d'abord la fiche du tag (`Tagger`, `Date`, message). Elle affiche ensuite le commit `d6220f9...` et la modification sur `catalogue.md`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : comparer tag léger et tag annoté, taguer un ancien commit et supprimer">
+
+Koffi ajoute une page de contact et pose un tag léger temporaire `v1.1-test`. Il compare son affichage avec `git show`. Il repère ensuite l'identifiant du premier commit avec `git log --oneline` pour poser `v0.1.0` dessus. Enfin, il filtre les tags `v1.*` et supprime `v1.1-test` (remplace `bbc30d3` par l'identifiant affiché sur ta machine).
+
+```bash
+echo "Contact : Kara, Togo" > contact.md
+git add contact.md
+git commit -q -m "Ajout de la page contact"
+
+git tag v1.1-test
+git show v1.1-test
+
+git log --oneline
+git tag -a v0.1.0 bbc30d3 -m "Prototype initial"
+git tag -l "v1.*"
+git tag -d v1.1-test
+git tag
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+commit 334d9136dc9081403bdc5fb65f80493051cca7da
+Author: Koffi Mensah <koffi@kara-karite.tg>
+Date:   Wed Dec 23 22:10:33 2026 +0100
+
+    Ajout de la page contact
+
+diff --git a/contact.md b/contact.md
+new file mode 100644
+index 0000000..96428e4
+--- /dev/null
++++ b/contact.md
+@@ -0,0 +1 @@
++Contact : Kara, Togo
+334d913 Ajout de la page contact
+d6220f9 Ajout du catalogue de beurre de karite
+bbc30d3 Initialisation du site de Kara
+v1.0.0
+v1.1-test
+Deleted tag 'v1.1-test' (was 334d913)
+v0.1.0
+v1.0.0
+```
+
+Sur `v1.1-test`, `git show` n'affiche aucune ligne `Tagger` : il montre directement le commit `334d913...`. Le filtre `git tag -l "v1.*"` ne retient que `v1.0.0` et `v1.1-test`. Enfin, `git tag -d v1.1-test` supprime l'étiquette temporaire sans toucher au commit. `git tag` liste alors `v0.1.0` avant `v1.0.0` par ordre alphabétique.
+
+</Exemple>
+
+<Erreur titre="fatal: tag 'v1.0.0' already exists">
+
+**Symptôme :** Tu lances `git tag -a v1.0.0 -m "Doublon"`. Git répond `fatal: tag 'v1.0.0' already exists` (sortie relevée le 23 décembre 2026).
+
+**Cause :** Un tag nommé `v1.0.0` existe déjà dans ton dépôt, et Git refuse d'écraser un nom existant par défaut[^git-tag-doc].
+
+**Correction :** Si c'est une nouvelle correction, incrémente le numéro de version (`v1.0.1`). Si tu voulais corriger un tag local pas encore partagé, supprime d'abord l'ancien avant de le recréer :
+
+```bash
+git tag -d v1.0.0
+git tag -a v1.0.0 -m "Premiere version stable corrigee"
+```
+
+</Erreur>
+
+<Erreur titre="git tag -a ouvre un éditeur de texte inattendu">
+
+**Symptôme :** Tu tapes `git tag -a v1.0.0` et le terminal bascule soudain dans `nano` ou `vi`.
+
+**Cause :** Un tag annoté exige un message[^git-tag-doc]. Comme tu n'as pas passé l'option `-m`, Git lance ton éditeur pour que tu saisisses ce message[^pro-git-tags].
+
+**Correction :** Écris ton message dans l'éditeur, enregistre et quitte. Si tu préfères tout taper en une seule ligne sans ouvrir d'éditeur, ferme l'éditeur sans enregistrer et ajoute `-m` :
+
+```bash
+git tag -a v1.0.0 -m "Version stable de la cooperative"
+```
+
+</Erreur>
+
+<MiniExercice id="tags-1">
+
+Koffi veut poser un repère officiel `v1.0.0` pour livrer le site à la présidente de Kara. Le message doit être `"Livraison officielle Kara"`. Juste après, il veut poser un repère personnel nommé `essai-design` sur son commit de travail. Écris les deux commandes exactes. Indique ensuite la différence visible avec `git show` sur chaque tag.
+
+<Solution>
+
+Pour la livraison officielle, Koffi crée un tag annoté :
+
+```bash
+git tag -a v1.0.0 -m "Livraison officielle Kara"
+```
+
+Pour son repère personnel et temporaire, il crée un tag léger :
+
+```bash
+git tag essai-design
+```
+
+Raisonnement : `git show v1.0.0` affichera l'en-tête du tag (`Tagger`, `Date` et le message `"Livraison officielle Kara"`) avant les informations du commit. À l'inverse, `git show essai-design` affichera uniquement les informations du commit, car un tag léger ne stocke aucune métadonnée propre.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="tags-2">
+
+Aïcha a créé par erreur un tag annoté `v1.0.o` (avec la lettre `o` au lieu de `0`). Elle a ensuite enregistré deux nouveaux commits. Elle veut supprimer ce tag erroné et poser `v1.0.0` sur l'ancien commit `4b825dc`. Le message sera `"Version 1.0.0"`. Écris les deux commandes à exécuter.
+
+<Solution>
+
+```bash
+git tag -d v1.0.o
+git tag -a v1.0.0 4b825dc -m "Version 1.0.0"
+```
+
+Raisonnement : `git tag -d v1.0.o` supprime le tag mal nommé en local sans affecter les commits déjà enregistrés. Ensuite, passer l'identifiant `4b825dc` après le nom du tag permet d'attacher `v1.0.0` à cet ancien commit plutôt qu'au commit courant.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **tag** pose un nom fixe sur un commit précis pour retrouver une version stable sans retenir son identifiant[^pro-git-tags].
+- Préfère un **tag annoté** (`git tag -a v1.0.0 -m "..."`) pour les versions publiées : il enregistre le créateur, la date et un message[^pro-git-tags][^git-tag-doc].
+- Un **tag léger** (`git tag nom`) est un simple pointeur sans métadonnée, utile pour un repère temporaire en local[^pro-git-tags][^git-tag-doc].
+- `git tag` liste les tags par ordre alphabétique, `git show <tag>` les inspecte et `git tag -d <tag>` les supprime en local[^pro-git-tags].
+- Par défaut, `git push` n'envoie pas les tags vers un dépôt distant (tu verras comment les partager au chapitre 9)[^pro-git-tags].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **release** | version publiée | Version stable d'un projet livrée ou rendue publique, souvent marquée par un tag annoté | « ri-liz » |
+| **tag** | étiquette | Repère fixe et nommé posé sur un commit précis de l'historique Git (léger ou annoté) | « tag » |
+| **tag annoté** | *annotated tag* | Objet Git complet qui pointe vers un commit et stocke auteur, date et message | — |
+| **tag léger** | *lightweight tag* | Simple pointeur nommé vers un commit, sans métadonnée propre | — |
+
+</Vocabulaire>
+
+[^pro-git-tags]: Scott Chacon et Ben Straub (Pro Git), [« Git - Étiquetage »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-%C3%89tiquetage) (français), consultée le 23 décembre 2026.
+[^git-tag-doc]: Git Project, [« Git - git-tag Documentation »](https://git-scm.com/docs/git-tag) (anglais), consultée le 23 décembre 2026.

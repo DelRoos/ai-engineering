@@ -1,0 +1,136 @@
+---
+id: "0.1"
+chapitre: 12
+titre: "Itérateurs et générateurs"
+parcours: "00-fondations"
+objectifs: [O4]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-16
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O4** — découper un programme en fonctions typées et documentées.
+- Distinguer un itérable d'un itérateur et avancer élément par élément avec `iter()` et `next()`.
+- Écrire une fonction génératrice avec `yield` pour produire des valeurs à la demande sans remplir la RAM.
+- Remplacer une compréhension de liste par une expression génératrice pour un parcours unique (`sum()`, `min()`, `max()`, `any()`, `all()`).
+- Implémenter le protocole d'itération (`__iter__` et `__next__`) dans une classe, et séparer un itérateur jetable d'un conteneur réutilisable.
+- Enchaîner plusieurs générateurs en pipeline et déléguer un sous-flux avec `yield from` et `itertools.islice()`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 11 du module `0.1` (`for`, compréhensions de liste, fonctions `def` et `return`).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+À Dakar, au marché de Sandaga, l'activité de Fatou prend de l'ampleur. Au début du mois, son neveu Ibrahima traitait trente lignes de ventes dans une simple liste. À la fin de l'année, le registre dépasse deux cent mille lignes. S'il copie la liste à chaque étape, il empile plusieurs grandes listes en mémoire. Sur un PC portable de 8 Go de RAM, le programme ralentit. Il finit même par saturer la mémoire quand les données grandissent.
+
+Pour traiter de grands volumes sans tout charger d'un coup, Python travaille **à la demande**, élément par élément. Ce douzième chapitre t'apprend à maîtriser ce mécanisme en cinq leçons :
+
+- leçon 1 : comprendre comment `for` avance en interne grâce à `iter()` et `next()` ;
+- leçon 2 : écrire des fonctions génératrices avec `yield` pour mettre une fonction en pause ;
+- leçon 3 : alléger tes calculs en un seul passage avec les expressions génératrices ;
+- leçon 4 : rendre tes propres objets parcourables grâce au protocole `__iter__` et `__next__` ;
+- leçon 5 : brancher de petits générateurs en pipeline et relayer plusieurs flux avec `yield from`.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="StopIteration ou deuxième boucle vide sur un itérateur épuisé">
+
+**Symptôme** : `next(it)` lève `StopIteration` après le dernier élément (leçon 1). Ou bien un second `sum(gen)` renvoie `0`, `list(zip_obj)` renvoie `[]`, et `max(gen)` lève `ValueError: max() iterable argument is empty` (leçons 1, 2, 3 et 5).
+
+**Cause** : un itérateur ou un générateur ne sert que pour un seul parcours. Une fois qu'il a livré sa dernière valeur, il est épuisé et ne se rembobine jamais.
+
+**Correction** : passe une valeur par défaut à `next(it, None)` pour éviter `StopIteration`. Si tu dois relire les valeurs, utilise une liste ou recrée le générateur.
+
+</Erreur>
+
+<Erreur titre="Afficher « generator object » au lieu des valeurs">
+
+**Symptôme** : `print(generate_tickets(101, 3))` ou une étape mal reliée affiche `<generator object ... at 0x...>` (leçons 2 et 5).
+
+**Cause** : appeler une fonction contenant `yield` crée seulement l'objet générateur sans exécuter son corps. De même, `yield autre_generateur` sans `from` renvoie l'objet générateur au lieu de ses valeurs.
+
+**Correction** : parcours l'objet avec `for`, `next()` ou `list()`. Pour relayer les valeurs d'un sous-générateur, écris `yield from autre_generateur`.
+
+</Erreur>
+
+<Erreur titre="SyntaxError: Generator expression must be parenthesized">
+
+**Symptôme** : Python refuse de lancer le script et affiche `SyntaxError: Generator expression must be parenthesized` (leçon 3).
+
+**Cause** : tu as omis les parenthèses propres de l'expression génératrice. Or la fonction reçoit aussi un autre argument, comme `start=1000` dans `sum(...)`.
+
+**Correction** : garde les parenthèses autour de l'expression génératrice dès qu'il y a plusieurs arguments : `sum((x for x in sales), start=1000)`.
+
+</Erreur>
+
+<Erreur titre="TypeError: '...' object is not iterable">
+
+**Symptôme** : Python lève `TypeError: 'int' object is not iterable` ou `TypeError: 'BeignetBatch' object is not iterable` (leçons 1 et 4).
+
+**Cause** : l'objet n'est pas itérable, ou ta classe définit `__next__()` sans `__iter__()`. Il se peut aussi que `__iter__()` renvoie `None`.
+
+**Correction** : ne passe à `for` et `iter()` que des objets itérables. Dans une classe itérateur, ajoute `def __iter__(self): return self` (ou renvoie un nouvel itérateur).
+
+</Erreur>
+
+<Erreur titre="Boucle infinie dans une classe itérateur">
+
+**Symptôme** : la boucle `for` ne s'arrête jamais. Ou bien `next(it)` recommence au premier élément après la fin (leçon 4).
+
+**Cause** : la méthode `__next__()` oublie de lever `raise StopIteration` quand la limite est atteinte, ou réinitialise le compteur à zéro.
+
+**Correction** : place le test de fin au début de `__next__()`. Lève `raise StopIteration` à chaque appel dès que l'itérateur est épuisé.
+
+</Erreur>
+
+<Resume>
+
+- Un **itérable** (`list`, `str`, `dict`, `range`) crée un nouvel **itérateur** à chaque `iter()` ou boucle `for`. Un itérateur avance avec `next()`, lève `StopIteration` à la fin et ne sert qu'une fois.
+- Une **fonction génératrice** contient `yield` : son appel renvoie un générateur sans exécuter le code. Chaque `next()` avance jusqu'au `yield` suivant et garde les variables locales en pause.
+- Une **expression génératrice** `(expr for x in iterable)` calcule ses valeurs une par une à la demande. Ses parenthèses propres sont facultatives uniquement si elle est le seul argument d'une fonction.
+- Le **protocole d'itération** repose sur `__iter__()` et `__next__()`. Un itérateur simple renvoie `self` dans `__iter__()`, tandis qu'un conteneur réutilisable crée un nouvel itérateur à chaque boucle.
+- Un **pipeline** de générateurs traite un flux élément par élément en mémoire constante. Le consommateur final (`for`, `sum()`, `itertools.islice()`) tire les valeurs depuis la source.
+- L'instruction `yield from` délègue directement la production des valeurs à un autre itérable ou sous-générateur.
+- Passe maintenant aux exercices `0.1-ex52` à `0.1-ex54`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `__iter__` | *dunder iter* | Méthode spéciale appelée par `iter()` et `for` pour obtenir l'itérateur d'un objet | « deun-deur i-teur » |
+| `__next__` | *dunder next* | Méthode spéciale appelée par `next()` pour obtenir l'élément suivant d'un itérateur, ou lever `StopIteration` s'il est épuisé | « deun-deur nèkst » |
+| épuisé, épuisée | *exhausted* | État d'un itérateur ou d'un générateur qui a déjà fourni tous ses éléments et lève `StopIteration` au prochain appel à `next()` | — |
+| évaluation paresseuse (l', f.) | *lazy evaluation* | Stratégie qui calcule chaque valeur uniquement au moment où le programme la demande, sans tout stocker à l'avance | — |
+| expression génératrice (l', f.) | *generator expression* | Syntaxe proche d'une compréhension entre parenthèses qui produit ses valeurs une par une sans créer de liste en mémoire | — |
+| flux (le) | *stream* | Suite de données traitées élément par élément au fil de l'eau, sans tout charger en mémoire | — |
+| fonction génératrice (la) | *generator function* | Fonction contenant `yield` qui renvoie un objet générateur sans exécuter son corps immédiatement | — |
+| générateur (le) | *generator* | Itérateur produit par une fonction génératrice (`yield`) ou une expression génératrice, qui calcule chaque valeur à la demande et garde son état entre deux appels à `next()` | — |
+| `iter` | — | Fonction intégrée qui renvoie un itérateur à partir d'un itérable (en appelant `__iter__()`) | « i-teur » |
+| itérable (l', m.) | *iterable* | Objet capable de fournir ses éléments un par un dans une boucle `for` (chaîne, liste, tuple, `range`) | — |
+| itérateur (l', m.) | *iterator* | Objet qui produit les éléments d'un flux un par un à la demande et s'épuise après un seul parcours | — |
+| `next` | — | Fonction intégrée qui demande l'élément suivant à un itérateur (en appelant `__next__()`) et renvoie une valeur par défaut optionnelle au lieu de lever `StopIteration` | « nèkst » |
+| pipeline (le) | chaîne de traitement | Suite d'étapes enchaînées automatiquement, des données brutes au résultat | « paï-p-laïne » |
+| protocole d'itération (le) | *iterator protocol* | Contrat Python reposant sur `__iter__` et `__next__` qui permet à un objet d'être parcouru élément par élément par `for`, `iter()` et `next()` | — |
+| StopIteration (la) | — | Exception levée par un itérateur lorsqu'il n'a plus d'élément à fournir | « stop i-té-ré-cheune » |
+| `yield` | — | Mot-clé Python qui met en pause une fonction génératrice et renvoie une valeur, en reprenant juste après au prochain `next()` | « yild » |
+| `yield from` | *subgenerator delegation* | Syntaxe Python qui délègue directement la production des valeurs à un autre itérable ou sous-générateur | « yild from » |
+
+</Vocabulaire>

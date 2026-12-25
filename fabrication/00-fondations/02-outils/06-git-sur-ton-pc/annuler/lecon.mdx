@@ -1,0 +1,222 @@
+<Notion id="annuler" titre="Revenir en arrière sans rien casser">
+
+À Lomé, Koffi et Aïcha continuent le site de la coopérative de karité de Kara. Leur dépôt Git tourne bien, mais trois erreurs arrivent dans la même matinée. D'abord, Aïcha modifie `tarifs.md` par mégarde sur son ordinateur, sans avoir lancé `git add`. Ensuite, Koffi tape `git add .` trop vite et envoie un brouillon dans la **staging area** (zone d'attente). Enfin, ils repèrent une faute dans un commit déjà validé. Le prix du kilo de beurre de karité affiche `25 000 FCFA` au lieu de `2 500 FCFA`.
+
+Pour chaque situation, il existe une façon propre de revenir en arrière. Mais utiliser la mauvaise commande au mauvais moment peut effacer ton travail pour de bon.
+
+### Les trois zones de Git avant d'annuler
+
+Pour choisir la bonne commande, repère d'abord où se trouve ta modification. Git sépare ton projet en trois zones distinctes :
+
+- Le **working tree** (répertoire de travail) : ce sont tes fichiers réels sur le disque. Tu les modifies dans VS Code.
+- La staging area (zone d'attente, aussi appelée *index*) : `git add` y place les changements prêts pour le prochain commit.
+- L'historique des commits : ce sont les instantanés déjà enregistrés. Le pointeur **HEAD** (sommet de la branche courante) désigne le dernier commit actif.
+
+Une règle d'or guide tout le reste. Ce qui a déjà été enregistré dans un commit peut presque toujours être retrouvé[^progit-annuler]. En revanche, une modification locale perdue avant tout commit ne peut pas être récupérée via Git[^progit-annuler].
+
+### Annuler un fichier non indexé avec `git restore`
+
+Aïcha a modifié `tarifs.md` dans son working tree, sans lancer `git add`. Elle veut effacer ces changements et retrouver le fichier tel qu'il était avant.
+
+La commande `git restore <fichier>` remet le fichier du working tree dans l'état de la staging area[^git-restore]. Si la staging area ne contient aucune nouvelle version, elle recopie celle du dernier commit (`HEAD`)[^git-restore]. Dans les deux cas, tes modifications locales sur le disque sont écrasées[^progit-annuler].
+
+C'est une action irréversible pour les modifications non validées[^progit-annuler]. Avant de la lancer, vérifie toujours avec `git status` ou `git diff` que tu ne supprimes rien d'utile. Note aussi un cas particulier. Si un fichier suivi manque dans la source de restauration, Git le supprime pour correspondre à cette source[^git-restore].
+
+### Retirer un fichier de la staging area avec `git restore --staged`
+
+Koffi a tapé `git add .` par erreur. Son fichier `notes.txt` est passé dans la staging area, alors qu'il ne veut pas le valider. Pourtant, il veut garder son texte sur le disque pour plus tard.
+
+S'il tape `git restore notes.txt`, il risque de perdre son brouillon. Il ajoute donc l'option `--staged` (ou `-S`) : `git restore --staged notes.txt`. Cette option restaure uniquement la staging area depuis `HEAD`[^git-restore]. Le working tree n'est pas touché[^git-restore]. Ton fichier reste intact sur ton disque, simplement retiré du prochain commit.
+
+Tu veux parfois faire les deux à la fois : désindexer le fichier et effacer ses modifications sur le disque. Tu peux alors enchaîner `git restore --staged <fichier>` puis `git restore <fichier>`. Git permet aussi de combiner `--staged` et `--worktree` avec `--source=HEAD` en une seule commande[^git-restore].
+
+### Pourquoi `git restore` remplace `git checkout --`
+
+Dans d'anciens tutoriels, tu verras parfois la commande `git checkout -- <fichier>` pour annuler des modifications locales. Pendant longtemps, `git checkout` cumulait deux rôles très différents. Elle servait à changer de branche (`git checkout <branche>`) ou à restaurer un fichier (`git checkout -- <fichier>`)[^git-checkout].
+
+Cette double fonction provoquait souvent des confusions chez les débutants. Depuis la version 2.23, Git propose `git restore` pour restaurer des fichiers de façon claire[^git-restore]. Le livre officiel Pro Git recommande désormais `git restore` et `git restore --staged` pour annuler des actions courantes[^progit-annuler].
+
+### Annuler un commit passé avec `git revert`
+
+Le troisième problème de Koffi et Aïcha est déjà validé dans l'historique. Un commit affiche `25 000 FCFA` au lieu de `2 500 FCFA`. Ici, `git restore` ne suffit plus pour corriger l'historique. Effacer un commit déjà partagé pose de gros soucis à toute l'équipe.
+
+La solution sûre s'appelle **revert** (annulation par commit inverse). La commande `git revert <commit>` lit les changements apportés par ce commit passé. Elle calcule ensuite l'opération inverse et enregistre un **nouveau commit** par-dessus `HEAD`[^git-revert]. L'ancien commit reste visible dans l'historique, et la trace de la correction est claire.
+
+Par défaut dans un terminal, `git revert` ouvre ton éditeur de texte pour modifier le message du nouveau commit[^git-revert]. Pour garder le message par défaut sans ouvrir l'éditeur, ajoute `--no-edit`[^git-revert]. L'option `-n` (`--no-commit`) applique l'annulation dans le working tree et la staging area sans créer de commit[^git-revert].
+
+<Attention>
+
+`git revert` exige un working tree propre, sans modification non validée par rapport à `HEAD`[^git-revert]. De plus, si des commits récents ont touché les mêmes lignes, `git revert` peut provoquer un conflit de fusion[^git-revert].
+
+</Attention>
+
+### L'analogie de l'atelier de Kara
+
+À la coopérative de Kara, imagine trois supports de travail :
+
+- Le **working tree** est ton carnet de brouillon au crayon sur la table.
+- La **staging area** est le carton d'expédition ouvert que tu remplis avant de le sceller.
+- L'historique des commits est le registre comptable relié et numéroté.
+
+`git restore <fichier>` passe la gomme sur ton brouillon et recopie ce qui est dans le carton. `git restore --staged <fichier>` retire un pot du carton pour le reposer sur la table, sans le jeter. Enfin, `git revert <commit>` n'arrache jamais une page du registre relié. Il écrit une nouvelle ligne de rectification en bas du registre.
+
+Cette image a une limite importante. Sur un papier gommé, tu peux parfois relire la trace d'un chiffre. Avec `git restore <fichier>`, Git écrase directement le fichier sur le disque sans aucune copie de secours[^progit-annuler].
+
+![Schéma des trois zones de Git (working tree, staging area, historique) montrant comment git restore écrase les modifications non indexées, git restore --staged désindexe sans toucher au disque, et git revert crée un nouveau commit inverse.](./assets/annuler-schema.svg)
+
+<Exemple titre="Exemple 1 : annuler une modification non indexée avec git restore">
+
+Aïcha ajoute par erreur une ligne de prix cassé à la fin de `tarifs.md`. Elle vérifie l'état du dépôt, puis annule sa modification avec `git restore`.
+
+```bash
+echo "Prix casse : 100 FCFA" >> tarifs.md
+git status -s
+git restore tarifs.md
+git status -s
+cat tarifs.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+ M tarifs.md
+# Tarifs de la cooperative de Kara
+Beurre de karite (1 kg) : 2 500 FCFA
+```
+
+Le premier `git status -s` affiche ` M tarifs.md` (modifié dans le working tree, non indexé). Après `git restore tarifs.md`, le second `git status -s` reste vide. `cat tarifs.md` confirme que la ligne ajoutée par erreur a disparu.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : retirer un fichier de la staging area sans perdre ses modifications">
+
+Koffi modifie `tarifs.md`, crée un brouillon `notes.txt`, puis lance `git add .` trop vite. Il utilise `git restore --staged` pour sortir `notes.txt` de la staging area sans le supprimer du disque.
+
+```bash
+git add .
+git status -s
+git restore --staged notes.txt
+git status -s
+cat notes.txt
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+A  notes.txt
+M  tarifs.md
+M  tarifs.md
+?? notes.txt
+Note interne brouillon
+```
+
+Avant `--staged`, `notes.txt` apparaissait avec `A ` (prêt pour le commit). Après `git restore --staged notes.txt`, il repasse à `??` (non suivi dans le working tree). `cat notes.txt` prouve que son contenu est toujours intact sur le disque.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : annuler un commit passé avec git revert">
+
+Koffi et Aïcha ont validé un commit qui fixe le beurre de karité à `25 000 FCFA`. Ils vérifient le log, puis annulent ce dernier commit (`HEAD`) avec `git revert --no-edit`.
+
+```bash
+git log --oneline
+git revert --no-edit HEAD
+git log --oneline
+cat tarifs.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+5459701 Mise a jour prix beurre
+c9231b0 Ajout des tarifs initiaux
+[main efc2134] Revert "Mise a jour prix beurre"
+ Date: Wed Dec 23 22:04:33 2026 +0100
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+efc2134 Revert "Mise a jour prix beurre"
+5459701 Mise a jour prix beurre
+c9231b0 Ajout des tarifs initiaux
+# Tarifs de la cooperative de Kara
+Beurre de karite (1 kg) : 2 500 FCFA
+```
+
+Le commit `5459701` n'a pas été effacé. Git a créé un nouveau commit `efc2134` nommé `Revert "Mise a jour prix beurre"`. Le fichier `tarifs.md` retrouve bien le bon tarif de `2 500 FCFA`.
+
+</Exemple>
+
+<Erreur titre="Écraser son travail en oubliant --staged">
+
+**Symptôme :** Tu voulais retirer un fichier de la staging area, mais tes modifications ont disparu sur le disque.
+
+**Cause :** Tu as tapé `git restore <fichier>` au lieu de `git restore --staged <fichier>`. Sans `--staged`, `git restore` remplace le fichier du working tree par la version indexée ou validée[^git-restore][^progit-annuler].
+
+**Correction :** Vérifie toujours `git status` avant d'annuler. Utilise `git restore --staged <fichier>` pour désindexer en conservant tes modifications locales[^git-restore].
+
+</Erreur>
+
+<Erreur titre="git revert échoue sur un working tree non propre">
+
+**Symptôme :** Tu lances `git revert --no-edit HEAD` et Git répond : `error: Your local changes would be overwritten by merge` puis `fatal: revert failed` (sortie relevée le 23 décembre 2026).
+
+**Cause :** Ton working tree contient des modifications non validées dans le fichier touché par le revert. `git revert` demande un répertoire de travail propre par rapport à `HEAD`[^git-revert].
+
+**Correction :** Enregistre tes changements en cours avec `git commit`, ou annule-les avec `git restore <fichier>` avant de relancer `git revert`.
+
+</Erreur>
+
+<MiniExercice id="annuler-1">
+
+Associe chaque situation d'Aïcha à la commande exacte (`git restore`, `git restore --staged` ou `git revert`) :
+
+1. Elle a modifié `catalogue.md` sur son disque, sans `git add`, et veut annuler ses modifications.
+2. Elle a fait `git add brouillon.md` par erreur, mais veut garder le fichier modifié sur son disque.
+3. Elle a validé le commit `a1b2c3d` hier avec une erreur de tarif, et veut l'annuler sans effacer l'historique.
+
+<Solution>
+
+1. `git restore catalogue.md` : la modification est uniquement dans le working tree, et elle souhaite l'écraser.
+2. `git restore --staged brouillon.md` : l'option `--staged` retire le fichier de la staging area sans toucher au disque.
+3. `git revert a1b2c3d` : le commit est déjà dans l'historique. `git revert` crée un nouveau commit inverse sans réécrire le passé.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="annuler-2">
+
+Koffi a modifié `tarifs.md`, puis a lancé `git add tarifs.md`. Il ne veut garder ni l'ajout dans la staging area, ni ses modifications sur le disque. Écris les deux commandes successives à exécuter pour revenir au dernier commit.
+
+<Solution>
+
+```bash
+git restore --staged tarifs.md
+git restore tarifs.md
+```
+
+Raisonnement : La première commande retire `tarifs.md` de la staging area en le remettant à l'état de `HEAD`[^git-restore]. La seconde recopie cette version propre vers le working tree. Les modifications locales sur le disque sont ainsi effacées[^git-restore]. (En une seule commande, `git restore --source=HEAD --staged --worktree tarifs.md` produit le même résultat[^git-restore].)
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git restore <fichier>` annule les modifications non indexées dans le working tree et les écrase définitivement[^git-restore][^progit-annuler].
+- `git restore --staged <fichier>` retire un fichier de la staging area tout en conservant tes modifications sur le disque[^git-restore].
+- `git restore` remplace l'ancien usage ambigu de `git checkout -- <fichier>`[^git-restore][^git-checkout].
+- `git revert <commit>` crée un nouveau commit qui applique l'inverse d'un commit passé, sans réécrire l'historique[^git-revert].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **HEAD** | sommet de la branche | Pointeur Git qui désigne le commit actif sur lequel tu travailles | « hèd » |
+| **revert** | annulation par commit inverse | Création d'un nouveau commit qui annule les changements d'un commit passé sans réécrire l'historique | « ri-veurt » |
+| **working tree** | répertoire de travail | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » |
+
+</Vocabulaire>
+
+[^git-restore]: Git / Software Freedom Conservancy, [« Git - git-restore Documentation »](https://git-scm.com/docs/git-restore) (anglais), consultée le 23 décembre 2026.
+[^git-revert]: Git / Software Freedom Conservancy, [« Git - git-revert Documentation »](https://git-scm.com/docs/git-revert) (anglais), consultée le 23 décembre 2026.
+[^git-checkout]: Git / Software Freedom Conservancy, [« Git - git-checkout Documentation »](https://git-scm.com/docs/git-checkout) (anglais), consultée le 23 décembre 2026.
+[^progit-annuler]: Scott Chacon et Ben Straub (Pro Git), [« Git - Annuler des actions »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Annuler-des-actions) (français), consultée le 23 décembre 2026.

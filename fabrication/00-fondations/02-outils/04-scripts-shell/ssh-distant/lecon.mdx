@@ -1,0 +1,279 @@
+<Notion id="ssh-distant" titre="Travailler sur une machine distante : ssh">
+
+À Lomé, Koffi et Aïcha ont loué un serveur Linux en ligne. Il héberge le site de la coopérative de karité de Kara. Ce serveur n'a ni écran ni clavier branchés devant eux. Pourtant, ils doivent y vérifier des fichiers, relancer des scripts et envoyer chaque mise à jour du site.
+
+Envoyer tout le dossier par navigateur à chaque retouche gaspille leur forfait mobile. Il leur faut un moyen sûr de piloter ce serveur depuis leur terminal. Ils veulent aussi n'envoyer que les fichiers modifiés.
+
+### Le principe client-serveur SSH
+
+Pour dialoguer avec un ordinateur distant sans exposer tes mots de passe sur le réseau, tu utilises **SSH** (*Secure Shell*). SSH repose sur un modèle **client** (*client*) et **serveur** (*server*).
+
+Côté serveur, un programme nommé `sshd` tourne en arrière-plan et attend les connexions entrantes[^man-sshd]. Par défaut, il écoute sur le **port** (*port*) `22`, une sorte de numéro de porte réseau réservé à ce service[^man-sshd]. Côté local, ton PC lance la commande `ssh`, qui joue le rôle de client[^man-ssh].
+
+Dès que les deux machines se rejoignent, elles établissent un canal chiffré[^man-ssh]. Même si quelqu'un intercepte le trafic sur le Wi-Fi ou le réseau mobile, il ne lit que des données brouillées[^man-ssh]. Ce tunnel sert autant à taper des commandes qu'à transférer des fichiers.
+
+Nous verrons au chapitre 9 les clés SSH pour GitHub. Ici, tu vas apprendre à accéder à un serveur et à copier des fichiers.
+
+### Se connecter : `ssh utilisateur@hote` et l'option `-p`
+
+La forme de base indique qui se connecte et sur quelle machine[^man-ssh] :
+
+```bash
+ssh utilisateur@hote
+```
+
+`utilisateur` est le nom du compte sur le serveur distant, par exemple `deploy`. `hote` est soit un nom de domaine (`kara.coop.example`), soit une adresse IP (`198.51.100.14`). Si tu ne précises rien après l'hôte, `ssh` ouvre un shell interactif sur la machine distante[^man-ssh]. Toutes tes commandes suivantes s'exécutent alors là-bas, jusqu'à ce que tu tapes `exit`.
+
+Tu peux aussi passer une seule commande juste après l'hôte[^man-ssh]. Dans ce cas, `ssh` exécute cette commande à distance, affiche son résultat, puis ferme aussitôt la connexion[^man-ssh]. C'est très pratique dans un script shell.
+
+Par sécurité, certains hébergeurs changent le port d'écoute de `sshd` pour éviter les robots qui scannent le port `22`. Si le serveur écoute sur un autre port, par exemple `2222`, ajoute l'option `-p` en minuscule[^man-ssh] :
+
+```bash
+ssh -p 2222 deploy@198.51.100.14
+```
+
+### Vérifier l'empreinte du serveur : `known_hosts`
+
+Lors de ta toute première connexion à un nouveau serveur, `ssh` s'arrête avant de te demander ton mot de passe. Il t'affiche l'**empreinte** (*fingerprint*) de la clé publique du serveur et te demande si tu veux continuer[^man-ssh].
+
+Pourquoi cette pause ? Le chiffrement seul ne prouve pas que tu parles au bon serveur. Un attaquant placé sur le réseau pourrait se faire passer pour lui. En affichant l'empreinte, `ssh` te laisse vérifier que tu joins bien la machine attendue[^man-ssh].
+
+Si tu réponds `yes`, `ssh` enregistre cette clé dans le fichier `~/.ssh/known_hosts` de ton PC[^man-ssh]. Aux connexions suivantes, `ssh` compare automatiquement la clé reçue avec celle stockée dans `known_hosts`[^man-ssh].
+
+Si la clé change sans raison connue, `ssh` affiche un avertissement. Il bloque aussi l'authentification par mot de passe[^man-ssh]. Cela protège contre l'usurpation de serveur ou une attaque *man-in-the-middle*[^man-ssh]. Un attaquant ne peut donc pas relayer ton trafic en secret.
+
+### Copier des fichiers : `scp` et `rsync -avz`
+
+Une fois connecté, comment envoyer les pages HTML du site de Kara ? Deux outils utilisent le même tunnel SSH chiffré : `scp` et `rsync`.
+
+La commande `scp` (*secure copy*) copie des fichiers sur le réseau. Elle utilise le protocole SFTP au-dessus de `ssh`[^man-scp]. Un emplacement distant s'écrit `utilisateur@hote:chemin`[^man-scp]. Deux options reviennent sans cesse :
+
+- `-r` copie un dossier entier et tout son contenu de façon récursive[^man-scp] ;
+- `-P` (en **majuscule**) indique le port du serveur. En effet, `-p` (en minuscule) sert à conserver les dates et permissions[^man-scp].
+
+`scp` recopie tout ce que tu lui donnes, même si les fichiers existent déjà sur le serveur. Sur une connexion mobile lente, renvoyer 50 Mo d'images parce qu'une seule page texte a changé coûte cher.
+
+C'est là qu'intervient `rsync`. Par défaut, `rsync` inspecte la taille et la date de modification de chaque fichier[^man-rsync]. Il repère ainsi ceux qui ont changé. Pour les fichiers modifiés, son algorithme *delta-transfer* n'envoie que les différences[^man-rsync]. Avec un seul deux-points (`hote:chemin`), `rsync` passe par `ssh`[^man-rsync]. Le transfert reste ainsi chiffré et authentifié.
+
+La combinaison la plus courante est `rsync -avz` :
+
+- `-a` (*archive*) active le mode archive (`-rlptgoD`), qui copie les dossiers récursivement en conservant permissions, dates et liens[^man-rsync] ;
+- `-v` (*verbose*) affiche le détail des fichiers transférés[^man-rsync] ;
+- `-z` (*compress*) compresse les données pendant l'envoi pour réduire encore le volume sur le réseau[^man-rsync].
+
+Si le serveur utilise un port personnalisé comme `2222`, passe la commande `ssh` à `rsync` avec `-e`[^man-rsync] :
+
+```bash
+rsync -avz -e "ssh -p 2222" ./site/ deploy@198.51.100.14:/var/www/kara/
+```
+
+<Attention>
+
+Dans `rsync`, le slash final `/` sur le dossier source change tout. Écrire `./site/` (avec slash) copie le **contenu** de `site` directement dans `/var/www/kara/`[^man-rsync]. Écrire `./site` (sans slash) crée un sous-dossier `/var/www/kara/site/`. Vérifie toujours ce slash avant de lancer une synchronisation.
+
+</Attention>
+
+### Créer des raccourcis : `~/.ssh/config`
+
+Taper `ssh -p 2222 deploy@198.51.100.14` dix fois par jour devient vite pénible. OpenSSH lit les réglages personnels dans le fichier `~/.ssh/config`[^man-ssh-config]. Les options en ligne de commande gardent la priorité. Viennent ensuite `~/.ssh/config`, puis la configuration globale `/etc/ssh/ssh_config`[^man-ssh-config].
+
+Dans `~/.ssh/config`, chaque serveur reçoit un bloc introduit par le mot-clé `Host`[^man-ssh-config]. Tu y ranges les paramètres habituels :
+
+- `Host` : le surnom court que tu veux taper, par exemple `kara-prod`[^man-ssh-config] ;
+- `Hostname` : la vraie adresse IP ou le nom de domaine du serveur[^man-ssh-config] ;
+- `User` : ton nom d'utilisateur distant[^man-ssh-config] ;
+- `Port` : le port TCP du service `sshd` (`22` par défaut)[^man-ssh-config].
+
+Ce raccourci fonctionne aussitôt avec `ssh`, `scp` et `rsync`, sans avoir à répéter l'utilisateur ni le port. Par sécurité, `ssh` exige des permissions strictes sur `~/.ssh/config`[^man-ssh]. Tu dois être le seul à pouvoir le modifier. Pense donc à appliquer `chmod 600 ~/.ssh/config` après sa création.
+
+### L'analogie de la ligne téléphonique de Kara
+
+Connecter ton PC en SSH ressemble à appeler l'atelier de la coopérative à Kara sur une ligne téléphonique chiffrée. Tu composes le numéro (l'hôte et le port). La première fois, tu vérifies la voix de ton interlocuteur avant de lui confier des informations sensibles : c'est `known_hosts`. Ensuite, tu enregistres son contact sous un prénom court dans ton téléphone : c'est `~/.ssh/config`.
+
+Cette image a une limite claire. Un appel téléphonique ne transporte que la voix. SSH transporte à la fois tes commandes clavier et tes fichiers via `scp` ou `rsync` dans le même tunnel chiffré.
+
+![Schéma de l'architecture client-serveur SSH : le PC local lit ~/.ssh/config, vérifie l'empreinte du serveur dans ~/.ssh/known_hosts et ouvre un tunnel chiffré sur le port 22 ou un port personnalisé vers le démon sshd du serveur distant pour exécuter un shell ou transférer des fichiers avec scp et rsync.](./assets/ssh-distant-schema.svg)
+
+<Exemple titre="Exemple 1 : première connexion ssh et commande à distance">
+
+Koffi se connecte pour la première fois au serveur de la coopérative sur le port `2222`. Il vérifie l'empreinte affichée puis tape `yes`.
+
+```bash
+ssh -p 2222 deploy@198.51.100.14
+```
+
+Exemple conforme à la documentation OpenSSH (`man ssh(1)`, consultée le 23 décembre 2026)[^man-ssh] :
+
+```text
+The authenticity of host '[198.51.100.14]:2222 ([198.51.100.14]:2222)' can't be established.
+ED25519 key fingerprint is SHA256:9xK3mP2vQ8rT1wZ5yB7cN4dF6hJ0kL2mN8pQ1rS3tU5.
+This key is not known by any other names.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added '[198.51.100.14]:2222' (ED25519) to the list of known hosts.
+deploy@kara-web:~$ exit
+```
+
+Le client enregistre l'empreinte dans `~/.ssh/known_hosts` et ouvre le shell distant. Plus tard, Aïcha veut juste lister les fichiers du site sans rester connectée. Elle passe `ls -lh /var/www/kara` directement en argument :
+
+```bash
+ssh -p 2222 deploy@198.51.100.14 "ls -lh /var/www/kara"
+```
+
+Exemple conforme à `man ssh(1)` (consultée le 23 décembre 2026)[^man-ssh] :
+
+```text
+total 8.0K
+-rw-r--r-- 1 deploy deploy 2.4K Dec 23 08:10 index.html
+-rw-r--r-- 1 deploy deploy 1.1K Dec 23 08:10 tarifs.html
+```
+
+La commande s'exécute sur le serveur distant, affiche sa sortie localement, puis rend la main au terminal de Lomé.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : copier avec scp puis synchroniser avec rsync -avz">
+
+Pour la toute première mise en ligne, Aïcha envoie le contenu du dossier `./site` vers `/var/www/kara/` avec `scp`. Elle utilise `-P` majuscule pour le port `2222` et `-r` pour copier récursivement.
+
+```bash
+scp -P 2222 -r ./site/* deploy@198.51.100.14:/var/www/kara/
+```
+
+Le lendemain, elle modifie uniquement `tarifs.html` dans `./site/`. Au lieu de tout renvoyer avec `scp`, elle lance `rsync -avz` avec un slash final sur `./site/`.
+
+```bash
+rsync -avz -e "ssh -p 2222" ./site/ deploy@198.51.100.14:/var/www/kara/
+```
+
+Exemple conforme aux pages de manuel `scp(1)` et `rsync(1)` (consultées le 23 décembre 2026)[^man-scp][^man-rsync] :
+
+```text
+sending incremental file list
+tarifs.html
+
+sent 412 bytes  received 35 bytes  894.00 bytes/sec
+total size is 3,584  speedup is 8.02
+```
+
+`rsync` compare les fichiers locaux et distants, puis ne transfère que `tarifs.html` en le compressant. Les images déjà en place ne consomment aucun kilo-octet de forfait.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : simplifier ses commandes avec ~/.ssh/config">
+
+Koffi crée le dossier `~/.ssh` si besoin. Il règle ensuite les droits du fichier et y ajoute un raccourci `kara-prod`.
+
+```bash
+mkdir -p ~/.ssh
+cat << 'EOF' > ~/.ssh/config
+Host kara-prod
+    Hostname 198.51.100.14
+    User deploy
+    Port 2222
+EOF
+chmod 600 ~/.ssh/config
+```
+
+Désormais, Koffi et Aïcha utilisent le surnom `kara-prod` aussi bien avec `ssh` qu'avec `rsync` :
+
+```bash
+ssh kara-prod
+rsync -avz ./site/ kara-prod:/var/www/kara/
+```
+
+OpenSSH remplace automatiquement `kara-prod` par l'adresse `198.51.100.14`, l'utilisateur `deploy` et le port `2222`. Ils n'ont même plus besoin de `-e "ssh -p 2222"` dans `rsync`.
+
+</Exemple>
+
+<Erreur titre="scp échoue ou ignore le port avec -p minuscule">
+
+**Symptôme :** Tu tapes `scp -p 2222 index.html deploy@198.51.100.14:/tmp/`, et `scp` essaie de se connecter au port `22` ou affiche `2222: No such file or directory`.
+
+**Cause :** Contrairement à `ssh`, `scp` réserve `-p` (minuscule) pour préserver les dates et permissions des fichiers[^man-scp]. Il interprète donc `2222` comme un nom de fichier à copier.
+
+**Correction :** Utilise `-P` en **majuscule** pour préciser le port dans `scp`[^man-scp] :
+
+```bash
+scp -P 2222 index.html deploy@198.51.100.14:/tmp/
+```
+
+</Erreur>
+
+<Erreur titre="WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!">
+
+**Symptôme :** À la connexion, `ssh` affiche `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` et refuse l'accès par mot de passe[^man-ssh].
+
+**Cause :** La clé publique envoyée par le serveur ne correspond plus à celle enregistrée dans `~/.ssh/known_hosts`[^man-ssh]. Cela arrive si le serveur a été réinstallé, mais aussi si quelqu'un intercepte ta connexion[^man-ssh].
+
+**Correction :** Ne supprime jamais une ligne de `known_hosts` à l'aveugle. Vérifie d'abord auprès de l'hébergeur si le serveur a été réinstallé. Si c'est confirmé, retire l'ancienne entrée avec `ssh-keygen -R hote` (ou `ssh-keygen -R "[hote]:port"` hors port `22`)[^man-ssh-keygen].
+
+</Erreur>
+
+<MiniExercice id="ssh-distant-1">
+
+Koffi doit synchroniser le contenu du dossier local `./assets/` vers `/var/www/kara/assets/` sur `198.51.100.14` avec l'utilisateur `deploy` sur le port `2222`. Il veut afficher le détail, compresser les données et ne pas créer un double dossier `assets/assets/`. Écris la commande `rsync`.
+
+<Solution>
+
+```bash
+rsync -avz -e "ssh -p 2222" ./assets/ deploy@198.51.100.14:/var/www/kara/assets/
+```
+
+Raisonnement : `-a` préserve la structure et les droits, `-v` affiche la progression et `-z` compresse le transfert. Le `-e "ssh -p 2222"` indique le port personnalisé à `ssh`. Enfin, le slash final sur `./assets/` évite de créer `/var/www/kara/assets/assets/`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="ssh-distant-2">
+
+Écris un bloc de configuration `~/.ssh/config` nommé `kara-test` pour joindre le serveur `203.0.113.25` avec l'utilisateur `aicha` sur le port `2200`. Ensuite, écris la commande `scp` la plus courte possible pour copier le fichier local `rapport.md` dans `/home/aicha/` sur ce serveur.
+
+<Solution>
+
+Dans `~/.ssh/config` (avec `chmod 600 ~/.ssh/config`) :
+
+```text
+Host kara-test
+    Hostname 203.0.113.25
+    User aicha
+    Port 2200
+```
+
+Puis dans le terminal :
+
+```bash
+scp rapport.md kara-test:/home/aicha/
+```
+
+Raisonnement : `User` et `Port` sont déjà définis sous `Host kara-test`. `scp` les lit dans `~/.ssh/config` et n'a besoin ni de `aicha@` ni de `-P 2200`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `ssh utilisateur@hote` ouvre un shell chiffré vers le démon `sshd` du serveur (port `22` par défaut, ou `-p PORT`)[^man-ssh][^man-sshd].
+- À la première connexion, `ssh` affiche l'empreinte du serveur et la sauvegarde dans `~/.ssh/known_hosts` pour détecter toute usurpation future[^man-ssh].
+- `scp` copie ponctuellement (`-P` pour le port, `-r` pour un dossier)[^man-scp]. `rsync -avz` n'envoie que les différences compressées pour économiser la bande passante[^man-rsync].
+- `~/.ssh/config` (en `chmod 600`) définit des raccourcis `Host` réutilisables par `ssh`, `scp` et `rsync`[^man-ssh][^man-ssh-config].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **client** | *client* | Programme ou machine qui initie une connexion pour demander un service à un serveur (`ssh`, navigateur web) | — |
+| **empreinte** | *fingerprint* | Résumé court et unique d'une clé publique permettant de vérifier l'identité d'un serveur SSH | — |
+| **port** | *port* | Numéro (`22` par défaut pour SSH) qui identifie un service précis sur une machine en réseau | — |
+| **serveur** | *server* | Machine ou programme (`sshd`) qui attend les connexions entrantes et fournit un service à distance | — |
+| **SSH** | *Secure Shell* | Protocole et outil qui ouvrent une connexion chiffrée et authentifiée vers une machine distante | « ès-ès-ach » |
+
+</Vocabulaire>
+
+[^man-ssh]: Canonical Ltd. / OpenSSH, [« Ubuntu Manpage: ssh - OpenSSH remote login client »](https://manpages.ubuntu.com/manpages/noble/en/man1/ssh.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-sshd]: Canonical Ltd. / OpenSSH, [« Ubuntu Manpage: sshd - OpenSSH daemon »](https://manpages.ubuntu.com/manpages/noble/en/man8/sshd.8.html) (anglais), consultée le 23 décembre 2026.
+[^man-ssh-config]: Canonical Ltd. / OpenSSH, [« Ubuntu Manpage: ssh_config - OpenSSH client configuration file »](https://manpages.ubuntu.com/manpages/noble/en/man5/ssh_config.5.html) (anglais), consultée le 23 décembre 2026.
+[^man-scp]: Canonical Ltd. / OpenSSH, [« Ubuntu Manpage: scp - OpenSSH secure file copy »](https://manpages.ubuntu.com/manpages/noble/en/man1/scp.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-rsync]: Samba Team / rsync, [« rsync(1) manpage »](https://download.samba.org/pub/rsync/rsync.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-ssh-keygen]: OpenBSD / OpenSSH, [« ssh-keygen(1) - OpenBSD manual pages »](https://man.openbsd.org/ssh-keygen.1) (anglais), consultée le 23 décembre 2026.

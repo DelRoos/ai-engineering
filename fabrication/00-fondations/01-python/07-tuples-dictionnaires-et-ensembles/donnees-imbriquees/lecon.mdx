@@ -1,0 +1,319 @@
+<Notion id="donnees-imbriquees" titre="Des données imbriquées : listes de dictionnaires">
+
+Au marché de Sandaga, Fatou ne note plus seulement le prix de ses beignets. Elle veut enregistrer chaque vente avec l'heure, le produit, la quantité et le prix unitaire. Comment ranger toutes ces fiches dans une seule variable pour calculer la recette totale ?
+
+Une simple liste de prix ne suffit pas. Elle mélange les montants sans indiquer quel produit a été vendu. Un seul dictionnaire ne suffit pas non plus. Ses clés sont uniques : il ne peut pas garder dix ventes de beignets au mil. La solution consiste à combiner les deux collections pour créer une **donnée imbriquée** (*nested data*). C'est une collection placée à l'intérieur d'une autre collection.
+
+### Mettre des dictionnaires dans une liste
+
+En Python, une liste peut contenir d'autres listes[^python-tutorial-intro], et un dictionnaire associe des clés à n'importe quel objet[^python-stdtypes]. Tu peux donc placer des dictionnaires dans une liste. Pour suivre les ventes de Fatou, on utilise une liste de dictionnaires.
+
+Imagine un classeur de fiches clients. Le classeur joue le rôle de la liste. Ses fiches sont rangées dans l'ordre et numérotées `0`, `1`, `2`… Chaque fiche à l'intérieur est un dictionnaire. Elle contient des cases nommées : `"time"`, `"product"`, `"qty"` et `"price"`.
+
+Cette analogie montre bien la séparation des rôles. La liste externe garde l'ordre chronologique. Elle accepte plusieurs ventes d'un même produit. Le dictionnaire interne nomme chaque information pour qu'on la lise sans hésiter. L'analogie a pourtant une limite. Sur papier, toutes les fiches ont les mêmes cases imprimées. En Python, deux dictionnaires d'une même liste peuvent avoir des clés différentes.
+
+### Lire et modifier une valeur en deux étapes
+
+Pour lire une valeur dans une liste de dictionnaires, enchaîne les crochets de gauche à droite[^python-tutorial-intro]. Tu choisis d'abord le dictionnaire dans la liste grâce à son indice entier. Puis tu choisis la valeur dans ce dictionnaire grâce à sa clé.
+
+![Schéma de sales : indices 0 et 1 vers deux dictionnaires, et sales[1]['qty'] vaut 4](./assets/donnees-imbriquees-schema.svg)
+
+Regarde comment Python lit `sales[1]["qty"]` sur le schéma :
+
+1. Python évalue `sales[1]` et trouve le deuxième dictionnaire de la liste.
+2. Sur ce dictionnaire, Python cherche la clé `"qty"` et renvoie `4`.
+
+Tu peux aussi modifier une valeur de la même façon, par exemple `sales[1]["qty"] = 5`. Si tu écris `sales[1]["note"] = "client fidèle"`, Python ajoute cette clé. Elle s'ajoute uniquement dans le deuxième dictionnaire.
+
+Attention toutefois aux accès directs. Si l'indice n'existe pas, Python lève une `IndexError`[^python-tutorial-intro]. Si le dictionnaire existe mais que la clé manque, Python lève une `KeyError`[^python-tutorial-datastructures]. Pour lire une clé facultative sans erreur, utilise `.get(cle, defaut)` sur le dictionnaire visé[^python-stdtypes]. Si la clé manque, elle renvoie `defaut` (ou `None` sans second argument).
+
+<Exemple titre="Enregistrer, lire et corriger des ventes">
+
+```python title="ventes_sandaga.py"
+sales = [
+    {"time": "08:15", "product": "mil", "qty": 3, "price": 100},
+    {"time": "08:30", "product": "niebe", "qty": 4, "price": 150},
+]
+
+# Lire la quantité de la deuxième vente
+print("Quantité vente 2 :", sales[1]["qty"])
+
+# Corriger une erreur de saisie sur la première vente
+sales[0]["qty"] = 5
+
+# Ajouter une nouvelle vente à la fin de la liste
+sales.append({"time": "09:05", "product": "banane", "qty": 2, "price": 200})
+
+print("Nombre de ventes :", len(sales))
+print("Première vente :", sales[0])
+```
+
+```text
+Quantité vente 2 : 4
+Nombre de ventes : 3
+Première vente : {'time': '08:15', 'product': 'mil', 'qty': 5, 'price': 100}
+```
+
+</Exemple>
+
+L'exemple montre que `sales.append(...)` ajoute un troisième dictionnaire à la liste. La ligne `sales[0]["qty"] = 5` change uniquement la quantité de la première fiche.
+
+### Parcourir, calculer et filtrer une liste de dictionnaires
+
+En pratique, Fatou ne connaît pas d'avance l'indice de chaque vente. Elle utilise une boucle `for` pour parcourir tous les dictionnaires un par un. À chaque tour, la variable de boucle reçoit un dictionnaire complet. Tu peux alors lire ses champs par leur clé.
+
+Pour filtrer les enregistrements, crée une nouvelle liste vide avant la boucle. Ajoutes-y ensuite les éléments choisis. La documentation officielle recommande de créer une nouvelle liste. C'est plus sûr que de modifier la liste pendant le parcours[^python-tutorial-datastructures].
+
+De même, tu ne peux pas écrire `"bissap" in sales` pour savoir si du bissap a été vendu. Dans une liste de dictionnaires, `in` cherche un dictionnaire complet, pas une valeur à l'intérieur. Pour vérifier une condition sur un champ, parcours la liste avec `for`. Tu peux t'arrêter dès la première correspondance avec `break`, ou tout compter avec un accumulateur.
+
+<Exemple titre="Calculer la recette et filtrer les ventes de bissap">
+
+```python title="bilan_journee.py"
+sales = [
+    {"product": "mil", "qty": 5, "price": 100},
+    {"product": "bissap", "qty": 3, "price": 250, "discount": 50},
+    {"product": "niebe", "qty": 4, "price": 150},
+    {"product": "bissap", "qty": 2, "price": 250},
+]
+
+total_revenue = 0
+bissap_sales = []
+
+for sale in sales:
+    # Utiliser get() car la clé "discount" est absente sur certaines ventes
+    discount = sale.get("discount", 0)
+    amount = sale["qty"] * sale["price"] - discount
+    total_revenue += amount
+
+    if sale["product"] == "bissap":
+        bissap_sales.append(sale)
+
+print("Recette totale :", total_revenue, "FCFA")
+print("Ventes de bissap :", len(bissap_sales))
+```
+
+```text
+Recette totale : 2300 FCFA
+Ventes de bissap : 2
+```
+
+</Exemple>
+
+Ici, `sale.get("discount", 0)` évite une `KeyError` sur les ventes sans remise. La boucle calcule `2 300` FCFA de recette et isole `2` ventes de bissap.
+
+### L'autre sens : des listes ou des dictionnaires dans un dictionnaire
+
+Parfois, la liste de dictionnaires n'est pas la forme la plus pratique. Ibrahima, le neveu de Fatou, prépare les tournées de livraison à Dakar. Il veut retrouver tout de suite la liste des commandes d'un quartier donné, comme Médina ou Parcelles Assainies. Il utilise alors un dictionnaire dont les valeurs sont des listes.
+
+Comment choisir entre les deux formes ? Pose-toi une question simple : comment vas-tu chercher l'information ? Si tu veux traiter chaque événement dans l'ordre, choisis une liste de dictionnaires. Si tu veux regrouper des éléments sous un nom unique et y accéder vite, choisis un dictionnaire de listes.
+
+Le principe d'accès reste identique : tu lis de gauche à droite. Tu donnes d'abord la clé du dictionnaire externe. Ensuite, tu donnes l'indice dans la liste interne. Tu peux aussi parcourir le dictionnaire externe avec `.items()` pour lire chaque groupe et sa liste[^python-tutorial-datastructures].
+
+<Exemple titre="Regrouper les commandes par quartier">
+
+```python title="livraisons_dakar.py"
+deliveries = {
+    "Medina": ["mil", "bissap", "niebe"],
+    "Plateau": ["banane", "mil"],
+}
+
+# Lire la première commande du quartier Medina
+print("Première commande Medina :", deliveries["Medina"][0])
+
+# Ajouter une commande pour Plateau
+deliveries["Plateau"].append("bissap")
+
+# Parcourir chaque quartier et compter ses commandes
+for district, items in deliveries.items():
+    print(district, "->", len(items), "articles")
+```
+
+```text
+Première commande Medina : mil
+Medina -> 3 articles
+Plateau -> 3 articles
+```
+
+</Exemple>
+
+L'accès `deliveries["Medina"][0]` lit d'abord la liste du quartier, puis son premier élément. La boucle avec `.items()` décompose ensuite chaque paire clé-valeur pour compter les articles par quartier.
+
+### Le piège du partage de références lors de la copie
+
+En Python, une simple affectation comme `backup = sales` ne copie pas les données[^python-tutorial-intro]. Les deux noms désignent la même liste en mémoire. Si tu ajoutes une vente dans `backup`, elle apparaît aussi dans `sales`.
+
+Tu penses peut-être éviter ce piège avec `backup = sales.copy()` ou `backup = sales[:]`. Attention : ces écritures créent seulement une **copie superficielle** (*shallow copy*)[^python-tutorial-intro][^python-stdtypes][^python-copy]. Python fabrique une nouvelle liste externe. Mais il y range des références vers les mêmes dictionnaires d'origine[^python-copy].
+
+Reprenons l'analogie du classeur. Une copie superficielle photocopie seulement la couverture et l'index. Tu tiens deux classeurs différents, mais ils pointent vers les mêmes fiches papier. Si tu ajoutes ou retires une fiche dans le second classeur, le premier ne change pas. Mais si tu corriges un chiffre sur une fiche, la modification touche les deux classeurs.
+
+Pour obtenir deux listes indépendantes, copie aussi chaque dictionnaire interne. Tu peux le faire avec une boucle qui appelle `.copy()` sur chaque dictionnaire[^python-stdtypes][^python-copy]. Si tes données ont encore plus de niveaux imbriqués, utilise `copy.deepcopy()` après `import copy`. Cette fonction fait une **copie profonde** (*deep copy*) et duplique tous les étages[^python-copy].
+
+<Exemple titre="Copie superficielle contre copie indépendante">
+
+```python title="copie_ventes.py"
+import copy
+
+sales = [
+    {"product": "mil", "qty": 3},
+    {"product": "niebe", "qty": 4},
+]
+
+# Copie superficielle : la liste est neuve, les dictionnaires sont partagés
+shallow_backup = sales.copy()
+shallow_backup[0]["qty"] = 99
+print("Original après copie superficielle :", sales[0]["qty"])
+
+# Copie indépendante de chaque dictionnaire interne
+sales[0]["qty"] = 3
+independent_backup = []
+for sale in sales:
+    independent_backup.append(sale.copy())
+
+independent_backup[0]["qty"] = 50
+print("Original après copie indépendante :", sales[0]["qty"])
+print("Copie indépendante :", independent_backup[0]["qty"])
+
+# Copie profonde en une ligne avec le module copy
+deep_backup = copy.deepcopy(sales)
+deep_backup[0]["qty"] = 80
+print("Original après deepcopy :", sales[0]["qty"])
+```
+
+```text
+Original après copie superficielle : 99
+Original après copie indépendante : 3
+Copie indépendante : 50
+Original après deepcopy : 3
+```
+
+</Exemple>
+
+Avec `shallow_backup = sales.copy()`, changer `shallow_backup[0]["qty"]` a modifié `sales[0]["qty"]` à `99`. En copiant chaque dictionnaire avec `sale.copy()`, l'original reste à `3`.
+
+<Erreur titre="KeyError ou IndexError sur un accès imbriqué">
+
+**Symptôme** : Python s'arrête avec `IndexError: list index out of range` ou `KeyError: 'discount'`.
+
+**Cause** : L'indice dépasse la taille de la liste, ou la clé manque dans ce dictionnaire.
+
+**Correction** : Parcours la liste avec `for` au lieu d'indices fixes. Utilise `.get()` pour toute clé facultative.
+
+```python title="acces_sur.py"
+sales = [{"product": "mil", "qty": 3}]
+
+for sale in sales:
+    discount = sale.get("discount", 0)
+    print(sale["product"], "- remise :", discount)
+```
+
+```text
+mil - remise : 0
+```
+
+</Erreur>
+
+<Erreur titre="La liste d'origine change quand tu modifies sa copie">
+
+**Symptôme** : Après `copy_sales = sales.copy()`, changer `copy_sales[0]["price"]` modifie aussi `sales[0]["price"]`.
+
+**Cause** : `.copy()` sur une liste fait une copie superficielle. La nouvelle liste pointe vers les mêmes dictionnaires internes.
+
+**Correction** : Construis une nouvelle liste en copiant chaque dictionnaire avec `.copy()`. Utilise `copy.deepcopy()` s'il y a plus de niveaux.
+
+```python title="copie_sure.py"
+sales = [{"product": "mil", "price": 100}]
+copy_sales = []
+for sale in sales:
+    copy_sales.append(sale.copy())
+
+copy_sales[0]["price"] = 200
+print("Original :", sales[0]["price"], "| Copie :", copy_sales[0]["price"])
+```
+
+```text
+Original : 100 | Copie : 200
+```
+
+</Erreur>
+
+<MiniExercice id="donnees-imbriquees-1">
+
+Ibrahima note trois produits en stock dans une liste de dictionnaires :
+`products = [{"name": "mil", "stock": 12, "unit_price": 100}, {"name": "niebe", "stock": 8, "unit_price": 150}, {"name": "bissap", "stock": 5, "unit_price": 250}]`.
+Écris un script Python qui affiche le nom du deuxième produit. Calcule ensuite et affiche la valeur totale du stock en FCFA.
+
+<Solution>
+
+On accède au deuxième produit par l'indice `1`, puis à son nom avec `"name"`. Ensuite, une boucle `for` multiplie `stock` par `unit_price` et l'ajoute à `total_value`.
+
+```python title="valeur_stock.py"
+products = [
+    {"name": "mil", "stock": 12, "unit_price": 100},
+    {"name": "niebe", "stock": 8, "unit_price": 150},
+    {"name": "bissap", "stock": 5, "unit_price": 250},
+]
+
+print("Deuxième produit :", products[1]["name"])
+
+total_value = 0
+for item in products:
+    total_value += item["stock"] * item["unit_price"]
+
+print("Valeur totale du stock :", total_value, "FCFA")
+```
+
+```text
+Deuxième produit : niebe
+Valeur totale du stock : 3650 FCFA
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="donnees-imbriquees-2">
+
+Fatou reçoit des commandes où la clé `"discount"` est parfois absente :
+`orders = [{"client": "Awa", "total": 2500}, {"client": "Moussa", "total": 2200, "discount": 400}, {"client": "Koffi", "total": 3000, "discount": 500}]`.
+Écris une boucle `for` qui crée une nouvelle liste `big_orders`. Elle doit contenir les commandes dont le montant net (`total` moins la remise) dépasse `2 000` FCFA.
+
+<Solution>
+
+On lit `"discount"` avec `.get("discount", 0)` pour éviter une `KeyError` sur Awa. On calcule le montant net, puis on ajoute le dictionnaire dans `big_orders`.
+
+```python title="grosses_commandes.py"
+orders = [
+    {"client": "Awa", "total": 2500},
+    {"client": "Moussa", "total": 2200, "discount": 400},
+    {"client": "Koffi", "total": 3000, "discount": 500},
+]
+
+big_orders = []
+for order in orders:
+    net_amount = order["total"] - order.get("discount", 0)
+    if net_amount > 2000:
+        big_orders.append(order)
+
+print(big_orders)
+```
+
+```text
+[{'client': 'Awa', 'total': 2500}, {'client': 'Koffi', 'total': 3000, 'discount': 500}]
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une liste de dictionnaires range des fiches dans l'ordre : la liste donne l'ordre, chaque dictionnaire nomme les champs.
+- On lit une valeur imbriquée de gauche à droite : d'abord l'indice, puis la clé (`sales[1]["qty"]`).
+- Utilise `.get(cle, defaut)` sur un dictionnaire interne pour éviter `KeyError` sur une clé facultative.
+- Pour filtrer, crée une nouvelle liste pendant la boucle `for` au lieu de modifier la liste parcourue.
+- Une copie superficielle (`.copy()`, `[:]`) partage les dictionnaires internes : copie chaque dictionnaire pour les rendre indépendants.
+
+</Notion>
+
+[^python-tutorial-intro]: Python Software Foundation, [« 3. An Informal Introduction to Python — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/introduction.html) (anglais), consultée le 9 décembre 2026.
+[^python-tutorial-datastructures]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.
+[^python-stdtypes]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 9 décembre 2026.
+[^python-copy]: Python Software Foundation, [« copy — Shallow and deep copy operations — Python 3.15.3 documentation »](https://docs.python.org/3/library/copy.html) (anglais), consultée le 9 décembre 2026.

@@ -1,0 +1,225 @@
+<Notion id="se-reperer" titre="Se repérer : dossiers et chemins">
+
+Koffi et Aïcha construisent à Lomé le site web d'une coopérative de karité de Kara. Aïcha ouvre le dossier du projet dans Ubuntu sous WSL. Elle lance `ls` et voit seulement trois noms : `README.md`, `pages` et `scripts`. Pourtant, Koffi lui a parlé d'un fichier `.gitignore` et d'un dossier `.git`. Il lui demande aussi la taille des pages Markdown. Comment tout voir et comment naviguer vite entre `pages` et `scripts` ? Comment éviter de se perdre dans l'arborescence ?
+
+Tu connais déjà `pwd`, `ls`, `cd`, `cd ..` et `~` (voir le module 0.0). Ici, tu vas apprendre les réflexes du quotidien sous Linux. Tu sauras inspecter un vrai projet, basculer entre deux dossiers et éviter les pièges de WSL.
+
+### L'image du bâtiment à étages
+
+Imagine un bâtiment administratif à plusieurs étages, avec un annuaire à l'entrée. Le repère `.` (un point) est le palier où tu te tiens. Le repère `..` (deux points) est l'escalier qui monte à l'étage au-dessus. La commande `cd -` joue le rôle d'un bouton d'ascenseur. Elle mémorise le dernier étage visité et t'y ramène d'un appui. Enfin, `ls -la` allume la lumière dans le couloir. Tu vois les bureaux ouverts, mais aussi les locaux techniques cachés, comme `.gitignore`.
+
+Cette image a une limite importante. Dans un bâtiment réel, les étages ont un nombre fixe et ne bougent pas. Dans un ordinateur, un dossier peut contenir des centaines de sous-dossiers. Un path relatif est écrit depuis ta position. Il change donc de sens dès que tu changes de dossier de travail.
+
+### `.` et `..` : les deux repères de chaque dossier
+
+Sous Linux, `ls -a` montre deux entrées spéciales dans chaque dossier : `.` et `..`[^ubuntu-man-tree]. Le point `.` désigne le dossier courant, ton dossier de travail (*working directory*)[^ubuntu-man-tree]. Les deux points `..` désignent le dossier parent[^ubuntu-ligne-commande-doc].
+
+À quoi sert `.` si tu y es déjà ? Beaucoup de commandes attendent un chemin en argument pour savoir où agir. Écrire `.` veut dire « ici même ». Par exemple, tu verras plus loin la commande `find . -maxdepth 2`. Elle demande de chercher à partir du dossier courant[^ubuntu-man-find].
+
+De son côté, `..` permet de passer d'un dossier à son voisin sans repasser par `~`. Tu es dans `karite-kara/scripts` et tu veux aller dans `karite-kara/pages` ? Tape `cd ../pages`. Le shell remonte d'un niveau vers `karite-kara`, puis descend aussitôt dans `pages`. Sous Linux, le séparateur est toujours la barre oblique `/`, jamais le `\` de Windows[^ubuntu-ligne-commande-doc].
+
+### Les fichiers cachés et `ls -la`
+
+Dans le projet de Koffi et Aïcha, certains noms commencent par un point. C'est le cas de `.gitignore` ou du dossier `.git`. Sous Linux, un nom qui débute par `.` est un fichier caché. On l'appelle souvent **dotfile** (littéralement « fichier à point »). Par défaut, `ls` ignore tous les noms qui commencent par un point[^gnu-ls-which]. C'est utile pour garder un affichage léger, mais gênant pour vérifier un projet.
+
+Pour tout afficher, on ajoute des options à `ls` :
+
+- `ls -a` (*all*, tout) affiche chaque élément, y compris les noms commençant par `.`, ainsi que `.` et `..`[^gnu-ls-which].
+- `ls -A` (*almost all*, presque tout) affiche les fichiers cachés, mais masque `.` et `..`[^gnu-ls-which].
+- `ls -l` (format long) affiche le type, les droits, les liens, le propriétaire, le groupe, la taille et la date[^gnu-ls-what].
+- `ls -h` (*human-readable*, lisible) ajoute une lettre d'unité (`K`, `M`) aux tailles[^gnu-ls-what].
+
+Tu peux coller les lettres ensemble : `ls -la` combine `-l` et `-a`. De même, `ls -lAh` combine `-l`, `-A` et `-h`. Au début de chaque ligne, la première lettre indique la nature de l'élément. Elle vaut `d` pour un dossier (*directory*), `-` pour un fichier ordinaire, et `l` pour un lien symbolique[^gnu-ls-what].
+
+![Arborescence du projet karite-kara montrant le dossier courant (.), le parent (..), un fichier caché (.gitignore) et le retour avec cd -](./assets/se-reperer-schema.svg)
+
+### Basculer entre deux dossiers avec `cd -`
+
+Lorsque Aïcha modifie un script dans `karite-kara/scripts`, elle retourne souvent dans `karite-kara/pages`. Elle vérifie une page Markdown, puis revient aussitôt dans `scripts`. Retaper le chemin complet à chaque fois est long et source d'erreurs.
+
+Le shell `bash` retient toujours deux variables internes quand tu te déplaces. `PWD` contient le dossier de travail actuel, et `OLDPWD` contient le dossier précédent[^gnu-bash-builtins]. À chaque fois que `cd` réussit, `bash` met à jour ces deux variables[^gnu-bash-builtins].
+
+Quand tu tapes `cd -`, `bash` remplace `-` par `$OLDPWD` et change de dossier[^gnu-bash-builtins]. Si le changement réussit, `cd -` affiche aussi le path absolu du nouveau dossier[^gnu-bash-builtins]. En tapant `cd -` une seconde fois, tu reviens au premier dossier. En quatre caractères, tu fais l'aller-retour entre deux dossiers.
+
+Attention si tu viens d'ouvrir le terminal : tu n'as encore visité aucun autre dossier. La variable `OLDPWD` est donc vide, et `cd -` échoue en indiquant qu'elle n'est pas définie. Il suffit d'avoir fait un premier `cd` pour que `cd -` fonctionne.
+
+### Voir l'arborescence : `find` ou `tree`
+
+Pour comprendre un projet inconnu, on aime voir toute son arborescence (*directory tree*) d'un coup. L'outil `tree` dessine une liste indentée des dossiers et des fichiers[^ubuntu-man-tree]. Avec `tree -L 2`, tu limites l'affichage à deux niveaux de profondeur[^ubuntu-man-tree]. Avec `tree -a`, tu inclus aussi les fichiers cachés[^ubuntu-man-tree].
+
+Mais attention : sur une installation minimale d'Ubuntu sous WSL, `tree` manque parfois. Nous l'avons vérifié le 18 décembre 2026 sur Ubuntu WSL : il répond `tree: command not found`. Si tu ne veux rien installer, utilise deux outils déjà présents sur tout système Linux :
+
+- `find . -maxdepth 2` : `find` part de `.` par défaut[^ubuntu-man-find], et `-maxdepth 2` limite à deux niveaux[^ubuntu-man-find].
+- `ls -R` : l'option `-R` (*recursive*) affiche le contenu de chaque sous-dossier à la suite[^gnu-ls-which].
+
+### Où ranger ses projets sous WSL et attention à la casse
+
+Sous Windows avec WSL, tu peux voir deux mondes. Dans Ubuntu, ton dossier personnel `~` se trouve dans `/home/awa` (ou ton nom d'utilisateur). Mais tu accèdes aussi à tes fichiers Windows via `/mnt/c/`, le disque `C:` monté dans Linux[^ms-wsl-filesystems].
+
+Microsoft recommande de stocker tes projets Linux dans `/home/<utilisateur>/` plutôt que dans `/mnt/c/`. Ainsi, les commandes dans Ubuntu tournent plus vite[^ms-wsl-filesystems]. En plus, Windows ignore la **casse** (*case*, majuscules et minuscules), alors que Linux y est sensible[^ms-wsl-filesystems]. Sous Ubuntu, `pages` et `Pages` sont deux noms complètement différents.
+
+<Exemple titre="Exemple 1 : inspecter la racine du projet karite-kara">
+
+Aïcha est dans le dossier `karite-kara`. Elle compare `ls`, `ls -la` et `ls -lAh` (sorties relevées le 18 décembre 2026 sous Ubuntu WSL).
+
+```bash
+ls
+```
+
+```text
+README.md  pages  scripts
+```
+
+```bash
+ls -la
+```
+
+```text
+total 8
+drwxr-xr-x 5 awa  awa  140 Dec 18 11:07 .
+drwxrwxrwt 9 root root 180 Dec 18 11:07 ..
+drwxr-xr-x 2 awa  awa   40 Dec 18 11:07 .git
+-rw-r--r-- 1 awa  awa   13 Dec 18 11:07 .gitignore
+-rw-r--r-- 1 awa  awa   26 Dec 18 11:07 README.md
+drwxr-xr-x 2 awa  awa   80 Dec 18 11:07 pages
+drwxr-xr-x 2 awa  awa   60 Dec 18 11:07 scripts
+```
+
+```bash
+ls -lAh
+```
+
+```text
+total 8.0K
+drwxr-xr-x 2 awa awa 40 Dec 18 11:07 .git
+-rw-r--r-- 1 awa awa 13 Dec 18 11:07 .gitignore
+-rw-r--r-- 1 awa awa 26 Dec 18 11:07 README.md
+drwxr-xr-x 2 awa awa 80 Dec 18 11:07 pages
+drwxr-xr-x 2 awa awa 60 Dec 18 11:07 scripts
+```
+
+Avec `ls` seul, `.git` et `.gitignore` sont invisibles. Avec `ls -la`, Aïcha les voit apparaître. La première lettre indique un dossier (`d`, comme `pages`) ou un fichier (`-`, comme `.gitignore` de 13 octets). Enfin, `ls -lAh` enlève `.` et `..` et affiche `8.0K` au lieu de `8`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : naviguer entre scripts et pages avec cd -">
+
+Aïcha est dans `scripts`. Elle passe dans `pages`, puis revient d'un coup avec `cd -` (sortie relevée le 18 décembre 2026 sous Ubuntu WSL).
+
+```bash
+pwd
+cd ../pages
+pwd
+cd -
+```
+
+```text
+/tmp/karite-kara/scripts
+/tmp/karite-kara/pages
+/tmp/karite-kara/scripts
+```
+
+Le chemin `../pages` remonte d'abord dans `karite-kara`, puis entre dans `pages`. Ensuite, `cd -` bascule vers le dossier précédent et affiche `/tmp/karite-kara/scripts`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : voir l'arborescence avec find quand tree manque">
+
+Koffi veut voir les fichiers du projet sur deux niveaux. Comme `tree` manque, il lance `find . -maxdepth 2` depuis la racine (sortie relevée le 18 décembre 2026).
+
+```bash
+find . -maxdepth 2
+```
+
+```text
+.
+./.gitignore
+./README.md
+./.git
+./scripts
+./scripts/build.py
+./pages
+./pages/contact.md
+./pages/produits.md
+```
+
+Chaque ligne montre le chemin relatif depuis `.` (le dossier courant), jusqu'à deux niveaux, fichiers cachés compris.
+
+</Exemple>
+
+<Erreur titre="bash: cd: Pages: No such file or directory">
+
+**Symptôme** : tu tapes `cd Pages` et `bash` répond `bash: cd: Pages: No such file or directory`[^ubuntu-ligne-commande-doc]. Pourtant, le dossier existe.
+
+**Cause** : Linux distingue les majuscules des minuscules[^ms-wsl-filesystems]. Le dossier s'appelle `pages`, pas `Pages`.
+
+**Correction** : vérifie le nom exact avec `ls` et tape la bonne casse (ou utilise `Tab`) :
+
+```bash
+cd pages
+```
+
+</Erreur>
+
+<Erreur titre="tree: command not found">
+
+**Symptôme** : tu tapes `tree` dans Ubuntu WSL et le terminal répond `bash: tree: command not found`.
+
+**Cause** : `tree` est un programme optionnel absent d'une image Ubuntu minimale.
+
+**Correction** : utilise l'outil standard déjà présent sur ton système :
+
+```bash
+find . -maxdepth 2
+```
+
+</Erreur>
+
+<MiniExercice id="se-reperer-1">
+
+Tu es dans `/home/awa/projets/karite-kara/scripts`. Écris la commande pour aller dans `pages/` en path relatif, puis celle pour revenir dans `scripts/` en quatre caractères.
+
+<Solution>
+
+```bash
+cd ../pages
+cd -
+```
+
+`..` remonte dans `karite-kara`, puis `pages` entre dans le dossier voisin. Ensuite, `cd -` utilise `OLDPWD` pour te ramener dans `scripts/` et affiche `/home/awa/projets/karite-kara/scripts`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="se-reperer-2">
+
+Tu ouvres un dossier. Tu veux voir les fichiers cachés avec leurs détails et une taille lisible (`K`, `M`), mais *sans* `.` et `..`. Quelle commande tapes-tu ?
+
+<Solution>
+
+```bash
+ls -lAh
+```
+
+L'option `-l` affiche le format long (type, droits, taille, date). L'option `-A` (*almost all*) montre les fichiers cachés sans `.` ni `..`, et `-h` rend les tailles lisibles.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `.` désigne le dossier courant et `..` le dossier parent ; `cd ../autre` passe directement à un dossier voisin.
+- `ls -la` montre les détails (`d` pour dossier, `-` pour fichier) et les dotfiles (`.gitignore`, `.git`). L'option `ls -lAh` masque `.` et `..` et rend les tailles lisibles.
+- `cd -` bascule entre le dossier actuel et le dossier précédent (`$OLDPWD`).
+- `find . -maxdepth 2` affiche l'arborescence partout sous Linux, même quand `tree` n'est pas installé.
+- Sous WSL, range tes projets dans `~` (`/home/<utilisateur>/`) plutôt que dans `/mnt/c/`, et respecte toujours la casse.
+
+</Notion>
+
+[^ubuntu-ligne-commande-doc]: Canonical, [« The Linux command line for beginners »](https://documentation.ubuntu.com/desktop/en/latest/tutorial/the-linux-command-line-for-beginners/) (anglais), consultée le 18 décembre 2026.
+[^gnu-bash-builtins]: GNU Project, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 18 décembre 2026.
+[^gnu-ls-which]: GNU Project, [« Which files are listed (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/Which-files-are-listed.html) (anglais), consultée le 18 décembre 2026.
+[^gnu-ls-what]: GNU Project, [« What information is listed (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/What-information-is-listed.html) (anglais), consultée le 18 décembre 2026.
+[^ubuntu-man-find]: Canonical / GNU findutils, [« Ubuntu Manpage: find - search for files in a directory hierarchy »](https://manpages.ubuntu.com/manpages/noble/en/man1/find.1.html) (anglais), consultée le 18 décembre 2026.
+[^ubuntu-man-tree]: Canonical, [« Ubuntu Manpage: tree - list contents of directories in a tree-like format »](https://manpages.ubuntu.com/manpages/noble/en/man1/tree.1.html) (anglais), consultée le 18 décembre 2026.
+[^ms-wsl-filesystems]: Microsoft, [« Travail avec plusieurs systèmes de fichiers »](https://learn.microsoft.com/fr-fr/windows/wsl/filesystems) (français), consultée le 18 décembre 2026.

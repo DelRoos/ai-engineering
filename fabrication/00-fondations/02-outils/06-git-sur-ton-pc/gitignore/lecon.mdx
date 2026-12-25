@@ -1,0 +1,269 @@
+<Notion id="gitignore" titre="Ignorer des fichiers : .gitignore">
+
+À Lomé, Koffi et Aïcha avancent sur le site de la coopérative de karité de Kara. Aïcha installe les paquets Python dans `.venv/` et lance un premier script. Elle tape ensuite `git status` avant de faire un **commit** (enregistrement de modifications). Surprise : Git liste des centaines de fichiers venus de `.venv/` et `__pycache__/`. Il affiche aussi `sync.log`, un export CSV de 120 Mo et son fichier `.env` secret.
+
+Tu ne dois surtout pas envoyer ces fichiers dans ton **dépôt** (*repository*). Ils alourdiraient l'historique ou exposeraient tes mots de passe. Pour dire à Git de ne pas les voir, tu crées un fichier nommé **`.gitignore`**[^git-doc-gitignore].
+
+### Pourquoi ignorer certains fichiers
+
+Un dépôt Git sert à garder ton code source, tes tests et ta documentation. Quatre familles de fichiers n'y ont pas leur place :
+
+- **Les environnements et fichiers générés.** Le dossier `.venv/` pèse souvent plusieurs centaines de mégaoctets. De plus, Python crée automatiquement `__pycache__/` quand il exécute ton code. Chaque développeur recrée ces dossiers sur sa machine. Les journaux d'exécution (`*.log`) changent aussi à chaque lancement[^pro-git-fr].
+- **Les fichiers volumineux.** Des vidéos, des exports bruts ou des modèles d'IA gonflent le dépôt. Sous connexion lente, cloner un dépôt trop lourd devient pénible.
+- **Les fichiers propres à ton outil.** Ton éditeur crée parfois des réglages locaux comme `.vscode/` ou des sauvegardes temporaires[^pro-git-fr].
+- **Les secrets.** Un **secret** (*secret*) est une donnée sensible : mot de passe, clé d'API, jeton d'accès ou fichier `.env`. Si tu enregistres un secret dans Git, toute personne ayant accès au dépôt peut le lire. Il reste lisible dans l'historique des commits même si tu le supprimes ensuite[^github-doc-secrets].
+
+<Attention>
+
+Un fichier `.env` contient presque toujours des clés privées ou des mots de passe. Ajoute `.env` dans `.gitignore` dès la création du projet, avant même ton premier `git add`[^pro-git-fr]. Si un secret a déjà été envoyé sur GitHub, le retirer ensuite ne suffit plus. Tu dois d'abord le révoquer et en créer un nouveau[^github-doc-secrets].
+
+</Attention>
+
+### Comment Git lit le fichier `.gitignore`
+
+Le fichier `.gitignore` est généralement placé à la racine du projet[^pro-git-fr]. Comme son nom commence par un point, c'est un **dotfile** (fichier caché). Tu le versionnes avec Git comme un fichier normal. Ainsi, Koffi et toute l'équipe partagent exactement les mêmes règles d'exclusion quand ils clonent le dépôt[^git-doc-gitignore].
+
+Chaque ligne de `.gitignore` contient un motif qui décrit un nom de fichier ou de dossier[^git-doc-gitignore]. Une ligne vide aère le fichier sans rien exclure[^git-doc-gitignore]. Une ligne qui commence par `#` est un commentaire ignoré par Git[^git-doc-gitignore].
+
+Lorsque tu lances `git status` ou `git add`, Git parcourt les fichiers **untracked** (non suivis) de ton dossier[^git-doc-gitignore]. Si un fichier non suivi correspond à un motif de `.gitignore`, Git l'ignore. Il ne l'affiche plus dans `git status` et ne l'ajoute pas lors d'un `git add .`[^pro-git-fr].
+
+Et si tu veux ignorer un fichier personnel de ton poste sans l'imposer à l'équipe ? Par exemple, tes propres notes `brouillon.txt`. Au lieu de modifier `.gitignore`, écris ce motif dans `.git/info/exclude`[^git-doc-gitignore]. Ce fichier reste privé dans ton dépôt local.
+
+### La syntaxe des motifs et l'ordre de lecture
+
+La force de `.gitignore` vient de ses motifs courts. Voici les cinq formes essentielles à connaître :
+
+- **`*.log`** : l'astérisque `*` remplace n'importe quelle suite de caractères, sauf le slash `/`[^git-doc-gitignore]. Sans slash dans le motif, Git cherche cette fin de nom partout, à la racine comme dans les sous-dossiers[^git-doc-gitignore].
+- **`/TODO.txt`** : un slash au début (ou au milieu, comme `docs/brouillon.txt`) ancre le motif au dossier du `.gitignore`[^git-doc-gitignore]. Ici, `/TODO.txt` ignore le fichier à la racine, mais pas `docs/TODO.txt`.
+- **`dossier/`** : un slash à la fin cible uniquement un dossier et tout ce qu'il contient[^git-doc-gitignore]. Un fichier ordinaire nommé `dossier` n'est pas touché[^git-doc-gitignore].
+- **`**/cache/`** : deux astérisques suivis d'un slash (`**/`) ciblent `cache/` à n'importe quelle profondeur[^git-doc-gitignore]. À l'inverse, `abc/**` ignore tout le contenu du dossier `abc`, et `a/**/b` traverse zéro ou plusieurs dossiers intermédiaires[^git-doc-gitignore].
+- **`!important.log`** : le point d'exclamation `!` au début inverse la règle pour ré-inclure un fichier exclu plus haut[^git-doc-gitignore].
+
+Git lit les motifs de haut en bas dans `.gitignore`. Au sein d'un même fichier, **le dernier motif qui correspond décide du résultat**[^git-doc-gitignore]. Si tu écris `*.log` à la ligne 1, puis `!important.log` à la ligne 2, le fichier `important.log` reste visible. Si tu inverses les deux lignes, `*.log` passe en dernier et gagne : `important.log` disparaît.
+
+Il existe une limite importante pour la performance. Si tu exclus un dossier entier avec `logs/`, Git n'entre pas dans ce dossier[^git-doc-gitignore]. Une exception placée ensuite, comme `!logs/important.log`, n'a alors aucun effet[^git-doc-gitignore]. Pour garder un fichier précis dans un dossier, exclus plutôt son contenu avec `logs/*`, puis ajoute `!logs/important.log`.
+
+### Le piège du fichier déjà suivi : `git rm --cached`
+
+Un **fichier suivi** (*tracked file*) est déjà enregistré par Git dans l'index ou dans un commit. Retiens bien cette règle : **`.gitignore` n'agit jamais sur un fichier déjà suivi**[^git-doc-gitignore].
+
+Supposons qu'Aïcha ait déjà inclus `.env` dans un commit par erreur hier. Aujourd'hui, elle ajoute `.env` dans `.gitignore`. Si elle modifie `.env`, `git status` continue de signaler le fichier comme modifié. Git le connaît déjà et surveille ses changements.
+
+Tu veux que Git oublie `.env` sans l'effacer du disque ? Retire-le de la **staging area** (zone d'attente) avec `--cached`[^git-doc-gitignore][^git-doc-rm] :
+
+```bash
+git rm --cached .env
+```
+
+Cette commande supprime le fichier de l'index uniquement et le laisse intact sur ton disque[^git-doc-rm]. Comme `.env` est déjà listé dans `.gitignore`, il ne réapparaîtra plus dans les prochains commits[^git-doc-gitignore]. Il ne te reste qu'à faire un commit pour enregistrer ce retrait dans l'historique.
+
+### L'analogie du hangar de Kara
+
+Imagine le hangar de la coopérative de karité à Kara. Le fichier `.gitignore` est la liste des colis refusés affichée à la porte d'entrée. Quand un nouveau sac arrive de l'extérieur, le gardien lit la liste de haut en bas. La dernière ligne qui correspond au sac décide s'il entre ou reste dehors.
+
+Mais cette image a une limite claire. Si un sac est déjà rangé dans le hangar, son nom sur l'affiche ne le fait pas sortir. Il faut d'abord le rayer du registre interne (`git rm --cached`). En plus, ni `.gitignore` ni `git rm --cached` ne détruisent le fichier sur ton disque.
+
+![Arbre de décision de Git avec .gitignore : Git vérifie d'abord si le fichier est déjà suivi. Si oui, .gitignore est sans effet et il faut utiliser git rm --cached. Si non, Git lit .gitignore de haut en bas et applique le dernier motif qui correspond, pour ignorer ou ré-inclure avec !.](./assets/gitignore-schema.svg)
+
+<Exemple titre="Exemple 1 : protéger le projet de Kara dès le départ">
+
+Aïcha crée un dépôt neuf pour le site de la coopérative. Elle prépare `app.py`, un environnement `.venv/`, du cache Python `__pycache__/`, un journal `sync.log` et un fichier `.env`. Elle observe d'abord `git status -s` (affichage court), puis crée `.gitignore`.
+
+```bash
+mkdir -p .venv __pycache__
+touch app.py .env sync.log .venv/pyvenv.cfg __pycache__/app.cpython-311.pyc
+git status -s
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+?? .env
+?? .venv/
+?? __pycache__/
+?? app.py
+?? sync.log
+```
+
+Tous les fichiers apparaissent avec `??` (non suivis). Aïcha crée alors `.gitignore` à la racine du dépôt, puis relance `git status -s`.
+
+```bash
+cat <<'EOF' > .gitignore
+.venv/
+__pycache__/
+*.log
+.env
+EOF
+git status -s
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+?? .gitignore
+?? app.py
+```
+
+Seuls `.gitignore` et `app.py` restent visibles. Aïcha peut maintenant lancer `git add .` sans risquer d'enregistrer `.venv/` ni ses secrets dans `.env`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : exceptions, sous-dossiers et ordre des motifs">
+
+Koffi veut ignorer tous les journaux dans `logs/`, sauf `logs/important.log`. Il veut aussi exclure tout dossier `cache/` situé n'importe où dans le projet. Il essaie d'abord avec `logs/` suivi de `!logs/important.log`, puis corrige avec `logs/*`.
+
+```bash
+mkdir -p logs data/cache src/cache
+touch logs/debug.log logs/important.log data/cache/page1.html src/cache/tmp.txt
+cat <<'EOF' > .gitignore
+logs/
+!logs/important.log
+**/cache/
+EOF
+git status -s -u
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+?? .gitignore
+```
+
+Avec `logs/`, Git n'explore pas le dossier `logs` : l'exception `!logs/important.log` est ignorée. Koffi remplace `logs/` par `logs/*` (le contenu du dossier, pas le dossier lui-même). L'option `-u` demande à `git status` de lister chaque fichier non suivi.
+
+```bash
+cat <<'EOF' > .gitignore
+logs/*
+!logs/important.log
+**/cache/
+EOF
+git status -s -u
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+?? .gitignore
+?? logs/important.log
+```
+
+`logs/important.log` réapparaît bien, tandis que `logs/debug.log`, `data/cache/` et `src/cache/` restent ignorés.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : arrêter de suivre un fichier .env déjà enregistré">
+
+Aïcha a enregistré `.env` dans un commit par erreur au début du projet. Elle l'ajoute ensuite dans `.gitignore`, puis modifie `.env`. Elle vérifie l'état du dépôt, puis répare l'erreur avec `git rm --cached`.
+
+```bash
+echo "API_KEY=secret_karite_456" > .env
+git status -s
+git rm --cached .env
+git status -s
+ls -a .env
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+ M .env
+rm '.env'
+D  .env
+.env
+```
+
+La première ligne (` M .env`) montre que Git suit encore `.env` malgré `.gitignore`. Après `git rm --cached .env`, `git status -s` affiche `D  .env` : le retrait est prêt dans la staging area. Enfin, `ls -a .env` prouve que le fichier existe toujours sur le disque d'Aïcha. Il lui suffit de lancer `git commit -m "Stop tracking .env"` (et `git add .gitignore` si elle vient de le modifier) pour finaliser le retrait.
+
+</Exemple>
+
+<Erreur titre="Un fichier ajouté dans .gitignore apparaît encore dans git status">
+
+**Symptôme :** Tu as ajouté `config.json` dans `.gitignore`, mais `git status` continue de l'afficher comme `modified` dès que tu le changes.
+
+**Cause :** Ce fichier était déjà suivi par Git avant que tu modifies `.gitignore`. Or `.gitignore` ne s'applique qu'aux fichiers non suivis[^git-doc-gitignore].
+
+**Correction :** Retire le fichier de l'index tout en le gardant sur ton PC, puis valide ce changement :
+
+```bash
+git rm --cached config.json
+git commit -m "Stop tracking config.json"
+```
+
+</Erreur>
+
+<Erreur titre="Une règle d'exception avec ! reste sans effet">
+
+**Symptôme :** Tu as écrit `build/` puis `!build/rapport.txt` dans `.gitignore`, mais `build/rapport.txt` reste ignoré.
+
+**Cause :** Dès qu'un dossier entier (`build/`) est exclu, Git ne regarde plus à l'intérieur pour gagner du temps[^git-doc-gitignore]. Toute règle `!` sur un fichier de ce dossier est donc ignorée[^git-doc-gitignore].
+
+**Correction :** Remplace `build/` par `build/*` pour exclure les fichiers du dossier sans bloquer l'accès au dossier :
+
+```text
+build/*
+!build/rapport.txt
+```
+
+</Erreur>
+
+<MiniExercice id="gitignore-1">
+
+Koffi veut ignorer tous les fichiers `.csv` du dépôt, sauf le fichier `catalogue.csv` placé à la racine du projet. Écris les deux lignes à placer dans `.gitignore`, dans le bon ordre.
+
+<Solution>
+
+```text
+*.csv
+!/catalogue.csv
+```
+
+Raisonnement : Git lit `.gitignore` de haut en bas et le dernier motif qui correspond gagne. La ligne `*.csv` exclut d'abord tous les fichiers CSV partout dans le projet. Ensuite, `!/catalogue.csv` ré-inclut uniquement `catalogue.csv` à la racine grâce au `/` initial.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="gitignore-2">
+
+Aïcha a inclus par mégarde `secrets.env` dans son dernier commit. Elle vient d'ajouter `secrets.env` dans `.gitignore`, mais `git status` continue de signaler ses modifications. Quelles commandes doit-elle taper pour que Git cesse de suivre `secrets.env` sans le supprimer de son disque ?
+
+<Solution>
+
+```bash
+git rm --cached secrets.env
+git add .gitignore
+git commit -m "Stop tracking secrets.env"
+```
+
+Raisonnement : `.gitignore` n'a aucun effet sur un fichier déjà suivi. `git rm --cached secrets.env` le retire uniquement de l'index (staging area) en le laissant sur le disque. Le commit final enregistre l'arrêt du suivi et le nouveau `.gitignore`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `.gitignore` exclut les fichiers non suivis inutiles ou sensibles (`.venv/`, `__pycache__/`, `*.log`, gros fichiers et secrets comme `.env`)[^git-doc-gitignore][^pro-git-fr].
+- Motifs clés : `*` remplace des caractères sans `/`, `dossier/` cible un dossier[^git-doc-gitignore].
+- `**/` traverse tous les sous-dossiers, et `!` ré-inclut un fichier[^git-doc-gitignore].
+- Git lit `.gitignore` de haut en bas : le dernier motif gagnant décide[^git-doc-gitignore]. Une exception `!` reste sans effet si le dossier parent est exclu[^git-doc-gitignore].
+- Pour cesser de suivre un fichier déjà enregistré dans un commit, retire-le de l'index avec `git rm --cached` puis fais un commit[^git-doc-gitignore][^git-doc-rm].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **`.gitignore`** | — | Fichier texte placé dans un dépôt pour lister les fichiers et dossiers (comme `.venv/`) que Git doit ignorer | « guit-ig-nor » |
+| **dépôt** | *repository*, *repo* | Dossier suivi par Git, qui garde tout l'historique du code | « ri-po » |
+| **dotfile** | fichier caché | Fichier ou dossier Linux dont le nom commence par un point (`.gitignore`, `.bashrc`), masqué par défaut par `ls` | « dot-faïl » |
+| **fichier suivi** | *tracked file* | Fichier déjà enregistré dans l'index ou dans un commit de Git, sur lequel `.gitignore` n'a plus d'effet | — |
+| **secret** | *secret* | Donnée sensible (mot de passe, clé d'API, jeton, `.env`) à ne jamais enregistrer dans un dépôt Git | — |
+| **staging area** | zone d'attente, *index* | Zone intermédiaire où l'on place les modifications sélectionnées pour le prochain commit | « sté-djing é-ri-a » |
+| **untracked** | non suivi | État d'un nouveau fichier que Git voit sur le disque mais n'a encore jamais enregistré dans un commit | « eun-trakt » |
+
+</Vocabulaire>
+
+[^git-doc-gitignore]: Git SCM, [« Git - gitignore Documentation »](https://git-scm.com/docs/gitignore) (anglais), consultée le 23 décembre 2026.
+[^pro-git-fr]: Scott Chacon & Ben Straub (Pro Git), [« Git - Enregistrer des modifications dans le dépôt »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Enregistrer-des-modifications-dans-le-d%C3%A9p%C3%B4t) (français), consultée le 23 décembre 2026.
+[^git-doc-rm]: Git SCM, [« Git - git-rm Documentation »](https://git-scm.com/docs/git-rm) (anglais), consultée le 23 décembre 2026.
+[^github-doc-secrets]: GitHub Docs, [« Suppression de données sensibles dans un dépôt »](https://docs.github.com/fr/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) (français), consultée le 23 décembre 2026.

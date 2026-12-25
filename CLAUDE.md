@@ -11,7 +11,7 @@
   - `relecteur-eleve` : joue la persona Awa (AGENTS.md § 3), lit le cours dans l'ordre, fait les exercices sans ouvrir `solution/`, et rend la liste de ses blocages, avec la ligne concernée ;
   - `relecteur-expert` : vérifie l'exactitude technique contre les sources, les versions et prix datés, la sécurité, les licences et le format MDX, puis rend une liste de corrections classées par gravité.
   Applique leurs corrections, relance les contrôles, puis résume ce qui a changé. Ne discute pas une correction pour te donner raison : si tu la refuses, dis pourquoi au mainteneur.
-- **Une session par chapitre.** À la fin d'un chapitre, mets à jour `REPRISE.md` dans le dépôt de fabrication (fait, reste à faire, décisions) et propose au mainteneur de repartir dans une conversation neuve.
+- **Une session par chapitre.** À la fin d'un chapitre, mets à jour `fabrication/REPRISE.md` (fait, reste à faire, décisions) et propose au mainteneur de repartir dans une conversation neuve.
 - **Faits datés et sourcés.** Pour vérifier un prix, une version de modèle ou un texte de loi, utilise la recherche web si elle est disponible et indique la date du relevé. Sinon, écris `TODO(vérifier)`.
 - **Sobriété.** N'ajoute pas de fichiers, de dépendances ou de dossiers qui ne sont pas prévus par AGENTS.md ou demandés.
 - **Plateforme.** Ne modifie le code de `plateforme/` que sur demande. Si un besoin de contenu exige un nouveau composant MDX, propose-le d'abord dans `docs/format-contenu.md`.

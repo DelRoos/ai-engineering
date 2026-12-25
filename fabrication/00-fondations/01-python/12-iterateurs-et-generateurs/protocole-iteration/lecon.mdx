@@ -1,0 +1,291 @@
+<Notion id="protocole-iteration" titre="Rendre tes objets parcourables : __iter__ et __next__">
+
+Au marché de Sandaga à Dakar, Fatou prépare ses beignets par lots numérotés. Son neveu Ibrahima veut regrouper les données d'un lot dans un seul objet. Cet objet contiendra le nom du stand, la recette et les numéros des portions. Ibrahima voudrait ensuite écrire `for portion in lot:` ou `sum(carnet)`. Il veut éviter de fouiller dans une liste interne à chaque fois.
+
+Pour rendre tes objets compatibles avec `for`, `sum()` ou `list()`, Python suit une règle universelle. Tu as déjà vu comment `iter()` et `next()` pilotent une boucle. Tu vas maintenant découvrir les deux méthodes cachées derrière ces fonctions : `__iter__` et `__next__`.
+
+### Les coulisses de la boucle `for`
+
+Quand Python exécute `for element in objet:`, il ne devine pas comment parcourir `objet`. En arrière-plan, la boucle `for` appelle d'abord `iter(objet)` pour obtenir un itérateur[^python-tutorial-iterators-fr]. Elle appelle ensuite `next()` sur cet itérateur à chaque tour[^python-tutorial-iterators-fr]. Quand il n'y a plus de valeur, l'itérateur lève `StopIteration` pour arrêter la boucle[^python-tutorial-iterators-fr].
+
+En fait, une boucle `for` revient à écrire une boucle `while` cachée. Python récupère d'abord l'itérateur dans une variable temporaire invisible[^python-doc-glossary]. À chaque tour, il demande la valeur suivante et l'assigne à `element`. Dès que `StopIteration` survient, Python intercepte l'exception et sort proprement de la boucle.
+
+Mais que font vraiment `iter(objet)` et `next(it)` ? La fonction `iter(objet)` appelle `objet.__iter__()` pour obtenir un itérateur `it`. Ensuite, `next(it)` appelle `it.__next__()` sur cet itérateur[^python-doc-stdtypes].
+
+Les doubles tirets bas indiquent une méthode réservée au fonctionnement interne de Python. Tu ne les appelles pas directement au quotidien. Ensemble, `__iter__()` et `__next__()` forment le **protocole d'itération** (*iterator protocol*)[^python-doc-stdtypes].
+
+Pense au distributeur de tickets devant le stand de Fatou. Demander le rouleau avec `iter(objet)` revient à appeler `objet.__iter__()`. Tirer le ticket suivant avec `next(it)` revient à appeler `it.__next__()`[^python-tutorial-iterators-en]. Quand le rouleau est vide, le distributeur signale la fin en levant `StopIteration`[^python-doc-exceptions].
+
+Cette analogie a toutefois une limite importante. Un rouleau de tickets jetable s'épuise en un seul passage. À l'inverse, un carnet de comptes réutilisable peut être relu plusieurs fois depuis la première page[^python-doc-glossary]. Nous verrons juste après comment reproduire ces deux comportements en Python.
+
+![Schéma du protocole d'itération montrant la boucle for qui appelle __iter__ pour obtenir un itérateur, puis __next__ pour chaque élément jusqu'à StopIteration](./assets/protocole-iteration-schema.svg)
+
+### Le minimum à connaître sur `class`, `__init__` et `self`
+
+Pour créer ton propre objet parcourable, tu dois définir un nouveau type avec le mot-clé `class`. Nous étudierons les classes en détail au chapitre 15 (« Les classes »). Ici, trois éléments suffisent pour appliquer le protocole d'itération :
+
+- **`class NomObjet:`** crée un modèle (un moule) pour fabriquer tes objets.
+- **`def __init__(self, ...):`** prépare les valeurs de départ de chaque nouvel objet.
+- **`self`** représente l'objet lui-même à l'intérieur de ses méthodes. Écrire `self.total` permet à l'objet de garder sa propre variable `total` en mémoire.
+
+Python passe automatiquement l'objet courant dans `self`. Tu l'écris en premier paramètre dans `def`, jamais à l'appel. Ainsi, `BeignetBatch(3)` appelle `__init__(self, 3)`.
+
+Tu n'as pas besoin d'en savoir plus sur la programmation orientée objet pour cette leçon.
+
+### Créer un itérateur simple : `__iter__` renvoie `self`
+
+La méthode la plus simple consiste à faire jouer les deux rôles au même objet. L'objet est à la fois la source de données et son propre itérateur. Si ta classe définit `__next__()`, sa méthode `__iter__()` peut simplement renvoyer `self`[^python-tutorial-iterators-en]. Cette méthode `__iter__()` est obligatoire pour que l'itérateur fonctionne dans `for` ou `in`[^python-doc-stdtypes].
+
+Dans `__next__()`, tu vérifies d'abord s'il reste des éléments à produire. S'il n'y en a plus, tu arrêtes le parcours avec l'instruction `raise StopIteration` (sans parenthèses)[^python-tutorial-iterators-en]. Le mot-clé `raise` déclenche volontairement une exception pour stopper la boucle. Contrairement à `return None`, qui renverrait `None` comme élément suivant, `raise StopIteration` signale la fin sans rien produire. Sinon, tu mets à jour l'état de l'objet dans `self` et tu renvoies la valeur suivante.
+
+<Exemple titre="Un distributeur de numéros de beignets">
+
+```python title="beignet_batch.py"
+class BeignetBatch:
+    """Itérateur qui distribue les numéros de portions de 1 à total."""
+
+    def __init__(self, total):
+        # On enregistre le total et le numéro courant dans l'objet
+        self.total = total
+        self.current = 1
+
+    def __iter__(self):
+        # L'objet est son propre itérateur : il se renvoie lui-même
+        return self
+
+    def __next__(self):
+        if self.current > self.total:
+            raise StopIteration
+        number = self.current
+        self.current += 1
+        return number
+
+
+batch = BeignetBatch(3)
+for number in batch:
+    print(f"Portion n°{number} servie")
+```
+
+```text
+Portion n°1 servie
+Portion n°2 servie
+Portion n°3 servie
+```
+
+La boucle `for` appelle `batch.__iter__()` une fois au départ. Elle appelle ensuite `batch.__next__()` quatre fois de suite. Les trois premiers appels renvoient `1`, `2` et `3`. Le quatrième appel lève `StopIteration` et termine la boucle proprement.
+
+</Exemple>
+
+Suivons pas à pas ce qui se passe en mémoire dans `BeignetBatch`. Au départ, `self.total` vaut `3` et `self.current` vaut `1`. À chaque tour, l'instruction `self.current += 1` augmente le compteur interne de `batch`. L'objet retient donc exactement où il en est entre deux appels à `next()`.
+
+De plus, `batch` fonctionne maintenant partout où Python attend un itérable. Tu peux le passer à `list(BeignetBatch(4))` pour obtenir `[1, 2, 3, 4]`. Tu peux aussi le passer à `sum(BeignetBatch(4))` pour obtenir `10`, sans stocker toute la liste en mémoire.
+
+### Itérateur jetable ou conteneur réutilisable ?
+
+Un itérateur qui renvoie `self` dans `__iter__()` a une limite importante. Il ne fonctionne que pour un seul parcours. Une fois que `self.current` dépasse `self.total`, l'itérateur est épuisé. Si tu lances une deuxième boucle `for` sur `batch`, `batch.__iter__()` renvoie le même objet déjà vide[^python-doc-glossary]. La deuxième boucle n'affiche donc rien[^python-doc-glossary].
+
+À l'inverse, un conteneur comme une liste produit un *nouvel* itérateur à chaque boucle `for`[^python-doc-glossary]. Pour rendre ton objet réutilisable, tu dois séparer le conteneur de son itérateur[^python-doc-stdtypes]. Le conteneur garde les données, par exemple les montants des ventes d'Ibrahima. Sa méthode `__iter__()` fabrique et renvoie un itérateur tout neuf à chaque appel[^python-doc-glossary].
+
+<Exemple titre="Un carnet de ventes parcourable plusieurs fois">
+
+```python title="sales_book.py"
+class SalesIterator:
+    """Itérateur à usage unique qui parcourt une liste de montants."""
+
+    def __init__(self, amounts):
+        self.amounts = amounts
+        self.index = 0
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.index >= len(self.amounts):
+            raise StopIteration
+        value = self.amounts[self.index]
+        self.index += 1
+        return value
+
+
+class SalesBook:
+    """Conteneur réutilisable pour les ventes du stand de Fatou."""
+
+    def __init__(self, stand_name, amounts):
+        self.stand_name = stand_name
+        self.amounts = amounts
+
+    def __iter__(self):
+        # Chaque boucle for reçoit un nouvel itérateur qui repart à zéro
+        return SalesIterator(self.amounts)
+
+
+book = SalesBook("Sandaga", [1500, 2500, 1000])
+print("Total (FCFA) :", sum(book))
+print("Meilleure vente (FCFA) :", max(book))
+```
+
+```text
+Total (FCFA) : 5000
+Meilleure vente (FCFA) : 2500
+```
+
+`SalesBook.__iter__()` crée un nouvel itérateur à chaque parcours. Ainsi, `sum(book)` et `max(book)` lisent tous les deux l'ensemble des ventes. Le second appel ne voit jamais un objet vide.
+
+</Exemple>
+
+Compare bien les deux classes de cet exemple. `SalesIterator` gère uniquement la position courante avec `self.index` et s'épuise en un tour. `SalesBook` conserve les données du stand et crée un `SalesIterator` neuf à chaque boucle. C'est exactement le mécanisme utilisé par les listes, les tuples et les chaînes de Python.
+
+Cette séparation offre un autre avantage concret pour Ibrahima. Son objet `SalesBook` peut porter des informations utiles, comme `book.stand_name`, en plus des ventes. Pourtant, il s'utilise dans `for`, `sum()` ou `max()` aussi simplement qu'une liste ordinaire.
+
+<Note>
+
+Les dictionnaires ou les fichiers ouverts suivent aussi ce protocole. Chaque type choisit ce que renvoie `__next__()` à chaque tour. Un dictionnaire renvoie une clé, et un fichier renvoie une ligne.
+
+</Note>
+
+### Le contrat après `StopIteration`
+
+Le protocole d'itération impose une règle stricte à la fin du parcours. Une fois que `__next__()` a levé `StopIteration`, il doit continuer à lever `StopIteration` à chaque appel suivant[^python-doc-stdtypes]. Un itérateur qui repartirait de zéro ou renverrait `None` après la fin est considéré comme cassé[^python-doc-stdtypes].
+
+Vérifie toujours ce détail quand tu écris `__next__()`. Place le test d'arrêt tout au début de la méthode. Ne remets jamais le compteur à zéro après la limite. L'itérateur reste alors définitivement épuisé, comme le demande Python.
+
+<Exemple titre="Vérifier que l'itérateur reste épuisé">
+
+```python title="exhausted_check.py"
+class StepCounter:
+    def __init__(self, limit):
+        self.limit = limit
+        self.value = 1
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.value > self.limit:
+            raise StopIteration
+        current = self.value
+        self.value += 1
+        return current
+
+
+counter = StepCounter(2)
+print(next(counter))
+print(next(counter))
+print(next(counter, "terminé"))
+print(next(counter, "terminé"))
+```
+
+```text
+1
+2
+terminé
+terminé
+```
+
+Les deux derniers appels à `next()` affichent `"terminé"`. Le deuxième argument de `next()` fournit cette valeur par défaut quand `StopIteration` est levée. Cela prouve que `__next__()` continue bien à lever `StopIteration` après la limite.
+
+</Exemple>
+
+<Note>
+
+Pour un itérateur simple à usage unique, une fonction génératrice avec `yield` reste plus courte qu'une classe[^python-tutorial-iterators-en]. Python crée alors `__iter__()` et `__next__()` automatiquement pour toi[^python-tutorial-iterators-en]. Le protocole avec une classe devient surtout utile pour créer un conteneur réutilisable sur plusieurs boucles. Il sert aussi quand ton objet porte d'autres données ou méthodes utiles.
+
+</Note>
+
+### Erreurs fréquentes avec `__iter__` et `__next__`
+
+<Erreur titre="TypeError: '...' object is not iterable">
+
+**Symptôme :** Python affiche `TypeError: 'BeignetBatch' object is not iterable` pendant une boucle `for` ou `list(batch)`.
+
+**Cause :** Tu as défini `__next__`, mais tu as oublié `__iter__`. Il se peut aussi que ton `__iter__` ne contienne pas `return` et renvoie `None`.
+
+**Correction :** Ajoute `def __iter__(self): return self` dans la classe de ton itérateur. S'il s'agit d'un conteneur, renvoie un nouvel objet itérateur valide.
+
+</Erreur>
+
+<Erreur titre="Boucle infinie ou itérateur qui recommence tout seul">
+
+**Symptôme :** Ta boucle `for` ne s'arrête jamais. Parfois, `next(it)` renvoie à nouveau le premier élément après la fin.
+
+**Cause :** Tu as oublié de lever `raise StopIteration` quand la fin est atteinte. Ou bien tu as remis `self.index = 0` juste avant de lever l'exception.
+
+**Correction :** Place le test d'arrêt en tête de `__next__`. Lève `raise StopIteration` sans modifier le compteur une fois la limite dépassée.
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="protocole-iteration-1">
+
+Écris une classe `Countdown` qui prend un entier `start`. Elle doit permettre de compter à rebours de `start` jusqu'à `1` dans une boucle `for`. Par exemple, `list(Countdown(3))` doit renvoyer `[3, 2, 1]`.
+
+<Solution>
+
+```python
+class Countdown:
+    """Itérateur qui compte à rebours de start jusqu'à 1."""
+
+    def __init__(self, start):
+        self.current = start
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.current < 1:
+            raise StopIteration
+        value = self.current
+        self.current -= 1
+        return value
+
+
+print(list(Countdown(3)))
+```
+
+```text
+[3, 2, 1]
+```
+
+Dans `__next__`, on vérifie d'abord la condition d'arrêt `self.current < 1`. Si ce n'est pas fini, on garde la valeur dans `value`. On diminue ensuite `self.current` de `1`, puis on renvoie `value`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="protocole-iteration-2">
+
+Ibrahima teste le code suivant avec `BeignetBatch` (l'itérateur du premier exemple) :
+
+{/* ne pas exécuter : extrait de code réutilisant BeignetBatch de l'exemple 1 */}
+```python
+lot = BeignetBatch(2)
+premiere = list(lot)
+deuxieme = list(lot)
+```
+
+Que contient `deuxieme` à la fin, et pourquoi ? Comment modifier `BeignetBatch` pour obtenir `[1, 2]` dans les deux listes ?
+
+<Solution>
+
+`deuxieme` contient `[]`, c'est-à-dire une liste vide. Comme `BeignetBatch.__iter__()` renvoie `self`, le premier appel `list(lot)` épuise l'itérateur en montant `self.current` à `3`. Le second appel reçoit le même objet déjà épuisé. Sa méthode `__next__()` lève alors immédiatement `StopIteration`.
+
+Pour permettre plusieurs parcours, il faut séparer le conteneur de son itérateur. `BeignetBatch` garde `self.total`, et sa méthode `__iter__(self)` renvoie un nouvel itérateur à chaque appel.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le protocole d'itération repose sur deux méthodes : `__iter__()` et `__next__()`.
+- Une boucle `for` appelle `objet.__iter__()` pour obtenir un itérateur, puis `it.__next__()` jusqu'à `StopIteration`.
+- Un itérateur définit `__iter__` pour renvoyer `self` et ne se parcourt qu'une seule fois.
+- Un conteneur réutilisable renvoie un nouvel itérateur à chaque appel de `__iter__()`.
+- Une fois épuisé, `__next__()` doit toujours continuer à lever `StopIteration`.
+
+</Notion>
+
+[^python-tutorial-iterators-en]: Python Software Foundation, [« 9. Classes — 9.8. Iterators »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 16 décembre 2026.
+[^python-tutorial-iterators-fr]: Python Software Foundation, [« 9. Classes — 9.8. Itérateurs »](https://docs.python.org/fr/3/tutorial/classes.html) (français), consultée le 16 décembre 2026.
+[^python-doc-stdtypes]: Python Software Foundation, [« Built-in Types — Iteration-related types »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-glossary]: Python Software Foundation, [« Glossary — iterable / iterator »](https://docs.python.org/3/glossary.html) (anglais), consultée le 16 décembre 2026.

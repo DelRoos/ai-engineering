@@ -1,0 +1,233 @@
+<Notion id="archives" titre="Télécharger et décompresser : curl, zip et tar">
+
+À Lomé, Koffi et Aïcha préparent la mise en ligne du site de la coopérative de karité de Kara. Leur partenaire leur envoie un lien web vers un export compressé du catalogue. Ils doivent aussi empaqueter leur dossier de pages pour l'envoyer sur le serveur. Sur leur forfait mobile limité, chaque mégaoctet compte.
+
+Tu pourrais ouvrir un navigateur graphique et cliquer partout. Pourtant, le terminal te permet de tout faire en quelques commandes rapides. Tu télécharges avec `curl`, puis tu gères tes fichiers groupés avec `zip`, `unzip` et `tar`.
+
+### Télécharger depuis le terminal avec `curl`
+
+Pour récupérer un fichier depuis une adresse web sans quitter le terminal, on utilise **curl**[^man-curl]. C'est un outil en ligne de commande qui transfère des données depuis ou vers un serveur via une URL[^man-curl]. Par défaut, `curl https://example.com` affiche la réponse brute sur `stdout`, donc sur ton écran[^man-curl].
+
+Pour enregistrer le contenu dans un fichier, tu disposes de deux options principales :
+
+- L'option `-o nom_fichier` (*output*) écrit les données reçues dans le fichier que tu choisis[^man-curl]. C'est idéal pour renommer le fichier tout de suite ou le ranger dans un autre dossier.
+- L'option `-O` (*remote-name*) enregistre le fichier dans ton dossier de travail[^man-curl]. Elle garde le nom présent à la fin de l'URL[^man-curl]. Attention : si ce nom existe déjà dans ton dossier, `curl -O` l'écrase directement[^man-curl].
+
+Deux autres options deviennent vite indispensables au quotidien. Beaucoup de liens publics renvoient vers une nouvelle adresse via une **redirection** HTTP[^man-curl]. Le serveur répond alors avec un code `301` ou `302` et un en-tête `Location:`[^man-curl]. Sans précision, `curl` s'arrête à cette première réponse, souvent vide ou réduite à une page HTML. L'option `-L` (*location*) lui demande de suivre la redirection jusqu'au vrai fichier[^man-curl].
+
+Enfin, l'option `-I` (*head*) ne télécharge pas le corps du fichier[^man-curl]. Elle demande uniquement l'**en-tête** (*header*) HTTP au serveur[^man-curl]. Tu vérifies ainsi si le lien répond `200 OK` ou s'il redirige (`301`, `302`). Tu vois aussi la taille annoncée (`Content-Length`), si le serveur l'envoie, avant de dépenser ton forfait. De son côté, l'option `-s` (*silent*) coupe la barre de progression et les messages d'erreur[^man-curl]. Elle continue pourtant d'écrire les données demandées sur `stdout`[^man-curl]. C'est très pratique dans un script ou devant un pipe.
+
+### Regrouper et compresser : `zip` et `tar`
+
+Envoyer cent petits fichiers un par un sur un serveur est lent et fragile. On préfère les réunir dans une **archive** (*archive*). Ce fichier unique rassemble plusieurs fichiers et dossiers en conservant leurs chemins et leurs dates[^man-zip][^man-tar]. La compression réduit aussi fortement le poids total, souvent d'un facteur 2 à 3 sur du texte[^man-zip].
+
+Sous Linux, deux formats dominent :
+
+1. Le format `.zip` est très répandu car Windows, macOS et Linux savent l'ouvrir. Pour inclure tout un dossier et ses sous-dossiers, ajoute l'option `-r` (*recurse-paths*) à `zip`[^man-zip]. Tu tapes par exemple `zip -r kara-site.zip kara-site/`. Pour décompresser, utilise son compagnon `unzip`[^man-unzip].
+2. Le format `.tar.gz` est le standard du monde Linux. L'outil **tar** (abréviation de *tape archiver*) regroupe d'abord les fichiers en un bloc `.tar` sans compression[^man-tar]. On lui ajoute l'option `-z` (*gzip*) pour compresser ce bloc en une seule commande[^man-tar]. On obtient alors un fichier `.tar.gz`.
+
+Les options de `tar` suivent une logique simple de lettres collées :
+
+- `-c` (*create*) crée une nouvelle archive, tandis que `-x` (*extract*) en extrait les fichiers[^man-tar].
+- `-t` (*list*) affiche la liste des fichiers contenus dans l'archive sans rien extraire[^man-tar].
+- `-z` (*gzip*) active la compression ou la décompression gzip[^man-tar].
+- `-f nom.tar.gz` (*file*) indique le nom du fichier d'archive[^man-tar]. Quand tu colles des options courtes (`-czf`), place `-f` en dernier avant ce nom[^man-tar]. Sinon, `tar` prendra la lettre suivante pour le nom de l'archive.
+
+### Inspecter avant d'extraire
+
+Par défaut, `unzip archive.zip` et `tar -xzf archive.tar.gz` extraient tout dans ton dossier courant[^man-unzip][^man-tar]. Imagine que l'auteur de l'archive ait oublié de ranger ses fichiers dans un dossier racine. Tu te retrouves alors avec cinquante fichiers éparpillés au milieu de ton projet.
+
+Prends donc deux réflexes systématiques. D'abord, liste le contenu sans extraire. Utilise `unzip -l archive.zip` pour un fichier ZIP[^man-unzip], ou `tar -tf archive.tar.gz` pour une archive tar[^man-tar]. Ensuite, extrais dans un dossier dédié. Avec `unzip`, l'option `-d cible/` extrait les fichiers dans le dossier `cible/`[^man-unzip]. Avec `tar`, l'option `-C cible/` place l'extraction dans le dossier `cible/` existant[^man-tar].
+
+<Attention>
+
+Ne lance jamais une commande `curl -s URL | bash` trouvée sur un blog. Si le site est compromis ou si la connexion coupe, `bash` exécute des instructions incomplètes ou malveillantes. Enregistre d'abord le script avec `curl -L -o install.sh URL`. Lis-le avec `less` ou `cat`, puis exécute-le seulement si tu comprends son action. De même, liste toujours une archive (`unzip -l` ou `tar -tf`) avant de l'extraire. Tu repères ainsi tout fichier inattendu avant qu'il ne touche ton disque. GNU `tar` retire par défaut le `/` initial des chemins absolus lors de la création (sauf avec `-P`)[^man-tar]. Vérifier le contenu reste toutefois indispensable.
+
+</Attention>
+
+### L'analogie du colis de Kara
+
+Imagine un colis envoyé par la coopérative de Kara vers Lomé. `curl` joue le rôle du coursier. Avec `-I`, il lit l'étiquette du colis au guichet sans le porter. Avec `-L`, il suit le changement d'adresse inscrit sur la porte. Avec `-o`, il pose le colis à l'endroit exact que tu indiques.
+
+`zip` et `tar` sont deux façons de ficeler plusieurs petits sachets de karité dans une même caisse. Lister avec `unzip -l` ou `tar -tf` revient à lire le bordereau avant de tout renverser sur la table. Cette image a une limite. Une caisse physique ne s'ouvre pas pour exécuter des ordres toute seule. À l'inverse, un script envoyé de `curl` vers `bash` démarre aussitôt sans relecture.
+
+![Schéma en quatre étapes : 1. Inspecter avec curl -I URL, 2. Télécharger avec curl -L -o ou -O, 3. Lister avant avec unzip -l ou tar -tf, 4. Extraire dans un dossier avec unzip -d ou tar -xzf -C.](./assets/archives-schema.svg)
+
+<Exemple titre="Exemple 1 : inspecter les en-têtes et suivre une redirection avec curl">
+
+Koffi teste une URL HTTP qui redirige vers HTTPS. Il lit d'abord les en-têtes avec `-I` et `-s`, puis filtre les lignes utiles avec `grep`.
+
+```bash
+curl -I -s http://github.com | grep -iE "^(HTTP/|location:|content-length:)"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+HTTP/1.1 301 Moved Permanently
+Location: https://github.com/
+Content-Length: 0
+```
+
+Le code `301` et l'en-tête `Location:` confirment que la page a déménagé. `Content-Length: 0` montre que le corps de cette réponse est vide. Koffi ajoute donc `-L` pour suivre la redirection jusqu'à la réponse finale `200 OK`.
+
+```bash
+curl -I -sL http://github.com | grep -iE "^(HTTP/|location:|content-type:)"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+HTTP/1.1 301 Moved Permanently
+Location: https://github.com/
+HTTP/1.1 200 OK
+```
+
+`curl` a suivi l'adresse indiquée par `Location:` et atteint la page finale (`200 OK`). Pour télécharger un fichier réel derrière ce lien, Koffi ajoutera `-o nom_local` ou `-O`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : créer, lister et extraire une archive tar.gz">
+
+Aïcha prépare une archive du dossier `kara-site` pour la sauvegarde. Elle crée `kara-site.tar.gz` avec `tar -czf`, puis vérifie son contenu avec `tar -tf`.
+
+```bash
+mkdir -p kara-site/pages deploiement
+printf "# Cooperative de Kara\n" > kara-site/README.md
+printf "Beurre de karite\n" > kara-site/pages/catalogue.md
+tar -czf kara-site.tar.gz kara-site
+tar -tf kara-site.tar.gz
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+kara-site/
+kara-site/pages/
+kara-site/pages/catalogue.md
+kara-site/README.md
+```
+
+Tous les fichiers sont bien rangés sous `kara-site/`. Aïcha extrait maintenant l'archive dans le dossier `deploiement/` grâce à `-C`. Elle vérifie ensuite le résultat avec `ls`.
+
+```bash
+tar -xzf kara-site.tar.gz -C deploiement
+ls deploiement/kara-site
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+README.md
+pages
+```
+
+L'extraction s'est faite proprement dans `deploiement/kara-site` sans encombrer le dossier courant. Avec un fichier `.zip`, elle aurait utilisé `unzip -l kara-site.zip` puis `unzip -d deploiement kara-site.zip`[^man-unzip].
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : vérifier un fichier téléchargé avant toute action">
+
+Koffi doit récupérer un petit script de vérification depuis un serveur. Au lieu de l'envoyer dans `bash`, il l'enregistre en silence avec `-s -L -o`. Il inspecte ensuite le début du fichier avec `head -c 80`.
+
+```bash
+curl -sL -o check_local.txt http://example.com
+head -c 80 check_local.txt
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+<!doctype html><html lang=en><head><meta charset=utf-8><link rel=icon href=data:
+```
+
+L'inspection montre aussitôt que le fichier contient du HTML et non du bash. Lire le fichier enregistré évite toute exécution aveugle.
+
+</Exemple>
+
+<Erreur titre="curl -O crée un fichier vide ou une page HTML minuscule">
+
+**Symptôme :** Tu télécharges une archive avec `curl -O https://exemple.org/export.tar.gz`. Le fichier obtenu pèse 0 octet ou contient quelques lignes HTML, et `tar` refuse de l'ouvrir.
+
+**Cause :** L'URL renvoie une redirection HTTP (`301` ou `302`) et `curl` s'arrête sans la suivre[^man-curl].
+
+**Correction :** Vérifie les en-têtes avec `curl -I URL`, puis relance le téléchargement avec `-L` :
+
+```bash
+curl -L -O https://exemple.org/export.tar.gz
+```
+
+</Erreur>
+
+<Erreur titre="tar -xzf ou unzip disperse des dizaines de fichiers dans le dossier courant">
+
+**Symptôme :** Après avoir extrait une archive reçue, ton dossier de travail est envahi par de nombreux fichiers mélangés aux tiens.
+
+**Cause :** L'archive ne contenait pas de dossier racine unique. Tu as lancé l'extraction sans lister son contenu ni préciser de dossier cible[^man-unzip][^man-tar].
+
+**Correction :** Inspecte toujours avant, puis extrais dans un dossier dédié :
+
+```bash
+tar -tf archive.tar.gz
+mkdir -p extrait && tar -xzf archive.tar.gz -C extrait
+```
+
+</Erreur>
+
+<MiniExercice id="archives-1">
+
+Koffi veut télécharger un fichier depuis `https://exemple.org/releases/v2/export.tar.gz` (qui redirige vers un autre serveur). Il veut l'enregistrer sous le nom `kara.tar.gz` dans son dossier courant, sans barre de progression. Écris la commande `curl` complète.
+
+<Solution>
+
+```bash
+curl -sL -o kara.tar.gz https://exemple.org/releases/v2/export.tar.gz
+```
+
+Raisonnement : `-s` active le mode silencieux sans barre de progression. `-L` suit les redirections HTTP. Enfin, `-o kara.tar.gz` impose le nom du fichier enregistré localement (alors que `-O` garderait `export.tar.gz`).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="archives-2">
+
+Aïcha reçoit une archive `donnees_kara.zip`. Écris les deux commandes qu'elle doit exécuter dans l'ordre. Elle veut d'abord inspecter la liste des fichiers sans extraire, puis tout décompresser dans un dossier `import_kara/`.
+
+<Solution>
+
+```bash
+unzip -l donnees_kara.zip
+unzip -d import_kara donnees_kara.zip
+```
+
+Raisonnement : `unzip -l` affiche les noms et tailles des fichiers présents dans l'archive sans toucher au disque. Ensuite, `unzip -d import_kara` extrait tous les fichiers dans le dossier `import_kara/` au lieu du dossier courant.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `curl -I URL` lit les en-têtes HTTP, `-L` suit les redirections, `-o` ou `-O` enregistre, `-s` masque la progression[^man-curl].
+- `zip -r archive.zip dossier/` et `tar -czf archive.tar.gz dossier/` regroupent et compressent un dossier en un seul fichier[^man-zip][^man-tar].
+- Liste toujours une archive (`unzip -l`, `tar -tf`) avant d'extraire dans un dossier cible (`unzip -d`, `tar -xzf -C`)[^man-unzip][^man-tar].
+- N'envoie jamais `curl ... | bash` sans avoir d'abord téléchargé le script avec `-o` et lu son contenu.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **archive** | *archive* | Fichier unique qui regroupe plusieurs fichiers et dossiers en conservant leur structure, souvent avec compression | — |
+| **curl** | — | Outil en ligne de commande pour transférer des données ou lire des en-têtes depuis une URL (HTTP, HTTPS, FTP) | « keurl » |
+| **en-tête** | *header* | Métadonnées placées au début d'une réponse HTTP (code de statut, redirection `Location`, taille) ou d'un fichier | — |
+| **redirection** | *redirection* | Mécanisme HTTP (`301`, `302`) qui renvoie vers une autre URL ; en shell, détournement d'un flux (`>`, `<`) | — |
+| **stdout** | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur 1), relié à l'écran par défaut | « ès-té-dé-aout » |
+| **tar** | *tape archiver* | Utilitaire Linux qui assemble plusieurs fichiers et dossiers en une archive (souvent compressée en `.tar.gz` avec `-z`) | « tar » |
+
+</Vocabulaire>
+
+[^man-curl]: Daniel Stenberg / curl project, [« curl - How To Use (man page) »](https://curl.se/docs/manpage.html) (anglais), consultée le 26 novembre 2026.
+[^man-zip]: Canonical Ltd. / Info-ZIP, [« Ubuntu Manpage: zip - package and compress (archive) files »](https://manpages.ubuntu.com/manpages/noble/en/man1/zip.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-unzip]: Canonical Ltd. / Info-ZIP, [« Ubuntu Manpage: unzip - list, test and extract compressed files in a ZIP archive »](https://manpages.ubuntu.com/manpages/noble/en/man1/unzip.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-tar]: Canonical Ltd. / GNU tar, [« Ubuntu Manpage: tar - an archiving utility »](https://manpages.ubuntu.com/manpages/noble/en/man1/tar.1.html) (anglais), consultée le 23 décembre 2026.

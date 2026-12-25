@@ -1,0 +1,63 @@
+lecon: "0.2/fonctions-shell"
+objectif: "Écrire et appeler des fonctions bash avec des arguments ($1, $2), isoler leurs variables avec local, et choisir entre return (code 0-255) et echo avec $(...) pour renvoyer du texte."
+probleme_de_depart: "Le script de sauvegarde et de build du site de la coopérative de karité de Kara écrit par Koffi et Aïcha répète trois fois les mêmes vérifications de dossiers et les mêmes messages datés. Dès qu'ils modifient une étape, ils oublient un bloc et cassent le script."
+idee_cle: "Une fonction bash regroupe une suite de commandes sous un nom, reçoit ses propres arguments ($1, $2), protège ses variables avec local, signale sa réussite par return (0-255) et transmet du texte via echo et $(...)."
+mecanisme:
+  - "Déclarer une fonction avec nom_fonction() { ... } permet de définir un bloc réutilisable exécuté dans le même shell (sans créer de nouveau processus), à condition de laisser un espace après { et un saut de ligne ou ; avant }."
+  - "Lors de l'appel nom_fonction arg1 arg2, bash remplace temporairement $1, $2 et $# par les arguments reçus, puis restaure ceux du script une fois la fonction terminée."
+  - "Sans le mot-clé local, toute variable modifiée dans une fonction modifie la variable globale du script ; local restreint la variable à la fonction et aux fonctions qu'elle appelle."
+  - "En bash, return ne renvoie jamais une chaîne de texte : il arrête la fonction et renvoie uniquement un code de sortie entier entre 0 (succès) et 255 (échec), lu dans $? ou testé par if."
+  - "Pour renvoyer du texte (comme un nom d'archive ou un chemin), la fonction l'écrit sur stdout avec echo (ou printf), et l'appelant le capture avec la substitution de commande \"$(ma_fonction ...)\"."
+  - "Attention : $(ma_fonction) s'exécute dans un sous-shell ; toute modification de variable globale à l'intérieur est perdue à la sortie, et les messages de log destinés à l'écran doivent aller sur stderr (>&2) pour ne pas polluer le résultat capturé."
+analogie:
+  image: "Une fonction bash ressemble à un poste spécialisé dans l'atelier de la coopérative de Kara : tu lui confies une bassine de noix ($1) et un poids cible ($2), il travaille avec ses propres outils posés sur sa table (variables local), lève le pouce ou secoue la tête quand c'est fini (code return 0 ou 1), et pose le sac étiqueté sur le comptoir (echo sur stdout) pour que le responsable le récupère ($(...))."
+  limite: "Dans un atelier réel, deux ouvriers ne peuvent pas utiliser le même outil en même temps ; en bash sans local, une fonction partage par défaut toutes les variables du script et peut écraser une variable du poste voisin."
+schema:
+  montre: "Les deux canaux de sortie d'une fonction bash : le code de sortie numérique (0-255 via return vers $?) et le texte sur stdout (via echo capturé par $(...)), avec l'isolation des variables par local."
+  elements:
+    - "Appel : ma_fonction arg1 arg2"
+    - "Entrées : $1, $2, $#"
+    - "Corps : variables local isolées"
+    - "return 0..255 -> $?"
+    - "echo texte -> stdout -> $(...)"
+exemples:
+  - description: "Exemple 1 : déclarer une fonction, passer des arguments ($1, $2) et protéger une variable avec local"
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : distinguer return (code 0-255 pour if) et echo + $(...) (renvoyer un nom d'archive)"
+    langage: bash
+    executable: false
+  - description: "Exemple 3 : structurer le script complet de sauvegarde et de build du site de la coopérative de Kara avec des fonctions"
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "return: nom_archive.tar.gz: numeric argument required (ou valeur tronquée modulo 256)"
+    cause: "Tu as essayé de renvoyer du texte ou un grand nombre avec return, alors que return n'accepte qu'un entier de 0 à 255 (les 8 bits de poids faible)."
+    correction: "Utiliser echo pour envoyer le texte sur stdout et le capturer avec resultat=\"$(ma_fonction)\", et réserver return aux codes de succès (0) ou d'erreur (1-255)."
+  - symptome: "syntax error near unexpected token `}' ou variable globale écrasée par la fonction"
+    cause: "Oubli d'espace autour des accolades { ... } ou oubli du mot-clé local devant une variable de travail (comme i ou tmp) dans la fonction."
+    correction: "Séparer { et } du corps par des espaces ou retours à la ligne (avec ; avant } sur une ligne), et déclarer chaque variable interne avec local."
+mini_exercices:
+  - consigne: "Écris une fonction bash check_dir qui prend un chemin de dossier en $1. Elle vérifie avec [ -d \"$1\" ] si le dossier existe : si oui elle retourne 0, sinon elle affiche un message sur stderr (>&2) et retourne 1. Teste-la ensuite dans un if."
+    reponse: "check_dir() { if [ -d \"$1\" ]; then return 0; fi; echo \"Dossier absent : $1\" >&2; return 1; } ; puis if check_dir \"site\"; then ... fi"
+  - consigne: "Aïcha a écrit une fonction build_archive_name qui prend un nom de projet ($1) et une date ($2) et doit renvoyer \"kara-20261223.tar.gz\". Elle a écrit return \"${1}-${2}.tar.gz\" et récupère $? dans NOM. Explique pourquoi cela échoue et corrige la fonction et son appel."
+    reponse: "return n'accepte qu'un code numérique 0-255. Il faut remplacer return par echo \"${1}-${2}.tar.gz\" dans la fonction, et appeler NOM=\"$(build_archive_name \"kara\" \"20261223\")\"."
+a_retenir:
+  - "Déclare une fonction avec nom() { ... } en laissant un espace après { et un ; ou un saut de ligne avant }."
+  - "Dans une fonction, $1, $2 et $# désignent les arguments passés à l'appel, sans écraser ceux du script."
+  - "Déclare toujours tes variables internes avec local pour ne pas modifier les variables globales du script."
+  - "return renvoie uniquement un code de sortie entier (0 = succès, 1-255 = erreur) lu dans $? ou if."
+  - "Pour renvoyer du texte, affiche-le avec echo dans la fonction et capture-le avec \"$(ma_fonction ...)\"."
+notions_prealables:
+  - script-shell
+  - variables-shell
+  - conditions-shell
+termes_nouveaux:
+  - terme: "local"
+    categorie: A
+  - terme: "portée"
+    categorie: B
+  - terme: "substitution de commande"
+    categorie: B
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17]
+resume: "Une fonction bash nom() { ... } reçoit ses arguments dans $1, $2..., isole ses variables avec local, signale son état par return (0-255) et renvoie du texte via echo et $(...)."

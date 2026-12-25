@@ -1,0 +1,380 @@
+<Notion id="decorateurs" titre="Les décorateurs : comprendre le @ devant une fonction">
+
+Au marché de Sandaga, Fatou utilise déjà dix fonctions pour gérer ses comptes. Elles calculent un total, appliquent une remise ou préparent un reçu. Pour vérifier la caisse du soir, Ibrahima veut afficher un journal avant et après chaque calcul. Copier deux `print()` dans dix fonctions serait long et pénible à retirer plus tard. Avec une solution centralisée, il suffit d'ajouter une seule ligne au-dessus de chaque fonction, puis de l'effacer le soir venu.
+
+Comment ajouter un comportement commun autour de plusieurs fonctions sans modifier leur code interne ?
+
+### Passer une fonction, puis en renvoyer une nouvelle
+
+Dans la leçon précédente, tu as vu qu'une fonction est un objet en mémoire. Tu peux la passer en argument à une autre fonction sans mettre de parenthèses.
+
+Tu peux aussi faire l'inverse. Tu peux écrire une fonction qui fabrique une nouvelle fonction et la renvoie avec `return`. En Python, un **décorateur** (*decorator*) est une fonction qui en reçoit une autre. Elle la transforme en renvoyant une nouvelle fonction[^python-doc-glossary-en].
+
+Pour y parvenir, on définit une fonction imbriquée à l'intérieur du décorateur. On l'appelle souvent **wrapper** (en français : une enveloppe).
+
+Quand Python exécute le décorateur, il crée cette fonction `wrapper` en mémoire. Grâce à la portée englobante que tu as vue au chapitre 10, `wrapper` retient la fonction d'origine `func`. La fonction d'origine n'est donc pas perdue : l'enveloppe la garde en mémoire pour pouvoir l'appeler.
+
+Pourquoi `wrapper` prend-il `*args` et `**kwargs` ? Parce que le décorateur doit fonctionner sur toutes les fonctions de Fatou. Certaines prennent un seul montant, d'autres deux nombres, d'autres encore un argument nommé. En écrivant `def wrapper(*args, **kwargs):`, l'enveloppe accepte n'importe quels arguments.
+
+À l'intérieur, `wrapper` suit presque toujours quatre étapes. Il exécute d'abord une action avant l'appel. Ensuite, il appelle `func(*args, **kwargs)` et stocke le résultat. Puis il exécute une action après l'appel. Enfin, il renvoie le résultat conservé.
+
+### L'analogie du paquet cadeau
+
+Imagine un plat de beignets chauds préparé par Fatou. Avant de le remettre au client, Ibrahima le place dans une boîte avec un ruban et une étiquette.
+
+La boîte entoure le plat sans changer la recette des beignets. Quand le client ouvre le paquet, il reçoit exactement les beignets promis. Il profite en plus de l'emballage et du contrôle autour.
+
+L'analogie a toutefois une limite. Un paquet cadeau ne s'ouvre qu'une seule fois. En Python, le décorateur emballe la fonction une fois à sa définition. Ensuite, le `wrapper` s'exécute à chaque nouvel appel de la fonction.
+
+### Que fait le symbole @ ?
+
+Lorsque tu écris `@my_decorator` juste au-dessus de `def my_function():`, tu utilises un **sucre syntaxique** (*syntactic sugar*). C'est une écriture courte pour quelque chose que Python sait déjà faire autrement[^python-doc-glossary-en].
+
+Il faut bien distinguer deux moments dans la vie du programme : la définition et l'appel.
+
+Au moment où Python lit `def my_function():`, il suit quatre étapes précises. D'abord, il crée l'objet fonction d'origine en mémoire. Ensuite, il évalue le décorateur et lui passe cet objet fonction comme unique argument[^python-doc-compound-stmts-en]. Puis le décorateur fabrique et renvoie son `wrapper`. Enfin, Python attache le nom `my_function` à ce `wrapper` à la place de l'objet d'origine[^python-doc-compound-stmts-en].
+
+Écrire `@log_call` au-dessus de `def add_sale():` revient donc au même que d'écrire `add_sale = log_call(add_sale)` juste après `def add_sale():`[^python-doc-glossary-en].
+
+![Schéma en quatre étapes montrant comment @log_call remplace add_sale par wrapper à la définition, puis exécute du code avant et après func(1500) lors de l'appel](./assets/decorateurs-schema.svg)
+
+Plus tard, quand ton programme appelle `add_sale(1500)`, il n'appelle plus directement l'ancienne fonction. Il appelle en réalité `wrapper(1500)`. C'est ce `wrapper` qui encadre l'appel à l'ancienne fonction.
+
+À noter : un décorateur s'exécute même si tu n'appelles jamais la fonction décorée. Il suffit que Python lise la définition `def`. C'est un point clé pour comprendre les messages affichés au démarrage d'un script.
+
+### Empiler plusieurs décorateurs
+
+Tu peux placer plusieurs décorateurs au-dessus d'une même fonction. Cela permet de combiner plusieurs comportements, comme ajouter un en-tête puis un pied de page.
+
+Dans ce cas, Python les applique de manière imbriquée, *de bas en haut*[^python-doc-compound-stmts-en]. Il commence toujours par le décorateur le plus proche de `def`[^python-doc-compound-stmts-en].
+
+Par exemple, `@d1` placé au-dessus de `@d2` et de `def func():` équivaut à `func = d1(d2(func))`[^python-doc-compound-stmts-en].
+
+À l'appel de `func()`, l'ordre s'inverse donc par rapport à la définition. L'enveloppe extérieure (`d1`) démarre en premier. Elle appelle celle de `d2`, qui appelle enfin la fonction `func` d'origine.
+
+Cet ordre a une vraie importance pratique. Si `d1` vérifie un accès et `d2` affiche un journal, le contrôle s'exécute avant le journal. Inverser les deux lignes `@d1` et `@d2` inverse aussi l'ordre des actions à l'appel.
+
+### Conserver le nom et la documentation avec wraps
+
+Quand un décorateur remplace `add_sale` par `wrapper`, un détail change en mémoire. Si tu inspectes `add_sale.__name__`, Python affiche `'wrapper'` au lieu de `'add_sale'`[^python-doc-functools-en]. La chaîne de documentation (`__doc__`) de la fonction d'origine est aussi perdue[^python-doc-functools-en].
+
+C'est très gênant pour débugger ou quand tu utilises `help(add_sale)`. Si tu décores vingt fonctions dans un projet, toutes semblent s'appeler `wrapper` dans les journaux. Tu ne sais plus quelle fonction a posé problème.
+
+La bibliothèque standard propose une solution simple dans le module `functools` : l'outil `@wraps(func)`[^python-doc-functools-en]. Placé juste au-dessus de `def wrapper(*args, **kwargs):`, il recopie le nom et la documentation d'origine sur l'enveloppe[^python-doc-functools-en].
+
+Avec `@wraps(func)`, `add_sale.__name__` redevient `'add_sale'` et son texte d'aide reste intact[^python-doc-functools-en]. C'est une bonne habitude à prendre dès ton premier décorateur.
+
+<Exemple titre="Exemple 1 : Sans @ puis avec @">
+
+Cet exemple montre que le décorateur s'exécute une fois à la définition. Le `wrapper` s'exécute ensuite à chaque appel.
+
+```python title="decorateur_simple.py"
+def log_call(func):
+    print(f"Préparation du décorateur pour {func.__name__}")
+
+    # Fonction interne qui enveloppe func
+    def wrapper():
+        print("Début du calcul")
+        func()
+        print("Fin du calcul")
+
+    return wrapper
+
+
+def show_banner():
+    print("Caisse de Sandaga prête")
+
+
+# Façon manuelle : on remplace show_banner par le wrapper
+show_banner = log_call(show_banner)
+show_banner()
+
+print("---")
+
+
+# Façon courte avec @ : même résultat
+@log_call
+def close_register():
+    print("Caisse fermée")
+
+
+close_register()
+```
+
+```text
+Préparation du décorateur pour show_banner
+Début du calcul
+Caisse de Sandaga prête
+Fin du calcul
+---
+Préparation du décorateur pour close_register
+Début du calcul
+Caisse fermée
+Fin du calcul
+```
+
+Les deux formes produisent exactement le même résultat. Le message `Préparation du décorateur...` s'affiche dès que `log_call` est appliqué. Les messages `Début` et `Fin` s'affichent au moment de l'appel.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : Un décorateur complet avec *args, **kwargs et wraps">
+
+Voici un décorateur réaliste pour la caisse de Fatou. Il accepte n'importe quels arguments, garde le résultat et préserve les métadonnées.
+
+```python title="decorateur_complet.py"
+from functools import wraps
+
+
+def trace_sale(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print(f"Appel de {func.__name__}...")
+        # On transmet tous les arguments et on garde le résultat
+        result = func(*args, **kwargs)
+        print(f"Résultat : {result} FCFA")
+        return result
+
+    return wrapper
+
+
+@trace_sale
+def apply_discount(amount, discount_rate=0.1):
+    """Calcule le montant après remise."""
+    return round(amount * (1 - discount_rate))
+
+
+total = apply_discount(5000, discount_rate=0.2)
+print("Total facturé :", total)
+print("Nom conservé :", apply_discount.__name__)
+print("Doc conservée :", apply_discount.__doc__)
+```
+
+```text
+Appel de apply_discount...
+Résultat : 4000 FCFA
+Total facturé : 4000
+Nom conservé : apply_discount
+Doc conservée : Calcule le montant après remise.
+```
+
+Grâce à `*args` et `**kwargs`, `wrapper` transmet `5000` et `discount_rate=0.2` sans erreur. Avec `@wraps(func)`, `apply_discount` garde son vrai nom et sa documentation. Sans `@wraps(func)`, `apply_discount.__name__` afficherait `'wrapper'` et `apply_discount.__doc__` afficherait `None`[^python-doc-functools-en]. Enfin, `return result` renvoie bien `4000` à la variable `total`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : Empiler deux décorateurs">
+
+Dans cet exemple, deux décorateurs encadrent l'affichage d'un reçu pour un client à Dakar.
+
+```python title="empiler_decorateurs.py"
+from functools import wraps
+
+
+def add_header(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print("=== Reçu Sandaga ===")
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+def add_footer(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        result = func(*args, **kwargs)
+        print("=== Merci et à bientôt ===")
+        return result
+
+    return wrapper
+
+
+@add_header
+@add_footer
+def print_total(amount):
+    print(f"À payer : {amount} FCFA")
+    return amount
+
+
+print_total(2500)
+```
+
+```text
+=== Reçu Sandaga ===
+À payer : 2500 FCFA
+=== Merci et à bientôt ===
+```
+
+À la définition, `@add_footer` enveloppe d'abord `print_total`. Ensuite, `@add_header` enveloppe le résultat. À l'appel de `print_total(2500)`, `add_header` affiche l'en-tête en premier. Puis l'enveloppe de `add_footer` exécute `print_total` et affiche le pied de page.
+
+</Exemple>
+
+<Erreur titre="La fonction décorée renvoie None au lieu du résultat">
+
+**Symptôme** : ta fonction décorée s'exécute et affiche ses messages, mais la variable qui reçoit son résultat vaut `None`.
+
+**Cause** : tu as appelé `func(*args, **kwargs)` dans `wrapper`, mais tu as oublié de renvoyer sa valeur avec `return`.
+
+**Correction** : stocke la valeur renvoyée dans une variable `result`, puis écris `return result` à la fin de `wrapper`.
+
+```python title="correction_return.py"
+from functools import wraps
+
+
+def log_step(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print("Vérification...")
+        result = func(*args, **kwargs)
+        return result
+
+    return wrapper
+
+
+@log_step
+def compute_bag(price, qty):
+    return price * qty
+
+
+print(compute_bag(200, 5))
+```
+
+```text
+Vérification...
+1000
+```
+
+</Erreur>
+
+<Erreur titre="TypeError: wrapper() takes 0 positional arguments">
+
+**Symptôme** : à l'appel de la fonction décorée avec un argument, Python lève `TypeError: wrapper() takes 0 positional arguments but 1 was given`.
+
+**Cause** : tu as écrit `def wrapper():` sans paramètres. L'enveloppe refuse donc les arguments passés à la fonction d'origine. Un autre piège fréquent est d'écrire `return wrapper()` avec des parenthèses à la fin du décorateur. Cela exécute le wrapper à la définition et renvoie `None` au lieu d'une fonction.
+
+**Correction** : écris toujours `def wrapper(*args, **kwargs):` et termine le décorateur par `return wrapper` sans parenthèses.
+
+```python title="correction_args.py"
+from functools import wraps
+
+
+def announce(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print("Calcul :", func.__name__)
+        return func(*args, **kwargs)
+
+    # Sans parenthèses : on renvoie l'objet fonction
+    return wrapper
+
+
+@announce
+def add_fee(amount):
+    return amount + 100
+
+
+print(add_fee(1500))
+```
+
+```text
+Calcul : add_fee
+1600
+```
+
+</Erreur>
+
+<MiniExercice id="decorateurs-1">
+
+Écris un décorateur `announce_fcfa(func)` qui utilise `@wraps(func)`. Il doit afficher `"Calcul en cours..."` avant d'appeler `func(*args, **kwargs)`, puis renvoyer le résultat. Applique-le avec `@announce_fcfa` sur une fonction `total_price(unit_price, quantity)` qui renvoie `unit_price * quantity`. Affiche enfin `total_price(150, 4)`.
+
+<Solution>
+
+```python title="solution_1.py"
+from functools import wraps
+
+
+def announce_fcfa(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        print("Calcul en cours...")
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+@announce_fcfa
+def total_price(unit_price, quantity):
+    return unit_price * quantity
+
+
+print(total_price(150, 4))
+```
+
+```text
+Calcul en cours...
+600
+```
+
+Raisonnement : `wrapper(*args, **kwargs)` accepte les deux arguments `150` et `4` et affiche le message demandé. Il retourne ensuite directement le résultat de `func(*args, **kwargs)`. Grâce à `@wraps(func)`, `total_price` garde son nom et sa documentation. Enfin, `announce_fcfa` renvoie `wrapper` sans parenthèses.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="decorateurs-2">
+
+Observe ce code sans l'exécuter tout de suite, puis prédis l'ordre exact des lignes affichées.
+
+{/* ne pas exécuter : l'apprenant doit prédire la sortie avant d'ouvrir la solution */}
+```python title="prediction.py"
+def first(func):
+    def wrapper():
+        print("first")
+        func()
+
+    return wrapper
+
+
+def second(func):
+    def wrapper():
+        print("second")
+        func()
+
+    return wrapper
+
+
+@first
+@second
+def greet():
+    print("Bonjour Sandaga")
+
+
+greet()
+```
+
+Dans quel ordre les décorateurs s'appliquent-ils à la définition ? Pourquoi `"first"` s'affiche-t-il avant `"second"` lors de l'appel ?
+
+<Solution>
+
+```text
+first
+second
+Bonjour Sandaga
+```
+
+À la définition, Python applique d'abord `@second` sur `greet`, puis `@first` sur le résultat (`greet = first(second(greet))`). Quand on appelle `greet()`, l'enveloppe extérieure créée par `first` s'exécute en premier. Elle affiche `"first"`, puis appelle l'enveloppe de `second`. Celle-ci affiche `"second"` avant d'appeler la fonction `greet` d'origine (`"Bonjour Sandaga"`).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **décorateur** est une fonction qui reçoit une fonction et renvoie une nouvelle fonction qui l'enveloppe (`wrapper`).
+- Écrire `@dec` au-dessus de `def f():` est un **sucre syntaxique** équivalent à `f = dec(f)`, évalué à la définition.
+- Le `wrapper(*args, **kwargs)` ajoute des actions avant ou après `func(*args, **kwargs)` et renvoie le résultat.
+- `@functools.wraps(func)` sur `wrapper` préserve `__name__` et `__doc__` de la fonction d'origine.
+- Plusieurs décorateurs empilés s'appliquent du plus proche de `def` vers le haut.
+
+</Notion>
+
+[^python-doc-glossary-en]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 6 décembre 2026.
+[^python-doc-compound-stmts-en]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 6 décembre 2026.
+[^python-doc-functools-en]: Python Software Foundation, [« functools — Higher-order functions and operations on callable objects — Python 3.15.3 documentation »](https://docs.python.org/3/library/functools.html) (anglais), consultée le 16 décembre 2026.

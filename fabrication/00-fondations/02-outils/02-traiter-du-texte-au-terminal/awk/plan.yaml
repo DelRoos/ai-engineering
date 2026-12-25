@@ -1,0 +1,64 @@
+lecon: "0.2/awk"
+objectif: "Filtrer des lignes et calculer des sommes sur des colonnes d'un fichier texte ou CSV avec awk (-F, $0, $1, NR, NF, motif { action } et END)."
+probleme_de_depart: "À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara et reçoivent un export CSV de ventes séparé par des points-virgules. cut sait extraire des colonnes, mais ne sait ni filtrer les ventes supérieures à 5 000 FCFA, ni additionner les montants en une seule commande."
+idee_cle: "awk lit un texte ligne par ligne, découpe chaque ligne en champs numérotés ($1, $2…), puis exécute une action quand un motif est vrai, avec un bloc END pour afficher un bilan final."
+mecanisme:
+  - "awk lit son entrée ligne par ligne (depuis un fichier ou stdin) ; chaque ligne entière est stockée dans $0 et son numéro de ligne courant dans NR."
+  - "Pour chaque ligne, awk découpe le texte en champs ($1, $2, $3…) et place le nombre de champs dans NF (soit $NF pour le dernier champ)."
+  - "Par défaut, awk sépare sur toute suite d'espaces ou de tabulations ; avec l'option -F (comme -F';'), on choisit le séparateur adapté à un CSV."
+  - "Le programme s'écrit entre apostrophes (pour protéger les $ du shell) sous la forme d'une suite de règles motif { action }."
+  - "Si le motif est vrai (par exemple $3 > 5000 ou NR > 1 pour sauter l'en-tête), l'action s'exécute ; sans motif, l'action s'applique à toutes les lignes."
+  - "Les variables sont initialisées automatiquement à 0 (en calcul) : { s += $3 } accumule la colonne 3 sur chaque ligne, et le bloc spécial END { print s } s'exécute une seule fois à la fin pour afficher le total."
+analogie:
+  image: "Dans l'entrepôt de la coopérative à Kara, un comptable lit le registre des ventes ligne par ligne. Pour chaque ligne, il repère les colonnes (produit, quantité, montant), ne retient que les factures qui dépassent 5 000 FCFA et ajoute leur montant sur sa calculatrice, puis annonce le total une fois arrivé au bas de la page."
+  limite: "Contrairement à un comptable qui peut feuilleter le registre en arrière ou corriger un format CSV complexe avec des guillemets imbriqués, awk lit le flux dans l'ordre et découpe naïvement sur le séparateur -F."
+schema:
+  montre: "Le cycle d'exécution d'awk : lecture ligne par ligne ($0, NR), découpage en champs ($1, $2, $3, NF) selon -F, test du motif, exécution de l'action et bilan final dans END."
+  elements:
+    - "Ligne lue -> $0, NR"
+    - "Découpage (-F) -> $1, $2, $3, NF"
+    - "Motif vrai ? (ex. $3 > 5000)"
+    - "Action (ex. s += $3)"
+    - "Fin du fichier -> END { print s }"
+exemples:
+  - description: "Exemple 1 : extraire des colonnes et afficher le numéro de ligne avec NR et NF"
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : filtrer les ventes supérieures à 5 000 FCFA dans un CSV séparé par ; en sautant l'en-tête"
+    langage: bash
+    executable: false
+  - description: "Exemple 3 : calculer le total des ventes de la coopérative en FCFA avec END"
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "awk '{ print $1 }' affiche toute la ligne ou rien dans un CSV avec points-virgules, ou le shell vide $1 si on met des guillemets doubles"
+    cause: "Oublier -F';' laisse le séparateur par défaut (espaces), et entourer le programme de guillemets doubles \"...\" pousse bash à remplacer $1 par une variable shell vide."
+    correction: "Utiliser des apostrophes '...' autour du programme awk et préciser -F';' (ou -F,) selon le fichier."
+  - symptome: "Le total calculé inclut la ligne d'en-tête ou fausse le comptage des lignes avec NR"
+    cause: "Sans condition NR > 1, awk traite aussi la première ligne (les titres de colonnes) ; en texte non numérique, la chaîne vaut 0 mais fausse un comptage avec NR."
+    correction: "Ajouter NR > 1 au motif (par exemple NR > 1 { s += $3 })."
+mini_exercices:
+  - consigne: "Koffi a un fichier stock.csv séparé par des virgules (produit,stock_kg,prix_kg). Écris une commande awk qui saute l'en-tête et affiche le nom du produit et le dernier champ pour les lignes dont le stock (colonne 2) est inférieur à 20."
+    reponse: "awk -F',' 'NR > 1 && $2 < 20 { print $1, $NF }' stock.csv"
+  - consigne: "Aïcha veut connaître le montant total des ventes de beurre de karité (colonne 1 égale à \"beurre\") dans ventes.csv (séparé par ;, avec en-tête en ligne 1, montant en colonne 3). Écris la commande awk complète."
+    reponse: "awk -F';' 'NR > 1 && $1 == \"beurre\" { s += $3 } END { print s }' ventes.csv"
+a_retenir:
+  - "Un programme awk suit le modèle motif { action } entre apostrophes '...' pour protéger les $ du shell."
+  - "Pour chaque ligne ($0), NR donne le numéro de ligne, NF le nombre de champs, et $1, $2… chaque colonne."
+  - "L'option -F définit le séparateur de champs (ex. -F';' pour un CSV à points-virgules)."
+  - "Une variable s'initialise automatiquement à 0 en calcul : { s += $3 } END { print s } additionne la colonne 3 puis affiche le total à la fin."
+notions_prealables:
+  - se-reperer
+  - lire-chercher
+  - redirections
+  - pipes
+  - compter-trier
+  - couper-colonnes
+  - sed
+termes_nouveaux:
+  - terme: "enregistrement"
+    categorie: B
+  - terme: "champ"
+    categorie: B
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13]
+resume: "awk découpe chaque ligne ($0, numéro NR) en champs ($1, $2…, total NF) selon -F, filtre avec un motif ($3 > 5000) et agrège avec { s += $3 } END { print s }."

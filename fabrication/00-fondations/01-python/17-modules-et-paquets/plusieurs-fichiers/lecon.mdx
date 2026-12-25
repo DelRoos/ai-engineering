@@ -1,0 +1,310 @@
+<Notion id="plusieurs-fichiers" titre="Découper ton code en plusieurs fichiers">
+
+À Dakar, le stand de beignets de Fatou au marché de Sandaga prend de l'ampleur. Ibrahima a suivi les règles de conception et écrit le fichier `sandaga_core.py`. Mais avec les remises, le suivi du stock et la facturation, ce fichier dépasse maintenant 300 lignes.
+
+Fatou lance aussi un service de livraison par téléphone. Ibrahima veut réutiliser son calcul de remise dans un second script pour les livreurs. Copier-coller les mêmes fonctions dans deux fichiers créerait vite des oublis lors des mises à jour.
+
+Lorsque ton programme grandit, le découper en plusieurs fichiers facilite l'entretien et le partage de code[^python-doc-modules]. Chaque fonction vit alors à un seul endroit, et plusieurs scripts peuvent l'utiliser sans la dupliquer[^python-doc-modules].
+
+### Un fichier `.py` devient un module
+
+En Python, un **module** (*module*) est simplement un fichier contenant des définitions et des instructions Python[^python-doc-modules]. Le nom du module correspond au nom du fichier sans l'extension `.py`[^python-doc-modules]. Par exemple, le fichier `pricing.py` définit le module `pricing`.
+
+Pour nommer tes fichiers, suis la convention PEP 8. Choisis des noms courts et entièrement en minuscules[^pep-0008]. Tu peux ajouter un tiret bas (`_`) entre deux mots si cela rend le nom plus lisible, comme `mobile_money.py`[^pep-0008]. Évite les accents, les espaces et les majuscules dans les noms de fichiers Python.
+
+Chaque module possède son propre **espace de nommage** (*namespace*) privé[^python-doc-modules]. Cet espace sert d'environnement global pour toutes les fonctions écrites dans ce fichier[^python-doc-modules]. Grâce à cette séparation, `pricing.py` et `delivery.py` peuvent tous les deux définir une fonction `compute_total()` sans se gêner.
+
+Pense aux carnets de comptes du stand de Sandaga. Fatou garde un carnet pour les tarifs, un carnet pour le stock et un carnet pour les ventes du jour. Chaque carnet a ses propres colonnes, et Ibrahima ouvre uniquement celui dont il a besoin. En code, l'analogie s'arrête sur un point précis. Sur papier, tu feuillettes deux carnets dans n'importe quel ordre, alors que Python lit chaque fichier de haut en bas.
+
+### Trois façons d'importer depuis un autre fichier
+
+Pour que `main.py` utilise le code de `pricing.py`, place les deux fichiers dans le même dossier. Au chapitre 9, tu as déjà importé des modules de la bibliothèque standard comme `math` ou `collections`. La même instruction **import** fonctionne pour tes propres fichiers placés côte à côte.
+
+La première forme s'écrit `import pricing`. Elle ajoute uniquement le nom `pricing` dans l'espace de nommage du fichier courant, sans y verser directement les fonctions[^python-doc-modules]. Pour appeler une fonction, tu passes par le préfixe du module : `pricing.compute_discount()`. L'origine de chaque outil reste visible à la lecture.
+
+La deuxième forme s'écrit `from pricing import compute_discount`. Elle copie le nom choisi directement dans ton fichier, sans introduire le nom `pricing`[^python-doc-modules]. Tu appelles alors `compute_discount()` tout court. Cette écriture allège le code quand tu appelles souvent une classe ou une fonction précise.
+
+La troisième forme ajoute le mot-clé `as` pour créer un **alias** (*alias*) local, un nom plus court ou différent[^python-doc-modules]. Tu peux écrire `import pricing as pr` pour appeler `pr.compute_discount()`, ou `from pricing import compute_discount as discount`. C'est très utile quand deux modules différents proposent une fonction portant le même nom.
+
+En revanche, évite la syntaxe `from pricing import *`. Elle importe tous les noms du module sauf ceux qui commencent par un tiret bas (`_`)[^python-doc-modules]. Ce raccourci remplit ton fichier avec une liste de noms invisible et peut masquer un nom déjà défini[^python-doc-modules]. Il cache aussi quels noms existent dans l'espace de nommage, ce qui gêne les lecteurs et les outils d'analyse[^pep-0008].
+
+![Schéma montrant le découpage d'un programme en trois fichiers dans le même dossier : main.py en haut importe le module pricing.py avec import pricing et importe la classe Stock depuis stock.py avec from stock import Stock, chacun gardant son espace de nommage privé](./assets/plusieurs-fichiers-schema.svg)
+
+### Ranger tes imports selon PEP 8
+
+Place toujours tes imports tout en haut du fichier. Mets-les après la docstring du module et avant les variables globales[^pep-0008]. Écris un seul module par ligne avec `import`, même si `from ... import a, b` permet de lister plusieurs noms d'un même module[^pep-0008].
+
+PEP 8 recommande aussi de classer tes imports en trois groupes, séparés par une ligne vide[^pep-0008] :
+
+1. les modules de la bibliothèque standard (`csv`, `dataclasses`, `pathlib`) ;
+2. les bibliothèques tierces installées à part ;
+3. tes propres modules locaux (`pricing`, `stock`).
+
+Cet ordre aide toute personne qui ouvre ton fichier à voir d'un coup d'œil de quoi dépend ton programme.
+
+<Exemple titre="Exemple 1 : découper pricing.py et l'importer dans main.py">
+
+Voici d'abord le module `pricing.py`, qui regroupe uniquement la TVA par défaut et le calcul de remise.
+
+{/* ne pas exécuter : nécessite le fichier local pricing.py importé ensuite par main.py */}
+```python title="pricing.py"
+DEFAULT_TVA = 0.18
+
+
+def compute_discount(amount: int, rate: float) -> int:
+    """Calcule le montant net en FCFA après remise."""
+    return round(amount * (1 - rate))
+```
+
+Dans le même dossier, `main.py` importe ce module de deux façons pour comparer l'appel avec préfixe et l'appel direct.
+
+{/* ne pas exécuter : importe le module local pricing.py */}
+```python title="main.py"
+import pricing
+from pricing import compute_discount
+
+price = 5000
+print(pricing.compute_discount(price, 0.1))
+print(compute_discount(price, 0.2))
+print(pricing.DEFAULT_TVA)
+```
+
+```text
+4500
+4000
+0.18
+```
+
+Sortie relevée le 17 décembre 2026. Les deux appels calculent bien la remise, mais `pricing.compute_discount` montre tout de suite dans quel fichier la fonction est définie.
+
+</Exemple>
+
+### Ce que Python fait lors du premier import
+
+Un module contient des définitions de fonctions et de classes. Il peut aussi contenir des instructions ordinaires, comme `print()` ou l'ouverture d'une connexion[^python-doc-modules]. Ces instructions servent à initialiser le module. Python ne les exécute qu'une seule fois, lors du tout premier chargement du module dans la session[^python-doc-modules].
+
+Si `main.py` importe `config`, puis importe `display` qui importe aussi `config`, Python ne relit pas `config.py` une deuxième fois[^python-doc-modules]. Il réutilise le module déjà chargé en mémoire pour gagner du temps[^python-doc-modules].
+
+Ce fonctionnement explique deux règles pratiques. D'abord, tu peux créer un module `config.py` pour partager des constantes entre plusieurs fichiers. Ensuite, évite les affichages ou les calculs lourds au niveau global d'un module importé. Ils s'exécuteraient dès le premier import.
+
+<Exemple titre="Exemple 2 : alias et exécution unique d'un module">
+
+Créons trois fichiers dans le même dossier : `config.py` affiche un message au chargement. Ensuite, `display.py` l'importe avec un alias `cfg`, et `main.py` importe les deux.
+
+{/* ne pas exécuter : nécessite les fichiers locaux config.py et display.py */}
+```python title="config.py"
+print("Chargement de config")
+CURRENCY = "FCFA"
+```
+
+{/* ne pas exécuter : importe le fichier local config.py */}
+```python title="display.py"
+import config as cfg
+
+
+def format_price(amount: int) -> str:
+    """Formate un montant avec la devise définie dans config."""
+    return f"{amount} {cfg.CURRENCY}"
+```
+
+{/* ne pas exécuter : importe les fichiers locaux config.py et display.py */}
+```python title="main.py"
+import config
+import display
+
+print(display.format_price(2500))
+print(config.CURRENCY)
+```
+
+```text
+Chargement de config
+2500 FCFA
+FCFA
+```
+
+Sortie relevée le 17 décembre 2026. Ici, `config` est importé dans `main.py` puis dans `display.py`. Pourtant, `"Chargement de config"` ne s'affiche qu'une seule fois.
+
+</Exemple>
+
+### Éviter les imports circulaires
+
+Parfois, deux fichiers finissent par avoir besoin l'un de l'autre. Par exemple, `orders.py` importe une fonction depuis `billing.py`, pendant que `billing.py` importe la classe `Order` depuis `orders.py`. On appelle cette boucle un **import circulaire** (*circular import*).
+
+Voici pourquoi cela bloque quand les imports sont en haut du fichier. Python commence à lire `orders.py` de haut en bas. Dès la première ligne, il met `orders.py` en pause pour charger `billing.py`. À son tour, `billing.py` exécute `from orders import Order` tout en haut. Mais `orders.py` n'a pas encore atteint la ligne `class Order:` : Python s'arrête donc avec une `ImportError` (une erreur d'importation)[^python-faq-programming].
+
+La meilleure solution consiste à restructurer le code pour casser la boucle[^python-faq-programming]. Déplace la classe ou les constantes partagées dans un troisième fichier, par exemple `models.py`. Les deux autres modules importent alors `models.py`, sans jamais s'importer entre eux.
+
+Deux solutions de dépannage existent si tu ne peux pas encore découper un troisième fichier. Utiliser `import orders` au lieu de `from orders import Order` laisse souvent le module finir son chargement. Cela fonctionne tant que tu n'utilises pas `orders.Order` au niveau global pendant l'import[^python-faq-programming]. En dernier recours, déplace l'import fautif à l'intérieur de la fonction qui en a besoin. Il s'exécutera alors après le chargement complet des modules[^python-faq-programming].
+
+<Exemple titre="Exemple 3 : reproduire un import circulaire et le corriger">
+
+Dans cette première version fautive, `orders.py` et `billing.py` s'importent mutuellement avec `from ... import ...` tout en haut du fichier.
+
+{/* ne pas exécuter : reproduit volontairement un import circulaire entre trois fichiers */}
+```python title="orders.py"
+from billing import compute_total
+
+
+class Order:
+    """Représente une commande client."""
+
+    def __init__(self, amount: int) -> None:
+        self.amount = amount
+
+
+def format_order(amount: int) -> str:
+    """Formate le total TTC d'une commande."""
+    total = compute_total(Order(amount))
+    return f"Total TTC : {total} FCFA"
+```
+
+{/* ne pas exécuter : importe orders.py pendant que orders.py importe billing.py */}
+```python title="billing.py"
+from orders import Order
+
+
+def compute_total(order: Order) -> int:
+    """Calcule le montant TTC d'une commande."""
+    return round(order.amount * 1.18)
+```
+
+{/* ne pas exécuter : lance l'import circulaire */}
+```python title="main.py"
+from orders import format_order
+
+print(format_order(3000))
+```
+
+```text
+ImportError: cannot import name 'Order' from 'orders' (...)
+```
+
+Sortie relevée le 17 décembre 2026 avec Python 3.13 (dernière ligne abrégée pour la lisibilité). Selon la version de Python, le message peut préciser `partially initialized module 'orders' (most likely due to a circular import)`. Pour casser le cycle, déplace `Order` dans un troisième fichier `models.py`.
+
+{/* ne pas exécuter : fichier models.py autonome pour casser le cycle */}
+```python title="models.py"
+class Order:
+    """Représente une commande client."""
+
+    def __init__(self, amount: int) -> None:
+        self.amount = amount
+```
+
+{/* ne pas exécuter : importe le module local models.py */}
+```python title="billing.py"
+from models import Order
+
+
+def compute_total(order: Order) -> int:
+    """Calcule le montant TTC d'une commande."""
+    return round(order.amount * 1.18)
+```
+
+{/* ne pas exécuter : importe les modules locaux billing.py et models.py */}
+```python title="orders.py"
+from billing import compute_total
+from models import Order
+
+
+def format_order(amount: int) -> str:
+    """Formate le total TTC d'une commande."""
+    total = compute_total(Order(amount))
+    return f"Total TTC : {total} FCFA"
+
+
+print(format_order(3000))
+```
+
+```text
+Total TTC : 3540 FCFA
+```
+
+Sortie relevée le 17 décembre 2026. Aucun module ne dépend plus de l'autre en boucle, et chaque fichier garde un rôle clair.
+
+</Exemple>
+
+<Erreur titre="NameError après un import avec from">
+
+**Symptôme :** tu écris `from pricing import compute_discount`, puis plus bas `pricing.compute_discount(5000, 0.1)`. Python affiche `NameError: name 'pricing' is not defined`.
+
+**Cause :** la forme `from ... import ...` copie uniquement le nom demandé dans ton espace de nommage. Elle n'ajoute pas le nom du module `pricing` lui-même[^python-doc-modules].
+
+**Correction :** appelle directement `compute_discount(5000, 0.1)` sans préfixe, ou remplace la ligne d'import par `import pricing`.
+
+</Erreur>
+
+<Erreur titre="ImportError due à un import circulaire">
+
+**Symptôme :** au lancement, Python s'arrête avec `ImportError: cannot import name '...' from '...'` (ou `from partially initialized module '...'`). Pourtant, la classe ou la fonction existe bien dans le fichier cité.
+
+**Cause :** deux modules s'importent mutuellement au sommet du fichier avec `from ... import ...`. Le premier fichier n'a pas encore fini d'être lu quand le second réclame déjà un de ses noms[^python-faq-programming].
+
+**Correction :** extrais la classe ou les fonctions partagées dans un troisième module (comme `models.py`), importé par les deux autres.
+
+</Erreur>
+
+<MiniExercice id="plusieurs-fichiers-1">
+
+Dans un même dossier à Abidjan, tu crées `taxes.py`. Ce fichier définit `TVA_RATE = 0.18` et `add_tax(amount: int) -> int`. Tu crées ensuite `receipt.py` à côté.
+
+Écris les deux variantes pour importer `add_tax` en haut de `receipt.py` : une avec `import`, une avec `from ... import`. Montre ensuite comment appeler `add_tax(1000)` dans chaque cas.
+
+<Solution>
+
+Variante 1, avec `import` :
+
+{/* ne pas exécuter : importe le fichier local taxes.py */}
+```python
+import taxes
+
+print(taxes.add_tax(1000))
+```
+
+Variante 2, avec `from ... import` :
+
+{/* ne pas exécuter : importe la fonction add_tax depuis le fichier local taxes.py */}
+```python
+from taxes import add_tax
+
+print(add_tax(1000))
+```
+
+Raisonnement : `import taxes` rend le module accessible via le préfixe `taxes.`. Cela évite toute ambiguïté sur l'origine de la fonction. Au contraire, `from taxes import add_tax` importe seulement la fonction dans l'espace de nommage courant, sans définir le nom `taxes`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="plusieurs-fichiers-2">
+
+À Douala, un projet de livraison contient `couriers.py` et `routes.py` dans le même dossier. En haut de `couriers.py`, on lit `from routes import assign_route`, suivi de `class Courier:`. En haut de `routes.py`, on lit `from couriers import Courier`, suivi de `def assign_route(courier: Courier) -> str:`. Un troisième fichier `main.py` fait `from couriers import Courier`.
+
+Explique pourquoi `main.py` échoue à l'importation, puis propose une organisation en trois fichiers (avec leurs imports) qui supprime le blocage.
+
+<Solution>
+
+Explication : `main.py` lance l'exécution de `couriers.py` depuis la ligne 1. `couriers.py` met immédiatement sa lecture en pause pour charger `routes.py`, avant même d'atteindre `class Courier:`. Quand `routes.py` exécute `from couriers import Courier`, la classe `Courier` n'existe pas encore dans `couriers.py`, ce qui déclenche `ImportError`.
+
+Organisation corrigée en trois fichiers :
+
+1. Créer `models.py` contenant uniquement `class Courier:` (sans importer `routes`).
+2. Dans `routes.py`, écrire `from models import Courier` puis `def assign_route(courier: Courier) -> str:`.
+3. Dans `couriers.py`, importer `from models import Courier` et `from routes import assign_route`.
+
+Raisonnement : `models.py` ne dépend de personne, donc `routes.py` et `couriers.py` peuvent l'importer sans créer de boucle.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un fichier `.py` est un module doté de son propre espace de nommage. Nomme-le en minuscules selon PEP 8.
+- Choisis `import module` ou `from module import nom_precis`, utilise `as` pour créer un alias, et évite `from module import *`.
+- Range tes imports en haut du fichier en trois groupes : bibliothèque standard, bibliothèques tierces et modules locaux. Sépare-les par une ligne vide.
+- Python n'exécute le code d'un module qu'une seule fois lors de son premier import dans la session.
+- Casse les imports circulaires en déplaçant les définitions partagées dans un troisième fichier.
+
+</Notion>
+
+[^python-doc-modules]: Python Software Foundation, [« 6. Modules — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/modules.html) (anglais), consultée le 17 décembre 2026.
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.
+[^python-faq-programming]: Python Software Foundation, [« Programming FAQ — Python 3.15.3 documentation »](https://docs.python.org/3/faq/programming.html) (anglais), consultée le 17 décembre 2026.

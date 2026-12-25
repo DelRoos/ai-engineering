@@ -1,7 +1,7 @@
 """Pilote la production du contenu par Gemini (via Antigravity), une étape à la fois, et la contrôle.
 
 Chaque appel à Gemini part d'une session neuve et reçoit seulement ce qu'il lui faut. Tout
-est gardé dans le dépôt de fabrication : consigne, flux et session brute de Gemini (avec ses
+est gardé dans le dossier `fabrication/` : consigne, flux et session brute de Gemini (avec ses
 réflexions), fichiers produits, versions successives, rapports de contrôle.
 
 Usage :
@@ -93,7 +93,7 @@ def ecrire_etat(fiche: Fiche, etat: dict) -> None:
 
 
 def enregistrer_fabrication(message: str) -> None:
-    """Commit dans le dépôt de fabrication : chaque étape laisse une trace datée."""
+    """Commit dans le dossier `fabrication/` : chaque étape laisse une trace datée."""
     depot = dossier_fabrication()
     if not (depot / ".git").exists():
         return

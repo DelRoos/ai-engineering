@@ -1,0 +1,256 @@
+<Notion id="parcourir-dict" titre="Parcourir un dictionnaire">
+
+Au marché de Sandaga, à Dakar, Fatou ferme son étal le soir. Elle veut afficher la liste de ses beignets et calculer la recette totale du jour. Dans son cahier Python, les ventes sont rangées dans un **dictionnaire** (*dictionary*). Chaque parfum sert de clé, et le montant encaissé sert de valeur. Jusqu'ici, tu as lu une clé précise quand tu connaissais son nom exact. Comment traiter toutes les entrées d'un coup, sans connaître chaque nom à l'avance ?
+
+Tu pourrais écrire une ligne par produit, mais cette solution casse vite. Dès que Fatou ajoute un nouveau parfum, il faut modifier le programme. Python permet heureusement de parcourir tout un dictionnaire avec une boucle `for`. Tu peux lire uniquement les clés, uniquement les valeurs, ou les deux ensemble. Chaque choix répond à un besoin précis et repose sur un mécanisme simple.
+
+Quand tu écris `for key in sales:`, Python parcourt directement les clés du dictionnaire[^python-library-stdtypes]. Cette écriture est un raccourci pour `for key in sales.keys():`. Tu n'obtiens donc que les noms des produits, jamais leurs montants. Tu peux ensuite lire `sales[key]` dans la boucle pour retrouver la valeur. Cette approche fonctionne, mais elle oblige Python à chercher chaque clé une seconde fois.
+
+Pour travailler uniquement sur les montants, appelle la méthode `values()` sur le dictionnaire[^python-library-stdtypes]. Elle donne accès à toutes les valeurs, sans leurs clés. C'est idéal pour additionner une recette ou chercher le plus gros montant. Tu peux aussi vérifier avec `in` si un nombre précis figure dans les valeurs. La méthode `values()` évite de manipuler des clés dont tu n'as pas besoin.
+
+Souvent, tu as besoin du nom du produit et de son montant en même temps. Dans ce cas, utilise la méthode `items()`[^python-tutorial-datastructures]. Elle fournit chaque paire `(cle, valeur)` sous forme d'un **tuple** (une suite ordonnée et non modifiable de valeurs).
+
+Comme tu as déjà vu l'unpacking (déballage), tu peux écrire `for flavor, amount in sales.items():`[^python-tutorial-datastructures]. À chaque tour de boucle, Python extrait le tuple `(cle, valeur)` suivant. Il range la clé dans `flavor` et la valeur dans `amount`. Tu évites ainsi de chercher `sales[flavor]` à chaque ligne. Le code devient plus court, plus lisible et plus direct.
+
+Tu te demandes peut-être dans quel ordre Python sort les éléments d'un dictionnaire. Depuis Python 3.7, l'ordre d'insertion est garanti lors du parcours[^python-library-stdtypes]. Le premier produit ajouté sort en premier, et le dernier sort en dernier. Mettre à jour la valeur d'une clé déjà présente ne change pas sa place. Cet ordre stable rend les affichages prévisibles pour l'utilisateur.
+
+Un détail important explique comment ces méthodes fonctionnent en mémoire. `keys()`, `values()` et `items()` ne fabriquent pas une nouvelle liste copiée du dictionnaire. Elles renvoient chacune une **vue** (*dictionary view*), un objet léger qui regarde directement le dictionnaire d'origine[^python-library-stdtypes]. Si tu ajoutes ou modifies un produit, une vue déjà créée reflète ce changement aussitôt. Tu économises ainsi de la mémoire, même sur un grand dictionnaire.
+
+Pense à la vitrine vitrée de l'étal de Fatou au marché. Regarder par `keys()`, c'est ne lire que les étiquettes des plats. Regarder par `values()`, c'est ne voir que les tas de pièces de monnaie. Regarder par `items()`, c'est voir chaque étiquette posée devant son tas de pièces. Si Fatou retire un plat de l'étal, la vitrine montre aussitôt l'étal à jour. Elle n'a pas besoin de refaire une photo pour cela.
+
+Cette analogie a toutefois une limite importante en Python. Dans la vraie vie, tu peux ajouter ou retirer un plat pendant que quelqu'un compte. En Python, ajouter ou supprimer des clés pendant le parcours d'une vue perturbe l'itération[^python-library-stdtypes]. Python peut rater des entrées ou arrêter le programme. Il lève alors une erreur **RuntimeError** (une erreur d'exécution qui signale une opération impossible pendant que le code tourne).
+
+En revanche, modifier la valeur d'une clé déjà présente pendant la boucle ne change pas la taille du dictionnaire. C'est quand tu ajoutes ou retires une clé que la structure interne bouge. Pour filtrer ou nettoyer un dictionnaire, il faut donc séparer les étapes. Tu peux d'abord lister les clés à retirer, puis les supprimer après la boucle. Tu peux aussi construire un nouveau dictionnaire vide et y copier uniquement les entrées voulues.
+
+![Schéma comparant les trois façons de parcourir un dictionnaire : for k in sales ou .keys() renvoie les clés seules, .values() renvoie les valeurs, et .items() renvoie les paires (clé, valeur).](./assets/parcourir-dict-schema.svg)
+
+Voyons d'abord comment utiliser ces trois parcours sur les ventes d'une journée à Sandaga.
+
+<Exemple titre="Afficher le bilan des ventes avec keys, values et items">
+
+```python title="bilan_sandaga.py"
+# Recettes du jour en FCFA par parfum de beignet
+sales = {
+    "mil": 4500,
+    "niebe": 6000,
+    "banane": 3500,
+}
+
+# 1. Parcourir les clés directement
+print("Produits vendus :")
+for flavor in sales:
+    print("-", flavor)
+
+# 2. Parcourir les valeurs pour calculer le total
+total = 0
+for amount in sales.values():
+    total += amount
+print("Recette totale :", total, "FCFA")
+
+# 3. Parcourir les paires (clé, valeur) avec items()
+print("Détail par produit :")
+for flavor, amount in sales.items():
+    print(f"{flavor} : {amount} FCFA")
+```
+
+```text
+Produits vendus :
+- mil
+- niebe
+- banane
+Recette totale : 14000 FCFA
+Détail par produit :
+mil : 4500 FCFA
+niebe : 6000 FCFA
+banane : 3500 FCFA
+```
+
+Les trois boucles suivent exactement l'ordre d'insertion : `"mil"`, puis `"niebe"`, puis `"banane"`. Tu remarques aussi que `sum(sales.values())` donnerait le même total en une seule ligne.
+
+</Exemple>
+
+Dans un programme réel, Ibrahima, le neveu de Fatou, veut souvent nettoyer le dictionnaire des stocks le soir. Par exemple, il veut retirer tous les parfums dont le stock est tombé à zéro. S'il supprime une clé directement dans la boucle `for`, Python bloque l'exécution. Voici la bonne méthode pour éviter ce piège.
+
+<Exemple titre="Nettoyer un dictionnaire sans modifier sa taille pendant la boucle">
+
+```python title="nettoyer_stock.py"
+# Stock restant en fin de journée
+stock = {
+    "mil": 12,
+    "niebe": 0,
+    "banane": 5,
+    "gingembre": 0,
+}
+
+# Étape 1 : repérer les clés à retirer dans une liste à part
+to_remove = []
+for flavor, quantity in stock.items():
+    if quantity == 0:
+        to_remove.append(flavor)
+
+# Étape 2 : supprimer ces clés après la fin du parcours
+for flavor in to_remove:
+    del stock[flavor]
+
+print("Stock restant :", stock)
+```
+
+```text
+Stock restant : {'mil': 12, 'banane': 5}
+```
+
+Ici, le repérage et la suppression sont séparés en deux boucles distinctes. Le dictionnaire `stock` ne change donc jamais de taille pendant son propre parcours. Tu peux aussi créer un nouveau dictionnaire et n'y copier que les articles encore en stock.
+
+</Exemple>
+
+Les vues renvoyées par `keys()`, `values()` et `items()` ont deux autres propriétés utiles. Elles restent liées au dictionnaire en direct, et elles acceptent le test d'appartenance `in`[^python-library-stdtypes]. Cela permet de vérifier si une valeur précise figure dans le dictionnaire. Un simple `valeur in d` ne cherche que dans les clés, jamais dans les valeurs.
+
+<Exemple titre="Observer une vue dynamique et tester une valeur avec in">
+
+```python title="vue_dynamique.py"
+prices = {"mil": 100, "niebe": 150}
+
+# Création d'une vue sur les valeurs avant modification
+price_view = prices.values()
+print("Avant ajout :", list(price_view))
+
+# Ajout d'un nouveau produit dans le dictionnaire
+prices["banane"] = 200
+print("Après ajout :", list(price_view))
+
+# Tester si un tarif de 150 FCFA existe dans les valeurs
+print("Tarif 150 présent ?", 150 in prices.values())
+print("Tarif 500 présent ?", 500 in prices.values())
+```
+
+```text
+Avant ajout : [100, 150]
+Après ajout : [100, 150, 200]
+Tarif 150 présent ? True
+Tarif 500 présent ? False
+```
+
+Tu vois que `price_view` contient `200` après l'ajout, même sans avoir rappelé `prices.values()`. L'opérateur `in` sur `prices.values()` permet aussi de vérifier directement la présence d'un prix.
+
+</Exemple>
+
+Deux erreurs reviennent très souvent quand on débute avec les boucles sur les dictionnaires.
+
+<Erreur titre="RuntimeError: dictionary changed size during iteration">
+
+Tu ajoutes ou supprimes une clé dans un dictionnaire pendant que tu le parcours avec `for`.
+
+```python title="erreur_taille.py"
+stock = {"mil": 12, "niebe": 0, "banane": 5}
+
+for flavor in stock:
+    if stock[flavor] == 0:
+        del stock[flavor]
+```
+
+```text
+RuntimeError: dictionary changed size during iteration
+```
+
+**Cause** : Python interdit d'ajouter ou de retirer des entrées pendant qu'une boucle parcourt le dictionnaire[^python-library-stdtypes]. Changer seulement la valeur d'une clé existante (`stock[flavor] = 10`) reste possible, car la taille ne bouge pas.
+
+**Correction** : parcours une liste figée des clés avec `for flavor in list(stock.keys()):`. Tu peux aussi collecter les clés à supprimer dans une liste, puis utiliser `del` après la boucle.
+
+</Erreur>
+
+<Erreur titre="ValueError: too many values to unpack (expected 2)">
+
+Tu veux récupérer la clé et la valeur en même temps, mais tu oublies `.items()` après le dictionnaire.
+
+```python title="erreur_items.py"
+prices = {"mil": 100, "niebe": 150}
+
+for flavor, price in prices:
+    print(flavor, price)
+```
+
+```text
+ValueError: too many values to unpack (expected 2)
+```
+
+**Cause** : sans `.items()`, la boucle `for` ne fournit que les clés une par une (`"mil"`, puis `"niebe"`). Python essaie alors de découper la chaîne `"mil"` en deux variables (`flavor` et `price`). Comme `"mil"` contient trois lettres, ce déballage échoue avec une `ValueError`.
+
+**Correction** : ajoute `.items()` dès que tu veux récupérer la clé et la valeur dans deux variables après `for` : `for flavor, price in prices.items():`[^python-tutorial-datastructures].
+
+</Erreur>
+
+Vérifie maintenant que tu sais choisir le bon parcours et éviter ces pièges.
+
+<MiniExercice id="parcourir-dict-1">
+
+À Abidjan, Aminata vend du jus de gingembre, de bissap et de tamarin. Elle range sa recette du jour dans `revenue = {"gingembre": 8500, "bissap": 12000, "tamarin": 6500}`. Écris un script qui parcourt `revenue` avec `.items()`. Il doit afficher le total des ventes et le nom du jus le plus rentable.
+
+<Solution>
+
+Il faut parcourir les paires `(jus, montant)` avec `revenue.items()`. Cela permet d'additionner les montants et de retenir la clé associée au plus grand montant.
+
+```python
+revenue = {"gingembre": 8500, "bissap": 12000, "tamarin": 6500}
+
+total = 0
+best_drink = ""
+best_amount = -1
+
+for drink, amount in revenue.items():
+    total += amount
+    if amount > best_amount:
+        best_amount = amount
+        best_drink = drink
+
+print("Total :", total, "FCFA")
+print("Meilleure vente :", best_drink, "avec", best_amount, "FCFA")
+```
+
+On obtient `Total : 27000 FCFA` et `Meilleure vente : bissap avec 12000 FCFA`. Utiliser `.items()` évite d'avoir à relire `revenue[drink]` dans la boucle.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="parcourir-dict-2">
+
+À Bamako, Moussa gère les commandes d'un kiosque dans `orders = {"cafe": 4, "the": 0, "bissap": 3, "eau": 0}`. Il veut garder seulement les boissons commandées au moins une fois, mais son code plante. Explique pourquoi, puis écris une version corrigée qui crée un nouveau dictionnaire `active_orders`.
+
+{/* ne pas exécuter : code volontairement erroné à corriger dans l'exercice */}
+```python
+orders = {"cafe": 4, "the": 0, "bissap": 3, "eau": 0}
+for drink in orders:
+    if orders[drink] == 0:
+        del orders[drink]
+```
+
+<Solution>
+
+Le code plante avec `RuntimeError: dictionary changed size during iteration`. En effet, il supprime des clés dans `orders` pendant que la boucle `for` le parcourt. Pour corriger sans modifier `orders` pendant l'itération, on crée un nouveau dictionnaire vide `active_orders`. On y ajoute ensuite seulement les paires dont la quantité est supérieure à zéro.
+
+```python
+orders = {"cafe": 4, "the": 0, "bissap": 3, "eau": 0}
+active_orders = {}
+
+for drink, quantity in orders.items():
+    if quantity > 0:
+        active_orders[drink] = quantity
+
+print(active_orders)
+```
+
+`active_orders` vaut `{'cafe': 4, 'bissap': 3}`, et aucune erreur n'est levée.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Écrire `for key in d:` parcourt uniquement les clés du dictionnaire, dans l'ordre d'insertion.
+- `d.values()` donne accès aux valeurs seules ; `d.items()` donne les paires `(cle, valeur)` à déballer avec `for key, value in d.items():`.
+- `keys()`, `values()` et `items()` renvoient des vues dynamiques qui reflètent les changements du dictionnaire sans le copier.
+- N'ajoute ni ne supprime jamais de clés dans un dictionnaire pendant que tu le parcours, sinon Python lève `RuntimeError`.
+
+</Notion>
+
+[^python-library-stdtypes]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 9 décembre 2026.
+[^python-tutorial-datastructures]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.

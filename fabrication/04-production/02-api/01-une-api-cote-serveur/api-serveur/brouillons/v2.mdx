@@ -1,0 +1,120 @@
+<Notion id="api-serveur" titre="Une API vue du serveur">
+
+À Kisangani, l'application de la coopérative de Bienvenu photographie une feuille de manioc. Au projet 2, ton modèle tournait hors ligne.
+
+Derrière une API, HTTP masque ton code : tu changes le modèle sans modifier l'application[^rfc-9110]. Tu ajustes aussi un seuil de confiance côté serveur sans réentraîner[^madewithml-serving]. Le compromis : il faut une connexion réseau.
+
+L'application est le **frontend** (interface utilisateur), ton serveur le **backend** (programme serveur). En HTTP classique, le client lance la requête et le serveur répond[^mdn-http-overview]. Ce client peut être un navigateur, une application mobile ou un outil de terminal[^rfc-9110].
+
+HTTP est sans état : deux requêtes successives n'ont pas de lien natif. Des cookies (petits marqueurs d'état) créent toutefois des sessions[^mdn-http-overview]. Chaque requête se comprend isolément[^rfc-9110]. Comme à un guichet de mairie, l'usager redonne son dossier à chaque passage.
+
+### Ce que fait le serveur
+
+Au module 0.5, tu as vu requêtes (`GET`, `POST`), réponses et codes (`1xx`–`5xx`)[^mdn-http-messages][^rfc-9110]. Ici, ton programme passe côté serveur.
+
+Le mot « serveur » désigne la machine ou le programme[^fastapi-run-server]. Le programme ouvre un *socket* (un point de connexion ouvert par le programme)[^python-http-server]. Il écoute sur une adresse IP et un port : `80` par défaut en `http`, `443` en `https`[^rfc-9110].
+
+Le serveur accepte chaque connexion et lit la requête[^rfc-9110]. Il la confie à un gestionnaire (le code qui la traite), qui analyse requête et en-têtes[^python-http-server]. Il construit la réponse : ligne d'état, en-têtes, ligne vide et corps. Dans un en-tête `Nom: valeur`, seul le **nom** ignore les majuscules[^mdn-http-messages].
+
+### Adresses d'écoute et outils serveur
+
+`127.0.0.1` (`localhost`, boucle locale) reste interne à ton PC[^rfc-6890][^python-http-server]. Écouter sur `0.0.0.0` utilise toutes les adresses IP de la machine[^fastapi-run-server]. C'est une adresse d'écoute : on n'appelle jamais `0.0.0.0`.
+
+En Python, ASGI est la norme entre un serveur web et un **framework** (outils structurant ton code). Elle permet de changer de serveur sans réécrire ton application[^asgi-intro]. Uvicorn est un programme serveur conforme à ASGI ; par défaut, il écoute sur `127.0.0.1` (port `8000`)[^uvicorn-settings]. FastAPI est le framework qui construit ton application selon cette norme[^fastapi-run-server]. Tu l'utiliseras dès la leçon suivante.
+
+<Exemple titre="Observer un échange local avec curl -v">
+
+Sous Windows, utilise le terminal Ubuntu (WSL) : dans PowerShell, `curl` est un autre programme. Crée un dossier `test-api` avec ce fichier fictif :
+
+```json title="diagnostic.json"
+{"parcelle": "Kisangani-Nord", "diagnostic": "sain", "confiance": 0.94}
+```
+
+Par défaut, `http.server` sert le dossier courant sur toutes les adresses IP de la machine (port `8000`). Entre dans `test-api` et limite-le à `127.0.0.1` (`localhost`)[^python-http-server] :
+
+```bash
+cd test-api
+python -m http.server --bind 127.0.0.1 8000
+```
+
+Ce terminal 1 reste occupé. Dans un terminal 2, appelle `/diagnostic.json` (le fichier du dossier) avec `curl -v`[^python-http-server][^everything-curl-verbose] :
+
+```bash
+curl -v http://127.0.0.1:8000/diagnostic.json
+```
+
+Sortie réelle observée (les versions et les dates varient) :
+
+```text
+*   Trying 127.0.0.1:8000...
+* Connected to 127.0.0.1 (127.0.0.1) port 8000
+* using HTTP/1.x
+> GET /diagnostic.json HTTP/1.1
+> Host: 127.0.0.1:8000
+> User-Agent: curl/8.11.0
+> Accept: */*
+>
+* HTTP 1.0, assume close after body
+< HTTP/1.0 200 OK
+< Server: SimpleHTTP/0.6 Python/3.13.4
+< Date: Wed, 26 Nov 2026 18:45:08 GMT
+< Content-type: application/json
+< Content-Length: 72
+<
+{"parcelle": "Kisangani-Nord", "diagnostic": "sain", "confiance": 0.94}
+```
+
+Les lignes `*` sont des informations de `curl`, pas du HTTP. `>` marque les en-têtes envoyés, `<` ceux reçus ; le corps va sur `stdout` (sortie standard)[^curl-manpage]. `* Connected to` montre IP et port ; la ligne `<` vide termine les en-têtes[^everything-curl-verbose].
+
+Par défaut, `http.server` répond en `HTTP/1.0`, même si `curl` demande `HTTP/1.1`[^python-http-server]. `Content-type: application/json` indique le format JSON du corps[^mdn-http-messages].
+
+Le terminal 1 journalise chaque appel (arrête ensuite avec `Ctrl+C`) :
+
+```text
+127.0.0.1 - - [26/Nov/2026 18:45:08] "GET /diagnostic.json HTTP/1.1" 200 -
+```
+
+</Exemple>
+
+### Erreurs de connexion courantes
+
+- **Connexion refusée (`curl` code `7`)**[^curl-manpage]. `curl` affiche `curl: (7) Failed to connect to 127.0.0.1 port 8001 ...: Could not connect to server`. Vérifie que le serveur tourne, l'hôte, le port ou un pare-feu[^everything-curl-exitcode]. Python traduit `ECONNREFUSED` en `ConnectionRefusedError`[^python-errno], souvent emballée par la bibliothèque cliente (comme `requests`).
+- **Port déjà utilisé (`EADDRINUSE`)**[^python-errno] : arrête le serveur précédent avec `Ctrl+C`, ou passe un autre port[^python-http-server].
+- **Injoignable depuis un téléphone** : distingue l'adresse **d'écoute** (`0.0.0.0`) et celle **à appeler** (IP du PC). Utilise `--bind 0.0.0.0` avec `http.server`[^python-http-server], ou `--host 0.0.0.0` avec Uvicorn (leçon suivante)[^uvicorn-settings]. Ouvre cette IP (ex. `192.168.x.y`) dans le navigateur du téléphone, sur le même réseau. Comment trouver cette IP : TODO(vérifier): commande pour trouver l'IP locale du PC. Limite WSL2 : par défaut, un serveur WSL reste injoignable sur le réseau local sans réglage Windows. TODO(vérifier): réglage réseau de WSL2. En attendant, teste depuis ton PC.
+
+<Attention>
+
+Sur `0.0.0.0`, tout appareil du même réseau local (cybercafé, campus) peut appeler ton serveur. `http.server` expose tout ton dossier et suit les liens symboliques (des fichiers extérieurs peuvent être servis). Évite `http.server` en production : ses contrôles sont basiques[^python-http-server]. Ouvre `0.0.0.0` seulement le temps du test, sur un réseau de confiance.
+
+Relis toute sortie `curl -v` avant partage : elle peut contenir des secrets[^curl-manpage].
+
+</Attention>
+
+<MiniExercice id="api-serveur-1">
+
+1. À Kisangani, le développeur lance `curl -v`. Il lit `> POST /diagnostics HTTP/1.1`, puis `< HTTP/1.1 201 Created` et une ligne vide. Donne méthode, rôle, chemin et sens de `201 Created` (`1xx`–`5xx`). Que marquent `>`, `<` et la ligne vide ?
+2. Il lance son serveur sur `127.0.0.1` (port `8000`). Il tente de l'ouvrir depuis le navigateur de son téléphone, sur le même réseau : échec. Donne la cause, l'adresse d'écoute et l'adresse à appeler.
+
+<Solution>
+
+1. `POST` envoie des données vers `/diagnostics`. `201` (`Created`) est en `2xx` (succès : ressource créée)[^rfc-9110]. `>` marque les en-têtes envoyés, `<` ceux reçus ; la ligne vide les termine.
+2. `127.0.0.1` (`localhost`) n'accepte que le PC. Écoute sur `0.0.0.0` (`--bind 0.0.0.0` pour `http.server`, `--host 0.0.0.0` pour Uvicorn). Ouvre ensuite l'IP locale du PC (ex. `http://192.168.x.y:8000`) dans le navigateur du téléphone.
+
+</Solution>
+</MiniExercice>
+
+</Notion>
+
+[^mdn-http-overview]: MDN Web Docs (Mozilla), [« Un aperçu de HTTP - HTTP | MDN »](https://developer.mozilla.org/fr/docs/Web/HTTP/Overview) (français), consultée le 26 novembre 2026.
+[^mdn-http-messages]: MDN Web Docs (Mozilla), [« Messages HTTP - HTTP | MDN »](https://developer.mozilla.org/fr/docs/Web/HTTP/Guides/Messages) (français), consultée le 26 novembre 2026.
+[^rfc-9110]: Internet Engineering Task Force (IETF), [« RFC 9110 - HTTP Semantics »](https://datatracker.ietf.org/doc/html/rfc9110) (anglais), consultée le 26 novembre 2026.
+[^madewithml-serving]: Goku Mohandas / Anyscale, [« Model Serving - Made With ML by Anyscale »](https://madewithml.com/courses/mlops/serving/) (anglais), consultée le 26 novembre 2026.
+[^rfc-6890]: Internet Engineering Task Force (IETF), [« RFC 6890 - Special-Purpose IP Address Registries »](https://datatracker.ietf.org/doc/html/rfc6890) (anglais), consultée le 26 novembre 2026.
+[^python-http-server]: Python Software Foundation, [« http.server --- HTTP servers — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/library/http.server.html) (français), consultée le 26 novembre 2026.
+[^asgi-intro]: ASGI Team, [« Introduction — ASGI 3.0 documentation »](https://asgi.readthedocs.io/en/latest/introduction.html) (anglais), consultée le 26 novembre 2026.
+[^fastapi-run-server]: Sebastián Ramírez (FastAPI), [« Run a Server Manually - FastAPI »](https://fastapi.tiangolo.com/deployment/manually/) (anglais), consultée le 26 novembre 2026.
+[^uvicorn-settings]: Uvicorn (Kludex/uvicorn), [« Settings - Uvicorn »](https://www.uvicorn.dev/settings/) (anglais), consultée le 26 novembre 2026.
+[^everything-curl-exitcode]: Daniel Stenberg (everything curl), [« Exit code - everything curl »](https://everything.curl.dev/cmdline/exitcode.html) (anglais), consultée le 26 novembre 2026.
+[^python-errno]: Python Software Foundation, [« errno — Standard errno system symbols — Python 3.15.2 documentation »](https://docs.python.org/3/library/errno.html) (anglais), consultée le 26 novembre 2026.
+[^curl-manpage]: Daniel Stenberg (curl), [« curl - How To Use »](https://curl.se/docs/manpage.html) (anglais), consultée le 26 novembre 2026.
+[^everything-curl-verbose]: Daniel Stenberg (everything curl), [« Verbose - everything curl »](https://everything.curl.dev/usingcurl/verbose) (anglais), consultée le 26 novembre 2026.

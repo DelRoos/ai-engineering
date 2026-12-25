@@ -1,0 +1,283 @@
+<Notion id="defaut-modifiable" titre="Le piège des valeurs par défaut modifiables">
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets et du bissap. Son neveu Ibrahima tient les comptes sur son ordinateur portable. Pour noter les achats de chaque client, il écrit une fonction qui ajoute un article à une commande. Quand un client arrive sans panier déjà commencé, la fonction doit créer une nouvelle liste vide.
+
+Ibrahima choisit d'écrire `def add_sale(item, order=[]):`. Au premier client, tout fonctionne comme prévu. Mais un deuxième client arrive sans liste existante. Ses beignets s'ajoutent alors à la commande du premier client. Pourquoi deux clients se retrouvent-ils dans la même liste ?
+
+Ce comportement vient du piège du **mutable default** (en français : valeur par défaut modifiable). Python évalue les valeurs par défaut au moment du `def`, et non à chaque appel[^python-doc-controlflow-en]. Quand cette valeur est un nombre ou une chaîne, cela passe inaperçu. Quand c'est une liste ou un dictionnaire, ce détail provoque un bug silencieux.
+
+### Pourquoi la liste est partagée entre les appels
+
+Beaucoup de programmeurs pensent que Python fabrique une liste neuve à chaque appel[^python-doc-faq-en]. En réalité, il ne le fait pas[^python-doc-faq-en]. Quand il exécute la ligne `def`, Python crée l'objet par défaut une seule fois[^python-doc-compound-stmts-en]. Il attache ensuite cet objet directement à la fonction.
+
+Chaque appel qui omet le deuxième argument reçoit une référence vers ce même objet[^python-doc-faq-en]. Si la fonction appelle `.append()`, elle modifie cet objet unique[^python-doc-compound-stmts-en]. Au prochain appel, Python ne repart pas de zéro. Il réutilise cette liste qui contient déjà les anciens éléments[^python-doc-faq-en].
+
+Voici le déroulé exact en mémoire, étape par étape :
+
+1. Au chargement du script, Python lit `def add_sale(item, order=[]):`. Il crée une liste vide `[]` et l'attache au paramètre `order`[^python-doc-compound-stmts-en].
+2. Au premier appel `add_sale("mil")`, aucun deuxième argument n'est donné. Python pointe `order` vers cette liste unique et ajoute `"mil"`.
+3. Au deuxième appel `add_sale("bissap")`, `order` manque encore. Python pointe `order` vers la même liste, qui contient déjà `"mil"`[^python-doc-faq-en].
+4. L'ajout de `"bissap"` donne `['mil', 'bissap']` dans cet objet partagé.
+
+En revanche, si tu passes ta propre liste `add_sale("mil", my_list)`, tout change. Python n'utilise pas la valeur par défaut. Il travaille uniquement sur `my_list`, et la liste cachée du `def` reste intacte.
+
+C'est exactement ce qui arrive au stand de Fatou. Imagine un seul panier posé à la caisse, étiqueté « panier par défaut ». Un client arrive sans sac et Fatou oublie de vider ce panier. Le client suivant repart alors avec les beignets du précédent. En Python, ce panier reste caché dans la définition de la fonction.
+
+Cette analogie a tout de même une limite. Sur un étal, Fatou voit tout de suite que le panier contient déjà des beignets. Dans un programme, la liste partagée ne se voit pas à l'écran. Le code ne lève aucune erreur et continue de tourner. Tu découvres le problème quand des données d'un client apparaissent chez un autre.
+
+### Modifiable contre immuable
+
+Ce piège touche uniquement tout objet **modifiable** (*mutable*), dont le contenu change en place[^python-doc-faq-en]. Les listes (`[]`) et les dictionnaires (`{}`) en font partie[^python-doc-faq-en]. Les ensembles (`set()`) sont aussi modifiables. Si tu modifies l'objet par défaut, tous les appels suivants verront ce changement[^python-doc-compound-stmts-en].
+
+À l'inverse, un objet **immuable** (*immutable*) comme un entier, une chaîne, un tuple ou `None` est protégé[^python-doc-faq-en]. Tu ne peux pas modifier son contenu en place[^python-doc-faq-en]. Si tu écris `qty = qty + 1`, tu crées seulement un nouvel entier local. La valeur par défaut reste intacte.
+
+Une même fonction peut mélanger plusieurs valeurs par défaut. Par exemple, dans `def add_sale(item, order=None, shop="Sandaga"):`, `shop` est une chaîne immuable. Tu peux donc garder `"Sandaga"` directement après `=`. Tous les objets modifiables (`list`, `dict`, `set`, ou tout autre objet modifiable) demandent la méthode avec `None`[^python-doc-faq-en].
+
+Attention aussi aux alias : écrire `new_order = order` ne copie pas la liste. Et un tuple qui contient une liste, comme `([],)`, reste risqué si tu modifies la liste interne. En pratique, retiens cette règle simple : ne mets jamais une collection modifiable en défaut.
+
+![Schéma comparant une liste par défaut partagée entre deux appels et le patron avec None qui crée une liste neuve à chaque appel](./assets/defaut-modifiable-schema.svg)
+
+Le schéma montre la règle à retenir. Le piège disparaît si la liste est créée dans la fonction, et non sur la ligne `def`. Python propose pour cela une écriture standard dans sa documentation officielle[^python-doc-controlflow-en].
+
+### La solution officielle : `None` comme valeur sentinelle
+
+La bonne pratique consiste à mettre `None` comme valeur par défaut[^python-doc-faq-en]. Ici, `None` sert de **valeur sentinelle** (*sentinel value*). C'est un signal neutre qui signifie « aucune collection fournie ». Comme `None` est un **singleton** immuable, aucun appel ne peut le modifier. L'objet `None` est toujours sûr comme valeur par défaut[^python-doc-faq-en].
+
+Au début de la fonction, tu testes donc `if order is None:`[^python-doc-controlflow-en]. Si le test est vrai, tu crées une nouvelle liste vide `order = []`[^python-doc-controlflow-en]. Chaque appel qui omet `order` exécute cette ligne et reçoit sa propre liste.
+
+Et si l'appelant passe une liste existante, comme `add_sale("bissap", client_order)` ? Alors `order` ne vaut pas `None`. Le test `order is None` est faux, et la fonction complète `client_order`. Au marché, `None` signifie « aucun panier fourni », et Fatou prend un sachet neuf.
+
+<Exemple titre="Exemple 1 : le piège en action au marché de Sandaga">
+
+```python title="piege_commande.py"
+def add_sale(item, order=[]):
+    # Ajoute un article dans la liste par défaut (piège !)
+    order.append(item)
+    return order
+
+
+# Premier client : il commande du mil sans passer de liste
+client_1 = add_sale("mil")
+print("Client 1 :", client_1)
+
+# Deuxième client : il commande du bissap sans passer de liste
+client_2 = add_sale("bissap")
+print("Client 2 :", client_2)
+
+# Les deux variables pointent vers la même liste en mémoire
+print("Même objet ?", client_1 is client_2)
+```
+
+```text
+Client 1 : ['mil']
+Client 2 : ['mil', 'bissap']
+Même objet ? True
+```
+
+</Exemple>
+
+La sortie montre que `client_2` contient aussi `"mil"`. Le test `client_1 is client_2` renvoie `True` : les deux clients partagent exactement la même liste en mémoire. C'est la preuve que la liste `[]` a été créée une seule fois lors du `def`[^python-doc-controlflow-en].
+
+<Exemple titre="Exemple 2 : corriger avec order=None et is None">
+
+```python title="commande_sure.py"
+def add_sale(item, order=None):
+    # Crée une nouvelle liste seulement si rien n'est fourni
+    if order is None:
+        order = []
+    order.append(item)
+    return order
+
+
+# Deux clients sans liste existante reçoivent chacun leur liste
+client_1 = add_sale("mil")
+client_2 = add_sale("bissap")
+print("Client 1 :", client_1)
+print("Client 2 :", client_2)
+print("Même objet ?", client_1 is client_2)
+
+# Un client avec une liste déjà commencée la complète bien
+existing_order = ["beignets"]
+add_sale("jus de gingembre", existing_order)
+print("Commande existante :", existing_order)
+```
+
+```text
+Client 1 : ['mil']
+Client 2 : ['bissap']
+Même objet ? False
+Commande existante : ['beignets', 'jus de gingembre']
+```
+
+</Exemple>
+
+Chaque client sans liste obtient maintenant son propre panier, et `client_1 is client_2` vaut `False`. De plus, la liste `existing_order` passée en argument est bien complétée sans être remplacée. Cette écriture fonctionne aussi bien pour les nouveaux appels que pour les appels avec une collection déjà prête[^python-doc-controlflow-en].
+
+<Exemple titre="Exemple 3 : le même piège avec un dictionnaire">
+
+```python title="stock_piege_et_corrige.py"
+def register_stock_bad(product, qty, stock={}):
+    # Dictionnaire par défaut partagé entre les appels
+    stock[product] = stock.get(product, 0) + qty
+    return stock
+
+
+def register_stock_good(product, qty, stock=None):
+    # Dictionnaire neuf créé à chaque appel sans stock fourni
+    if stock is None:
+        stock = {}
+    stock[product] = stock.get(product, 0) + qty
+    return stock
+
+
+print("Piège jour 1 :", register_stock_bad("beignets", 40))
+print("Piège jour 2 :", register_stock_bad("bissap", 15))
+
+print("Sûr jour 1 :", register_stock_good("beignets", 40))
+print("Sûr jour 2 :", register_stock_good("bissap", 15))
+```
+
+```text
+Piège jour 1 : {'beignets': 40}
+Piège jour 2 : {'beignets': 40, 'bissap': 15}
+Sûr jour 1 : {'beignets': 40}
+Sûr jour 2 : {'bissap': 15}
+```
+
+</Exemple>
+
+Dans `register_stock_bad`, le stock du jour 2 hérite des 40 beignets du jour 1. Avec `register_stock_good`, le stock du jour 2 repart proprement d'un dictionnaire vide. La règle est donc identique pour les dictionnaires et pour les ensembles (`set`).
+
+### Un cas particulier : quand ce partage est voulu
+
+Tu te demandes peut-être pourquoi Python autorise encore cette écriture. La documentation explique que cela vient directement de l'évaluation au `def`[^python-doc-faq-en]. Ce comportement peut même servir volontairement[^python-doc-faq-en].
+
+Pour une fonction lente, certains développeurs placent un dictionnaire privé par défaut pour garder les résultats déjà calculés[^python-doc-faq-en]. Si les mêmes arguments reviennent plus tard, la fonction renvoie la réponse enregistrée sans tout recalculer[^python-doc-faq-en]. Cette technique s'appelle la mise en cache (*memoizing*)[^python-doc-faq-en].
+
+Dans la majorité des scripts, tu n'en auras pas besoin. Retiens donc cette règle simple : n'utilise jamais `[]`, `{}` ou `set()` comme valeur par défaut.
+
+<Erreur titre="La liste vide passée en argument reste vide après l'appel">
+
+**Symptôme :** tu passes une liste vide `my_items = []` à ta fonction. Après l'appel, `my_items` reste pourtant vide.
+
+**Cause :** tu as écrit `if not order:` au lieu de `if order is None:`. En Python, une liste vide `[]` compte comme fausse dans une condition. `if not order:` croit donc qu'aucune liste n'a été fournie et crée une nouvelle liste locale.
+
+**Correction :** teste toujours l'identité avec `is None`, jamais la valeur booléenne :
+
+```python title="test_is_none.py"
+def add_sale(item, order=None):
+    # Teste bien is None et non if not order
+    if order is None:
+        order = []
+    order.append(item)
+    return order
+
+
+my_items = []
+add_sale("arachides", my_items)
+print(my_items)
+```
+
+```text
+['arachides']
+```
+
+</Erreur>
+
+<Erreur titre="Des données d'un ancien appel apparaissent dans un nouveau dictionnaire">
+
+**Symptôme :** tu as corrigé tes listes. Pourtant, un dictionnaire `{}` ou un ensemble `set()` mis par défaut mélange encore les résultats.
+
+**Cause :** tous les conteneurs modifiables suivent la même règle que les listes[^python-doc-faq-en]. Mettre `tags=set()` ou `prices={}` dans un `def` partage ce conteneur entre tous les appels.
+
+**Correction :** applique la même écriture `=None` suivi de `if param is None:` pour les dictionnaires et les ensembles (`stock = {}` ou `tags = set()`).
+
+</Erreur>
+
+<MiniExercice id="defaut-modifiable-1">
+
+Lis ce code attentivement et prédis exactement les trois lignes qu'il va afficher. Vérifie ensuite ta réponse en l'exécutant.
+
+```python title="exercice_tags.py"
+def add_tag(tag, tags=[]):
+    tags.append(tag)
+    return tags
+
+
+print(add_tag("urgent"))
+print(add_tag("frais", ["beignets"]))
+print(add_tag("paye"))
+```
+
+<Solution>
+
+Le code affiche :
+
+```text
+['urgent']
+['beignets', 'frais']
+['urgent', 'paye']
+```
+
+Au premier appel, `add_tag("urgent")` utilise la liste par défaut et ajoute `"urgent"`. Au deuxième appel, tu passes une nouvelle liste `["beignets"]`. La liste par défaut n'est donc pas touchée et l'appel renvoie `['beignets', 'frais']`. Au troisième appel, aucun deuxième argument n'est fourni. Python réutilise la liste par défaut, qui contenait déjà `"urgent"`, et affiche `['urgent', 'paye']`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="defaut-modifiable-2">
+
+Ibrahima a écrit cette fonction pour additionner les dépenses du marché par catégorie. Elle mélange les comptes d'un jour à l'autre. Corrige-la avec `None` et `is None`. Vérifie ensuite que deux appels sans troisième argument restent bien séparés.
+
+```python title="depenses.py"
+def record_expense(category, amount, ledger={}):
+    ledger[category] = ledger.get(category, 0) + amount
+    return ledger
+
+
+day_1 = record_expense("huile", 2500)
+day_2 = record_expense("farine", 4000)
+print("Jour 1 :", day_1)
+print("Jour 2 :", day_2)
+```
+
+<Solution>
+
+Il faut remplacer `ledger={}` par `ledger=None`, puis créer un dictionnaire neuf avec `if ledger is None:`:
+
+```python title="depenses_corrige.py"
+def record_expense(category, amount, ledger=None):
+    # Crée un nouveau dictionnaire si aucun carnet n'est fourni
+    if ledger is None:
+        ledger = {}
+    ledger[category] = ledger.get(category, 0) + amount
+    return ledger
+
+
+day_1 = record_expense("huile", 2500)
+day_2 = record_expense("farine", 4000)
+print("Jour 1 :", day_1)
+print("Jour 2 :", day_2)
+```
+
+```text
+Jour 1 : {'huile': 2500}
+Jour 2 : {'farine': 4000}
+```
+
+Chaque appel sans troisième argument crée maintenant son propre dictionnaire.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Python évalue les valeurs par défaut une seule fois, au moment où il exécute `def`.
+- Tout objet modifiable (`[]`, `{}`, `set()`) mis par défaut est partagé entre les appels.
+- Pour éviter ce piège, mets `None` par défaut et crée l'objet avec `if param is None:`.
+- Teste toujours `is None` et non `if not param:`, pour préserver une collection vide passée en argument.
+
+</Notion>
+
+[^python-doc-controlflow-en]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 6 décembre 2026.
+[^python-doc-faq-en]: Python Software Foundation, [« Programming FAQ — Python 3.15.3 documentation »](https://docs.python.org/3/faq/programming.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-compound-stmts-en]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 6 décembre 2026.

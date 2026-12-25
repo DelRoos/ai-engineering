@@ -1,0 +1,155 @@
+---
+id: "0.1"
+chapitre: 11
+titre: "Aller plus loin avec les fonctions"
+parcours: "00-fondations"
+objectifs: [O4]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-16
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O4** — découper un programme en fonctions typées et documentées.
+- Accepter un nombre variable d'arguments avec `*args` et `**kwargs`, et déballer des collections à l'appel avec `*` et `**`.
+- Restreindre certains paramètres avec `/` (seulement positionnels) et `*` (seulement nommés).
+- Écrire de courtes fonctions anonymes avec `lambda` et passer une fonction en argument (`sorted`, `min`, `max`, `map`, `filter`).
+- Comprendre et écrire des décorateurs avec `@`, `*args`, `**kwargs` et `@functools.wraps`.
+- Annoter les types simples (`int`, `float`, `str`, `bool`, `None`), les collections entre crochets (`list[T]`, `dict[K, V]`, `tuple[...]`) et les unions (`X | None`).
+- Rédiger des docstrings conformes à PEP 257 avec `"""`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 10 du module `0.1` (`def`, `return`, valeurs par défaut et portée LEGB).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+À Dakar, au marché de Sandaga, Fatou et Ibrahima gèrent déjà la caisse du soir avec des fonctions Python. Mais leurs scripts grandissent vite. Fatou veut parfois additionner deux produits, parfois dix, et ajouter des précisions libres sur un reçu. Ibrahima doit aussi trier les ventes, appliquer plusieurs règles de remise sans copier-coller les boucles, et journaliser chaque calcul. Pire : trois semaines plus tard, il relit son code. Il ne sait plus quels types attendent ses fonctions ni ce qu'elles renvoient.
+
+Ce onzième chapitre complète ta maîtrise des fonctions en huit leçons :
+
+- leçon 1 : accepter un nombre variable d'arguments avec `*args` et `**kwargs` ;
+- leçon 2 : imposer des arguments seulement positionnels (`/`) ou seulement nommés (`*`) ;
+- leçon 3 : écrire de courtes fonctions anonymes avec `lambda` ;
+- leçon 4 : passer une fonction en argument (`sorted`, `min`, `max`, `map`, `filter`) ;
+- leçon 5 : transformer une fonction avec un décorateur `@` et `@wraps` ;
+- leçon 6 : annoter les types simples (`int`, `float`, `str`, `bool`, `None`) ;
+- leçon 7 : annoter des listes, dictionnaires, tuples et valeurs optionnelles (`X | None`) ;
+- leçon 8 : documenter proprement tes fonctions avec une docstring PEP 257.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="TypeError : un argument nommé entre en collision ou reçoit plusieurs valeurs">
+
+**Symptôme** : Python lève `TypeError: compute_bill() got multiple values for keyword argument 'discount'` (leçon 1). Il peut aussi signaler que les clés d'un dictionnaire déballé par `**` ne sont pas des chaînes.
+
+**Cause** : une clé du dictionnaire déballé par `**` correspond à un paramètre déjà rempli. Ou bien une clé n'est pas de type `str`.
+
+**Correction** : supprime la clé en double de l'appel ou du dictionnaire. Vérifie aussi que toutes les clés déballées par `**` sont du texte.
+
+</Erreur>
+
+<Erreur titre="TypeError sur un paramètre protégé par / ou *">
+
+**Symptôme** : Python lève `TypeError: ... got some positional-only arguments passed as keyword arguments` ou `TypeError: ... takes N positional arguments but M were given` (leçon 2).
+
+**Cause** : tu as nommé un paramètre placé avant `/`. Ou bien tu as passé par position un paramètre placé après `*` (ou `*args`).
+
+**Correction** : passe par position tout paramètre placé avant `/`, et écris `nom=valeur` pour tout paramètre placé après `*`.
+
+</Erreur>
+
+<Erreur titre="TypeError: 'int' object is not callable dans sorted() ou un appel">
+
+**Symptôme** : Python lève `TypeError: 'int' object is not callable` quand tu passes une fonction à `sorted(..., key=...)` (leçons 3 et 4). Le même message apparaît avec `'tuple'` ou `'NoneType'`.
+
+**Cause** : tu as mis des parenthèses après le nom de la fonction, comme `key=get_length("bissap")`. Ou bien tu as passé une valeur déjà calculée au lieu d'une fonction.
+
+**Correction** : passe le nom de la fonction **sans parenthèses** (`key=get_length`) ou enveloppe l'expression dans `lambda item: ...`.
+
+</Erreur>
+
+<Erreur titre="La fonction décorée renvoie None ou perd son nom">
+
+**Symptôme** : avec un décorateur `@dec`, la fonction renvoie `None` au lieu du résultat attendu (leçon 5). Sinon, `func.__name__` affiche `'wrapper'`.
+
+**Cause** : le `wrapper` appelle `func(*args, **kwargs)` sans renvoyer sa valeur avec `return`, ou le décorateur n'utilise pas `@wraps(func)` du module `functools`.
+
+**Correction** : stocke le résultat dans `result = func(*args, **kwargs)`, termine le `wrapper` par `return result`, et place `@wraps(func)` juste au-dessus de `def wrapper(*args, **kwargs):`.
+
+</Erreur>
+
+<Erreur titre="TypeError: isinstance() argument 2 cannot be a parameterized generic">
+
+**Symptôme** : Python lève `TypeError: isinstance() argument 2 cannot be a parameterized generic` quand tu testes `isinstance(sales, list[int])` (leçons 6 et 7).
+
+**Cause** : les annotations comme `list[int]` ou `dict[str, int]` servent uniquement aux éditeurs et aux vérificateurs de types. `isinstance()` ne vérifie pas chaque élément.
+
+**Correction** : teste `isinstance(sales, list)` puis vérifie les éléments si besoin (ou utilise `isinstance(x, int | None)` pour un type union simple).
+
+</Erreur>
+
+<Erreur titre="ma_fonction.__doc__ vaut None alors que j'ai écrit un texte">
+
+**Symptôme** : `print(ma_fonction.__doc__)` affiche `None` et `help(ma_fonction)` n'affiche aucune documentation (leçon 8).
+
+**Cause** : tu as utilisé un commentaire `#` au lieu de `"""`. Ou bien tu as placé une instruction avant la chaîne.
+
+**Correction** : place la chaîne entourée de trois guillemets doubles (`"""`) en toute première instruction juste sous la ligne `def`.
+
+</Erreur>
+
+<Resume>
+
+- `*args` rassemble les arguments positionnels en surplus dans un `tuple`, et `**kwargs` rassemble les arguments nommés dans un `dict`. À l'appel, `*` et `**` déballent une collection ou un dictionnaire.
+- Dans `def`, `/` rend les paramètres précédents seulement positionnels et `*` rend les suivants seulement nommés (`def f(pos, /, std, *, kwd):`).
+- `lambda parametres: expression` crée une petite fonction anonyme en une seule expression sans `return`, idéale pour `key=` dans `sorted()`, `min()` et `max()`. N'assigne jamais une `lambda` à une variable (PEP 8).
+- En Python, une fonction est un objet : sans parenthèses on la passe comme donnée, avec parenthèses on l'exécute.
+- Un décorateur `@dec` remplace la fonction par une enveloppe (`wrapper(*args, **kwargs)`). Utilise `@functools.wraps(func)` et pense à `return result`.
+- Les annotations de type (`nom: type`, `-> type`, `list[int]`, `dict[K, V]`, `X | None`) aident l'éditeur et les *type checkers* comme `mypy`. Python ne les vérifie pas à l'exécution.
+- Une **docstring** (`"""..."""`) placée en première instruction sous `def` alimente `__doc__` et `help()`.
+- Passe maintenant aux exercices `0.1-ex47` à `0.1-ex51`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `*args` | *arbitrary positional arguments* | Paramètre précédé d'une étoile dans `def` qui rassemble tous les arguments positionnels supplémentaires dans un `tuple` (`()` s'il n'y en a aucun) | « star-argz » |
+| `**kwargs` | *keyword arguments* | Paramètre précédé de deux étoiles en fin de `def` qui rassemble tous les arguments nommés supplémentaires dans un dictionnaire (`{}` s'il n'y en a aucun) | « dabeul-star-ké-ouargz » |
+| alias générique (l', m.) | *generic alias* | Annotation de type paramétrée entre crochets pour préciser le contenu d'une collection (`list[int]`, `dict[str, int]`, `set[str]`) | — |
+| autocomplétion (l', f.) | *autocompletion*, complétion automatique | Fonction de l'éditeur de code qui propose automatiquement la suite d'un nom ou les méthodes d'un type pendant la frappe | — |
+| callback (le) | fonction de rappel | Fonction passée en argument à une autre fonction pour que celle-ci l'appelle au moment voulu | « kôl-bak » |
+| décorateur (le) | *decorator* | Fonction qui reçoit une fonction et renvoie une nouvelle fonction pour la transformer, appliquée avec la syntaxe `@decorateur` | « dé-co-ra-teur » |
+| docstring (la) | *documentation string*, chaîne de documentation | Chaîne littérale placée en première instruction d'une fonction, d'une classe ou d'un module, stockée dans `__doc__` | « dok-string » |
+| fonction anonyme (la) | *anonymous function* | Petite fonction sans nom définie en une seule expression avec `lambda`, souvent passée en argument | — |
+| fonction d'ordre supérieur (la) | *higher-order function* | Fonction qui reçoit une autre fonction en paramètre ou renvoie une fonction en résultat | — |
+| lambda | expression lambda (*lambda expression*) | Mot-clé Python qui crée une fonction anonyme limitée à une seule expression sans `return` (`lambda x: x * 2`) | « lam-da » |
+| Optional | `X \| None` | Ancienne annotation du module `typing` (`Optional[int]`) indiquant qu'une valeur peut être de type `X` ou valoir `None`, remplacée depuis Python 3.10 par `X \| None` | « op-cheu-neul » |
+| paramètre seulement nommé (le) | *keyword-only parameter* | Paramètre placé après `*` (ou `*args`) dans une définition `def`, qui doit obligatoirement être passé par nom (`nom=valeur`) à l'appel | — |
+| paramètre seulement positionnel (le) | *positional-only parameter* | Paramètre placé avant `/` dans une définition `def`, qui ne peut être passé que par position et jamais par nom à l'appel | — |
+| prédicat (le) | *predicate* | Fonction d'un seul argument qui renvoie un booléen (`True` ou `False`) pour tester une condition, par exemple avec `filter()` | — |
+| raw string (la) | chaîne brute | Chaîne préfixée par `r` ou `R` où l'antislash `\` est traité comme un caractère ordinaire | « rô string » |
+| sucre syntaxique (le) | *syntactic sugar* | Écriture courte et plus lisible d'une syntaxe que le langage sait déjà exprimer autrement (comme `@dec` pour `f = dec(f)`) | — |
+| type checker (le) | vérificateur de types | Outil qui analyse le code sans l'exécuter pour vérifier que les types utilisés correspondent aux type hints (`mypy`, etc.) | « taïp tchè-keur » |
+| type hint (le) | annotation de type, *type annotation* | Indication facultative écrite dans le code (`prix: int`, `-> str`) pour préciser le type attendu d'une variable, d'un paramètre ou d'un retour | « taïp hint » |
+| type union (le) | *union type* | Annotation combinant plusieurs types possibles avec la barre verticale (`int \| float`, `str \| None`), équivalente à `typing.Union` | — |
+| unpacking (l', m.) | déballage (*sequence unpacking*) | Déballage d'une collection (`*liste`) ou d'un dictionnaire (`**dico`) en arguments séparés lors d'un appel, ou affectation en une ligne | « eun-pa-king » |
+| wrapper (le) | enveloppe, fonction enveloppe | Fonction imbriquée définie à l'intérieur d'un décorateur pour encadrer l'appel de la fonction d'origine (`*args`, `**kwargs`) | « ra-peur » |
+
+</Vocabulaire>

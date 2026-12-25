@@ -1,0 +1,259 @@
+<Notion id="parametres-speciaux" titre="Des arguments seulement positionnels ou seulement nommés">
+
+Au marché de Sandaga, à Dakar, Fatou et son neveu Ibrahima gèrent les ventes avec plusieurs fonctions Python. Un matin, Ibrahima relit une ligne écrite la veille : `apply_discount(5000, 10, True, False)`. Que signifient ces deux booléens à la fin de l'appel ? Impossible de le deviner sans ouvrir la définition de la fonction. Pire encore : s'il inverse `True` et `False`, le programme calcule un mauvais montant sans signaler d'erreur.
+
+Dans un autre fichier, Fatou rencontre le problème inverse. Elle a écrit une fonction `record_sale(product, **details)` pour enregistrer un produit et des détails libres. Quand un client commande un lot dont un détail porte aussi la clé `"product"`, Python s'arrête avec `TypeError`. Ces deux blocages ont une solution simple : restreindre comment l'appelant passe certains arguments.
+
+### Trois zones dans une signature
+
+Par défaut, en Python, un appelant passe chaque argument par position ou en écrivant son nom[^python-doc-controlflow-en]. Cette souplesse est pratique, mais elle devient parfois gênante. Deux symboles facultatifs, `/` et `*`, fixent des règles directement dans la ligne `def`[^python-doc-controlflow-en].
+
+Ces deux marqueurs découpent les paramètres en trois zones fixes, toujours dans le même ordre[^python-doc-controlflow-en] :
+
+```python
+def f(pos1, pos2, /, pos_or_kwd, *, kwd1, kwd2):
+    pass
+```
+
+Voici comment lire cette signature de gauche à droite[^python-doc-controlflow-en] :
+
+- Avant `/` : ce sont des **paramètres seulement positionnels** (*positional-only parameters*). L'appelant les passe dans l'ordre, sans écrire leur nom[^python-doc-controlflow-en].
+- Entre `/` et `*` : ces paramètres restent positionnels ou nommés. L'appelant choisit librement comment les fournir[^python-doc-controlflow-en].
+- Après `*` : ce sont des **paramètres seulement nommés** (*keyword-only parameters*). L'appelant doit écrire `nom=valeur`[^python-doc-controlflow-en].
+
+Tu n'es pas obligé d'utiliser les deux symboles en même temps. Une fonction peut contenir uniquement `/`, uniquement `*`, les deux, ou aucun des deux[^python-doc-controlflow-en]. Une zone peut aussi être vide. Par exemple, `def f(a, /, *, b):` ne contient aucun paramètre standard entre `/` et `*`.
+
+![Schéma montrant la signature def f(pos1, /, std, *, kwd1): découpée en trois zones : avant / les paramètres sont seulement positionnels (nom interdit), entre / et * ils sont positionnels ou nommés, et après * ils sont seulement nommés (nom exigé).](./assets/parametres-speciaux-schema.svg)
+
+Pense à un bordereau de transfert d'argent à Dakar. Au guichet, les deux premières informations (ton numéro et le montant) vont dans les deux premières cases. Tu les donnes dans l'ordre, sans étiquette particulière. En revanche, les options du bas (reçu papier, notification SMS) ont chacune un nom précis à cocher. L'analogie a une limite : un humain comprendrait si tu nommais le montant. Python, lui, bloque immédiatement l'appel dès qu'une barrière `/` ou `*` n'est pas respectée.
+
+### Imposer les noms d'options avec `*`
+
+Pour rendre des paramètres **seulement nommés**, place le symbole `*` seul dans le `def`. Il se met juste avant le premier paramètre concerné[^python-doc-controlflow-en]. Ce `*` agit comme une barrière : il interdit de passer les paramètres suivants par position[^pep-3102].
+
+Tu as déjà croisé ce principe dans la bibliothèque standard. Par exemple, `sorted(iterable, /, *, key=None, reverse=False)` t'oblige à nommer `key` et `reverse`[^python-doc-functions-en]. Tu ne peux pas écrire `sorted(items, len, True)` par erreur.
+
+Dans la leçon précédente, tu as vu `*args` pour accepter un nombre variable d'arguments positionnels. Tout paramètre écrit après `*args` devient lui aussi automatiquement seulement nommé[^python-doc-controlflow-en]. Mais si ta fonction n'accepte pas un nombre illimité d'arguments, `*args` serait trop large. Écrire `*` tout seul pose le même mur sans capturer d'arguments supplémentaires[^pep-3102].
+
+Un paramètre placé après `*` n'est pas forcément optionnel. S'il n'a pas de valeur par défaut, il devient un paramètre nommé obligatoire[^pep-3102]. L'appelant doit alors le fournir et doit écrire son nom[^pep-3102].
+
+Par exemple, imagine une fonction `compute_delivery(zone, /, weight, *, express)`. Elle calcule des frais de livraison à Dakar. Si `express` n'a pas de valeur par défaut, l'appelant ne peut ni l'oublier, ni le passer par position. Oublier `express=` provoque une `TypeError`. C'est très pratique pour forcer un choix explicite sur une option critique.
+
+<Exemple titre="Forcer des options lisibles avec *">
+
+```python title="remise.py"
+def apply_discount(price, rate, *, is_regular=False, show_detail=False):
+    # Calcule le prix final avec remise éventuelle pour client fidèle
+    extra = 5 if is_regular else 0
+    total_rate = rate + extra
+    final_price = price * (1 - total_rate / 100)
+    if show_detail:
+        print(f"Base : {price} FCFA, remise : {total_rate}%")
+    return int(final_price)
+
+
+# Appel clair : chaque booléen est nommé
+print(apply_discount(5000, 10, is_regular=True, show_detail=True))
+
+# Appel interdit : passer is_regular par position lève une TypeError
+try:
+    apply_discount(5000, 10, True, False)
+except TypeError as error:
+    print(f"Erreur capturée : {error}")
+```
+
+```text
+Base : 5000 FCFA, remise : 15%
+4250
+Erreur capturée : apply_discount() takes 2 positional arguments but 4 were given
+```
+
+La sortie montre que l'appel avec noms fonctionne et reste très lisible. Dès que l'appelant passe les deux booléens par position, Python lève une `TypeError`. Le message indique que la fonction attend 2 arguments positionnels, pas 4.
+
+</Exemple>
+
+### Protéger des paramètres avec `/`
+
+Pour rendre des paramètres **seulement positionnels**, place le symbole `/` juste après eux dans le `def`[^python-doc-controlflow-en]. Tout paramètre à gauche de `/` perd son nom vis-à-vis de l'appelant[^python-doc-controlflow-en]. S'il n'y a pas de `/` dans la signature, aucun paramètre n'est seulement positionnel[^python-doc-controlflow-en].
+
+Cette syntaxe existe depuis Python 3.8 grâce à la PEP 570[^pep-570]. Tu la vois souvent dans l'aide de fonctions intégrées comme `len(object, /)`[^python-doc-functions-en].
+
+Pourquoi interdire à quelqu'un de nommer un paramètre ? Il y a quatre raisons principales[^python-doc-controlflow-en] :
+
+1. Le nom n'apporte rien. Dans `round_fcfa(amount, /)`, écrire `round_fcfa(amount=1250)` rallonge l'appel sans rien clarifier.
+2. Tu veux garder la liberté de renommer le paramètre plus tard. Si personne ne peut écrire `amount=1250`, tu peux le renommer en `value` sans casser les anciens appels[^python-doc-controlflow-en].
+3. Tu veux imposer l'ordre naturel des arguments. L'appelant ne peut pas inverser les paramètres en utilisant leurs noms[^python-doc-controlflow-en].
+4. Tu veux éviter les collisions avec `**kwargs`[^python-doc-controlflow-en].
+
+Regardons ce quatrième cas de près. Suppose que tu écris `def record_sale(product, **details):`. L'appelant passe un dictionnaire déballé qui contient la clé `"product"`. Python essaie d'associer `"product"` au premier paramètre et à `**details`, puis plante avec `TypeError`[^python-doc-controlflow-en]. En ajoutant `/` après `product`, le premier paramètre devient invisible pour les mots-clés. La clé `"product"` peut alors entrer tranquillement dans `**details`[^python-doc-controlflow-en].
+
+<Exemple titre="Éviter une collision avec **kwargs grâce à /">
+
+```python title="caisse_sandaga.py"
+def record_sale(product, /, **details):
+    # Enregistre une vente sans bloquer les clés libres de details
+    print(f"Produit principal : {product}")
+    print(f"Détails reçus : {details}")
+
+
+# Le mot-clé product="beignets chauds" va dans details sans collision
+record_sale("beignets", quantity=10, product="beignets chauds")
+```
+
+```text
+Produit principal : beignets
+Détails reçus : {'quantity': 10, 'product': 'beignets chauds'}
+```
+
+Grâce au `/`, `"beignets"` remplit le paramètre `product` par position. Ensuite, `product="beignets chauds"` entre dans le dictionnaire `details` sans provoquer d'erreur.
+
+</Exemple>
+
+### Combiner les trois zones et choisir la bonne règle
+
+Dans une même fonction, tu peux combiner les trois zones[^python-doc-controlflow-en]. Tu places les seulement positionnels avant `/`, les standards au milieu, et les seulement nommés après `*`[^python-doc-controlflow-en]. Avec `*args` et `**kwargs`, l'ordre reste fixe : `def f(pos, /, std, *args, kwd, **kwargs):`[^python-doc-compound-stmts-en].
+
+Attention à deux règles d'écriture importantes. D'abord, on ne met jamais `*` après `*args`, car `*args` joue déjà le rôle de barrière[^python-doc-controlflow-en]. Ensuite, `*` doit être suivi d'au moins un paramètre, et `/` précédé d'au moins un paramètre[^python-doc-compound-stmts-en]. Python vérifie cet ordre dès la lecture du fichier et lève `SyntaxError` s'il est invalide.
+
+Voici une règle simple pour choisir entre `/`, standard et `*` quand tu conçois une fonction[^python-doc-controlflow-en] :
+
+- Place un paramètre avant `/` si son rôle est évident par sa position. Fais de même si son nom peut changer ou si tu utilises `**kwargs`.
+- Place un paramètre après `*` dès que c'est un booléen. Fais de même pour toute option secondaire dont le nom aide à relire l'appel.
+- Laisse les paramètres courants entre les deux quand l'appelant gagne à choisir librement entre position et nom.
+
+<Exemple titre="Combiner /, standard et * dans un reçu">
+
+```python title="recu.py"
+def format_receipt(order_id, /, amount, *, currency="FCFA", include_tax=False):
+    # Formate un reçu de vente pour la caisse de Fatou
+    tax_note = " (TVA incluse)" if include_tax else ""
+    return f"Commande #{order_id} : {amount} {currency}{tax_note}"
+
+
+# Appels valides : order_id par position, amount libre, options nommées
+print(format_receipt(104, 2500))
+print(format_receipt(105, amount=3000, include_tax=True))
+
+# Appel invalide : order_id ne peut pas être nommé
+try:
+    format_receipt(order_id=106, amount=1500)
+except TypeError as error:
+    print(f"Erreur sur / : {error}")
+```
+
+```text
+Commande #104 : 2500 FCFA
+Commande #105 : 3000 FCFA (TVA incluse)
+Erreur sur / : format_receipt() got some positional-only arguments passed as keyword arguments: 'order_id'
+```
+
+Dans le deuxième appel, `105` passe par position, `amount` par nom, et `include_tax` par nom. En revanche, nommer `order_id=106` échoue aussitôt car `order_id` précède `/`.
+
+</Exemple>
+
+<Erreur titre="TypeError: ... got some positional-only arguments passed as keyword arguments">
+
+Symptôme : Python lève `TypeError` en indiquant qu'un paramètre seulement positionnel a été passé comme argument nommé[^python-doc-controlflow-en].
+
+Cause : Tu as écrit `nom=valeur` à l'appel pour un paramètre placé avant `/` dans le `def`.
+
+Correction : Retire le nom et passe uniquement la valeur par position, au bon rang.
+
+```python
+# Incorrect : format_receipt(order_id=106, amount=1500)
+def format_receipt(order_id, /, amount):
+    return f"#{order_id} : {amount} FCFA"
+
+
+print(format_receipt(106, 1500))
+```
+
+</Erreur>
+
+<Erreur titre="TypeError: ... takes N positional arguments but M were given">
+
+Symptôme : Python lève `TypeError` en disant que la fonction attend moins d'arguments positionnels que tu n'en as donnés[^python-doc-controlflow-en].
+
+Cause : Tu as passé par position un argument destiné à un paramètre situé après `*` (ou après `*args`).
+
+Correction : Écris explicitement `nom=valeur` pour tous les paramètres situés après `*`.
+
+```python
+# Incorrect : compute_fee(2000, True)
+def compute_fee(amount, *, urgent=False):
+    return amount + (500 if urgent else 0)
+
+
+print(compute_fee(2000, urgent=True))
+```
+
+</Erreur>
+
+<MiniExercice id="parametres-speciaux-1">
+
+Observe cette signature :
+
+```python
+def compute(a, /, b, *, c=10):
+    return a + b + c
+```
+
+Sans lancer Python, indique pour chacun des quatre appels suivants s'il réussit (et sa valeur) ou s'il lève `TypeError` :
+
+1. `compute(1, 2, c=3)`
+2. `compute(1, b=2)`
+3. `compute(a=1, b=2)`
+4. `compute(1, 2, 3)`
+
+<Solution>
+
+1. `compute(1, 2, c=3)` réussit et renvoie `6`. `a` est passé par position, `b` par position, et `c` par nom.
+2. `compute(1, b=2)` réussit et renvoie `13`. `a` est passé par position, `b` par nom, et `c` prend `10` par défaut.
+3. `compute(a=1, b=2)` lève une `TypeError`. `a` est avant `/`, donc il est interdit de le nommer.
+4. `compute(1, 2, 3)` lève une `TypeError`. `c` est après `*`, donc il est interdit de le passer par position.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="parametres-speciaux-2">
+
+Écris une fonction `send_receipt(client, /, total, *, channel="sms", urgent=False)`. Elle renvoie `"[sms] Fatou : 3000 FCFA"`, avec `"[URGENT] "` devant si `urgent` vaut `True`.
+
+Appelle-la avec `client` par position, `total=3000` et `channel="whatsapp"`. Vérifie ensuite dans un `try/except TypeError` que `send_receipt(client="Fatou", total=3000)` est refusé.
+
+<Solution>
+
+```python title="envoi_recu.py"
+def send_receipt(client, /, total, *, channel="sms", urgent=False):
+    # Prépare le message de confirmation pour le client
+    prefix = "[URGENT] " if urgent else ""
+    return f"{prefix}[{channel}] {client} : {total} FCFA"
+
+
+print(send_receipt("Fatou", total=3000, channel="whatsapp"))
+
+try:
+    send_receipt(client="Fatou", total=3000)
+except TypeError as error:
+    print(f"Refusé : {error}")
+```
+
+`client` est avant `/`, donc `send_receipt("Fatou", ...)` passe mais `client="Fatou"` lève une `TypeError`. `channel` et `urgent` sont après `*`, ce qui oblige à les nommer.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Tout paramètre placé avant `/` est **seulement positionnel** : son nom est interdit à l'appel.
+- Tout paramètre placé après `*` (ou `*args`) est **seulement nommé** : son nom est obligatoire à l'appel.
+- Les deux marqueurs se combinent toujours dans cet ordre : `def f(pos, /, std, *, kwd):`.
+- Utilise `/` pour protéger une API ou éviter les collisions avec `**kwargs`, et `*` pour clarifier les options.
+
+</Notion>
+
+[^python-doc-controlflow-en]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-functions-en]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-compound-stmts-en]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 16 décembre 2026.
+[^pep-570]: Python Software Foundation, [« PEP 570 – Python Positional-Only Parameters »](https://peps.python.org/pep-0570/) (anglais), consultée le 16 décembre 2026.
+[^pep-3102]: Python Software Foundation, [« PEP 3102 – Keyword-Only Arguments »](https://peps.python.org/pep-3102/) (anglais), consultée le 16 décembre 2026.

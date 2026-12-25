@@ -1,0 +1,218 @@
+<Notion id="os-sys" titre="Parler au système : os et sys">
+
+À Ouagadougou, Moussa automatise l'export des factures d'une coopérative de mangues. Son script tourne sur son PC Windows et sur un serveur Linux. Il ne veut pas écrire le mot de passe de la base dans le code. Il veut aussi passer le nom du fichier à exporter directement depuis le terminal. Comment son programme peut-il dialoguer avec le système qui le lance ?
+
+En Python, deux modules de la bibliothèque standard servent d'intermédiaires avec l'extérieur : `os` et `sys`. Le module `os` parle au système d'exploitation (dossier courant, variables du système)[^python-doc-os]. Le module `sys` parle à l'interpréteur Python lui-même (arguments reçus, version, plateforme, arrêt du script)[^python-doc-sys].
+
+Tu peux voir un script comme un agent au guichet d'une coopérative. En arrivant, il vérifie dans quel bureau il travaille avec `os.getcwd()`. Il lit les consignes affichées au mur via `os.environ`. Il prend ensuite l'ordre de mission du client dans `sys.argv`.
+
+À la fin, il remet le reçu sur `sys.stdout` ou note un incident sur `sys.stderr`. Il ferme enfin le guichet avec `sys.exit()`. Cette image a une limite : en règle générale, un programme ne modifie pas l'environnement du shell qui l'a lancé.
+
+![Schéma des échanges entre le terminal et le script Python : entrées os.getcwd(), os.getenv() et sys.argv, indicateurs sys.platform et sys.version_info, sorties sys.stdout et sys.stderr avec sys.exit](./assets/os-sys-schema.svg)
+
+### Connaître le dossier de travail avec `os.getcwd()`
+
+Quand tu lances un script, Python résout les chemins relatifs à partir du dossier de travail courant. La fonction `os.getcwd()` (*get current working directory*) renvoie ce dossier sous forme de chaîne de caractères[^python-doc-os].
+
+Si ton script lit `ventes.csv` sans chemin absolu, Python le cherche dans le dossier renvoyé par `os.getcwd()`. Ce dossier dépend de l'endroit d'où tu lances la commande. Si tu tapes `python3 scripts/export.py` depuis ton dossier personnel, `os.getcwd()` renvoie ton dossier personnel, pas `scripts`. Afficher ce dossier au démarrage aide vite à comprendre une erreur `FileNotFoundError`.
+
+Au chapitre 13, tu as déjà vu `os.listdir()`, `os.walk()` et `os.makedirs()` pour explorer et créer des dossiers. Ici, `os.getcwd()` sert surtout à situer le contexte d'exécution du script.
+
+### Lire les variables d'environnement avec `os.environ` et `os.getenv()`
+
+Une **variable d'environnement** (*environment variable*) est une paire clé-valeur stockée par le système pour le programme en cours. On y range souvent un mode d'exécution (`test` ou `production`) ou une clé secrète. Garder ces réglages hors du code source évite de publier un mot de passe sur Git par erreur. Cela permet aussi de changer de configuration entre ton PC et le serveur sans modifier le script.
+
+En Python, `os.environ` est un objet de correspondance (*mapping*) qui s'utilise comme un dictionnaire de chaînes de caractères. Il est capturé au premier import du module `os`, en général au démarrage de Python. Si l'environnement change ensuite via `os.putenv()`, `os.environ` ne le voit pas. En revanche, modifier `os.environ` directement dans ton script reste visible pour la suite de ton programme[^python-doc-os].
+
+Attention à deux pièges fréquents avec `os.environ`. D'abord, sous Windows natif, Python convertit les clés en majuscules à la lecture, à l'écriture ou à la suppression. Écrire `os.environ["coop_mode"]` sous Windows crée en réalité la clé `"COOP_MODE"`[^python-doc-os]. Sous Ubuntu dans WSL, la casse reste exacte : `"coop_mode"` et `"COOP_MODE"` sont deux clés distinctes. Ensuite, accéder par crochets (`os.environ["MA_CLE"]`) lève une erreur `KeyError` si la variable n'existe pas.
+
+Pour éviter ce plantage, utilise `os.getenv(cle, defaut=None)`. Cette fonction renvoie la valeur de la variable si elle existe, ou la valeur par défaut sinon (`None` par défaut)[^python-doc-os].
+
+### Identifier le système et la version : `sys.platform`, `os.name` et `sys.version`
+
+Un même script doit parfois adapter un chemin ou une commande selon l'ordinateur. Python fournit trois indicateurs simples pour cela.
+
+- `os.name` donne la grande famille du système d'exploitation : `'posix'` sur Linux, macOS et WSL, ou `'nt'` sur Windows natif[^python-doc-os].
+- `sys.platform` donne un détail plus fin[^python-doc-os]. Elle renvoie `'linux'` sous Linux et WSL, `'win32'` sous Windows (même 64 bits), et `'darwin'` sous macOS[^python-doc-sys].
+- `sys.version` contient une chaîne lisible avec la version de Python et des détails de compilation[^python-doc-sys].
+
+La documentation officielle déconseille d'analyser la chaîne `sys.version` pour tester la version en code. Utilise plutôt `sys.version_info`, un tuple de cinq composants (`major`, `minor`, `micro`, `releaselevel`, `serial`). Tu peux comparer ce tuple directement, comme `sys.version_info >= (3, 11)`, ou lire `sys.version_info.major`[^python-doc-sys].
+
+<Exemple titre="Exemple 1 : inspecter le contexte système et lire l'environnement">
+
+```python title="inspect_env.py"
+import os
+import sys
+
+# Dossier de travail courant (non vide)
+current_dir = os.getcwd()
+print("Dossier valide :", isinstance(current_dir, str) and len(current_dir) > 0)
+
+# Lecture sécurisée d'une variable absente avec valeur par défaut
+mode = os.getenv("COOP_MODE", "test")
+print("Mode initial :", mode)
+
+# Modification locale dans le processus Python
+os.environ["COOP_MODE"] = "production"
+print("Mode modifié :", os.getenv("COOP_MODE"))
+
+# Vérification du système et de la version Python
+known_platforms = ("linux", "win32", "darwin")
+print("Plateforme connue :", sys.platform in known_platforms)
+print("Python 3.11+ :", sys.version_info >= (3, 11))
+```
+
+```text
+Dossier valide : True
+Mode initial : test
+Mode modifié : production
+Plateforme connue : True
+Python 3.11+ : True
+```
+
+Ce code vérifie d'abord que `os.getcwd()` renvoie une chaîne non vide. Il lit ensuite `COOP_MODE` sans risquer `KeyError`, puis vérifie la plateforme et la version de Python.
+
+</Exemple>
+
+### Lire les arguments de la commande avec `sys.argv`
+
+Quand tu lances `python3 export.py mangues.csv 500`, le terminal découpe ta commande par espaces. Python range ces morceaux dans la liste `sys.argv`.
+
+Le premier élément `sys.argv[0]` contient le nom du script tel qu'il a été appelé. Selon le système, ce nom peut être un chemin complet ou juste le nom du fichier. Si tu lances Python avec l'option `-c`, `sys.argv[0]` vaut `"-c"`. En mode interactif sans fichier, `sys.argv[0]` vaut la chaîne vide `""`[^python-doc-sys].
+
+Les vrais arguments passés par l'utilisateur commencent donc à l'indice `1`, dans `sys.argv[1:]`. Tous les éléments de `sys.argv` sont des chaînes de caractères (`str`). Si tu attends un montant numérique, convertis-le avec `int()` ou `float()`. Pour des options complexes avec des tirets (`--limite 50`), tu découvriras le module `argparse` au chapitre suivant.
+
+### Signaler les erreurs sur `sys.stderr` et quitter avec `sys.exit()`
+
+Quand un programme tourne dans le terminal, il écrit sur deux flux de sortie séparés. La fonction `print()` écrit par défaut sur la sortie standard `sys.stdout`. L'interpréteur envoie ses propres messages d'erreur vers un second flux : **stderr** (`sys.stderr`, la sortie d'erreur standard)[^python-doc-sys].
+
+Pourquoi séparer ces deux flux ? Imagine que Moussa redirige la sortie normale de son script vers un fichier `bilan.csv`. Si une erreur s'affiche sur `sys.stdout`, elle pollue le fichier CSV. En écrivant l'erreur avec `print("Erreur : fichier introuvable", file=sys.stderr)`, le message reste visible à l'écran sans casser le fichier généré.
+
+Pour arrêter un script avant la fin et prévenir le shell, appelle `sys.exit(code)`. Un **code de sortie** (*exit code*) indique au terminal si tout s'est bien passé. Appeler `sys.exit(0)` ou `sys.exit()` (avec `None` par défaut) renvoie le code `0` de succès. Tout entier non nul, en pratique entre `1` et `127`, signale une erreur. Sous Unix, le code `2` sert souvent aux erreurs de syntaxe de commande et `1` aux autres erreurs[^python-doc-sys].
+
+Tu peux aussi passer une chaîne de texte directement, comme `sys.exit("Argument manquant")`. Python affiche alors ce texte sur `sys.stderr` et termine avec le code `1`. Techniquement, `sys.exit()` lève l'exception `SystemExit`[^python-doc-sys]. Comme `SystemExit` hérite de `BaseException` (et non de `Exception`), un bloc `except Exception:` ne l'intercepte pas par erreur. Les blocs `finally` et les gestionnaires `with` s'exécutent pourtant bien avant l'arrêt[^python-doc-sys].
+
+<Exemple titre="Exemple 2 : valider les arguments, écrire sur stderr et quitter avec sys.exit()">
+
+```python title="cli_exit_demo.py"
+import sys
+
+
+def run_export(args: list[str]) -> None:
+    """Valide les arguments d'export et quitte en erreur si besoin."""
+    if len(args) < 2:
+        print("Usage : python3 export.py <fichier.csv>", file=sys.stderr)
+        sys.exit(1)
+
+    csv_file = args[1]
+    print(f"Export prêt pour {csv_file}")
+
+
+# Simulation d'un appel sans argument (liste avec seul le nom du script)
+try:
+    try:
+        run_export(["export.py"])
+    finally:
+        print("Nettoyage terminé avant la sortie.")
+except SystemExit as exc:
+    print("Code de sortie intercepté :", exc.code)
+
+# Simulation d'un appel valide
+run_export(["export.py", "mangues_ouaga.csv"])
+```
+
+```text
+Nettoyage terminé avant la sortie.
+Code de sortie intercepté : 1
+Export prêt pour mangues_ouaga.csv
+```
+
+Même si `sys.exit(1)` interrompt `run_export`, le bloc `finally` s'exécute avant que `SystemExit` ne remonte. Le bloc `try ... except SystemExit` capture ici l'arrêt pour montrer le code `1`. Dans un vrai terminal, la ligne `Usage : python3 export.py <fichier.csv>` s'affiche aussi sur `sys.stderr`. Elle reste toutefois séparée de `sys.stdout`.
+
+Teste ce comportement dans ton terminal avec `python3 export.py > bilan.csv`. Le message d'usage reste à l'écran sans salir `bilan.csv`. Lis ensuite le code de sortie avec `echo $?` sous WSL/Linux (ou `$LASTEXITCODE` sous PowerShell).
+
+</Exemple>
+
+<Erreur titre="KeyError lors de la lecture de os.environ">
+
+**Symptôme** : le script plante au démarrage avec `KeyError: 'COOP_API_KEY'`.
+
+**Cause** : tu as utilisé `os.environ["COOP_API_KEY"]` alors que la variable n'est pas définie dans le terminal.
+
+**Correction** : remplace l'accès par crochets par `os.getenv("COOP_API_KEY")`. Vérifie ensuite si la valeur vaut `None` ou est vide avant de l'utiliser.
+
+{/* ne pas exécuter : extrait de correction qui appelle sys.exit(1) */}
+```python
+import os
+import sys
+
+api_key = os.getenv("COOP_API_KEY")
+if not api_key:
+    print("Erreur : définis COOP_API_KEY avant de lancer le script.", file=sys.stderr)
+    sys.exit(1)
+```
+
+</Erreur>
+
+<Erreur titre="IndexError sur sys.argv[1]">
+
+**Symptôme** : `IndexError: list index out of range` quand quelqu'un lance le script sans argument.
+
+**Cause** : si l'utilisateur tape `python3 export.py`, `sys.argv` contient un seul élément (`sys.argv[0]`). Lire `sys.argv[1]` déborde donc de la liste.
+
+**Correction** : vérifie toujours `len(sys.argv) < 2` avant de lire `sys.argv[1]`. Affiche un message d'usage sur `sys.stderr` et quitte avec `sys.exit(1)`.
+
+</Erreur>
+
+<MiniExercice id="os-sys-1">
+
+Écris une fonction `read_coop_mode() -> str` qui lit la variable d'environnement `COOP_MODE` avec `os.getenv()`. Elle doit renvoyer `"test"` si la variable est absente ou si elle ne contient que des espaces.
+
+<Solution>
+
+```python
+import os
+
+
+def read_coop_mode() -> str:
+    """Lit COOP_MODE dans l'environnement avec 'test' par défaut."""
+    mode = os.getenv("COOP_MODE", "").strip()
+    return mode if mode else "test"
+```
+
+Raisonnement : passer `"test"` à `os.getenv("COOP_MODE", "test")` ne suffit pas si la variable existe mais vaut `""`. Lire `""` par défaut puis appeler `.strip()` couvre les deux cas proprement.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="os-sys-2">
+
+Un script contient ces deux lignes :
+
+{/* ne pas exécuter : extrait de script utilisant sys.argv sans import sys */}
+```python
+if len(sys.argv) < 2:
+    sys.exit("Fichier CSV manquant")
+```
+
+Que se passe-t-il si Awa lance `python3 bilan.py` sans argument ? Sur quel flux s'affiche le texte et quel code de sortie reçoit le terminal ?
+
+<Solution>
+
+`sys.argv` ne contient que `["bilan.py"]`, donc `len(sys.argv)` vaut `1` et la condition est vraie. L'appel `sys.exit("Fichier CSV manquant")` lève `SystemExit`. Python affiche alors ce texte sur `sys.stderr` (et non `sys.stdout`). Le terminal reçoit ensuite le code de sortie `1`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `os.getcwd()` renvoie le dossier de travail courant, point de départ des chemins relatifs.
+- `os.getenv(cle, defaut)` lit une variable d'environnement sans lever `KeyError` ; sous Windows natif, les clés de `os.environ` sont mises en majuscules.
+- `sys.argv` contient le nom du script en indice `0` et les arguments reçus à partir de l'indice `1`.
+- `sys.platform` identifie le système (`'linux'`, `'win32'`, `'darwin'`) et `sys.version_info` permet de tester la version de Python en code.
+- Écris les erreurs sur `sys.stderr` et termine avec `sys.exit(0)` pour un succès ou `sys.exit(1)` pour une erreur.
+
+</Notion>
+
+[^python-doc-os]: Python Software Foundation, [« os — Miscellaneous operating system interfaces — Python 3.15.3 documentation »](https://docs.python.org/3/library/os.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-sys]: Python Software Foundation, [« sys — System-specific parameters and functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/sys.html) (anglais), consultée le 6 décembre 2026.

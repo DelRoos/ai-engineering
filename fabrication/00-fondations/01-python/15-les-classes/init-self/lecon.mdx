@@ -1,0 +1,283 @@
+<Notion id="init-self" titre="Le constructeur __init__ et self">
+
+À Dakar, Fatou gère les stocks de beignets de son étal au marché Sandaga. Dans la leçon précédente, tu as créé une classe vide puis ajouté des attributs à la main. Imagine maintenant que Fatou enregistre cinquante lots de beignets chaque matin. Si elle doit taper `lot.flavor = "mil"` et `lot.price = 100` après chaque création, elle va vite oublier un champ. Pire encore, rien n'empêche d'enregistrer un prix négatif par erreur.
+
+Tu as besoin d'un mécanisme qui remplit et vérifie chaque nouvel objet dès sa naissance. En Python, ce rôle revient à la **méthode** (*method*) spéciale **`__init__`**, souvent appelée **constructeur** (*constructor*). Par convention, son premier paramètre s'appelle **`self`**[^python-doc-classes].
+
+### Ce qui se passe quand tu crées un objet
+
+Quand tu appelles le nom d'une classe comme une fonction, par exemple `Product("Bissap", 500)`, Python effectue une **instanciation** (*instantiation*)[^python-doc-classes-fr]. Il fabrique d'abord un **objet** (*object*) vide en mémoire[^python-doc-classes]. Cet objet appartient à la classe `Product`, mais il ne contient encore aucune donnée personnelle.
+
+Si la classe définit une méthode nommée `__init__`, Python l'appelle aussitôt sur ce nouvel objet[^python-doc-classes]. Les doubles tirets bas (underscore) de chaque côté signalent une méthode spéciale réservée par Python[^python-ref-datamodel]. Tous les arguments que tu écris entre les parenthèses de `Product(...)` sont transmis directement à `__init__`[^python-doc-classes]. L'**instance** (*instance*) n'est renvoyée à ton programme qu'une fois `__init__` terminée[^python-ref-datamodel].
+
+Pense à une fiche d'arrivée à l'entrée d'un entrepôt au port de Lomé. À l'arrivée d'un sac de cacao, le magasinier remplit son poids et son prix sur l'étiquette. Ensuite, il le range. Sans cette étape obligatoire à l'entrée, des sacs sans étiquette finiraient en rayon.
+
+Cette image a une limite importante. Un magasinier fatigué peut oublier une ligne ou écrire un poids négatif sur du papier. En Python, `__init__` peut bloquer la création de l'objet dès qu'une règle est enfreinte.
+
+![Fonctionnement de __init__ et passage implicite de self : 1. Appel Product("Bissap", 500), 2. Python crée un objet vide self, 3. Python appelle __init__(self, "Bissap", 500) qui valide puis fixe self.name et self.price, 4. L'instance prête est renvoyée](./assets/init-self-schema.svg)
+
+### Le rôle de `self` et son passage implicite
+
+Regarde attentivement la signature d'un constructeur : `def __init__(self, name, price):`. Tu remarques un décalage. À l'appel `Product("Bissap", 500)`, tu passes deux arguments. Pourtant, la définition de `__init__` attend trois paramètres : `self`, `name` et `price`.
+
+Pourquoi Python ne lève-t-il pas une erreur ? Parce que pour toute méthode d'instance, Python insère automatiquement l'objet concerné tout devant la liste des arguments[^python-doc-classes]. L'appel `Product("Bissap", 500)` transmet donc l'objet vide en premier, suivi de `"Bissap"`, puis de `500`[^python-doc-classes]. Le paramètre `self` reçoit cet objet tout neuf.
+
+Le mot `self` n'est pas un mot-clé réservé par le langage Python[^python-doc-classes]. Tu pourrais techniquement l'appeler `this` ou `objet`, et ton code fonctionnerait quand même[^python-doc-classes]. En pratique, toute la communauté Python utilise `self` par convention[^python-doc-classes]. Changer ce nom peut rendre ton code moins lisible pour d'autres développeurs. Certains outils d'analyse risquent aussi de s'y perdre[^python-doc-classes].
+
+À l'intérieur de `__init__`, il n'existe aucun raccourci pour désigner les données de l'objet[^python-doc-classes]. Tu dois toujours écrire `self.` devant chaque nom d'attribut[^python-doc-classes]. Quand tu écris `self.name = name`, Python crée l'**attribut** (*attribute*) `name` sur cette instance précise et y range la valeur reçue[^python-doc-classes]. Sans `self.`, `name` resterait une simple variable locale qui disparaît à la fin de `__init__`.
+
+### Chaque instance garde ses propres données
+
+Pourquoi `self` est-il indispensable ? Parce qu'une même classe sert souvent à fabriquer des dizaines d'objets différents. Si Fatou crée `morning_lot = BeignetBatch("mil", 100)` et `evening_lot = BeignetBatch("banane", 150)`, chaque variable désigne une instance distincte en mémoire.
+
+Lors du premier appel, `self` représente `morning_lot`. Lors du second appel, `self` représente `evening_lot`. Les attributs attachés à `self` appartiennent uniquement à cette instance précise[^python-doc-classes]. Modifier `morning_lot.price` plus tard ne change donc jamais `evening_lot.price`.
+
+<Exemple titre="Exemple 1 : initialiser des lots de beignets">
+
+```python title="beignet_batch.py"
+class BeignetBatch:
+    """Représente un lot de beignets préparé pour la vente."""
+
+    def __init__(self, flavor: str, unit_price: int, quantity: int = 12) -> None:
+        # Chaque attribut est attaché à l'instance en cours via self
+        self.flavor = flavor
+        self.unit_price = unit_price
+        self.quantity = quantity
+
+
+morning_lot = BeignetBatch("mil", 100)
+special_lot = BeignetBatch("banane", 150, quantity=24)
+
+print(f"{morning_lot.flavor} : {morning_lot.quantity} pièces à {morning_lot.unit_price} FCFA")
+print(f"{special_lot.flavor} : {special_lot.quantity} pièces à {special_lot.unit_price} FCFA")
+```
+
+```text
+mil : 12 pièces à 100 FCFA
+banane : 24 pièces à 150 FCFA
+```
+
+</Exemple>
+
+Regarde l'annotation de retour `-> None` sur `__init__`. Le constructeur ne doit renvoyer aucune valeur autre que `None`[^python-ref-datamodel]. Un `return` sans valeur (ou `return None`) reste autorisé. En revanche, écrire `return self` à la fin déclenche une `TypeError` lors de l'instanciation[^python-ref-datamodel]. L'instanciation renvoie déjà l'objet tout seul.
+
+Sur `morning_lot`, l'argument `quantity` est omis. Il prend donc sa valeur par défaut `12`. Sur `special_lot`, la valeur `24` remplace ce défaut.
+
+### Valeurs par défaut et piège des objets modifiables
+
+Comme n'importe quelle fonction Python, `__init__` accepte des paramètres avec une valeur par défaut. C'est très pratique pour rendre certains réglages optionnels, comme une quantité standard ou une remise à zéro. En revanche, méfie-toi des objets modifiables. Une liste `[]` ou un dictionnaire `{}` en valeur par défaut cache un piège[^python-doc-controlflow].
+
+Python évalue la valeur par défaut une seule fois. Il le fait quand il lit la définition de `__init__`[^python-doc-controlflow]. Elle n'est pas recréée à chaque nouvelle instance. Si tu écris `def __init__(self, name, tags=[]):` et `self.tags = tags`, toutes les instances qui omettent `tags` reçoivent exactement la même liste en mémoire[^python-doc-controlflow].
+
+C'est le piège du **mutable default** (en français : valeur par défaut modifiable) que tu as déjà croisé dans les fonctions. Dans une classe, ses conséquences sont encore plus trompeuses. Ajouter une note sur le lot de Fatou l'ajoute aussi sur le lot de Moussa, sans aucun message d'erreur.
+
+Pour éviter ce partage invisible, utilise toujours `None` comme valeur sentinelle dans la signature[^python-doc-controlflow]. Puis, à l'intérieur de `__init__`, crée une nouvelle liste si le paramètre vaut `None`[^python-doc-controlflow]. Si une liste est fournie, copie-la avec `list(tags)` pour que l'instance garde sa propre copie indépendante.
+
+### Valider les arguments dans `__init__`
+
+Initialiser un objet est aussi le meilleur moment pour protéger ton programme contre les données absurdes. À Bobo-Dioulasso, Mariam gère des caisses de karité. Un lot ne peut pas avoir un poids nul ou un prix négatif. Si tu acceptes `-500` à la création, l'objet semble valide. Le bug n'éclate que plus tard, au moment de faire la caisse.
+
+Pour bloquer ces erreurs tôt, vérifie chaque argument au tout début de `__init__`, avant d'affecter `self.attribut`. Ainsi, aucune donnée partielle n'est écrite si un test échoue. Si une valeur a le bon type mais viole une règle métier, lève une `ValueError` avec `raise ValueError(...)`. Si un texte est vide après `.strip()`, refuse-le de la même façon.
+
+Quand `raise ValueError(...)` s'exécute dans `__init__`, la création de l'objet s'interrompt immédiatement. Aucune instance invalide n'est renvoyée au code appelant. Le programmeur qui appelle ta classe voit tout de suite quel argument pose problème et pourquoi.
+
+<Exemple titre="Exemple 2 : valeurs par défaut sûres et validation">
+
+```python title="karite_crate.py"
+class KariteCrate:
+    """Caisse de beurre de karité validée dès sa création."""
+
+    def __init__(
+        self,
+        origin: str,
+        weight_kg: float,
+        notes: list[str] | None = None,
+    ) -> None:
+        # Validation avant de créer les attributs sur self
+        clean_origin = origin.strip()
+        if not clean_origin:
+            raise ValueError("L'origine de la caisse ne peut pas être vide.")
+        if weight_kg <= 0:
+            raise ValueError("Le poids en kilogrammes doit être strictement positif.")
+
+        self.origin = clean_origin
+        self.weight_kg = weight_kg
+        # Nouvelle liste à chaque instance si notes vaut None
+        self.notes = [] if notes is None else list(notes)
+
+
+crate_a = KariteCrate("Bobo-Dioulasso", 25.0)
+crate_b = KariteCrate("Korhogo", 18.5)
+crate_a.notes.append("Qualité export")
+
+print(crate_a.origin, crate_a.notes)
+print(crate_b.origin, crate_b.notes)
+
+try:
+    bad_crate = KariteCrate("Sikasso", -4.0)
+except ValueError as err:
+    print(f"Création refusée : {err}")
+```
+
+```text
+Bobo-Dioulasso ['Qualité export']
+Korhogo []
+Création refusée : Le poids en kilogrammes doit être strictement positif.
+```
+
+</Exemple>
+
+Regarde les deux premières lignes de la sortie : modifier `crate_a.notes` laisse `crate_b.notes` complètement vide. Et quand le poids vaut `-4.0`, le bloc `except ValueError` intercepte le refus proprement. L'objet `bad_crate` n'existe même pas en mémoire.
+
+<Erreur titre="TypeError : ... takes 2 positional arguments but 3 were given">
+
+**Symptôme :** tu appelles `Spice("Poivre", 500)` et Python lève `TypeError: Spice.__init__() takes 2 positional arguments but 3 were given`.
+
+**Cause :** tu as écrit `def __init__(name, price):` en oubliant `self` en premier paramètre. Comme Python passe toujours la nouvelle instance en premier argument, il compte trois arguments envoyés pour deux attendus.
+
+**Correction :** ajoute `self` tout au début des paramètres :
+
+```python title="fix_self.py"
+class Spice:
+    def __init__(self, name: str, price: int) -> None:
+        self.name = name
+        self.price = price
+
+
+item = Spice("Poivre", 500)
+print(item.name, item.price)
+```
+
+```text
+Poivre 500
+```
+
+</Erreur>
+
+<Erreur titre="Deux objets partagent la même liste">
+
+**Symptôme :** tu ajoutes un article au panier d'Aminata à Abidjan. Aussitôt, cet article apparaît aussi chez Koffi.
+
+**Cause :** tu as écrit `def __init__(self, owner, items=[]):` puis `self.items = items`. La liste `[]` est créée une seule fois à la lecture de la classe. Toutes les instances la partagent ensuite.
+
+**Correction :** utilise `None` comme valeur par défaut et crée une nouvelle liste dans `__init__`.
+
+```python title="fix_mutable_default.py"
+class Basket:
+    def __init__(self, owner: str, items: list[str] | None = None) -> None:
+        self.owner = owner
+        self.items = [] if items is None else list(items)
+
+
+aminata = Basket("Aminata")
+koffi = Basket("Koffi")
+aminata.items.append("Attiéké")
+
+print(aminata.owner, aminata.items)
+print(koffi.owner, koffi.items)
+```
+
+```text
+Aminata ['Attiéké']
+Koffi []
+```
+
+</Erreur>
+
+<MiniExercice id="init-self-1">
+
+Écris une classe `SpiceJar` qui représente un bocal d'épices vendu par Fatou. Son constructeur `__init__` accepte `name` (texte), `weight_grams` (entier) et `unit_price` (entier, `500` par défaut). Il lève `ValueError` si `name.strip()` est vide. Il lève aussi `ValueError` si `weight_grams` ou `unit_price` est nul ou négatif. Crée ensuite deux bocaux valides et affiche leurs attributs.
+
+<Solution>
+
+Il faut d'abord nettoyer `name` avec `.strip()`, vérifier les trois conditions d'erreur avec `raise ValueError(...)`, puis attacher chaque valeur à `self`.
+
+```python title="spice_jar.py"
+class SpiceJar:
+    """Bocal d'épices avec poids et prix validés à la création."""
+
+    def __init__(self, name: str, weight_grams: int, unit_price: int = 500) -> None:
+        clean_name = name.strip()
+        if not clean_name:
+            raise ValueError("Le nom de l'épice ne peut pas être vide.")
+        if weight_grams <= 0:
+            raise ValueError("Le poids doit être strictement positif.")
+        if unit_price <= 0:
+            raise ValueError("Le prix unitaire doit être strictement positif.")
+
+        self.name = clean_name
+        self.weight_grams = weight_grams
+        self.unit_price = unit_price
+
+
+jar_ginger = SpiceJar("Gingembre", 250)
+jar_pepper = SpiceJar("Piment doux", 100, unit_price=750)
+print(jar_ginger.name, jar_ginger.weight_grams, jar_ginger.unit_price)
+print(jar_pepper.name, jar_pepper.weight_grams, jar_pepper.unit_price)
+```
+
+```text
+Gingembre 250 500
+Piment doux 100 750
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="init-self-2">
+
+Lis le code suivant sans l'exécuter. Que va afficher `print(order_2.items)` ? Explique pourquoi, puis écris la version corrigée de la classe.
+
+```python title="buggy_order.py"
+class Order:
+    def __init__(self, client: str, items: list[str] = []) -> None:
+        self.client = client
+        self.items = items
+
+
+order_1 = Order("Moussa")
+order_2 = Order("Awa")
+order_1.items.append("Café Touba")
+print(order_2.items)
+```
+
+<Solution>
+
+`print(order_2.items)` affiche `['Café Touba']`, même si `order_2` appartient à Awa et n'a rien commandé. La liste `[]` est créée une seule fois à la lecture de `def __init__`. Ensuite, `order_1` et `order_2` la partagent. Pour corriger ce bug, remplace `items=[]` par `items=None` :
+
+```python title="fixed_order.py"
+class Order:
+    def __init__(self, client: str, items: list[str] | None = None) -> None:
+        self.client = client
+        self.items = [] if items is None else list(items)
+
+
+order_1 = Order("Moussa")
+order_2 = Order("Awa")
+order_1.items.append("Café Touba")
+print(order_1.items)
+print(order_2.items)
+```
+
+```text
+['Café Touba']
+[]
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'appel `ClassName(...)` crée une instance vide et exécute aussitôt la méthode spéciale `__init__`.
+- Python passe toujours la nouvelle instance en tout premier argument, nommé `self` par convention.
+- Écris `self.attribut = valeur` dans `__init__` pour stocker des données propres à chaque instance.
+- N'utilise jamais `[]` ou `{}` comme valeur par défaut dans `__init__` : mets `None`, puis crée la collection dans le corps.
+- Valide les arguments avec `raise ValueError(...)` avant d'écrire sur `self`. Aucun objet invalide ne sera créé.
+
+</Notion>
+
+[^python-doc-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-classes-fr]: Python Software Foundation, [« 9. Classes — Documentation Python 3.15.3 »](https://docs.python.org/fr/3/tutorial/classes.html) (français), consultée le 17 décembre 2026.
+[^python-doc-controlflow]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 17 décembre 2026.
+[^python-ref-datamodel]: Python Software Foundation, [« 3. Data model — Python 3.15.2 documentation »](https://docs.python.org/3/reference/datamodel.html) (anglais), consultée le 17 décembre 2026.

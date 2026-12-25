@@ -1,0 +1,151 @@
+---
+id: "0.1"
+chapitre: 19
+titre: "Un vrai projet Python"
+parcours: "00-fondations"
+objectifs: [O7]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-18
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O7** — isoler un projet dans un environnement virtuel et écrire du code conforme à PEP 8.
+- Lire, convertir et documenter les arguments de la ligne de commande avec `argparse`.
+- Créer un environnement virtuel `.venv`, l'activer et gérer ses packages avec `python -m pip`.
+- Capturer et réinstaller des dépendances avec `requirements.txt`, `pip freeze` et les opérateurs `==`, `>=`, `~=`.
+- Appliquer les règles de style PEP 8 et repérer les anomalies sans exécuter le code avec `ruff check`.
+- Organiser un projet en *src layout* autour de `src/`, `tests/`, `docs/`, `pyproject.toml` et `.gitignore`.
+- Formater automatiquement ton code avec `ruff format`, vérifier avec `--check` ou `--diff` et automatiser avant commit.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 18 du module `0.1` (fonctions, fichiers, exceptions, modules, `pathlib` et `sys.argv`).
+- Tout le chapitre fonctionne avec Python 3.11+ sur une machine de 4 Go de RAM.
+- Les exemples Python tournent hors ligne ; installer `ruff` ou un package via `pip` demande une connexion ponctuelle (quelques mégaoctets).
+
+</Prerequis>
+
+<Pourquoi>
+
+Jusqu'ici, tu as écrit des scripts Python autonomes dans un seul fichier. Dès qu'un outil sert tous les jours ou passe entre plusieurs mains, ce modèle atteint ses limites.
+
+Au marché de Sandaga à Dakar, Ibrahima veut lancer le bilan de Fatou depuis le terminal sans rouvrir le code. À Abidjan, Mariam développe deux applications qui exigent deux versions opposées du même package. À Lomé, Kafui doit partager ses dépendances avec Kodjo à Kara sans envoyer de dossier lourd sur son forfait mobile. Enfin, l'équipe veut un code lisible, bien rangé et mis en page de la même façon partout. Ce chapitre te donne six réflexes professionnels :
+
+- leçon 1 : lire les options du terminal avec `argparse` ;
+- leçon 2 : isoler chaque projet avec `venv` et `pip` ;
+- leçon 3 : figer et partager les dépendances avec `requirements.txt` ;
+- leçon 4 : vérifier le style PEP 8 avec le linter `ruff check` ;
+- leçon 5 : structurer un dépôt propre avec `src/`, `tests/` et `docs/` ;
+- leçon 6 : automatiser la mise en page avec `ruff format`.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="L'option --verbose False vaut True avec type=bool">
+
+**Symptôme** : tu déclares `parser.add_argument("--verbose", type=bool)` et tu lances `--verbose False`. Contre toute attente, `args.verbose` vaut `True`.
+
+**Cause** : en Python, `bool("False")` renvoie `True` car toute chaîne non vide est vraie (leçon 1).
+
+**Correction** : utilise `action="store_true"` pour créer un *flag* booléen sans valeur après l'option.
+
+</Erreur>
+
+<Erreur titre="ModuleNotFoundError juste après pip install">
+
+**Symptôme** : tu as installé un package avec `pip install`, mais ton script échoue avec `ModuleNotFoundError: No module named '...'`.
+
+**Cause** : l'environnement `.venv` n'était pas activé lors de l'installation, ou tu lances un autre interpréteur Python (leçon 2).
+
+**Correction** : active `.venv` dans ton terminal, vérifie la liste avec `python -m pip list`, puis exécute le script avec ce même `python`.
+
+</Erreur>
+
+<Erreur titre="pip freeze liste des dizaines de paquets inconnus">
+
+**Symptôme** : après `python3 -m pip freeze > requirements.txt`, le fichier contient 60 paquets que tu n'as jamais choisis pour ce projet.
+
+**Cause** : ton environnement virtuel n'était pas activé, donc `pip freeze` a capturé tous les paquets globaux du système (leçon 3).
+
+**Correction** : active `.venv` (`source .venv/bin/activate` sous WSL/Linux ou `.venv\Scripts\Activate.ps1` sous PowerShell), vérifie l'interpréteur actif, puis relance `pip freeze`.
+
+</Erreur>
+
+<Erreur titre="Le script marche avec python3, mais ruff check renvoie 1">
+
+**Symptôme** : `python3 mon_script.py` s'exécute sans erreur, mais `ruff check` s'arrête avec le code `1` sur `F401` ou `E711`.
+
+**Cause** : Python vérifie uniquement la syntaxe avant d'exécuter, pas les conventions PEP 8 ni les imports inutilisés (leçon 4).
+
+**Correction** : lance `ruff check --fix` pour les corrections sûres, puis corrige les lignes restantes à la main avant ton commit.
+
+</Erreur>
+
+<Erreur titre="ModuleNotFoundError au lancement de pytest en src layout">
+
+**Symptôme** : tu lances `pytest` à la racine du projet et Python affiche `ModuleNotFoundError: No module named 'sandaga_ventes'`.
+
+**Cause** : en *src layout*, `src/` n'est pas dans `sys.path` avant l'installation du package dans `.venv` (leçon 5).
+
+**Correction** : active `.venv` et lance `pip install -e .`, ou exécute `PYTHONPATH=src pytest` (ou règle `pythonpath = ["src"]` dans `pytest.toml`).
+
+</Erreur>
+
+<Resume>
+
+- `argparse` remplace la lecture fragile de `sys.argv`, convertit les types (`type=int`), gère les *flags* (`action="store_true"`) et génère `--help`.
+- Un environnement virtuel `.venv` isole les dépendances de chaque projet via `python -m venv .venv` et `python -m pip`.
+- `pip freeze > requirements.txt` fige l'environnement en UTF-8 pour le recréer ailleurs avec `pip install -r requirements.txt` (`==`, `>=`, `~=`).
+- PEP 8 fixe les conventions de lisibilité (4 espaces, `snake_case`, `CapWords`, `is None`), vérifiées par analyse statique avec `ruff check`.
+- Le *src layout* sépare le code (`src/<package>/`), les tests (`tests/test_*.py`), la documentation (`README.md`, `docs/`) et les fichiers ignorés (`.gitignore`).
+- `ruff format` uniformise la mise en page après `ruff check --fix`, et se contrôle sans écrire via `--check` ou `--diff`.
+- Passe maintenant aux exercices `0.1-ex81` à `0.1-ex84`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `.gitignore` (le) | — | Fichier texte placé dans un dépôt pour lister les fichiers et dossiers (comme `.venv/`) que Git doit ignorer | « guit-ig-nor » |
+| analyse statique (l', f.) | *static analysis* | Analyse du code source réalisée sans l'exécuter pour détecter des erreurs ou des écarts de style | — |
+| `argparse` | — | Module de la bibliothèque standard Python qui analyse les arguments de la ligne de commande, génère `--help` et signale les erreurs de syntaxe ou de type | « arg-parss » |
+| `CapWords` | *PascalCase*, *CamelCase* | Convention de nommage PEP 8 qui met une majuscule au début de chaque mot sans tiret bas, utilisée pour les noms de classes et d'exceptions (`StockError`) | « kap-weurdz » |
+| dépendance transitive (la) | *transitive dependency* | Package dont une bibliothèque installée a elle-même besoin pour fonctionner, capturé automatiquement par `pip freeze` | — |
+| `diff` (le) | différence | Affichage ligne par ligne des ajouts (`+`) et suppressions (`-`) entre deux versions d'un fichier | « dif » |
+| `editable install` (l', m.) | installation en mode développement | Installation locale (`pip install -e .`) qui relie le dossier source à l'environnement Python sans copier les fichiers, rendant les modifications de code immédiatement actives | « é-di-ta-beul inn-stôl » |
+| environnement virtuel (l', m.) | *virtual environment*, `venv` | Python à part, dans un dossier, où l'on installe les outils d'un projet sans toucher au reste du système ; créé avec le module `venv` | « vi-ène-vi » |
+| `flag` (le) | drapeau | Option booléenne de ligne de commande sans valeur associée (`action="store_true"`) qui active un mode quand elle est présente | « flag » |
+| `flat layout` (le) | organisation à plat | Organisation de projet Python où les packages importables et les fichiers de configuration sont placés directement à la racine du dépôt | « flat lè-aout » |
+| `formatter` (le) | outil de mise en page | Outil qui réécrit automatiquement la mise en page du code source (indentation, espaces, guillemets, retours à la ligne) sans modifier son comportement (`ruff format`) | « for-ma-teur » |
+| indentation (l', f.) | *indentation* | Décalage d'une ligne vers la droite par des espaces (4 par niveau selon PEP 8) pour délimiter un bloc de code | — |
+| `linter` (le), `lint` (le) | — | Outil qui vérifie le style et repère des erreurs dans le code sans le lancer | — |
+| lisibilité (la) | *readability* | Facilité avec laquelle un humain comprend un code en le lisant ; priorité n° 1 de PEP 8 | — |
+| `Namespace` | — | Objet simple renvoyé par `parse_args()` qui stocke chaque argument de ligne de commande comme un attribut (`args.filename`) | « nèïm-spèïss » |
+| `noqa` | — | Commentaire (`# noqa: CODE`) placé sur une ligne pour demander au linter d'ignorer une règle précise à cet endroit | « no-kiou-é » |
+| `package` (le) | paquet | Code réutilisable qu'on installe, par exemple avec `pip` | « pa-kidj » |
+| PEP 8 | — | Guide de style officiel du code Python (espaces, noms, commentaires, lisibilité) | « pèp huit » |
+| `pinning` (le) | épinglage de version | Pratique consistant à fixer la version exacte d'un package avec `==` dans `requirements.txt` pour garantir des installations reproductibles | « pi-ning » |
+| `pip` | — | Gestionnaire de packages de Python : il télécharge les bibliothèques ; `venv` l'installe dans chaque environnement virtuel | « pip » |
+| `pre-commit` (le) | hook pre-commit | Outil qui exécute automatiquement des vérifications (linter, formatter) avant chaque commit Git, configuré dans `.pre-commit-config.yaml` | « pri-ko-mit » |
+| `pyproject.toml` (le) | — | Fichier de configuration standardisé à la racine d'un projet Python qui décrit les métadonnées du paquet (`[project]`) et des outils comme Ruff | « paï-pro-djekt-point-to-meul » |
+| `PyPI` | *Python Package Index* | Catalogue officiel en ligne des packages Python, d'où `pip` télécharge les bibliothèques par défaut | « paï-pi-aï » |
+| racine (la) | *root directory*, *project root* | Dossier de plus haut niveau d'un projet ou d'un dépôt, qui contient les fichiers de repère (`pyproject.toml`, `README.md`, `.gitignore`) et les sous-dossiers principaux (`src/`, `tests/`, `docs/`) | — |
+| `requirements.txt` (le) | — | Fichier texte (UTF-8 par défaut) qui liste les packages et contraintes de version à installer avec `pip install -r` | « ri-kouaï-eur-ments-point-té-iks-té » |
+| `ruff` | — | Linter et formatter Python rapide qui repère les erreurs de style (`ruff check`) et met en page le code (`ruff format`) | « reuf » |
+| `site-packages` (le) | — | Dossier d'un environnement Python (ou d'un `.venv`) où `pip` installe les packages tiers | « saït-pa-ki-djiz » |
+| `snake_case` (le) | — | Convention de nommage PEP 8 en minuscules avec des tirets bas entre les mots (`total_sales`) | « snèïk-kèïss » |
+| `src layout` (le) | — | Organisation de projet qui place les packages Python importables dans un sous-dossier `src/` séparé de la racine pour éviter les imports accidentels depuis le dossier courant | « ès-èr-cé lè-aout » |
+
+</Vocabulaire>

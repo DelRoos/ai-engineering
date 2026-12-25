@@ -1,0 +1,281 @@
+<Notion id="chainer-exceptions" titre="Enchaîner les erreurs : raise from">
+
+À Lomé, Koffi écrit un script pour calculer le tarif de livraison d'un colis selon le quartier. Son programme lit les tarifs dans un dictionnaire. Si un quartier manque, Python lève une `KeyError`. Koffi veut transformer cette erreur technique en une `ValueError` avec un message clair pour l'utilisateur.
+
+Il écrit donc `raise ValueError("Quartier inconnu")` dans son bloc `except`. Mais à l'exécution, Python affiche deux erreurs et ajoute un message inquiétant sur un incident pendant le traitement. On dirait que le gestionnaire d'erreur lui-même a planté. Pour relier proprement une nouvelle erreur à celle qui l'a provoquée, Python propose le **chaînage d'exceptions** (*exception chaining*)[^python-doc-errors-fr].
+
+### L'enchaînement implicite et `__context__`
+
+Une **exception** (*exception*) est une erreur détectée par Python pendant l'exécution d'un programme. Quand une erreur n'est pas attrapée, Python affiche un **traceback** (en français : trace d'appels). Ce rapport montre où le code a cassé.
+
+Que se passe-t-il si une nouvelle exception est levée alors qu'une autre est déjà en cours de traitement ? Cette situation arrive dans un bloc `except`, dans un bloc `finally`, ou dans un bloc `with`[^python-ref-raise]. Python ne jette pas la première erreur à la poubelle[^python-doc-errors].
+
+Il attache automatiquement l'erreur précédente à la nouvelle exception, dans un attribut nommé **`__context__`**[^python-ref-raise]. Un **attribut** (*attribute*) est une donnée rangée à l'intérieur d'un objet, lue avec un point. On appelle ce mécanisme l'enchaînement implicite, car tu n'as rien demandé de spécial[^python-ref-raise].
+
+Si cette nouvelle exception remonte jusqu'au sommet sans être attrapée, Python affiche les deux tracebacks l'un après l'autre[^python-doc-errors]. Entre les deux, il écrit cette phrase exacte en anglais : « During handling of the above exception, another exception occurred: »[^python-doc-errors]. Cela veut dire qu'une autre erreur est survenue pendant la gestion de la première.
+
+Ce message est très utile pour repérer un vrai bug dans un bloc `except` ou `finally`. Par exemple, si tu fais une faute de frappe dans `except`, Python te montre les deux pannes. En revanche, ce message devient trompeur quand tu remplaces une erreur par une autre volontairement.
+
+### L'enchaînement explicite avec `raise ... from err`
+
+Quand tu transformes une erreur technique en une erreur plus claire, la seconde est la conséquence directe de la première[^python-doc-errors]. Pour le dire à Python, tu ajoutes la clause `from` à ton instruction `raise`[^python-doc-errors]. Tu écris alors `raise NouvelleErreur(...) from err`[^python-doc-errors].
+
+Python attend après `from` une autre instance d'exception, ou une classe d'exception[^python-ref-raise]. Si tu donnes une classe, Python crée l'instance sans argument avant de l'attacher[^python-ref-raise]. Dans les deux cas, il range cette cause dans l'attribut **`__cause__`** de la nouvelle exception[^python-ref-raise].
+
+En pratique, préfère passer l'instance attrapée (`except KeyError as err:` puis `from err`). Cette instance conserve le message précis et le traceback complet de la panne. Donner seulement le nom d'une classe crée une instance vide sans historique.
+
+Si la nouvelle exception n'est pas attrapée, Python affiche encore les deux tracebacks[^python-ref-raise]. Mais le message entre les deux change complètement[^python-doc-errors]. Il écrit cette fois : « The above exception was the direct cause of the following exception: »[^python-doc-errors].
+
+Un collègue qui lit ce rapport comprend tout de suite la situation. La première erreur n'est pas un accident caché dans `except`. Elle est la cause directe de l'erreur finale[^python-doc-errors]. Tu gardes ainsi la piste complète pour débugger, tout en présentant une erreur adaptée au reste du programme.
+
+### Masquer l'erreur d'origine avec `from None`
+
+Parfois, l'erreur technique d'origine n'aide personne. Elle peut même encombrer l'écran ou exposer un détail interne inutile. Par exemple, un utilisateur qui tape un mauvais nom de quartier n'a pas besoin de voir une `KeyError` interne.
+
+Python permet alors de désactiver l'affichage de la chaîne avec l'écriture `raise NouvelleErreur(...) from None`[^python-doc-errors][^python-ref-raise]. Depuis Python 3.3, la valeur `None` est autorisée après `from`[^python-ref-raise]. Elle active un indicateur interne nommé `__suppress_context__` sur la nouvelle exception[^python-ref-raise].
+
+Lorsque `__suppress_context__` est actif sans `__cause__` (cas de `from None`), Python cache le traceback précédent. Seule la nouvelle exception apparaît à l'écran[^python-ref-raise]. L'ancienne erreur reste tout de même rangée dans `__context__` en mémoire, mais elle ne pollue plus la sortie.
+
+Voici un tableau qui résume les trois comportements dans un bloc `except` :
+
+| Écriture dans `except` | Attribut rempli | `__suppress_context__` | Message affiché entre les traces |
+| --- | --- | --- | --- |
+| `raise NouvelleErreur()` | `__context__` | `False` | `During handling of the above exception...` |
+| `raise NouvelleErreur() from err` | `__cause__` (et `__context__`) | `True` | `The above exception was the direct cause...` |
+| `raise NouvelleErreur() from None` | `__context__` seul | `True` | Aucun (seule la nouvelle erreur s'affiche) |
+
+Utilise `from None` avec prudence. Si tu masques une erreur d'entrée-sortie ou de réseau, tu perds des indices précieux en cas de panne réelle. Garde `from err` dès que le diagnostic compte, et réserve `from None` aux erreurs de validation simples.
+
+### L'analogie du bon de réclamation
+
+Imagine le guichet d'un transporteur de colis à Lomé. Un client vient chercher un paquet, mais la boîte est mouillée à cause d'une bâche trouée sur le camion. Le guichetier rédige un bon de réclamation officiel pour le service client.
+
+1. Sans `from`, le guichetier fait tomber son stylo et ouvre un deuxième dossier par erreur. Le responsable croit à deux incidents séparés.
+2. Avec `from err`, le guichetier rédige le bon de réclamation et y agrafe le constat de la bâche trouée. Le service client voit tout de suite la cause directe du problème.
+3. Avec `from None`, le guichetier remet au client un bon propre, sans y agrafer les notes internes du garage.
+
+Cette image a une limite importante. Sur papier, si le guichetier retire le constat du dossier, il n'existe plus dans la chemise. En Python, avec `from None`, l'attribut `__context__` garde toujours l'erreur d'origine en mémoire, mais `__suppress_context__` cache simplement son affichage[^python-ref-raise].
+
+![Schéma des trois modes de chaînage d'exceptions dans un bloc except : levée simple (remplit __context__ avec le message During handling), raise from err (remplit __cause__ avec le message direct cause) et raise from None (active __suppress_context__, contexte masqué, et n'affiche que la nouvelle erreur)](./assets/chainer-exceptions-schema.svg)
+
+<Exemple titre="Comparer les trois façons de lever une erreur">
+
+Ce script compare la levée simple, `from err` et `from None` en inspectant directement `__context__`, `__cause__` et `__suppress_context__`.
+
+```python title="inspecter_chainage.py"
+TARIFS_LOME = {
+    "Tokoin": 1000,
+    "Be": 1200,
+    "Adidogome": 1500,
+}
+
+
+def get_fee_simple(district: str) -> int:
+    # Levée simple dans except : enchaînement implicite
+    try:
+        return TARIFS_LOME[district]
+    except KeyError:
+        raise ValueError(f"Quartier inconnu : {district}")
+
+
+def get_fee_from_err(district: str) -> int:
+    # Enchaînement explicite avec from err
+    try:
+        return TARIFS_LOME[district]
+    except KeyError as err:
+        raise ValueError(f"Quartier inconnu : {district}") from err
+
+
+def get_fee_from_none(district: str) -> int:
+    # Suppression de l'affichage avec from None
+    try:
+        return TARIFS_LOME[district]
+    except KeyError:
+        raise ValueError(f"Quartier inconnu : {district}") from None
+
+
+for name, func in [
+    ("simple", get_fee_simple),
+    ("from err", get_fee_from_err),
+    ("from None", get_fee_from_none),
+]:
+    try:
+        func("Baguida")
+    except ValueError as exc:
+        print(
+            f"{name} -> context={type(exc.__context__).__name__}, "
+            f"cause={exc.__cause__!r}, suppress={exc.__suppress_context__}"
+        )
+```
+
+```text
+simple -> context=KeyError, cause=None, suppress=False
+from err -> context=KeyError, cause=KeyError('Baguida'), suppress=True
+from None -> context=KeyError, cause=None, suppress=True
+```
+
+Dans les trois cas, `__context__` contient la `KeyError` d'origine. Seul `from err` remplit `__cause__`. Et `from err` comme `from None` passent `__suppress_context__` à `True` pour remplacer l'affichage par défaut.
+
+</Exemple>
+
+<Exemple titre="Transformer une erreur lors d'une conversion en FCFA">
+
+Voici une fonction réaliste qui lit un taux de change depuis un dictionnaire de configuration. Quand la devise manque, `from err` lève une `ValueError` claire tout en gardant la `KeyError` comme cause directe.
+
+```python title="convertir_fcfa.py"
+RATES_TO_XOF = {
+    "EUR": 655.96,
+    "GHS": 45.0,
+}
+
+
+def convert_to_xof(amount: float, currency: str) -> float:
+    # Convertit un montant étranger en francs CFA (XOF)
+    try:
+        rate = RATES_TO_XOF[currency]
+    except KeyError as err:
+        raise ValueError(f"Devise non prise en charge : {currency}") from err
+    return round(amount * rate, 2)
+
+
+print(convert_to_xof(10, "EUR"))
+convert_to_xof(10, "NGN")
+```
+
+```text
+ValueError: Devise non prise en charge : NGN
+```
+
+Dans un terminal (seule la dernière ligne est reproduite ci-dessus), Python affiche d'abord `6559.6`, puis le traceback de `KeyError: 'NGN'`. Il ajoute ensuite la phrase `The above exception was the direct cause of the following exception:`, puis termine par `ValueError: Devise non prise en charge : NGN`. Le développeur connaît la clé manquante, et l'appelant reçoit une `ValueError` propre.
+
+</Exemple>
+
+<Exemple titre="Enchaînement implicite dans un bloc finally">
+
+L'enchaînement implicite ne se produit pas seulement dans `except`. Si une erreur survient dans `finally` pendant qu'une autre remonte, Python attache aussi la première dans `__context__`.
+
+```python title="chainage_finally.py"
+def process_parcel() -> None:
+    # Une erreur dans finally s'enchaîne avec celle du bloc try
+    try:
+        int("poids_invalide")
+    finally:
+        # Bug involontaire pendant le nettoyage
+        _ = 1 / 0
+
+
+process_parcel()
+```
+
+```text
+ZeroDivisionError: division by zero
+```
+
+Lors de l'exécution, Python affiche d'abord la `ValueError` déclenchée par `int("poids_invalide")`. Il écrit ensuite `During handling of the above exception, another exception occurred:`, puis affiche `ZeroDivisionError: division by zero`. Aucune des deux erreurs n'est perdue.
+
+</Exemple>
+
+<Erreur titre="Message « During handling... » après un raise volontaire">
+
+**Symptôme** : Python affiche `During handling of the above exception, another exception occurred:` alors que tu voulais simplement transformer une erreur en `ValueError`.
+
+**Cause** : tu as écrit `raise ValueError(...)` sans clause `from` à l'intérieur du bloc `except`. Python considère alors qu'un nouvel incident s'est produit pendant la gestion de l'erreur.
+
+**Correction** : capture l'erreur avec `as err`, puis ajoute `from err` (ou `from None` si tu veux masquer l'origine) :
+
+```python title="correction_from.py"
+try:
+    int("douze")
+except ValueError as err:
+    raise RuntimeError("Montant invalide dans le formulaire") from err
+```
+
+```text
+RuntimeError: Montant invalide dans le formulaire
+```
+
+</Erreur>
+
+<Erreur titre="Perdre la cause d'une panne à cause de from None">
+
+**Symptôme** : ton programme plante avec un message générique comme `Impossible de charger les tarifs`, sans aucune trace du fichier manquant ni de l'erreur système.
+
+**Cause** : tu as ajouté `from None` sur une erreur technique (`OSError`, `FileNotFoundError`). En masquant le contexte, tu caches si le fichier manque ou si l'accès est refusé.
+
+**Correction** : remplace `from None` par `from err` pour garder la cause directe dans le traceback. Réserve `from None` aux erreurs de saisie ou de validation simples.
+
+{/* ne pas exécuter : le fichier tarifs_lome.csv n'existe pas */}
+
+```python title="garder_cause_oserror.py"
+try:
+    with open("tarifs_lome.csv", encoding="utf-8") as file:
+        content = file.read()
+except OSError as err:
+    raise RuntimeError("Impossible de charger les tarifs") from err
+```
+
+</Erreur>
+
+<MiniExercice id="chainer-exceptions-1">
+
+Lis le code suivant sans l'exécuter. Quelle phrase de liaison Python va-t-il afficher entre les deux tracebacks ? Comment corriger la ligne `raise` pour indiquer que `ZeroDivisionError` est la cause directe ?
+
+{/* ne pas exécuter : erreur volontaire non attrapée pour l'exercice de lecture */}
+
+```python title="mini_exo_1.py"
+try:
+    share = 10000 / 0
+except ZeroDivisionError:
+    raise ValueError("Nombre de parts nul")
+```
+
+<Solution>
+
+Python va afficher : `During handling of the above exception, another exception occurred:`. En effet, `raise ValueError(...)` est écrit sans `from` dans le bloc `except`, donc Python utilise l'enchaînement implicite via `__context__`.
+
+Pour marquer la cause directe, il faut capturer l'exception avec `as err` et ajouter `from err` :
+
+{/* ne pas exécuter : erreur volontaire non attrapée pour l'exercice de lecture */}
+
+```python title="mini_exo_1_solution.py"
+try:
+    share = 10000 / 0
+except ZeroDivisionError as err:
+    raise ValueError("Nombre de parts nul") from err
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="chainer-exceptions-2">
+
+Écris une fonction `get_zone_fee(fees: dict[str, int], zone: str) -> int` qui renvoie le tarif associé à `zone`. Si `zone` manque dans `fees`, la fonction lève une `ValueError` avec le message `f"Zone inconnue : {zone}"`, en masquant la `KeyError` interne.
+
+<Solution>
+
+On attrape `KeyError` et on lève `ValueError` avec `from None` pour ne pas afficher le détail interne du dictionnaire :
+
+```python title="mini_exo_2_solution.py"
+def get_zone_fee(fees: dict[str, int], zone: str) -> int:
+    # Masque la KeyError interne avec from None
+    try:
+        return fees[zone]
+    except KeyError:
+        raise ValueError(f"Zone inconnue : {zone}") from None
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- En pleine gestion d'erreur (`except`, `finally` ou `with`), une nouvelle exception garde l'ancienne dans `__context__`. Elle affiche `During handling...`.
+- `raise Nouvelle(...) from err` attache `err` à `__cause__` et affiche `The above exception was the direct cause...`.
+- `raise Nouvelle(...) from None` active `__suppress_context__` pour n'afficher que la nouvelle exception.
+- Préfère `from err` dès que la cause aide à débugger ; réserve `from None` aux détails internes inutiles.
+
+</Notion>
+
+[^python-doc-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+[^python-ref-raise]: Python Software Foundation, [« 7. Simple statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-errors-fr]: Python Software Foundation, [« 8. Erreurs et exceptions — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/errors.html) (français), consultée le 17 décembre 2026.

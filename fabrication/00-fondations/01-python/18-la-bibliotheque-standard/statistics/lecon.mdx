@@ -1,0 +1,237 @@
+<Notion id="statistics" titre="Des statistiques simples : statistics">
+
+À Abidjan, Aminata tient une boutique de produits vivriers. Chaque soir, elle note ses montants de commandes en FCFA dans une liste Python. Un mardi, dix clients paient entre 3 000 et 5 000 FCFA. Ensuite, un hôtel passe une commande de 85 000 FCFA. Quand elle calcule la moyenne du jour, elle obtient plus de 10 000 FCFA.
+
+Ce chiffre trompe Aminata sur sa journée habituelle. Elle doit aussi connaître la valeur centrale, l'écart et les montants fréquents. Le module `statistics` appartient à la **bibliothèque standard** (*standard library*)[^python-doc-statistics]. Il fournit des fonctions prêtes à l'emploi pour ces calculs, sans rien installer.
+
+### Quelles données accepte le module `statistics` ?
+
+Le module `statistics` calcule des indicateurs mathématiques sur des données numériques réelles[^python-doc-statistics]. Sauf mention contraire, ses fonctions acceptent les entiers (`int`) et les flottants (`float`)[^python-doc-statistics]. Elles gèrent aussi les types `Decimal` (vu à la leçon 4) et `Fraction` (fractions exactes du module `fractions`)[^python-doc-statistics]. Tu peux passer une liste, un tuple ou tout itérable (objet parcourable élément par élément), sans trier avant[^python-doc-statistics].
+
+Évite de mélanger des types différents dans une même liste, car le résultat devient imprévisible[^python-doc-statistics]. Convertis d'abord tes données vers un même type si besoin. Certains jeux de données marquent les valeurs absentes avec `NaN` (*Not a Number*, flottant spécial comme `float("nan")`). Retire ces `NaN` (par exemple avec `math.isnan()`), car ils faussent les fonctions qui trient ou comptent en interne[^python-doc-statistics].
+
+### Tendance centrale : `mean()` ou `median()` ?
+
+La fonction `mean(data)` calcule la moyenne arithmétique d'une série[^python-doc-statistics]. Elle additionne toutes les valeurs puis divise ce total par le nombre d'éléments[^python-doc-statistics]. Cet indicateur reste très sensible aux valeurs extrêmes[^python-doc-statistics]. Une seule commande géante suffit à tirer la moyenne vers le haut.
+
+Pour obtenir une valeur typique malgré des écarts extrêmes, utilise la **médiane** (*median*)[^python-doc-statistics]. Elle représente le centre d'une série triée[^python-doc-statistics]. La fonction `median(data)` classe les nombres du plus petit au plus grand. Pour un effectif impair, `median()` renvoie exactement l'élément central[^python-doc-statistics]. Pour un effectif pair, elle renvoie la moyenne des deux valeurs du milieu[^python-doc-statistics].
+
+Imagine les clients d'Aminata rangés en file, du plus petit panier au plus grand. La médiane correspond au ticket du client placé pile au milieu. Même si le dernier client paie 85 000 FCFA, le centre ne bouge presque pas. Cette image a une limite : la file ne montre que l'ordre des montants. La moyenne utilise, elle, chaque valeur exacte dans son calcul.
+
+### Trouver les valeurs fréquentes : `mode()` et `multimode()`
+
+Aminata veut aussi connaître le montant qui revient le plus souvent. Les fonctions `mode()` et `multimode()` calculent le mode sur des valeurs distinctes ou des catégories nominales, comme du texte[^python-doc-statistics]. Ce sont les fonctions du module adaptées aux données non numériques sans ordre naturel[^python-doc-statistics].
+
+Les éléments doivent toutefois rester hachables, car Python compte leurs occurrences en interne[^python-doc-statistics]. Tu ne peux donc pas passer directement une liste de listes à `mode()`. Convertis d'abord chaque sous-liste en tuple si ce cas se présente[^python-doc-statistics].
+
+Que se passe-t-il si deux valeurs arrivent à égalité en tête ? Depuis Python 3.8, `mode()` renvoie la première valeur rencontrée dans la liste[^python-doc-statistics]. Pour obtenir tous les ex aequo, appelle plutôt `multimode(data)`[^python-doc-statistics]. Elle renvoie une liste contenant tous les modes dans leur ordre d'apparition[^python-doc-statistics]. De plus, sur une liste vide, `multimode()` renvoie `[]` sans planter[^python-doc-statistics]. Si tu veux le plus petit ou le plus grand mode, combine `min(multimode(data))` ou `max(multimode(data))`[^python-doc-statistics].
+
+![Axe numérique des commandes d'Aminata montrant le mode à 2500, la médiane au centre à 3500, et la moyenne tirée à 15000 par la commande extrême de 85000 FCFA](./assets/statistics-schema.svg)
+
+<Exemple titre="Exemple 1 : résumer les commandes d'une journée à Abidjan">
+
+```python title="daily_summary.py"
+import statistics
+
+# Montants des commandes de mardi en FCFA
+orders = [3000, 2500, 4000, 2500, 3500, 4500, 85000]
+payment_methods = ["mobile_money", "especes", "mobile_money", "especes", "carte"]
+
+average_order = statistics.mean(orders)
+typical_order = statistics.median(orders)
+top_amount = statistics.mode(orders)
+top_payments = statistics.multimode(payment_methods)
+
+print(f"Moyenne : {average_order:.0f} FCFA")
+print(f"Médiane : {typical_order} FCFA")
+print(f"Montant le plus fréquent : {top_amount} FCFA")
+print(f"Paiements en tête : {top_payments}")
+```
+
+```text
+Moyenne : 15000 FCFA
+Médiane : 3500 FCFA
+Montant le plus fréquent : 2500 FCFA
+Paiements en tête : ['mobile_money', 'especes']
+```
+
+La moyenne affiche 15 000 FCFA à cause du pic à 85 000 FCFA. Pourtant, aucun client habituel ne dépense autant. La médiane de 3 500 FCFA décrit bien mieux la journée. Pour les paiements, `multimode()` montre l'égalité entre `mobile_money` et `especes`.
+
+</Exemple>
+
+### Mesurer la dispersion : `stdev()` contre `pstdev()`
+
+Deux semaines peuvent avoir la même moyenne tout en étant très différentes. Une semaine régulière oscille entre 3 000 et 4 000 FCFA. Une autre alterne entre 500 et 15 000 FCFA. Pour mesurer cet éloignement autour de la moyenne, on calcule l'**écart-type** (*standard deviation*)[^python-doc-statistics]. Plus l'écart-type est petit, plus les valeurs sont regroupées autour de la moyenne[^python-doc-statistics].
+
+Comment Python le calcule-t-il étape par étape ? Il mesure d'abord l'écart entre chaque valeur et la moyenne. Il élève chaque écart au carré pour éviter que les signes positifs et négatifs s'annulent. Il fait ensuite la moyenne de ces carrés, ce qui donne la variance[^python-doc-statistics]. Enfin, il prend la racine carrée pour revenir dans l'unité d'origine, ici en FCFA[^python-doc-statistics].
+
+Le module `statistics` propose deux fonctions proches : `stdev(data)` et `pstdev(data)`[^python-doc-statistics]. Pourquoi deux fonctions ? Parce que ton jeu de données ne joue pas toujours le même rôle.
+
+- Utilise `stdev(data)` sur un échantillon, par exemple les ventes d'une semaine sur l'année[^python-doc-statistics]. Comme tu n'observes qu'une partie des ventes, l'écart autour de ta moyenne paraît trop faible. Python divise la somme des carrés par `N - 1` (correction de Bessel) pour corriger cette sous-estimation[^python-doc-statistics]. Si l'échantillon est représentatif, la variance obtenue devient une estimation sans biais[^python-doc-statistics].
+- Utilise `pstdev(data)` quand tes données couvrent toute la population, comme tous les livreurs de la boutique[^python-doc-statistics]. Tu connais alors chaque valeur existante. Python divise simplement par `N`[^python-doc-statistics].
+
+Si tu connais déjà la moyenne de l'échantillon, passe-la via l'argument nommé `xbar` (par exemple `statistics.stdev(data, xbar=moyenne)`)[^python-doc-statistics]. Python évite ainsi de la calculer deux fois[^python-doc-statistics]. Attention toutefois : `stdev()` ne vérifie pas si ton `xbar` est exact[^python-doc-statistics].
+
+Cette règle change aussi la taille minimale acceptée. Comme `stdev()` divise par `N - 1`, elle exige au moins deux valeurs[^python-doc-statistics]. De son côté, `pstdev()` accepte toute série non vide, dès un élément[^python-doc-statistics]. Avec un seul élément, `pstdev()` renvoie `0.0`, car il n'y a aucun écart à la moyenne.
+
+### Découper une série en tranches : `quantiles()`
+
+Aminata veut classer ses clients en quatre groupes égaux : petits, moyens, grands et très grands paniers. La fonction `quantiles(data, *, n=4, method="exclusive")` répond à ce besoin[^python-doc-statistics]. Un **quantile** (*quantile*) est un seuil qui partage une série ordonnée en `n` intervalles de même probabilité[^python-doc-statistics].
+
+La fonction renvoie une liste de `n - 1` points de coupure[^python-doc-statistics]. Par défaut, `n` vaut `4`, ce qui donne trois quartiles (25 %, 50 % et 75 %)[^python-doc-statistics]. Passe `n=10` pour les déciles ou `n=100` pour les centiles[^python-doc-statistics]. Pour des seuils pertinents, garde plus de valeurs que de tranches `n`[^python-doc-statistics].
+
+L'argument nommé `method` adapte le calcul à ton jeu de données[^python-doc-statistics] :
+
+- `method="exclusive"` (par défaut) convient à un échantillon, car la population peut contenir des valeurs plus extrêmes[^python-doc-statistics].
+- `method="inclusive"` convient à une population complète ou à un échantillon incluant déjà les extrêmes[^python-doc-statistics].
+
+Quand une coupure tombe entre deux valeurs, Python calcule un seuil proportionnel entre ces deux voisines[^python-doc-statistics]. Par exemple, au tiers entre `100` et `112`, `quantiles()` renvoie `104`[^python-doc-statistics].
+
+### Anticiper `StatisticsError` sur des séries vides ou trop courtes
+
+Un jour férié sans vente produit une liste vide `[]`. Presque toutes les fonctions (`mean()`, `median()`, `mode()`, `pstdev()`, `quantiles()`) lèvent alors `StatisticsError`[^python-doc-statistics]. Pour `stdev()`, l'erreur survient dès qu'il y a moins de deux valeurs[^python-doc-statistics].
+
+`StatisticsError` est une sous-classe de `ValueError` propre au module `statistics`[^python-doc-statistics]. Elle survient aussi si `n` est inférieur à `1` dans `quantiles()`[^python-doc-statistics]. Depuis Python 3.13, `quantiles()` accepte un seul élément, mais échoue toujours sur une liste vide[^python-doc-statistics]. Protège donc tes calculs avec `len(data)` ou un bloc `try ... except StatisticsError`.
+
+<Exemple titre="Exemple 2 : dispersion, quartiles et protection contre StatisticsError">
+
+```python title="weekly_analysis.py"
+import statistics
+
+# Recettes hebdomadaires d'un livreur (échantillon de 8 semaines, en FCFA)
+koffi_deliveries = [12000, 13000, 12500, 13500, 12000, 13000, 12500, 13000]
+# Recettes du jour de toute l'équipe (population complète)
+all_drivers_today = [18000, 22000, 20000]
+empty_day: list[int] = []
+
+sample_spread = statistics.stdev(koffi_deliveries)
+team_spread = statistics.pstdev(all_drivers_today)
+quartiles = statistics.quantiles(koffi_deliveries, n=4)
+team_quartiles = statistics.quantiles(all_drivers_today, n=4, method="inclusive")
+
+print(f"Écart-type échantillon (stdev) : {sample_spread:.1f} FCFA")
+print(f"Écart-type population (pstdev) : {team_spread:.1f} FCFA")
+print(f"Quartiles (exclusive) : {quartiles}")
+print(f"Quartiles équipe (inclusive) : {team_quartiles}")
+
+try:
+    statistics.mean(empty_day)
+except statistics.StatisticsError as error:
+    print(f"Calcul impossible : {error}")
+```
+
+```text
+Écart-type échantillon (stdev) : 530.3 FCFA
+Écart-type population (pstdev) : 1633.0 FCFA
+Quartiles (exclusive) : [12125.0, 12750.0, 13000.0]
+Quartiles équipe (inclusive) : [19000.0, 20000.0, 21000.0]
+Calcul impossible : mean requires at least one data point
+```
+
+L'écart-type de 530,3 FCFA confirme que les recettes de Koffi restent stables. Sur toute l'équipe du jour, `pstdev()` mesure 1 633,0 FCFA d'écart. Les quartiles `[12125.0, 12750.0, 13000.0]` coupent les semaines en quatre tranches : sous 12 125, puis jusqu'à 12 750 et 13 000 FCFA. Au-dessus de 13 000 FCFA se trouve le dernier quart. Avec `method="inclusive"`, les bornes collent aux valeurs observées, alors que `exclusive` élargit les extrêmes pour un échantillon. Enfin, le bloc `try ... except` évite au script de planter sur une journée vide.
+
+</Exemple>
+
+<Erreur titre="StatisticsError: stdev requires at least two data points">
+
+Tu vois cette erreur quand tu appelles `statistics.stdev()` sur zéro ou une seule valeur. Sans donnée, aucun calcul n'est possible ; avec une seule valeur, la division par `N - 1` échoue[^python-doc-statistics].
+
+Vérifie que la liste contient au moins deux éléments avant d'appeler `stdev()`. Si la série représente toute la population d'un seul élément, utilise `pstdev()` :
+
+```python title="fix_stdev.py"
+import statistics
+
+single_sale = [4500]
+if len(single_sale) >= 2:
+    print(statistics.stdev(single_sale))
+else:
+    print(f"Écart-type population : {statistics.pstdev(single_sale)}")
+```
+
+```text
+Écart-type population : 0.0
+```
+
+</Erreur>
+
+<Erreur titre="StatisticsError: mean requires at least one data point">
+
+Tu rencontres `StatisticsError` en appelant `mean()`, `median()`, `mode()` ou `quantiles()` sur une liste vide[^python-doc-statistics]. Chaque fonction affiche son propre message d'erreur, mais le type d'exception reste identique.
+
+Teste si la liste est non vide avant le calcul. Tu peux aussi encadrer l'appel avec `try ... except statistics.StatisticsError` :
+
+```python title="fix_empty.py"
+import statistics
+
+filtered_sales: list[int] = []
+if filtered_sales:
+    print(statistics.median(filtered_sales))
+else:
+    print("Aucune vente pour cette période.")
+```
+
+```text
+Aucune vente pour cette période.
+```
+
+</Erreur>
+
+<MiniExercice id="statistics-1">
+
+Koffi a reçu cinq commandes ce matin : `[2000, 2500, 2500, 3000, 40000]`. Calcule de tête la moyenne et la médiane. Quelle fonction de `statistics` choisis-tu pour annoncer une commande habituelle, et pourquoi ?
+
+<Solution>
+
+La somme vaut 50 000 FCFA, donc `mean()` renvoie 10 000 FCFA. Une fois triée, la troisième valeur est au centre : `median()` renvoie 2 500 FCFA. Choisis `median()`, car quatre commandes sur cinq sont entre 2 000 et 3 000 FCFA. La commande de 40 000 FCFA gonfle artificiellement la moyenne.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="statistics-2">
+
+Écris une fonction `safe_summary(amounts: list[int]) -> tuple[float | None, float | None]`. Elle renvoie `(median, stdev)` sous forme de `float`. Si `amounts` est vide, elle renvoie `(None, None)`. Si `amounts` a un seul élément, elle renvoie `(median, None)` sans lever d'exception.
+
+<Solution>
+
+Traite les cas limites avant d'appeler `stdev()`, qui exige au moins deux valeurs. Vérifie d'abord si la liste est vide, puis si sa longueur vaut `1`.
+
+```python title="safe_summary.py"
+import statistics
+
+
+def safe_summary(amounts: list[int]) -> tuple[float | None, float | None]:
+    # Renvoie (None, None) si aucune donnée n'est disponible
+    if not amounts:
+        return (None, None)
+    med = float(statistics.median(amounts))
+    # stdev() exige au moins 2 valeurs
+    if len(amounts) < 2:
+        return (med, None)
+    return (med, statistics.stdev(amounts))
+
+
+print(safe_summary([]))
+print(safe_summary([3500]))
+print(safe_summary([2000, 3000, 4000]))
+```
+
+```text
+(None, None)
+(3500.0, None)
+(3000.0, 1000.0)
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `mean()` calcule la moyenne arithmétique, mais `median()` résiste mieux aux valeurs extrêmes.
+- `mode()` renvoie la valeur la plus fréquente (y compris sur du texte) ; `multimode()` renvoie tous les ex aequo.
+- `stdev()` mesure la dispersion d'un échantillon (au moins deux valeurs), et `pstdev()` celle d'une population complète.
+- `quantiles(data, n=4)` renvoie `n - 1` seuils pour découper une série en groupes égaux.
+- Une série vide ou trop courte (moins de 2 valeurs pour `stdev()`) lève `StatisticsError`, sauf `multimode()` qui renvoie `[]`.
+
+</Notion>
+
+[^python-doc-statistics]: Python Software Foundation, [« statistics — Mathematical statistics functions »](https://docs.python.org/3/library/statistics.html) (anglais), consultée le 9 décembre 2026.

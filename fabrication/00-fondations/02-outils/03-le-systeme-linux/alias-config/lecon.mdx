@@ -1,0 +1,252 @@
+<Notion id="alias-config" titre="Personnaliser ton terminal : alias et .bashrc">
+
+À Lomé, Koffi et Aïcha travaillent tous les jours sur le site de la coopérative de karité de Kara. Dix fois par heure, ils tapent les mêmes longues commandes : entrer dans le dossier du projet, puis lancer leurs tests avec `python3 -m pytest -v`. Koffi décide de créer un raccourci nommé `tk` (pour *tests karité*). Il est ravi de gagner du temps, mais le lendemain matin, lorsqu'il ouvre un nouveau terminal, le raccourci a disparu.
+
+Pourquoi son raccourci s'est-il effacé, et comment le garder d'une session à l'autre ? C'est tout le rôle des **alias** (*alias*) et du fichier de configuration `~/.bashrc`.
+
+### Créer et supprimer un raccourci avec `alias` et `unalias`
+
+Un **alias** (*alias*) est un surnom court que tu donnes à une commande plus longue. Lorsque tu valides une ligne dans **bash** (le **shell**, c'est-à-dire l'interpréteur de commandes d'Ubuntu), il lit le premier mot de chaque commande simple[^bash-aliases]. Si ce mot correspond à un alias enregistré, bash le remplace par le texte associé avant d'exécuter l'ordre[^bash-aliases].
+
+Pour créer un alias, tu utilises la commande interne `alias` suivie du nom choisi, du signe `=`, et de la commande entre guillemets[^bash-builtins] :
+
+```bash
+alias tk='python3 -m pytest -v'
+```
+
+Attention à deux détails de syntaxe. D'abord, il ne doit y avoir *aucun espace* autour du signe `=`. Ensuite, un nom d'alias ne peut pas contenir de slash `/`, de `$`, de `=` ni de guillemets[^bash-aliases].
+
+Pour voir tous les alias actifs dans ton terminal, tape `alias` sans argument (ou `alias -p`)[^bash-builtins]. Si tu veux vérifier un seul alias, tape `alias tk` : bash affiche sa définition exacte[^bash-builtins]. Pour supprimer un alias devenu inutile, utilise `unalias tk`[^bash-builtins]. Si tu veux tout effacer d'un coup dans la session en cours, `unalias -a` vide toute la liste[^bash-builtins].
+
+En revanche, un alias ne sait pas insérer d'arguments au milieu de son texte de remplacement[^bash-aliases]. Si tu as besoin d'une commande personnalisée qui reçoit des paramètres et les réutilise à plusieurs endroits, il faut écrire une fonction shell (tu verras cela au chapitre 4)[^bash-aliases].
+
+### Pourquoi un alias disparaît à la fermeture du terminal
+
+Quand tu tapes `alias tk='...'` directement dans ton terminal, bash enregistre ce raccourci uniquement dans sa propre mémoire vive (RAM), le temps que cette fenêtre reste ouverte. Dès que tu fermes le terminal, le processus bash s'arrête et cette mémoire est libérée. Quand tu ouvres un nouveau terminal, un tout nouveau shell démarre à zéro : il ne sait rien des alias tapés dans l'ancienne fenêtre.
+
+De plus, bash lit la ligne entière avant de l'exécuter et développe les alias au moment de la lecture[^bash-aliases]. Écris donc toujours chaque définition d'alias sur sa propre ligne[^bash-aliases]. Note aussi que dans un script shell (mode non interactif), les alias ne sont pas développés par défaut[^bash-aliases].
+
+### Rendre tes alias permanents avec `~/.bashrc`
+
+Pour que tes raccourcis survivent à la fermeture du terminal, tu dois les écrire dans un fichier texte spécial sur ton disque : `~/.bashrc`. Le nom commence par un point : c'est un **dotfile** (en français : fichier caché), rangé dans ton dossier personnel (`~`).
+
+À chaque fois que bash démarre comme shell interactif classique (par exemple quand tu ouvres un nouvel onglet de terminal sur ton bureau ou dans VS Code), il cherche le fichier `~/.bashrc`[^bash-startup]. S'il existe, bash lit et exécute toutes les commandes qu'il contient, ligne par ligne[^bash-startup]. En plaçant tes lignes `alias ...` à la fin de `~/.bashrc`, tu t'assures que bash les recrée automatiquement à chaque ouverture.
+
+Tu peux ouvrir `~/.bashrc` avec VS Code (`code ~/.bashrc`) ou ajouter une ligne proprement depuis le terminal avec la redirection `>>` :
+
+```bash
+echo "alias tk='python3 -m pytest -v'" >> ~/.bashrc
+```
+
+Prends bien soin d'utiliser `>>` (ajouter à la fin) et jamais `>` (qui écraserait tout ton fichier `~/.bashrc`).
+
+### Recharger la configuration avec `source ~/.bashrc`
+
+Aïcha ajoute un nouvel alias à la fin de son fichier `~/.bashrc`, puis revient dans son terminal déjà ouvert et tape son nouveau raccourci. Le terminal répond `command not found`. Pourquoi ? Parce que bash ne lit `~/.bashrc` qu'au démarrage[^bash-startup] : il ne surveille pas le fichier en continu après coup.
+
+Pour appliquer tes modifications dans le terminal déjà ouvert sans le fermer, utilise la commande `source` :
+
+```bash
+source ~/.bashrc
+```
+
+La commande `source` (et son équivalent plus court `. ~/.bashrc`, avec un espace après le point) lit le fichier et exécute ses commandes *dans le shell courant*[^bourne-builtins][^bash-builtins]. Tous les nouveaux alias sont aussitôt chargés en mémoire. Si tu lançais `bash ~/.bashrc` à la place, tu ouvrirais un sous-shell temporaire qui lirait le fichier puis se fermerait aussitôt, sans rien modifier dans ton terminal actuel.
+
+### Trois pièges classiques à éviter
+
+Le premier piège consiste à *écraser une commande existante*. Si tu crées un alias nommé `ls='ls -F'`, bash remplace `ls` une seule fois et ne tourne pas en boucle[^bash-aliases] : c'est pratique pour ajouter une option par défaut. En revanche, si tu nommes un alias `date` ou `test`, tu masques le vrai programme du système sans t'en rendre compte. Avant de choisir un nom court, vérifie s'il est libre avec `type -t nom` : cette commande indique si `nom` est déjà un `alias`, un `builtin` (commande interne) ou un `file` (programme dans `PATH`)[^bash-builtins]. Si un alias masque une commande, place un antislash devant son nom (par exemple `\ls` ou `\date`) : bash n'applique le remplacement d'alias que sur un mot non protégé[^bash-aliases].
+
+Le deuxième piège concerne **les guillemets simples (`'...'`) contre les guillemets doubles (`"..."`)**. Les guillemets simples conservent la valeur littérale de chaque caractère[^bash-single-quotes]. Avec `alias ici='echo $PWD'`, le texte `$PWD` reste tel quel dans l'alias et sera évalué chaque fois que tu taperas `ici`. À l'inverse, dans des guillemets doubles, le signe `$` garde son sens spécial[^bash-double-quotes] : avec `alias ici="echo $PWD"`, bash remplace `$PWD` tout de suite par le dossier où tu te trouvais au moment de créer l'alias. Même si tu changes de dossier ensuite avec `cd`, l'alias affichera toujours l'ancien chemin.
+
+Le troisième piège vient des **autres fichiers de démarrage et des autres systèmes**. Sous Linux ou WSL, bash distingue deux modes de démarrage[^bash-startup] :
+
+- Un shell interactif classique (nouveau terminal sur le bureau) lit `~/.bashrc`[^bash-startup].
+- Un *shell de connexion* (*login shell*, par exemple via SSH ou avec `--login`) lit `/etc/profile`, puis le premier fichier trouvé parmi `~/.bash_profile`, `~/.bash_login` et `~/.profile`[^bash-startup].
+
+En pratique, `~/.bash_profile` contient typiquement une ligne qui vérifie si `~/.bashrc` existe et le charge avec `. ~/.bashrc`[^bash-startup]. Enfin, si tu travailles sur un Mac récent (depuis macOS 10.15 Catalina), le shell par défaut n'est plus bash mais `zsh`[^apple-zsh]. Sur macOS avec `zsh`, tes alias permanents doivent aller dans `~/.zshrc` (l'équivalent de `~/.bashrc`) et être rechargés avec `source ~/.zshrc`[^apple-zsh].
+
+### L'analogie de l'ardoise et du cahier à Kara
+
+À la coopérative de Kara, imagine une ardoise posée sur le comptoir et un cahier de consignes rangé dans le tiroir. Taper `alias` au terminal revient à noter un code rapide sur l'ardoise : c'est très pratique toute la journée, mais le soir, on efface l'ardoise avant de fermer. Le fichier `~/.bashrc` est le cahier de consignes : chaque matin à l'ouverture, l'équipe relit le cahier et recopie les raccourcis sur l'ardoise.
+
+Cette image a une limite claire : si tu ajoutes une ligne dans le cahier à midi, l'ardoise ne se met pas à jour par magie. Tu dois relire le cahier à voix haute avec `source ~/.bashrc` pour mettre l'ardoise à jour.
+
+![Schéma du cycle de vie d'un alias : tapé directement au terminal, il vit dans la mémoire du shell courant et disparaît à la fermeture ; écrit dans ~/.bashrc, il est chargé automatiquement à chaque nouveau terminal ou rechargé immédiatement avec source ~/.bashrc.](./assets/alias-config-schema.svg)
+
+<Exemple titre="Exemple 1 : créer, vérifier et supprimer un alias temporaire">
+
+Koffi veut tester un raccourci `karite` avant de l'enregistrer pour de bon. Il le crée, vérifie son type avec `type -t`, puis le supprime avec `unalias`.
+
+```bash
+alias karite='cd ~/Documents/karite && ls'
+alias karite
+type -t karite
+unalias karite
+type -t karite || echo "karite n'existe plus"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+alias karite='cd ~/Documents/karite && ls'
+alias
+karite n'existe plus
+```
+
+`alias karite` affiche la définition active et `type -t karite` confirme qu'il s'agit bien d'un `alias`. Après `unalias karite`, le raccourci est retiré de la mémoire du shell courant.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : recharger avec source et éviter le piège des guillemets doubles">
+
+Aïcha veut un alias qui affiche le dossier courant. Elle teste la différence entre guillemets doubles et guillemets simples en passant d'un dossier à un autre, puis charge un fichier de configuration avec `source`.
+
+```bash
+mkdir -p /tmp/karite_a /tmp/karite_b
+cd /tmp/karite_a
+alias ici_double="echo Dossier: $PWD"
+alias ici_simple='echo Dossier: $PWD'
+alias ici_double
+alias ici_simple
+cd /tmp/karite_b
+ici_double
+ici_simple
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+alias ici_double='echo Dossier: /tmp/karite_a'
+alias ici_simple='echo Dossier: $PWD'
+Dossier: /tmp/karite_a
+Dossier: /tmp/karite_b
+```
+
+On voit tout de suite le problème sur `ici_double` : `$PWD` a été figé sur `/tmp/karite_a` dès la création. Au contraire, `ici_simple` a gardé `$PWD` intact et affiche bien `/tmp/karite_b` après le `cd`.
+
+Pour rendre un raccourci permanent, Aïcha l'ajoute à `~/.bashrc` puis recharge ce fichier avec `source` (simulé ici sur un fichier temporaire `/tmp/fake_bashrc`) :
+
+```bash
+echo "alias salut='echo \"Bonjour depuis Kara\"'" > /tmp/fake_bashrc
+source /tmp/fake_bashrc
+salut
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Bonjour depuis Kara
+```
+
+La commande `source` a exécuté le fichier dans le shell courant, et l'alias `salut` est devenu actif immédiatement.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : vérifier avant d'écraser une commande et contourner un alias">
+
+Avant de créer un alias nommé `date`, Koffi vérifie si ce nom existe déjà avec `type -t`. Il voit ensuite ce qui se passe s'il l'écrase quand même, et comment appeler la vraie commande avec `\`.
+
+```bash
+type -t date
+alias date='echo "Piege"'
+date
+\date +%Y-%m-%d
+unalias date
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+file
+Piege
+2026-12-23
+```
+
+`type -t date` répond `file` : `date` est déjà un programme du système. L'alias l'a masqué, mais `\date` a permis d'exécuter le vrai programme sans supprimer l'alias. Koffi termine par `unalias date` pour nettoyer sa session.
+
+</Exemple>
+
+<Erreur titre="Mon nouvel alias dans ~/.bashrc donne « command not found »">
+
+**Symptôme :** Tu as ajouté `alias tk='python3 -m pytest -v'` dans `~/.bashrc`, mais quand tu tapes `tk` dans ton terminal ouvert, bash répond `tk: command not found`.
+
+**Cause :** Bash ne lit `~/.bashrc` qu'au démarrage d'un nouveau shell interactif[^bash-startup]. Ton terminal déjà ouvert garde l'ancienne configuration en mémoire.
+
+**Correction :** Recharge le fichier dans le terminal courant :
+
+```bash
+source ~/.bashrc
+```
+
+</Erreur>
+
+<Erreur titre="bash: alias: tk: not found à cause des espaces autour du =">
+
+**Symptôme :** Tu tapes `alias tk = 'python3 -m pytest -v'`. Le terminal affiche trois erreurs : `bash: alias: tk: not found`, `bash: alias: =: not found`, puis `bash: alias: python3 -m pytest -v: not found` (sortie relevée le 23 décembre 2026).
+
+**Cause :** En bash, les espaces séparent les arguments. `alias` croit donc que tu lui demandes d'afficher trois alias nommés `tk`, `=` et `python3 -m pytest -v`[^bash-builtins].
+
+**Correction :** Colle le nom, le signe `=` et la valeur entre guillemets simples :
+
+```bash
+alias tk='python3 -m pytest -v'
+```
+
+</Erreur>
+
+<MiniExercice id="alias-config-1">
+
+Koffi veut créer un alias temporaire `ll` qui exécute `ls -la`, vérifier avec une commande que `ll` est bien reconnu comme un alias, puis le supprimer pour revenir à l'état initial. Écris les trois commandes dans l'ordre.
+
+<Solution>
+
+```bash
+alias ll='ls -la'
+type -t ll
+unalias ll
+```
+
+Raisonnement : `alias ll='ls -la'` (sans espace autour de `=`) enregistre le raccourci dans la mémoire du shell courant. `type -t ll` vérifie comment bash l'interprète et répond `alias`. Enfin, `unalias ll` le retire de la mémoire.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="alias-config-2">
+
+Aïcha veut ajouter un alias `ou` dans `~/.bashrc` pour afficher le dossier courant avec `echo $PWD`. Elle hésite entre ces deux lignes :
+
+1. `alias ou="echo $PWD"`
+2. `alias ou='echo $PWD'`
+
+Laquelle doit-elle choisir, et quelle commande doit-elle lancer ensuite pour activer `ou` dans son terminal déjà ouvert ?
+
+<Solution>
+
+Elle doit choisir la ligne 2 (`alias ou='echo $PWD'`) avec des guillemets simples, puis exécuter :
+
+```bash
+source ~/.bashrc
+```
+
+Raisonnement : avec des guillemets doubles (ligne 1), `$PWD` est évalué une seule fois au démarrage du terminal et reste bloqué sur le dossier initial. Les guillemets simples (ligne 2) conservent `$PWD` tel quel pour qu'il soit évalué à chaque appel de `ou`. Enfin, `source ~/.bashrc` (ou `. ~/.bashrc`) recharge le fichier dans le shell courant sans fermer la fenêtre.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `alias nom='commande'` crée un raccourci en mémoire vive, et `unalias nom` le supprime[^bash-builtins].
+- Un alias créé dans un terminal disparaît à sa fermeture ; pour le conserver, ajoute-le dans `~/.bashrc`[^bash-startup].
+- Recharge `~/.bashrc` dans un terminal déjà ouvert avec `source ~/.bashrc` (ou `. ~/.bashrc`)[^bourne-builtins][^bash-builtins].
+- Utilise des guillemets simples `'...'` pour éviter d'évaluer les variables (`$PWD`) trop tôt, et vérifie avec `type -t` avant d'écraser une commande existante[^bash-builtins][^bash-single-quotes][^bash-double-quotes].
+- Sous macOS récent, le shell par défaut est `zsh` : le fichier équivalent à `~/.bashrc` est `~/.zshrc`[^apple-zsh].
+
+</Notion>
+
+[^bash-aliases]: Free Software Foundation, [« Aliases (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Aliases.html) (anglais), consultée le 23 décembre 2026.
+[^bash-startup]: Free Software Foundation, [« Bash Startup Files (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins]: Free Software Foundation, [« Bash Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bourne-builtins]: Free Software Foundation, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-single-quotes]: Free Software Foundation, [« Single Quotes (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Single-Quotes.html) (anglais), consultée le 23 décembre 2026.
+[^bash-double-quotes]: Free Software Foundation, [« Double Quotes (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Double-Quotes.html) (anglais), consultée le 23 décembre 2026.
+[^apple-zsh]: Apple Inc., [« Use zsh as the default shell on Mac - Apple Support »](https://support.apple.com/en-us/102360) (anglais), consultée le 23 décembre 2026.

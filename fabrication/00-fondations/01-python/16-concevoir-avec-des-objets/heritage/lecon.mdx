@@ -1,0 +1,342 @@
+<Notion id="heritage" titre="L'héritage">
+
+À la gare routière d'Adjamé, à Abidjan, Kouassi gère les envois de colis vers Bouaké et Korhogo. Son programme possède déjà une classe `Parcel` pour un colis ordinaire. Elle stocke un code de suivi et un poids en kilogrammes. Elle calcule aussi le tarif à 500 FCFA par kilogramme. Aujourd'hui, la gare lance deux nouveaux services : les colis réfrigérés et les colis express.
+
+Kouassi pourrait copier-coller la classe `Parcel` deux fois et changer le calcul du prix. Mais si le tarif de base passe à 600 FCFA, il devra corriger trois classes. Pire, chaque oubli créera une erreur de facturation au guichet.
+
+L'**héritage** (*inheritance*) résout ce problème de répétition. Il permet de créer une nouvelle classe à partir d'une classe existante. La nouvelle classe récupère automatiquement les attributs et les méthodes de la première. Elle peut aussi ajouter ses propres règles.
+
+### Classe parente et sous-classe
+
+En Python, la classe de départ s'appelle la **classe parente** (*parent class*, ou classe de base). La nouvelle classe qui en dérive s'appelle une **sous-classe** (*subclass*, ou classe enfant). Pour la créer, écris le nom de la classe parente entre parenthèses après le nom de la sous-classe[^python-doc-classes].
+
+```python title="syntaxe_heritage.py"
+class Parcel:
+    """Représente un colis standard."""
+
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+    def shipping_cost(self) -> int:
+        # Tarif de base : 500 FCFA par kilogramme
+        return int(self.weight_kg * 500)
+
+
+class ExpressParcel(Parcel):
+    """Représente un colis express qui hérite de Parcel."""
+
+
+express = ExpressParcel("ABJ-01", 4)
+print(express.shipping_cost())
+```
+
+```text
+2000
+```
+
+`ExpressParcel` est vide, mais elle fonctionne déjà comme `Parcel`. Python exige que la classe parente soit accessible dans la portée du bloc[^python-doc-classes]. Si la classe parente vient d'un autre module, tu peux écrire `module.ClasseParente` entre les parenthèses.
+
+Quand tu crées une instance de `ExpressParcel`, rien ne change dans l'écriture. Tu appelles `ExpressParcel("ABJ-01", 4)` comme n'importe quelle classe. Comment Python retrouve-t-il `__init__` et `shipping_cost` alors que `ExpressParcel` est vide ? Lorsqu'il construit la classe enfant, Python garde en mémoire le lien vers sa classe parente[^python-doc-classes].
+
+Quand tu appelles une méthode sur un objet, Python suit un chemin précis. Les données propres à l'objet (`tracking_id`, `weight_kg`) sont d'abord cherchées sur l'instance elle-même. Pour une méthode ou un attribut de classe, Python cherche d'abord dans la classe de l'objet. S'il ne trouve rien, il remonte dans la classe parente, de manière récursive. En Python, toutes les classes héritent finalement d'une classe racine appelée `object`[^python-doc-classes].
+
+Pense à une fiche d'envoi papier utilisée au guichet de la gare routière. La fiche standard comporte des cases pour le numéro, la destination et le poids. La fiche « colis réfrigéré » reprend exactement toutes ces cases de base. Elle ajoute seulement une case pour la température. Cette analogie a toutefois une limite : sur papier, la fiche reste passive. En Python, une méthode du parent qui appelle une méthode sur `self` peut exécuter la version redéfinie dans la sous-classe[^python-doc-classes].
+
+![Schéma montrant la classe parente Parcel avec tracking_id, weight_kg et shipping_cost(), et deux flèches d'héritage depuis les sous-classes RefrigeratedParcel et ExpressParcel qui adaptent shipping_cost()](./assets/heritage-schema.svg)
+
+### Redéfinir une méthode et appeler `super()`
+
+Hériter ne sert pas seulement à copier à l'identique. Une sous-classe peut aussi **redéfinir** (*override*) n'importe quelle méthode de sa classe parente[^python-doc-classes]. Il suffit d'écrire dans la sous-classe une méthode qui porte exactement le même nom.
+
+Deux choix s'offrent alors à toi. Si tu veux remplacer tout le comportement du parent, écris simplement la nouvelle méthode. Python ignorera celle du parent pour cette sous-classe. Note aussi qu'`__init__` est une méthode héritée comme les autres. Tu n'as besoin de la redéfinir que si la sous-classe ajoute de nouveaux attributs, comme `temp_c` pour un colis réfrigéré.
+
+Souvent, la sous-classe ne veut pas tout jeter : elle complète le travail du parent. Un colis réfrigéré garde le code de suivi et le poids. Il ajoute simplement une température cible `temp_c`. Son tarif reprend aussi le prix de base. Il y ajoute un supplément fixe de 2 000 FCFA pour le froid.
+
+Pour ne pas réécrire la logique du parent, Python fournit la classe intégrée **`super()`**, utilisée comme une fonction. Dans une méthode d'instance, `super()` renvoie un objet intermédiaire qui délègue l'appel à la classe parente. Tu peux l'appeler sans argument. Python retrouve alors seul la classe en cours et le premier paramètre (en général `self`). En héritage simple, `super()` évite de nommer la classe parente en dur, ce qui facilite la maintenance[^python-doc-functions].
+
+<Exemple titre="Exemple 1 : spécialiser __init__ et shipping_cost avec super()">
+
+```python title="colis_refrigeres.py"
+class Parcel:
+    """Colis standard facturé 500 FCFA le kilogramme."""
+
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+    def shipping_cost(self) -> int:
+        # Calcul du tarif standard en FCFA
+        return int(self.weight_kg * 500)
+
+
+class RefrigeratedParcel(Parcel):
+    """Colis réfrigéré avec température cible et supplément froid."""
+
+    def __init__(self, tracking_id: str, weight_kg: float, temp_c: float) -> None:
+        # Délègue l'initialisation commune à la classe parente
+        super().__init__(tracking_id, weight_kg)
+        self.temp_c = temp_c
+
+    def shipping_cost(self) -> int:
+        # Réutilise le tarif standard puis ajoute 2 000 FCFA
+        base_cost = super().shipping_cost()
+        return base_cost + 2000
+
+
+fish_box = RefrigeratedParcel("ABJ-FR-12", 8.0, 4.0)
+print(fish_box.tracking_id, fish_box.temp_c)
+print(fish_box.shipping_cost())
+```
+
+```text
+ABJ-FR-12 4.0
+6000
+```
+
+Le colis de poisson pèse 8 kg, soit 4 000 FCFA en tarif normal. `RefrigeratedParcel` ajoute 2 000 FCFA, ce qui donne 6 000 FCFA.
+
+</Exemple>
+
+### Vérifier la hiérarchie avec `isinstance()` et `issubclass()`
+
+Lorsque ton programme manipule des colis variés dans une liste, tu dois parfois vérifier leur type. Tu connais déjà `isinstance(objet, Classe)`. Avec l'héritage, `isinstance(objet, Parcel)` renvoie `True` pour un `Parcel` et pour toute sous-classe comme `RefrigeratedParcel`[^python-doc-functions]. Un colis réfrigéré *est* un colis.
+
+Pour tester directement la relation entre deux classes, Python propose **`issubclass()`** (`issubclass(SousClasse, ClasseParente)`). Cette fonction renvoie `True` si la première classe hérite de la seconde, directement ou indirectement. Petite subtilité : Python considère qu'une classe est toujours une sous-classe d'elle-même[^python-doc-functions].
+
+Comme `isinstance()`, `issubclass()` accepte aussi un tuple de classes en second argument. En revanche, si tu passes autre chose qu'une classe en premier argument, Python lève une `TypeError`[^python-doc-functions].
+
+<Exemple titre="Exemple 2 : trier les colis et tester leurs relations">
+
+```python title="verification_types.py"
+class Parcel:
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+    def shipping_cost(self) -> int:
+        return int(self.weight_kg * 500)
+
+
+class ExpressParcel(Parcel):
+    def shipping_cost(self) -> int:
+        return int(super().shipping_cost() * 1.5)
+
+
+class RefrigeratedParcel(Parcel):
+    def __init__(self, tracking_id: str, weight_kg: float, temp_c: float) -> None:
+        super().__init__(tracking_id, weight_kg)
+        self.temp_c = temp_c
+
+    def shipping_cost(self) -> int:
+        return super().shipping_cost() + 2000
+
+
+parcels = [
+    Parcel("ABJ-01", 4.0),
+    ExpressParcel("ABJ-02", 4.0),
+    RefrigeratedParcel("ABJ-03", 4.0, 2.0),
+]
+
+total = sum(item.shipping_cost() for item in parcels)
+cold_count = sum(1 for item in parcels if isinstance(item, RefrigeratedParcel))
+
+print("Total tournée :", total, "FCFA")
+print("Colis frais :", cold_count)
+print("Express est un Parcel :", issubclass(ExpressParcel, Parcel))
+print("Tous sont des Parcel :", all(isinstance(item, Parcel) for item in parcels))
+```
+
+```text
+Total tournée : 9000 FCFA
+Colis frais : 1
+Express est un Parcel : True
+Tous sont des Parcel : True
+```
+
+Tous les objets de la liste répondent à `shipping_cost()`. Ils sont tous reconnus comme des `Parcel` par `isinstance()`, ce qui simplifie le calcul du total.
+
+</Exemple>
+
+### Quand une méthode du parent appelle une méthode redéfinie
+
+Regardons maintenant un comportement très puissant de Python. Supposons que `Parcel` possède une méthode `summary()` qui appelle `self.shipping_cost()`. Si tu appelles `summary()` sur un `ExpressParcel`, quelle version de `shipping_cost()` Python va-t-il exécuter ?
+
+En Python, les méthodes d'une classe parente n'ont aucun privilège spécial. Quand l'une appelle une autre méthode sur `self`, elle passe par l'objet réel. Elle peut donc exécuter la version redéfinie dans la sous-classe[^python-doc-classes].
+
+<Exemple titre="Exemple 3 : summary() dans le parent utilise la méthode redéfinie">
+
+```python title="appel_self_herite.py"
+class Parcel:
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+    def shipping_cost(self) -> int:
+        return int(self.weight_kg * 500)
+
+    def summary(self) -> str:
+        # Appelle self.shipping_cost() : s'adapte à la sous-classe
+        return f"{self.tracking_id} : {self.shipping_cost()} FCFA"
+
+
+class ExpressParcel(Parcel):
+    def shipping_cost(self) -> int:
+        return int(super().shipping_cost() * 1.5)
+
+
+standard = Parcel("ABJ-10", 6.0)
+express = ExpressParcel("ABJ-11", 6.0)
+
+print(standard.summary())
+print(express.summary())
+```
+
+```text
+ABJ-10 : 3000 FCFA
+ABJ-11 : 4500 FCFA
+```
+
+Sans réécrire `summary()` dans `ExpressParcel`, le bordereau affiche 4 500 FCFA au lieu de 3 000 FCFA.
+
+</Exemple>
+
+### Quand éviter l'héritage profond
+
+L'héritage est utile, mais il devient vite un piège si tu en abuses. Imagine que Kouassi crée `Parcel`, puis `AirParcel`, puis `ExpressAirParcel`, puis `InsuredExpressAirParcel`. Avec quatre ou cinq niveaux, personne ne sait plus d'où vient un attribut ni ce que `super()` appelle.
+
+De plus, chaque modification dans `Parcel` ou `AirParcel` risque de casser une sous-classe tout en bas. Par exemple, changer un paramètre dans `__init__` oblige à vérifier toute la chaîne. Python autorise aussi l'héritage multiple en mettant plusieurs classes entre parenthèses. Il doit alors recalculer l'ordre de recherche des méthodes pour éviter les doublons[^python-doc-classes]. Cela rend le code beaucoup plus difficile à lire et à débugger.
+
+Pose-toi toujours une question simple avant d'hériter : est-ce une relation « est un » ? Un colis express *est un* colis : l'héritage a du sens. En revanche, un camion de livraison *n'est pas* un colis. Il *transporte* des colis. Dans ce cas, l'héritage serait une erreur de conception.
+
+<Attention>
+
+Garde tes hiérarchies simples : un ou deux niveaux d'héritage suffisent dans presque tous les projets. Utilise l'héritage uniquement pour une vraie relation « est un » (un colis express *est un* colis). Si un objet *a* un autre objet (un camion *a* des colis), préfère la composition, vue dans la prochaine leçon.
+
+</Attention>
+
+<Erreur titre="AttributeError après avoir oublié super().__init__()">
+
+Si tu redéfinis `__init__` sans appeler `super().__init__(...)`, les attributs du parent ne sont pas créés. Python lève alors une `AttributeError` dès que tu essaies de les lire.
+
+```python
+class Parcel:
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+
+class RefrigeratedParcel(Parcel):
+    def __init__(self, tracking_id: str, weight_kg: float, temp_c: float) -> None:
+        # Oubli de super().__init__(tracking_id, weight_kg)
+        self.temp_c = temp_c
+
+
+cold = RefrigeratedParcel("ABJ-05", 3.0, 4.0)
+print(cold.weight_kg)
+```
+
+```text
+AttributeError: 'RefrigeratedParcel' object has no attribute 'weight_kg'
+```
+
+**Correction** : appelle toujours `super().__init__(tracking_id, weight_kg)` au début du `__init__` de la sous-classe.
+
+</Erreur>
+
+<Erreur titre="TypeError en passant une instance à issubclass()">
+
+Il est fréquent de confondre `isinstance()` et `issubclass()`. `issubclass()` attend deux classes, jamais une instance créée avec des parenthèses.
+
+```python
+class Parcel:
+    pass
+
+
+class ExpressParcel(Parcel):
+    pass
+
+
+parcel = ExpressParcel()
+print(issubclass(parcel, Parcel))
+```
+
+```text
+TypeError: issubclass() arg 1 must be a class
+```
+
+**Correction** : utilise `isinstance(parcel, Parcel)` pour tester un objet. Réserve `issubclass(ExpressParcel, Parcel)` pour comparer deux classes.
+
+</Erreur>
+
+<MiniExercice id="heritage-1">
+
+À partir de la classe `Parcel` (500 FCFA/kg), écris une sous-classe `InsuredParcel(Parcel)`. Elle reçoit `tracking_id`, `weight_kg` et un entier `declared_value` en FCFA. Redéfinis `shipping_cost()` pour ajouter 2 % de `declared_value` au tarif standard (tronqué en entier avec `int()`). Teste avec un colis de 5 kg déclaré à 50 000 FCFA.
+
+<Solution>
+
+Appelle `super().__init__(tracking_id, weight_kg)` pour initialiser les attributs hérités. Ajoute ensuite `super().shipping_cost()` à 2 % de `self.declared_value`.
+
+```python title="exercice_assurance.py"
+class Parcel:
+    def __init__(self, tracking_id: str, weight_kg: float) -> None:
+        self.tracking_id = tracking_id
+        self.weight_kg = weight_kg
+
+    def shipping_cost(self) -> int:
+        return int(self.weight_kg * 500)
+
+
+class InsuredParcel(Parcel):
+    def __init__(self, tracking_id: str, weight_kg: float, declared_value: int) -> None:
+        super().__init__(tracking_id, weight_kg)
+        self.declared_value = declared_value
+
+    def shipping_cost(self) -> int:
+        # 500 FCFA/kg + 2 % de la valeur déclarée
+        return super().shipping_cost() + int(self.declared_value * 0.02)
+
+
+gold_box = InsuredParcel("ABJ-INS-09", 5.0, 50000)
+print(gold_box.shipping_cost())
+```
+
+```text
+3500
+```
+
+Le tarif de base vaut 2 500 FCFA et l'assurance vaut 1 000 FCFA, soit 3 500 FCFA au total.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="heritage-2">
+
+On dispose des classes `Parcel`, `ExpressParcel(Parcel)` et `RefrigeratedParcel(Parcel)`. On a aussi l'instance `fast_parcel = ExpressParcel("ABJ-20", 2.0)`. Sans lancer Python, prédis ce que renvoient ces quatre expressions :
+
+1. `isinstance(fast_parcel, Parcel)`
+2. `issubclass(ExpressParcel, Parcel)`
+3. `issubclass(ExpressParcel, RefrigeratedParcel)`
+4. `issubclass(Parcel, Parcel)`
+
+<Solution>
+
+1. `True` : `fast_parcel` est une instance de `ExpressParcel`, qui est une sous-classe de `Parcel`.
+2. `True` : `ExpressParcel` hérite directement de `Parcel`.
+3. `False` : `ExpressParcel` et `RefrigeratedParcel` sont deux sous-classes sœurs ; aucune n'hérite de l'autre.
+4. `True` : en Python, toute classe est considérée comme une sous-classe d'elle-même.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'héritage (`class Enfant(Parent):`) permet à une sous-classe de réutiliser les attributs et méthodes d'une classe parente.
+- Une sous-classe peut redéfinir (*override*) une méthode du parent. Elle utilise `super()` pour réutiliser le code d'origine sans nommer la classe parente.
+- `isinstance(obj, Parent)` vaut `True` pour les sous-classes ; `issubclass(Enfant, Parent)` vérifie la relation entre deux classes.
+- Limite l'héritage à un ou deux niveaux pour garder un code simple et facile à maintenir.
+
+</Notion>
+
+[^python-doc-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 3 décembre 2026.

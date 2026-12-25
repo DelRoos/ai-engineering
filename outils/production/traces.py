@@ -6,7 +6,7 @@ qu'on prend comme un indice : doutes, connaissances tirées de sa mémoire, règ
 contournées.
 
 Usage :
-    python outils/production/traces.py <dossier de la leçon dans le dépôt de fabrication>
+    python outils/production/traces.py <dossier de la leçon dans le dossier `fabrication/`>
 """
 
 from __future__ import annotations

@@ -1,0 +1,198 @@
+<Notion id="lire-fichier" titre="Lire un fichier texte">
+
+Chaque soir à Lomé, Kodjo note les commandes de sa quincaillerie dans un fichier texte. Jusqu'ici, les variables de tes scripts disparaissaient dès que Python s'arrêtait. Pour analyser ces ventes le lendemain, ton programme doit lire le fichier enregistré sur le disque. Python fournit des outils simples pour ouvrir, lire puis fermer un fichier texte.
+
+Pour lire un fichier, Python ne charge pas tout son contenu au hasard. Il crée d'abord un canal entre ton script et le disque dur. Tu demandes l'ouverture de ce canal avec la fonction intégrée `open()`[^python-doc-functions][^python-doc-inputoutput]. Cette fonction prend en général deux arguments : le **path** (chemin) du fichier et le **mode d'ouverture** (*file mode*).
+
+Le premier argument indique où se trouve le fichier sur ton ordinateur[^python-doc-functions]. Tu peux donner un path relatif, calculé depuis ton dossier de travail actuel. Tu peux aussi donner un path absolu depuis la racine du disque. Par exemple, `"ventes.txt"` cherche le fichier dans le dossier où tu lances Python.
+
+Le second argument indique ce que tu comptes faire du fichier[^python-doc-inputoutput]. Pour lire sans rien modifier, tu passes la chaîne `"r"`, initiale de *read*. Ce mode `"r"` est d'ailleurs optionnel : si tu l'omets, Python l'utilise par défaut. Par défaut, `open()` ouvre aussi le fichier en mode texte, ce qui correspond au mode `"rt"`[^python-doc-functions].
+
+En mode texte, Python lit des chaînes de caractères (`str`) et non des octets bruts[^python-doc-inputoutput]. Il gère aussi une différence discrète entre les systèmes d'exploitation. Sous Windows, une fin de ligne s'écrit souvent `\r\n`, alors que Linux utilise `\n`. En mode texte, Python convertit automatiquement ces fins de ligne en un simple `\n` lors de la lecture. Ton code reste donc identique sous Windows et sous Ubuntu.
+
+Quand l'ouverture réussit, `open()` renvoie un **objet fichier** (*file object*)[^python-doc-inputoutput]. Cet objet n'est pas encore le texte du fichier. C'est un intermédiaire équipé d'un curseur de lecture, placé tout au début. Si le fichier n'existe pas à l'adresse donnée, Python lève l'exception **FileNotFoundError**[^python-doc-exceptions]. Tout problème d'ouverture lève une `OSError`, dont `FileNotFoundError` est un cas particulier[^python-doc-functions].
+
+Une fois l'objet fichier en main, tu disposes de plusieurs méthodes pour lire son contenu. La plus directe est `.read()`[^python-doc-inputoutput]. Sans argument, `file.read()` lit tout le fichier d'un seul coup et renvoie une seule chaîne `str`. C'est très pratique pour un petit fichier de configuration ou une liste de courses.
+
+Attention toutefois à la taille du fichier avant d'appeler `.read()` sans argument. Si le fichier pèse plus lourd que ta RAM, ton programme risque de saturer la mémoire[^python-doc-inputoutput]. Sur un PC portable de 4 Go ou 8 Go de RAM, c'est un vrai danger. Tu peux alors passer un nombre entier en argument, comme `file.read(100)`. Python lit alors au maximum 100 caractères, ce qui limite la mémoire utilisée.
+
+Dans un objet fichier, le curseur avance à chaque lecture et ne revient pas en arrière tout seul. Si tu appelles `file.read()` une deuxième fois après une lecture complète, le curseur est déjà à la fin. La méthode renvoie alors une chaîne vide `""`[^python-doc-inputoutput]. Ce comportement te rappelle celui des itérateurs vus au chapitre précédent.
+
+Pour traiter un texte ligne par ligne, tu as deux outils principaux : `.readline()` et la boucle `for`. La méthode `file.readline()` lit exactement une ligne depuis la position du curseur[^python-doc-inputoutput]. Elle garde le caractère de saut de ligne `\n` à la fin de la chaîne renvoyée. Seule la dernière ligne n'a pas de `\n` si le fichier finit sans retour à la ligne.
+
+Ce détail sur `\n` est très utile pour distinguer deux cas différents. Une ligne vide au milieu du fichier contient quand même son retour à la ligne : `readline()` renvoie `"\n"`[^python-doc-inputoutput]. En revanche, quand le curseur atteint la fin du fichier, `readline()` renvoie la chaîne vide `""`. Tu sais donc avec certitude quand la lecture est terminée.
+
+Pour lire toutes les lignes d'un fichier, tu n'as pas besoin d'appeler `readline()` en boucle. Tu peux parcourir l'objet fichier directement avec une boucle `for`[^python-doc-inputoutput]. Python lit alors une seule ligne à la fois en mémoire, vite et proprement. C'est la méthode recommandée pour analyser des journaux de ventes de plusieurs milliers de lignes.
+
+Si tu as vraiment besoin d'une liste contenant toutes les lignes, deux écritures existent. Tu peux appeler `file.readlines()` ou passer l'objet fichier à `list(file)`[^python-doc-inputoutput]. Les deux renvoient une liste de chaînes. Chaque chaîne garde son `\n` final, sauf la dernière si le fichier finit sans retour à la ligne. Comme `.read()`, ces deux écritures chargent tout le fichier en RAM d'un coup. Réserve-les donc aux petits fichiers.
+
+À la fin de ton traitement, il reste une étape indispensable : fermer le fichier. Tu appelles pour cela la méthode `file.close()`[^python-doc-inputoutput]. Cette instruction ferme le canal et libère aussitôt les ressources du système d'exploitation. Un programme qui oublie de fermer ses fichiers garde inutilement ces ressources bloquées.
+
+Une fois `file.close()` exécuté, l'objet fichier devient inutilisable[^python-doc-inputoutput]. L'attribut `file.closed` passe alors à `True`[^python-doc-io]. Si tu essaies encore de lire dessus, Python lève une exception `ValueError`. En revanche, appeler `file.close()` une deuxième fois ne provoque pas d'erreur et reste sans effet.
+
+Dans la leçon suivante, tu découvriras le mot-clé `with`. Il permet de fermer le fichier automatiquement, même si une erreur survient pendant la lecture[^python-doc-inputoutput]. D'ici là, prends le réflexe d'écrire `file.close()` dès que tu as fini de lire. Et dans deux leçons, tu verras aussi comment préciser l'argument `encoding="utf-8"` pour éviter tout souci avec les accents.
+
+![Schéma du cycle de lecture d'un fichier texte : 1. Disque ventes.txt, flèche open("ventes.txt", "r"), 2. Objet fichier f avec curseur au début, trois voies de lecture f.read() ou readlines() tout en RAM, for line in f ligne par ligne sobre, et readline() une seule ligne, puis 3. f.close() qui libère les ressources système](./assets/lire-fichier-schema.svg)
+
+Imagine une citerne d'eau reliée à un robinet dans la cour de Kodjo. Ouvrir le fichier avec `open()` revient à ouvrir la vanne du robinet. Appeler `.read()`, c'est remplir un grand seau d'un coup. C'est pratique pour un petit besoin, mais trop lourd pour une grande citerne. Parcourir avec `for line in file:`, c'est remplir un verre après l'autre à ton rythme. Fermer avec `.close()`, c'est refermer la vanne pour ne pas gaspiller l'eau. Cette analogie a une limite : un robinet coule sans fin. Un fichier s'arrête dès que le curseur atteint la dernière ligne.
+
+<Exemple titre="Exemple 1 : lire tout un fichier avec read() puis fermer">
+
+Supposons qu'un fichier `ventes.txt` se trouve dans ton dossier de travail avec ces trois lignes :
+
+```text
+Ciment,15000
+Fer à béton,8500
+Peinture,12000
+```
+
+{/* ne pas exécuter : lit un fichier ventes.txt absent du dossier de test */}
+```python title="lire_tout.py"
+# Ouverture du fichier en lecture seule (mode "r")
+sales_file = open("ventes.txt", "r")
+
+# Lecture complète du contenu dans une chaîne
+content = sales_file.read()
+print(content)
+
+# Fermeture immédiate du canal
+sales_file.close()
+print("Fichier fermé :", sales_file.closed)
+```
+
+```text
+Ciment,15000
+Fer à béton,8500
+Peinture,12000
+
+Fichier fermé : True
+```
+
+`sales_file.read()` récupère les trois lignes en une seule chaîne `str`. Après `sales_file.close()`, l'attribut `sales_file.closed` confirme que le fichier est bien fermé.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : parcourir ligne par ligne avec for">
+
+Pour calculer le chiffre d'affaires de la journée sans tout charger en RAM, Kodjo parcourt le fichier ligne par ligne. Chaque ligne contient un article et son montant, séparés par une virgule.
+
+{/* ne pas exécuter : lit un fichier ventes.txt absent du dossier de test */}
+```python title="total_ventes.py"
+sales_file = open("ventes.txt", "r")
+total_fcfa = 0
+
+for line in sales_file:
+    # Retire le saut de ligne final puis découpe sur la virgule
+    clean_line = line.strip()
+    if not clean_line:
+        continue
+    parts = clean_line.split(",")
+    total_fcfa += int(parts[1])
+
+sales_file.close()
+print("Total des ventes :", total_fcfa, "FCFA")
+```
+
+```text
+Total des ventes : 35500 FCFA
+```
+
+La boucle `for` lit une ligne à la fois et s'arrête proprement à la fin du fichier. Le `.strip()` retire le `\n` final avant le découpage par `.split(",")`, et `if not clean_line:` ignore une éventuelle ligne vide.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : fichier introuvable avec FileNotFoundError">
+
+Un nom mal orthographié ou un mauvais dossier empêche `open()` d'ouvrir le fichier.
+
+```python title="fichier_absent.py"
+# Tentative d'ouverture d'un fichier qui n'existe pas
+missing_file = open("inventaire_absent.txt", "r")
+```
+
+```text
+FileNotFoundError: [Errno 2] No such file or directory: 'inventaire_absent.txt'
+```
+
+Python s'arrête dès l'appel à `open()` et lève `FileNotFoundError`. Au chapitre 14, tu apprendras à attraper cette erreur proprement sans faire planter ton script.
+
+</Exemple>
+
+<Erreur titre="ValueError: I/O operation on closed file.">
+
+**Symptôme :** Python affiche `ValueError: I/O operation on closed file.`. Cette erreur survient quand tu appelles `.read()`, `.readline()` ou `for` sur un fichier fermé.
+
+**Cause :** Ton script a déjà appelé `file.close()` sur cet objet fichier avant de tenter une nouvelle lecture. Une fois fermé, l'objet fichier refuse toute opération d'entrée ou de sortie[^python-doc-io].
+
+**Correction :** Garde toutes tes lectures avant `file.close()`. Si tu dois relire depuis le début, rouvre le fichier avec `open()`.
+
+{/* ne pas exécuter : lit un fichier ventes.txt absent du dossier de test */}
+```python
+sales_file = open("ventes.txt", "r")
+content = sales_file.read()
+sales_file.close()
+print(content)
+```
+
+</Erreur>
+
+<Erreur titre="Des lignes blanches en trop à l'affichage">
+
+**Symptôme :** Quand tu affiches chaque ligne lue avec `print(line)`, une ligne vide apparaît entre chaque ligne du fichier.
+
+**Cause :** Chaque ligne renvoyée par `.readline()` ou `for line in file:` conserve son `\n` final[^python-doc-inputoutput]. Or `print()` ajoute déjà un saut de ligne par défaut à chaque affichage.
+
+**Correction :** Utilise `print(line, end="")`. Tu peux aussi nettoyer la fin avec `line.rstrip("\n")`, qui retire le `\n` uniquement à droite.
+
+</Erreur>
+
+<MiniExercice id="lire-fichier-1">
+
+Afi doit analyser un fichier `journal_reseau.txt` qui contient 80 000 lignes sur son PC de 4 Go de RAM. Quelle méthode lui conseilles-tu entre `.read()`, `.readlines()` et `for line in file:` ? Explique pourquoi en deux phrases.
+
+<Solution>
+
+Il faut choisir `for line in file:`.
+
+Raisonnement : cette boucle lit une seule ligne à la fois en mémoire sans charger les 80 000 lignes d'un coup. À l'inverse, `.read()` et `.readlines()` chargent tout le fichier en RAM. Cela gaspille de la mémoire et peut saturer un PC de 4 Go.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="lire-fichier-2">
+
+Moussa a un fichier `notes.txt` dans son dossier de travail. Écris un script qui ouvre `notes.txt` en lecture et lit deux lignes avec `.readline()`. Affiche-les sans double saut de ligne, puis ferme le fichier.
+
+<Solution>
+
+{/* ne pas exécuter : lit un fichier notes.txt absent du dossier de test */}
+```python title="deux_lignes.py"
+notes_file = open("notes.txt", "r")
+
+first_line = notes_file.readline().rstrip("\n")
+second_line = notes_file.readline().rstrip("\n")
+
+print(first_line)
+print(second_line)
+
+notes_file.close()
+```
+
+Raisonnement : chaque appel à `.readline()` lit une ligne et avance le curseur jusqu'à la suivante. `.rstrip("\n")` retire le saut de ligne à droite pour éviter une ligne vide (ou `print(..., end="")`). Enfin, `notes_file.close()` libère le fichier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `open(chemin, "r")` ouvre un fichier texte en lecture seule ; le mode `"r"` est la valeur par défaut.
+- `.read()` charge tout le texte d'un coup ; `for line in file:` lit ligne par ligne sans saturer la RAM.
+- `.readline()` conserve le `\n` final : `"\n"` signale une ligne vide, alors que `""` indique la fin du fichier.
+- Appelle toujours `file.close()` après la lecture pour libérer les ressources du système (la leçon suivante montrera `with`).
+
+</Notion>
+
+[^python-doc-inputoutput]: Python Software Foundation, [« 7. Input and output — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/inputoutput.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-io]: Python Software Foundation, [« io — Core tools for working with streams — Python 3.15.3 documentation »](https://docs.python.org/3/library/io.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 16 décembre 2026.

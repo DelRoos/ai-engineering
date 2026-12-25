@@ -1,0 +1,276 @@
+<Notion id="conditions-shell" titre="Conditions et boucles en shell">
+
+À Lomé, Koffi et Aïcha préparent la mise en ligne du site de la coopérative de karité de Kara. Leur dossier `pages/` contient une fiche Markdown par produit. Avant chaque publication, ils veulent vérifier trois points automatiquement. Le dossier `pages/` doit exister. Chaque fichier `.md` doit être non vide. Le stock minimal de sacs doit atteindre un seuil précis.
+
+Lancer ces vérifications à la main devient vite pénible et source d'oubli. Un script shell peut prendre ces décisions tout seul et répéter les contrôles sur chaque fichier.
+
+### Décider avec `if` et le code de retour
+
+En Python, une **condition** (*condition*) s'évalue avec les valeurs booléennes `True` ou `False`. En bash, le mécanisme est différent. Chaque commande exécutée renvoie un **code de retour** (*exit status*), un nombre entier entre `0` et `255`[^bash-exit-status].
+
+Par convention, le code `0` signifie que la commande a réussi (vrai)[^bash-exit-status]. Tout autre nombre, comme `1` ou `2`, signale un échec (faux)[^bash-exit-status].
+
+La structure `if` s'appuie directement sur ce code de retour[^bash-cond-constructs]. Elle suit la syntaxe suivante :
+
+```bash
+if commande_de_test; then
+  # exécuté si le code de retour vaut 0
+elif autre_commande; then
+  # exécuté si la précédente échoue et celle-ci renvoie 0
+else
+  # exécuté si aucune condition n'a renvoyé 0
+fi
+```
+
+Bash exécute d'abord la commande placée après `if`[^bash-cond-constructs]. Si son code de retour est `0`, le bloc `then` s'exécute, puis bash saute directement après `fi`[^bash-cond-constructs]. Sinon, bash teste chaque `elif` (contraction de *else if*) dans l'ordre, jusqu'à trouver un code `0`[^bash-cond-constructs]. Si tous les tests échouent, le bloc `else` prend le relais[^bash-cond-constructs]. Le mot-clé `fi` (`if` à l'envers) ferme toujours la structure[^bash-cond-constructs].
+
+Chaque point-virgule `;` avant `then` peut être remplacé par un saut de ligne[^bash-loops]. Écrire `then` sur la même ligne après `;` garde toutefois le script compact et lisible.
+
+### Tester avec `[ ... ]` (`test`) ou `[[ ... ]]` en bash
+
+La plupart du temps, tu ne testes pas une commande classique comme `grep`. Tu veux vérifier l'état d'un fichier ou comparer deux valeurs. Pour cela, le shell propose deux outils : `[ ... ]` et `[[ ... ]]`.
+
+La syntaxe `[ ... ]` est un autre nom de la commande interne `test`[^bash-builtins]. Comme `[` est une commande, chaque élément qui suit doit être séparé par une espace[^bash-builtins]. De plus, le dernier argument doit obligatoirement être `]`[^bash-builtins]. Si tu colles un mot à `[` ou à `]`, le shell ne reconnaît plus la commande.
+
+En bash, la construction `[[ ... ]]` est une version plus moderne et plus sûre[^bash-cond-constructs]. Entre `[[` et `]]`, bash ne découpe pas les variables contenant des espaces (*word splitting*). Il ne déploie pas non plus les jokers de noms de fichiers[^bash-cond-constructs]. Avec `[ ... ]`, une variable vide ou contenant un espace sans guillemets provoque vite une erreur.
+
+De plus, `[[ ... ]]` permet de combiner plusieurs tests avec `&&` (ET), `||` (OU) et `!` (négation)[^bash-cond-constructs]. Avec `[ ... ]`, tu dois enchaîner deux commandes `[ ... ] && [ ... ]`. Les anciens opérateurs `-a` et `-o` sont ambigus et déconseillés[^man-test]. Garde `[ ... ]` pour les scripts POSIX portables, et choisis `[[ ... ]]` en bash.
+
+### Tester des fichiers, des chaînes et des nombres
+
+Dans `[ ... ]` comme dans `[[ ... ]]`, bash fournit des opérateurs spécialisés selon le type de donnée vérifié[^bash-cond-expr]. Tu ne dois jamais mélanger les opérateurs de texte et ceux des nombres.
+
+Pour vérifier les fichiers et dossiers, utilise ces tests unaires (qui ne prennent qu'un chemin) :
+
+- `-e chemin` : vrai si l'élément existe, quel que soit son type[^bash-cond-expr].
+- `-f chemin` : vrai si l'élément existe et est un fichier régulier (pas un dossier)[^bash-cond-expr].
+- `-d chemin` : vrai si l'élément existe et est un dossier[^bash-cond-expr].
+- `-s chemin` : vrai si le fichier existe et a une taille supérieure à zéro octet[^bash-cond-expr].
+
+Pour les chaînes de caractères, utilise `=` (ou `==` dans `[[ ... ]]`) pour l'égalité, et `!=` pour la différence[^bash-cond-expr]. Le test `-z "$var"` est vrai si la chaîne est vide[^bash-cond-expr]. À l'inverse, `-n "$var"` est vrai si elle contient au moins un caractère[^bash-cond-expr]. Dans `[[ ... ]]`, un joker sans guillemets à droite de `=` (comme `[[ "$nom" = *.md ]]`) teste un motif[^bash-cond-constructs].
+
+Pour les nombres entiers, bash utilise des opérateurs en deux lettres précédés d'un tiret[^bash-cond-expr] :
+
+- `-eq` (*equal*) : égal à.
+- `-ne` (*not equal*) : différent de.
+- `-lt` (*less than*) : strictement inférieur à.
+- `-le` (*less or equal*) : inférieur ou égal à.
+- `-gt` (*greater than*) : strictement supérieur à.
+- `-ge` (*greater or equal*) : supérieur ou égal à.
+
+Pourquoi cette séparation ? Parce que les chaînes `"10"` et `"2"` se comparent lettre par lettre en ordre alphabétique, où `"1"` passe avant `"2"`. Les opérateurs `-eq`, `-gt` et `-lt` forcent une comparaison arithmétique sur des entiers[^bash-cond-expr].
+
+### Répéter avec `for` et `while`
+
+Quand tu dois appliquer les mêmes vérifications à dix fiches produits, tu utilises une **boucle** (*loop*). Bash propose deux boucles principales : `for` et `while`[^bash-loops].
+
+La boucle `for` parcourt une liste de mots déjà connue[^bash-loops] :
+
+```bash
+for fichier in pages/*.md; do
+  echo "Controle de $fichier"
+done
+```
+
+Bash déploie d'abord la liste après `in` (ici, tous les fichiers `.md` du dossier `pages/`)[^bash-loops]. Ensuite, il affecte chaque élément tour à tour à la variable `fichier` et exécute les commandes entre `do` et `done`[^bash-loops].
+
+La boucle `while` sert quand tu ne connais pas à l'avance le nombre de tours[^bash-loops]. Elle répète le bloc `do ... done` tant que la commande de test renvoie un code de retour égal à `0`[^bash-loops]. Elle est très pratique pour compter des essais ou pour lire un fichier ligne par ligne avec `read -r`.
+
+Dans les deux boucles, `break` permet de sortir immédiatement de la boucle, et `continue` passe directement au tour suivant[^bash-loops].
+
+### L'analogie du poste de contrôle de Kara
+
+Imagine l'inspectrice au poste de contrôle de la coopérative de Kara. Sur chaque bon de livraison, elle appose un tampon chiffré. Le tampon `0` signifie « zéro défaut » : le lot passe aussitôt dans la voie `then`. Tout autre numéro indique un souci et dirige le lot vers `elif` ou `else`.
+
+La boucle `for` ressemble au tapis qui fait défiler un à un les sacs déjà empilés devant ce contrôle. La boucle `while` correspond plutôt à l'inspectrice qui continue de vérifier les arrivages tant que le camion n'est pas vide.
+
+Cette image a une limite importante. Un humain voit d'un coup d'œil si une étiquette porte un texte ou un nombre. Le shell, lui, ne devine rien. Il applique strictement l'opérateur écrit (`=` pour du texte, `-eq` pour des nombres).
+
+![Schéma des conditions et boucles en shell : if évalue le code de retour (0 pour then, non nul pour elif ou else), for parcourt une liste et while répète tant que le code de retour vaut 0.](./assets/conditions-shell-schema.svg)
+
+<Exemple titre="Exemple 1 : contrôler un dossier, un fichier et un stock avec if/elif/else">
+
+Koffi écrit un petit script de vérification avant de publier le site. Il crée un dossier de test `pages/` avec `karite.md`, puis enchaîne trois contrôles avec `if`, `elif` et `else`.
+
+```bash
+mkdir -p pages
+printf "# Beurre de karite\nLot de Kara\n" > pages/karite.md
+stock=45
+
+if [[ ! -d "pages" ]]; then
+  echo "Erreur : dossier pages absent"
+elif [[ ! -f "pages/karite.md" ]]; then
+  echo "Erreur : fiche karite.md absente"
+elif [[ "$stock" -lt 20 ]]; then
+  echo "Alerte : stock faible ($stock sacs)"
+else
+  echo "Site pret : fiche trouvee, stock = $stock sacs"
+fi
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Site pret : fiche trouvee, stock = 45 sacs
+```
+
+Le premier test vérifie si `pages` n'est pas (`!`) un dossier (`-d`). Comme `pages` existe, il échoue et bash passe au `elif` suivant. Le fichier `karite.md` existe bien (`-f`), et `45` n'est pas inférieur (`-lt`) à `20`. Bash exécute donc le bloc `else`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : inspecter toutes les fiches Markdown avec for">
+
+Aïcha ajoute deux fiches dans `pages/` : `huile.md` (non vide) et `savon.md` (vide). Elle utilise une boucle `for` et `&&` dans `[[ ... ]]` pour repérer les fiches prêtes et celles à remplir.
+
+```bash
+printf "# Huile de karite\n" > pages/huile.md
+: > pages/savon.md
+
+for fichier in pages/*.md; do
+  if [[ -f "$fichier" && -s "$fichier" ]]; then
+    echo "OK : $fichier"
+  else
+    echo "A completer : $fichier"
+  fi
+done
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+OK : pages/huile.md
+OK : pages/karite.md
+A completer : pages/savon.md
+```
+
+Le joker `pages/*.md` produit la liste des trois fichiers par ordre alphabétique. À chaque tour, `fichier` prend l'un des chemins. Comme `savon.md` a une taille de `0` octet, `-s "$fichier"` renvoie faux, et la boucle affiche `A completer`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : lire un fichier ligne par ligne avec while">
+
+Pour préparer le récapitulatif des expéditions, Koffi parcourt un fichier `lots.txt` ligne par ligne avec `while` et numérote chaque ligne.
+
+```bash
+printf "Lot-01 Karite 30kg\nLot-02 Huile 15L\n" > lots.txt
+numero=1
+
+while read -r ligne; do
+  echo "Ligne $numero : $ligne"
+  numero=$((numero + 1))
+done < lots.txt
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Ligne 1 : Lot-01 Karite 30kg
+Ligne 2 : Lot-02 Huile 15L
+```
+
+La commande `read -r ligne` lit une ligne depuis l'entrée redirigée par `< lots.txt` (`-r` garde les antislashs `\` tels quels)[^bash-builtins-extra]. Tant qu'il reste une ligne à lire, `read` renvoie le code `0` et la boucle continue[^bash-builtins-extra]. À la fin du fichier, `read` renvoie un code non nul et la boucle `while` s'arrête proprement[^bash-builtins-extra].
+
+</Exemple>
+
+<Erreur titre="[: missing `]'">
+
+**Symptôme :** Tu écris `[ -f pages/karite.md]` sans espace avant le crochet fermant. Bash affiche ``[: missing `]'`` (sortie relevée le 23 décembre 2026).
+
+**Cause :** `[` est une commande qui attend `]` comme dernier argument séparé[^bash-builtins]. Collé à `karite.md`, `karite.md]` est lu comme un seul nom de fichier, et `]` manque.
+
+**Correction :** Ajoute une espace après `[` et avant `]`, ou utilise `[[ ... ]]` :
+
+```bash
+if [[ -f "pages/karite.md" ]]; then
+  echo "Fiche presente"
+fi
+```
+
+</Erreur>
+
+<Erreur titre="Comparaison fausse entre deux nombres">
+
+**Symptôme :** Tu testes `[[ "10" > "2" ]]` pour vérifier si `10` est supérieur à `2`. Le test renvoie faux (sortie relevée le 23 décembre 2026).
+
+**Cause :** Les opérateurs `=`, `!=`, `<` et `>` comparent des chaînes en ordre alphabétique, pas des nombres[^bash-cond-expr]. Comme `"1"` précède `"2"`, `"10"` est jugé plus petit que `"2"`.
+
+**Correction :** Utilise toujours les opérateurs arithmétiques `-eq`, `-ne`, `-gt`, `-lt`, `-ge` et `-le` pour comparer des entiers[^bash-cond-expr] :
+
+```bash
+if [[ 10 -gt 2 ]]; then
+  echo "10 est bien superieur a 2"
+fi
+```
+
+</Erreur>
+
+<MiniExercice id="conditions-shell-1">
+
+Écris un bloc `if / elif / else / fi` en bash qui teste une variable `statut`. Si `statut` vaut `"pret"`, affiche `Mise en ligne`. Si elle vaut `"brouillon"`, affiche `En attente`. Sinon, affiche `Statut inconnu`.
+
+<Solution>
+
+```bash
+statut="pret"
+
+if [[ "$statut" = "pret" ]]; then
+  echo "Mise en ligne"
+elif [[ "$statut" = "brouillon" ]]; then
+  echo "En attente"
+else
+  echo "Statut inconnu"
+fi
+```
+
+Raisonnement : `statut` contient du texte. On utilise donc l'opérateur de chaîne `=` dans `[[ ... ]]`. Les guillemets des deux côtés comparent les chaînes littéralement.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="conditions-shell-2">
+
+Écris une boucle `for` qui parcourt tous les fichiers `*.md` du dossier courant. Pour chacun, elle doit afficher `OK : <nom>` s'il s'agit d'un fichier régulier non vide, ou `Vide : <nom>` dans le cas contraire.
+
+<Solution>
+
+```bash
+for fichier in *.md; do
+  if [[ -f "$fichier" && -s "$fichier" ]]; then
+    echo "OK : $fichier"
+  else
+    echo "Vide : $fichier"
+  fi
+done
+```
+
+Raisonnement : `for fichier in *.md` parcourt chaque fichier Markdown du dossier courant. Dans le `if`, `[[ -f "$fichier" && -s "$fichier" ]]` combine deux tests. Il vérifie que c'est un fichier régulier (`-f`) de taille non nulle (`-s`).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- En shell, `if` et `while` testent le **code de retour** d'une commande[^bash-cond-constructs][^bash-loops]. Le code `0` signifie vrai, tout autre code signifie faux[^bash-exit-status].
+- Préfère `[[ ... ]]` à `[ ... ]` en bash : il évite le découpage des espaces et accepte `&&`, `||` et `!`[^bash-cond-constructs].
+- Choisis l'opérateur adapté : `-e`, `-f`, `-d`, `-s` pour les fichiers[^bash-cond-expr]. Utilise `=`, `!=`, `-z`, `-n` pour les chaînes, et `-eq`, `-ne`, `-gt`, `-lt`, `-ge`, `-le` pour les entiers[^bash-cond-expr].
+- Utilise `for element in liste; do ... done` pour parcourir une liste connue, et `while condition; do ... done` tant qu'un test reste vrai[^bash-loops].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **boucle** | *loop* | Structure (`for`, `while`) qui répète un bloc d'instructions plusieurs fois | — |
+| **code de retour** | *exit status* | Nombre entier (`0` à `255`) renvoyé par une commande à sa fin ; `0` indique le succès | — |
+| **condition** | *condition* | Expression ou commande évaluée pour choisir quelle branche d'un programme exécuter | — |
+
+</Vocabulaire>
+
+[^bash-cond-constructs]: Free Software Foundation (GNU Bash Reference Manual), [« Conditional Constructs (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Conditional-Constructs.html) (anglais), consultée le 23 décembre 2026.
+[^bash-cond-expr]: Free Software Foundation (GNU Bash Reference Manual), [« Bash Conditional Expressions (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Conditional-Expressions.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins]: Free Software Foundation (GNU Bash Reference Manual), [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-loops]: Free Software Foundation (GNU Bash Reference Manual), [« Looping Constructs (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Looping-Constructs.html) (anglais), consultée le 23 décembre 2026.
+[^bash-exit-status]: Free Software Foundation (GNU Bash Reference Manual), [« Exit Status (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins-extra]: Free Software Foundation (GNU Bash Reference Manual), [« Bash Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^man-test]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: test - check file types and compare values »](https://manpages.ubuntu.com/manpages/noble/en/man1/test.1.html) (anglais), consultée le 23 décembre 2026.

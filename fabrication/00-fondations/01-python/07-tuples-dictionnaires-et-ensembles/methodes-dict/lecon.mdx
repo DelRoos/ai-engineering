@@ -1,0 +1,282 @@
+<Notion id="methodes-dict" titre="Lire sans erreur et mettre à jour : get, setdefault, update">
+
+Au marché de Sandaga, à Dakar, Fatou tient le stand de beignets. Son neveu Ibrahima note les prix et les stocks dans un dictionnaire Python. En fin de journée, un client demande soudain un jus de tamarin, absent de la carte. Si Ibrahima écrit `prices["tamarin"]`, le programme s'arrête aussitôt sur une erreur.
+
+Toute la journée de comptes est alors interrompue pour un seul produit inconnu. Dans un programme réel, les données manquent souvent ou arrivent en plusieurs fois. Tu dois savoir lire une clé absente sans tout bloquer. Tu dois aussi initialiser une nouvelle entrée sans écraser les anciennes, et appliquer une livraison complète. Trois méthodes répondent à ces besoins : `get()`, `setdefault()` et `update()`.
+
+### Lire sans planter avec `get()`
+
+Quand tu demandes une clé absente avec des crochets `d[cle]`, Python lève une **KeyError** (erreur de clé introuvable)[^python-tutorial-datastructures]. Ton script s'interrompt avant d'afficher le bilan de la journée. Pour éviter ce plantage, tu pourrais écrire un test `if cle in d:` avant chaque lecture. Mais cette écriture répète deux fois le nom du dictionnaire et allonge vite ton code.
+
+La méthode `get(cle, defaut)` résout ce problème en une seule étape. Elle cherche la clé dans le dictionnaire et renvoie sa valeur si elle existe[^python-library-stdtypes]. Si la clé manque, `get()` renvoie `defaut` au lieu de lever une erreur[^python-library-stdtypes]. Sans second argument, cette **valeur par défaut** (*default value*) vaut `None`[^python-library-stdtypes].
+
+Retiens un point essentiel : `get()` ne modifie jamais le dictionnaire. Il se contente de lire et de répondre. Si le tamarin est absent, `prices.get("tamarin", 0)` renvoie `0`. Pourtant, `"tamarin"` reste absent du dictionnaire après cet appel.
+
+Pense aussi à bien choisir ta valeur par défaut selon le cas. Si le stock de `"bissap"` vaut `0`, `stock.get("bissap", 0)` renvoie `0`. Si `"tamarin"` est absent, `stock.get("tamarin", 0)` renvoie aussi `0`. Pour distinguer un produit épuisé d'un produit inconnu, laisse la valeur par défaut à `None`. Tu testes ensuite `if tamarin_stock is None:` avant d'afficher un message.
+
+### Initialiser une clé absente avec `setdefault()`
+
+Parfois, lire une valeur ne suffit pas. Ibrahima veut regrouper les commandes par client dans un dictionnaire. Quand une cliente commande pour la première fois, il faut créer sa liste de produits. S'il utilise `get(client, [])`, la liste créée reste temporaire et n'entre jamais dans le dictionnaire.
+
+Sans `setdefault()`, tu devrais écrire un bloc `if` de trois lignes avant chaque ajout. Il faudrait vérifier `if client not in grouped:`, créer `grouped[client] = []`, puis seulement ajouter l'article.
+
+La méthode `setdefault(cle, defaut)` fait tout cela en une seule ligne. Si la clé existe déjà, elle renvoie simplement sa valeur actuelle sans rien modifier[^python-library-stdtypes]. Si la clé est absente, elle insère cette **paire clé-valeur** (*key-value pair*) avec `defaut`, puis renvoie `defaut`[^python-library-stdtypes]. Là encore, `defaut` vaut `None` par défaut si tu ne donnes pas de second argument[^python-library-stdtypes].
+
+Compare bien `get()` et `setdefault()`. Le premier lit seulement et laisse le dictionnaire intact. Le second modifie le dictionnaire si la clé manque, mais protège les clés déjà présentes. Comme `setdefault()` renvoie toujours la valeur liée à la clé, tu peux agir dessus tout de suite. Par exemple, si cette valeur est une liste, tu peux enchaîner `.append(...)` sur la même ligne.
+
+### Mettre à jour en place avec `update()`
+
+En fin de matinée, Fatou reçoit une livraison et ajuste certains tarifs. Modifier chaque clé une par une avec `d[cle] = valeur` prend beaucoup de lignes. La méthode `update()` applique toutes ces modifications en un seul appel.
+
+Elle accepte trois formats en entrée. Tu peux lui donner un autre dictionnaire, comme `stock.update(delivery)`[^python-library-stdtypes]. Tu peux aussi lui passer une suite de paires de deux éléments, comme une liste de tuples[^python-library-stdtypes]. Enfin, tu peux écrire des arguments nommés, par exemple `stock.update(bissap=500)`[^python-library-stdtypes]. Attention : les arguments nommés exigent des identifiants Python valides (sans espace, tiret ni chiffre au début). Pour une clé comme `"jus de tamarin"`, passe plutôt un dictionnaire ou une liste de tuples.
+
+Pour chaque paire reçue, Python ajoute la clé si elle manque. Si la clé existe déjà, `update()` écrase l'ancienne valeur avec la nouvelle[^python-library-stdtypes]. C'est l'inverse exact de `setdefault()`, qui n'écrase jamais une valeur existante.
+
+Un dictionnaire conserve l'ordre d'insertion de ses clés[^python-library-stdtypes]. Quand `update()` modifie une clé déjà présente, cette clé garde sa place d'origine[^python-library-stdtypes]. Les nouvelles clés s'ajoutent simplement à la fin du dictionnaire.
+
+Enfin, retiens la règle des objets modifiables (*mutable*). Comme `append()` sur une liste, `update()` modifie le dictionnaire **en place** (*in-place*) et renvoie toujours `None`[^python-library-stdtypes]. Tu ne dois jamais écrire `stock = stock.update(delivery)`, sinon tu perds tout ton dictionnaire.
+
+### L'analogie du classeur d'Ibrahima
+
+Imagine le classeur de tarifs et de stocks d'Ibrahima posé sur le comptoir. Chaque fiche porte le nom d'un produit et son stock actuel.
+
+Avec `get("tamarin", 0)`, Ibrahima cherche la fiche « tamarin ». Il ne la trouve pas, donc il annonce `0` à voix haute. Le classeur reste fermé et intact.
+
+Avec `setdefault("tamarin", [])`, il cherche la fiche « tamarin ». Comme elle manque, il insère une nouvelle fiche vide dans le classeur avant de te la tendre. Tu peux ensuite y noter des commandes qui resteront bien rangées.
+
+Avec `update(delivery)`, Ibrahima prend le bon de livraison du matin. Il recopie chaque ligne dans le classeur. S'il trouve une ancienne fiche, il raye l'ancien chiffre et écrit le nouveau à sa place.
+
+Cette analogie montre aussi la limite de `get()` avec une liste. Si tu écris `d.get("tamarin", [])`, Python te tend une feuille volante hors du classeur. Tout ce que tu notes dessus est perdu pour le dictionnaire.
+
+### Quelle méthode choisir ?
+
+Chaque méthode répond à une situation précise :
+- Pour lire une clé sans risque et sans toucher au dictionnaire, choisis `get()`.
+- Pour initialiser une clé absente sans jamais écraser une valeur déjà présente, choisis `setdefault()`.
+- Pour ajouter plusieurs clés ou remplacer d'anciennes valeurs d'un seul coup, choisis `update()`.
+
+![Comparaison des méthodes get, setdefault et update sur un dictionnaire : get lit sans modifier, setdefault insère si la clé manque, et update ajoute ou écrase les paires en place en renvoyant None](./assets/methodes-dict-schema.svg)
+
+<Exemple titre="Consulter les prix et les stocks sans erreur avec get()">
+
+```python title="lecture_prix.py"
+# Prix en FCFA au stand de Fatou
+prices = {"beignet": 100, "bissap": 500, "bouye": 600}
+
+# Lecture d'une clé présente
+print("Bissap :", prices.get("bissap"))
+
+# Lecture d'une clé absente sans valeur par défaut
+print("Tamarin (défaut None) :", prices.get("tamarin"))
+
+# Lecture d'une clé absente avec valeur par défaut
+print("Tamarin (défaut 0) :", prices.get("tamarin", 0))
+
+# Distinguer un produit absent d'un prix nul
+tamarin_price = prices.get("tamarin")
+if tamarin_price is None:
+    print("Produit non vendu aujourd'hui.")
+
+# Le dictionnaire n'a pas été modifié
+print("Dictionnaire :", prices)
+```
+
+```text
+Bissap : 500
+Tamarin (défaut None) : None
+Tamarin (défaut 0) : 0
+Produit non vendu aujourd'hui.
+Dictionnaire : {'beignet': 100, 'bissap': 500, 'bouye': 600}
+```
+
+Le premier appel trouve `"bissap"` et renvoie `500`. Les deux appels suivants ne trouvent pas `"tamarin"` et renvoient `None`, puis `0`. Grâce à `None`, le test `if tamarin_price is None:` repère clairement que le produit n'est pas à la carte. À la fin, `"tamarin"` n'apparaît toujours pas dans `prices`.
+
+</Exemple>
+
+<Exemple titre="Regrouper des commandes par client avec setdefault()">
+
+```python title="commandes_clients.py"
+# Liste des commandes de la matinée (client, produit)
+orders = [
+    ("Awa", "beignet"),
+    ("Moussa", "bissap"),
+    ("Awa", "bouye"),
+]
+
+grouped = {}
+
+for client, item in orders:
+    # Crée une liste vide seulement si le client est absent
+    client_items = grouped.setdefault(client, [])
+    client_items.append(item)
+
+# Un second setdefault sur une clé présente n'écrase rien
+awa_list = grouped.setdefault("Awa", [])
+print("Awa :", awa_list)
+print("Tout :", grouped)
+```
+
+```text
+Awa : ['beignet', 'bouye']
+Tout : {'Awa': ['beignet', 'bouye'], 'Moussa': ['bissap']}
+```
+
+Au premier passage pour `"Awa"`, `setdefault()` insère une liste vide et la renvoie. Au second passage, `"Awa"` existe déjà, donc `setdefault()` renvoie sa liste existante sans l'effacer. La boucle `for client, item in orders` déballe chaque tuple en deux variables à chaque tour.
+
+</Exemple>
+
+<Exemple titre="Appliquer une livraison et de nouveaux tarifs avec update()">
+
+```python title="mise_a_jour_stock.py"
+stock = {"beignet": 20, "bissap": 10, "bouye": 8}
+
+# Livraison reçue : un nouveau produit et un réassort
+delivery = {"beignet": 50, "gingembre": 15}
+result = stock.update(delivery)
+
+print("Retour de update :", result)
+print("Après livraison :", stock)
+
+# Mise à jour avec une liste de tuples (utile pour des clés avec espaces)
+stock.update([("jus de tamarin", 6), ("bissap", 25)])
+print("Après tuples :", stock)
+
+# Mise à jour rapide avec des arguments nommés
+stock.update(bouye=12)
+print("Après arguments nommés :", stock)
+```
+
+```text
+Retour de update : None
+Après livraison : {'beignet': 50, 'bissap': 10, 'bouye': 8, 'gingembre': 15}
+Après tuples : {'beignet': 50, 'bissap': 25, 'bouye': 8, 'gingembre': 15, 'jus de tamarin': 6}
+Après arguments nommés : {'beignet': 50, 'bissap': 25, 'bouye': 12, 'gingembre': 15, 'jus de tamarin': 6}
+```
+
+La variable `result` vaut `None` car `update()` agit en place. La clé `"beignet"` garde sa première position, mais sa valeur passe de `20` à `50`. La liste de tuples permet d'ajouter `"jus de tamarin"`, une clé qui contient des espaces.
+
+</Exemple>
+
+<Erreur titre="Réaffecter le résultat de update() écrase le dictionnaire par None">
+
+**Symptôme :** juste après une mise à jour, ton programme lève `AttributeError: 'NoneType' object has no attribute 'get'` ou affiche `None` à la place de tes données.
+
+**Cause :** tu as écrit `stock = stock.update(delivery)`. Comme `update()` modifie le dictionnaire en place et renvoie `None`, tu as remplacé `stock` par `None`.
+
+**Correction :** appelle toujours `stock.update(delivery)` seul sur sa ligne, sans signe `=`.
+
+```python title="correction_update.py"
+stock = {"beignet": 20, "bissap": 10}
+delivery = {"beignet": 50}
+
+# Correct : appel sans réaffectation
+stock.update(delivery)
+print(stock)
+```
+
+```text
+{'beignet': 50, 'bissap': 10}
+```
+
+</Erreur>
+
+<Erreur titre="Oublier que get() ne range pas la valeur par défaut dans le dictionnaire">
+
+**Symptôme :** tu ajoutes des éléments à la liste renvoyée par `d.get(cle, [])`, mais le dictionnaire reste vide.
+
+**Cause :** `get()` crée la liste par défaut pour te la renvoyer, mais ne l'insère pas dans `d`. Tes ajouts se font sur une liste isolée qui disparaît ensuite.
+
+**Correction :** remplace `get()` par `setdefault()` dès que tu veux modifier et conserver la valeur par défaut dans le dictionnaire.
+
+```python title="correction_setdefault.py"
+orders = {}
+
+# Correct : setdefault insère la liste si "Awa" manque
+orders.setdefault("Awa", []).append("beignet")
+orders.setdefault("Awa", []).append("bissap")
+print(orders)
+```
+
+```text
+{'Awa': ['beignet', 'bissap']}
+```
+
+</Erreur>
+
+<MiniExercice id="methodes-dict-1">
+
+Lis le code ci-dessous sans l'exécuter. Prédis les deux lignes exactes qui vont s'afficher.
+
+```python title="prediction_dict.py"
+stock = {"mil": 10, "sorgho": 5}
+a = stock.get("mais", 0)
+b = stock.setdefault("sorgho", 20)
+c = stock.setdefault("mais", 12)
+stock.update({"mil": 18, "niebe": 7})
+
+print(a, b, c)
+print(stock)
+```
+
+<Solution>
+
+Voici les deux lignes affichées :
+
+```text
+0 5 12
+{'mil': 18, 'sorgho': 5, 'mais': 12, 'niebe': 7}
+```
+
+Raisonnement pas à pas :
+- `stock.get("mais", 0)` renvoie `0` car `"mais"` est absent, sans modifier `stock`.
+- `stock.setdefault("sorgho", 20)` trouve `"sorgho"` et renvoie sa valeur actuelle `5` sans l'écraser par `20`.
+- `stock.setdefault("mais", 12)` ne trouve pas `"mais"`, l'insère avec `12` et renvoie `12`.
+- `stock.update({"mil": 18, "niebe": 7})` remplace `"mil"` par `18` et ajoute `"niebe": 7` à la fin.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="methodes-dict-2">
+
+Fatou démarre la journée avec le dictionnaire `prices = {"beignet": 100, "bissap": 500}`. Écris un court script qui :
+1. ajoute `"gingembre"` au prix de `300` avec `setdefault()`, sans toucher aux autres prix ;
+2. met à jour `"bissap"` à `550` et ajoute `"bouye"` à `600` en un seul appel à `update()` ;
+3. affiche le prix de `"tamarin"` (absent) avec `get()` en renvoyant `0` par défaut, puis affiche `prices`.
+
+<Solution>
+
+```python title="tarifs_fatou.py"
+prices = {"beignet": 100, "bissap": 500}
+
+# 1. Ajouter gingembre seulement s'il manque
+prices.setdefault("gingembre", 300)
+
+# 2. Mettre à jour bissap et ajouter bouye en place
+prices.update({"bissap": 550, "bouye": 600})
+
+# 3. Lire un produit absent sans erreur
+print("Tamarin :", prices.get("tamarin", 0))
+print("Tarifs :", prices)
+```
+
+```text
+Tamarin : 0
+Tarifs : {'beignet': 100, 'bissap': 550, 'gingembre': 300, 'bouye': 600}
+```
+
+On utilise `setdefault()` pour protéger une éventuelle clé existante. On appelle ensuite `update()` pour écraser `"bissap"` et ajouter `"bouye"`. Enfin, `get()` évite une `KeyError` sur `"tamarin"`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `d.get(cle, defaut)` lit une clé sans jamais lever `KeyError` et ne modifie pas le dictionnaire.
+- `d.setdefault(cle, defaut)` renvoie la valeur existante, ou insère `cle: defaut` si la clé manque.
+- `d.update(autre)` ajoute les nouvelles clés et écrase les anciennes en place, en gardant l'ordre des clés existantes.
+- `update()` renvoie toujours `None` : appelle-la seule sur sa ligne, sans signe `=`.
+
+</Notion>
+
+[^python-library-stdtypes]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 9 décembre 2026.
+[^python-tutorial-datastructures]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.

@@ -1,0 +1,254 @@
+<Notion id="pathlib" titre="Désigner un fichier avec pathlib">
+
+À Abidjan, Aminata range les factures de sa boutique dans des sous-dossiers par année et par mois. Son frère lui envoie un script écrit sous Windows qui colle les dossiers avec `\`. Quand Aminata le lance sur son PC Linux, Python cherche un fichier nommé `archives\2026\recu.txt` et plante. À l'inverse, découper un chemin Windows avec `.split("/")` échoue aussi.
+
+Pourquoi ce bricolage échoue-t-il souvent ? Sous Linux et macOS, les dossiers sont séparés par `/`. Sous Windows, le séparateur habituel est `\`. De plus, coller des chaînes avec `+` crée vite des doubles barres (`archives//2026`) ou des oublis. Découper un nom de fichier avec `.split(".")` pose aussi problème si le nom contient plusieurs points.
+
+Pour éviter ces pièges, Python fournit le module `pathlib` et sa classe `Path`. Tu construis un objet chemin structuré, adapté au système de la machine[^python-doc-pathlib]. Tu lis ensuite ses parties directement et tu agis sur le disque avec des méthodes claires.
+
+### Créer un objet Path et assembler des morceaux
+
+Un objet `Path` ressemble à une adresse postale découpée en cases : pays, ville, quartier, rue et numéro. Sur papier, chaque case se lit sans erreur et le facteur sait l'interpréter partout.
+
+Attention toutefois à la limite de cette image. Écrire une adresse sur une enveloppe ne construit pas la maison. De même, créer un objet `Path` ne crée aucun fichier ni dossier sur ton disque. Il faut d'abord appeler une méthode qui agit sur le disque[^python-doc-pathlib].
+
+Quand tu crées un objet avec `Path(...)`, Python choisit la classe adaptée à ta machine. Il crée un `PosixPath` sous Linux ou macOS, et un `WindowsPath` sous Windows. Tu n'as donc pas à deviner le système de la personne qui lance ton script[^python-doc-pathlib].
+
+Tu peux créer un `Path` de trois façons courantes :
+
+- à partir d'un chemin relatif simple, comme `Path("archives")`, qui part du dossier de travail actuel ;
+- avec `Path.cwd()`, qui renvoie le chemin complet du dossier de travail actuel ;
+- avec `Path.home()`, qui renvoie le chemin du dossier personnel de l'utilisateur[^python-doc-pathlib].
+
+Sous Ubuntu dans WSL, `Path.home()` pointe par exemple vers `/home/awa`. Sous Windows natif, il pointe par exemple vers `C:\Users\awa`. Ton script reste donc portable sans modifier une seule ligne.
+
+Pour descendre dans un sous-dossier, oublie l'addition `+`. Place l'opérateur `/` directement entre un objet `Path` et une chaîne de caractères. Python insère le bon séparateur entre les deux morceaux[^python-doc-pathlib].
+
+Tu peux passer cet objet `Path` directement à `open()`, car Python sait le lire comme un chemin. Si une fonction plus ancienne exige du texte, `str(file_path)` le convertit au format natif du système. Sous Windows, `str(file_path)` utilise des antislashs `\`, alors que Linux et macOS utilisent des slashs `/`[^python-doc-pathlib].
+
+### Inspecter les parties d'un chemin
+
+Une fois ton objet `Path` créé, tu n'as plus besoin de découper du texte à la main. L'objet `Path` donne accès à quatre attributs très utiles :
+
+- `.parent` renvoie le dossier logique qui contient le fichier ou le dossier visé ;
+- `.name` renvoie le dernier élément du chemin, avec son extension ;
+- `.stem` renvoie ce nom final (le radical) sans sa dernière extension ;
+- `.suffix` renvoie la dernière extension (avec le point), ou `""` s'il n'y en a pas[^python-doc-pathlib].
+
+Attention au cas des fichiers qui ont plusieurs points dans leur nom, comme `ventes.2026.csv`. L'attribut `.suffix` ne garde que la dernière partie : `.csv`. L'attribut `.stem` conserve tout le reste devant ce dernier point : `ventes.2026`. C'est idéal pour classer des fichiers datés sans casser le nom[^python-doc-pathlib].
+
+![Schéma montrant la décomposition de Path("data/2026/ventes.csv") en .parent (data/2026), .name (ventes.csv), .stem (ventes) et .suffix (.csv), et les opérations Vérifier (.exists(), .is_file(), .is_dir()), Agir (.mkdir(), .read_text(), .write_text()) et Lister (.iterdir(), .glob()).](./assets/pathlib-schema.svg)
+
+<Exemple titre="Exemple 1 : construire un chemin et lire ses parties">
+
+```python title="inspecter_chemin.py"
+from pathlib import Path
+
+# Construction multiplateforme d'un chemin relatif
+invoice_path = Path("archives") / "2026" / "avril" / "facture.2026.csv"
+
+print("Chemin :", invoice_path.as_posix())
+print("Dossier parent :", invoice_path.parent.as_posix())
+print("Nom complet :", invoice_path.name)
+print("Radical (stem) :", invoice_path.stem)
+print("Extension :", invoice_path.suffix)
+```
+
+```text
+Chemin : archives/2026/avril/facture.2026.csv
+Dossier parent : archives/2026/avril
+Nom complet : facture.2026.csv
+Radical (stem) : facture.2026
+Extension : .csv
+```
+
+La méthode `.as_posix()` renvoie toujours une chaîne avec des barres obliques `/`, même sous Windows. La sortie reste donc identique sur tous les ordinateurs. Remarque aussi que `.stem` vaut `facture.2026` et que `.suffix` ne garde que `.csv`. Tu peux même remonter de deux dossiers en enchaînant `.parent` : `invoice_path.parent.parent` renvoie alors le chemin correspondant à `archives/2026`[^python-doc-pathlib].
+
+</Exemple>
+
+### Vérifier le disque et créer des dossiers
+
+Avant d'ouvrir un fichier, il vaut souvent mieux vérifier s'il existe vraiment. L'objet `Path` propose trois méthodes de test qui renvoient `True` ou `False` :
+
+- `.exists()` renvoie `True` si le chemin pointe vers un fichier ou un dossier existant, et `False` sinon ;
+- `.is_file()` renvoie `True` uniquement si le chemin désigne un fichier ordinaire ;
+- `.is_dir()` renvoie `True` uniquement si le chemin désigne un dossier[^python-doc-pathlib].
+
+Distinguer `.is_file()` et `.is_dir()` t'évite une erreur fréquente. Tu ne risques plus de lire un dossier comme un fichier texte. De plus, ces méthodes renvoient simplement `False` si le chemin est absent ou invalide, sans planter[^python-doc-pathlib].
+
+Pour créer un dossier sur le disque, appelle `.mkdir()`. Par défaut, Python refuse de créer un dossier si un dossier parent manque (`FileNotFoundError`). Il refuse aussi si le dossier cible existe déjà (`FileExistsError`)[^python-doc-pathlib].
+
+Pour préparer un dossier de sauvegarde en début de script, ajoute `parents=True` et `exist_ok=True`. Python crée alors toute l'**arborescence** (*directory tree*, la hiérarchie de dossiers imbriqués) manquante d'un coup. Et si le dossier existe déjà, le script continue sans erreur[^python-doc-pathlib].
+
+### Lire, écrire et parcourir un dossier
+
+Pour un petit fichier texte, `pathlib` offre deux raccourcis simples : `.write_text(texte, encoding="utf-8")` et `.read_text(encoding="utf-8")`. Chacun ouvre le fichier, lit ou écrit tout le texte, puis referme le fichier aussitôt[^python-doc-pathlib].
+
+Précise toujours `encoding="utf-8"` pour garder les accents intacts entre Windows et Linux. Attention à deux limites importantes. D'abord, `.write_text()` écrase le fichier s'il existe déjà. Ensuite, `.read_text()` charge tout le fichier en mémoire d'un coup[^python-doc-pathlib].
+
+Pour un gros fichier de plusieurs centaines de mégaoctets, cette approche sature vite la RAM. Utilise alors `with file_path.open("r", encoding="utf-8") as f:` pour le lire ligne par ligne. Si tu veux plutôt ajouter une ligne à la fin sans rien effacer, ouvre avec `file_path.open("a", encoding="utf-8")`. La méthode `.open()` s'utilise exactement comme `open()`[^python-doc-pathlib].
+
+<Exemple titre="Exemple 2 : créer un dossier, écrire un reçu et vérifier son type">
+
+```python title="ecrire_recu.py"
+from pathlib import Path
+import tempfile
+
+# Utilisation d'un dossier temporaire pour ne rien laisser sur le disque
+with tempfile.TemporaryDirectory() as tmp:
+    month_dir = Path(tmp) / "2026" / "avril"
+    month_dir.mkdir(parents=True, exist_ok=True)
+
+    receipt = month_dir / "recu_001.txt"
+    receipt.write_text("Client : Moussa\nTotal : 12 500 FCFA\n", encoding="utf-8")
+
+    print("Dossier existe :", month_dir.is_dir())
+    print("Fichier existe :", receipt.exists())
+    print("Est un fichier :", receipt.is_file())
+    print("Contenu :")
+    print(receipt.read_text(encoding="utf-8").strip())
+```
+
+```text
+Dossier existe : True
+Fichier existe : True
+Est un fichier : True
+Contenu :
+Client : Moussa
+Total : 12 500 FCFA
+```
+
+Ici, `tempfile.TemporaryDirectory()` crée un espace de test provisoire qui s'efface tout seul après le bloc `with`. L'appel à `month_dir.mkdir(parents=True, exist_ok=True)` crée les deux dossiers `2026` et `avril` en une seule instruction.
+
+</Exemple>
+
+Pour explorer le contenu d'un dossier existant, tu disposes de deux méthodes complémentaires :
+
+- `.iterdir()` parcourt tous les enfants directs du dossier, sans inclure `.` ni `..` ;
+- `.glob("*.txt")` filtre les chemins selon un motif **glob** (joker `*` pour sélectionner des noms de fichiers)[^python-doc-pathlib].
+
+Avec `.glob()`, le caractère `*` remplace n'importe quelle suite de caractères dans le nom. Par exemple, `"facture_*.csv"` repère toutes les factures CSV du dossier. Pour chercher aussi dans les sous-dossiers, utilise le motif `"**/*.txt"`[^python-doc-pathlib].
+
+Ces deux méthodes renvoient les chemins dans un ordre quelconque, qui dépend du système de fichiers. Passe donc toujours le résultat dans `sorted()` si tu veux une liste triée par ordre alphabétique[^python-doc-pathlib].
+
+<Exemple titre="Exemple 3 : lister et filtrer les fichiers d'un dossier">
+
+```python title="lister_factures.py"
+from pathlib import Path
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    # Parenthèses nécessaires car le point (.) est prioritaire sur /
+    (folder / "facture_02.txt").write_text("7 000 FCFA", encoding="utf-8")
+    (folder / "facture_01.txt").write_text("4 500 FCFA", encoding="utf-8")
+    (folder / "resume.csv").write_text("total,11500", encoding="utf-8")
+    (folder / "archives").mkdir()
+
+    # Liste des noms directs, triés par ordre alphabétique
+    all_items = sorted(item.name for item in folder.iterdir())
+    print("Tout :", all_items)
+
+    # Uniquement les fichiers .txt
+    txt_files = sorted(path.name for path in folder.glob("*.txt"))
+    print("Fichiers .txt :", txt_files)
+```
+
+```text
+Tout : ['archives', 'facture_01.txt', 'facture_02.txt', 'resume.csv']
+Fichiers .txt : ['facture_01.txt', 'facture_02.txt']
+```
+
+L'expression `(item.name for item in folder.iterdir())` extrait le nom de chaque objet `Path` avant le tri par `sorted()`. Avec `folder.glob("*.txt")`, le dossier `archives` et le fichier `resume.csv` sont écartés automatiquement.
+
+</Exemple>
+
+<Erreur titre="Le chemin précédent disparaît après l'opérateur /">
+
+```python title="piege_absolu.py"
+from pathlib import Path
+
+base_dir = Path("donnees")
+# Piège : '/factures.txt' commence par '/', c'est un chemin absolu !
+wrong_path = base_dir / "/factures.txt"
+print(wrong_path.as_posix())
+```
+
+```text
+/factures.txt
+```
+
+**Cause** : le morceau placé à droite de `/` commence par `/` (ou par `C:\` / `C:/` sous Windows). Python le traite alors comme un chemin absolu et ignore tout ce qui précédait[^python-doc-pathlib].
+
+**Correction** : retire la barre oblique au début du morceau de droite, par exemple `base_dir / "factures.txt"`.
+
+</Erreur>
+
+<Erreur titre="FileNotFoundError ou FileExistsError lors d'un .mkdir()">
+
+**Symptôme** : `folder.mkdir()` lève `FileNotFoundError` si un dossier parent manque, ou `FileExistsError` si le dossier existe déjà[^python-doc-pathlib].
+
+**Cause** : par défaut, `.mkdir()` exige que le dossier parent existe (`parents=False`) et que le dossier cible n'existe pas (`exist_ok=False`)[^python-doc-pathlib].
+
+**Correction** : écris `folder.mkdir(parents=True, exist_ok=True)` pour créer toute la chaîne manquante sans erreur si elle existe déjà.
+
+</Erreur>
+
+<MiniExercice id="pathlib-1">
+
+Écris un script Python qui construit le chemin relatif `Path("boutique") / "2026" / "ventes_dakar.csv"`. Affiche ensuite son dossier parent avec `.as_posix()`, son nom sans extension (`.stem`) et son extension (`.suffix`) sur trois lignes séparées.
+
+<Solution>
+
+```python
+from pathlib import Path
+
+sales_path = Path("boutique") / "2026" / "ventes_dakar.csv"
+print(sales_path.parent.as_posix())
+print(sales_path.stem)
+print(sales_path.suffix)
+```
+
+Le chemin est assemblé avec `/` sans toucher au disque. L'attribut `.parent` donne `boutique/2026`. Ensuite, `.stem` retire `.csv` pour donner `ventes_dakar`, et `.suffix` garde `.csv`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pathlib-2">
+
+Dans un dossier temporaire créé avec `tempfile.TemporaryDirectory()`, crée la hiérarchie `recus/bamako` avec `.mkdir(parents=True, exist_ok=True)`. Écris ensuite deux fichiers texte (`recu_b.txt` et `recu_a.txt`) et un fichier `notes.md` dans ce dossier. Affiche enfin la liste triée des noms des seuls fichiers `.txt`.
+
+<Solution>
+
+```python
+from pathlib import Path
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp:
+    target_dir = Path(tmp) / "recus" / "bamako"
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    (target_dir / "recu_b.txt").write_text("Mil : 3 000 FCFA", encoding="utf-8")
+    (target_dir / "recu_a.txt").write_text("Riz : 5 500 FCFA", encoding="utf-8")
+    (target_dir / "notes.md").write_text("# Notes", encoding="utf-8")
+
+    txt_names = sorted(path.name for path in target_dir.glob("*.txt"))
+    print(txt_names)
+```
+
+Les options `parents=True` et `exist_ok=True` créent les deux dossiers imbriqués en une ligne. Ensuite, `target_dir.glob("*.txt")` retient uniquement les fichiers `.txt`, et `sorted()` garantit l'ordre `['recu_a.txt', 'recu_b.txt']`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Importe `Path` depuis `pathlib` et assemble tes chemins avec l'opérateur `/` plutôt qu'avec `+`.
+- Lis les parties d'un chemin directement avec `.parent`, `.name`, `.stem` et `.suffix`.
+- Vérifie le disque avec `.exists()`, `.is_file()` et `.is_dir()`, et crée tes dossiers avec `.mkdir(parents=True, exist_ok=True)`.
+- Pour un petit fichier, `.write_text(..., encoding="utf-8")` et `.read_text(encoding="utf-8")` ouvrent, traitent et ferment le fichier en une ligne.
+- Parcours un dossier avec `.iterdir()` ou filtre par motif avec `sorted(folder.glob("*.ext"))`.
+
+</Notion>
+
+[^python-doc-pathlib]: Python Software Foundation, [« pathlib — Object-oriented filesystem paths »](https://docs.python.org/3/library/pathlib.html) (anglais), consultée le 16 décembre 2026.

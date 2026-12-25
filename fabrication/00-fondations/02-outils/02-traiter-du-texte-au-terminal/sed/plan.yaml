@@ -1,0 +1,63 @@
+lecon: "0.2/sed"
+objectif: "Remplacer du texte, supprimer des lignes et extraire des plages de lignes dans un fichier ou un flux avec sed, en testant la sortie avant toute édition sur place (-i)."
+probleme_de_depart: "Sur le site de la coopérative de karité de Kara, Koffi et Aïcha doivent mettre à jour une ancienne URL dans quinze pages Markdown, nettoyer des lignes de brouillon et vérifier les premières lignes d'un fichier généré sans tout casser."
+idee_cle: "sed (stream editor) lit un flux ligne par ligne en une seule passe, applique une instruction (remplacer avec s, supprimer avec d, afficher avec p) sur les lignes ciblées, et écrit le résultat sur stdout sans modifier le fichier d'origine sauf avec -i."
+mecanisme:
+  - "sed lit l'entrée ligne par ligne dans une mémoire temporaire appelée pattern space, applique les instructions du script dans l'ordre, puis affiche le résultat sur stdout avant de passer à la ligne suivante."
+  - "La commande de substitution s/ancien/nouveau/ remplace la première occurrence de ancien sur chaque ligne ; ajouter le flag g (s/ancien/nouveau/g) remplace toutes les occurrences de la ligne, et le flag i (ou I) ignore les majuscules et minuscules."
+  - "Quand le texte contient des slashs (chemins ou URLs), on choisit un autre délimiteur juste après s (par exemple s|https://ancien|https://nouveau|g) pour éviter d'échapper chaque slash."
+  - "Une instruction peut être précédée d'une adresse (numéro de ligne, /motif/, ou plage début,fin) : d supprime les lignes ciblées (/BROUILLON/d ou 2d), tandis que -n combiné à p (-n '1,5p') n'affiche que la plage demandée."
+  - "Par défaut, sed ne touche pas au fichier sur le disque ; l'option -i modifie le fichier sur place (en GNU/Linux : -i ou -i.bak ; sur macOS/BSD : -i '' ou -i '.bak' avec argument obligatoire), donc on teste toujours sans -i d'abord."
+analogie:
+  image: "Un tampon de correction sur la table de conditionnement à Kara : chaque étiquette passe devant l'employé une seule fois sur un tapis roulant ; il lit l'étiquette, corrige un mot ou la met de côté si elle est périmée, et la pose dans le carton de sortie sans toucher au stock d'origine."
+  limite: "Contrairement à un employé qui peut revenir en arrière sur une pile de papier, sed ne fait qu'une seule passe ligne par ligne et ne modifie le fichier original que si tu ajoutes explicitement -i."
+schema:
+  montre: "Le cycle de sed ligne par ligne : lecture dans le pattern space, test d'adresse (ligne, plage ou motif), exécution de s / d / p, puis sortie vers stdout (ou réécriture avec -i)."
+  elements:
+    - "Fichier / stdin"
+    - "Ligne -> pattern space"
+    - "Adresse (1,5 ou /motif/)"
+    - "Commande (s///, d, p)"
+    - "stdout (test sûr)"
+    - "Option -i (sur place)"
+exemples:
+  - description: "Exemple 1 : corriger un nom de produit et tester s/// vs s///g et le flag i sur un fichier Markdown de la coopérative"
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : remplacer une URL avec un autre délimiteur (s|...|...|g), supprimer des lignes (/BROUILLON/d) et extraire une plage (-n '1,5p')"
+    langage: bash
+    executable: false
+  - description: "Exemple 3 : prévisualiser une modification sur plusieurs pages puis l'appliquer sur place avec sauvegarde (-i.bak)"
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "Seul le premier mot de la ligne est remplacé, les suivants restent intacts"
+    cause: "Tu as oublié le flag g à la fin de s/ancien/nouveau/g ; sans g, sed s'arrête à la première occurrence par ligne."
+    correction: "Ajouter g après le dernier délimiteur : sed 's/ancien/nouveau/g' fichier.md."
+  - symptome: "sed affiche « unknown option to s » ou « unterminated s command » lors du remplacement d'une URL ou d'un chemin"
+    cause: "Le motif ou le remplacement contient un slash / qui entre en conflit avec le délimiteur / de s///."
+    correction: "Utiliser un autre délimiteur absent du texte, par exemple | : sed 's|http://|https://|g' fichier.md."
+  - symptome: "Sur macOS, sed -i 's/a/b/g' fichier.txt échoue ou crée un fichier suffixé étrange"
+    cause: "BSD sed sur macOS exige un argument d'extension après -i, contrairement à GNU sed sous Linux/WSL."
+    correction: "Sur macOS, écrire sed -i '' 's/a/b/g' fichier.txt (ou sed -i '.bak' pour garder une copie)."
+mini_exercices:
+  - consigne: "Koffi a un fichier tarifs.txt contenant « Prix : 2500 fcfa (ancien : 2500 fcfa) ». Écris la commande sed qui remplace toutes les occurrences de « fcfa » (quelle que soit la casse : fcfa, FCFA, Fcfa) par « XOF » sans modifier le fichier."
+    reponse: "sed 's/fcfa/XOF/gi' tarifs.txt (les flags g et i peuvent être combinés dans n'importe quel ordre : gi ou ig)."
+  - consigne: "Aïcha veut afficher uniquement les lignes 2 à 4 d'un fichier catalogue.md, tout en vérifiant ensuite comment supprimer toutes les lignes contenant « # TODO » sans toucher au fichier original. Quelles deux commandes doit-elle lancer ?"
+    reponse: "1) sed -n '2,4p' catalogue.md pour n'afficher que les lignes 2 à 4 ; 2) sed '/# TODO/d' catalogue.md pour prévisualiser le fichier sans les lignes contenant # TODO."
+notions_prealables:
+  - se-reperer
+  - lire-chercher
+  - redirections
+  - pipes
+  - compter-trier
+  - couper-colonnes
+termes_nouveaux:
+  - terme: "stream editor"
+    categorie: A
+  - terme: "pattern space"
+    categorie: A
+  - terme: "délimiteur"
+    categorie: B
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18]
+resume: "sed modifie un flux texte ligne par ligne en une passe : s|ancien|nouveau|gi pour remplacer, /motif/d pour supprimer, -n '1,5p' pour extraire une plage, et -i uniquement après avoir vérifié la sortie sur stdout."

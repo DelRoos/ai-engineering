@@ -1,0 +1,144 @@
+---
+id: "0.1"
+chapitre: 13
+titre: "Les fichiers"
+parcours: "00-fondations"
+objectifs: [O5]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-16
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O5** — lire et écrire des fichiers texte et CSV (les exceptions arrivent au chapitre 14).
+- Ouvrir et lire un fichier texte en entier ou ligne par ligne avec `open()`, puis le fermer proprement.
+- Garantir la fermeture automatique d'un ou plusieurs fichiers avec le mot-clé `with`.
+- Éviter les problèmes d'accents entre Windows et Linux avec `encoding="utf-8"`.
+- Convertir du texte en octets et inversement entre `str` et `bytes`.
+- Écrire, compléter ou créer un fichier en toute sécurité grâce aux modes `"w"`, `"a"` et `"x"`.
+- Construire des chemins portables et inspecter des dossiers avec `pathlib.Path`.
+- Parcourir une arborescence, copier, déplacer et supprimer des dossiers avec `os` et `shutil`.
+- Lire et écrire des tableaux CSV avec `reader`, `writer`, `DictReader` et `DictWriter`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 12 du module `0.1` (`for`, chaînes de caractères, listes, dictionnaires, itérateurs).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Jusqu'ici, dès que ton script Python s'arrêtait, toutes tes variables disparaissaient de la mémoire. Au marché de Sandaga à Dakar, Fatou et Ibrahima veulent garder leurs ventes d'un jour sur l'autre. À Lomé ou à Abidjan, Kodjo, Kossi et Aminata ont le même besoin. Ils doivent relire des commandes et classer des reçus par mois. Ils veulent aussi exporter un tableau vers un tableur sans casser les accents ni les chemins.
+
+Pour rendre tes données durables sur le disque, ce treizième chapitre enseigne les fichiers en sept leçons :
+
+- leçon 1 : ouvrir un fichier texte, le lire sans saturer la RAM et le fermer ;
+- leçon 2 : automatiser cette fermeture grâce au mot-clé `with` et aux context managers ;
+- leçon 3 : préserver les accents et les caractères locaux avec l'encodage `UTF-8` ;
+- leçon 4 : enregistrer du texte sur le disque avec les modes `"w"`, `"a"` et `"x"` ;
+- leçon 5 : construire des chemins portables entre Windows et Linux avec `pathlib.Path` ;
+- leçon 6 : parcourir des dossiers, copier, déplacer et nettoyer avec `os` et `shutil` ;
+- leçon 7 : lire et écrire des tableaux structurés avec le module `csv`.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="FileNotFoundError: [Errno 2] No such file or directory">
+
+**Symptôme** : Python s'arrête dès l'ouverture ou la création d'un dossier avec `FileNotFoundError` (leçons 1 et 5).
+
+**Cause** : le fichier demandé est absent ou mal orthographié. Un dossier parent peut aussi manquer lors d'un appel à `folder.mkdir()`.
+
+**Correction** : vérifie l'orthographe et le dossier courant avec `Path.cwd()`, ou teste `.exists()`. Pour créer les dossiers parents manquants, passe `parents=True` à `.mkdir()`.
+
+</Erreur>
+
+<Erreur titre="ValueError: I/O operation on closed file.">
+
+**Symptôme** : Python lève `ValueError: I/O operation on closed file.` lors d'une lecture ou d'une écriture (leçons 1 et 2).
+
+**Cause** : le fichier a déjà été fermé par `file.close()` ou par la sortie du bloc `with` avant cette opération.
+
+**Correction** : garde toutes tes lectures et écritures dans le bloc indenté sous `with`. Stocke les données utiles dans une variable avant d'en sortir.
+
+</Erreur>
+
+<Erreur titre="UnicodeDecodeError ou caractères « cafÃ© »">
+
+**Symptôme** : `open()` ou `.decode()` plante avec `UnicodeDecodeError`, ou affiche des symboles bizarres comme `cafÃ©` (leçon 3).
+
+**Cause** : le fichier a été enregistré avec un encodage (souvent `cp1252` sous Windows ou `UTF-8`) et relu avec un autre.
+
+**Correction** : passe toujours `encoding="utf-8"` à `open()`, `.read_text()` et `.write_text()`. Si le fichier vient d'un vieux logiciel Windows, ouvre-le avec `encoding="cp1252"`.
+
+</Erreur>
+
+<Erreur titre="FileExistsError avec le mode x, .mkdir() ou os.makedirs()">
+
+**Symptôme** : le script lève `FileExistsError: [Errno 17] File exists: '...'` (leçons 4, 5 et 6).
+
+**Cause** : le fichier existe déjà en mode `"x"`. Ou bien le dossier existe déjà lors d'un appel sans `exist_ok=True`.
+
+**Correction** : pour un dossier, ajoute `exist_ok=True` (par exemple `folder.mkdir(parents=True, exist_ok=True)`). Pour un fichier, teste `.exists()` avant `"x"`, ou choisis `"w"` ou `"a"`.
+
+</Erreur>
+
+<Erreur titre="Additionner deux valeurs lues depuis un CSV les colle bout à bout">
+
+**Symptôme** : après lecture d'un CSV, `row["a"] + row["b"]` renvoie `"500300"` au lieu de `800` (leçon 7).
+
+**Cause** : `csv.reader` et `csv.DictReader` renvoient toutes les cellules sous forme de chaînes (`str`), sans conversion automatique.
+
+**Correction** : convertis explicitement chaque colonne numérique avec `int()` ou `float()` avant tout calcul ou comparaison.
+
+</Erreur>
+
+<Resume>
+
+- `open(chemin, "r", encoding="utf-8")` ouvre un fichier texte. Parcours-le avec `for line in f:` pour économiser la RAM.
+- Utilise toujours un bloc `with open(...) as f:`. Son context manager ferme le fichier automatiquement, même en cas d'erreur.
+- Précise `encoding="utf-8"` en mode texte pour préserver les accents. Utilise `str.encode()` et `bytes.decode()` entre texte et octets.
+- Choisis le mode d'ouverture adapté : `"r"` (lire), `"w"` (remplacer), `"a"` (ajouter à la fin) ou `"x"` (créer sans écraser).
+- Construis des chemins portables avec `pathlib.Path` et `/`. Crée tes dossiers avec `.mkdir(parents=True, exist_ok=True)`.
+- Utilise `os.walk()` pour parcourir une arborescence. Utilise `shutil.copy2()`, `shutil.move()` et `shutil.rmtree()` pour copier, déplacer ou supprimer.
+- Ouvre tes fichiers CSV avec `newline=""` et `encoding="utf-8"`. Choisis `csv.reader`/`writer` ou `csv.DictReader`/`DictWriter` avec `delimiter=";"` si besoin.
+- Passe maintenant aux exercices `0.1-ex55` à `0.1-ex59`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| arborescence (l', f.) | *directory tree* | Hiérarchie de dossiers imbriqués les uns dans les autres sur un disque | — |
+| `bytes` | — | Type Python immuable représentant une suite brute d'octets (`0` à `255`), obtenu avec `str.encode()` ou en mode binaire | « baïts » |
+| `context manager` (le) | gestionnaire de contexte | Objet qui implémente `__enter__()` et `__exit__()` pour encadrer l'exécution d'un bloc `with` et libérer automatiquement une ressource à la sortie | « kon-tèkst ma-na-djeur » |
+| `CSV` (le) | *Comma-Separated Values* | Format de fichier texte qui stocke un tableau dont les colonnes sont séparées par un caractère (virgule ou point-virgule) | « cé-èss-vé » |
+| encodage (l', m.) | *encoding* | Règle qui associe chaque caractère Unicode à une suite d'octets (`UTF-8`, `cp1252`) | — |
+| en-tête (l', m.) | *header* | Première ligne d'un fichier CSV qui donne le nom de chaque colonne | — |
+| `FileExistsError` (la) | erreur de fichier déjà existant | Exception (sous-classe d'`OSError`) levée lorsqu'on tente de créer un fichier ou un dossier qui existe déjà (notamment avec le mode `"x"` de `open()`) | « faïl-ég-zists-è-reur » |
+| `FileNotFoundError` (la) | erreur de fichier introuvable | Exception (sous-classe d'`OSError`) levée quand un fichier ou dossier demandé n'existe pas | « faïl-not-faound-è-reur » |
+| `glob` | *glob pattern*, motif glob | Langage de motifs utilisant des jokers (comme `*`) pour filtrer des noms de fichiers ou de dossiers | « glob » |
+| métadonnées (les, f.) | *metadata* | Informations annexes attachées à un fichier (dates de modification, permissions) en plus de son contenu | — |
+| mode d'ouverture (le) | *file mode* | Chaîne passée en second argument à `open()` pour indiquer l'opération autorisée (`"r"` lecture, `"w"` écriture avec effacement, `"a"` ajout en fin de fichier, `"x"` création exclusive) | — |
+| objet fichier (l', m.) | *file object* | Objet renvoyé par `open()` qui sert d'intermédiaire vers le fichier sur disque et maintient la position du curseur de lecture | — |
+| `OSError` (la) | erreur système | Exception levée par Python lorsqu'une opération système ou d'entrée/sortie échoue (fichier introuvable, permission refusée, disque plein) | « o-ès-è-reur » |
+| path (le) | chemin | Adresse complète d'un fichier : les dossiers depuis le sommet du disque, puis son nom | « pass » |
+| path-like | objet chemin | Objet accepté comme chemin par `os` et `shutil` (chaîne `str`, `bytes` ou `pathlib.Path`) | « pass-laïk » |
+| séparateur (le) | *delimiter*, *separator* | Caractère ou texte utilisé pour découper des colonnes ou joindre des morceaux | — |
+| `UnicodeDecodeError` (la) | erreur de décodage Unicode | Exception levée lorsqu'une suite d'octets ne peut pas être décodée avec l'encodage demandé | « iou-ni-kod di-kod è-reur » |
+| `UTF-8` | — | Encodage universel capable de représenter tous les caractères Unicode sur 1 à 4 octets, recommandé par défaut dans `open()` | « iou-té-èf-huit » |
+| `with` | — | Mot-clé Python qui exécute un bloc de code sous le contrôle d'un context manager pour garantir le nettoyage (comme la fermeture d'un fichier) | « ouiss » |
+
+</Vocabulaire>

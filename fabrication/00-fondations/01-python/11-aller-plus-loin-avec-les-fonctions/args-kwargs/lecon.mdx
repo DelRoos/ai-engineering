@@ -1,0 +1,262 @@
+<Notion id="args-kwargs" titre="Un nombre variable d'arguments : *args et **kwargs">
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets, du bissap et du gingembre. Un client achète parfois deux produits, parfois six. Son neveu Ibrahima veut écrire une fonction `total_basket` qui additionne tous les prix d'un panier. Avec une signature classique comme `def total_basket(p1, p2):`, la fonction bloque dès le troisième produit. Obliger l'appelant à créer une liste `[150, 200, 500]` avant chaque appel alourdit aussi le code. De plus, Ibrahima souhaite parfois ajouter des précisions libres sur un reçu. Il veut noter le prénom du client ou le mode de paiement. Comment écrire une fonction qui accepte autant d'arguments que l'appelant veut ?
+
+### Accepter un nombre variable d'arguments positionnels avec `*args`
+
+Python résout ce premier problème avec une étoile `*` placée devant un paramètre dans `def`. Par convention, les développeurs écrivent **`*args`**, abréviation de l'anglais *arguments*. Quand tu appelles la fonction, Python rassemble tous les arguments positionnels en surplus dans un seul **tuple**[^python-doc-controlflow-en]. Si l'appelant ne passe aucun argument supplémentaire, ce tuple est simplement vide, soit `()`[^python-doc-compound-stmts-en].
+
+L'étoile fait tout le travail, pas le mot `args`. Tu pourrais écrire `*prices` ou `*items` dans tes propres fonctions. Les développeurs gardent souvent `*args` dans les fonctions génériques. Ainsi, tout le monde reconnaît le mécanisme au premier coup d'œil.
+
+Tu peux placer zéro, un ou plusieurs paramètres normaux avant `*args`[^python-doc-controlflow-en]. Python remplit d'abord les paramètres normaux de gauche à droite. Ensuite, `*args` aspire tout le reste des arguments positionnels dans son tuple[^python-doc-controlflow-fr].
+
+En revanche, tout paramètre écrit après `*args` dans `def` change de comportement. `*args` a déjà absorbé toutes les valeurs données par position. Un paramètre placé après lui ne peut donc être rempli que par son nom[^python-doc-controlflow-en]. On l'appelle un paramètre uniquement nommé (*keyword-only*). Tu verras ce mécanisme en détail dans la prochaine leçon.
+
+Voici un premier exemple pour additionner les prix d'un panier au comptoir de Fatou.
+
+<Exemple titre="Additionner autant de prix que voulu avec *args">
+
+```python title="panier_sandaga.py"
+def total_basket(*prices):
+    # prices est un tuple contenant tous les prix reçus
+    print("Type reçu :", type(prices).__name__, "->", prices)
+    return sum(prices)
+
+
+print("Panier vide :", total_basket())
+print("Petit panier :", total_basket(150, 200))
+print("Grand panier :", total_basket(150, 200, 500, 300))
+```
+
+```text
+Type reçu : tuple -> ()
+Panier vide : 0
+Type reçu : tuple -> (150, 200)
+Petit panier : 350
+Type reçu : tuple -> (150, 200, 500, 300)
+Grand panier : 1150
+```
+
+La fonction `total_basket` reçoit `()` quand aucun prix n'est donné, et un tuple d'entiers sinon. La fonction intégrée `sum()` parcourt ensuite ce tuple directement, sans créer de liste intermédiaire.
+
+</Exemple>
+
+### Accepter un nombre variable d'arguments nommés avec `**kwargs`
+
+Additionner des prix ne suffit pas pour imprimer un reçu complet. Ibrahima veut parfois noter `client="Awa"`, parfois `payment="Wave"`, et parfois `delivery="Plateau"`. Il ne peut pas deviner à l'avance tous les champs possibles pour les écrire dans `def`.
+
+Python propose une double étoile `**` devant un paramètre en fin de signature. Par convention, ce paramètre s'appelle **`**kwargs`**, abréviation de *keyword arguments* (arguments nommés). Un appelant peut fournir des arguments nommés qui ne correspondent à aucun paramètre défini. Python les rassemble alors dans un nouveau dictionnaire[^python-doc-controlflow-en]. Chaque nom d'argument devient une clé texte, et chaque valeur devient la valeur associée dans ce dictionnaire[^python-doc-expressions-en].
+
+S'il n'y a aucun argument nommé supplémentaire, `**kwargs` reçoit un nouveau dictionnaire vide `{}`[^python-doc-expressions-en]. De plus, Python garantit l'ordre des clés. Elles restent rangées dans l'ordre exact où l'appelant les a écrites[^python-doc-controlflow-en].
+
+Tu peux combiner des paramètres normaux, `*args` et `**kwargs` dans la même fonction. Leur ordre dans `def` est alors strict : les paramètres normaux d'abord, puis `*args`, et `**kwargs` toujours en dernier[^python-doc-controlflow-en]. Si tu inverses `*args` et `**kwargs`, Python refuse de lancer le programme avec une `SyntaxError`.
+
+<Exemple titre="Construire un reçu avec vendeur, prix et options libres">
+
+```python title="recu_sandaga.py"
+def build_receipt(seller, *prices, **details):
+    # seller reçoit le premier argument, prices les autres positionnels, details les nommés
+    total = sum(prices)
+    print(f"Vendeur : {seller} | Total : {total} FCFA")
+    for key, value in details.items():
+        print(f"  - {key} : {value}")
+
+
+build_receipt("Fatou", 150, 300, 500, client="Awa", payment="Wave")
+print("---")
+build_receipt("Ibrahima")
+```
+
+```text
+Vendeur : Fatou | Total : 950 FCFA
+  - client : Awa
+  - payment : Wave
+---
+Vendeur : Ibrahima | Total : 0 FCFA
+```
+
+Dans le premier appel, `"Fatou"` remplit `seller` et les trois prix vont dans `prices`. Les options nommées forment quant à elles le dictionnaire `details`. Dans le second appel, `prices` vaut `()` et `details` vaut `{}`.
+
+</Exemple>
+
+### L'analogie du comptoir de marché
+
+Imagine Fatou derrière son étal à Sandaga. Un client pose des pièces en vrac sur la table. Fatou les glisse toutes dans un petit sachet transparent : c'est `*args`, qui emballe les valeurs en tuple. Ce client ajoute aussi des consignes écrites sur des fiches étiquetées. Fatou les range dans un classeur par étiquette : c'est `**kwargs`, qui emballe ces paires dans un dictionnaire.
+
+Fatou peut aussi confier une commande déjà préparée à un livreur. Elle ouvre alors le sachet et pose les pièces une par une sur le comptoir. Elle sort aussi les fiches du classeur et les étale devant lui. C'est exactement ce que font `*` et `**` lors d'un appel.
+
+Cette analogie a deux limites importantes. D'abord, un sachet réel reste souple, alors que le tuple créé par `*args` est immuable. Tu ne peux donc pas modifier ses éléments sur place. Ensuite, le classeur de `**kwargs` interdit deux fiches portant la même étiquette et exige des étiquettes en texte (`str`).
+
+![Les deux sens des étoiles : dans def, *args et **kwargs emballent les arguments en tuple et dictionnaire ; à l'appel, * et ** déballent une liste et un dictionnaire en arguments séparés.](./assets/args-kwargs-schema.svg)
+
+### Déballer une collection ou un dictionnaire lors d'un appel (`*` et `**`)
+
+Le schéma montre le second visage des étoiles : le déballage (*unpacking*) lors d'un appel. Supposons que les prix d'une commande soient déjà rangés dans une liste `basket = [150, 300, 500]`. Tu veux appeler une fonction classique qui attend trois paramètres séparés, ou bien `total_basket`. Si tu écris `total_basket(basket)`, Python passe la liste entière comme un seul argument.
+
+Pour ouvrir la liste, place `*` devant la variable lors de l'appel[^python-doc-controlflow-en]. Python passe alors chaque élément comme un argument positionnel distinct[^python-doc-controlflow-en]. Ce mécanisme fonctionne avec toute collection **itérable** (liste, tuple, ensemble ou `range`)[^python-doc-expressions-en].
+
+De la même façon, tes options peuvent déjà être dans un dictionnaire `options = {"client": "Awa", "discount": 50}`. Place `**` devant ce dictionnaire dans l'appel[^python-doc-controlflow-en]. Python déballe chaque paire clé-valeur comme un argument nommé[^python-doc-controlflow-en]. Chaque clé du dictionnaire doit impérativement être une chaîne de caractères (`str`)[^python-doc-expressions-en].
+
+Depuis Python 3.5, tu peux même utiliser plusieurs `*` et plusieurs `**` dans un même appel[^python-doc-expressions-en]. Tu peux aussi placer des arguments positionnels après `*liste`, ou des arguments nommés après `**dico`[^python-doc-expressions-en]. Ce déballage sert très souvent à relayer tous les arguments reçus par une fonction vers une autre fonction.
+
+### Deux subtilités à connaître
+
+Premier point : si un paramètre s'appelle `*args`, tu ne peux pas écrire `args=(1, 2)` lors de l'appel[^python-doc-expressions-en]. Python ne reconnaît pas `args` ni `kwargs` comme des noms de paramètres normaux[^python-doc-expressions-en]. Si la fonction possède `**kwargs`, cet argument `args=(1, 2)` entre alors dans `kwargs`. Sinon, Python lève une `TypeError`.
+
+Deuxième point : avec plusieurs déballages `**d1, **d2`, aucune clé ne doit apparaître deux fois[^python-doc-expressions-en]. Un paramètre ne peut pas non plus recevoir une valeur explicite et une valeur déballée en même temps[^python-doc-expressions-en]. Dans les deux cas, Python s'arrête aussitôt avec une `TypeError`.
+
+<Exemple titre="Déballer une liste et un dictionnaire, et relayer des arguments">
+
+```python title="deballage_appel.py"
+def compute_bill(beignets, bissap, discount=0):
+    # Fonction classique à paramètres fixes
+    return beignets * 150 + bissap * 300 - discount
+
+
+quantities = [4, 2]
+options = {"discount": 100}
+
+# Déballage d'une liste avec * et d'un dictionnaire avec **
+print("Direct :", compute_bill(*quantities, **options))
+
+
+def traced_bill(*args, **kwargs):
+    # Relais complet des arguments vers compute_bill
+    print("Appel avec args =", args, "et kwargs =", kwargs)
+    return compute_bill(*args, **kwargs)
+
+
+print("Relayé :", traced_bill(2, 1, discount=50))
+```
+
+```text
+Direct : 1100
+Appel avec args = (2, 1) et kwargs = {'discount': 50}
+Relayé : 550
+```
+
+Dans `compute_bill(*quantities, **options)`, Python transforme l'appel en `compute_bill(4, 2, discount=100)`. Dans `traced_bill`, `*args` et `**kwargs` emballent les arguments reçus, puis les déballent aussitôt pour `compute_bill`.
+
+</Exemple>
+
+### Deux erreurs fréquentes à surveiller
+
+Les deux erreurs ci-dessous surviennent souvent lorsqu'on débute avec `*args`, `**kwargs` et le déballage.
+
+<Erreur titre="TypeError: compute_bill() got multiple values for keyword argument 'discount'">
+
+**Symptôme :** Python lève une `TypeError`. Le message indique qu'un paramètre a reçu plusieurs valeurs, ou que les clés ne sont pas des chaînes.
+
+**Cause :** Une clé du dictionnaire déballé par `**dico` correspond à un paramètre déjà rempli[^python-doc-expressions-en]. Ou bien le dictionnaire contient une clé qui n'est pas de type `str` (par exemple un entier)[^python-doc-expressions-en].
+
+**Correction :** Retire la clé en double de l'appel ou du dictionnaire. Vérifie aussi que toutes les clés déballées par `**` sont du texte.
+
+```python title="correction_doublon.py"
+def compute_bill(beignets, bissap, discount=0):
+    return beignets * 150 + bissap * 300 - discount
+
+
+options = {"discount": 100}
+# Ne pas écrire aussi discount=50 dans le même appel
+print(compute_bill(4, 2, **options))
+```
+
+```text
+1100
+```
+
+</Erreur>
+
+<Erreur titre="TypeError ou SyntaxError avec l'ordre des étoiles">
+
+**Symptôme :** En oubliant `*` devant une liste à l'appel, Python affiche `TypeError: unsupported operand type(s) for +: 'int' and 'list'`. Si tu places `**kwargs` avant `*args` dans `def`, Python lève `SyntaxError`.
+
+**Cause :** Sans `*`, la liste entière compte comme un seul élément dans `args`, qui devient `([150, 200],)`. Dans `def`, `**kwargs` doit toujours fermer la liste des paramètres[^python-doc-controlflow-en].
+
+**Correction :** Ajoute `*` devant la liste à l'appel, et écris toujours `*args` avant `**kwargs` dans `def`.
+
+```python title="correction_ordre.py"
+def total_basket(*prices):
+    return sum(prices)
+
+
+day_prices = [150, 200, 300]
+# L'étoile * déballe chaque prix de la liste
+print(total_basket(*day_prices))
+```
+
+```text
+650
+```
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="args-kwargs-1">
+
+Lis le code suivant sans le lancer. Que va-t-il afficher exactement lors des deux appels ?
+
+```python title="deviner_sortie.py"
+def log_sale(vendor, *amounts, **notes):
+    print(vendor, "|", amounts, "|", notes)
+
+
+log_sale("Fatou", 500, 300, market="Sandaga", cash=True)
+log_sale("Ibrahima")
+```
+
+<Solution>
+
+```text
+Fatou | (500, 300) | {'market': 'Sandaga', 'cash': True}
+Ibrahima | () | {}
+```
+
+Au premier appel, `"Fatou"` remplit `vendor`. Les entiers `500` et `300` vont dans le tuple `amounts`. Les arguments nommés vont dans le dictionnaire `notes`. Au second appel, rien d'autre n'est fourni : `amounts` vaut `()` et `notes` vaut `{}`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="args-kwargs-2">
+
+Écris une fonction `average_price(*prices)` qui renvoie la moyenne des prix reçus, ou `0.0` si aucun prix n'est passé. Appelle-la ensuite en déballant la liste `morning_prices = [150, 200, 250]`, puis appelle-la sans argument.
+
+<Solution>
+
+```python title="moyenne_prix.py"
+def average_price(*prices):
+    # Si le tuple est vide, on évite la division par zéro
+    if not prices:
+        return 0.0
+    return sum(prices) / len(prices)
+
+
+morning_prices = [150, 200, 250]
+print("Matin :", average_price(*morning_prices))
+print("Vide :", average_price())
+```
+
+```text
+Matin : 200.0
+Vide : 0.0
+```
+
+On teste d'abord `if not prices:` car un tuple vide `()` est évalué à `False`, ce qui évite une `ZeroDivisionError`. Ensuite, `average_price(*morning_prices)` déballe les trois éléments de la liste pour les passer comme trois arguments séparés.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Dans `def`, `*args` rassemble les arguments positionnels en trop dans un **tuple** (`()` s'il est vide).
+- Dans `def`, `**kwargs` rassemble les arguments nommés en trop dans un **dictionnaire** (`{}` s'il est vide), dans l'ordre d'appel.
+- L'ordre dans `def` est strict : paramètres normaux, puis `*args`, puis éventuels paramètres uniquement nommés, puis `**kwargs` en dernier.
+- À l'appel, `*itérable` déballe des arguments positionnels et `**dictionnaire` (à clés `str`) déballe des arguments nommés.
+
+</Notion>
+
+[^python-doc-controlflow-en]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-controlflow-fr]: Python Software Foundation, [« 4. D'autres outils de contrôle de flux — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/controlflow.html) (français), consultée le 16 décembre 2026.
+[^python-doc-compound-stmts-en]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-expressions-en]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 16 décembre 2026.

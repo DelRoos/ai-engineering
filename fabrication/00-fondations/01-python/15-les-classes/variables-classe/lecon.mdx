@@ -1,0 +1,328 @@
+<Notion id="variables-classe" titre="Variables de classe et variables d'instance">
+
+Au marché Sandaga à Dakar, Fatou gère maintenant plusieurs plateaux de beignets. Chaque plateau a son propre parfum, comme le mil ou le niébé. Chaque plateau possède aussi son propre stock.
+
+En revanche, tous ses plateaux partagent la même devise, le franc CFA. Ils partagent aussi la même remise du jour. Si son neveu Ibrahima copie cette remise dans chaque objet, il devra modifier tous les plateaux un par un.
+
+À l'inverse, que se passe-t-il s'il met une liste de ventes dans la classe ? Tous les plateaux risquent de mélanger leurs recettes. Tu as besoin de séparer ce qui appartient à chaque objet de ce qui est commun.
+
+### Deux espaces pour ranger les données
+
+En Python, les données liées à une classe se répartissent en deux familles. Une **variable d'instance** (*instance variable*) stocke une donnée propre à un seul objet[^python-doc-classes]. Par exemple, le parfum et le stock changent d'un plateau à l'autre.
+
+Une **variable de classe** (*class variable*) stocke une donnée partagée par toutes les instances[^python-doc-classes]. La devise `"FCFA"` et la remise du jour sont identiques pour tous les plateaux.
+
+Pourquoi cette différence ? Quand Python exécute un bloc `class`, il crée l'objet classe. Toute variable écrite directement dans ce bloc entre dans l'espace de nommage de la classe[^python-doc-classes]. Toutes les instances créées ensuite partagent ce même espace.
+
+À l'opposé, la méthode `__init__` s'exécute à chaque nouvel appel de la classe. Chaque écriture sur `self`, comme `self.flavor = flavor`, crée une donnée sur cet objet précis. Deux plateaux ne partagent donc jamais leurs variables d'instance.
+
+Pense au tableau des prix accroché au-dessus de l'étal de Fatou. Tous les vendeurs et les clients lisent la même affiche commune : c'est la variable de classe. À côté, chaque vendeur tient son propre carnet de stock : c'est la variable d'instance.
+
+L'analogie s'arrête dès que l'on modifie ou que l'on partage un carnet. Si un vendeur colle une étiquette sur son carnet, il ne lit plus le tableau commun. Pire encore, si un cahier commun pend au tableau, chaque vendeur modifie les notes des autres.
+
+### Comment Python cherche et modifie un attribut
+
+Quand tu écris `stand.discount` pour lire un attribut, Python suit un ordre précis. Il regarde d'abord si `discount` existe sur l'instance `stand` elle-même[^python-doc-classes]. S'il trouve cet attribut sur l'instance, il renvoie cette valeur tout de suite.
+
+Si l'instance ne possède pas cet attribut, Python remonte vers sa classe. Chaque objet retient en effet sa classe dans son attribut `__class__`. Python lit alors `discount` dans l'espace de nommage de la classe[^python-doc-classes]. Les instances sans `discount` propre partagent donc toutes la valeur de la classe.
+
+![Schéma montrant la recherche de l'attribut discount de l'instance vers la classe et le masquage par une variable d'instance](./assets/variables-classe-schema.svg)
+
+Pour changer la valeur commune à tous les objets, modifie la variable sur la classe[^python-doc-classes]. Tu écris par exemple `BeignetStand.discount = 25`. Toutes les instances qui lisent encore la classe voient aussitôt cette nouvelle remise.
+
+En revanche, sur un attribut ordinaire, une affectation sur une instance ne modifie pas la classe. Quand tu écris `stand_2.discount = 50`, Python crée un attribut d'instance sur `stand_2`. Il n'a pas besoin d'être déclaré avant : il naît à sa première affectation[^python-doc-classes].
+
+Pour un attribut ordinaire, l'instance passe avant la classe lors de la lecture[^python-doc-classes]. Cet attribut d'instance masque donc la variable de classe pour `stand_2`. Pendant ce temps, `stand_1` et la classe `BeignetStand` gardent leur ancienne valeur.
+
+Si tu supprimes ensuite `stand_2.discount` avec `del stand_2.discount`, l'attribut local disparaît. Python recommence alors à lire la valeur commune dans la classe `BeignetStand`. Attention : si l'instance n'a pas cet attribut local, `del` lève une `AttributeError`.
+
+Ce comportement explique aussi comment écrire tes méthodes. Si une méthode lit `self.discount`, elle profite de la règle de recherche. Elle prend la remise locale si l'instance en possède une. Sinon, elle lit la remise commune de la classe.
+
+À l'inverse, si une méthode lit `BeignetStand.discount`, elle ignore toute remise locale. Elle force alors l'usage de la valeur partagée pour tous les plateaux.
+
+### Comment choisir entre classe et instance
+
+Avant d'ajouter un attribut, pose-toi deux questions simples. La première : cette donnée décrit-elle toute la catégorie ou un objet précis ? Une devise (`"FCFA"`) ou un taux de TVA vaut pour tous les plateaux : utilise une variable de classe. Un parfum ou un stock change selon le plateau : utilise une variable d'instance.
+
+La deuxième question concerne les données modifiables. Est-ce que chaque objet doit garder son propre historique ou sa propre liste ? Si oui, crée cette liste dans `__init__` avec `self`. N'utilise une liste ou un dictionnaire en variable de classe que s'il doit vraiment être partagé par tous les objets.
+
+<Exemple titre="Exemple 1 : partager la devise et masquer la remise">
+
+```python title="beignet_stand.py"
+class BeignetStand:
+    # Variables de classe partagées par tous les plateaux
+    currency = "FCFA"
+    discount = 0
+
+    def __init__(self, flavor, stock):
+        # Variables d'instance propres à chaque plateau
+        self.flavor = flavor
+        self.stock = stock
+
+
+stand_1 = BeignetStand("mil", 30)
+stand_2 = BeignetStand("niébé", 25)
+
+print(stand_1.flavor, stand_1.currency, stand_1.discount)
+print(stand_2.flavor, stand_2.currency, stand_2.discount)
+
+# Modification globale sur la classe
+BeignetStand.discount = 25
+print("Après remise globale :", stand_1.discount, stand_2.discount)
+
+# Masquage local sur stand_2 uniquement
+stand_2.discount = 50
+print("Après remise locale :", stand_1.discount, stand_2.discount)
+print("Valeur de la classe :", BeignetStand.discount)
+
+# Retour à la valeur de la classe après suppression
+del stand_2.discount
+print("Après del :", stand_2.discount)
+```
+
+```text
+mil FCFA 0
+niébé FCFA 0
+Après remise globale : 25 25
+Après remise locale : 25 50
+Valeur de la classe : 25
+Après del : 25
+```
+
+Au début, `stand_1` et `stand_2` lisent `discount` dans la classe `BeignetStand`. Quand tu modifies `BeignetStand.discount`, les deux plateaux voient `25`. Ensuite, `stand_2.discount = 50` crée un attribut sur `stand_2` seul. Après `del stand_2.discount`, `stand_2` lit de nouveau `25` dans la classe.
+
+</Exemple>
+
+### Attention au raccourci `+=` sur une instance
+
+Une écriture courante trompe souvent les débutants : `stand_1.discount += 10`. Tu pourrais croire que cette ligne augmente la remise commune de `10`. En réalité, sur un nombre, Python découpe cette opération en deux temps : une lecture, puis une affectation.
+
+D'abord, il lit `stand_1.discount` et trouve `25` dans la classe. Ensuite, il calcule `25 + 10` et affecte `35` à `stand_1.discount`. Cette affectation crée un attribut d'instance sur `stand_1` et masque la classe.
+
+<Exemple titre="Exemple 2 : lire et masquer avec +=">
+
+```python title="counter_trap.py"
+class TicketMachine:
+    # Compteur commun à toute la classe
+    total_issued = 0
+
+    def __init__(self, stand_name):
+        self.stand_name = stand_name
+
+
+machine_a = TicketMachine("Sandaga")
+machine_b = TicketMachine("Kermel")
+
+# Piège : += crée un attribut sur machine_a seulement
+machine_a.total_issued += 1
+print("machine_a :", machine_a.total_issued)
+print("machine_b :", machine_b.total_issued)
+print("Classe :", TicketMachine.total_issued)
+
+# Correct : modifier directement la variable de classe
+TicketMachine.total_issued += 1
+print("Après incrément classe :", machine_b.total_issued)
+```
+
+```text
+machine_a : 1
+machine_b : 0
+Classe : 0
+Après incrément classe : 1
+```
+
+La ligne `machine_a.total_issued += 1` laisse `TicketMachine.total_issued` à `0`. Pour mettre à jour un compteur partagé, passe par le nom de la classe.
+
+</Exemple>
+
+### Le piège des variables de classe mutables
+
+Tu connais déjà le danger des valeurs par défaut modifiables dans les fonctions. Le même piège existe avec les variables de classe. Une liste ou un dictionnaire défini dans la classe reste un objet unique partagé par toutes les instances[^python-doc-classes].
+
+Pourquoi ce piège est-il si discret ? Quand tu appelles `self.sales_log.append(amount)`, tu n'écris pas de signe `=`. Python lit d'abord `self.sales_log`, ne le trouve pas sur l'instance, puis remonte à la classe. Il récupère ainsi la liste commune.
+
+Ensuite, `.append(...)` modifie cette liste sur place. Comme toutes les instances pointent vers la même liste, la vente ajoutée sur un plateau apparaît partout. Réserve donc les variables de classe aux valeurs immuables ou aux collections volontairement partagées. Crée toute liste ou tout dictionnaire propre à chaque objet dans `__init__` avec `self`[^python-doc-classes].
+
+<Exemple titre="Exemple 3 : éviter le journal de ventes partagé">
+
+```python title="sales_log.py"
+class BrokenStand:
+    # Piège : cette liste unique est partagée par toutes les instances
+    sales_log = []
+
+    def __init__(self, flavor):
+        self.flavor = flavor
+
+    def record_sale(self, amount):
+        self.sales_log.append(amount)
+
+
+bad_1 = BrokenStand("mil")
+bad_2 = BrokenStand("niébé")
+bad_1.record_sale(500)
+bad_2.record_sale(750)
+print("BrokenStand bad_1 :", bad_1.sales_log)
+print("Même liste ? :", bad_1.sales_log is bad_2.sales_log)
+
+
+class SafeStand:
+    def __init__(self, flavor):
+        self.flavor = flavor
+        # Correct : chaque instance reçoit sa propre liste vide
+        self.sales_log = []
+
+    def record_sale(self, amount):
+        self.sales_log.append(amount)
+
+
+good_1 = SafeStand("mil")
+good_2 = SafeStand("niébé")
+good_1.record_sale(500)
+good_2.record_sale(750)
+print("SafeStand good_1 :", good_1.sales_log)
+print("SafeStand good_2 :", good_2.sales_log)
+```
+
+```text
+BrokenStand bad_1 : [500, 750]
+Même liste ? : True
+SafeStand good_1 : [500]
+SafeStand good_2 : [750]
+```
+
+Dans `BrokenStand`, `bad_1.sales_log is bad_2.sales_log` vaut `True`. Les deux objets pointent vers la même liste en mémoire. Dans `SafeStand`, écrire `self.sales_log = []` dans `__init__` sépare bien les deux historiques.
+
+</Exemple>
+
+### Erreurs fréquentes
+
+<Erreur titre="Toutes les instances partagent la même liste ou le même dictionnaire">
+
+**Symptôme** : tu ajoutes une vente sur un seul objet, mais elle apparaît sur tous les autres objets.
+
+**Cause** : la liste ou le dictionnaire a été déclaré dans le bloc `class`. Les méthodes comme `.append()` ou `.update()` modifient cet objet partagé sur place.
+
+**Correction** : déplace l'initialisation dans `__init__` sur `self`, par exemple `self.sales_log = []`. Chaque nouvelle instance reçoit alors sa propre collection vide.
+
+</Erreur>
+
+<Erreur titre="Modifier la variable de classe ne change plus une instance précise">
+
+**Symptôme** : tu changes la classe (`BeignetStand.discount = 100`), mais `stand_2.discount` garde `50`.
+
+**Cause** : une affectation précédente (`stand_2.discount = 50`) a créé un attribut d'instance sur `stand_2`. Lors de la lecture, Python s'arrête sur l'instance et ne consulte plus la classe.
+
+**Correction** : modifie la valeur commune via `BeignetStand.discount`. Pour annuler le masquage sur `stand_2`, supprime son attribut local avec `del stand_2.discount`.
+
+</Erreur>
+
+### À toi de jouer
+
+<MiniExercice id="variables-classe-1">
+
+Écris une classe `MobileMoneyAgent` avec une variable de classe `fee_rate = 0.01`. Ajoute deux variables d'instance : `name` et `city`. Crée `agent_1` (Moussa à Dakar) et `agent_2` (Awa à Abidjan).
+
+Applique un taux local `0.005` à `agent_2`, puis change `MobileMoneyAgent.fee_rate` à `0.015`. Prédis les deux taux affichés pour `agent_1` et `agent_2`, puis vérifie.
+
+<Solution>
+
+```python title="mobile_money_agent.py"
+class MobileMoneyAgent:
+    fee_rate = 0.01
+
+    def __init__(self, name, city):
+        self.name = name
+        self.city = city
+
+
+agent_1 = MobileMoneyAgent("Moussa", "Dakar")
+agent_2 = MobileMoneyAgent("Awa", "Abidjan")
+
+# Création d'un attribut d'instance sur agent_2 qui masque la classe
+agent_2.fee_rate = 0.005
+
+# Modification de la variable de classe
+MobileMoneyAgent.fee_rate = 0.015
+
+print(agent_1.name, agent_1.fee_rate)
+print(agent_2.name, agent_2.fee_rate)
+```
+
+```text
+Moussa 0.015
+Awa 0.005
+```
+
+`agent_1` n'a pas d'attribut `fee_rate` propre, donc Python lit la variable de classe (`0.015`). `agent_2` possède son propre attribut `fee_rate = 0.005`, qui masque la classe.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="variables-classe-2">
+
+Le code suivant mélange les commandes de deux tables d'un restaurant à Cotonou. Repère la cause du bug, puis corrige `OrderBook` pour séparer les plats de chaque table.
+
+```python title="order_book_bug.py"
+class OrderBook:
+    items = []
+
+    def __init__(self, table_name):
+        self.table_name = table_name
+
+    def add_item(self, dish):
+        self.items.append(dish)
+
+
+table_1 = OrderBook("Table 1")
+table_2 = OrderBook("Table 2")
+table_1.add_item("Atassi")
+table_2.add_item("Amiwo")
+print(table_1.items)
+```
+
+```text
+['Atassi', 'Amiwo']
+```
+
+<Solution>
+
+Le bug vient de `items = []` placé dans la classe : les deux tables partagent la même liste. Il faut initialiser `self.items = []` dans `__init__`.
+
+```python title="order_book_fixed.py"
+class OrderBook:
+    def __init__(self, table_name):
+        self.table_name = table_name
+        # Chaque table reçoit sa propre liste de plats
+        self.items = []
+
+    def add_item(self, dish):
+        self.items.append(dish)
+
+
+table_1 = OrderBook("Table 1")
+table_2 = OrderBook("Table 2")
+table_1.add_item("Atassi")
+table_2.add_item("Amiwo")
+print(table_1.items)
+print(table_2.items)
+```
+
+```text
+['Atassi']
+['Amiwo']
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une variable de classe (dans le bloc `class`) est partagée par toutes les instances.
+- Une variable d'instance (sur `self`) appartient à un seul objet.
+- Quand tu lis `obj.attribut`, Python cherche d'abord sur l'instance, puis dans sa classe.
+- Écrire `obj.attribut = valeur` crée un attribut d'instance qui masque la variable de classe pour cet objet.
+- Initialise toujours les listes et dictionnaires propres à chaque objet dans `__init__` avec `self`.
+
+</Notion>
+
+[^python-doc-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 17 décembre 2026.

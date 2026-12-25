@@ -1,0 +1,306 @@
+<Notion id="pipelines-generateurs" titre="Enchaîner des générateurs pour traiter de gros fichiers">
+
+Au marché de Sandaga à Dakar, Ibrahima suit les ventes de beignets de Fatou sur son portable. Au début du mois, le relevé compte trente lignes. À la fin de l'année, le journal des caisses dépasse deux cent mille lignes. Ibrahima doit nettoyer chaque ligne et ignorer les annulations. Ensuite, il doit additionner tous les montants en FCFA.
+
+S'il range les lignes nettoyées dans une liste, Python garde tout en mémoire. S'il crée ensuite une liste filtrée, une deuxième copie remplit encore la RAM. Avec deux cent mille lignes, trois listes successives finissent par encombrer un portable de 8 Go. Si le fichier atteint plusieurs gigaoctets, le programme plante carrément. Comment traiter ces étapes une par une sans tout stocker ?
+
+### Assembler des générateurs en chaîne
+
+Tu sais déjà qu'un itérateur représente un **flux** (*stream*) de données[^python-doc-functional-en]. Il livre ses éléments un par un, sans tout charger d'un bloc[^python-doc-functional-en]. Tu sais aussi qu'un générateur produit une valeur avec `yield`, puis met son exécution en pause[^python-doc-tutorial-classes-en]. Il reprend ensuite au même endroit lors du prochain appel à `next()`[^python-doc-tutorial-classes-en].
+
+Les expressions génératrices ont généralement besoin de bien moins de mémoire que des listes complètes[^python-doc-tutorial-classes-en]. L'idée clé consiste à brancher plusieurs petites fonctions génératrices les unes derrière les autres[^python-doc-functional-en]. On appelle cet assemblage un **pipeline** (en français : chaîne de traitement).
+
+Chaque fonction du pipeline joue un rôle unique et court. Elle reçoit un itérable en paramètre. Elle lit un élément, le nettoie ou le filtre. Puis elle le transmet à l'étape suivante avec `yield`.
+
+Imagine une chaîne d'embouteillage de jus de bissap à Dakar. Une première personne rince une bouteille et la passe à la deuxième. La deuxième la remplit et la passe à la troisième, qui pose le bouchon. On n'attend pas d'avoir rincé dix mille bouteilles pour remplir la première.
+
+Cette analogie a une limite précise. Dans un atelier réel, trois personnes travaillent en même temps sur trois bouteilles différentes. En Python, un pipeline de générateurs ne traite qu'une seule ligne à la fois. Le traitement avance uniquement quand la fin de la chaîne réclame une valeur.
+
+Voici ce qui se passe étape par étape quand tu relies trois générateurs :
+
+1. Tu crées le premier générateur en lui passant la source de données.
+2. Tu passes ce premier générateur en argument au deuxième générateur.
+3. Tu passes le deuxième générateur au troisième, et ainsi de suite.
+4. À ce stade, aucune ligne n'est encore lue ni calculée. Python prépare simplement la chaîne.
+5. Le consommateur final (`for`, `sum()`, `list()`) appelle `next()` sur le dernier maillon.
+6. Chaque maillon demande alors un élément au maillon précédent. La lecture remonte ainsi jusqu'à une seule ligne à la source.
+
+Quand la source n'a plus de ligne, le premier maillon lève `StopIteration`. Chaque maillon suivant s'arrête aussitôt à son tour. La boucle `for` du dernier maillon termine proprement, sans aucune vérification manuelle. En mémoire, une seule ligne traverse donc toute la chaîne à la fois. Que le fichier contienne cent lignes ou dix millions, l'espace utilisé reste minuscule.
+
+![Pipeline de générateurs Python : une ligne tirée depuis sum() à travers 4 étapes](./assets/pipelines-generateurs-schema.svg)
+
+### Lire un flux texte ligne par ligne
+
+Dans un projet réel, les données vivent souvent dans un gros fichier texte ou CSV. Tu verras au chapitre 13 comment ouvrir un fichier avec `open()` et `with`. En Python, les flux de texte (comme les fichiers ouverts ou `io.StringIO`) suivent le protocole d'itération[^python-doc-io-en]. Une boucle `for` les parcourt donc ligne par ligne sans tout copier en RAM[^python-doc-io-en]. À chaque tour, le flux lit jusqu'au saut de ligne suivant et livre une chaîne. Quand la fin du flux arrive, il lève `StopIteration` comme tout itérateur.
+
+Pour tester tes pipelines dès maintenant sans créer de fichier, utilise `io.StringIO`[^python-doc-io-en]. Cet outil de la bibliothèque standard crée un flux texte en mémoire[^python-doc-io-en]. Tu lui donnes une chaîne de caractères au départ. Il se parcourt ensuite exactement comme un fichier ouvert. Ton pipeline restera donc identique au chapitre suivant, quand tu liras de vrais fichiers sur le disque.
+
+<Exemple titre="Observer le passage d'une ligne dans un pipeline">
+
+```python title="pipeline_trace.py"
+import io
+
+
+def clean_lines(lines):
+    """Nettoie chaque ligne reçue du flux."""
+    for raw_line in lines:
+        cleaned = raw_line.strip()
+        print(f"[clean] -> {cleaned!r}")
+        yield cleaned
+
+
+def parse_amounts(lines):
+    """Convertit chaque ligne nettoyée en montant entier."""
+    for line in lines:
+        product, amount_text = line.split(";")
+        amount = int(amount_text)
+        print(f"[parse] -> {product}: {amount} FCFA")
+        yield amount
+
+
+raw_data = "beignets;1500 \n bissap;800\n"
+stream = io.StringIO(raw_data)
+
+# Branchement du pipeline : rien ne s'exécute encore
+cleaned_stream = clean_lines(stream)
+amounts_stream = parse_amounts(cleaned_stream)
+print("Pipeline prêt.")
+
+# Le consommateur tire les valeurs une par une
+total = sum(amounts_stream)
+print(f"Total : {total} FCFA")
+```
+
+```text
+Pipeline prêt.
+[clean] -> 'beignets;1500'
+[parse] -> beignets: 1500 FCFA
+[clean] -> 'bissap;800'
+[parse] -> bissap: 800 FCFA
+Total : 2300 FCFA
+```
+
+</Exemple>
+
+Regarde l'ordre des messages dans la sortie. `Pipeline prêt.` s'affiche avant tout calcul. Ensuite, `sum()` tire le premier montant. `clean_lines` lit la première ligne et la passe aussitôt à `parse_amounts`. La deuxième ligne n'est lue qu'une fois la première terminée.
+
+### Filtrer et lire seulement le début avec islice
+
+Un pipeline devient très pratique quand tu ajoutes une étape de filtrage. Le relevé de Sandaga contient parfois des lignes vides ou des lignes annulées avec `#`. Une fonction `filter_valid_sales` ignore ces lignes. Elle fait `yield` uniquement pour les ventes valides.
+
+Tu veux parfois vérifier les deux premières ventes d'un flux immense. N'utilise surtout pas `list()` sur le pipeline entier. Utilise plutôt `itertools.islice(iterable, stop)`[^python-doc-itertools-en]. Cette fonction crée un itérateur qui s'arrête après `stop` éléments[^python-doc-itertools-en]. Le reste du flux n'est même pas lu.
+
+<Exemple titre="Filtrer un relevé et prévisualiser deux ventes avec islice">
+
+```python title="pipeline_filtre.py"
+import io
+import itertools
+
+
+def clean_lines(lines):
+    """Supprime les espaces autour de chaque ligne."""
+    for line in lines:
+        yield line.strip()
+
+
+def filter_valid_sales(lines):
+    """Écarte les lignes vides et les commentaires."""
+    for line in lines:
+        if line and not line.startswith("#"):
+            yield line
+
+
+def extract_amounts(lines):
+    """Extrait le montant en FCFA de chaque vente."""
+    for line in lines:
+        _, amount_text = line.split(";")
+        yield int(amount_text)
+
+
+def build_sales_pipeline(raw_text):
+    """Construit la chaîne complète depuis une chaîne texte."""
+    stream = io.StringIO(raw_text)
+    cleaned = clean_lines(stream)
+    valid = filter_valid_sales(cleaned)
+    return extract_amounts(valid)
+
+
+sales_log = """
+# Relevé Sandaga - matin
+beignets;1500
+
+# mangue;500 (vente annulée)
+bissap;800
+gingembre;1200
+fataya;2000
+"""
+
+# Aperçu des 2 premières ventes valides seulement
+preview = list(itertools.islice(build_sales_pipeline(sales_log), 2))
+print("Aperçu :", preview)
+
+# Nouveau pipeline pour le total complet
+total = sum(build_sales_pipeline(sales_log))
+print(f"Total des ventes : {total} FCFA")
+```
+
+```text
+Aperçu : [1500, 800]
+Total des ventes : 5500 FCFA
+```
+
+</Exemple>
+
+Remarque la fonction `build_sales_pipeline(sales_log)`. Un générateur s'épuise après un seul parcours. Regrouper le branchement dans une fonction permet de recréer un pipeline neuf pour `sum()`. De plus, `clean_lines`, `filter_valid_sales` et `extract_amounts` acceptent n'importe quel itérable de lignes. Au chapitre 13, tu remplaceras `io.StringIO(raw_text)` par un fichier ouvert, sans toucher à ces trois fonctions. Tu peux aussi combiner des fonctions génératrices et des expressions génératrices courtes.
+
+### Déléguer un sous-flux avec `yield from`
+
+Fatou vend parfois sur deux sites : Sandaga et le Plateau. Tu reçois alors deux flux séparés. Tu veux les envoyer l'un après l'autre dans le même pipeline. Sans outil spécial, tu dois écrire une boucle `for` interne pour relayer chaque élément avec `yield`. Ce code répétitif alourdit la lecture dès que tu combines plusieurs sources.
+
+Python propose la syntaxe **`yield from`** pour raccourcir ce relais[^python-doc-expressions-en]. Dans `yield from expression`, l'expression doit être un itérable[^python-doc-expressions-en]. Les valeurs produites par cet itérable passent directement à l'appelant du générateur courant[^python-doc-expressions-en]. Tu remplaces ainsi deux lignes de boucle interne par une seule instruction claire.
+
+<Exemple titre="Fusionner deux points de vente avec yield from">
+
+```python title="pipeline_yield_from.py"
+import io
+
+
+def read_non_empty(stream):
+    """Lit un flux et ignore les lignes vides."""
+    for line in stream:
+        cleaned = line.strip()
+        if cleaned:
+            yield cleaned
+
+
+def merge_streams(streams):
+    """Enchaîne plusieurs flux en déléguant avec yield from."""
+    for stream in streams:
+        yield from read_non_empty(stream)
+
+
+sandaga = io.StringIO("beignets;1500\n\nbissap;800\n")
+plateau = io.StringIO("fataya;2000\ngingembre;1000\n")
+
+all_lines = merge_streams([sandaga, plateau])
+amounts = (int(line.split(";")[1]) for line in all_lines)
+
+print(f"Total cumulé : {sum(amounts)} FCFA")
+```
+
+```text
+Total cumulé : 5300 FCFA
+```
+
+</Exemple>
+
+Ici, `merge_streams` délègue d'abord la lecture à `read_non_empty(sandaga)`. Quand ce premier sous-générateur se termine, la boucle `for` passe au flux `plateau`. La dernière étape extrait chaque montant avec une expression génératrice avant `sum()`.
+
+<Erreur titre="Le total vaut 0 après un aperçu sur le même maillon">
+
+**Symptôme :** Tu affiches quelques valeurs d'un maillon avec `list(valid)`. Ensuite, `sum(amounts)` renvoie `0` sans aucune erreur.
+
+**Cause :** Chaque maillon du pipeline est un générateur à usage unique. En appelant `list(valid)`, tu as consommé tout le flux jusqu'à `StopIteration`. Le maillon suivant reçoit donc un flux déjà vide.
+
+**Correction** : recrée un pipeline complet pour chaque nouveau parcours. Utilise une fonction dédiée comme `build_sales_pipeline()` dans l'exemple précédent.
+
+</Erreur>
+
+<Erreur titre="Le pipeline renvoie des objets generator au lieu des lignes">
+
+**Symptôme :** L'affichage montre `<generator object ... at 0x...>` au lieu du texte attendu.
+
+**Cause :** Tu as écrit `yield read_non_empty(stream)` sans le mot-clé `from`. Python renvoie alors l'objet générateur lui-même au lieu de parcourir ses valeurs.
+
+**Correction :** Ajoute `from` après `yield` pour déléguer la production des valeurs :
+
+```python
+def merge_streams(streams):
+    """Délègue la lecture de chaque flux."""
+    for stream in streams:
+        yield from read_non_empty(stream)
+```
+
+</Erreur>
+
+<MiniExercice id="pipelines-generateurs-1">
+
+Observe ce code qui lit une seule valeur avec `itertools.islice(..., 1)`. Sans exécuter le script, prédis les lignes affichées à l'écran. Explique pourquoi la deuxième ligne de `data` n'est pas lue.
+
+```python title="exo_trace.py"
+import io
+import itertools
+
+
+def step_read(stream):
+    for line in stream:
+        print("read:", line.strip())
+        yield line.strip()
+
+
+def step_double(lines):
+    for line in lines:
+        print("double:", line)
+        yield int(line) * 2
+
+
+data = io.StringIO("100\n200\n300\n")
+pipeline = step_double(step_read(data))
+print("Résultat :", list(itertools.islice(pipeline, 1)))
+```
+
+<Solution>
+
+Le code affiche :
+
+```text
+read: 100
+double: 100
+Résultat : [200]
+```
+
+**Raisonnement :** `itertools.islice(pipeline, 1)` ne demande qu'une seule valeur à `step_double`. Pour la fournir, `step_double` demande une seule ligne à `step_read`. Dès que `200` est produit, `islice` s'arrête. Les lignes `"200"` et `"300"` ne sont donc jamais lues.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pipelines-generateurs-2">
+
+Écris une fonction génératrice `flatten_batches(batches)` qui reçoit une liste de listes de prix (`[[500, 750], [], [1000]]`). Elle doit produire tous les prix un par un avec `yield from`. Teste ta fonction en affichant `list(flatten_batches([[500, 750], [], [1000]]))`.
+
+<Solution>
+
+```python title="exo_flatten.py"
+def flatten_batches(batches):
+    """Produit tous les prix de chaque lot un par un."""
+    for batch in batches:
+        yield from batch
+
+
+result = list(flatten_batches([[500, 750], [], [1000]]))
+print(result)
+```
+
+```text
+[500, 750, 1000]
+```
+
+**Raisonnement :** La boucle `for batch in batches:` parcourt chaque sous-liste, même la liste vide `[]`. L'instruction `yield from batch` délègue directement les éléments de chaque sous-liste vers l'appelant. On évite ainsi une boucle interne supplémentaire.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **pipeline** de générateurs relie de petites fonctions génératrices. Chacune lit un itérable, le transforme ou le filtre, puis transmet les valeurs avec `yield`.
+- Aucun calcul ne démarre au branchement. Le consommateur final (`for`, `sum()`, `itertools.islice()`) tire les valeurs une à une depuis la fin.
+- Un **flux** texte (`io.StringIO` ou un fichier au chapitre 13) se parcourt ligne par ligne sans saturer la RAM.
+- `yield from` délègue directement la production de valeurs à un autre itérable ou sous-générateur.
+
+</Notion>
+
+[^python-doc-functional-en]: Python Software Foundation, [« Functional Programming HOWTO »](https://docs.python.org/3/howto/functional.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-tutorial-classes-en]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-io-en]: Python Software Foundation, [« io — Core tools for working with streams »](https://docs.python.org/3/library/io.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-itertools-en]: Python Software Foundation, [« itertools — Functions creating iterators for efficient looping »](https://docs.python.org/3/library/itertools.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-expressions-en]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 6 décembre 2026.

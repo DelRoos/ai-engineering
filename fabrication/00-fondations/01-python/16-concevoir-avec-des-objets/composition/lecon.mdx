@@ -1,0 +1,365 @@
+<Notion id="composition" titre="Assembler des objets : la composition">
+
+À Cotonou, Mireille tient une boutique de tissus et gère ses commandes avec une classe `Order`. Au début, ses clients paient uniquement en espèces. Très vite, elle veut accepter MTN Mobile Money, Moov Money et appliquer des remises. Si elle crée une sous-classe pour chaque combinaison (`CashOrder`, `MobileMoneyOrder`, `DiscountedCashOrder`), le code devient impossible à maintenir.
+
+Plutôt que de multiplier les sous-classes par héritage, il existe une approche plus simple : assembler des objets indépendants. En Python, toutes les données sont des objets ou des relations entre objets[^python-doc-datamodel]. On peut donc placer un objet de paiement directement à l'intérieur d'une commande.
+
+### « Est un » contre « a un »
+
+À la leçon précédente, tu as découvert l'héritage. L'héritage modélise une relation « est un » (*is-a*) : une sous-classe (ou classe dérivée) étend une classe parente[^realpython-inheritance-composition]. Lorsqu'un attribut manque dans la sous-classe, Python le cherche dans sa classe parente[^python-doc-classes]. Par exemple, `PaymentError` hérite de `Exception` parce qu'une erreur de paiement *est une* exception[^python-doc-errors].
+
+La **composition** (*composition*) modélise une relation « a un » (*has-a*)[^realpython-inheritance-composition]. Une classe contient des objets d'autres classes dans ses attributs pour construire un comportement complet[^realpython-inheritance-composition]. Une commande n'est pas un moyen de paiement : elle *a un* moyen de paiement.
+
+Cette nuance change tout dans la conception. Quand tu hésites entre hériter et composer, pose-toi la question en français. Si la phrase « A est un B » sonne faux, n'utilise pas l'héritage : utilise la composition.
+
+### Assembler et déléguer
+
+Comment fonctionne la composition en pratique ? Tu crées d'abord une classe indépendante pour chaque rôle précis. Par exemple, `CashPayment` gère les espèces. De son côté, `MobileMoneyPayment` gère les paiements mobiles et calcule leurs frais.
+
+Ensuite, la classe principale `Order` reçoit l'objet de paiement en paramètre de son constructeur `__init__`. Elle le range dans un attribut, par exemple `self.payment_method = payment_method`. Ainsi, chaque commande possède son propre composant de paiement.
+
+Pourquoi passer `payment_method` en paramètre plutôt que d'écrire `self.payment_method = CashPayment()` dans `__init__` ? Si `Order` fabrique elle-même `CashPayment()`, elle reste bloquée sur les espèces. En recevant l'objet depuis l'extérieur, `Order` accepte n'importe quel moyen de paiement compatible.
+
+Quand tu appelles `order.checkout()`, la classe `Order` ne code pas les détails du paiement. Elle vérifie parfois une règle simple, comme un montant positif. Puis elle appelle `self.payment_method.pay(amount)` sur l'objet qu'elle contient. Ce mécanisme porte un nom précis : la **délégation** (*delegation*). La délégation est une technique où un objet confie une tâche à un autre objet qu'il garde en attribut[^python-faq-programming].
+
+En Python, certains objets contiennent des références vers d'autres objets : ce sont des conteneurs[^python-doc-datamodel]. Un objet peut ainsi contenir une liste d'autres objets, comme un panier avec plusieurs lignes d'achat. Le reste de cette leçon se concentre toutefois sur le cas d'un composant unique dans un attribut.
+
+De plus, `Order` n'a pas besoin de tester le type du paiement avec `isinstance()`. Un style orienté objet propre préfère définir une méthode de même nom sur chaque classe et l'appeler directement[^python-faq-programming]. Tant que le composant propose une méthode `pay(amount)`, `Order` fonctionne.
+
+Cette souplesse aide aussi à garder ton code lisible dans un grand projet. Avec la composition, tu peux inspecter directement l'attribut `self.payment_method` pour voir quel composant est branché[^python-patterns-composition].
+
+Imagine une moto-taxi à Cotonou. Le cadre de la moto *a un* moteur et *a deux* roues. Si le moteur tombe en panne, le mécanicien change le moteur sans reconstruire toute la moto. Cette image a toutefois une limite. Changer un vrai moteur demande des outils, alors qu'en Python tu passes juste un autre objet à `__init__`.
+
+![La classe Order contient un attribut self.payment_method et lui délègue le paiement via pay(amount), avec CashPayment ou MobileMoneyPayment interchangeables](./assets/composition-schema.svg)
+
+<Exemple titre="Exemple 1 : une commande qui délègue le paiement">
+
+```python
+class CashPayment:
+    """Paiement en espèces sans frais."""
+
+    def pay(self, amount: int) -> str:
+        # Retourne un reçu simple pour les espèces
+        return f"Paiement en espèces : {amount} FCFA"
+
+
+class MobileMoneyPayment:
+    """Paiement Mobile Money avec taux de frais."""
+
+    def __init__(self, operator: str, fee_rate: float) -> None:
+        self.operator = operator
+        self.fee_rate = fee_rate
+
+    def pay(self, amount: int) -> str:
+        # Calcule les frais et le total débité
+        fees = round(amount * self.fee_rate)
+        total = amount + fees
+        return f"Paiement {self.operator} : {total} FCFA (frais {fees} FCFA)"
+
+
+class Order:
+    """Commande composée avec un moyen de paiement."""
+
+    def __init__(self, item_name: str, amount: int, payment_method) -> None:
+        self.item_name = item_name
+        self.amount = amount
+        self.payment_method = payment_method
+
+    def checkout(self) -> str:
+        # Délègue l'encaissement au composant stocké
+        receipt = self.payment_method.pay(self.amount)
+        return f"{self.item_name} -> {receipt}"
+
+
+cash_order = Order("Pagne wax 6 yards", 18000, CashPayment())
+momo_order = Order("Bazin riche", 35000, MobileMoneyPayment("MTN", 0.01))
+print(cash_order.checkout())
+print(momo_order.checkout())
+```
+
+```text
+Pagne wax 6 yards -> Paiement en espèces : 18000 FCFA
+Bazin riche -> Paiement MTN : 35350 FCFA (frais 350 FCFA)
+```
+
+Dans cet exemple, `Order` ne connaît ni les espèces ni les frais Mobile Money. Elle appelle seulement `pay()` sur `self.payment_method`. Chaque classe reste courte et facile à lire.
+
+</Exemple>
+
+### Remplacer un composant et éviter l'explosion de classes
+
+Un principe classique de conception conseille de privilégier la composition d'objets plutôt que l'héritage de classes[^python-patterns-composition]. Ce choix protège ton programme quand de nouveaux besoins arrivent.
+
+Supposons que Mireille ajoute des remises en plus des moyens de paiement. Si elle utilise l'héritage pour combiner trois paiements et deux remises, elle doit écrire six sous-classes. Ce phénomène s'appelle l'explosion combinatoire de sous-classes[^python-patterns-composition]. Avec plus d'options, le nombre de classes grandit très vite.
+
+Avec la composition, chaque axe reste séparé dans sa propre classe. `Order` reçoit un composant de paiement et, si besoin, un composant de remise. Pour combiner trois paiements et deux remises, tu écris cinq petites classes indépendantes au lieu de six combinaisons figées.
+
+Autre avantage concret : tu peux remplacer un composant à tout moment, même après la création de l'objet[^python-patterns-composition]. Si un client change d'avis à la caisse et paie finalement en espèces, il suffit de réaffecter `order.payment_method`. La classe `Order` ne change pas d'une seule ligne.
+
+<Exemple titre="Exemple 2 : combiner remise et paiement, puis changer de paiement">
+
+```python
+class PercentageDiscount:
+    """Remise en pourcentage sur le montant."""
+
+    def __init__(self, rate: float) -> None:
+        self.rate = rate
+
+    def apply(self, amount: int) -> int:
+        # Déduit la remise et arrondit au franc près
+        return round(amount * (1 - self.rate))
+
+
+class MoovMoneyPayment:
+    """Paiement Moov Money avec frais fixes."""
+
+    def pay(self, amount: int) -> str:
+        # Ajoute les frais fixes de 200 FCFA
+        return f"Paiement Moov Money : {amount + 200} FCFA"
+
+
+class CashPayment:
+    """Paiement en espèces sans frais."""
+
+    def pay(self, amount: int) -> str:
+        return f"Paiement en espèces : {amount} FCFA"
+
+
+class Order:
+    """Commande combinant remise et paiement."""
+
+    def __init__(self, amount: int, payment_method, discount=None) -> None:
+        self.amount = amount
+        self.payment_method = payment_method
+        self.discount = discount
+
+    def checkout(self) -> str:
+        # Applique la remise éventuelle puis délègue le paiement
+        final_amount = self.discount.apply(self.amount) if self.discount else self.amount
+        return self.payment_method.pay(final_amount)
+
+
+order = Order(20000, MoovMoneyPayment(), PercentageDiscount(0.10))
+print("Premier essai :", order.checkout())
+order.payment_method = CashPayment()  # Remplacement du composant à chaud
+print("Après changement :", order.checkout())
+```
+
+```text
+Premier essai : Paiement Moov Money : 18200 FCFA
+Après changement : Paiement en espèces : 18000 FCFA
+```
+
+La même instance `order` change de comportement dès que tu remplaces `order.payment_method`. Le composant `PercentageDiscount` continue de fonctionner sans aucune modification. Note aussi le paramètre `discount=None` dans `__init__`. Il rend la remise facultative, ce qui évite de créer une classe spéciale pour les commandes sans remise.
+
+</Exemple>
+
+### Des classes simples et faciles à tester
+
+La composition garde chaque classe centrée sur un seul rôle clair. Une classe de paiement calcule des frais ; une classe de commande orchestre la vente. Quand tu modifies les règles de Mobile Money, tu n'as pas à relire le code des commandes.
+
+Cette séparation isole aussi les bugs. Dans un héritage profond, modifier une classe parente peut casser plusieurs sous-classes sans prévenir. Avec la composition, les classes communiquent uniquement par une méthode précise, comme `pay(amount)`. Si tu respectes cette méthode, le reste du programme continue de marcher.
+
+Cette structure rend également les tests automatiques beaucoup plus simples[^python-patterns-composition]. En conditions réelles, un paiement Mobile Money appelle un serveur distant sur Internet. Pour tester `Order` sans connexion ni argent réel, passe-lui un faux composant. Ce faux composant s'écrit en quelques lignes et reste en mémoire.
+
+<Exemple titre="Exemple 3 : tester Order avec un faux composant en mémoire">
+
+```python
+class FakePayment:
+    """Faux moyen de paiement pour tester Order sans réseau."""
+
+    def __init__(self) -> None:
+        self.charged_amounts: list[int] = []
+
+    def pay(self, amount: int) -> str:
+        # Enregistre le montant reçu pour le vérifier ensuite
+        self.charged_amounts.append(amount)
+        return f"Test OK : {amount} FCFA"
+
+
+class Order:
+    """Commande qui délègue le paiement."""
+
+    def __init__(self, amount: int, payment_method) -> None:
+        self.amount = amount
+        self.payment_method = payment_method
+
+    def checkout(self) -> str:
+        return self.payment_method.pay(self.amount)
+
+
+fake_payment = FakePayment()
+order = Order(12500, fake_payment)
+result = order.checkout()
+
+assert result == "Test OK : 12500 FCFA"
+assert fake_payment.charged_amounts == [12500]
+print("Tests réussis :", fake_payment.charged_amounts)
+```
+
+```text
+Tests réussis : [12500]
+```
+
+Grâce à `FakePayment`, tu vérifies que `Order.checkout()` transmet exactement `12500` à son composant. Ce test tourne en moins d'une seconde et sans accès réseau. Tu peux tester `CashPayment` et `MobileMoneyPayment` séparément, chacun de son côté. Ainsi, chaque brique est vérifiée isolément avant d'être assemblée dans l'application.
+
+</Exemple>
+
+L'héritage garde toutefois sa place quand la relation « est un » est vraie et stable. C'est le cas pour créer tes propres exceptions à partir de `Exception`[^python-doc-errors]. Dans tous les autres cas où tu assembles des capacités, préfère la composition.
+
+<Erreur titre="AttributeError: 'Order' object has no attribute 'pay'">
+
+Il arrive qu'on appelle directement la méthode du composant sur l'objet principal, comme `order.pay(5000)`. Python lève alors une `AttributeError`, car `pay` appartient à `order.payment_method`, pas à `Order`.
+
+```python
+class CashPayment:
+    def pay(self, amount: int) -> str:
+        return f"Payé : {amount} FCFA"
+
+
+class Order:
+    def __init__(self, amount: int, payment_method) -> None:
+        self.amount = amount
+        self.payment_method = payment_method
+
+    def checkout(self) -> str:
+        return self.payment_method.pay(self.amount)
+
+
+order = Order(5000, CashPayment())
+print(order.pay(5000))
+```
+
+```text
+AttributeError: 'Order' object has no attribute 'pay'
+```
+
+**Correction** : appelle la méthode exposée par `Order` (`order.checkout()`), qui délègue au composant interne.
+
+```python
+class CashPayment:
+    def pay(self, amount: int) -> str:
+        return f"Payé : {amount} FCFA"
+
+
+class Order:
+    def __init__(self, amount: int, payment_method) -> None:
+        self.amount = amount
+        self.payment_method = payment_method
+
+    def checkout(self) -> str:
+        # Délégation explicite depuis Order
+        return self.payment_method.pay(self.amount)
+
+
+order = Order(5000, CashPayment())
+print(order.checkout())
+```
+
+```text
+Payé : 5000 FCFA
+```
+
+</Erreur>
+
+<Erreur titre="Hériter d'un composant au lieu de le contenir">
+
+Une erreur fréquente consiste à écrire `class Order(MobileMoneyPayment):`. Une commande n'est pas un moyen de paiement. `Order` hérite alors d'attributs qui ne lui appartiennent pas, et elle reste bloquée sur ce seul paiement.
+
+**Correction** : retire la classe parente et passe `payment_method` en paramètre dans `__init__`.
+
+```python
+class MobileMoneyPayment:
+    def __init__(self, operator: str) -> None:
+        self.operator = operator
+
+    def pay(self, amount: int) -> str:
+        return f"Paiement {self.operator} : {amount} FCFA"
+
+
+class Order:
+    # Pas d'héritage : Order reçoit payment_method en paramètre
+    def __init__(self, amount: int, payment_method) -> None:
+        self.amount = amount
+        self.payment_method = payment_method
+
+    def checkout(self) -> str:
+        return self.payment_method.pay(self.amount)
+
+
+order = Order(7500, MobileMoneyPayment("Wave"))
+print(order.checkout())
+```
+
+```text
+Paiement Wave : 7500 FCFA
+```
+
+</Erreur>
+
+<MiniExercice id="composition-1">
+
+Pour ces trois paires, indique s'il faut choisir l'héritage (« est un ») ou la composition (« a un »). Justifie chaque réponse en une phrase.
+
+1. `Delivery` (livraison) et `Driver` (livreur)
+2. `InsufficientBalanceError` et `Exception`
+3. `Store` (boutique) et `CashRegister` (caisse)
+
+<Solution>
+
+1. Composition : une livraison *a un* livreur, elle n'est pas un livreur ; on peut ainsi changer de livreur facilement.
+2. Héritage : `InsufficientBalanceError` *est une* `Exception`, donc elle hérite directement ou indirectement de la classe `Exception`[^python-doc-errors].
+3. Composition : une boutique *a une* caisse (ou plusieurs), elle n'est pas une caisse.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="composition-2">
+
+Écris une classe `NotificationService` qui reçoit un objet `sender` dans `__init__`. Cet objet `sender` peut être `SmsSender` ou `EmailSender`, avec une méthode `send(message)`. Ajoute une méthode `notify(client_name, amount)` qui délègue à `self.sender.send(...)` le texte `f"{client_name} : paiement de {amount} FCFA confirmé"`. Teste-la avec `SmsSender`.
+
+<Solution>
+
+```python
+class SmsSender:
+    def send(self, message: str) -> str:
+        return f"[SMS] {message}"
+
+
+class NotificationService:
+    def __init__(self, sender) -> None:
+        self.sender = sender
+
+    def notify(self, client_name: str, amount: int) -> str:
+        text = f"{client_name} : paiement de {amount} FCFA confirmé"
+        return self.sender.send(text)
+
+
+service = NotificationService(SmsSender())
+print(service.notify("Amina", 15000))
+```
+
+```text
+[SMS] Amina : paiement de 15000 FCFA confirmé
+```
+
+`NotificationService` stocke `sender` dans `self.sender` et lui délègue l'envoi dans `notify()`. Tu peux remplacer `SmsSender` par `EmailSender` sans toucher à `NotificationService`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'héritage modélise « est un » (*is-a*) ; la composition modélise « a un » (*has-a*).
+- Composer, c'est stocker un objet composant dans un attribut et lui déléguer une tâche.
+- La composition permet de remplacer un composant sans modifier la classe qui l'utilise.
+- Garder des classes indépendantes évite l'explosion de sous-classes et simplifie les tests.
+
+</Notion>
+
+[^python-doc-datamodel]: Python Software Foundation, [« 3. Data model — Python 3.15.2 documentation »](https://docs.python.org/3/reference/datamodel.html) (anglais), consultée le 17 décembre 2026.
+[^realpython-inheritance-composition]: Real Python, [« Inheritance and Composition: A Python OOP Guide »](https://realpython.com/inheritance-composition-python/) (anglais), consultée le 17 décembre 2026.
+[^python-doc-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+[^python-faq-programming]: Python Software Foundation, [« Programming FAQ — Python 3.15.3 documentation »](https://docs.python.org/3/faq/programming.html) (anglais), consultée le 17 décembre 2026.
+[^python-patterns-composition]: Brandon Rhodes, [« The Composition Over Inheritance Principle »](https://python-patterns.guide/gang-of-four/composition-over-inheritance/) (anglais), consultée le 17 décembre 2026.

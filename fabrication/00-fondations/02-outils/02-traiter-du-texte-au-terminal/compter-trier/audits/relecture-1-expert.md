@@ -1,0 +1,22 @@
+# Relecture expert — `0.2/compter-trier` (passe 1)
+
+- [bloquant] lecon.mdx:188 — L'exemple affirme que `sort produits.txt | uniq -d` « renvoie `beurre` et `savon` (ou `noix` selon le fichier) », ce qui est faux pour le fichier `produits.txt` défini à la ligne 167 (`beurre`, `noix`, `beurre`, `savon`, `beurre`, `noix`) : `savon` n'apparaît qu'une seule fois et `noix` deux fois. — Exécution de `printf 'beurre\nnoix\nbeurre\nsavon\nbeurre\nnoix\n' | sort | uniq -d` (sortie : `beurre` et `noix`) et page source `d05de833fd339b98.txt` (`uniq(1)` : `-d, --repeated : only print duplicate lines, one for each group`). — Corriger la phrase pour indiquer : « ce qui renvoie `beurre` et `noix` ».
+
+- [majeur] lecon.mdx:263 — Le terme technique **locale** (introduit dans `<Vocabulaire>` et `plan.yaml`) est absent de `docs/glossaire.md`, ce qui est signalé dans `audits/tableau-faits.md`. — Vérification dans `docs/glossaire.md` (aucune entrée `locale` entre `linter` et `lisibilité`) et `docs/format-contenu.md` § 4 (`<Vocabulaire>` : « Conforme à `docs/glossaire.md` »). — Ajouter l'entrée `locale` dans `docs/glossaire.md` (module `0.2`, catégorie A, prononciation « lo-kal »).
+
+- [majeur] lecon.mdx:22 — Fait vérifiable sans source : l'explication sur l'encodage UTF-8 (« les lettres sans accent prennent un octet, mais une lettre accentuée comme `é` prend deux octets ») ne porte aucun renvoi `[^...]` et aucune source UTF-8 ne figure dans `sources.yaml`. — `lecon.mdx:22`, `sources.yaml` et `docs/format-contenu.md` § 3.1. — Ajouter une source de référence sur UTF-8 dans `sources.yaml` avec son renvoi, ou renvoyer directement à l'observation de l'exemple 1.
+
+- [majeur] lecon.mdx:42 — L'affirmation « En locale française ou anglaise UTF-8, `beurre` et `Beurre` sont regroupés ensemble » ne figure pas dans `man-sort` (`8e7551e4417324d6.txt`, qui indique seulement que la locale affecte l'ordre de tri) et ne porte pas de renvoi. — `8e7551e4417324d6.txt` lignes 145-147 (`sort(1)`). — Préciser que ce comportement est observé par exécution dans l'exemple 2 (`LC_ALL=en_US.UTF-8`).
+
+- [majeur] lecon.mdx:192-218 — La leçon ne contient que 2 blocs `<Erreur>`, alors que la grille de contrôle en attend au moins 3. — Sortie de `python outils/contenu.py lecon.mdx` (`! alerte erreurs-frequentes : 2 <Erreur> (3 au moins attendues)`). — Ajouter un 3e bloc `<Erreur>` pertinent (par exemple : oublier `-t ';'` avec `-k` sur un CSV, ou oublier la borne de fin dans `-k 3,3n`).
+
+- [majeur] lecon.mdx:9-256 — 22 phrases dépassent la limite de 20 mots (jusqu'à 29 mots, notamment aux lignes 9, 11, 20 et 38). — `AGENTS.md` § 5 (« Phrases courtes (20 mots au plus) ») et sortie de `python outils/contenu.py lecon.mdx`. — Découper les phrases concernées en phrases de 20 mots au plus.
+
+- [majeur] lecon.mdx:1-269 — Longueur totale au-dessus de la cible de 1 200 à 2 000 mots (2 438 tokens alphanumériques balises incluses). — `relecteur-expert.md` point 4, `AGENTS.md` § 5 et comptage sur `lecon.mdx`. — Alléger les redondances entre l'exposé, l'analogie et les commentaires d'exemples pour rester sous 2 000 mots.
+
+- [mineur] sources.yaml:120-123 — Le champ `citation` du fait `f19` ne contient que `-d, --repeated only print duplicate lines, one for each group` et omet la citation de `-u, --unique` alors que `affirmation` et `lecon.mdx:56` traitent les deux options. — `d05de833fd339b98.txt` lignes 55-56 (`-u, --unique / only print unique lines`) et `audits/tableau-faits.md` ligne 71. — Compléter `citation` dans `f19` ou créer un fait distinct pour `-u, --unique`.
+
+- [mineur] assets/compter-trier-schema.svg:18,24 — Les boîtes 3 et 4 affichent les résultats de `uniq -c` et `sort -rn` sur une seule ligne séparés par `|` et préfixés par `1er:`, `2e:`, `3e:`, ce qui peut laisser croire qu'il s'agit du format de sortie réel des commandes. — Exécution réelle de `sort | uniq -c | sort -rn` (une ligne par groupe, sans rang ni `|`). — Afficher les trois lignes empilées verticalement dans les boîtes 3 et 4 sans ajouter `1er:`/`2e:`/`3e:`.
+
+Faits non vérifiables :
+- `lecon.mdx:74-84,127-139,170-186` — Les sorties des commandes portant sur `ventes.csv` et `produits.txt` n'ont pas pu être exécutées directement sur un fichier `ventes.csv` présent dans le dossier de fabrication (absent du dossier `compter-trier/`). Les sorties de `wc`, `sort` et `uniq` ont toutefois été vérifiées par exécution équivalente via `printf` et recalcul des octets (159 octets pour les 7 lignes décrites).

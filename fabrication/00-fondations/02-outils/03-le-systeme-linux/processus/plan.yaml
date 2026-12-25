@@ -1,0 +1,64 @@
+lecon: "0.2/processus"
+objectif: "Lister les processus actifs avec ps et top, interrompre ou arrêter un programme avec Ctrl+C ou kill (SIGTERM vs SIGKILL), et gérer des tâches en arrière-plan avec &, jobs et fg."
+probleme_de_depart: "À Lomé, Koffi et Aïcha lancent un petit serveur local en Python pour tester le site de la coopérative de karité de Kara, mais le terminal reste bloqué et un script oublié continue de tourner en consommant du processeur. Comment voir ce qui tourne, libérer le terminal et arrêter proprement un programme bloqué ?"
+idee_cle: "Chaque programme en cours d'exécution est un processus identifié par un PID unique, que l'on peut observer (ps, top), contrôler entre premier plan et arrière-plan (&, jobs, fg) et arrêter proprement ou de force grâce aux signaux (Ctrl+C, kill)."
+mecanisme:
+  - "Quand tu lances une commande dans le terminal, le noyau Linux crée un processus : une instance du programme en cours d'exécution, isolée avec sa mémoire et identifiée par un numéro unique, le PID (Process ID)."
+  - "Pour observer les processus, ps affiche un instantané à un instant T (ps seul pour le terminal courant, ps aux pour tous les processus du système avec utilisateur, %CPU, %MEM et commande), tandis que top offre un tableau de bord mis à jour en temps réel (tri par CPU avec P, par mémoire avec M, inversion avec R, quitter avec q)."
+  - "Pour communiquer avec un processus, le système utilise des signaux : Ctrl+C envoie SIGINT (2) au programme au premier plan ; kill PID envoie par défaut SIGTERM (15), qui demande poliment au programme de sauvegarder et quitter."
+  - "Si un programme est bloqué et ignore SIGTERM, kill -9 PID (SIGKILL, 9) ordonne au noyau de le couper immédiatement sans lui laisser la main ; on ne l'utilise qu'en dernier recours pour éviter de corrompre des fichiers."
+  - "Ajouter & à la fin d'une commande la lance en arrière-plan (job), ce qui rend la main au terminal tout en la protégeant de Ctrl+C ; jobs liste ces tâches du shell courant, et fg (ou fg %1) ramène un job au premier plan."
+analogie:
+  image: "Les postes de travail dans l'atelier de la coopérative à Kara : chaque machine allumée est un processus avec un numéro de badge (PID). ps est une photo instantanée de l'atelier, top est un écran de surveillance en direct. Envoyer SIGTERM revient à demander au responsable d'éteindre proprement sa machine après avoir rangé ; SIGKILL (-9) coupe directement le disjoncteur général. Lancer avec & revient à laisser une machine tourner en tâche de fond pendant que tu fais autre chose au comptoir."
+  limite: "Dans l'atelier, deux personnes peuvent partager une machine ; sous Linux, chaque processus a son propre PID et son propre espace mémoire, et un programme arrêté avec kill -9 ne range jamais ses fichiers en cours d'écriture."
+schema:
+  montre: "Le cycle d'observation et de contrôle d'un processus : lancement (premier plan ou arrière-plan avec &), observation (ps aux / top) pour trouver le PID, puis envoi d'un signal (Ctrl+C -> SIGINT, kill -> SIGTERM par défaut, kill -9 -> SIGKILL en dernier recours)."
+  elements:
+    - "Programme lancé (PID)"
+    - "Premier plan / Arrière-plan (&, jobs, fg)"
+    - "Observer (ps aux, top)"
+    - "Ctrl+C (SIGINT, 2)"
+    - "kill PID (SIGTERM, 15)"
+    - "kill -9 PID (SIGKILL, 9)"
+exemples:
+  - description: "Exemple 1 : lancer un programme en arrière-plan (&), le lister avec jobs et ps, puis l'arrêter avec kill"
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : repérer un processus gourmand avec ps aux et top (touches P, M, q), et choisir entre SIGTERM et SIGKILL"
+    langage: bash
+    executable: false
+  - description: "Exemple 3 : ramener une tâche d'arrière-plan au premier plan avec fg et l'interrompre avec Ctrl+C"
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "kill -9 utilisé systématiquement dès qu'un programme doit être arrêté"
+    cause: "SIGKILL tue le processus instantanément au niveau du noyau sans lui permettre de fermer ses fichiers ni de libérer ses ressources proprement."
+    correction: "Toujours essayer d'abord Ctrl+C (au premier plan) ou kill PID (SIGTERM par défaut) ; n'utiliser kill -9 PID qu'en dernier recours si le processus ne répond plus."
+  - symptome: "Ctrl+C ne stoppe pas une commande lancée avec & ou dans un autre terminal"
+    cause: "Ctrl+C envoie SIGINT uniquement au groupe de processus au premier plan du terminal actif."
+    correction: "Utiliser jobs puis fg %N pour la ramener au premier plan avant Ctrl+C, ou relever son PID avec ps et exécuter kill PID."
+mini_exercices:
+  - consigne: "Koffi lance `python3 -m http.server 8000 &` puis ferme son éditeur mais oublie si le serveur tourne encore. Quelle suite de commandes tape-t-il dans le même terminal pour vérifier les tâches actives avec leur PID et arrêter proprement la tâche numéro 1 ?"
+    reponse: "jobs -l (pour voir le numéro de job et le PID) puis kill %1 (ou kill <PID>, qui envoie SIGTERM par défaut ; ou fg %1 suivi de Ctrl+C)."
+  - consigne: "Dans `ps aux`, Aïcha voit un script Python bloqué (PID 4812) qui consomme 98 % du CPU. Elle tape `kill 4812`, mais 10 secondes plus tard le processus apparaît toujours dans `top`. Que s'est-il passé et quelle commande doit-elle taper maintenant ?"
+    reponse: "kill 4812 a envoyé SIGTERM (15), mais le script bloqué l'a ignoré ou n'a pas pu le traiter. En dernier recours, elle tape `kill -9 4812` pour envoyer SIGKILL (9)."
+a_retenir:
+  - "Un processus est un programme en cours d'exécution identifié par un PID unique."
+  - "ps aux donne un instantané de tous les processus ; top affiche une vue en direct (tri avec P pour CPU, M pour mémoire, q pour quitter)."
+  - "Ctrl+C envoie SIGINT au premier plan ; kill PID envoie SIGTERM (15, arrêt propre) par défaut ; kill -9 PID envoie SIGKILL (9, arrêt forcé en dernier recours)."
+  - "& lance une commande en arrière-plan, jobs liste les tâches du terminal et fg ramène une tâche au premier plan."
+notions_prealables:
+  - se-reperer
+  - lire-chercher
+  - pipes
+  - droits
+  - path
+termes_nouveaux:
+  - terme: "processus"
+    categorie: B
+  - terme: "PID"
+    categorie: A
+  - terme: "signal"
+    categorie: B
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22]
+resume: "Chaque programme actif est un processus identifié par un PID, que l'on observe avec ps aux ou top, que l'on gère entre premier et arrière-plan (&, jobs, fg) et que l'on arrête par signaux (Ctrl+C, kill pour SIGTERM, kill -9 en dernier recours)."

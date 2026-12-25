@@ -1,0 +1,195 @@
+<Notion id="hors-ligne" titre="Économiser tes données : tout télécharger une fois, travailler hors ligne">
+
+À Bafoussam, Awa a son forfait mobile de 2 Go par semaine. Elle a cloné le dépôt et installé `.venv` au Wi-Fi d'un proche. De retour chez elle, elle coupe les données de son téléphone pour travailler le soir. Elle se pose deux questions. Ses tests `pytest` ont-ils besoin d'Internet ? Et que faire si elle doit recréer `.venv` sans réseau ?
+
+Cette leçon répond à ces questions. Tu vas voir exactement ce qui tourne sans Internet. Tu comprendras comment fonctionne le cache de `pip`. Enfin, tu prépareras une réserve locale de packages pour réinstaller `.venv` complètement hors ligne.
+
+### Ce qui marche sans Internet, et ce qui en demande
+
+Une fois le dépôt cloné et `.venv` installé, presque tout tourne sur ton PC sans aucune connexion :
+
+- **Sans Internet** : lire les cours et `ENONCE.md`, coder dans `starter/`, lancer Python. Tes vérifications (`pytest`, `ruff`, `outils/check.py`) et `git status` marchent aussi hors ligne.
+- **Avec Internet** : cloner un dépôt (`git clone`) ou tirer les nouveautés (`git pull`). Installer un package depuis PyPI (`pip install`) et mettre Ubuntu à jour (`apt`) demandent aussi du réseau.
+
+Pense à un forage d'eau. Tu vas remplir tes bidons une fois quand tu as accès au Wi-Fi. Ensuite, à la maison, tu cuisines et tu bois avec cette réserve sans retourner au forage. L'image a une limite. Un jour, un module avancé demandera un nouveau package (ou un jeu de données). Il faudra alors repasser au Wi-Fi.
+
+![En haut, sur Wi-Fi (une seule fois) : git clone, pip install dans .venv, et pip download vers ~/paquets. En bas, à la maison (100 % hors ligne) : lire les cours, coder dans VS Code, lancer pytest et ruff, et si besoin recréer .venv depuis ~/paquets sans Internet.](./assets/hors-ligne-schema.svg)
+
+### Le cache de `pip` : utile, mais insuffisant hors ligne
+
+Par défaut, `pip` garde un **cache** sur ton disque[^pip-caching]. Il évite ainsi de retélécharger ou recompiler les mêmes packages plusieurs fois[^pip-caching]. Par exemple, lors de notre test sur `PyYAML`, `pip` a compilé un fichier prêt à installer. Il l'a ensuite gardé en cache. Si tu crées un deuxième `.venv` avec Wi-Fi, `pip` réutilisera ce fichier au lieu de tout recompiler.
+
+Tu peux voir où se trouve ce dossier avec `pip cache dir`[^pip-caching]. Sous Linux (et dans Ubuntu sous WSL), il est rangé dans `~/.cache/pip`[^pip-caching]. Sur Mac, il se trouve dans `~/Library/Caches/pip`[^pip-caching]. Après avoir installé `outils/requirements.txt`, ce cache pesait 21 Mo sur le PC de rédaction (relevé le 3 décembre 2026).
+
+Attention à un piège fréquent. Ce cache réduit le trafic réseau, mais il n'empêche pas tout accès à Internet[^pip-caching]. Par défaut, `pip install` contacte quand même PyPI pour vérifier les versions disponibles. Sans réseau, `pip install` échoue donc, même si les fichiers dorment déjà dans `~/.cache/pip`.
+
+### Préparer une vraie réserve hors ligne avec `pip wheel`
+
+Pour recréer `.venv` un jour **sans aucune connexion**, utilise `pip wheel` tant que tu es sur Wi-Fi[^pip-wheel]. Pourquoi `pip wheel` plutôt que `pip download` ? Certains packages comme `PyYAML` arrivent sous forme de code source à compiler. Or, hors ligne, `pip install` ne peut pas aller chercher les outils de compilation sur Internet. La commande `pip wheel` compile tout d'avance et produit des fichiers `.whl` prêts à installer sans aucun téléchargement supplémentaire[^pip-wheel].
+
+Dans `~/projets/ai-engineering` avec `.venv` activé, crée `~/paquets` et prépares-y les archives `.whl` des outils :
+
+```bash
+mkdir -p ~/paquets
+pip wheel -r outils/requirements.txt -w ~/paquets
+```
+
+L'option `-w ~/paquets` indique le dossier où ranger les archives `.whl` construites[^pip-wheel]. Ces fichiers contiennent tout ce qu'il faut pour installer hors ligne.
+
+Plus tard, si tu dois recréer `.venv` à la maison sans Internet, tu n'as plus besoin de PyPI. Active ton nouveau `.venv`, puis lance :
+
+```bash
+pip install --no-index --find-links ~/paquets -r outils/requirements.txt
+```
+
+Que font ces deux options ?
+- `--no-index` interdit à `pip` d'aller chercher sur Internet (PyPI).
+- `--find-links ~/paquets` (ou `-f ~/paquets`) lui dit de chercher les archives dans `~/paquets`[^pip-download][^pip-install].
+
+Ainsi, tu peux reconstruire tout ton environnement Python au milieu d'une coupure réseau (vérifié le 3 décembre 2026 dans Ubuntu).
+
+Une précaution compte si tu prépares ces archives sur un autre PC (pour les copier sur clé USB). Utilise le même système et la même version de Python que ton ordinateur[^pip-download]. Certains packages contiennent du code compilé pour un système précis (Linux x64, macOS ou Windows)[^pip-download]. Le plus simple reste de lancer `pip wheel` sur ton propre PC, quand tu as du Wi-Fi. Si tu veux libérer de la place plus tard, tu pourras supprimer `~/paquets` une fois ton `.venv` bien installé.
+
+### Cinq réflexes pour économiser ton forfait de 2 Go
+
+1. **Regroupe les téléchargements sur Wi-Fi** : garde `git pull`, `sudo apt upgrade` et `pip wheel` pour le Wi-Fi. Fais aussi les mises à jour de VS Code sur un réseau gratuit.
+2. **Ne coupe pas un téléchargement en cours** : un `pip install` ou un `git clone` interrompu gaspille des données. Attends la fin avant de couper le Wi-Fi.
+3. **Évite de recloner** : lance `git pull` au lieu de tout supprimer. Recloner retéléchargerait les 4,2 Mo (relevé le 3 décembre 2026).
+4. **Ne supprime pas `.venv` inutilement** : tant qu'il fonctionne, garde-le tel quel.
+5. **Surveille le partage de connexion** : sous Windows, active « Connexion limitée » sur le Wi-Fi de ton téléphone. Tu freineras ainsi Windows Update quand tu es sur ton forfait.
+
+<Exemple titre="Exemple 1 : préparer sa réserve au Wi-Fi avec pip wheel">
+
+Au Wi-Fi de son école, Awa active `.venv` et prépare les archives `.whl` de `outils/requirements.txt` dans `~/paquets` :
+
+```bash
+cd ~/projets/ai-engineering
+source .venv/bin/activate
+mkdir -p ~/paquets
+pip wheel -r outils/requirements.txt -w ~/paquets
+ls ~/paquets
+```
+
+Elle voit apparaître les fichiers `.whl` de `pytest`, `ruff`, `PyYAML` et `jsonschema`. Elle peut rentrer chez elle et couper ses données mobiles.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : recréer .venv chez soi sans Internet">
+
+Une semaine plus tard, Awa déplace son dossier vers `~/travail/ai-engineering`. Son `.venv` ne marche plus. Sans Internet, elle le supprime, en recrée un neuf, et réinstalle tout depuis `~/paquets` (relevé le 3 décembre 2026) :
+
+```bash
+rm -rf .venv
+python3 -m venv .venv
+source .venv/bin/activate
+pip install --no-index --find-links ~/paquets -r outils/requirements.txt
+```
+
+```text
+Successfully installed PyYAML-6.0.2 ... jsonschema-4.26.0 ... pytest-9.0.3 ... ruff-0.17.6
+```
+
+`pip` n'essaie même pas de joindre Internet (`--no-index`). Il installe les quatre outils en quelques secondes depuis `~/paquets`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : vérifier le dossier du cache pip">
+
+Moussa veut savoir où se trouve le cache automatique de `pip` sur son disque Linux. Il active `.venv` et demande le dossier du cache (relevé le 3 décembre 2026) :
+
+```bash
+pip cache dir
+```
+
+```text
+/home/awa/.cache/pip
+```
+
+Ubuntu lui affiche le chemin du dossier de cache (avec son nom d'utilisateur à la place de `awa`). S'il manque de place sur un vieux disque un jour, il saura où `pip` range ses fichiers. Il pourra aussi les effacer sans danger pour son code, car un cache se reconstruit au prochain téléchargement.
+
+</Exemple>
+
+<Erreur titre="pip install échoue hors ligne malgré le cache">
+
+**Symptôme** : tu lances `pip install -r outils/requirements.txt` sans réseau, et `pip` affiche des erreurs de connexion réseau.
+
+**Cause** : même avec un cache dans `~/.cache/pip`, `pip` contacte PyPI par défaut[^pip-caching].
+
+**Correction** : prépare d'avance un dossier avec `pip wheel` quand tu as du Wi-Fi. Tu pourras ensuite installer hors ligne avec `pip install --no-index --find-links ~/paquets -r outils/requirements.txt`[^pip-download][^pip-wheel].
+
+</Erreur>
+
+<Erreur titre="No matching distribution found lors d'une installation hors ligne">
+
+**Symptôme** : avec `--no-index --find-links`, `pip` répond `ERROR: No matching distribution found for ...`.
+
+**Cause** : le package demandé n'est pas dans `~/paquets`, ou le chemin donné après `--find-links` est erroné.
+
+**Correction** : vérifie le contenu du dossier avec `ls ~/paquets`. S'il manque un fichier, prépare-le avec `pip wheel` lors de ton prochain passage sur Wi-Fi.
+
+</Erreur>
+
+<Erreur titre="Le forfait mobile diminue même sans utiliser le terminal">
+
+**Symptôme** : tu partages la connexion de ton téléphone avec ton PC. Ton forfait baisse vite alors que tu ne lances ni `git pull` ni `pip`.
+
+**Cause** : Windows Update ou d'autres programmes profitent du Wi-Fi partagé s'il n'est pas marqué comme « connexion limitée ».
+
+**Correction** : dans Windows, marque le réseau de ton téléphone comme « connexion limitée ». Ne connecte ton PC au téléphone que lorsque tu as besoin d'Internet. Tu peux aussi couper le Wi-Fi de ton PC dès que tu as fini tes téléchargements. Ainsi, aucune application ne consommera ton forfait pendant que tu lis ou codes hors ligne.
+
+</Erreur>
+
+<MiniExercice id="hors-ligne-1">
+
+Classe ces cinq actions en deux colonnes (« Sans Internet » et « Avec Internet ») :
+1. Lancer `pytest` dans `.venv`.
+2. Lancer `git pull`.
+3. Lire `ENONCE.md` dans VS Code.
+4. Lancer `pip install -r outils/requirements.txt` sans `--find-links`.
+5. Écrire du code dans `starter/`.
+
+<Solution>
+
+- **Sans Internet** : 1 (`pytest` dans `.venv`), 3 (lire `ENONCE.md`), 5 (écrire dans `starter/`). Une fois le dépôt et `.venv` prêts, toutes tes lectures, ton code et tes tests locaux tournent sans réseau.
+- **Avec Internet** : 2 (`git pull`), 4 (`pip install` sans `--find-links`, car `pip` interroge PyPI par défaut). Garde ces deux commandes pour un moment où tu es sur Wi-Fi.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="hors-ligne-2">
+
+Moussa est au Wi-Fi de son université. Il veut sauvegarder les packages de `outils/requirements.txt` dans `~/reserve-pip`. Ainsi, il pourra réinstaller `.venv` chez lui sans connexion. Écris la commande à taper au Wi-Fi, puis celle à taper chez lui dans `.venv` activé.
+
+<Solution>
+
+Au Wi-Fi :
+
+```bash
+pip wheel -r outils/requirements.txt -w ~/reserve-pip
+```
+
+Chez lui, sans Internet (dans `.venv` activé) :
+
+```bash
+pip install --no-index --find-links ~/reserve-pip -r outils/requirements.txt
+```
+
+`--no-index` bloque tout appel réseau vers PyPI, et `--find-links ~/reserve-pip` lit uniquement les archives `.whl` sauvegardées dans ce dossier. Moussa peut ainsi reconstruire son environnement sans consommer un seul mégaoctet.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une fois cloné et `.venv` installé, tu lis, codes et lances `pytest`, `ruff` et `check.py` 100 % hors ligne.
+- Le cache de `pip` (`pip cache dir`) évite les doubles téléchargements, mais contacte encore PyPI.
+- `pip wheel -r ... -w ~/paquets` prépare une vraie réserve locale de packages `.whl`.
+- `--no-index --find-links ~/paquets` permet de réinstaller `.venv` sans aucune connexion.
+- Garde `git pull`, `apt upgrade` et les nouveaux packages pour le Wi-Fi.
+
+</Notion>
+
+[^pip-caching]: Python Packaging Authority (PyPA), [« Caching - pip documentation v26.3 »](https://pip.pypa.io/en/stable/topics/caching/) (anglais), consultée le 3 décembre 2026.
+[^pip-download]: Python Packaging Authority (PyPA), [« pip download - pip documentation v26.3 »](https://pip.pypa.io/en/stable/cli/pip_download/) (anglais), consultée le 3 décembre 2026.
+[^pip-install]: Python Packaging Authority (PyPA), [« pip install - pip documentation v26.3 »](https://pip.pypa.io/en/stable/cli/pip_install/) (anglais), consultée le 3 décembre 2026.
+[^pip-wheel]: Python Packaging Authority (PyPA), [« pip wheel - pip documentation v26.3 »](https://pip.pypa.io/en/stable/cli/pip_wheel/) (anglais), consultée le 3 décembre 2026.

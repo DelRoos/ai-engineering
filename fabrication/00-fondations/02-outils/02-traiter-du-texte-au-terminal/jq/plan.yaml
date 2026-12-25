@@ -1,0 +1,68 @@
+lecon: "0.2/jq"
+objectif: "Installer jq, puis extraire, filtrer et compter des données dans un fichier ou flux JSON au terminal avec ., .champ, .[0], .[], |, -r, select(...) et length."
+probleme_de_depart: "À Lomé, Koffi et Aïcha reçoivent des exports et des réponses d'API de la coopérative de karité de Kara au format JSON, souvent sur une seule ligne. Les outils ligne par ligne (grep, cut, awk) cassent dès qu'un objet JSON s'étale sur plusieurs lignes ou change d'ordre."
+idee_cle: "jq lit un flux JSON sur stdin ou dans un fichier, applique des filtres (., .champ, .[0], .[], select(...), length) enchaînés par un pipe interne |, et écrit le résultat formaté (ou brut avec -r) sur stdout."
+mecanisme:
+  - "Installation sur Ubuntu (WSL) : sudo apt update && sudo apt install jq installe un paquet léger (64,2 ko à télécharger, 113,0 ko installé sur Ubuntu 24.04 amd64)."
+  - "Modèle entrée/sortie : jq lit un flux de valeurs JSON depuis stdin (via pipe ou redirection) ou depuis un fichier passé en argument, et écrit chaque résultat sur stdout."
+  - "Le filtre identité . recopie l'entrée vers la sortie, vérifie que le JSON est valide et le met en forme (pretty-print). On entoure toujours le filtre de guillemets simples ('...') pour que bash n'interprète pas les caractères spéciaux."
+  - "Accès direct : .champ lit la valeur d'une clé dans un objet (ou renvoie null si la clé est absente) ; .[0] lit le premier élément d'un tableau (indexation à partir de 0, indices négatifs depuis la fin)."
+  - "Déplier et enchaîner : .[] transforme un tableau en un flux de ses éléments séparés. Le pipe interne | (dans les guillemets simples) envoie chaque élément vers le filtre suivant, par exemple '.[] | .produit'."
+  - "Filtrer, compter et texte brut : select(condition) laisse passer l'élément uniquement si la condition vaut true ; length compte les éléments d'un tableau, les paires d'un objet ou les caractères d'une chaîne ; -r (--raw-output) retire les guillemets JSON autour des chaînes de texte en sortie."
+analogie:
+  image: "Dans l'atelier de Kara, un fichier JSON ressemble à une caisse scellée pleine de cartons imbriqués et d'étiquettes. grep et cut coupent la caisse tranche par tranche, au risque de trancher une étiquette en deux. jq ouvre la caisse : . range les cartons pour y voir clair, .[] sort chaque carton sur la table, | le passe au poste suivant, select(...) garde ceux qui respectent un critère, et -r retire l'emballage autour du texte."
+  limite: "Contrairement à des cartons manipulés sur place, jq ne modifie jamais le fichier d'origine : il écrit un nouveau flux sur stdout."
+schema:
+  montre: "Le flux de traitement dans jq : entrée JSON (fichier ou stdin) -> filtre entre guillemets simples (.[] pour déplier, | pour enchaîner, select(...) pour filtrer, .champ ou length pour extraire/compter) -> sortie stdout (JSON ou texte brut avec -r)."
+  elements:
+    - "Entrée JSON (fichier ou stdin)"
+    - "jq '...'"
+    - "Déplier (.[] )"
+    - "Pipe interne (|)"
+    - "Filtrer (select)"
+    - "Extraire (.champ) / Compter (length)"
+    - "Sortie stdout (JSON ou -r brut)"
+exemples:
+  - description: "Exemple 1 : formater avec ., lire .[0], extraire .[] | .produit et utiliser -r sur lots.json"
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : filtrer les lots avec select(...) et compter les éléments avec length"
+    langage: bash
+    executable: false
+  - description: "Exemple 3 : combiner un filtre jq et un pipe shell sur stdout, et gérer une clé absente (null)"
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "Erreur de syntaxe bash ou résultat vide quand on oublie les guillemets simples autour de | ou .[]"
+    cause: "Sans guillemets simples, bash interprète | comme un pipe shell et [] comme des caractères spéciaux avant même de lancer jq."
+    correction: "Toujours entourer tout le filtre jq de guillemets simples : jq '.[] | .produit' lots.json."
+  - symptome: "jq affiche « Cannot index array with string \"produit\" »"
+    cause: "On a écrit jq '.produit' sur un fichier qui commence par un tableau [...] au lieu d'un objet {...}."
+    correction: "Déplier d'abord le tableau avec .[] (jq '.[] | .produit') ou choisir un élément avec .[0] (jq '.[0].produit')."
+mini_exercices:
+  - consigne: "À partir d'un fichier catalogue.json contenant un tableau d'objets {\"produit\": ..., \"prix_fcfa\": ...}, écris une commande jq qui affiche uniquement les noms des produits, un par ligne, sans guillemets."
+    reponse: "jq -r '.[] | .produit' catalogue.json"
+  - consigne: "À partir d'un fichier lots.json (tableau d'objets avec \"lot\", \"ville\" et \"poids_kg\"), écris une commande jq qui affiche les codes des lots provenant de \"Kara\" dont le poids dépasse 50 kg, puis une commande qui compte le nombre total de lots dans le fichier."
+    reponse: "jq -r '.[] | select(.ville == \"Kara\" and .poids_kg > 50) | .lot' lots.json et jq 'length' lots.json"
+notions_prealables:
+  - se-reperer
+  - gerer-fichiers
+  - jokers
+  - trouver-fichiers
+  - lire-chercher
+  - redirections
+  - pipes
+  - compter-trier
+  - couper-colonnes
+  - sed
+  - awk
+  - tr-head-tail
+termes_nouveaux:
+  - terme: "JSON"
+    categorie: A
+  - terme: "pretty-print"
+    categorie: A
+  - terme: "null"
+    categorie: A
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16]
+resume: "jq valide, formate (.), extrait (.champ, .[0], .[]), filtre (select) et compte (length) des données JSON en enchaînant des filtres avec | et en affichant du texte brut avec -r."

@@ -1,0 +1,258 @@
+<Notion id="annotations" titre="Annoter les types">
+
+Au marché de Sandaga, Fatou et son neveu Ibrahima utilisent plusieurs fonctions pour gérer la caisse. Deux semaines plus tard, Ibrahima relit la fonction `compute_discount(amount, rate)`. Il hésite tout de suite. Faut-il passer `rate` en pourcentage entier, comme `15`, ou en décimal, comme `0.15` ? Et que renvoie la fonction : la remise ou le prix final ?
+
+Pour le savoir, Ibrahima doit lire tout le corps de la fonction. Dans un petit script, cela prend dix secondes. Dans un projet de cinquante fonctions, cette lecture devient lente et risquée. Il manque une information simple dès la première ligne : le type attendu pour chaque valeur.
+
+C'est le rôle d'un **type hint** (en français : annotation de type). Un type hint est une indication facultative écrite dans le code pour préciser le type d'une donnée[^python-doc-typing][^pep-0484]. Tu vas voir comment annoter les paramètres, le retour et les variables. Tu vas utiliser uniquement les types simples : `int`, `float`, `str`, `bool` et `None`.
+
+### Annoter les paramètres d'une fonction
+
+En Python, tu écris une fonction avec `def` suivi du nom et des paramètres entre parenthèses. Pour annoter un paramètre, tu ajoutes deux points (`:`) juste après son nom. Tu écris ensuite un espace et le nom du type attendu[^python-doc-controlflow-en].
+
+Par exemple, tu peux indiquer que `amount` est un entier (`int`) et `rate` un décimal (`float`). Tu écris alors `def compute_discount(amount: int, rate: float):`. Par convention, tu ne mets aucun espace avant les deux points, et un espace après. Ce petit ajout lève le doute d'Ibrahima en une seconde.
+
+Tu utilises ici les noms de types de base que tu connais déjà :
+- `int` pour un entier, comme un prix unitaire (`unit_price: int`) ou une quantité (`quantity: int`) ;
+- `float` pour un nombre décimal, comme un taux de remise (`rate: float`) ou un poids en kilogrammes ;
+- `str` pour du texte, comme le nom d'un produit (`product: str`) ou d'un client ;
+- `bool` pour un booléen (`True` ou `False`), comme un statut de paiement (`is_paid: bool`).
+
+Que faire si un paramètre a une valeur par défaut ? Tu places toujours l'annotation de type avant le signe `=`. La valeur par défaut vient après, comme dans `rate: float = 0.1`. Par convention, tu mets un espace de chaque côté du signe `=`, comme dans une affectation classique.
+
+### Annoter la valeur de retour
+
+Connaître les entrées d'une fonction ne suffit pas toujours. Tu veux aussi savoir ce qu'elle renvoie au code qui l'appelle. Pour annoter le retour, tu écris une flèche `->` après la parenthèse fermante des paramètres. Tu places ensuite le type renvoyé, juste avant les deux points de `def`[^python-doc-controlflow-en].
+
+Ainsi, `def compute_discount(amount: int, rate: float = 0.1) -> float:` donne trois informations. La fonction attend un entier `amount` et un décimal `rate` (qui vaut `0.1` par défaut). Elle renvoie ensuite un nombre décimal `float`.
+
+Certaines fonctions ne renvoient rien. Elles affichent un reçu ou enregistrent une ligne, sans `return` explicite, donc Python renvoie `None`. Dans ce cas, tu annotes le retour avec `-> None`[^pep-0484]. Cela signale au lecteur que la fonction agit sans produire de valeur à récupérer.
+
+### Annoter une variable
+
+Les annotations ne se limitent pas aux fonctions. Tu peux aussi annoter une variable locale ou globale avec `nom: type = valeur`[^pep-0526].
+
+Par exemple, `daily_goal: int = 25000` indique que l'objectif du jour est un entier. C'est utile quand tu initialises une variable à `0` et que tu veux montrer son rôle.
+
+Tu peux même annoter une variable sans valeur initiale en écrivant `status: str`[^pep-0526]. C'est parfois pratique avant un `if` / `else` qui remplit `status` dans chaque branche. Mais attention : écrire `status: str` ne crée pas la variable en mémoire[^pep-0526]. Sans affectation préalable avec `=`, la lire déclenche une `NameError`[^pep-0526].
+
+À l'intérieur d'une fonction, une annotation locale sans `=` a un autre effet. Python considère aussitôt ce nom comme une variable locale à la fonction[^pep-0526]. Si tu essaies de la lire avant de lui donner une valeur, Python lève `UnboundLocalError`[^pep-0526]. Il ne va pas chercher une variable globale du même nom.
+
+![Schéma montrant les quatre emplacements d'une annotation de type : paramètre simple avec deux points, paramètre avec valeur par défaut après le type, retour avec la flèche -> avant les deux points de def, et variable annotée avec deux points puis égal.](./assets/annotations-schema.svg)
+
+### Une étiquette, pas un cadenas
+
+Tu pourrais croire que `amount: int` bloque la fonction si quelqu'un passe `"mille"` au lieu d'un nombre. C'est faux. C'est même la règle la plus importante à retenir sur les annotations en Python.
+
+Pense à une étiquette collée sur un bidon au marché de Sandaga. L'étiquette indique « Huile d'arachide — 5 L ». Elle aide Fatou et Ibrahima à savoir ce qui est attendu dans le bidon. Mais l'étiquette en papier n'empêche personne d'y verser de l'eau par erreur.
+
+En Python, les annotations fonctionnent comme cette étiquette. Quand Python définit une fonction, il range ses annotations dans un dictionnaire nommé `__annotations__`[^python-doc-controlflow-en]. Ce dictionnaire associe chaque nom de paramètre à son type, et la clé `'return'` au type de retour. Mais Python n'effectue aucune vérification de type pendant l'exécution[^python-doc-typing]. Même si tu écris `price: int = "cinq cents"`, Python exécute le programme sans erreur[^pep-0526]. Python reste un langage à typage dynamique, et les annotations sont facultatives[^pep-0484].
+
+### À quoi servent les annotations alors ?
+
+Une étiquette en papier reste passive. Au contraire, une annotation Python est lue par tes outils de développement[^python-doc-typing]. C'est là que l'analogie s'arrête, et que le gain devient concret.
+
+D'abord, ton éditeur de code (comme VS Code) lit les annotations. Il t'offre ainsi une meilleure **autocomplétion** (*autocompletion*), la liste des propositions affichées pendant la frappe[^pep-0484]. Si tu annotes `product: str`, l'éditeur sait que `product` est une chaîne. Quand tu tapes `product.`, il te propose aussitôt `.upper()`, `.strip()` ou `.replace()`. Cela évite les fautes de frappe et fait gagner du temps.
+
+Ensuite, tu peux lancer un **type checker** (en français : vérificateur de types), comme `mypy`[^python-doc-typing][^pep-0484]. Cet outil analyse ton code sans l'exécuter. Il repère si tu passes un `str` là où la fonction attend un `int`. Il signale aussi un `return` oublié quand la fonction promet `-> int`. Tu détectes ainsi des bugs avant même de lancer ton script. Enfin, un collègue ou toi-même relis la signature et comprends tout de suite comment appeler la fonction.
+
+Ici, tu utilises uniquement les types simples (`int`, `float`, `str`, `bool`, `None`). Dans la leçon suivante, tu verras comment annoter des listes, des dictionnaires et des valeurs optionnelles.
+
+<Exemple titre="Exemple 1 : annoter un calcul et un affichage">
+
+```python title="caisse_sandaga.py"
+# Fonction qui calcule le total d'une vente et renvoie un entier
+def compute_total(unit_price: int, quantity: int) -> int:
+    return unit_price * quantity
+
+
+# Fonction qui affiche un reçu sans rien renvoyer
+def print_receipt(product: str, total: int) -> None:
+    print(f"Produit : {product} | Total : {total} FCFA")
+
+
+total_beignets: int = compute_total(150, 12)
+print_receipt("Beignets", total_beignets)
+```
+
+```text
+Produit : Beignets | Total : 1800 FCFA
+```
+
+La signature de `compute_total` montre tout de suite les types attendus et renvoyés. La flèche `-> None` sur `print_receipt` confirme que cette fonction ne fait qu'afficher le reçu.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : valeur par défaut, variable et attribut __annotations__">
+
+```python title="remise_sandaga.py"
+def apply_discount(price: int, rate: float = 0.1, is_loyal: bool = False) -> float:
+    # Variable locale annotée avant un calcul conditionnel
+    final_rate: float = rate
+    if is_loyal:
+        final_rate = rate + 0.05
+    return price * (1 - final_rate)
+
+
+discounted: float = apply_discount(2000, is_loyal=True)
+print(f"Prix après remise : {discounted:.0f} FCFA")
+print("Annotations :", apply_discount.__annotations__)
+```
+
+```text
+Prix après remise : 1700 FCFA
+Annotations : {'price': <class 'int'>, 'rate': <class 'float'>, 'is_loyal': <class 'bool'>, 'return': <class 'float'>}
+```
+
+La sortie montre deux choses. D'abord, la valeur par défaut (`= 0.1` ou `= False`) se place après le type. Ensuite, Python stocke les annotations dans `__annotations__`, avec la clé `'return'` pour le retour.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège de l'exécution sans vérification">
+
+```python title="piege_types.py"
+def double_price(price: int) -> int:
+    return price * 2
+
+
+# Erreur volontaire : on passe une chaîne alors que int est annoncé
+result = double_price("500")
+print("Résultat :", result)
+```
+
+```text
+Résultat : 500500
+```
+
+Python exécute l'appel sans lever d'erreur. Il n'impose pas les annotations à l'exécution. Comme `price` contient le texte `"500"`, `* 2` répète la chaîne au lieu de multiplier le nombre.
+
+</Exemple>
+
+<Erreur titre="SyntaxError quand la valeur par défaut précède le type">
+
+**Symptôme :** Python refuse de lancer le script et affiche `SyntaxError: invalid syntax` sur la ligne `def`.
+
+**Cause :** La valeur par défaut a été écrite avant les deux points de l'annotation, comme ceci :
+
+{/* ne pas exécuter : provoque volontairement une SyntaxError */}
+```python
+def apply_discount(price: int, rate = 0.1: float) -> float:
+    return price * (1 - rate)
+```
+
+**Correction :** Place d'abord `: type` juste après le nom du paramètre, puis `= valeur` à la fin :
+
+```python title="correction_defaut.py"
+def apply_discount(price: int, rate: float = 0.1) -> float:
+    return price * (1 - rate)
+
+
+print(apply_discount(1000))
+```
+
+```text
+900.0
+```
+
+</Erreur>
+
+<Erreur titre="NameError sur une variable annotée sans valeur initiale">
+
+**Symptôme :** Python lève `NameError: name 'message' is not defined` quand tu essaies d'utiliser la variable.
+
+**Cause :** Écrire `message: str` indique le type prévu, mais ne crée pas la variable en mémoire.
+
+**Correction :** Donne une valeur initiale à la variable, ou affecte-lui une valeur avant de la lire :
+
+```python title="correction_variable.py"
+total: int = 3500
+message: str
+if total >= 3000:
+    message = "Remise accordée"
+else:
+    message = "Tarif normal"
+
+print(message)
+```
+
+```text
+Remise accordée
+```
+
+</Erreur>
+
+<MiniExercice id="annotations-1">
+
+Écris la définition complète d'une fonction `format_sale` avec trois paramètres. Elle reçoit `product` (chaîne), `quantity` (entier) et `paid` (booléen, `False` par défaut). Elle renvoie une chaîne au format `"3 x Beignets (payé : False)"`.
+
+<Solution>
+
+```python title="mini_ex_1.py"
+def format_sale(product: str, quantity: int, paid: bool = False) -> str:
+    return f"{quantity} x {product} (payé : {paid})"
+
+
+print(format_sale("Beignets", 3))
+```
+
+```text
+3 x Beignets (payé : False)
+```
+
+Chaque paramètre reçoit son type après deux points (`:`). Pour `paid`, le type `bool` est placé avant `= False`. Enfin, `-> str` indique que la fonction renvoie une chaîne de caractères.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="annotations-2">
+
+Sans lancer le code, prédis ce que va afficher ce script Python :
+
+{/* ne pas exécuter : l'apprenant doit deviner la sortie avant d'ouvrir la solution */}
+```python title="mini_ex_2.py"
+def add_stock(current: int, added: int) -> int:
+    return current + added
+
+
+qty: int = 10
+print(add_stock(qty, 5))
+print(add_stock("10", "5"))
+```
+
+Explique pourquoi la deuxième ligne s'exécute malgré les annotations `int`.
+
+<Solution>
+
+```python title="mini_ex_2_sol.py"
+def add_stock(current: int, added: int) -> int:
+    return current + added
+
+
+qty: int = 10
+print(add_stock(qty, 5))
+print(add_stock("10", "5"))
+```
+
+```text
+15
+105
+```
+
+Le script affiche `15`, puis `105`. Python ne vérifie pas les type hints à l'exécution. Il exécute donc `add_stock("10", "5")` comme une concaténation de deux chaînes. Un type checker lancé avant l'exécution aurait signalé cette erreur, mais pas l'interpréteur Python.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Tu annotes un paramètre avec `nom: type`, toujours avant `= valeur` s'il a une valeur par défaut.
+- Tu annotes le retour avec `-> type` avant les deux points de `def`, et `-> None` sans valeur renvoyée.
+- Tu annotes une variable avec `nom: type = valeur` (sans `=`, la variable n'existe pas encore).
+- Python stocke les annotations dans `__annotations__` mais ne les vérifie jamais à l'exécution.
+
+</Notion>
+
+[^python-doc-controlflow-en]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-typing]: Python Software Foundation, [« typing — Support for type hints — Python 3.15.3 documentation »](https://docs.python.org/3/library/typing.html) (anglais), consultée le 16 décembre 2026.
+[^pep-0484]: Python Software Foundation, [« PEP 484 – Type Hints »](https://peps.python.org/pep-0484/) (anglais), consultée le 16 décembre 2026.
+[^pep-0526]: Python Software Foundation, [« PEP 526 – Syntax for Variable Annotations »](https://peps.python.org/pep-0526/) (anglais), consultée le 16 décembre 2026.

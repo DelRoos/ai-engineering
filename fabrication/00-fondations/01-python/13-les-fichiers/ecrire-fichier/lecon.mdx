@@ -1,0 +1,211 @@
+<Notion id="ecrire-fichier" titre="Écrire dans un fichier">
+
+Chaque soir au marché de Sandaga, Ibrahima calcule le total des ventes de beignets de Fatou. Son script affiche le résultat dans le terminal, puis tout disparaît dès qu'il ferme la fenêtre. Pour garder une trace durable d'un jour à l'autre, il doit enregistrer ces données sur le disque.
+
+Tu sais déjà ouvrir un fichier pour le lire avec `with` et `encoding="utf-8"`. Par défaut, `open()` ouvre en lecture seule (`"r"`), ce qui déclenche `OSError` si tu écris[^python-doc-functions][^python-doc-io]. Pour écrire du texte sur le disque, tu dois choisir un **mode d'ouverture** (*file mode*) adapté.
+
+Il existe trois modes principaux pour écrire dans un fichier texte : `"w"`, `"a"` et `"x"`[^python-doc-functions]. Chaque mode répond à un besoin précis selon que le fichier existe déjà ou non.
+
+Le mode `"w"` (*write*, écrire) ouvre le fichier en écriture seule[^python-doc-tutorial-io]. S'il n'existe pas encore, Python le crée automatiquement sur le disque[^python-doc-io]. En revanche, si un fichier du même nom existe déjà, Python efface d'abord tout son contenu avant d'écrire[^python-doc-tutorial-io]. Cette remise à zéro se produit dès l'ouverture du fichier, avant même le premier appel à `write()`[^python-doc-functions]. Utilise donc `"w"` quand tu veux produire un rapport neuf ou remplacer complètement un ancien fichier.
+
+Le mode `"a"` (*append*, ajouter) crée aussi le fichier s'il n'existe pas encore[^python-doc-io]. Mais s'il existe déjà, Python conserve tout le texte présent et place chaque nouvelle écriture tout à la fin[^python-doc-tutorial-io]. C'est le mode idéal pour tenir un journal de caisse. Tu peux ainsi ajouter les ventes du jour sans perdre les jours précédents.
+
+Le mode `"x"` (*exclusive creation*, création exclusive) sert à créer un fichier neuf en toute sécurité[^python-doc-functions]. Si le fichier n'existe pas, Python le crée et l'ouvre en écriture, comme avec `"w"`[^python-doc-io]. Mais si un fichier porte déjà ce nom, Python refuse de l'écraser. Il lève alors une exception **FileExistsError** (erreur de fichier déjà existant)[^python-doc-functions][^python-doc-exceptions]. Ce mode protège tes archives importantes contre un écrasement accidentel.
+
+Pourquoi Python propose-t-il ces trois modes au lieu d'un seul mode universel ? Parce qu'un fichier texte sur disque fonctionne comme une bande continue de caractères. On ne peut pas insérer ou supprimer une ligne au milieu sans réécrire la suite. Tu choisis donc dès l'ouverture : repartir de zéro (`"w"`), poursuivre à la fin (`"a"`), ou exiger un fichier neuf (`"x"`).
+
+Pense à un cahier de comptes papier pour retenir ces trois modes. Le mode `"w"` arrache toutes les pages déjà remplies pour repartir à zéro. Le mode `"a"` tourne simplement jusqu'à la dernière page libre pour continuer en dessous. Le mode `"x"` exige un cahier neuf encore emballé et refuse de commencer sur un cahier déjà entamé.
+
+Cette analogie a une limite : sur un vrai cahier, tu peux effacer une seule ligne au milieu. Avec `"w"`, `"a"` et `"x"`, tu remplaces tout le contenu ou tu ajoutes uniquement à la fin.
+
+N'oublie jamais d'ouvrir ton fichier avec un bloc `with`. Pendant l'écriture, Python garde d'abord les données dans un tampon en mémoire. À la sortie du bloc `with`, Python vide ce tampon et ferme proprement le fichier, même en cas d'erreur[^python-doc-io]. Sans bloc `with` ni fermeture manuelle, les dernières lignes écrites risquent de ne pas être enregistrées sur le disque[^python-doc-tutorial-io].
+
+![Schéma visuel de l'état du fichier avant et après ouverture selon les modes w, a et x](./assets/ecrire-fichier-schema.svg)
+
+Une fois le fichier ouvert dans un bloc `with`, tu disposes de trois outils pour y écrire du texte. Le premier est la méthode `f.write(texte)`. Elle écrit la chaîne de caractères passée en argument et renvoie le nombre de caractères écrits[^python-doc-tutorial-io]. Attention : en mode texte, `write()` n'accepte que des chaînes (`str`). Si tu veux écrire un nombre ou une liste, convertis-les d'abord en texte avec `str()` ou une f-string[^python-doc-tutorial-io].
+
+De plus, `write()` n'ajoute jamais de retour à la ligne automatique[^python-doc-tutorial-io]. Si tu appelles `write()` deux fois de suite sans `\n`, les deux textes se collent sur la même ligne. Tu dois donc placer `\n` à la fin de chaque ligne que tu veux terminer. En mode texte par défaut, Python traduit automatiquement chaque `\n` en séparateur de ligne adapté à ton système d'exploitation[^python-doc-functions]. Ainsi, le même code produit des retours à la ligne valides sous Windows comme sous Ubuntu dans WSL.
+
+<Exemple titre="Créer un bilan avec w puis ajouter une ligne avec a">
+
+```python title="bilan_ventes.py"
+# Créer ou remplacer le fichier du bilan avec le mode "w"
+with open("bilan_sandaga.txt", "w", encoding="utf-8") as f:
+    chars_written = f.write("Bilan de Fatou - Lundi\n")
+    f.write("Beignets : 12 500 FCFA\n")
+
+print("Caractères écrits :", chars_written)
+
+# Ajouter une ligne à la fin sans effacer le début avec le mode "a"
+with open("bilan_sandaga.txt", "a", encoding="utf-8") as f:
+    f.write("Bissap : 4 500 FCFA\n")
+
+# Relire le fichier pour vérifier le résultat complet
+with open("bilan_sandaga.txt", "r", encoding="utf-8") as f:
+    print(f.read(), end="")
+```
+
+```text
+Caractères écrits : 23
+Bilan de Fatou - Lundi
+Beignets : 12 500 FCFA
+Bissap : 4 500 FCFA
+```
+
+Le premier appel à `f.write()` renvoie `23` : c'est la longueur exacte de `"Bilan de Fatou - Lundi\n"`, saut de ligne compris. Le second bloc avec `"a"` ajoute la ligne du bissap à la suite sans effacer les deux premières.
+
+</Exemple>
+
+Le deuxième outil est la méthode `f.writelines(lignes)`. Elle reçoit une liste de chaînes de caractères et les écrit toutes dans le fichier. Comme `write()`, `writelines()` n'ajoute aucun séparateur de ligne entre les éléments[^python-doc-io]. Chaque chaîne de ta liste doit donc déjà contenir son `\n` final si tu veux une valeur par ligne.
+
+Le troisième outil est la fonction `print()` que tu connais déjà, utilisée avec son argument nommé `file=f`. Par défaut, `print()` envoie son texte vers l'écran (`sys.stdout`). Quand tu précises `file=f`, elle écrit dans le fichier `f` à la place. L'avantage est double : `print()` convertit automatiquement les nombres en texte avec `str()`, et ajoute `end="\n"` à la fin. En contrepartie, `print()` ne fonctionne qu'avec des fichiers ouverts en mode texte, jamais en mode binaire[^python-doc-functions].
+
+Comment choisir entre ces trois outils ? Utilise `f.write()` quand tu as déjà construit une chaîne complète ou que tu veux compter les caractères écrits. Préfère `f.writelines()` pour écrire d'un bloc une liste de lignes déjà terminées par `\n`. Choisis `print(..., file=f)` quand tu veux assembler rapidement du texte et des nombres avec `sep` et `end` automatiques.
+
+<Exemple titre="Écrire plusieurs lignes avec writelines() et print(..., file=f)">
+
+```python title="journal_journee.py"
+items = ["Mil : 3 000 FCFA", "Arachide : 2 500 FCFA", "Gingembre : 1 500 FCFA"]
+# Ajouter un \n à la fin de chaque chaîne avant writelines()
+lines_to_write = [f"{item}\n" for item in items]
+
+with open("recettes.txt", "w", encoding="utf-8") as f:
+    f.writelines(lines_to_write)
+    total = 7000
+    # print() convertit total en texte et ajoute \n tout seul
+    print("Total du jour :", total, "FCFA", file=f)
+
+with open("recettes.txt", "r", encoding="utf-8") as f:
+    print(f.read(), end="")
+```
+
+```text
+Mil : 3 000 FCFA
+Arachide : 2 500 FCFA
+Gingembre : 1 500 FCFA
+Total du jour : 7000 FCFA
+```
+
+La compréhension de liste ajoute `\n` à chaque élément avant `writelines()`. Ensuite, `print(..., file=f)` écrit directement le total entier `7000` sans conversion manuelle.
+
+</Exemple>
+
+Quand tu veux archiver un fichier important et être certain de ne jamais l'écraser par erreur, choisis le mode `"x"`. Voyons ce qui se passe quand le fichier existe déjà.
+
+<Exemple titre="Protéger une archive avec le mode x">
+
+```python title="archive_mois.py"
+import os
+
+archive_name = "archive_novembre.txt"
+# Nettoyer un éventuel fichier d'un essai précédent
+if os.path.exists(archive_name):
+    os.remove(archive_name)
+
+# Premier essai : le fichier n'existe pas, la création réussit
+with open(archive_name, "x", encoding="utf-8") as f:
+    f.write("Clôture novembre : 185 000 FCFA\n")
+
+# Deuxième essai : le fichier existe déjà, Python bloque l'écrasement
+with open(archive_name, "x", encoding="utf-8") as f:
+    f.write("Nouveau texte\n")
+```
+
+```text
+FileExistsError: [Errno 17] File exists: 'archive_novembre.txt'
+```
+
+Au premier appel, le fichier est absent, donc Python le crée et écrit la ligne. Au second appel, le fichier existe déjà : Python lève `FileExistsError` et protège le contenu d'origine.
+
+</Exemple>
+
+Dans cet exemple, `os.path.exists()` et `os.remove()` du module `os` servent uniquement à repartir d'un dossier propre avant la démonstration. Tu verras la gestion complète des fichiers et dossiers avec `pathlib` et `os` dans les deux prochaines leçons.
+
+<Erreur titre="TypeError: write() argument must be str, not int">
+
+Tu veux enregistrer un montant ou un compteur avec `f.write(1500)`, et Python s'arrête avec `TypeError: write() argument must be str, not int`.
+
+**Cause** : en mode texte, `write()` n'accepte que des chaînes de caractères (`str`), jamais des nombres entiers ou décimaux[^python-doc-tutorial-io].
+
+**Correction** : transforme la valeur avec `str()` ou une f-string, ou bien utilise `print(..., file=f)`.
+
+```python
+total = 1500
+with open("total.txt", "w", encoding="utf-8") as f:
+    f.write(f"{total}\n")
+```
+
+</Erreur>
+
+<Erreur titre="Tout le texte est collé sur une seule ligne">
+
+Tu ouvres le fichier généré et tu vois `"LundiMardiMercredi"` au lieu de trois lignes séparées.
+
+**Cause** : ni `f.write()` ni `f.writelines()` n'ajoutent de saut de ligne `\n` à la fin du texte écrit[^python-doc-tutorial-io][^python-doc-io].
+
+**Correction** : termine chaque ligne par `\n` dans tes chaînes, ou utilise `print(ligne, file=f)` qui ajoute `\n` par défaut.
+
+```python
+days = ["Lundi", "Mardi", "Mercredi"]
+with open("jours.txt", "w", encoding="utf-8") as f:
+    f.writelines([f"{day}\n" for day in days])
+```
+
+</Erreur>
+
+<MiniExercice id="ecrire-fichier-1">
+
+Moussa gère un dépôt de riz à Abidjan. Écris un script qui crée un fichier `"stock_riz.txt"` en mode `"w"` avec deux lignes (`"Riz local : 50 kg"` et `"Riz parfumé : 30 kg"`). Ajoute ensuite `"Maïs : 20 kg"` en mode `"a"`, puis affiche tout le contenu du fichier.
+
+<Solution>
+
+Il faut ouvrir d'abord en mode `"w"` avec `encoding="utf-8"` et placer `\n` à la fin de chaque ligne. Ensuite, un deuxième bloc `with` en mode `"a"` ajoute la troisième ligne sans effacer les deux premières.
+
+```python
+with open("stock_riz.txt", "w", encoding="utf-8") as f:
+    f.write("Riz local : 50 kg\n")
+    f.write("Riz parfumé : 30 kg\n")
+
+with open("stock_riz.txt", "a", encoding="utf-8") as f:
+    f.write("Maïs : 20 kg\n")
+
+with open("stock_riz.txt", "r", encoding="utf-8") as f:
+    print(f.read(), end="")
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="ecrire-fichier-2">
+
+Awa veut enregistrer la liste `sales = [1500, 2000, 3500]` dans un fichier `"ventes_jour.txt"`, avec un montant par ligne. Elle écrit `f.writelines(sales)`. Explique pourquoi ce code échoue pour deux raisons, puis écris la version corrigée.
+
+<Solution>
+
+Ce code échoue d'abord parce que `sales` contient des entiers (`int`). Or, `writelines()` attend des chaînes de caractères (`str`) en mode texte. De plus, `writelines()` n'ajoute pas de `\n` entre les éléments. Même avec des chaînes, tous les montants seraient collés sur une seule ligne.
+
+Voici la version corrigée avec une compréhension de liste qui formate chaque montant avec `\n` :
+
+```python
+sales = [1500, 2000, 3500]
+with open("ventes_jour.txt", "w", encoding="utf-8") as f:
+    f.writelines([f"{amount}\n" for amount in sales])
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le mode `"w"` crée le fichier ou efface son contenu existant. Le mode `"a"` garde le texte et ajoute à la fin.
+- Le mode `"x"` crée un fichier neuf uniquement s'il est absent, sinon Python lève `FileExistsError`.
+- `f.write(texte)` n'accepte que des chaînes (`str`), renvoie le nombre de caractères écrits et n'ajoute jamais `\n`.
+- `f.writelines(lignes)` écrit une liste de chaînes sans ajouter de séparateur de ligne entre elles.
+- `print(..., file=f)` convertit les valeurs avec `str()` et ajoute `\n` par défaut, mais ne fonctionne qu'en mode texte.
+
+</Notion>
+
+[^python-doc-tutorial-io]: Python Software Foundation, [« 7. Input and output — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/inputoutput.html) (anglais), consultée le 6 décembre 2026.
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 3 décembre 2026.
+[^python-doc-io]: Python Software Foundation, [« io — Core tools for working with streams — Python 3.15.3 documentation »](https://docs.python.org/3/library/io.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 3 décembre 2026.

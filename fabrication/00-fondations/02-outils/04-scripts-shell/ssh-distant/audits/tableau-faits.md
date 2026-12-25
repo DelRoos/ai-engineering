@@ -1,0 +1,115 @@
+# Tableau des faits — ssh-distant
+
+Pour chaque phrase sourcée : les deux faits de la source citée les plus proches. Vérifie que la phrase ne dit pas plus que la citation (verbe, condition, pays, version).
+
+| # | Phrase de la leçon | Renvoi | Fait | Citation | Proximité |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Côté serveur, un programme nommé tourne en arrière-plan et attend les connexions entrantes. | `man-sshd` | f9 | sshd listens for connections from clients. | 40% |
+| | |  | f10 | Specifies the port on which the server listens for connections (default 22). | 10% |
+| 2 | Par défaut, il écoute sur le **port** (*port*) , une sorte de numéro de porte réseau réservé à ce service. | `man-sshd` | f10 | Specifies the port on which the server listens for connections (default 22). | 33% |
+| | |  | f9 | sshd listens for connections from clients. | 11% |
+| 3 | Côté local, ton PC lance la commande , qui joue le rôle de client. | `man-ssh` | f1 | ssh (SSH client) is a program for logging into a remote machine and for executing commands on a remote machine. It is intended to provide secure encrypted communications between two untrusted hosts over an insecure netw… | 14% |
+| | |  | f3 | If a command is specified, it will be executed on the remote host instead of a login shell. | 14% |
+| 4 | Dès que les deux machines se rejoignent, elles établissent un canal chiffré. | `man-ssh` | f1 | ssh (SSH client) is a program for logging into a remote machine and for executing commands on a remote machine. It is intended to provide secure encrypted communications between two untrusted hosts over an insecure netw… | 0% |
+| | |  | f2 | ssh connects and logs into the specified destination, which may be specified as either [user@]hostname or a URI of the form ssh://[user@]hostname[:port]. | 0% |
+| 5 | Même si quelqu'un intercepte le trafic sur le Wi-Fi ou le réseau mobile, il ne lit que des données brouillées. | `man-ssh` | f1 | ssh (SSH client) is a program for logging into a remote machine and for executing commands on a remote machine. It is intended to provide secure encrypted communications between two untrusted hosts over an insecure netw… | 11% |
+| | |  | f2 | ssh connects and logs into the specified destination, which may be specified as either [user@]hostname or a URI of the form ssh://[user@]hostname[:port]. | 0% |
+| 6 | ### Se connecter : et l'option La forme de base indique qui se connecte et sur quelle machine : est le nom du compte sur le serveur distant, par exemple . | `man-ssh` | f4 | Port to connect to on the remote host. This can be specified on a per-host basis in the configuration file. | 23% |
+| | |  | f1 | ssh (SSH client) is a program for logging into a remote machine and for executing commands on a remote machine. It is intended to provide secure encrypted communications between two untrusted hosts over an insecure netw… | 15% |
+| 7 | Si tu ne précises rien après l'hôte, ouvre un shell interactif sur la machine distante. | `man-ssh` | f3 | If a command is specified, it will be executed on the remote host instead of a login shell. | 44% |
+| | |  | f1 | ssh (SSH client) is a program for logging into a remote machine and for executing commands on a remote machine. It is intended to provide secure encrypted communications between two untrusted hosts over an insecure netw… | 22% |
+| 8 | Tu peux aussi passer une seule commande juste après l'hôte. | `man-ssh` | f3 | If a command is specified, it will be executed on the remote host instead of a login shell. | 38% |
+| | |  | f4 | Port to connect to on the remote host. This can be specified on a per-host basis in the configuration file. | 12% |
+| 9 | Dans ce cas, exécute cette commande à distance, affiche son résultat, puis ferme aussitôt la connexion. | `man-ssh` | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 20% |
+| | |  | f3 | If a command is specified, it will be executed on the remote host instead of a login shell. | 10% |
+| 10 | Si le serveur écoute sur un autre port, par exemple , ajoute l'option en minuscule : ### Vérifier l'empreinte du serveur : Lors de ta toute première connexion à un nouveau serveur, s'arrête avant de te demander ton mot … | `man-ssh` | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 25% |
+| | |  | f7 | If a host's identification ever changes, ssh warns about this and disables password authentication to prevent server spoofing or man-in-the-middle attacks, which could otherwise be used to circumvent the encryption. | 15% |
+| 11 | Il t'affiche l'**empreinte** (*fingerprint*) de la clé publique du serveur et te demande si tu veux continuer. | `man-ssh` | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 44% |
+| | |  | f7 | If a host's identification ever changes, ssh warns about this and disables password authentication to prevent server spoofing or man-in-the-middle attacks, which could otherwise be used to circumvent the encryption. | 22% |
+| 12 | En affichant l'empreinte, te laisse vérifier que tu joins bien la machine attendue. | `man-ssh` | f1 | ssh (SSH client) is a program for logging into a remote machine and for executing commands on a remote machine. It is intended to provide secure encrypted communications between two untrusted hosts over an insecure netw… | 12% |
+| | |  | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 12% |
+| 13 | Si tu réponds , enregistre cette clé dans le fichier de ton PC. | `man-ssh` | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 25% |
+| | |  | f7 | If a host's identification ever changes, ssh warns about this and disables password authentication to prevent server spoofing or man-in-the-middle attacks, which could otherwise be used to circumvent the encryption. | 25% |
+| 14 | Aux connexions suivantes, compare automatiquement la clé reçue avec celle stockée dans . | `man-ssh` | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 12% |
+| | |  | f7 | If a host's identification ever changes, ssh warns about this and disables password authentication to prevent server spoofing or man-in-the-middle attacks, which could otherwise be used to circumvent the encryption. | 12% |
+| 15 | Il bloque aussi l'authentification par mot de passe. | `man-ssh` | f7 | If a host's identification ever changes, ssh warns about this and disables password authentication to prevent server spoofing or man-in-the-middle attacks, which could otherwise be used to circumvent the encryption. | 80% |
+| | |  | f1 | ssh (SSH client) is a program for logging into a remote machine and for executing commands on a remote machine. It is intended to provide secure encrypted communications between two untrusted hosts over an insecure netw… | 0% |
+| 16 | Cela protège contre l'usurpation de serveur ou une attaque *man-in-the-middle*. | `man-ssh` | f7 | If a host's identification ever changes, ssh warns about this and disables password authentication to prevent server spoofing or man-in-the-middle attacks, which could otherwise be used to circumvent the encryption. | 50% |
+| | |  | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 12% |
+| 17 | Elle utilise le protocole SFTP au-dessus de . | `man-scp` | f16 | scp uses the SFTP protocol over a ssh(1) connection for data transfer, and uses the same authentication and provides the same security as a login session. | 75% |
+| | |  | f18 | Specifies the port to connect to on the remote host. Note that this option is written with a capital ‘P’, because -p is already reserved for preserving the times and mode bits of the file. | 25% |
+| 18 | Un emplacement distant s'écrit . | `man-scp` | f17 | The source and target may be specified as a local pathname, a remote host with optional path in the form [user@]host:[path], or a URI in the form scp://[user@]host[:port][/path]. | 100% |
+| | |  | f16 | scp uses the SFTP protocol over a ssh(1) connection for data transfer, and uses the same authentication and provides the same security as a login session. | 0% |
+| 19 | Deux options reviennent sans cesse : - copie un dossier entier et tout son contenu de façon récursive ; - (en **majuscule**) indique le port du serveur. | `man-scp` | f18 | Specifies the port to connect to on the remote host. Note that this option is written with a capital ‘P’, because -p is already reserved for preserving the times and mode bits of the file. | 13% |
+| | |  | f16 | scp uses the SFTP protocol over a ssh(1) connection for data transfer, and uses the same authentication and provides the same security as a login session. | 7% |
+| 20 | En effet, (en minuscule) sert à conserver les dates et permissions. | `man-scp` | f18 | Specifies the port to connect to on the remote host. Note that this option is written with a capital ‘P’, because -p is already reserved for preserving the times and mode bits of the file. | 50% |
+| | |  | f16 | scp uses the SFTP protocol over a ssh(1) connection for data transfer, and uses the same authentication and provides the same security as a login session. | 0% |
+| 21 | Par défaut, inspecte la taille et la date de modification de chaque fichier. | `man-rsync` | f21 | Rsync finds files that need to be transferred using a "quick check" algorithm (by default) that looks for files that have changed in size or in last-modified time. | 57% |
+| | |  | f22 | A plain host:path transfer runs over your remote shell (ssh by default), which authenticates the peer and encrypts the connection | 14% |
+| 22 | Pour les fichiers modifiés, son algorithme *delta-transfer* n'envoie que les différences. | `man-rsync` | f20 | It is famous for its delta-transfer algorithm, which reduces the amount of data sent over the network by sending only the differences between the source files and the existing files in the destination. | 71% |
+| | |  | f25 | --compress, -z compress file data during the transfer | 29% |
+| 23 | Avec un seul deux-points ( ), passe par . | `man-rsync` | f22 | A plain host:path transfer runs over your remote shell (ssh by default), which authenticates the peer and encrypts the connection | 75% |
+| | |  | f20 | It is famous for its delta-transfer algorithm, which reduces the amount of data sent over the network by sending only the differences between the source files and the existing files in the destination. | 0% |
+| 24 | La combinaison la plus courante est : - (*archive*) active le mode archive ( ), qui copie les dossiers récursivement en conservant permissions, dates et liens ; - (*verbose*) affiche le détail des fichiers transférés ; … | `man-rsync` | f23 | --archive, -a archive mode is -rlptgoD (no -A,-X,-U,-N,-H) | 27% |
+| | |  | f25 | --compress, -z compress file data during the transfer | 19% |
+| 25 | Si le serveur utilise un port personnalisé comme , passe la commande à avec : Dans , le slash final sur le dossier source change tout. | `man-rsync` | f27 | When you want to copy a directory to a different name, use a trailing slash on the source directory to put the contents of the directory into any destination directory you like: | 31% |
+| | |  | f26 | --rsh=COMMAND, -e specify the remote shell to use | 23% |
+| 26 | Écrire (avec slash) copie le **contenu** de directement dans . | `man-rsync` | f27 | When you want to copy a directory to a different name, use a trailing slash on the source directory to put the contents of the directory into any destination directory you like: | 60% |
+| | |  | f20 | It is famous for its delta-transfer algorithm, which reduces the amount of data sent over the network by sending only the differences between the source files and the existing files in the destination. | 0% |
+| 27 | OpenSSH lit les réglages personnels dans le fichier . | `man-ssh-config` | f11 | Unless noted otherwise, for each parameter, the first obtained value will be used. | 20% |
+| | |  | f12 | Restricts the following declarations (up to the next Host or Match keyword) to be only for those hosts that match one of the patterns given after the keyword. | 0% |
+| 28 | Viennent ensuite , puis la configuration globale . | `man-ssh-config` | f11 | Unless noted otherwise, for each parameter, the first obtained value will be used. | 40% |
+| | |  | f12 | Restricts the following declarations (up to the next Host or Match keyword) to be only for those hosts that match one of the patterns given after the keyword. | 0% |
+| 29 | Dans , chaque serveur reçoit un bloc introduit par le mot-clé . | `man-ssh-config` | f12 | Restricts the following declarations (up to the next Host or Match keyword) to be only for those hosts that match one of the patterns given after the keyword. | 29% |
+| | |  | f14 | Specifies the user to log in as. This can be useful when a different user name is used on different machines. This saves the trouble of having to remember to give the user name on the command line. | 14% |
+| 30 | Tu y ranges les paramètres habituels : - : le surnom court que tu veux taper, par exemple ; - : la vraie adresse IP ou le nom de domaine du serveur ; - : ton nom d'utilisateur distant ; - : le port TCP du service ( par … | `man-ssh-config` | f15 | Specifies the port number to connect on the remote host. The default is 22. | 16% |
+| | |  | f14 | Specifies the user to log in as. This can be useful when a different user name is used on different machines. This saves the trouble of having to remember to give the user name on the command line. | 11% |
+| 31 | Par sécurité, exige des permissions strictes sur . | `man-ssh` | f8 | Because of the potential for abuse, this file must have strict permissions: read/write for the user, and not writable by others. | 50% |
+| | |  | f1 | ssh (SSH client) is a program for logging into a remote machine and for executing commands on a remote machine. It is intended to provide secure encrypted communications between two untrusted hosts over an insecure netw… | 0% |
+| 32 | Exemple conforme à la documentation OpenSSH ( , consultée le 23 décembre 2026) : Le client enregistre l'empreinte dans et ouvre le shell distant. | `man-ssh` | f3 | If a command is specified, it will be executed on the remote host instead of a login shell. | 15% |
+| | |  | f1 | ssh (SSH client) is a program for logging into a remote machine and for executing commands on a remote machine. It is intended to provide secure encrypted communications between two untrusted hosts over an insecure netw… | 8% |
+| 33 | Elle passe directement en argument : Exemple conforme à (consultée le 23 décembre 2026) : La commande s'exécute sur le serveur distant, affiche sa sortie localement, puis rend la main au terminal de Lomé. | `man-ssh` | f3 | If a command is specified, it will be executed on the remote host instead of a login shell. | 10% |
+| | |  | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 10% |
+| 34 | Exemple conforme aux pages de manuel et (consultées le 23 décembre 2026) : compare les fichiers locaux et distants, puis ne transfère que en le compressant. | `man-scp` | f16 | scp uses the SFTP protocol over a ssh(1) connection for data transfer, and uses the same authentication and provides the same security as a login session. | 7% |
+| | |  | f18 | Specifies the port to connect to on the remote host. Note that this option is written with a capital ‘P’, because -p is already reserved for preserving the times and mode bits of the file. | 7% |
+| 35 | Exemple conforme aux pages de manuel et (consultées le 23 décembre 2026) : compare les fichiers locaux et distants, puis ne transfère que en le compressant. | `man-rsync` | f20 | It is famous for its delta-transfer algorithm, which reduces the amount of data sent over the network by sending only the differences between the source files and the existing files in the destination. | 7% |
+| | |  | f21 | Rsync finds files that need to be transferred using a "quick check" algorithm (by default) that looks for files that have changed in size or in last-modified time. | 7% |
+| 36 | **Cause :** Contrairement à , réserve (minuscule) pour préserver les dates et permissions des fichiers. | `man-scp` | f18 | Specifies the port to connect to on the remote host. Note that this option is written with a capital ‘P’, because -p is already reserved for preserving the times and mode bits of the file. | 50% |
+| | |  | f16 | scp uses the SFTP protocol over a ssh(1) connection for data transfer, and uses the same authentication and provides the same security as a login session. | 12% |
+| 37 | **Correction :** Utilise en **majuscule** pour préciser le port dans : **Symptôme :** À la connexion, affiche et refuse l'accès par mot de passe. | `man-scp` | f18 | Specifies the port to connect to on the remote host. Note that this option is written with a capital ‘P’, because -p is already reserved for preserving the times and mode bits of the file. | 33% |
+| | |  | f16 | scp uses the SFTP protocol over a ssh(1) connection for data transfer, and uses the same authentication and provides the same security as a login session. | 8% |
+| 38 | **Correction :** Utilise en **majuscule** pour préciser le port dans : **Symptôme :** À la connexion, affiche et refuse l'accès par mot de passe. | `man-ssh` | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 17% |
+| | |  | f7 | If a host's identification ever changes, ssh warns about this and disables password authentication to prevent server spoofing or man-in-the-middle attacks, which could otherwise be used to circumvent the encryption. | 17% |
+| 39 | **Cause :** La clé publique envoyée par le serveur ne correspond plus à celle enregistrée dans . | `man-ssh` | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 38% |
+| | |  | f7 | If a host's identification ever changes, ssh warns about this and disables password authentication to prevent server spoofing or man-in-the-middle attacks, which could otherwise be used to circumvent the encryption. | 25% |
+| 40 | Cela arrive si le serveur a été réinstallé, mais aussi si quelqu'un intercepte ta connexion. | `man-ssh` | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 20% |
+| | |  | f7 | If a host's identification ever changes, ssh warns about this and disables password authentication to prevent server spoofing or man-in-the-middle attacks, which could otherwise be used to circumvent the encryption. | 10% |
+| 41 | Si c'est confirmé, retire l'ancienne entrée avec (ou hors port ). | `man-ssh-keygen` | f28 | Removes all keys belonging to the specified hostname (with optional port number) from a known_hosts file. | 14% |
+| 42 | #### À retenir - ouvre un shell chiffré vers le démon du serveur (port par défaut, ou ). | `man-ssh` | f2 | ssh connects and logs into the specified destination, which may be specified as either [user@]hostname or a URI of the form ssh://[user@]hostname[:port]. | 11% |
+| | |  | f3 | If a command is specified, it will be executed on the remote host instead of a login shell. | 11% |
+| 43 | #### À retenir - ouvre un shell chiffré vers le démon du serveur (port par défaut, ou ). | `man-sshd` | f10 | Specifies the port on which the server listens for connections (default 22). | 33% |
+| | |  | f9 | sshd listens for connections from clients. | 22% |
+| 44 | - À la première connexion, affiche l'empreinte du serveur et la sauvegarde dans pour détecter toute usurpation future. | `man-ssh` | f5 | When connecting to a server for the first time, a fingerprint of the server's public key is presented to the user (unless the option StrictHostKeyChecking has been disabled). | 50% |
+| | |  | f7 | If a host's identification ever changes, ssh warns about this and disables password authentication to prevent server spoofing or man-in-the-middle attacks, which could otherwise be used to circumvent the encryption. | 20% |
+| 45 | - copie ponctuellement ( pour le port, pour un dossier). | `man-scp` | f16 | scp uses the SFTP protocol over a ssh(1) connection for data transfer, and uses the same authentication and provides the same security as a login session. | 25% |
+| | |  | f17 | The source and target may be specified as a local pathname, a remote host with optional path in the form [user@]host:[path], or a URI in the form scp://[user@]host[:port][/path]. | 25% |
+| 46 | n'envoie que les différences compressées pour économiser la bande passante. | `man-rsync` | f20 | It is famous for its delta-transfer algorithm, which reduces the amount of data sent over the network by sending only the differences between the source files and the existing files in the destination. | 33% |
+| | |  | f21 | Rsync finds files that need to be transferred using a "quick check" algorithm (by default) that looks for files that have changed in size or in last-modified time. | 0% |
+| 47 | - (en ) définit des raccourcis réutilisables par , et . | `man-ssh` | f1 | ssh (SSH client) is a program for logging into a remote machine and for executing commands on a remote machine. It is intended to provide secure encrypted communications between two untrusted hosts over an insecure netw… | 0% |
+| | |  | f2 | ssh connects and logs into the specified destination, which may be specified as either [user@]hostname or a URI of the form ssh://[user@]hostname[:port]. | 0% |
+| 48 | - (en ) définit des raccourcis réutilisables par , et . | `man-ssh-config` | f14 | Specifies the user to log in as. This can be useful when a different user name is used on different machines. This saves the trouble of having to remember to give the user name on the command line. | 33% |
+| | |  | f11 | Unless noted otherwise, for each parameter, the first obtained value will be used. | 0% |
+
+## Termes en gras absents du glossaire
+
+- client
+- serveur
+- empreinte
+- majuscule
+- contenu
+
+## Sorties de commande sans date de relevé
+
+- lecon.mdx:21
+- lecon.mdx:118
+- lecon.mdx:138

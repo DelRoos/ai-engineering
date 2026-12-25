@@ -1,0 +1,227 @@
+<Notion id="valider-saisie" titre="Redemander tant que la saisie est fausse">
+
+Au marché de Sandaga, à Dakar, Ibrahima note les ventes de beignets dans le logiciel de Fatou. Ce matin, Fatou vend 15 beignets à un client. Ibrahima tape `15 ` avec un espace, ou appuie sur Entrée sans rien écrire. Parfois, il tape `quinze` au lieu de `15`. Sans vérification, le programme plante aussitôt, ou enregistre un montant absurde. Comment obliger le script à redemander proprement tant que la réponse est fausse ?
+
+### Pourquoi une saisie brute est risquée
+
+En Python, la fonction `input()` lit une ligne au clavier et retire le saut de ligne final[^python-functions]. Elle renvoie toujours une chaîne de caractères (`str`), même quand tu tapes des chiffres[^python-functions]. L'utilisateur peut faire une faute de frappe ou laisser des espaces. Il peut aussi valider une **entrée vide** (*empty input*), c'est-à-dire un texte sans aucun caractère.
+
+Si tu écris `int(input("Quantité : "))` sans vérifier avant, Python convertit le texte tout de suite. Dès que le texte ne représente pas un entier valide, `int()` échoue[^python-functions]. Le script s'arrête alors brutalement avec une `ValueError`. Pour Fatou, perdre sa caisse en plein service à cause d'une faute de frappe est un vrai problème.
+
+Le principe de la **validation de saisie** (*input validation*) est simple. Tu ne fais jamais confiance à ce qui arrive du clavier. Tu places la lecture dans une boucle `while` qui recommence tant que la réponse reste invalide[^python-compound-stmts].
+
+### Le mécanisme étape par étape
+
+Tu pourrais être tenté de lire une première fois avant le `while`, puis de relire dans la boucle. Ce style oblige à copier la ligne `input()` deux fois. Si tu modifies le message plus tard, tu risques d'oublier une des deux lignes.
+
+La méthode la plus propre utilise `while True:` associé à `break`. Une boucle `while` répète son bloc tant que sa condition reste vraie[^python-compound-stmts]. Avec `True`, Python entre toujours dans la boucle au moins une fois. L'instruction `break` permet ensuite de quitter la boucle dès que la saisie est acceptée[^python-controlflow].
+
+Voici les quatre étapes à suivre à chaque tour de boucle :
+
+1. **Lire la réponse** avec `input()` dans une variable temporaire, par exemple `raw_text`.
+2. **Nettoyer les espaces** au début et à la fin avec `.strip()`. Sans argument, cette méthode retire tous les espaces, tabulations et sauts de ligne autour du texte[^python-stdtypes].
+3. **Tester le format et les règles** avec une condition `if`. Pour un mot, tu vérifies les choix autorisés. Pour un entier positif, tu vérifies d'abord `.isdigit()`, puis `int()`, puis les bornes.
+4. **Décider** : si tout est bon, `break` fait sortir de la boucle[^python-controlflow]. Sinon, tu affiches un message d'erreur précis, et la boucle repart à l'étape 1.
+
+![Schéma du cycle de validation : lire avec input(), nettoyer avec .strip(), vérifier le format et les bornes ; si non valide, afficher une erreur et recommencer ; si valide, sortir avec break pour continuer le programme.](./assets/valider-saisie-schema.svg)
+
+Imagine un guichet de transfert mobile money à Abidjan. Tu présentes ton bordereau à l'agent. S'il manque un chiffre au numéro, l'agent te rend le papier. Si le montant est négatif, il refuse aussi et te demande de corriger. Il ne valide l'opération qu'une fois toutes les cases conformes. Cette analogie a une limite : un humain devine parfois qu'un « O » majuscule voulait dire « 0 ». Python, lui, applique tes conditions à la lettre.
+
+### Vérifier un texte attendu
+
+Pour une question fermée comme « oui » ou « non », le nettoyage compte double. L'utilisateur tape souvent `Oui`, ` OUI ` ou appuie juste sur Entrée. En combinant `.strip()` et `.lower()`, tu transformes ` OUI ` en `"oui"` avant de comparer.
+
+Une chaîne vide `""` est évaluée comme fausse par Python dans un `if` ou un `while`[^python-stdtypes]. Tu veux parfois refuser une réponse vide, par exemple pour le prénom d'un client. Dans ce cas, écris simplement `if name:` après `.strip()`. Cette condition vérifie qu'il reste au moins un caractère.
+
+Tu peux aussi vérifier que le texte fait partie d'un choix court. Pour un menu (`1`, `2` ou `3`), teste `choice == "1" or choice == "2" or choice == "3"`. Si la saisie est refusée, précise dans le message les trois choix possibles. L'utilisateur sait alors exactement quoi taper au tour suivant.
+
+### Vérifier un entier positif sans planter
+
+Comment vérifier qu'une chaîne contient bien un nombre entier avant d'appeler `int()` ? La méthode `.isdigit()` répond à ce besoin. Elle renvoie `True` si la chaîne contient au moins un caractère et uniquement des chiffres[^python-stdtypes]. Dans tous les autres cas, elle renvoie `False`[^python-stdtypes].
+
+Ainsi, `"".isdigit()` renvoie `False` car la chaîne est vide[^python-stdtypes]. `"15a".isdigit()` renvoie `False` à cause de la lettre. `" 15 ".isdigit()` renvoie aussi `False` à cause des espaces. C'est pourquoi tu dois toujours appeler `.strip()` avant `.isdigit()`.
+
+Une fois que `clean_text.isdigit()` vaut `True`, tu peux appeler `int(clean_text)`. Sur une saisie classique au clavier, la conversion réussit sans risque de `ValueError`. Tu peux ensuite vérifier les bornes métier, comme une quantité entre `1` et `200`.
+
+<Attention>
+
+La méthode `.isdigit()` a deux limites à connaître. D'abord, elle renvoie `False` pour un signe moins (`"-5"`) ou un point décimal (`"12.5"`). Ensuite, elle accepte certains caractères spéciaux Unicode comme l'exposant `"²"`[^python-stdtypes], sur lesquels `int()` échoue quand même. Elle convient donc très bien pour des entiers positifs tapés au clavier. Au chapitre sur les erreurs, tu découvriras `try` et `except` pour gérer aussi les nombres négatifs et décimaux.
+
+</Attention>
+
+<Attention>
+
+N'utilise jamais `eval(input(...))` pour convertir une saisie en nombre. La fonction `eval()` exécute du code arbitraire et ouvre une faille de sécurité sur une saisie utilisateur[^python-functions].
+
+</Attention>
+
+<Exemple titre="Tester .strip() et .isdigit() sur plusieurs saisies">
+
+```python title="check_inputs.py"
+# Six saisies possibles tapées par Ibrahima au clavier
+for raw_text in ("25", " 40 ", "", "-5", "12.5", "quinze"):
+    clean_text = raw_text.strip()
+    is_valid_int = clean_text.isdigit()
+    print(f"'{raw_text}' -> nettoyé : '{clean_text}' -> isdigit() = {is_valid_int}")
+```
+
+```text
+'25' -> nettoyé : '25' -> isdigit() = True
+' 40 ' -> nettoyé : '40' -> isdigit() = True
+'' -> nettoyé : '' -> isdigit() = False
+'-5' -> nettoyé : '-5' -> isdigit() = False
+'12.5' -> nettoyé : '12.5' -> isdigit() = False
+'quinze' -> nettoyé : 'quinze' -> isdigit() = False
+```
+
+Seules `'25'` et `' 40 '` passent le test `.isdigit()` après `.strip()`. Toutes les autres saisies (`''`, `'-5'`, `'12.5'`, `'quinze'`) sont bloquées avant d'appeler `int()`.
+
+</Exemple>
+
+<Exemple titre="Redemander un choix « oui » ou « non »">
+
+{/* ne pas exécuter : attend une saisie au clavier */}
+```python title="ask_yes_no.py"
+# Boucler jusqu'à obtenir une réponse claire
+while True:
+    answer = input("Le client paie-t-il par mobile money ? (oui/non) : ").strip().lower()
+
+    if answer == "oui" or answer == "non":
+        break
+
+    print("Réponse invalide. Tape 'oui' ou 'non'.")
+
+print(f"Choix enregistré : {answer}")
+```
+
+```text
+Le client paie-t-il par mobile money ? (oui/non) :  OUI
+Choix enregistré : oui
+```
+
+Grâce à `.strip().lower()`, la saisie ` OUI ` devient `"oui"` et sort de la boucle avec `break`. Si Ibrahima tape `peut-être` ou appuie sur Entrée, le message s'affiche et la question revient.
+
+</Exemple>
+
+<Exemple titre="Valider une quantité de beignets entre 1 et 200">
+
+{/* ne pas exécuter : attend une saisie au clavier */}
+```python title="validate_quantity.py"
+# Demander un nombre entier entre 1 et 200
+while True:
+    raw_qty = input("Nombre de beignets vendus (1 à 200) : ").strip()
+
+    # Étape 1 : vérifier que la saisie ne contient que des chiffres
+    if not raw_qty.isdigit():
+        print("Erreur : tape un nombre entier positif en chiffres (ex. 12).")
+        continue
+
+    # Étape 2 : convertir en entier maintenant que le format est sûr
+    quantity = int(raw_qty)
+
+    # Étape 3 : vérifier la règle métier (entre 1 et 200)
+    if 1 <= quantity <= 200:
+        break
+
+    print("Erreur : la quantité doit être comprise entre 1 et 200.")
+
+total_price = quantity * 100
+print(f"Vente validée : {quantity} beignets = {total_price} FCFA")
+```
+
+```text
+Nombre de beignets vendus (1 à 200) : abc
+Erreur : tape un nombre entier positif en chiffres (ex. 12).
+Nombre de beignets vendus (1 à 200) : 0
+Erreur : la quantité doit être comprise entre 1 et 200.
+Nombre de beignets vendus (1 à 200) : 15
+Vente validée : 15 beignets = 1500 FCFA
+```
+
+L'instruction `continue` renvoie directement au début du `while` quand `.isdigit()` échoue. Python n'exécute donc `int(raw_qty)` que si la chaîne contient uniquement des chiffres. Ensuite, le test `1 <= quantity <= 200` empêche une quantité de `0` ou de `5 000` beignets.
+
+</Exemple>
+
+### Limiter le nombre d'essais
+
+Parfois, tu ne veux pas laisser l'utilisateur essayer à l'infini, par exemple pour un code PIN. Tu peux alors remplacer `while True:` par une boucle `for` avec `range(3)`. Si la saisie est valide, tu sors avec `break` avant la fin des trois tours. Si les trois essais échouent, la clause `else` de la boucle s'exécute et annule l'opération[^python-compound-stmts].
+
+Ce schéma reste très utile dans les menus de caisse ou les scripts en terminal. Pense toutefois à garder un message clair à chaque erreur. Un bon message dit toujours **pourquoi** la saisie est refusée et **quel format** est attendu.
+
+<Erreur titre="ValueError: invalid literal for int() with base 10: ''">
+
+- **Symptôme** : le programme s'arrête avec `ValueError` quand l'utilisateur appuie sur Entrée ou tape des lettres.
+- **Cause** : tu as écrit `quantity = int(input("Quantité : "))` sans vérifier le texte avant de convertir.
+- **Correction** : stocke d'abord `raw_qty = input("Quantité : ").strip()`, vérifie `if raw_qty.isdigit():`, puis appelle `int(raw_qty)`.
+
+</Erreur>
+
+<Erreur titre="Une saisie juste comme ' 15 ' ou 'OUI' est refusée">
+
+- **Symptôme** : la boucle affiche « Saisie invalide » alors que tu as tapé un nombre ou le bon mot.
+- **Cause** : il reste un espace invisible autour du texte, ou des majuscules qui cassent la comparaison.
+- **Correction** : applique `.strip()` juste après `input()`, et ajoute `.lower()` pour comparer du texte sans casse.
+
+</Erreur>
+
+<MiniExercice id="valider-saisie-1">
+
+Sans lancer Python, prédis ce que renvoie `raw.strip().isdigit()` pour ces cinq saisies : `' 42 '`, `''`, `'-10'`, `'12.5'`, `'100 FCFA'`. Lesquelles peuvent ensuite être passées à `int()` sans erreur ?
+
+<Solution>
+
+- `' 42 '` devient `'42'` après `.strip()`, puis `.isdigit()` renvoie `True` : valide pour `int()`.
+- `''` reste vide, donc `.isdigit()` renvoie `False` (il faut au moins un caractère).
+- `'-10'` contient le signe `'-'`, donc `.isdigit()` renvoie `False`.
+- `'12.5'` contient un point `'.'`, donc `.isdigit()` renvoie `False`.
+- `'100 FCFA'` contient un espace et des lettres, donc `.isdigit()` renvoie `False`.
+
+Seule `' 42 '` passe le test et peut être convertie sans risque avec `int()`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="valider-saisie-2">
+
+Écris une boucle `while True:` pour le restaurant de Fatou. Elle demande un numéro de table entre `1` et `10` inclus. Elle nettoie les espaces et vérifie que la saisie ne contient que des chiffres. Ensuite, elle convertit en entier, vérifie l'intervalle, puis affiche `Table <n> réservée`.
+
+<Solution>
+
+{/* ne pas exécuter : attend une saisie au clavier */}
+```python
+while True:
+    raw_table = input("Numéro de table (1 à 10) : ").strip()
+
+    # Refuser tout ce qui n'est pas un entier positif en chiffres
+    if not raw_table.isdigit():
+        print("Tape un nombre entier entre 1 et 10.")
+        continue
+
+    table_number = int(raw_table)
+
+    if 1 <= table_number <= 10:
+        break
+
+    print("Ce numéro n'existe pas : choisis entre 1 et 10.")
+
+print(f"Table {table_number} réservée")
+```
+
+On nettoie d'abord avec `.strip()`. On bloque avec `if not raw_table.isdigit():` pour éviter tout plantage de `int()`. Enfin, on contrôle les bornes `1 <= table_number <= 10` avant de sortir avec `break`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `input()` renvoie toujours une chaîne de caractères, parfois vide ou entourée d'espaces.
+- Nettoie la saisie avec `.strip()` (et `.lower()` pour du texte) avant de la tester.
+- Utilise `while True:` avec `break` et un message d'erreur clair pour redemander tant que la saisie est fausse.
+- Teste `.isdigit()` avant `int()` pour valider un entier positif sans `ValueError`, et n'utilise jamais `eval()`.
+
+</Notion>
+
+[^python-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 8 décembre 2026.
+[^python-stdtypes]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 8 décembre 2026.
+[^python-controlflow]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 8 décembre 2026.
+[^python-compound-stmts]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 8 décembre 2026.

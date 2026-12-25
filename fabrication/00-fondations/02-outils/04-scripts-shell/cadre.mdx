@@ -1,0 +1,168 @@
+---
+id: "0.2"
+chapitre: 4
+titre: "Scripts shell"
+parcours: "00-fondations"
+objectifs: [O1, O2]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-23
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O1** — Te connecter à un serveur Linux distant avec `ssh`, transférer des fichiers avec `scp` et `rsync`, et planifier l'exécution automatique d'un script à heure fixe avec `cron`.
+- **O2** — Écrire et exécuter des scripts shell fiables (`#!/usr/bin/env bash`, `set -euo pipefail`), manipuler des variables, arguments, conditions (`if`, `[[ ... ]]`), boucles (`for`, `while`) et fonctions (`local`, `return`).
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 1 (« Le terminal ») : tu sais naviguer dans les dossiers, utiliser `ls -l`, les redirections (`>`, `>>`, `2>&1`) et les pipes (`|`).
+- Le chapitre 2 (« Traiter du texte au terminal ») : tu sais filtrer et compter du texte avec `grep`, `wc` et `tr`.
+- Le chapitre 3 (« Le système Linux ») : tu sais gérer les droits (`chmod`), configurer `$PATH`, modifier un fichier avec `nano` et manipuler des archives (`tar`).
+- Le module `0.1` (« Python pour l'ingénieur ») : tu connais les notions de script, de variable, de condition, de boucle et de fonction.
+- Aucun compte externe ni dépense : les scripts bash tournent localement sur ton PC (moins de 50 Mo de RAM). Les exemples `ssh`, `scp`, `rsync` et `cron` s'appuient sur la documentation officielle OpenSSH et Ubuntu ; aucun serveur payant n'est requis pour suivre ce chapitre.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha préparent la mise en ligne et la maintenance du site de la coopérative de karité de Kara. Chaque soir, ils répètent à la main les mêmes commandes pour nettoyer les exports CSV, vérifier les fiches produits, les envoyer sur le serveur et lancer la sauvegarde. Une seule faute de frappe ou un oubli avant de dormir suffit à bloquer la mise à jour. Sur leur forfait mobile limité, renvoyer tout le site à chaque retouche consomme aussi trop de données.
+
+Ce chapitre t'apprend à automatiser ces tâches pas à pas en six étapes :
+
+- leçon 1 : écrire ton premier script shell fiable (`#!/usr/bin/env bash`, `set -euo pipefail`, `chmod +x`, `$?`) ;
+- leçon 2 : réutiliser tes scripts grâce aux variables, guillemets, substitutions de commande (`$(...)`), arguments (`$1`, `"$@"`) et saisies (`read -r`) ;
+- leçon 3 : prendre des décisions et répéter des contrôles avec `if`, `[[ ... ]]`, `for` et `while` ;
+- leçon 4 : piloter un serveur Linux à distance avec `ssh`, `~/.ssh/config`, `scp` et `rsync -avz` ;
+- leçon 5 : structurer des scripts longs avec des fonctions (`local`, `return`, `echo` capturé par `$(...)`) ;
+- leçon 6 : exécuter tes scripts automatiquement à heure fixe grâce au démon `cron` et à `crontab`.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="bash: ./prep_karite.sh: Permission denied">
+
+**Symptôme** : tu lances `./prep_karite.sh` et le terminal affiche `bash: ./prep_karite.sh: Permission denied` (code de sortie `126`)[^bash-exit-status].
+
+**Cause** : le fichier existe, mais son droit d'exécution (`x`) n'est pas activé[^bash-scripts].
+
+**Correction** : ajoute le droit d'exécution avec `chmod +x prep_karite.sh`, puis relance `./prep_karite.sh`[^man-chmod].
+
+</Erreur>
+
+<Erreur titre="NOM: command not found lors d'une affectation">
+
+**Symptôme** : tu écris `NOM = "Kara"` et bash répond `NOM: command not found`.
+
+**Cause** : bash découpe la ligne sur les espaces et croit que `NOM` est le nom d'une commande à lancer[^bash-params].
+
+**Correction** : retire les espaces autour du signe `=` et écris `NOM="Kara"`[^bash-params].
+
+</Erreur>
+
+<Erreur titre="[: missing `]' ou comparaison numérique fausse">
+
+**Symptôme** : `[ -f pages/karite.md]` affiche ``[: missing `]'``, ou bien `[[ "10" > "2" ]]` renvoie faux.
+
+**Cause** : `[` est une commande qui exige un espace avant `]`[^bourne-builtins], et `>` compare des textes en ordre alphabétique au lieu de comparer des nombres[^bash-cond-expr].
+
+**Correction** : utilise `[[ ... ]]` avec des espaces autour des crochets et les opérateurs `-eq`, `-ne`, `-gt`, `-lt`, `-ge`, `-le` pour les entiers[^bash-cond-expr].
+
+</Erreur>
+
+<Erreur titre="WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!">
+
+**Symptôme** : à la connexion `ssh`, le terminal affiche `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` et bloque l'accès par mot de passe[^man-ssh].
+
+**Cause** : la clé publique du serveur ne correspond plus à celle enregistrée dans `~/.ssh/known_hosts` (serveur réinstallé ou interception réseau)[^man-ssh].
+
+**Correction** : vérifie d'abord auprès de l'hébergeur si le serveur a été réinstallé. Si c'est confirmé, retire l'ancienne clé avec `ssh-keygen -R hote`[^man-ssh-keygen].
+
+</Erreur>
+
+<Erreur titre="return: kara-20261223.tar.gz: numeric argument required">
+
+**Symptôme** : tu écris `return "kara-20261223.tar.gz"` dans une fonction et bash affiche `numeric argument required` avec le code `2`.
+
+**Cause** : en bash, `return` n'accepte qu'un code de sortie entier entre `0` et `255`, jamais du texte[^bash-exit-status][^bourne-builtins].
+
+**Correction** : affiche le texte avec `echo` et capture-le avec `"$(ma_fonction)"`[^bash-cmd-sub].
+
+</Erreur>
+
+<Erreur titre="La tâche marche dans le terminal mais échoue dans cron">
+
+**Symptôme** : ton script fonctionne quand tu le lances à la main, mais échoue dans `crontab -e` avec `command not found` ou `No such file or directory`.
+
+**Cause** : `cron` impose un `PATH` restreint et démarre dans ton dossier personnel (`HOME`), pas dans le dossier du projet[^man-cron][^man-crontab-5].
+
+**Correction** : utilise des chemins absolus dans la crontab et dans le script, et redirige les logs avec `>> /chemin/fichier.log 2>&1`[^man-cron][^gnu-bash-redirections].
+
+</Erreur>
+
+<Resume>
+
+- Un **script shell** commence par le **shebang** `#!/usr/bin/env bash` et `set -euo pipefail`. Rends-le exécutable avec `chmod +x script.sh` et lance-le avec `./script.sh`.
+- Affecte une variable sans espace autour de `=` (`NOM="Kara"`), entoure toujours tes variables de guillemets doubles (`"$NOM"`, `"$@"`) pour bloquer le *word splitting*, et capture la sortie d'une commande avec `$(...)`.
+- Lis les arguments passés au script avec `$1`, `$2`, `$#` et `"$@"`, et demande une saisie clavier sur `stdin` avec `read -r`.
+- En shell, `if` et `while` testent le **code de retour** d'une commande (`0` = vrai, non nul = faux). Préfère `[[ ... ]]` à `[ ... ]` et choisis les bons opérateurs pour les fichiers (`-f`, `-d`, `-s`), les chaînes (`=`, `-z`) et les entiers (`-eq`, `-gt`, `-lt`).
+- Répète des actions sur une liste connue avec `for` ou tant qu'une condition reste vraie avec `while`.
+- Connecte-toi à un serveur distant avec `ssh` (empreinte vérifiée dans `~/.ssh/known_hosts`, raccourcis dans `~/.ssh/config`), copie ponctuellement avec `scp -P` et synchronise uniquement les différences avec `rsync -avz`.
+- Découpe tes scripts avec des fonctions `nom() { ... }`, isole leurs variables avec `local`, renvoie un statut entier (`0` à `255`) avec `return` et renvoie du texte via `echo` capturé par `"$(...)"`.
+- Planifie tes scripts avec `crontab -e` sur 5 champs (`minute heure jour mois jour_semaine commande`), en utilisant des chemins absolus et `>> /chemin/fichier.log 2>&1` pour conserver les logs.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `bash` | — | Le shell d'Ubuntu et de la plupart des Linux ; son invite ressemble à `awa@pc:~$` | « bache » |
+| `boucle` (la) | *loop* | Structure (`for`, `while`) qui répète un bloc d'instructions plusieurs fois | — |
+| `caractère d'échappement` (le) | *escape character* | Caractère (souvent `\` en bash) qui retire au caractère suivant son sens spécial pour le faire lire littéralement | — |
+| `chmod` | *change mode* | Commande Linux qui modifie les droits d'accès (`rwx`) d'un fichier ou d'un dossier | « cé-ach-mod » |
+| `client` (le) | *client* | Programme ou machine qui initie une connexion pour demander un service à un serveur (`ssh`, navigateur web) | — |
+| `code de retour` (le) | *exit status*, code de sortie | Nombre entier (`0` à `255`) renvoyé par une commande ou un script à sa fin (`0` indique le succès) | — |
+| `condition` (la) | *condition* | Expression ou commande évaluée pour choisir quelle branche d'un programme exécuter | — |
+| `cron` | — | Service système (démon) sous Linux qui exécute des commandes automatiquement selon un calendrier | « kronn » |
+| `crontab` (la) | *cron table* | Fichier de configuration (et commande) listant les tâches planifiées d'un utilisateur pour `cron` | « kronn-tab » |
+| `démon` (le) | *daemon* | Programme qui tourne en arrière-plan sur le système sans interaction directe avec l'utilisateur | — |
+| `empreinte` (l', f.) | *fingerprint* | Résumé court et unique d'une clé publique permettant de vérifier l'identité d'un serveur SSH | — |
+| `local` | — | Mot-clé bash qui restreint la portée d'une variable à la fonction en cours et à ses sous-fonctions | — |
+| `paramètre positionnel` (le) | *positional parameter* | Variable numérotée (`$1`, `$2`, …) qui reçoit automatiquement un argument passé au script ou à une fonction | — |
+| `PATH` (le) | — | Variable d'environnement listant les dossiers où le shell cherche les commandes exécutables | « pass » |
+| `port` (le) | *port* | Numéro (`22` par défaut pour SSH) qui identifie un service précis sur une machine en réseau | — |
+| `script shell` (le) | *shell script* | Fichier texte contenant des commandes shell exécutées d'un coup par un interpréteur comme bash | « skript chèl » |
+| `serveur` (le) | *server* | Machine ou programme (`sshd`) qui attend les connexions entrantes et fournit un service à distance | — |
+| `shebang` (le) | `#!` | Première ligne d'un script (`#!/usr/bin/env bash`) qui indique au système quel interpréteur doit lire le fichier | « chi-bang » |
+| `SSH` (le) | *Secure Shell* | Protocole et outil qui ouvrent une connexion chiffrée et authentifiée vers une machine distante | « ès-ès-ach » |
+| `stderr` | *standard error* | Flux de sortie réservé aux messages d'erreur et diagnostics | « ès-té-dé-è-reur » |
+| `stdin` | *standard input*, entrée standard | Flux d'entrée (descripteur 0) où une commande comme `read` lit ses données | « ès-té-dé-inn » |
+| `stdout` | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur 1), capturé par `$(...)` | « ès-té-dé-aout » |
+| `substitution de commande` (la) | *command substitution* | Syntaxe `$(commande)` qui exécute une commande et remplace l'expression par sa sortie standard | — |
+| `variable shell` (la) | *shell variable* | Variable définie dans la session ou le script en cours (`NOM="valeur"`), sans espace autour de `=` | — |
+| `word splitting` (le) | découpage en mots | Opération par laquelle bash découpe le résultat d'une expansion non protégée sur les caractères de `$IFS` (espaces, tabulations, sauts de ligne) | « weurd spli-ting » |
+
+</Vocabulaire>
+
+[^bash-scripts]: Free Software Foundation, [« Shell Scripts (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Scripts.html) (anglais), consultée le 23 décembre 2026.
+[^bash-exit-status]: Free Software Foundation, [« Exit Status (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html) (anglais), consultée le 23 décembre 2026.
+[^man-chmod]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: chmod - change file mode bits »](https://manpages.ubuntu.com/manpages/noble/en/man1/chmod.1.html) (anglais), consultée le 23 décembre 2026.
+[^bash-params]: Free Software Foundation, [« Shell Parameters (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Parameters.html) (anglais), consultée le 23 décembre 2026.
+[^bourne-builtins]: Free Software Foundation, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-cond-expr]: Free Software Foundation, [« Bash Conditional Expressions (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Conditional-Expressions.html) (anglais), consultée le 23 décembre 2026.
+[^man-ssh]: Canonical Ltd. / OpenSSH, [« Ubuntu Manpage: ssh - OpenSSH remote login client »](https://manpages.ubuntu.com/manpages/noble/en/man1/ssh.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-ssh-keygen]: OpenBSD / OpenSSH, [« ssh-keygen(1) - OpenBSD manual pages »](https://man.openbsd.org/ssh-keygen.1) (anglais), consultée le 23 décembre 2026.
+[^bash-cmd-sub]: Free Software Foundation, [« Command Substitution (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Command-Substitution.html) (anglais), consultée le 23 décembre 2026.
+[^man-cron]: Canonical Ltd. / Vixie Cron, [« Ubuntu Manpage: cron - daemon to execute scheduled commands (Vixie Cron) »](https://manpages.ubuntu.com/manpages/jammy/en/man8/cron.8.html) (anglais), consultée le 23 décembre 2026.
+[^man-crontab-5]: Canonical Ltd. / Vixie Cron, [« Ubuntu Manpage: crontab - tables for driving cron »](https://manpages.ubuntu.com/manpages/jammy/en/man5/crontab.5.html) (anglais), consultée le 23 décembre 2026.
+[^gnu-bash-redirections]: Free Software Foundation, [« Redirections (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Redirections.html) (anglais), consultée le 23 décembre 2026.

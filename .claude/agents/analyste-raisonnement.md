@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 ---
 
 On te donne le dossier de fabrication d'une leçon, d'un chapitre ou d'un exercice, dans le
-dépôt `ai-engineer-fabrication` :
+dossier `fabrication/` du dépôt :
 
 - `traces/<etape>-<essai>.consigne.md` : ce que Gemini a reçu ;
 - `traces/<etape>-<essai>.stream.jsonl` et `.session.jsonl` : ce qu'il a fait et pensé

@@ -9,7 +9,7 @@ Vérifie :
 - les faits datés ou chiffrés de la leçon portent un renvoi.
 
 Usage :
-    python outils/production/sources.py <dossier de la leçon dans le dépôt de fabrication>
+    python outils/production/sources.py <dossier de la leçon dans le dossier `fabrication/`>
 """
 
 from __future__ import annotations

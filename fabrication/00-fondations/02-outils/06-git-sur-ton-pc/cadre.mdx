@@ -1,0 +1,167 @@
+---
+id: "0.2"
+chapitre: 6
+titre: "Git sur ton PC"
+parcours: "00-fondations"
+objectifs: [O4]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-24
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O4** — Enregistrer l'historique d'un projet avec Git et revenir en arrière (initialiser un dépôt, faire des commits, lire l'historique, annuler sans rien casser, réinitialiser avec reset, ignorer des fichiers et poser des tags).
+
+</Objectifs>
+
+<Prerequis>
+
+- Le module `0.0` (« Préparer son PC ») : tu as installé Git, VS Code et WSL.
+- Les chapitres 1 à 5 : tu sais utiliser le terminal, naviguer dans les dossiers et ouvrir un projet dans VS Code.
+- Aucun compte externe ni dépense : tout se passe en local sur ton PC (8 Go de RAM), sans connexion Internet requise.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha construisent le site et les scripts de la coopérative de karité de Kara. Jusqu'ici, ils dupliquent leurs dossiers à la main (`site_v2`, `site_final`) pour garder des sauvegardes. Un matin, Aïcha écrase par erreur les modifications de Koffi sur la page des tarifs. Impossible de retrouver la version de la veille ni de savoir qui a changé quoi.
+
+Ce chapitre installe **Git** au cœur de ton travail en huit étapes :
+
+- leçon 1 : comprendre pourquoi versionner son code et comment Git fonctionne en local ;
+- leçon 2 : configurer ton identité, ta branche par défaut et ton éditeur dans Git ;
+- leçon 3 : créer ton premier dépôt (`git init`), trier tes changements (`git add`) et enregistrer un commit (`git commit`) ;
+- leçon 4 : lire l'état et l'historique du projet avec `git status`, `git log`, `git diff` et `git show` ;
+- leçon 5 : revenir en arrière sans rien casser avec `git restore` et `git revert` ;
+- leçon 6 : déplacer la branche et comprendre les trois modes de `git reset` (`--soft`, `--mixed`, `--hard`) ;
+- leçon 7 : exclure les fichiers temporaires et les secrets avec `.gitignore` et `git rm --cached` ;
+- leçon 8 : poser des repères stables sur tes versions importantes avec les tags (`git tag`).
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="Author identity unknown : Git refuse de créer le commit">
+
+**Symptôme :** Tu lances `git commit -m "Premier commit"` et Git échoue avec `Author identity unknown` et `Please tell me who you are`[^pro-git-setup].
+
+**Cause :** Ni `user.name` ni `user.email` n'ont été configurés pour ton utilisateur ni pour ce dépôt. Git ne peut pas fabriquer un commit anonyme[^pro-git-setup].
+
+**Correction :** Configure ton nom et ton e-mail avec `--global`, puis relance ton `git commit`[^pro-git-setup] :
+
+```bash
+git config --global user.name "Aïcha Diallo"
+git config --global user.email "aicha@karite-kara.tg"
+git commit -m "Premier commit"
+```
+
+</Erreur>
+
+<Erreur titre="Un éditeur inconnu (Vim) bloque le terminal">
+
+**Symptôme :** Tu tapes `git commit` sans `-m`. Le terminal se remplit de signes `~` à gauche et ignore tes frappes normales.
+
+**Cause :** `core.editor` n'est pas configuré, donc Git a lancé `Vim` (l'éditeur système par défaut) pour te demander un message[^pro-git-setup].
+
+**Correction :** Quitte `Vim` sans enregistrer en appuyant sur `Echap`, puis en tapant `:q!` suivi d'Entrée. Configure ensuite `core.editor` avec `nano` :
+
+```bash
+git config --global core.editor "nano"
+```
+
+</Erreur>
+
+<Erreur titre="nothing added to commit but untracked files present">
+
+**Symptôme :** Tu crées un fichier et tu lances directement `git commit -m "Premier essai"`. Git répond `nothing added to commit but untracked files present (use "git add" to track)`[^git-add].
+
+**Cause :** La staging area est vide. `git commit` n'enregistre que ce qui a été préparé dans la staging area, pas les fichiers non suivis[^git-add].
+
+**Correction :** Ajoute d'abord le fichier avec `git add`, puis relance le commit[^git-add] :
+
+```bash
+git add page.md
+git commit -m "Premier essai"
+```
+
+</Erreur>
+
+<Erreur titre="Un fichier ajouté dans .gitignore apparaît encore dans git status">
+
+**Symptôme :** Tu as ajouté `config.json` dans `.gitignore`, mais `git status` continue de l'afficher comme `modified` dès que tu le changes.
+
+**Cause :** Ce fichier était déjà suivi par Git avant que tu modifies `.gitignore`. Or `.gitignore` ne s'applique qu'aux fichiers non suivis[^git-doc-gitignore].
+
+**Correction :** Retire le fichier de l'index tout en le gardant sur ton PC avec `git rm --cached`, puis valide ce changement[^git-doc-gitignore][^git-doc-rm] :
+
+```bash
+git rm --cached config.json
+git commit -m "Stop tracking config.json"
+```
+
+</Erreur>
+
+<Erreur titre="fatal: tag 'v1.0.0' already exists">
+
+**Symptôme :** Tu lances `git tag -a v1.0.0 -m "Doublon"`. Git répond `fatal: tag 'v1.0.0' already exists`[^git-tag-doc].
+
+**Cause :** Un tag nommé `v1.0.0` existe déjà dans ton dépôt, et Git refuse d'écraser un nom existant par défaut[^git-tag-doc].
+
+**Correction :** Si c'est une nouvelle correction, incrémente le numéro de version (`v1.0.1`). Si tu voulais corriger un tag local pas encore partagé, supprime d'abord l'ancien avec `git tag -d v1.0.0` avant de le recréer[^git-tag-doc].
+
+</Erreur>
+
+<Resume>
+
+- Git est un gestionnaire de versions distribué (DVCS) : chaque PC garde tout l'historique en local sous forme d'instantanés, sans avoir besoin d'Internet pour commiter.
+- Configure `user.name`, `user.email`, `init.defaultBranch main` et `core.editor` avec `git config --global` avant ton premier commit.
+- Un cycle complet suit trois zones : modifie tes fichiers dans le dossier de travail, prépare-les avec `git add` dans la staging area, puis enregistre avec `git commit -m "..."`.
+- Inspecte ton dépôt avec `git status` (état courant), `git diff` (lignes modifiées), `git log` (historique) et `git show` (détail d'un commit).
+- Pour annuler sans casser : `git restore` annule des modifications locales non commitées, et `git revert` annule un commit passé en créant un nouveau commit inverse.
+- `git reset` déplace la branche (`--soft` garde la staging area, `--mixed` la vide, `--hard` écrase aussi le dossier de travail) : réserve-le aux commits locaux non partagés.
+- Liste les fichiers générés, environnements (`.venv/`) et secrets (`.env`) dans `.gitignore` ; utilise `git rm --cached` si un fichier était déjà suivi.
+- Pose des tags annotés (`git tag -a v1.0.0 -m "..."`) sur les commits stables pour retrouver facilement chaque version livrée.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **`.gitignore`** | — | Fichier texte placé dans un dépôt pour lister les fichiers et dossiers (comme `.venv/`) que Git doit ignorer | « guit-ig-nor » |
+| **commit** | — | Enregistrement d'un instantané des modifications dans Git, avec un message, une date et un auteur | « ko-mit » |
+| **dépôt** | *repository*, *repo* | Dossier suivi par Git qui contient les fichiers du projet et tout son historique dans `.git/` | « ri-po » |
+| **dossier de travail** | *working directory* | Dossier visible sur ton disque où tu crées et modifies les fichiers du projet | « weur-king di-rèk-to-ri » |
+| **dotfile** | fichier caché | Fichier ou dossier Linux dont le nom commence par un point (`.git/`, `.gitignore`), masqué par défaut par `ls` | « dot-faïl » |
+| **DVCS** | *Distributed Version Control System* | Gestionnaire de versions distribué (comme Git) où chaque PC garde une copie complète du dépôt | « dé-vé-cé-ès » |
+| **fichier suivi** | *tracked file* | Fichier déjà enregistré dans l'index ou dans un commit de Git, sur lequel `.gitignore` n'a plus d'effet | — |
+| **gestion de version** | *version control*, VCS | Enregistrement de l'évolution d'un projet pour suivre les changements et revenir à un état passé | — |
+| **hash** | empreinte SHA-1 | Identifiant unique de 40 caractères hexadécimaux calculé par Git pour chaque commit (affiché en version courte sur 7 caractères) | « hach » |
+| **HEAD** | sommet de la branche | Pointeur spécial de Git qui désigne la branche courante ou le commit actif | « hèd » |
+| **instantané** | *snapshot* | Photographie complète de l'état de tous les fichiers d'un projet enregistrée par Git à chaque commit | « snap-chot » |
+| **release** | version publiée | Version stable d'un projet livrée ou rendue publique, souvent marquée par un tag annoté | « ri-liz » |
+| **revert** | annulation par commit inverse | Création d'un nouveau commit (`git revert`) qui annule les changements d'un commit passé sans réécrire l'historique | « ri-veurt » |
+| **secret** | *secret* | Donnée sensible (mot de passe, clé d'API, jeton, `.env`) à ne jamais enregistrer dans un dépôt Git | — |
+| **somme de contrôle** | *checksum*, empreinte | Signature unique (SHA-1 dans Git) calculée d'après le contenu d'un fichier pour détecter toute altération | « tchèk-seum » |
+| **Source Control** | contrôle de source | Panneau de VS Code qui pilote Git visuellement pour trier, relire et faire un commit | « sours kon-trôl » |
+| **staging area** | zone d'attente, *index* | Zone intermédiaire où l'on place les modifications sélectionnées avec `git add` pour le prochain commit | « sté-djing é-ri-a » |
+| **tag** | étiquette | Repère fixe et nommé posé sur un commit précis de l'historique Git (léger ou annoté) | « tag » |
+| **tag annoté** | *annotated tag* | Objet Git complet qui pointe vers un commit et stocke auteur, date et message | — |
+| **tag léger** | *lightweight tag* | Simple pointeur nommé vers un commit, sans métadonnée propre | — |
+| **untracked** | non suivi | État d'un nouveau fichier que Git voit dans le dossier de travail mais n'a encore jamais enregistré dans un commit | « eun-trakt » |
+| **working tree** | répertoire de travail | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » |
+
+</Vocabulaire>
+
+[^pro-git-setup]: Scott Chacon et Ben Straub (Pro Git), [« Git - Paramétrage à la première utilisation de Git »](https://git-scm.com/book/fr/v2/D%C3%A9marrage-rapide-Param%C3%A9trage-%C3%A0-la-premi%C3%A8re-utilisation-de-Git) (français), consultée le 23 décembre 2026.
+[^git-add]: Git Project, [« Git - git-add Documentation »](https://git-scm.com/docs/git-add) (anglais), consultée le 23 décembre 2026.
+[^git-doc-gitignore]: Git SCM, [« Git - gitignore Documentation »](https://git-scm.com/docs/gitignore) (anglais), consultée le 23 décembre 2026.
+[^git-doc-rm]: Git SCM, [« Git - git-rm Documentation »](https://git-scm.com/docs/git-rm) (anglais), consultée le 23 décembre 2026.
+[^git-tag-doc]: Git Project, [« Git - git-tag Documentation »](https://git-scm.com/docs/git-tag) (anglais), consultée le 23 décembre 2026.

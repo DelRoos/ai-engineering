@@ -1,0 +1,102 @@
+<Notion id="api-serveur" titre="Une API vue du serveur">
+
+À Kisangani, l'application mobile de la coopérative de Bienvenu photographie une feuille de manioc. Elle attend le diagnostic de ton modèle du projet 2. Au module 0.5, tu appelais des API ; ici, ton programme passe côté serveur.
+
+L'application mobile est le **frontend** (interface utilisateur), et ton serveur le **backend** (programme serveur). En HTTP classique, le client lance toujours la requête et le serveur renvoie une réponse[^mdn-http-overview]. Ce client peut être un navigateur, une application mobile ou un outil de terminal[^rfc-9110].
+
+HTTP est sans état : deux requêtes successives n'ont pas de lien natif[^mdn-http-overview]. Chaque requête se comprend isolément, indépendamment des précédentes[^rfc-9110]. Comme à un guichet de mairie, l'usager redonne un dossier complet à chaque passage.
+
+HTTP masque ton code interne derrière une interface uniforme : serveur et clients évoluent séparément[^rfc-9110]. Tu sers ton modèle en inférence (prédiction) en ligne et modifies tes règles métier sans le réentraîner[^madewithml-serving].
+
+### Requête et réponse HTTP
+
+En HTTP/1.x, une requête débute par la méthode, le chemin cible et la version. `GET` demande une ressource ; `POST` envoie des données au serveur. Suivent des en-têtes `Nom: valeur` insensibles aux majuscules, une ligne vide et un corps optionnel[^mdn-http-messages].
+
+Une réponse commence par la ligne d'état (version, code de statut, texte facultatif). Elle ajoute des en-têtes (`Server`, `Date`), une ligne vide et un corps optionnel. En cas d'erreur client, ce corps explique souvent la cause. Méthodes, en-têtes et codes gardent leur sens en HTTP/1.1, HTTP/2 et HTTP/3[^mdn-http-messages].
+
+Le premier chiffre du code donne sa classe : `1xx` information, `2xx` succès, `3xx` redirection. `4xx` signale une erreur client et `5xx` une erreur serveur[^rfc-9110].
+
+### Adresse IP, port et framework
+
+Le mot « serveur » désigne aussi bien la machine que le programme[^fastapi-run-server]. Un serveur HTTP Python ouvre un *socket* (interface réseau) et passe chaque message à un gestionnaire[^python-http-server]. Il écoute sur une adresse IP (la machine) et un port TCP (le programme). Par défaut, `http` utilise le port `80` et `https` le port `443`[^rfc-9110].
+
+`127.0.0.1` (bloc `127.0.0.0/8`, boucle locale) reste interne à ta machine. Le bloc `0.0.0.0/8` représente le réseau local[^rfc-6890]. Écouter sur `0.0.0.0` utilise toutes les adresses IP de la machine[^fastapi-run-server]. Par défaut, Uvicorn écoute sur `127.0.0.1` (port `8000`) ; `--host 0.0.0.0` l'ouvre au réseau local[^uvicorn-settings].
+
+En Python, un programme serveur ASGI (norme Python, comme Uvicorn) exécute ton application. Un **framework** (outils structurant ton code), comme FastAPI, la construit selon cette norme[^fastapi-run-server]. FastAPI arrive dès la prochaine leçon.
+
+<Exemple titre="Observer un échange local avec curl -v">
+
+Crée ce fichier fictif `diagnostic.json` dans un dossier vide :
+
+```json title="diagnostic.json"
+{"parcelle": "Kisangani-Nord", "diagnostic": "sain", "confiance": 0.94}
+```
+
+Par défaut, `http.server` écoute partout (port `8000`) ; `--bind 127.0.0.1` le limite à `localhost`[^python-http-server] :
+
+```bash
+python -m http.server --bind 127.0.0.1 8000
+```
+
+Dans un second terminal, observe les en-têtes avec `curl -v`[^everything-curl-verbose] (extrait simplifié : versions et date varient) :
+
+```bash
+curl -v http://127.0.0.1:8000/diagnostic.json
+```
+
+```text
+* Connected to 127.0.0.1 (127.0.0.1) port 8000
+> GET /diagnostic.json HTTP/1.1
+> Host: 127.0.0.1:8000
+>
+< HTTP/1.x 200 OK
+< Server: ...
+< Date: ...
+<
+{"parcelle": "Kisangani-Nord", "diagnostic": "sain", "confiance": 0.94}
+```
+
+`>` marque les en-têtes envoyés, `<` ceux reçus ; le corps s'affiche dans le terminal (`stdout`)[^curl-manpage]. `* Connected to` montre l'IP et le port ; la ligne `<` vide termine les en-têtes[^everything-curl-verbose].
+
+</Exemple>
+
+### Erreurs de connexion courantes
+
+- **Connexion refusée (`curl` code `7` : `Failed to connect to host.`)**[^curl-manpage] : vérifie l'hôte, le port, le protocole ou un pare-feu[^everything-curl-exitcode]. En Python, cela lève `ECONNREFUSED` (`ConnectionRefusedError`)[^python-errno]. Vérifie que le serveur tourne.
+- **Port déjà utilisé (`EADDRINUSE`)**[^python-errno] : arrête l'autre programme ou passe un autre port à `http.server`[^python-http-server].
+- **Injoignable depuis un téléphone** : `127.0.0.1` limite l'accès au PC ; relance Uvicorn avec `--host 0.0.0.0`[^uvicorn-settings].
+
+<Attention>
+
+Évite `http.server` en production : ses contrôles sont basiques et il suit les liens symboliques (raccourcis)[^python-http-server]. Relis toute sortie `curl -v` avant partage : elle peut contenir des identifiants ou secrets[^curl-manpage].
+
+</Attention>
+
+<MiniExercice id="api-serveur-1">
+
+1. Le développeur de Kisangani lance `curl -v`. Il lit `> POST /diagnostics HTTP/1.1`, puis `< HTTP/1.1 201 Created` et une ligne vide. Indique la méthode, son rôle, le chemin et la classe du code (`1xx`–`5xx`). Que marquent `>`, `<` et la ligne vide ?
+2. Il lance son serveur sur `127.0.0.1` (port `8000`) et l'appelle depuis son téléphone. `curl` renvoie le code `7` (`Failed to connect to host.`). Donne la cause et l'adresse à utiliser.
+
+<Solution>
+
+1. `POST` envoie des données vers `/diagnostics` ; `201` est de classe `2xx` (succès). `>` marque les en-têtes envoyés, `<` ceux reçus ; la ligne vide les termine.
+2. `127.0.0.1` (boucle locale) reste interne au PC, donc la connexion TCP échoue. Écoute sur `0.0.0.0` pour le réseau local.
+
+</Solution>
+
+</MiniExercice>
+
+</Notion>
+
+[^mdn-http-overview]: MDN Web Docs (Mozilla), [« Un aperçu de HTTP - HTTP | MDN »](https://developer.mozilla.org/fr/docs/Web/HTTP/Overview) (français), consultée le 26 novembre 2026.
+[^mdn-http-messages]: MDN Web Docs (Mozilla), [« Messages HTTP - HTTP | MDN »](https://developer.mozilla.org/fr/docs/Web/HTTP/Guides/Messages) (français), consultée le 26 novembre 2026.
+[^rfc-9110]: Internet Engineering Task Force (IETF), [« RFC 9110 - HTTP Semantics »](https://datatracker.ietf.org/doc/html/rfc9110) (anglais), consultée le 26 novembre 2026.
+[^madewithml-serving]: Goku Mohandas / Anyscale, [« Model Serving - Made With ML by Anyscale »](https://madewithml.com/courses/mlops/serving/) (anglais), consultée le 26 novembre 2026.
+[^rfc-6890]: Internet Engineering Task Force (IETF), [« RFC 6890 - Special-Purpose IP Address Registries »](https://datatracker.ietf.org/doc/html/rfc6890) (anglais), consultée le 26 novembre 2026.
+[^python-http-server]: Python Software Foundation, [« http.server --- HTTP servers — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/library/http.server.html) (français), consultée le 26 novembre 2026.
+[^fastapi-run-server]: Sebastián Ramírez (FastAPI), [« Run a Server Manually - FastAPI »](https://fastapi.tiangolo.com/deployment/manually/) (anglais), consultée le 26 novembre 2026.
+[^uvicorn-settings]: Uvicorn (Kludex/uvicorn), [« Settings - Uvicorn »](https://www.uvicorn.dev/settings/) (anglais), consultée le 26 novembre 2026.
+[^everything-curl-exitcode]: Daniel Stenberg (everything curl), [« Exit code - everything curl »](https://everything.curl.dev/cmdline/exitcode.html) (anglais), consultée le 26 novembre 2026.
+[^python-errno]: Python Software Foundation, [« errno — Standard errno system symbols — Python 3.15.2 documentation »](https://docs.python.org/3/library/errno.html) (anglais), consultée le 26 novembre 2026.
+[^curl-manpage]: Daniel Stenberg (curl), [« curl - How To Use »](https://curl.se/docs/manpage.html) (anglais), consultée le 26 novembre 2026.
+[^everything-curl-verbose]: Daniel Stenberg (everything curl), [« Verbose - everything curl »](https://everything.curl.dev/usingcurl/verbose) (anglais), consultée le 26 novembre 2026.

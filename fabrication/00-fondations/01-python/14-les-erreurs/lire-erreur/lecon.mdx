@@ -1,0 +1,293 @@
+<Notion id="lire-erreur" titre="Quand ça plante : lire un message d'erreur">
+
+Mariam tient les comptes d'une coopérative de karité à Bobo-Dioulasso. Son script Python est maintenant découpé en plusieurs fonctions qui s'appellent entre elles. Quand il plante, Python affiche quinze lignes d'un coup dans le terminal. Tu as déjà croisé quelques messages simples comme `SyntaxError` ou `NameError`. Ici, tu vas apprendre à lire un message complet sur plusieurs appels sans paniquer.
+
+Face à un long message, beaucoup de débutants lisent la première ligne en haut. Ils cherchent ensuite au hasard dans tout le fichier. En réalité, Python suit un ordre précis pour te montrer où le programme s'est arrêté. Il suffit de savoir dans quel sens lire ce message.
+
+### Deux grandes familles : syntaxe ou exécution
+
+Python distingue deux sortes d'erreurs très différentes : les erreurs de syntaxe et les exceptions[^python-doc-tutorial-errors]. Une erreur de syntaxe (`SyntaxError`, ou sa variante `IndentationError`) arrive avant le démarrage du programme[^python-doc-tutorial-errors][^python-doc-exceptions]. L'analyseur relit ton fichier avant toute exécution. Il bloque s'il trouve une parenthèse oubliée, un deux-points manquant ou un mauvais décalage.
+
+Dans ce cas, Python affiche le fichier, le numéro de ligne et la ligne fautive[^python-doc-tutorial-errors]. Il place aussi des flèches `^` sous l'endroit détecté[^python-doc-tutorial-errors]. Il n'affiche pas de liste d'appels, car aucune fonction n'a encore tourné.
+
+À l'inverse, un code bien écrit sur le plan grammatical peut échouer pendant qu'il tourne[^python-doc-tutorial-errors]. Par exemple, tu divises par zéro, ou tu cherches une clé absente dans un dictionnaire. Une erreur détectée pendant l'exécution s'appelle une **exception** (*exception*)[^python-doc-tutorial-errors]. Quand une exception n'est pas gérée, Python arrête le programme. Il affiche alors un **traceback** (en français : trace d'appels)[^python-doc-tutorial-errors].
+
+### Lire un traceback de bas en haut
+
+Un traceback montre le contexte complet du plantage[^python-doc-tutorial-errors]. Imagine une chaîne de postes dans un atelier d'emballage. Si un carton arrive cassé au dernier poste, tu regardes d'abord le dégât. Ensuite, tu inspectes ce dernier poste. Si le carton était déjà abîmé avant, tu remontes la chaîne poste par poste jusqu'au responsable. Cette image a une limite simple : avec une `SyntaxError`, la chaîne ne démarre même pas. Le contrôleur bloque à l'entrée, donc il n'y a aucun poste à remonter.
+
+![Ordre de lecture d'un traceback Python de bas en haut : étape 1 lire la dernière ligne avec le type d'exception et le message, étape 2 lire la dernière frame avec le fichier, la ligne, la fonction et les repères tilde et accent circonflexe, étape 3 remonter les frames vers l'appelant sous l'en-tête Traceback](./assets/lire-erreur-schema.svg)
+
+Voici la méthode en trois étapes, illustrée par le schéma ci-dessus.
+
+**1. Commence par la toute dernière ligne.** C'est elle qui indique *ce qui* s'est passé[^python-doc-tutorial-errors]. Elle commence par le nom du type d'exception (`ZeroDivisionError`, `KeyError`, `ValueError` ou `TypeError`). Le plus souvent, un deux-points suit avec un détail précis[^python-doc-tutorial-errors]. S'il y a des notes d'exception (expliquées plus bas), cette ligne se trouve juste au-dessus[^python-doc-exceptions].
+
+**2. Regarde ensuite le dernier bloc juste au-dessus.** Python appelle l'ensemble des appels en cours la **pile d'appels** (*call stack*). L'en-tête tout en haut dit `Traceback (most recent call last):`[^python-doc-traceback]. Cela signifie que l'appel le plus ancien est en haut. Le plus récent se trouve tout en bas. Chaque bloc de cette liste s'appelle une **frame** (en français : cadre d'appel). Une frame donne quatre repères : le fichier, la ligne, la fonction et le code exécuté[^python-doc-traceback]. Si le code tourne hors d'une fonction, la frame affiche `in <module>`[^python-doc-tutorial-errors]. En mode interactif, le fichier s'affiche `<stdin>` (ou `<python-input-0>` depuis Python 3.13)[^python-doc-tutorial-errors].
+
+**3. Remonte les frames si la cause vient d'ailleurs.** La dernière frame montre l'endroit exact où Python a bloqué. Mais la vraie faute vient souvent de la fonction du dessus. Elle a peut-être envoyé une mauvaise valeur. Tu remontes alors d'une ou deux frames pour voir quel appel a transmis cette donnée.
+
+### Les repères fins de Python 3.11 et plus
+
+Une même ligne contient parfois plusieurs calculs ou plusieurs accès à un dictionnaire. Autrefois, savoir quelle partie avait échoué restait difficile. Depuis Python 3.11, l'interpréteur ajoute des signes `~` et `^` sous la ligne fautive[^python-doc-311]. Ils soulignent exactement la sous-expression qui a provoqué l'exception[^python-doc-311].
+
+Prends l'expression `sale["client"]["city"]`, où deux recherches de clé se suivent. Si Python affiche `KeyError: 'city'` et place les `^` sous `["city"]`, tu sais deux choses. La clé `"client"` existait bien, mais la clé `"city"` manquait. À l'inverse, si `sale["client"]` vaut `None`, Python place les mêmes repères mais lève `TypeError`. Tu gagnes ainsi un temps précieux sur les lignes complexes.
+
+### Cas particuliers : erreurs enchaînées et notes
+
+Parfois, deux tracebacks se suivent, séparés par une phrase en anglais. Python écrit `During handling of the above exception, another exception occurred:` quand une erreur éclate pendant le traitement d'une autre[^python-doc-tutorial-errors]. Il écrit `The above exception was the direct cause of the following exception:` quand une erreur en provoque directement une autre[^python-doc-tutorial-errors]. Dans les deux cas, l'erreur d'origine apparaît en haut. La dernière ligne d'exception reste toujours celle tout en bas[^python-doc-exceptions].
+
+Enfin, depuis Python 3.11, un programme peut ajouter des notes textuelles à une exception[^python-doc-exceptions]. Ces notes s'affichent juste sous le message de l'exception[^python-doc-exceptions]. Elles donnent du contexte[^python-doc-tutorial-errors]. Par exemple, elles précisent le numéro de lot ou le nom du client. Voici à quoi ressemble une exception enrichie d'une note :
+
+```text
+Traceback (most recent call last):
+  File "lots.py", line 4, in <module>
+    process_lot(lot)
+TypeError: bad type
+Lot concerné : Bobo-04
+```
+
+<Exemple titre="Exemple 1 : un traceback sur trois appels">
+
+Mariam calcule le prix au kilogramme d'un lot de karité. Un lot avec un poids nul déclenche une erreur à travers trois fonctions.
+
+```python title="karite_lot.py"
+def compute_unit_price(total_fcfa: int, weight_kg: int) -> float:
+    # Calcule le prix moyen par kilogramme
+    return total_fcfa / weight_kg
+
+
+def summarize_lot(lot: dict) -> str:
+    # Prépare la ligne de résumé pour un lot
+    unit_price = compute_unit_price(lot["total"], lot["weight"])
+    return f"{lot['name']} : {unit_price:.0f} FCFA/kg"
+
+
+def main() -> None:
+    lot = {"name": "Lot Bobo-04", "total": 45000, "weight": 0}
+    print(summarize_lot(lot))
+
+
+main()
+```
+
+```text
+ZeroDivisionError: division by zero
+```
+
+Cette ligne est la dernière du message d'erreur. Voici le traceback complet relevé le 17 décembre 2026 sous Python 3.13 :
+
+```text
+Traceback (most recent call last):
+  File "karite_lot.py", line 17, in <module>
+    main()
+    ~~~~^^
+  File "karite_lot.py", line 14, in main
+    print(summarize_lot(lot))
+          ~~~~~~~~~~~~~^^^^^
+  File "karite_lot.py", line 8, in summarize_lot
+    unit_price = compute_unit_price(lot["total"], lot["weight"])
+  File "karite_lot.py", line 3, in compute_unit_price
+    return total_fcfa / weight_kg
+           ~~~~~~~~~~~^~~~~~~~~~~
+ZeroDivisionError: division by zero
+```
+
+La dernière ligne indique `ZeroDivisionError: division by zero`. La dernière frame pointe vers `compute_unit_price`, à la ligne 3. Python affiche des `~` sous les opérandes et un `^` sous `/` (`~~~~~~~~~~~^~~~~~~~~~~`). En remontant vers `summarize_lot` puis `main`, tu vois que `weight` vaut `0`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : cibler la bonne clé grâce aux repères">
+
+Dans un rapport de ventes à Dakar, chaque commande contient un dictionnaire imbriqué. Une des deux clés attendues manque sur une ligne à deux accès.
+
+```python title="commandes_dakar.py"
+def get_city_label(order: dict) -> str:
+    # Lit la ville du client dans la fiche imbriquée
+    return order["client"]["city"].upper()
+
+
+order = {"id": 102, "client": {"name": "Fatou"}}
+print(get_city_label(order))
+```
+
+```text
+KeyError: 'city'
+```
+
+Cette ligne est la dernière du message d'erreur. Voici le traceback complet relevé le 17 décembre 2026 sous Python 3.13 :
+
+```text
+Traceback (most recent call last):
+  File "commandes_dakar.py", line 7, in <module>
+    print(get_city_label(order))
+          ~~~~~~~~~~~~~~^^^^^^^
+  File "commandes_dakar.py", line 3, in get_city_label
+    return order["client"]["city"].upper()
+           ~~~~~~~~~~~~~~~^^^^^^^^
+KeyError: 'city'
+```
+
+Sous `return order["client"]["city"].upper()`, Python souligne `order["client"]` avec des `~` et pointe `["city"]` avec des `^`. Tu n'as pas à deviner si le problème vient de `"client"` ou de `"city"`. Les repères et la dernière ligne désignent `'city'` sans doute possible.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : quand la vraie cause est plus haut dans la pile">
+
+Mariam lit des montants saisis au clavier ou issus d'un fichier texte. Une chaîne vide arrive dans une fonction de conversion et fait planter le calcul.
+
+```python title="conversion_montant.py"
+def parse_amount(raw_text: str) -> int:
+    # Convertit une chaîne nettoyée en entier
+    return int(raw_text.strip())
+
+
+def compute_weekly_total(amounts: list[str]) -> int:
+    # Additionne tous les montants de la semaine
+    total = 0
+    for item in amounts:
+        total += parse_amount(item)
+    return total
+
+
+weekly_entries = ["12500", "8000", "", "15000"]
+print(compute_weekly_total(weekly_entries))
+```
+
+```text
+ValueError: invalid literal for int() with base 10: ''
+```
+
+Cette ligne est la dernière du message d'erreur. Voici le traceback complet relevé le 17 décembre 2026 sous Python 3.13 :
+
+```text
+Traceback (most recent call last):
+  File "conversion_montant.py", line 15, in <module>
+    print(compute_weekly_total(weekly_entries))
+          ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "conversion_montant.py", line 10, in compute_weekly_total
+    total += parse_amount(item)
+             ~~~~~~~~~~~~^^^^^^
+  File "conversion_montant.py", line 3, in parse_amount
+    return int(raw_text.strip())
+ValueError: invalid literal for int() with base 10: ''
+```
+
+La dernière frame indique `parse_amount`, sur `int(raw_text.strip())`. Pourtant, le code de `parse_amount` n'a pas de bug. Cette fonction ne sait simplement pas convertir `''` en entier. En remontant vers `compute_weekly_total` puis `<module>`, tu vois que `weekly_entries` contient une chaîne vide. Il faudra donc la filtrer avant la conversion.
+
+</Exemple>
+
+<Erreur titre="Lire le traceback par le haut">
+
+Tu vois d'abord `File "karite_lot.py", line 17, in <module>` tout en haut du message. Tu cherches alors une erreur à la ligne 17 alors qu'elle est valide.
+
+**Cause** : Python place l'appel le plus ancien en haut et le point de rupture en bas (`most recent call last`).
+
+**Correction** : commence toujours par la dernière ligne, puis lis la frame juste au-dessus. Remonte seulement si besoin.
+
+</Erreur>
+
+<Erreur titre="Chercher une SyntaxError uniquement sur la ligne du curseur">
+
+Python affiche `SyntaxError` sur une ligne qui te semble pourtant bien écrite.
+
+**Cause** : l'analyseur signale l'endroit où il voit que la syntaxe ne colle plus[^python-doc-tutorial-errors]. Par exemple, tu oublies parfois une virgule entre deux éléments d'une liste multi-ligne. Le curseur `^` pointe alors un élément alors que la virgule manquait juste au-dessus.
+
+**Correction** : inspecte toujours la ligne indiquée par `^` **et** la ligne juste au-dessus.
+
+</Erreur>
+
+<MiniExercice id="lire-erreur-1">
+
+Lis ce traceback relevé le 17 décembre 2026 sous Python 3.13. Réponds ensuite aux trois questions sans lancer Python :
+1. Quel est le type d'exception et son message ?
+2. Dans quelle fonction et à quelle ligne l'exécution s'est-elle arrêtée ?
+3. Quelle fonction a appelé celle qui a planté ?
+
+```text
+Traceback (most recent call last):
+  File "marche.py", line 14, in <module>
+    print(format_summary(sales))
+          ~~~~~~~~~~~~~~^^^^^^^
+  File "marche.py", line 9, in format_summary
+    total = sum_prices(sales)
+  File "marche.py", line 4, in sum_prices
+    total += item["price_fcfa"]
+             ~~~~^^^^^^^^^^^^^^
+KeyError: 'price_fcfa'
+```
+
+<Solution>
+
+1. Le type est `KeyError` et le message est `'price_fcfa'` (clé absente de `item`). On le lit sur la toute dernière ligne.
+2. L'exécution s'est arrêtée dans `sum_prices`, à la ligne 4 du fichier `marche.py`. La dernière frame juste au-dessus de `KeyError` montre `item["price_fcfa"]`.
+3. C'est la fonction `format_summary` (frame précédente, ligne 9) qui a appelé `sum_prices(sales)`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="lire-erreur-2">
+
+Exécute ce script de facturation pour une boutique d'Abidjan. Observe le traceback produit et repère pourquoi l'erreur apparaît dans `apply_discount`. Corrige ensuite le code pour afficher le total final (`14000`).
+
+```python title="facture_abidjan.py"
+def apply_discount(price: int, discount: int) -> int:
+    # Retire la remise du prix initial
+    return price - discount
+
+
+def compute_bill(prices: list[int], discount: int) -> int:
+    # Calcule le montant total après remise
+    subtotal = sum(prices)
+    return apply_discount(subtotal, discount)
+
+
+items = [6500, 7500]
+print(compute_bill(items, None))
+```
+
+```text
+TypeError: unsupported operand type(s) for -: 'int' and 'NoneType'
+```
+
+<Solution>
+
+La dernière ligne indique `TypeError: unsupported operand type(s) for -: 'int' and 'NoneType'`. La dernière frame montre `return price - discount` dans `apply_discount`. Python ne peut pas soustraire `None` à un entier. En remontant vers `compute_bill` puis `<module>`, tu vois que `compute_bill(items, None)` a transmis `None`.
+
+Pour corriger l'appel sans remise, passe `0` au lieu de `None` :
+
+```python title="facture_abidjan_corrige.py"
+def apply_discount(price: int, discount: int) -> int:
+    # Retire la remise du prix initial
+    return price - discount
+
+
+def compute_bill(prices: list[int], discount: int) -> int:
+    # Calcule le montant total après remise
+    subtotal = sum(prices)
+    return apply_discount(subtotal, discount)
+
+
+items = [6500, 7500]
+print(compute_bill(items, 0))
+```
+
+```text
+14000
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une `SyntaxError` bloque avant l'exécution et n'affiche pas de traceback ; une exception survient pendant l'exécution.
+- Lis toujours un traceback de bas en haut : d'abord la dernière ligne, puis la dernière frame juste au-dessus.
+- Chaque frame indique le fichier, la ligne, la fonction et le code. Depuis Python 3.11, des repères `~` et `^` soulignent l'expression fautive.
+- Remonte la pile d'appels vers l'appelant lorsque la dernière fonction a reçu une mauvaise valeur.
+
+</Notion>
+
+[^python-doc-tutorial-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-traceback]: Python Software Foundation, [« traceback — Print or retrieve a stack traceback — Python 3.15.3 documentation »](https://docs.python.org/3/library/traceback.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-311]: Python Software Foundation, [« What’s New In Python 3.11 — Python 3.15.3 documentation »](https://docs.python.org/3/whatsnew/3.11.html) (anglais), consultée le 17 décembre 2026.

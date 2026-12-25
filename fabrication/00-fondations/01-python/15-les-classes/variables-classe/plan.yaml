@@ -1,0 +1,56 @@
+lecon: "0.1/variables-classe"
+objectif: "Distinguer une variable de classe d'une variable d'instance, expliquer la recherche d'attribut (instance puis classe) et le masquage par réaffectation, et éviter le piège des variables de classe mutables."
+probleme_de_depart: "Au marché Sandaga à Dakar, Fatou gère plusieurs plateaux de beignets. Tous ses plateaux partagent la même devise (FCFA) et le même taux de remise du jour, mais chacun a son propre parfum et son propre stock. Si Ibrahima copie ces valeurs communes dans chaque objet, il doit modifier tous les plateaux un par un quand la remise change ; à l'inverse, s'il met une liste de ventes directement dans la classe, tous les plateaux mélangent leurs ventes."
+idee_cle: "Une variable de classe appartient à l'espace de nommage de la classe et est partagée par toutes ses instances, alors qu'une variable d'instance est propre à chaque objet : quand tu lis obj.attr, Python cherche d'abord sur l'instance puis dans la classe, mais quand tu écris obj.attr = ..., il crée un attribut sur cette instance qui masque celui de la classe."
+mecanisme:
+  - "Une variable définie directement dans le bloc class (hors méthode) vit dans l'espace de nommage de la classe : c'est une variable de classe, partagée par toutes les instances."
+  - "Une variable définie sur self dans __init__ (ou sur l'objet) vit uniquement sur cette instance : c'est une variable d'instance, propre à chaque objet."
+  - "Quand tu lis stand.attr, Python cherche d'abord attr sur l'instance stand ; s'il ne le trouve pas, il remonte chercher dans la classe (via __class__)."
+  - "Quand tu affectes Classe.attr = nouvelle_valeur, tu modifies la variable de classe : toutes les instances qui n'ont pas leur propre attr voient aussitôt la nouvelle valeur."
+  - "Quand tu affectes stand.attr = nouvelle_valeur sur une instance, Python ne modifie pas la classe : il crée un nouvel attribut d'instance sur stand qui masque désormais la variable de classe pour cet objet."
+  - "Le piège survient avec un objet mutable (liste ou dictionnaire) placé en variable de classe : appeler self.sales.append(...) ne réaffecte pas l'attribut, donc Python trouve la liste de la classe et la modifie en place pour toutes les instances."
+  - "La règle sûre consiste à réserver les variables de classe aux constantes ou valeurs immuables partagées, et à créer toute collection mutable dans __init__ avec self.attribut = []."
+analogie:
+  image: "Le tableau des prix affiché au-dessus de l'étal de Fatou au marché Sandaga (la variable de classe, lue par tous les clients et vendeurs), face au carnet individuel de chaque vendeur (la variable d'instance)."
+  limite: "Si un vendeur colle un post-it de prix sur son propre carnet, il ne lit plus le tableau commun (masquage) ; en revanche, si tout le monde écrit dans un cahier commun accroché au tableau (objet mutable), chacun modifie les notes des autres."
+schema:
+  montre: "L'ordre de recherche d'attribut de l'instance vers la classe, et la différence entre lire un attribut partagé, le masquer sur une instance, et modifier la classe."
+  elements:
+    - "Classe BeignetStand (currency='FCFA', discount=0)"
+    - "Instance stand_1 (flavor='mil', stock=30)"
+    - "Instance stand_2 (flavor='niébé', discount=50)"
+    - "Lecture stand_1.discount -> cherche stand_1 -> remonte vers classe -> 0"
+    - "Lecture stand_2.discount -> trouve sur stand_2 (masque la classe) -> 50"
+    - "Affectation stand_2.discount = 50 crée l'attribut sur stand_2 seul"
+exemples:
+  - description: "Exemple 1 : variable de classe partagée (currency, discount_rate) vs variables d'instance (flavor, stock), modification globale via la classe et masquage local sur une seule instance."
+    langage: python
+    executable: true
+  - description: "Exemple 2 : le piège de la variable de classe mutable (sales_log = [] partagé entre deux stands à Dakar) puis la correction propre dans __init__ (self.sales_log = [])."
+    langage: python
+    executable: true
+erreurs:
+  - symptome: "Toutes les instances affichent les mêmes éléments dans une liste ou un dictionnaire (ex. stand_1.sales_log contient les ventes de stand_2)."
+    cause: "La collection mutable a été déclarée directement dans la classe (sales_log = []) au lieu d'être créée dans __init__ ; append() modifie cet objet unique partagé."
+    correction: "Initialiser une nouvelle liste pour chaque instance dans __init__ : self.sales_log = []."
+  - symptome: "Après avoir écrit stand_1.discount = 100, modifier BeignetStand.discount = 50 ne change plus stand_1.discount."
+    cause: "L'affectation stand_1.discount = 100 a créé un attribut d'instance sur stand_1, qui est désormais trouvé avant celui de la classe."
+    correction: "Pour changer la valeur commune de toutes les instances, modifier via la classe (BeignetStand.discount = 50) et ne pas réaffecter sur l'instance (ou supprimer l'attribut d'instance avec del stand_1.discount si besoin)."
+mini_exercices:
+  - consigne: "Écrire une classe MobileMoneyAgent avec une variable de classe fee_rate = 0.01 et deux variables d'instance (name, city), créer deux agents (Moussa à Dakar et Awa à Abidjan), appliquer une remise locale fee_rate = 0.005 à Awa puis changer le tarif général à 0.015 et prédire les deux taux affichés."
+    reponse: "Awa garde 0.005 car elle a son propre attribut d'instance qui masque la classe ; Moussa affiche 0.015 car il lit toujours la variable de classe."
+  - consigne: "Repérer et corriger le bug dans une classe OrderBook qui définit orders = [] au niveau de la classe et ajoute des commandes via self.orders.append(item)."
+    reponse: "Déplacer self.orders = [] dans def __init__(self, ...): pour que chaque carnet reçoive sa propre liste."
+a_retenir:
+  - "Une variable de classe (définie dans class) est partagée par toutes les instances ; une variable d'instance (définie sur self) est propre à chaque objet."
+  - "Lors d'une lecture (obj.attr), Python cherche d'abord sur l'instance, puis dans sa classe."
+  - "Écrire obj.attr = valeur crée un attribut sur cette instance seule et masque la variable de classe pour cet objet."
+  - "Ne mets jamais d'objet mutable (liste, dictionnaire, ensemble) en variable de classe pour stocker des données par objet : initialise-le dans __init__ avec self."
+notions_prealables: ["classes", "init-self", "methodes", "copie-listes", "defaut-modifiable"]
+termes_nouveaux:
+  - terme: "variable de classe"
+    categorie: B
+  - terme: "variable d'instance"
+    categorie: B
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10]
+resume: "Distinction entre variable de classe (partagée) et variable d'instance (propre à chaque objet), priorité de l'instance lors de la recherche d'attribut, masquage par réaffectation sur l'instance et piège des objets mutables en variable de classe."

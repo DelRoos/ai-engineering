@@ -6,7 +6,7 @@ les pages. Le fichier liste aussi les termes en gras absents du glossaire et les
 commandes qui ne disent pas quand elles ont été relevées.
 
 Usage :
-    python outils/production/tableau_faits.py <dossier de la leçon dans le dépôt de fabrication>
+    python outils/production/tableau_faits.py <dossier de la leçon dans le dossier `fabrication/`>
 
 Écrit <dossier>/audits/tableau-faits.md et affiche son chemin.
 """

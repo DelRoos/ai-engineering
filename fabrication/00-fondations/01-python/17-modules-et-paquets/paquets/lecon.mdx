@@ -1,0 +1,264 @@
+<Notion id="paquets" titre="Créer un paquet : __init__.py">
+
+À Daloa, Mariam et Koffi gèrent le logiciel de leur coopérative de cacao. Au début, tout tenait dans un seul script. Puis ils ont découpé leur code en plusieurs fichiers Python. Mais leur dossier racine compte maintenant dix fichiers mélangés : prix, taxes, reçus, sauvegarde CSV et alertes. Comment ranger ces modules dans des sous-dossiers par thème sans casser leurs imports ?
+
+### Ranger ses modules dans un package
+
+Pour organiser un projet qui grandit, Python propose le **package** (en français : paquet). Un package regroupe plusieurs modules dans un dossier. Il leur donne des noms séparés par des points, comme `coop_app.billing.pricing`[^python-tutorial-packages]. Les modules séparent déjà les variables globales de deux fichiers. De même, les noms pointés évitent les conflits entre modules de projets différents[^python-tutorial-packages].
+
+Tu peux voir un package comme un classeur à intercalaires sur le bureau de la coopérative. La couverture porte le nom du dossier principal. Chaque intercalaire porte le nom d'un sous-dossier, appelé **sous-package** (*subpackage*). Les fiches à l'intérieur sont les fichiers `.py`, c'est-à-dire les modules. Mais l'analogie s'arrête vite. Python ne lit pas seulement une étiquette : il exécute un fichier spécial dès qu'il ouvre le classeur.
+
+En fait, Python considère tout module muni d'un attribut `__path__` comme un package[^python-ref-import]. En pratique, Python définit deux sortes de packages[^python-ref-import]. Un **package régulier** (*regular package*) est un dossier qui contient un fichier nommé **`__init__.py`**[^python-ref-import]. Un **namespace package** (en français : package d'espace de nommage) n'a pas de `__init__.py` et peut regrouper plusieurs emplacements[^python-ref-import].
+
+### Le rôle clé du fichier `__init__.py`
+
+Le fichier `__init__.py` est nécessaire pour que Python traite un dossier comme un package régulier[^python-tutorial-packages]. Cette règle protège aussi ton projet contre un piège discret. Suppose que tu crées un simple dossier de données nommé `string` sans `__init__.py`. Python ne le prend pas pour un package. Ce dossier ne masque donc pas le vrai module `string`[^python-tutorial-packages]. À l'inverse, y placer un `__init__.py` le transformerait en package et masquerait le module `string` de Python.
+
+Lors du premier import d'un package régulier, Python exécute le code de `__init__.py`[^python-ref-import]. Les variables, fonctions ou classes définies dedans entrent alors dans l'espace de nommage du package[^python-ref-import]. Quand tu importes un sous-package comme `coop_app.billing`, Python avance étape par étape. Il exécute d'abord `coop_app/__init__.py`, puis `coop_app/billing/__init__.py`[^python-ref-import].
+
+Dans le cas le plus simple, `__init__.py` reste un fichier vide[^python-tutorial-packages]. Tu peux aussi y placer du code d'initialisation ou y indiquer les noms à exporter[^python-tutorial-packages]. Par exemple, beaucoup d'auteurs y réexportent les fonctions principales du package avec `from .billing.pricing import bag_total`. Cela permet aux utilisateurs d'écrire `from coop_app import bag_total` au lieu d'un long chemin. Chaque module garde son code rangé, tout en offrant une entrée simple.
+
+De son côté, un namespace package est une fonctionnalité avancée[^python-tutorial-packages]. Il permet de répartir les sous-dossiers d'un même package à plusieurs endroits sur le disque ou dans des archives[^python-ref-import]. Pour tes projets courants, crée toujours un fichier `__init__.py` dans chaque dossier de code. Ta structure reste explicite et évite les mauvaises surprises.
+
+![Structure du package coop_app avec __init__.py, ses sous-packages billing et storage, et les imports absolu et relatif](./assets/paquets-schema.svg)
+
+<Exemple titre="Exemple 1 : créer un mini-package avec __init__.py">
+
+Voici comment Python crée un package régulier dès qu'un dossier contient `__init__.py`, puis exécute ce fichier au premier import.
+
+```python title="demo_package.py"
+from pathlib import Path
+import sys
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    pkg = root / "coop_app"
+    pkg.mkdir()
+
+    # Création du fichier d'initialisation du package
+    (pkg / "__init__.py").write_text(
+        'COOP_CITY = "Daloa"\n'
+        'print("Initialisation de coop_app")\n',
+        encoding="utf-8",
+    )
+
+    sys.path.insert(0, str(root))
+    import coop_app
+
+    print("Ville :", coop_app.COOP_CITY)
+    print("A un __path__ :", hasattr(coop_app, "__path__"))
+```
+
+```text
+Initialisation de coop_app
+Ville : Daloa
+A un __path__ : True
+```
+
+Ici, `tempfile.TemporaryDirectory()` crée un dossier d'essai effacé à la fin du bloc `with`. Ensuite, `sys.path.insert(0, str(root))` ajoute ce dossier aux chemins où Python cherche les packages. Dès `import coop_app`, Python exécute `__init__.py`, affiche le message et attache `__path__` à `coop_app`.
+
+</Exemple>
+
+### Importer des sous-modules : absolu ou relatif
+
+Une fois ton package structuré, tu peux importer un sous-module de trois façons[^python-tutorial-packages] :
+
+- `import coop_app.billing.pricing` : charge le sous-module, mais oblige à écrire son nom complet à chaque appel[^python-tutorial-packages].
+- `from coop_app.billing import pricing` : charge le sous-module et permet d'écrire `pricing.bag_total(...)`[^python-tutorial-packages].
+- `from coop_app.billing.pricing import bag_total` : importe directement la fonction dans ton espace de nommage[^python-tutorial-packages].
+
+Quand tu écris `from package import item`, Python suit un ordre précis. Il vérifie d'abord si `item` est déjà défini dans `__init__.py`[^python-tutorial-packages]. Sinon, il cherche un sous-module ou un sous-package nommé `item`[^python-tutorial-packages]. Avec `import a.b.c`, chaque nom avant le dernier doit être un package[^python-tutorial-packages]. Le dernier élément peut être un module ou un package, mais jamais une fonction, une classe ou une variable[^python-tutorial-packages].
+
+À l'intérieur d'un même package, deux modules s'appellent souvent l'un l'autre. Tu as alors le choix entre deux styles :
+
+1. Un **import absolu** (*absolute import*) part du nom du package racine. Par exemple, tu écris `from coop_app.storage import csv_store`[^python-tutorial-packages]. PEP 8 recommande ce style par défaut. Il est plus lisible et donne de meilleurs messages d'erreur si les chemins d'import sont mal réglés[^pep-0008].
+2. Un **import relatif** (*relative import*) utilise des points en tête pour viser un module voisin ou parent[^python-ref-import]. PEP 8 accepte les imports relatifs explicites dans une arborescence profonde. Ils évitent alors de répéter un long chemin de package[^pep-0008]. Un seul point (`.`) désigne le package courant. Deux points (`..`) remontent d'un niveau vers le package parent[^python-ref-import]. Trois points (`...`) remontent de deux niveaux, et ainsi de suite[^python-ref-simple-stmts]. Ainsi, depuis `coop_app/billing/taxes.py`, `from . import pricing` importe le module voisin. Et `from ..storage import csv_store` remonte à `coop_app` avant d'ouvrir `storage`[^python-tutorial-packages].
+
+Respecte deux règles strictes pour les imports relatifs. D'abord, ils exigent la forme `from .module import nom` (ou `from .. import ...`). Écrire `import .pricing` est interdit par Python[^python-ref-import]. Ensuite, ils dépendent du nom du package auquel appartient le module[^python-tutorial-packages]. Un fichier lancé directement comme script principal n'a pas de package. Il doit donc toujours utiliser des imports absolus[^python-tutorial-packages].
+
+### Contrôler `from package import *` avec `__all__`
+
+Que fait Python si quelqu'un écrit `from coop_app.billing import *` ? Contrairement à une idée reçue, il ne scanne pas le dossier pour charger tous les fichiers `.py`[^python-tutorial-packages].
+
+Si **`__all__`** (la liste officielle des noms exportés) manque dans `__init__.py`, Python importe seulement le package. Il charge alors uniquement les noms publics déjà définis ou chargés dans le package[^python-tutorial-packages]. Un nom public est un nom qui ne commence pas par un tiret bas `_`[^python-ref-simple-stmts].
+
+Pour exporter certains sous-modules avec `*`, l'auteur définit la liste `__all__` dans `__init__.py`[^python-tutorial-packages]. Par exemple, il écrit `__all__ = ["pricing", "taxes"]`[^python-tutorial-packages]. Attention toutefois à un piège courant. Si `__init__.py` définit une fonction du même nom qu'un sous-module, ce nom local masque le sous-module[^python-tutorial-packages]. De plus, PEP 8 et la documentation Python déconseillent `from ... import *` en production[^python-tutorial-packages][^pep-0008]. Cette syntaxe cache l'origine des noms et gêne la lecture du code[^pep-0008].
+
+<Exemple titre="Exemple 2 : sous-packages, imports relatif et __all__">
+
+Ce script crée l'arborescence de `coop_app` avec deux sous-packages (`billing` et `storage`). Il teste un import relatif interne et vérifie l'effet réel de `__all__` lors de `from coop_app.billing import *`.
+
+```python title="demo_subpackages.py"
+from pathlib import Path
+import sys
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    billing = root / "coop_app" / "billing"
+    storage = root / "coop_app" / "storage"
+    billing.mkdir(parents=True)
+    storage.mkdir(parents=True)
+
+    (root / "coop_app" / "__init__.py").write_text("", encoding="utf-8")
+    (storage / "__init__.py").write_text("", encoding="utf-8")
+    (storage / "csv_store.py").write_text(
+        'def format_line(label: str, amount: int) -> str:\n    return f"{label};{amount}"\n',
+        encoding="utf-8",
+    )
+    (billing / "__init__.py").write_text('__all__ = ["pricing", "taxes"]\n', encoding="utf-8")
+    (billing / "pricing.py").write_text(
+        "def bag_total(count: int, unit_price: int) -> int:\n    return count * unit_price\n",
+        encoding="utf-8",
+    )
+    (billing / "taxes.py").write_text(
+        "from . import pricing\n"
+        "from ..storage import csv_store\n\n"
+        "def billed_line(label: str, count: int, unit_price: int) -> str:\n"
+        "    return csv_store.format_line(label, pricing.bag_total(count, unit_price))\n",
+        encoding="utf-8",
+    )
+
+    sys.path.insert(0, str(root))
+    from coop_app.billing import *
+
+    print(taxes.billed_line("Cacao Daloa", 10, 45_000))
+    print("pricing importé :", "pricing" in globals())
+```
+
+```text
+Cacao Daloa;450000
+pricing importé : True
+```
+
+Dans cet exemple, `taxes.py` importe `pricing` avec un point (`.`) car ils partagent `billing`. Il remonte d'un niveau avec deux points (`..`) pour atteindre `storage.csv_store`. Grâce à `__all__`, `from coop_app.billing import *` rend `taxes` et `pricing` disponibles et affiche `Cacao Daloa;450000`. La fonction intégrée `globals()` renvoie le dictionnaire des noms définis au niveau global.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège du masquage dans __init__.py">
+
+Tu définis parfois une variable ou une fonction dans `__init__.py` avec le nom d'un sous-module. Dans ce cas, Python utilise ce nom local et masque le fichier du sous-module.
+
+```python title="demo_shadowing.py"
+from pathlib import Path
+import sys
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    pkg = root / "coop_demo"
+    pkg.mkdir()
+
+    (pkg / "pricing.py").write_text(
+        "def bag_total(count: int) -> int:\n"
+        "    return count * 45_000\n",
+        encoding="utf-8",
+    )
+    # Cette fonction porte le même nom que le fichier pricing.py
+    (pkg / "__init__.py").write_text(
+        "def pricing() -> str:\n"
+        '    return "Fonction locale dans __init__.py"\n',
+        encoding="utf-8",
+    )
+
+    sys.path.insert(0, str(root))
+    from coop_demo import pricing
+
+    print(type(pricing))
+    print(pricing())
+```
+
+```text
+<class 'function'>
+Fonction locale dans __init__.py
+```
+
+Comme `pricing` existe déjà dans `coop_demo/__init__.py`, Python ne charge pas le fichier `pricing.py`. Il importe la fonction locale à la place.
+
+</Exemple>
+
+<Erreur titre="ImportError: attempted relative import with no known parent package">
+
+**Symptôme :** Python lève `ImportError: attempted relative import with no known parent package` quand tu lances `python coop_app/billing/taxes.py`.
+
+**Cause :** Ce fichier contient un import relatif (`from . import pricing`). Lancé directement comme script principal, il n'est rattaché à aucun package parent[^python-tutorial-packages].
+
+**Correction :** Utilise des imports absolus dans tout fichier lancé directement[^python-tutorial-packages]. Exécute plutôt ton code depuis un script externe qui importe le package, placé au-dessus du dossier `coop_app`.
+
+</Erreur>
+
+<Erreur titre="Un sous-module manque après from mon_package import *">
+
+**Symptôme :** Tu écris `from coop_app.storage import *`. Ensuite, Python lève `NameError: name 'csv_store' is not defined` quand tu appelles `csv_store.format_line(...)`.
+
+**Cause :** `storage/__init__.py` est vide et ne définit pas `__all__`. Python n'importe pas automatiquement les fichiers présents dans le dossier[^python-tutorial-packages].
+
+**Correction :** Évite `import *`[^pep-0008]. Écris un import explicite : `from coop_app.storage import csv_store`.
+
+</Erreur>
+
+<MiniExercice id="paquets-1">
+
+Un package `coop_app` contient un fichier `__init__.py` vide et deux sous-modules `pricing.py` et `receipts.py`. Un script neuf exécute uniquement `from coop_app import *`, puis tente d'utiliser `pricing`. Que se passe-t-il ?
+
+<Solution>
+
+Python lève une `NameError`. Le fichier `__init__.py` est vide et ne définit pas `__all__`. L'instruction `from coop_app import *` initialise seulement `coop_app` en interne. Elle ne lie ni `coop_app`, ni `pricing`, ni `receipts` dans ton espace courant[^python-tutorial-packages]. Remplace cette ligne par `from coop_app import pricing`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="paquets-2">
+
+Écris un script autonome qui crée un package `mini_coop`. Place dedans un `__init__.py` vide et un module `calc.py` avec `bag_total(count, price)`. Importe ensuite `calc` avec un import absolu et affiche le total pour `12` sacs à `45 000 FCFA`.
+
+<Solution>
+
+```python title="exo_paquet.py"
+from pathlib import Path
+import sys
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    pkg = root / "mini_coop"
+    pkg.mkdir()
+
+    # Package régulier avec __init__.py vide
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "calc.py").write_text(
+        "def bag_total(count: int, price: int) -> int:\n"
+        "    return count * price\n",
+        encoding="utf-8",
+    )
+
+    sys.path.insert(0, str(root))
+    from mini_coop import calc
+
+    print(calc.bag_total(12, 45_000))
+```
+
+```text
+540000
+```
+
+Le fichier `__init__.py` permet à Python de reconnaître `mini_coop` comme un package régulier. L'import absolu `from mini_coop import calc` charge le sous-module et affiche `540000`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un package régulier est un dossier muni d'un fichier `__init__.py` (même vide), exécuté au premier import[^python-tutorial-packages][^python-ref-import].
+- Un dossier sans `__init__.py` forme un namespace package pour répartir un package sur plusieurs emplacements[^python-tutorial-packages][^python-ref-import].
+- PEP 8 recommande les imports absolus (`from mon_package.sous_module import ...`), plus lisibles et plus clairs en cas d'erreur[^pep-0008].
+- Les imports relatifs (`from .` et `from ..`) fonctionnent uniquement dans un package, jamais dans le script principal[^python-tutorial-packages][^python-ref-import].
+- La liste `__all__` dans `__init__.py` contrôle `from package import *`, mais PEP 8 et la documentation déconseillent `import *` en production[^python-tutorial-packages][^pep-0008].
+
+</Notion>
+
+[^python-tutorial-packages]: Python Software Foundation, [« 6. Modules — The Python Tutorial »](https://docs.python.org/3/tutorial/modules.html) (anglais), consultée le 17 décembre 2026.
+[^python-ref-import]: Python Software Foundation, [« 5. The import system — The Python Language Reference »](https://docs.python.org/3/reference/import.html) (anglais), consultée le 17 décembre 2026.
+[^python-ref-simple-stmts]: Python Software Foundation, [« 7. Simple statements — The Python Language Reference »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 17 décembre 2026.
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.

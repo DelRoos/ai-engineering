@@ -1,0 +1,245 @@
+<Notion id="lambda" titre="Les fonctions anonymes : lambda">
+
+Au marché de Sandaga, Fatou vend des beignets, du bissap et du gingembre. Le soir, son neveu Ibrahima note chaque vente dans une liste de tuples. Chaque tuple contient le produit, la quantité et le prix unitaire en FCFA. Il veut classer ces ventes par recette totale pour voir ce qui rapporte le plus.
+
+Au chapitre 6, tu as vu que `sorted()` accepte une **clé de tri** (*key*) via `key=`. Ce paramètre attend une fonction, comme tu le verras aussi à la leçon suivante. Mais écrire une fonction complète avec `def` juste pour multiplier deux nombres semble lourd à Ibrahima. Cette fonction ne sert qu'une seule fois, à cet endroit précis. Ne peut-on pas écrire cette petite règle directement dans l'appel à `sorted()` ?
+
+### Qu'est-ce qu'une fonction anonyme ?
+
+Python propose le mot-clé **lambda** pour créer de petites fonctions sans nom. On les appelle des **fonctions anonymes** (*anonymous functions*)[^python-doc-controlflow-en][^python-doc-controlflow-fr]. Une fonction anonyme s'écrit en une seule ligne, directement là où tu en as besoin.
+
+Pense à un post-it collé sur un dossier du comptoir. Tu y notes une consigne courte pour une tâche immédiate, puis tu jettes le papier. À l'inverse, une fonction écrite avec `def` ressemble à une fiche officielle rangée dans un classeur avec un titre.
+
+Cette analogie a une limite importante. Contrairement à un bout de papier, une fonction `lambda` reste un véritable objet fonction en Python[^python-ref-expressions]. Elle vit en mémoire et accepte des paramètres. Elle peut aussi tourner des milliers de fois pendant un tri.
+
+### Comment fonctionne `lambda` ?
+
+La syntaxe suit toujours le même modèle. On écrit le mot-clé `lambda`, une liste optionnelle de paramètres, deux-points, puis une seule expression[^python-ref-expressions].
+
+En code, cela donne `lambda parametres: expression`. Regarde ce qui disparaît par rapport à `def`. Il n'y a ni nom de fonction, ni parenthèses obligatoires autour des paramètres, ni mot-clé `return`.
+
+Voici comment Python lit cette ligne étape par étape. D'abord, il crée un objet fonction en mémoire sans lui attacher de nom dans ton script. Ensuite, quand une autre fonction appelle cette `lambda`, Python lui passe les arguments demandés. Enfin, il évalue l'expression à droite des deux-points et renvoie automatiquement le résultat[^python-ref-expressions].
+
+Tu n'écris donc jamais `return` dans une `lambda`. Techniquement, c'est un raccourci d'écriture, appelé sucre syntaxique, pour une définition de fonction normale[^python-doc-controlflow-en].
+
+En interne, cette fonction sans nom se comporte comme une fonction `def` dont le nom générique serait `<lambda>`[^python-ref-expressions]. Elle peut recevoir zéro, un ou plusieurs paramètres séparés par des virgules. Par exemple, `lambda a, b: a + b` renvoie la somme de ses deux arguments. À l'inverse, `lambda: "Bonjour"` ne prend aucun paramètre et renvoie toujours la même chaîne. Comme une fonction imbriquée, elle peut aussi lire les variables définies dans la portée englobante[^python-doc-controlflow-en].
+
+Prenons un exemple concret de ce qui se passe pendant `sorted(sales, key=lambda sale: sale[1] * sale[2])`. Python parcourt la liste `sales` élément par élément. Pour le premier tuple, il appelle la `lambda`, obtient la recette, et la garde comme clé. Il répète l'opération pour chaque tuple, puis trie la liste selon ces clés calculées.
+
+![Flux d'exécution d'une fonction lambda : les paramètres entrent à gauche, passent dans une expression unique sans return au centre, et produisent un résultat renvoyé automatiquement à droite, sans nom ni instruction ni annotation](./assets/lambda-schema.svg)
+
+### Ce qu'une `lambda` interdit
+
+Cette concision a un prix strict. Une fonction `lambda` est limitée par la grammaire à une seule expression[^python-doc-controlflow-en]. Elle ne peut contenir aucune instruction (*statement*) ni aucune annotation de type[^python-ref-expressions].
+
+Tu ne peux donc pas y mettre de boucle `for` ni d'affectation avec `=`. Les blocs `if` sur plusieurs lignes et les instructions `try` ou `raise` sont aussi interdits. Tu peux seulement y placer une expression unique. Par exemple, un calcul, un appel de fonction ou une expression conditionnelle (`a if condition else b`) fonctionnent très bien.
+
+De même, tu ne peux pas écrire de **docstring** (chaîne de documentation, vue à la leçon 8) dans une `lambda`. Comme son corps ne contient qu'une expression, il n'y a pas de place pour documenter son rôle. Si ta logique demande plusieurs étapes ou une variable intermédiaire, `lambda` n'est pas le bon outil. Dans ce cas, écris une vraie fonction avec `def`.
+
+### Quand utiliser `lambda`, et quand utiliser `def` ?
+
+Tu peux utiliser une fonction `lambda` partout où Python attend un objet fonction. Son usage le plus courant consiste à passer une règle courte en argument à une autre fonction[^python-doc-controlflow-en]. On la retrouve très souvent avec `sorted()`, `min()` ou `max()`.
+
+Elle sert aussi quand tu veux trier sur plusieurs critères en une fois. Il suffit que l'expression renvoie un tuple, par exemple `(sale[0], sale[2])`. Python compare alors d'abord le premier critère, puis le second en cas d'égalité.
+
+En revanche, ne donne jamais de nom à une `lambda` en l'assignant à une variable. Le guide de style **PEP 8** interdit formellement d'écrire `compute = lambda x: x * 2` et demande d'utiliser `def`[^pep-0008].
+
+Pourquoi cette règle existe-t-elle ? Assigner une `lambda` à une variable efface son seul avantage sur `def`. Cet avantage est justement de pouvoir s'intégrer dans une expression plus grande. De plus, `def` garde le vrai nom dans les `tracebacks` (traces d'appels), au lieu de `<lambda>`[^pep-0008].
+
+<Exemple titre="Trier les ventes de Fatou par recette">
+
+Ibrahima veut trier les ventes de la journée par recette totale décroissante. Chaque vente est un tuple `(produit, quantite, prix_unitaire)`. Il passe une `lambda` à l'argument `key=` de `sorted()`[^python-howto-sorting].
+
+```python title="sort_sales.py"
+sales = [
+    ("beignets", 40, 100),
+    ("bissap", 15, 300),
+    ("gingembre", 12, 350),
+    ("arachides", 25, 200),
+]
+
+# Trier par recette décroissante (quantité * prix unitaire)
+by_revenue = sorted(sales, key=lambda sale: sale[1] * sale[2], reverse=True)
+
+for product, qty, price in by_revenue:
+    print(f"{product} : {qty * price} FCFA")
+```
+
+```text
+arachides : 5000 FCFA
+bissap : 4500 FCFA
+gingembre : 4200 FCFA
+beignets : 4000 FCFA
+```
+
+Pour chaque tuple `sale`, la fonction anonyme calcule `sale[1] * sale[2]`. La fonction `sorted()` compare ces montants. Elle classe les arachides en tête avec `5 000` FCFA, sans avoir écrit une fonction `def` séparée.
+
+</Exemple>
+
+<Exemple titre="Trouver la meilleure vente avec une condition et une portée englobante">
+
+Fatou applique une remise de `500` FCFA sur les commandes qui dépassent `10` unités. Ibrahima cherche la commande qui rapporte le plus net avec `max()`. La `lambda` lit `discount` depuis l'espace englobant et utilise une expression conditionnelle.
+
+```python title="best_order.py"
+orders = [
+    ("Dakar", "bissap", 8, 500),
+    ("Pikine", "beignets", 20, 300),
+    ("Rufisque", "gingembre", 12, 450),
+]
+discount = 500
+
+# Utiliser une expression conditionnelle et la variable englobante discount
+best_order = max(
+    orders,
+    key=lambda order: order[2] * order[3] - (discount if order[2] > 10 else 0),
+)
+
+city, product, qty, price = best_order
+net_total = qty * price - (discount if qty > 10 else 0)
+print(f"Meilleure commande : {city} ({product}) -> {net_total} FCFA")
+```
+
+```text
+Meilleure commande : Pikine (beignets) -> 5500 FCFA
+```
+
+La fonction `max()` appelle la `lambda` sur chacune des trois commandes. Elle retient celle de Pikine, qui atteint `5 500` FCFA après remise. Celle de Rufisque reste à `4 900` FCFA.
+
+</Exemple>
+
+<Exemple titre="Pourquoi PEP 8 interdit d'assigner une lambda à une variable">
+
+Comparons deux fonctions identiques : l'une écrite avec `def`, l'autre assignée avec `lambda` contre l'avis de PEP 8. Regardons le nom que Python affiche pour chacune.
+
+```python title="pep8_name.py"
+def divide_def(amount, count):
+    return amount / count
+
+
+# Mauvaise pratique selon PEP 8 : à éviter
+divide_lambda = lambda amount, count: amount / count
+
+print("Nom avec def :", divide_def.__name__)
+print("Nom avec lambda :", divide_lambda.__name__)
+```
+
+```text
+Nom avec def : divide_def
+Nom avec lambda : <lambda>
+```
+
+L'attribut `__name__` montre la différence immédiate. La fonction `def` porte son vrai nom `divide_def`, alors que l'autre affiche `<lambda>`. Dans un gros programme, un `traceback` plein de `<lambda>` ralentit le repérage d'un bug. Avec `def`, tu sais tout de suite quelle fonction a échoué.
+
+</Exemple>
+
+<Erreur titre="SyntaxError en écrivant return ou = dans une lambda">
+
+**Symptôme** : Python refuse de lancer le script et affiche `SyntaxError: invalid syntax` sur la ligne de ta `lambda`.
+
+**Cause** : tu as écrit le mot-clé `return` ou une affectation avec `=` après les deux-points. Une `lambda` n'accepte qu'une seule expression, jamais d'instruction[^python-ref-expressions].
+
+**Correction** : supprime `return` et garde uniquement le calcul. Si tu as besoin d'une variable intermédiaire, écris une fonction `def`.
+
+```python title="fix_syntax.py"
+items = [("bissap", 300), ("beignets", 100)]
+
+# Faux : lambda item: return item[1]
+# Correct : on écrit directement l'expression à renvoyer
+cheapest = min(items, key=lambda item: item[1])
+print(cheapest)
+```
+
+```text
+('beignets', 100)
+```
+
+</Erreur>
+
+<Erreur titre="TypeError: 'tuple' object is not callable dans sorted()">
+
+**Symptôme** : `sorted()` plante avec `TypeError: 'int' object is not callable` ou `TypeError: 'tuple' object is not callable`.
+
+**Cause** : tu as passé une valeur déjà calculée à `key=` au lieu de lui passer une fonction. Python essaie alors d'appeler cette valeur comme une fonction.
+
+**Correction** : enveloppe ton expression dans `lambda item: ...` pour fournir un objet fonction à `sorted()`.
+
+```python title="fix_key.py"
+prices = [("beignets", 100), ("bissap", 300), ("arachides", 200)]
+
+# Faux : sorted(prices, key=prices[0][1])
+# Correct : key reçoit une fonction lambda
+ordered = sorted(prices, key=lambda item: item[1])
+print(ordered)
+```
+
+```text
+[('beignets', 100), ('arachides', 200), ('bissap', 300)]
+```
+
+</Erreur>
+
+<MiniExercice id="lambda-1">
+
+Dans une épicerie de Cotonou, tu as la liste `stock = [("sucre", 20, 650), ("gari", 12, 400), ("huile", 5, 1200)]`. Chaque tuple contient `(produit, quantite, prix_unitaire)`. Écris un appel à `sorted()` avec une fonction `lambda` pour classer `stock` par valeur totale croissante (`quantite * prix_unitaire`). Affiche ensuite le résultat.
+
+<Solution>
+
+On passe `lambda item: item[1] * item[2]` à l'argument `key=` de `sorted()`. Le paramètre `item` reçoit tour à tour chaque tuple de la liste `stock`. `item[1]` lit la quantité et `item[2]` lit le prix unitaire. Python trie alors la liste selon ce produit.
+
+```python title="exo_lambda_1.py"
+stock = [("sucre", 20, 650), ("gari", 12, 400), ("huile", 5, 1200)]
+ordered_stock = sorted(stock, key=lambda item: item[1] * item[2])
+print(ordered_stock)
+```
+
+```text
+[('gari', 12, 400), ('huile', 5, 1200), ('sucre', 20, 650)]
+```
+
+Le gari vaut `4 800` FCFA. L'huile vaut `6 000` FCFA et le sucre vaut `13 000` FCFA. L'ordre croissant est donc bien respecté.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="lambda-2">
+
+Voici une ligne écrite par un collègue : `apply_fee = lambda amount: amount * 1.02`. Pourquoi enfreint-elle PEP 8, et comment la réécrire proprement ? Vérifie ta réponse en affichant l'attribut `__name__` de ta nouvelle fonction.
+
+<Solution>
+
+Selon PEP 8, il ne faut jamais assigner une `lambda` à une variable. Cela lui fait perdre son vrai nom dans les `tracebacks`. De plus, cela n'apporte aucun avantage par rapport à `def`, car la fonction est déjà nommée. On la remplace donc par une fonction `def` classique.
+
+```python title="exo_lambda_2.py"
+def apply_fee(amount):
+    return amount * 1.02
+
+
+print(apply_fee.__name__)
+print(apply_fee(10000))
+```
+
+```text
+apply_fee
+10200.0
+```
+
+La fonction porte maintenant son vrai nom `apply_fee` et respecte PEP 8.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le mot-clé `lambda` crée une petite fonction anonyme en une seule expression : `lambda parametres: expression`.
+- Python renvoie automatiquement la valeur de l'expression : tu n'écris jamais `return`.
+- Une `lambda` interdit les instructions (`for`, `=`, `return`), les docstrings et les annotations de type.
+- Utilise `lambda` surtout pour passer une règle courte en argument, comme `key=` dans `sorted()`, `min()` ou `max()`.
+- D'après PEP 8, n'assigne jamais une `lambda` à une variable : utilise `def` pour la nommer.
+
+</Notion>
+
+[^python-doc-controlflow-en]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-controlflow-fr]: Python Software Foundation, [« 4. D'autres outils de contrôle de flux — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/controlflow.html) (français), consultée le 16 décembre 2026.
+[^python-ref-expressions]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 16 décembre 2026.
+[^pep-0008]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 16 décembre 2026.
+[^python-howto-sorting]: Python Software Foundation, [« Sorting Techniques — Python 3.15.3 documentation »](https://docs.python.org/3/howto/sorting.html) (anglais), consultée le 16 décembre 2026.

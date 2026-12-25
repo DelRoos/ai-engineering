@@ -1,0 +1,313 @@
+<Notion id="else-finally" titre="Les blocs else et finally">
+
+Au marché de Sandaga, à Dakar, Fatou termine sa journée. Son neveu Ibrahima saisit la recette du soir dans un script Python. Il veut convertir le texte saisi en nombre entier, puis calculer le bénéfice par sac de farine.
+
+S'il place toute cette logique dans un seul bloc `try`, un problème apparaît vite. Une erreur de division par zéro risque de se mélanger avec l'erreur de saisie. De plus, Ibrahima veut afficher un message de clôture à la fin. Il veut aussi verrouiller la caisse, même si le programme plante. Python propose deux clauses optionnelles pour ces besoins : `else` et `finally`.
+
+### Isoler le succès avec `else`
+
+Tu peux ajouter une clause `else` facultative après toutes les clauses `except`[^python-doc-errors]. Python exécute ce bloc `else` si `try` se termine sans lever d'exception ni sortir plus tôt[^python-doc-errors][^python-ref-try].
+
+Plus précisément, Python saute le bloc `else` si `try` exécute un `return`, un `break` ou un `continue`[^python-ref-try]. En clair, `else` ne tourne que lorsque `try` va jusqu'au bout normalement.
+
+Pourquoi ne pas mettre ces lignes directement à la fin du bloc `try` ? Si tu ajoutes du code dans `try`, tes clauses `except` protègent aussi ce code. Tu risques alors d'attraper par accident une exception venue d'ailleurs[^python-doc-errors].
+
+Garder le bloc `try` très court rend ton code plus sûr et plus lisible. Tu sais exactement quelle ligne peut échouer. Si une erreur survient dans `else`, les clauses `except` qui le précèdent ne l'attrapent pas[^python-ref-try]. L'erreur remonte alors normalement dans le programme.
+
+### Garantir le nettoyage avec `finally`
+
+La clause `finally` sert à définir une **action de nettoyage** (*clean-up action*)[^python-doc-errors-fr]. Cette action doit s'exécuter dans toutes les circonstances[^python-doc-errors]. En Python, **`finally`** est le mot-clé qui introduit ce bloc de fin garanti. Il se place toujours en dernier dans l'instruction `try`[^python-ref-try].
+
+Quand une clause `finally` est présente, Python l'exécute en dernier avant de quitter `try`[^python-doc-errors]. Peu importe le chemin emprunté avant elle. Quatre situations peuvent se présenter :
+
+- Le bloc `try` réussit sans erreur : Python exécute `else` (s'il existe), puis `finally`.
+- Le bloc `try` lève une erreur attrapée : Python exécute le bloc `except` correspondant, puis `finally`.
+- Une erreur n'est pas attrapée : Python la met de côté, exécute `finally`, puis la relance[^python-doc-errors][^python-ref-try].
+- Le bloc `try` atteint `return`, `break` ou `continue` : Python exécute `finally` juste avant de sortir[^python-doc-errors].
+
+Même si une nouvelle erreur survient dans `except` ou dans `else`, Python exécute d'abord `finally`[^python-doc-errors][^python-ref-try]. L'erreur est ensuite relancée juste après ce nettoyage[^python-doc-errors]. Ainsi, aucune sortie imprévue ne peut contourner le bloc `finally`.
+
+Tu peux aussi écrire `try` suivi directement de `finally`, sans aucune clause `except`[^python-ref-try]. Cette forme sert quand tu ne veux pas gérer l'erreur ici. Elle garantit tout de même le nettoyage avant que l'erreur remonte.
+
+Voici un récapitulatif des quatre clauses et de leur ordre obligatoire :
+
+| Clause | Ordre | Quand elle s'exécute | Rôle principal |
+| --- | --- | --- | --- |
+| `try` | 1 | Toujours en premier | Isoler l'opération qui peut échouer |
+| `except` | 2 | Si `try` lève une erreur correspondante | Gérer l'erreur sans planter |
+| `else` | 3 | Si `try` finit sans erreur ni sortie anticipée | Exécuter la suite en cas de succès |
+| `finally` | 4 | Toujours en dernier, quoi qu'il arrive | Nettoyer les ressources ou l'état |
+
+Dans les programmes réels, `finally` libère des ressources externes, comme un fichier ou une connexion réseau. Cette clause le fait que l'opération ait réussi ou échoué[^python-doc-errors].
+
+Pour les fichiers, tu as vu au chapitre 13 que `with` est plus court et plus sûr. Un bloc `with` remplace en fait un `try ... finally` caché qui appelle `close()` à la sortie. En revanche, `finally` reste indispensable pour nettoyer une variable d'état en mémoire. Il sert aussi pour tout outil qui ne propose pas de `context manager` (gestionnaire de contexte).
+
+Attention à un détail technique pendant l'exécution de `finally`. Les informations de l'exception mise en attente ne sont pas accessibles dans ce bloc[^python-ref-try]. Si tu as besoin de journaliser l'erreur, fais-le dans `except`, pas dans `finally`.
+
+En résumé, retiens une règle simple pour choisir la bonne clause. Mets dans `try` uniquement ce qui peut casser. Mets dans `else` ce qui dépend du succès de `try`. Mets dans `finally` ce qui doit être rangé à la fin, succès ou échec.
+
+### L'analogie du comptage de caisse
+
+Imagine le rituel d'Ibrahima au comptoir de Sandaga le soir, devant le tiroir-caisse.
+
+1. Le bloc `try` : Ibrahima ouvre le tiroir et compte les billets.
+2. Le bloc `except` : s'il trouve un billet déchiré, il le met de côté et note l'incident.
+3. Le bloc `else` : si le comptage réussit sans erreur, il valide la somme dans le grand registre.
+4. Le bloc `finally` : dans tous les cas, il referme le tiroir-caisse à clé avant de partir.
+
+Cette image montre bien la séparation des rôles. Tu ne valides la somme dans le registre (`else`) que si le comptage (`try`) a réussi. Par contre, fermer le tiroir (`finally`) se fait dans tous les cas.
+
+L'analogie a tout de même une limite. Au marché, si le téléphone sonne, Ibrahima peut oublier de fermer le tiroir. En Python, l'interpréteur exécute `finally` automatiquement, même après une erreur imprévue ou un `return`. Attention toutefois au `return` dans `finally`. Le bloc s'exécute bien, mais ce `return` écrase le résultat du `try` et masque les erreurs en attente.
+
+![Chemin d'exécution d'un bloc try : selon l'issue, Python passe par else (succès), except (erreur gérée) ou met l'erreur en attente (erreur non gérée), puis exécute toujours finally avant de continuer ou de relancer l'erreur.](./assets/else-finally-schema.svg)
+
+<Exemple titre="Exemple 1 : séparer la saisie et le calcul avec else et finally">
+
+Ibrahima écrit une fonction qui lit la recette du jour (en texte) et le nombre de sacs de farine utilisés. Il isole la conversion dans `try`, place le calcul dans `else`, et affiche la clôture dans `finally`.
+
+```python title="caisse_sandaga.py"
+def compute_profit_per_bag(raw_revenue: str, bags: int) -> None:
+    # On ne protège que la conversion risquée dans try
+    try:
+        revenue = int(raw_revenue)
+    except ValueError:
+        print("Saisie invalide : entre un nombre entier.")
+    else:
+        # Exécuté seulement si int(raw_revenue) a réussi
+        profit_per_bag = revenue // bags
+        print(f"Recette par sac : {profit_per_bag} FCFA")
+    finally:
+        # Toujours exécuté, même en cas d'erreur
+        print("Clôture de l'opération de caisse.")
+
+
+print("--- Cas 1 : saisie valide ---")
+compute_profit_per_bag("18000", 3)
+
+print("--- Cas 2 : texte invalide ---")
+compute_profit_per_bag("dix-huit mille", 3)
+```
+
+```text
+--- Cas 1 : saisie valide ---
+Recette par sac : 6000 FCFA
+Clôture de l'opération de caisse.
+--- Cas 2 : texte invalide ---
+Saisie invalide : entre un nombre entier.
+Clôture de l'opération de caisse.
+```
+
+Dans le premier cas, la conversion réussit : Python exécute `else`, puis `finally`. Dans le second cas, `int("dix-huit mille")` lève une `ValueError`. Python exécute `except`, saute `else`, puis affiche quand même la ligne du `finally`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : finally avec un return et avec une erreur non attrapée">
+
+Que se passe-t-il si `try` contient un `return`, ou si une `ZeroDivisionError` survient quand `bags` vaut `0` ? Vérifions ces deux cas avec un code complet.
+
+```python title="nettoyage_garanti.py"
+def close_register(raw_revenue: str, bags: int) -> int:
+    # On utilise try ... finally sans except pour garantir le nettoyage
+    try:
+        revenue = int(raw_revenue)
+        if bags == 1:
+            print("Un seul sac : retour rapide.")
+            return revenue
+        return revenue // bags
+    finally:
+        print("Tiroir-caisse verrouillé.")
+
+
+print("Résultat :", close_register("15000", 1))
+
+try:
+    close_register("15000", 0)
+except ZeroDivisionError:
+    print("Erreur attrapée dehors : division par zéro.")
+```
+
+```text
+Un seul sac : retour rapide.
+Tiroir-caisse verrouillé.
+Résultat : 15000
+Tiroir-caisse verrouillé.
+Erreur attrapée dehors : division par zéro.
+```
+
+Regarde l'ordre d'affichage dans les deux appels. Lors du premier appel, `return revenue` est atteint. Python exécute `finally` juste avant de quitter la fonction et renvoie bien `15000`. Lors du second appel, `revenue // 0` lève une `ZeroDivisionError`. Python verrouille la caisse dans `finally`, puis relance l'erreur qui est attrapée dehors.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège du return dans finally">
+
+Si tu places `return` dans `finally`, sa valeur remplace celle du `return` de `try`[^python-doc-errors]. Pire encore, si une exception était en attente, ce `return` l'efface silencieusement[^python-doc-errors].
+
+```python title="piege_finally.py"
+def buggy_total(amount_text: str) -> int:
+    try:
+        return int(amount_text)
+    finally:
+        # Piège : ce return écrase celui du try et masque les erreurs
+        return 0
+
+
+print("Avec '5000' :", buggy_total("5000"))
+print("Avec 'abc'  :", buggy_total("abc"))
+```
+
+```text
+Avec '5000' : 0
+Avec 'abc'  : 0
+```
+
+Dans les deux cas, la fonction renvoie `0` (sortie relevée sans avertissement en Python 3.11 à 3.13). La valeur `5000` est écrasée, et la `ValueError` provoquée par `"abc"` disparaît sans trace. Depuis Python 3.14, écrire `return`, `break` ou `continue` dans `finally` émet en plus un `SyntaxWarning`[^python-doc-errors][^python-ref-try]. Un `SyntaxWarning` est un avertissement qui signale ce piège sans bloquer l'exécution.
+
+</Exemple>
+
+<Erreur titre="Faux message d'erreur affiché par except">
+
+**Symptôme :** un bloc `except` attrape une erreur qui ne vient pas de l'étape protégée. Le programme affiche alors un faux message de saisie invalide.
+
+**Cause :** tout le code a été écrit dans `try` au lieu d'être placé dans `else`. Avec un `except` trop large, tu ne sais plus quelle ligne a échoué.
+
+**Correction :** ne garde dans `try` que la ligne qui peut lever l'erreur attendue. Déplace la suite dans `else`.
+
+```python title="else_cible.py"
+raw_revenue = "12000"
+bags = 3
+
+try:
+    revenue = int(raw_revenue)
+except ValueError:
+    print("Saisie invalide.")
+else:
+    print(f"Moyenne : {revenue // bags} FCFA")
+```
+
+```text
+Moyenne : 4000 FCFA
+```
+
+</Erreur>
+
+<Erreur titre="La fonction renvoie toujours la valeur du finally">
+
+**Symptôme :** ta fonction renvoie toujours la même valeur. Cela arrive même quand `try` a réussi ou qu'une erreur devait tout stopper.
+
+**Cause :** un `return` a été placé dans `finally`. Comme `finally` s'exécute en dernier, son `return` écrase le `return` de `try` et toute exception en attente[^python-doc-errors].
+
+**Correction :** ne mets jamais `return`, `break` ni `continue` dans `finally`. Garde uniquement le nettoyage dans `finally` et place le `return` dans `try` ou `else`.
+
+```python title="return_propre.py"
+def parse_revenue(amount_text: str) -> int:
+    try:
+        amount = int(amount_text)
+    except ValueError:
+        return 0
+    else:
+        return amount
+    finally:
+        print("Vérification terminée.")
+
+
+print(parse_revenue("5000"))
+```
+
+```text
+Vérification terminée.
+5000
+```
+
+</Erreur>
+
+<MiniExercice id="else-finally-1">
+
+Lis la fonction suivante sans l'exécuter. Qu'affiche chacun des trois appels `check_bag("8000", 2)`, `check_bag("huit mille", 2)` et `check_bag("8000", 0)` ?
+
+```python title="exo1_lecture.py"
+def check_bag(raw_price: str, count: int) -> None:
+    try:
+        price = int(raw_price)
+    except ValueError:
+        print("Format invalide")
+    else:
+        print("Prix par sac :", price // count)
+    finally:
+        print("Fin du contrôle")
+```
+
+<Solution>
+
+1. `check_bag("8000", 2)` : `int("8000")` réussit, donc Python exécute `else` puis `finally`. Affichage :
+   `Prix par sac : 4000` puis `Fin du contrôle`.
+2. `check_bag("huit mille", 2)` : `int("huit mille")` lève `ValueError`, attrapée par `except`. Python saute `else` et exécute `finally`. Affichage :
+   `Format invalide` puis `Fin du contrôle`.
+3. `check_bag("8000", 0)` : `int("8000")` réussit, donc Python entre dans `else`. Là, `8000 // 0` lève `ZeroDivisionError`, non attrapée par `except ValueError`. Python exécute d'abord `finally` (`Fin du contrôle`), puis relance `ZeroDivisionError`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="else-finally-2">
+
+Fatou veut calculer sa marge journalière à partir d'un texte saisi et du coût de la farine. Le code ci-dessous met trop de lignes dans `try` et contient un `return` piégé dans `finally`. Corrige la fonction `compute_margin(raw_revenue, flour_cost)` pour qu'elle renvoie la marge si la saisie est valide, ou `0` sinon. Elle doit aussi toujours afficher `"Caisse vérifiée."` sans écraser le résultat.
+
+```python title="exo2_depart.py"
+def compute_margin(raw_revenue: str, flour_cost: int) -> int:
+    try:
+        revenue = int(raw_revenue)
+        margin = revenue - flour_cost
+        return margin
+    except ValueError:
+        print("Recette invalide.")
+        return 0
+    finally:
+        print("Caisse vérifiée.")
+        return 0
+```
+
+<Solution>
+
+Garde uniquement `int(raw_revenue)` dans `try`. Déplace le calcul de marge dans `else`, puis retire `return 0` de `finally`.
+
+```python title="exo2_solution.py"
+def compute_margin(raw_revenue: str, flour_cost: int) -> int:
+    try:
+        revenue = int(raw_revenue)
+    except ValueError:
+        print("Recette invalide.")
+        return 0
+    else:
+        return revenue - flour_cost
+    finally:
+        print("Caisse vérifiée.")
+
+
+print(compute_margin("25000", 11000))
+print(compute_margin("inconnu", 11000))
+```
+
+```text
+Caisse vérifiée.
+14000
+Recette invalide.
+Caisse vérifiée.
+0
+```
+
+Dans les deux appels, `"Caisse vérifiée."` s'affiche avant la sortie de la fonction. La vraie valeur (`14000` puis `0`) est renvoyée sans être écrasée.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- La clause `else` tourne seulement si `try` finit sans erreur ni `return`, `break` ou `continue`.
+- Placer la suite dans `else` garde `try` court et évite d'attraper une erreur venue d'ailleurs.
+- La clause `finally` s'exécute toujours en dernier, même après un `return` ou une erreur non attrapée.
+- Ne mets jamais `return`, `break` ou `continue` dans `finally`, sinon tu écrases le résultat et masques les erreurs.
+
+</Notion>
+
+[^python-doc-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+[^python-ref-try]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-errors-fr]: Python Software Foundation, [« 8. Erreurs et exceptions — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/errors.html) (français), consultée le 17 décembre 2026.

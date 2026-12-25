@@ -1,0 +1,309 @@
+<Notion id="csv" titre="Lire et écrire un fichier CSV">
+
+Fatou veut partager les ventes de beignets de son stand à Sandaga dans un tableur. Ibrahima a essayé d'enregistrer chaque ligne avec des virgules, puis de la découper avec `split(",")`. Dès qu'un libellé contient une virgule, comme `"Beignets, lot de 5"`, le découpage casse les colonnes. Une case qui contient un retour à la ligne brise aussi la lecture ligne par ligne.
+
+Pour éviter ces bugs, Python propose le **module** (*module*) `csv` dans sa **bibliothèque standard** (*standard library*). Un fichier **CSV** (*Comma-Separated Values*, valeurs séparées par des virgules) est un fichier texte qui stocke un tableau. Chaque ligne du fichier représente une ligne du tableau. Les colonnes sont séparées par un caractère précis, appelé **séparateur** (*delimiter*), qui vaut `,` par défaut[^python-doc-csv].
+
+Le module `csv` gère automatiquement ces cas difficiles. Quand une case contient le séparateur ou un retour à la ligne, le module l'entoure de guillemets doubles (`"`). Ce caractère est réglé par `quotechar`. Si le texte contient lui-même un guillemet double, le module le double par défaut. Il sait aussi lire et écrire des tableaux sous forme de listes ou de dictionnaires[^python-doc-csv].
+
+Imagine un classeur papier avec une première ligne d'étiquettes en haut de chaque colonne. Tu peux lire chaque ligne en comptant les cases de gauche à droite, comme une liste. Tu peux aussi lire chaque case grâce à l'étiquette de sa colonne, comme un dictionnaire. La limite de cette image est simple. Python lit toujours chaque case comme une **chaîne de caractères** (*string*, type `str`)[^python-doc-csv]. Même un nombre écrit dans le fichier arrive sous forme de texte.
+
+### Ouvrir un fichier CSV proprement
+
+Avant d'utiliser le module `csv`, tu ouvres le fichier avec `open()` dans un bloc `with`. Pour un fichier CSV, tu ajoutes toujours deux arguments nommés : `newline=""` et `encoding="utf-8"`.
+
+Le paramètre `newline=""` empêche `open()` de traduire les fins de ligne à sa façon. Sans lui, une case entre guillemets qui contient un retour à la ligne est mal découpée. Sous Windows, écrire sans `newline=""` ajoute aussi un `\r` en trop, ce qui crée des lignes vides. Passer `newline=""` reste toujours sûr, car le module `csv` gère lui-même les fins de ligne[^python-doc-csv].
+
+L'argument `encoding="utf-8"` fixe l'encodage du texte à la lecture comme à l'écriture[^python-doc-csv]. Avant Python 3.15, `open()` utilisait par défaut l'encodage local du système d'exploitation[^python-doc-functions]. Sous Windows, cet encodage local corrompt souvent les accents des prénoms ou des villes.
+
+![Architecture du module csv : le fichier texte est ouvert avec newline vide et encoding UTF-8, puis lu ou écrit par position avec reader et writer ou par nom de colonne avec DictReader et DictWriter](./assets/csv-schema.svg)
+
+### Lire et écrire des listes : `csv.reader` et `csv.writer`
+
+Pour écrire un tableau simple, tu crées un objet d'écriture avec `csv.writer(f)`. La méthode `writerow(row)` écrit une seule ligne à partir d'un **itérable** (*iterable*), comme une liste ou un tuple. La méthode `writerows(rows)` écrit d'un coup toutes les lignes d'un itérable de lignes, comme une liste de listes. Chaque case peut contenir du texte ou un nombre, que `writer` convertit en texte avant d'écrire[^python-doc-csv].
+
+Pour lire le fichier, tu crées un lecteur avec `csv.reader(f)`. Tu peux aussi lui passer directement une liste de chaînes en mémoire pour tester un petit exemple. Cet objet est un **itérateur** (*iterator*) : tu le parcours avec une boucle `for` ligne par ligne. Il ne charge pas tout le fichier d'un coup, mais il s'épuise après un seul parcours. Chaque ligne reçue est une liste de chaînes de caractères (`list[str]`)[^python-doc-csv].
+
+Souvent, la première ligne contient les titres des colonnes, c'est-à-dire un **en-tête** (*header*). Tu peux la lire à part avec `next(reader)` avant d'entrer dans la boucle[^python-doc-csv]. Attention : si le fichier est vide, `next(reader)` lève l'erreur `StopIteration`. Quand le fichier contient des données, la boucle ne traite ensuite que les vraies lignes.
+
+<Exemple titre="Exemple 1 : écrire puis lire les ventes avec writer et reader">
+
+```python title="sales_list_csv.py"
+import csv
+from pathlib import Path
+
+file_path = Path("sandaga_sales.csv")
+
+rows = [
+    ["product", "quantity", "unit_price_fcfa"],
+    ["Beignets, lot de 5", 4, 500],
+    ["Jus de bissap", 6, 300],
+]
+
+# Écriture du fichier CSV avec newline="" et encoding="utf-8"
+with file_path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.writer(f)
+    writer.writerows(rows)
+
+# Lecture ligne par ligne sous forme de listes
+total_revenue = 0
+with file_path.open("r", newline="", encoding="utf-8") as f:
+    reader = csv.reader(f)
+    header = next(reader)
+    print("En-tête :", header)
+    for row in reader:
+        quantity = int(row[1])
+        unit_price = int(row[2])
+        total_revenue += quantity * unit_price
+        print(f"{row[0]} -> {quantity} x {unit_price} FCFA")
+
+print(f"Recette totale : {total_revenue} FCFA")
+file_path.unlink()
+```
+
+```text
+En-tête : ['product', 'quantity', 'unit_price_fcfa']
+Beignets, lot de 5 -> 4 x 500 FCFA
+Jus de bissap -> 6 x 300 FCFA
+Recette totale : 3800 FCFA
+```
+
+Regarde la première vente : `"Beignets, lot de 5"` contient une virgule. Le module `csv` a géré cette virgule à l'écriture, puis l'a relue intacte dans `row[0]`. Sans `int(row[1])` et `int(row[2])`, le calcul aurait échoué, car `row` ne contient que des chaînes.
+
+</Exemple>
+
+### Lire et écrire avec les noms de colonnes : `DictReader` et `DictWriter`
+
+Lire `row[1]` ou `row[2]` devient vite pénible quand un tableau a dix colonnes. Si quelqu'un ajoute une colonne au milieu, tous tes indices deviennent faux. Les classes `csv.DictReader` et `csv.DictWriter` résolvent ce problème en associant chaque ligne à un dictionnaire[^python-doc-csv].
+
+À la lecture, `csv.DictReader(f)` utilise par défaut la première ligne du fichier comme clés de dictionnaire. La boucle commence donc directement à la deuxième ligne. Tu accèdes alors à chaque valeur par son nom, comme `row["product"]`. Si le fichier n'a pas d'en-tête, passe la liste des noms avec `fieldnames`. Dans ce cas, la première ligne est incluse dans les données lues[^python-doc-csv].
+
+Si une ligne du fichier est incomplète, les clés manquantes reçoivent `None` par défaut. À l'inverse, si une ligne a trop de colonnes, le surplus va dans une liste sous la clé `None`[^python-doc-csv].
+
+À l'écriture, `csv.DictWriter(f, fieldnames=...)` exige toujours la liste `fieldnames` pour fixer l'ordre des colonnes. Tu appelles d'abord `writer.writeheader()` pour écrire la ligne d'en-tête sur le disque. Ensuite, `writerow()` et `writerows()` acceptent des dictionnaires et rangent chaque valeur dans sa colonne[^python-doc-csv]. Attention : si tu ajoutes des lignes en mode `"a"` dans un fichier déjà rempli, n'appelle pas `writeheader()` une seconde fois. Vérifie d'abord si le fichier est vide avant d'écrire l'en-tête.
+
+<Exemple titre="Exemple 2 : manipuler les ventes par nom de colonne">
+
+```python title="sales_dict_csv.py"
+import csv
+from pathlib import Path
+
+file_path = Path("sandaga_dict.csv")
+fieldnames = ["seller", "product", "amount_fcfa"]
+
+records = [
+    {"seller": "Fatou", "product": "Beignets", "amount_fcfa": 2500},
+    {"seller": "Amina", "product": "Bouye", "amount_fcfa": 1800},
+]
+
+# Écriture avec en-tête explicite
+with file_path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.DictWriter(f, fieldnames=fieldnames)
+    writer.writeheader()
+    writer.writerows(records)
+
+# Relecture en dictionnaires
+with file_path.open("r", newline="", encoding="utf-8") as f:
+    reader = csv.DictReader(f)
+    for row in reader:
+        print(f"{row['seller']} a vendu {row['product']} : {row['amount_fcfa']} FCFA")
+
+file_path.unlink()
+```
+
+```text
+Fatou a vendu Beignets : 2500 FCFA
+Amina a vendu Bouye : 1800 FCFA
+```
+
+Avec `DictReader`, chaque tour de boucle renvoie un dictionnaire prêt à l'emploi. Le code reste lisible, sans retenir le numéro de chaque colonne.
+
+</Exemple>
+
+### Choisir entre `reader` et `DictReader`
+
+Les deux approches résolvent des besoins différents :
+
+- Choisis `csv.reader` et `csv.writer` pour un tableau simple sans en-tête. C'est aussi un bon choix si tu traites de très gros fichiers où chaque microseconde compte.
+- Choisis `csv.DictReader` et `csv.DictWriter` dès que les colonnes ont des noms. Ton code résiste mieux aux changements d'ordre des colonnes et reste plus clair à relire.
+
+### Changer le séparateur avec `delimiter`
+
+De nombreux fichiers CSV exportés en français utilisent le point-virgule (`;`) comme séparateur. En français, la virgule sert déjà de séparateur décimal dans les nombres. Si tu ouvres un fichier séparé par `;` sans rien préciser, Python lit toute la ligne comme une seule colonne.
+
+Pour lire ou écrire ce format, tu passes `delimiter=";"` à `reader`, `writer`, `DictReader` ou `DictWriter`. Le paramètre `delimiter` attend toujours une chaîne d'un seul caractère[^python-doc-csv]. Tu peux aussi l'utiliser pour la tabulation (`"\t"`) ou la barre verticale (`"|"`).
+
+<Exemple titre="Exemple 3 : lire un fichier CSV exporté avec des points-virgules">
+
+```python title="semicolon_csv.py"
+import csv
+from pathlib import Path
+
+file_path = Path("abidjan_orders.csv")
+
+# Simulation d'un export francophone séparé par des points-virgules
+raw_text = (
+    "client;city;amount_fcfa\n"
+    "Moussa;Abidjan, Plateau;4500\n"
+    "Awa;Bouaké;3200\n"
+)
+file_path.write_text(raw_text, encoding="utf-8")
+
+with file_path.open("r", newline="", encoding="utf-8") as f:
+    reader = csv.DictReader(f, delimiter=";")
+    for row in reader:
+        amount = int(row["amount_fcfa"])
+        print(f"{row['client']} ({row['city']}) : {amount} FCFA")
+
+file_path.unlink()
+```
+
+```text
+Moussa (Abidjan, Plateau) : 4500 FCFA
+Awa (Bouaké) : 3200 FCFA
+```
+
+Ici, `delimiter=";"` découpe correctement les trois colonnes, même avec la virgule dans `"Abidjan, Plateau"`. L'argument `encoding="utf-8"` préserve aussi les accents de `"Bouaké"`.
+
+</Exemple>
+
+<Erreur titre="Additionner deux prix lus depuis un CSV les colle bout à bout">
+
+**Symptôme :** Tu lis `500` et `300` dans un fichier CSV. Quand tu écris `row["a"] + row["b"]`, Python affiche `"500300"` au lieu de `800`. Si tu ajoutes un entier, Python lève `TypeError`.
+
+**Cause :** Par défaut, `csv.reader` et `csv.DictReader` renvoient toutes les valeurs en chaînes de caractères (`str`), sans conversion automatique[^python-doc-csv].
+
+**Correction :** Convertis chaque colonne numérique avec `int()` ou `float()` avant de faire un calcul :
+
+```python title="fix_conversion.py"
+import csv
+
+# Passage d'une liste de lignes en mémoire pour tester directement
+reader = csv.DictReader(["product,price", "Bissap,300", "Gingembre,500"])
+total = sum(int(row["price"]) for row in reader)
+print(total)
+```
+
+```text
+800
+```
+
+</Erreur>
+
+<Erreur titre="ValueError: dict contains fields not in fieldnames">
+
+**Symptôme :** Au moment d'appeler `writer.writerow(row)` avec `DictWriter`, le programme s'arrête avec l'erreur `ValueError` (`dict contains fields not in fieldnames`).
+
+**Cause :** Le dictionnaire passé à `writerow()` contient une clé absente de la liste `fieldnames`. Par défaut, le paramètre `extrasaction` vaut `"raise"` et lève une exception[^python-doc-csv].
+
+**Correction :** Ajoute la clé manquante dans `fieldnames`. Sinon, passe `extrasaction="ignore"` à `DictWriter` pour ignorer les clés en trop[^python-doc-csv] :
+
+```python title="fix_dictwriter.py"
+import csv
+from pathlib import Path
+
+file_path = Path("clean_export.csv")
+fieldnames = ["product", "price"]
+row = {"product": "Bissap", "price": 300, "internal_note": "frais"}
+
+with file_path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerow(row)
+
+print(file_path.read_text(encoding="utf-8").strip())
+file_path.unlink()
+```
+
+```text
+product,price
+Bissap,300
+```
+
+</Erreur>
+
+<MiniExercice id="csv-1">
+
+Écris un script autonome qui crée un fichier `prices.csv` avec `csv.writer`. Il doit contenir l'en-tête `["product", "price_fcfa"]` et deux lignes : `["Beignets", 500]` et `["Bissap", 300]`. Relis ensuite ce fichier avec `csv.reader` et saute l'en-tête avec `next()`. Affiche enfin la somme totale des prix en entier, puis supprime le fichier temporaire.
+
+<Solution>
+
+Ouvre le fichier avec `newline=""` et `encoding="utf-8"`. Écris les lignes avec `writerows()`, puis saute l'en-tête avec `next(reader)`. Convertis enfin `row[1]` en `int` pour calculer la somme (`800`).
+
+```python
+import csv
+from pathlib import Path
+
+file_path = Path("prices.csv")
+data = [
+    ["product", "price_fcfa"],
+    ["Beignets", 500],
+    ["Bissap", 300],
+]
+
+with file_path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.writer(f)
+    writer.writerows(data)
+
+total = 0
+with file_path.open("r", newline="", encoding="utf-8") as f:
+    reader = csv.reader(f)
+    next(reader)  # Ignorer la ligne d'en-tête
+    for row in reader:
+        total += int(row[1])
+
+print(total)
+file_path.unlink()
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="csv-2">
+
+Ibrahima reçoit une liste de commandes à Cotonou : `orders = [{"client": "Koffi", "amount_fcfa": 900}, {"client": "Saliou", "amount_fcfa": 1500}]`. Écris un script qui enregistre ces commandes dans `orders.csv` avec `csv.DictWriter`, le séparateur `;` et une ligne d'en-tête. Relis ensuite le fichier avec `csv.DictReader`. Affiche uniquement le nom des clients dont le montant dépasse `1 000` FCFA, puis supprime le fichier.
+
+<Solution>
+
+Passe `fieldnames=["client", "amount_fcfa"]` et `delimiter=";"` à `DictWriter` puis à `DictReader`. Appelle `writeheader()` avant `writerows()`, puis convertis `row["amount_fcfa"]` en `int` pour filtrer et afficher `Saliou`.
+
+```python
+import csv
+from pathlib import Path
+
+file_path = Path("orders.csv")
+fieldnames = ["client", "amount_fcfa"]
+orders = [
+    {"client": "Koffi", "amount_fcfa": 900},
+    {"client": "Saliou", "amount_fcfa": 1500},
+]
+
+with file_path.open("w", newline="", encoding="utf-8") as f:
+    writer = csv.DictWriter(f, fieldnames=fieldnames, delimiter=";")
+    writer.writeheader()
+    writer.writerows(orders)
+
+with file_path.open("r", newline="", encoding="utf-8") as f:
+    reader = csv.DictReader(f, delimiter=";")
+    for row in reader:
+        if int(row["amount_fcfa"]) > 1000:
+            print(row["client"])
+
+file_path.unlink()
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Ouvre toujours un fichier CSV avec `newline=""` et `encoding="utf-8"`. Cela évite les lignes vides sous Windows et protège les accents.
+- `csv.reader` et `csv.writer` manipulent des listes ; toutes les cases lues sont des chaînes (`str`) à convertir si besoin.
+- `csv.DictReader` et `csv.DictWriter` travaillent avec des dictionnaires indexés par les noms de colonnes.
+- `DictWriter` demande toujours la liste `fieldnames` et écrit la ligne de titres avec `writeheader()`.
+- L'argument `delimiter=";"` adapte la lecture et l'écriture aux fichiers CSV exportés en français.
+
+</Notion>
+
+[^python-doc-csv]: Python Software Foundation, [« csv — CSV file reading and writing »](https://docs.python.org/3/library/csv.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 3 décembre 2026.

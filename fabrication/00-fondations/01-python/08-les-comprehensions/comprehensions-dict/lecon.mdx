@@ -1,0 +1,241 @@
+<Notion id="comprehensions-dict" titre="Les compréhensions de dictionnaire et d'ensemble">
+
+À la fin du marché de Sandaga, à Dakar, Fatou et son neveu Ibrahima font les comptes. Ils veulent préparer la grille des prix avec livraison pour le lendemain. Ils doivent aussi noter les produits encore en stock sans aucun doublon. Tu sais déjà créer une liste en une ligne avec une compréhension de liste. Mais comment construire directement un ensemble ou un dictionnaire sans écrire une boucle de quatre lignes ?
+
+### Une même syntaxe entre accolades
+
+Dans les deux leçons précédentes, tu as vu les crochets pour construire une liste. Python propose le même raccourci avec des accolades `{` et `}` pour deux autres collections[^python-pep-274]. Une **compréhension d'ensemble** (*set comprehension*) fabrique un ensemble sans doublons[^python-tutorial-datastructures]. Une **compréhension de dictionnaire** (*dict comprehension*) fabrique un dictionnaire qui associe chaque clé à une valeur[^python-ref-expressions].
+
+Comment Python sait-il ce que tu veux créer entre deux accolades ? Il regarde ce que tu écris juste avant le mot-clé `for`[^python-ref-expressions]. Si tu écris une seule expression sans deux-points, Python construit un ensemble[^python-ref-expressions]. Si tu écris une clé et une valeur séparées par deux-points `:`, Python construit un dictionnaire[^python-pep-274].
+
+Imagine deux formulaires papier posés sur le comptoir d'Ibrahima au marché. Le premier formulaire n'a qu'une seule colonne pour noter les produits uniques en rayon. Le second a deux colonnes séparées par un trait : le nom du produit à gauche, et son prix à droite. Cette analogie a toutefois une limite importante. Sur papier, un formulaire vide à une colonne existe, tout comme un formulaire vide à deux colonnes. En Python, des accolades vides `{}` créent toujours un dictionnaire vide, jamais un ensemble vide[^python-ref-expressions].
+
+![Schéma comparant la compréhension d'ensemble sans deux-points à la compréhension de dictionnaire avec deux-points, ainsi que le rappel sur les accolades vides et les parenthèses](./assets/comprehensions-dict-schema.svg)
+
+### Comment fonctionne une compréhension d'ensemble
+
+Une compréhension d'ensemble suit exactement la même logique qu'une boucle `for` qui remplit un ensemble avec `.add()`[^python-ref-expressions]. Python crée d'abord un ensemble vide en mémoire. Ensuite, il parcourt chaque élément de ton itérable un par un. Pour chaque élément, il calcule ton expression et l'ajoute dans l'ensemble[^python-ref-expressions].
+
+Comme pour tout ensemble Python (vu au chapitre précédent), deux règles s'appliquent automatiquement. Premièrement, si une valeur apparaît plusieurs fois, Python ne la garde qu'une seule fois. Deuxièmement, chaque résultat produit doit être **hachable**. Il doit avoir une valeur fixe, comme une chaîne, un nombre ou un tuple d'immuables. Si ton expression produit une liste, Python lève une erreur `TypeError` au moment de l'ajouter.
+
+### Comment fonctionne une compréhension de dictionnaire
+
+Une compréhension de dictionnaire fonctionne comme une boucle `for` qui crée un dictionnaire vide `{}` et remplit chaque entrée[^python-ref-expressions]. À chaque tour, Python lit un élément de la source. Tu peux parcourir un dictionnaire avec `.items()` ou associer deux listes avec `zip()`. Depuis Python 3.8, Python calcule toujours l'expression de la clé en premier, puis celle de la valeur[^python-ref-expressions].
+
+Quand tu as deux listes séparées, `zip()` devient très utile. Pour rappel, `zip(names, prices)` associe les éléments deux à deux. Il s'arrête à la liste la plus courte. Par exemple, `{name: price for name, price in zip(names, prices)}` associe chaque nom de produit à son prix. Tu évites ainsi d'écrire une boucle manuelle avec un compteur d'indices.
+
+Comme dans tout dictionnaire, chaque clé produite doit être hachable[^python-tutorial-datastructures]. Tu peux utiliser des chaînes, des nombres ou des tuples d'éléments immuables. En revanche, si tu tentes de mettre une liste comme clé, Python lève une erreur `TypeError`[^python-tutorial-datastructures].
+
+Que se passe-t-il si deux éléments donnent exactement la même clé ? Comme dans un dictionnaire classique, chaque clé reste unique. Python remplace alors l'ancienne valeur par la nouvelle, évaluée plus tard dans le parcours[^python-ref-expressions]. Tu dois donc rester vigilant quand tu inverses les clés et les valeurs d'un dictionnaire. Si deux produits ont le même prix, un seul survivra comme valeur finale pour ce prix.
+
+<Exemple titre="Exemple 1 : ensemble sans doublons et grille de prix en une ligne">
+
+```python title="marche_sandaga.py"
+# Produits vendus ce matin (avec doublons)
+morning_sales = ["bissap", "mil", "bissap", "gingembre", "mil"]
+
+# Compréhension d'ensemble : garder les initiales uniques en majuscules
+initials = {product[0].upper() for product in morning_sales}
+print("Initiales uniques :", sorted(initials))
+
+# Prix de base en FCFA
+base_prices = {"mil": 200, "bissap": 500, "gingembre": 600}
+
+# Compréhension de dictionnaire : ajouter 100 FCFA de livraison
+delivery_prices = {item: price + 100 for item, price in base_prices.items()}
+print("Prix avec livraison :", delivery_prices)
+```
+
+```text
+Initiales uniques : ['B', 'G', 'M']
+Prix avec livraison : {'mil': 300, 'bissap': 600, 'gingembre': 700}
+```
+
+La première compréhension extrait les initiales sans répétition, et `sorted()` les affiche dans l'ordre alphabétique. La seconde parcourt les paires `(item, price)` de `base_prices.items()` et crée un nouveau dictionnaire avec les prix augmentés.
+
+</Exemple>
+
+### Filtrer les données avec la clause if
+
+Tu n'as pas toujours besoin de tout garder dans ton nouveau conteneur. Tu peux ajouter une condition `if` après la clause `for`, exactement comme dans une compréhension de liste[^python-ref-expressions]. À chaque tour, Python teste d'abord la condition avant d'ajouter l'élément[^python-ref-expressions]. Si le test est faux, Python saute cet élément et passe directement au suivant[^python-ref-expressions].
+
+Cela reste très pratique pour trier un catalogue ou extraire un sous-ensemble de données propres. Par exemple, Fatou peut filtrer ses recettes du jour pour ne garder que les produits rentables. Ibrahima peut aussi exclure les articles en rupture de stock avant d'envoyer le menu aux clients.
+
+<Exemple titre="Exemple 2 : filtrer un catalogue et inverser un dictionnaire">
+
+```python title="catalogue_filtre.py"
+# Stock et prix en FCFA au stand de Fatou
+catalog = {
+    "beignet mil": (200, 15),
+    "jus bissap": (500, 0),
+    "jus gingembre": (600, 8),
+    "cafe touba": (300, 12),
+}
+
+# Garder seulement les produits en stock à moins de 500 FCFA
+affordable_in_stock = {
+    name: price
+    for name, (price, stock) in catalog.items()
+    if stock > 0 and price < 500
+}
+print("Disponibles sous 500 FCFA :", affordable_in_stock)
+
+# Inverser un dictionnaire de codes uniques vers les produits
+codes = {"A1": "mil", "B2": "bissap", "C3": "gingembre"}
+product_to_code = {product: code for code, product in codes.items()}
+print("Code du bissap :", product_to_code["bissap"])
+```
+
+```text
+Disponibles sous 500 FCFA : {'beignet mil': 200, 'cafe touba': 300}
+Code du bissap : B2
+```
+
+La condition `if stock > 0 and price < 500` écarte le jus de bissap (stock nul) et le gingembre (trop cher). Dans le second bloc, l'inversion fonctionne sans perte car tous les noms de produits étaient déjà uniques.
+
+</Exemple>
+
+### Portée isolée, accolades vides et parenthèses
+
+Trois détails importants distinguent ces compréhensions d'une boucle classique ou d'une autre collection. Le premier concerne la variable de boucle que tu choisis après `for`. En Python, une compréhension s'exécute dans sa propre portée isolée[^python-ref-expressions]. Si une variable `price` existe déjà dans ton script, la variable `price` de la compréhension ne l'écrase pas[^python-ref-expressions].
+
+Le deuxième détail concerne le conteneur vide. Pour créer un dictionnaire vide, tu écris `{}`[^python-ref-expressions]. En revanche, pour créer un ensemble vide, tu dois impérativement appeler `set()`[^python-ref-expressions]. Et si une compréhension d'ensemble filtre tous ses éléments avec `if` ? Elle renvoie bien un ensemble vide `set()`, car Python reconnaît la clause `for` entre les accolades.
+
+Le troisième détail piège souvent les débutants qui viennent de découvrir les compréhensions. Après `[...]` pour les listes et `{...}` pour les ensembles, on s'attend à voir `(...)` pour les tuples. En réalité, il n'existe pas de compréhension de tuple en Python[^python-ref-expressions]. Écrire `(x for x in ...)` crée une expression génératrice[^python-ref-expressions]. C'est un objet paresseux, qui calcule chaque valeur seulement à la demande. Pour obtenir un tuple, passe cette expression directement à la fonction `tuple()`[^python-ref-expressions].
+
+<Exemple titre="Exemple 3 : écrasement de clé, portée isolée et tuple()">
+
+```python title="pieges_comprehensions.py"
+# 1. Écrasement silencieux quand deux clés sont identiques
+prices = {"mil": 200, "pain": 200, "bissap": 500}
+by_price = {price: item for item, price in prices.items()}
+print("Par prix :", by_price)
+
+# 2. La variable de boucle ne fuit pas hors de la compréhension
+item = "ananas"
+lengths = {item: len(item) for item in ["mil", "bissap"]}
+print("Variable externe intacte :", item)
+
+# 3. Construire un tuple avec tuple(), pas avec (...) seul
+amounts = (200, 500, 600)
+doubled = tuple(amount * 2 for amount in amounts)
+print("Tuple doublé :", doubled)
+```
+
+```text
+Par prix : {200: 'pain', 500: 'bissap'}
+Variable externe intacte : ananas
+Tuple doublé : (400, 1000, 1200)
+```
+
+Dans `by_price`, la clé `200` apparaît deux fois : `'pain'` remplace `'mil'`. Ensuite, la variable `item` garde bien sa valeur `'ananas'` après la compréhension. Enfin, `tuple(...)` construit un vrai tuple `(400, 1000, 1200)`.
+
+</Exemple>
+
+<Erreur titre="Confondre ensemble et dictionnaire ou oublier la clé">
+
+**Symptôme :** tu veux créer un dictionnaire par compréhension, mais Python crée un ensemble ou lève une `SyntaxError`. Tu peux aussi obtenir `AttributeError: 'dict' object has no attribute 'add'` après avoir écrit `seen = {}`.
+
+**Cause :** sans deux-points `:` avant `for`, `{expr for ...}` fabrique un ensemble. De même, `{}` sans `for` crée toujours un dictionnaire vide, jamais un ensemble vide.
+
+**Correction :** vérifie que tu as écrit `cle: valeur` avant `for` pour un dictionnaire. Utilise `set()` pour initialiser un ensemble vide.
+
+```python
+# Incorrect : crée un ensemble de paires (tuples) au lieu d'un dictionnaire
+pairs = {(item, price) for item, price in [("mil", 200), ("bissap", 500)]}
+
+# Correct : deux-points entre la clé et la valeur
+prices = {item: price for item, price in [("mil", 200), ("bissap", 500)]}
+print(type(prices), prices)
+```
+
+```text
+<class 'dict'> {'mil': 200, 'bissap': 500}
+```
+
+</Erreur>
+
+<Erreur titre="Écrire (x for x in ...) en pensant obtenir un tuple">
+
+**Symptôme :** tu affiches ton résultat et Python imprime `<generator object <genexpr> at ...>` au lieu de tes valeurs entre parenthèses.
+
+**Cause :** il n'y a pas de compréhension de tuple en Python. Les parenthèses autour d'un `for` créent une expression génératrice, pas un tuple[^python-ref-expressions].
+
+**Correction :** entoure l'expression avec `tuple(...)`.
+
+```python
+# Incorrect : crée un générateur, pas un tuple
+gen = (x * 100 for x in [1, 2, 3])
+print(type(gen))
+
+# Correct : passer l'expression à tuple()
+result = tuple(x * 100 for x in [1, 2, 3])
+print(type(result), result)
+```
+
+```text
+<class 'generator'>
+<class 'tuple'> (100, 200, 300)
+```
+
+</Erreur>
+
+<MiniExercice id="comprehensions-dict-1">
+
+Fatou note les commandes du matin à Cotonou : `orders = ["bissap", "mil", "bissap", "gingembre", "mil", "attiéké"]`. Écris une compréhension d'ensemble qui garde en majuscules les seuls noms de plus de 3 lettres, sans doublon. Affiche le résultat trié avec `sorted()`.
+
+<Solution>
+
+Utilise des accolades sans deux-points et ajoute la condition `if len(item) > 3` à la fin.
+
+```python
+orders = ["bissap", "mil", "bissap", "gingembre", "mil", "attiéké"]
+long_names = {item.upper() for item in orders if len(item) > 3}
+print(sorted(long_names))
+```
+
+```text
+['ATTIÉKÉ', 'BISSAP', 'GINGEMBRE']
+```
+
+Le mot `"mil"` a 3 lettres : la condition `len(item) > 3` est fausse, donc il est ignoré. Les doublons de `"bissap"` disparaissent automatiquement dans l'ensemble.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="comprehensions-dict-2">
+
+Ibrahima gère les tarifs d'un transporteur entre Abidjan et Bouaké : `fares = {"colis": 2000, "enveloppe": 500, "valise": 3500, "sac": 1500}`. Écris une compréhension de dictionnaire qui retire 200 FCFA aux tarifs d'au moins 2 000 FCFA. Les articles moins chers ne doivent pas apparaître dans le nouveau dictionnaire.
+
+<Solution>
+
+Parcours `fares.items()` pour lire chaque paire. Filtre avec `if fare >= 2000`, puis soustrais `200` dans la valeur.
+
+```python
+fares = {"colis": 2000, "enveloppe": 500, "valise": 3500, "sac": 1500}
+discounted = {item: fare - 200 for item, fare in fares.items() if fare >= 2000}
+print(discounted)
+```
+
+```text
+{'colis': 1800, 'valise': 3300}
+```
+
+Seuls `"colis"` et `"valise"` atteignent 2 000 FCFA. Le filtre `if` exclut `"enveloppe"` et `"sac"` avant de créer les nouvelles paires clé-valeur.
+
+</Solution>
+</MiniExercice>
+
+### À retenir
+
+- `{expr for x in iterable}` crée un ensemble sans doublons ; `{cle: val for x in iterable}` crée un dictionnaire.
+- La clause `if` placée à la fin filtre les éléments avant de les insérer dans le conteneur.
+- Si une clé revient plusieurs fois dans une compréhension de dictionnaire, la dernière valeur évaluée écrase les précédentes.
+- La variable de boucle reste isolée dans la compréhension et ne modifie pas une variable extérieure.
+- Il n'existe pas de compréhension de tuple : utilise `tuple(...)` pour obtenir un tuple.
+
+</Notion>
+
+[^python-ref-expressions]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 9 décembre 2026.
+[^python-tutorial-datastructures]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.
+[^python-pep-274]: Python Software Foundation, [« PEP 274 – Dict Comprehensions »](https://peps.python.org/pep-0274/) (anglais), consultée le 9 décembre 2026.

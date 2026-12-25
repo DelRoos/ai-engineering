@@ -1,0 +1,221 @@
+<Notion id="tr-head-tail" titre="Transformer et parcourir : tr, head, tail">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. Ils viennent de récupérer un fichier d'export de ventes nommé `ventes.csv`. Ce fichier pose trois soucis. Les codes de lots sont en minuscules. Des espaces multiples séparent les colonnes. Enfin, le fichier devient trop long pour l'afficher d'un bloc. De plus, leur script Python d'import écrit un journal d'exécution. Ils veulent le surveiller en direct pendant leurs tests.
+
+Tu pourrais ouvrir `sed` ou `awk` pour tout faire. Pourtant, trois commandes plus simples suffisent ici : `tr`, `head` et `tail`.
+
+### Transformer des caractères sur `stdin` avec `tr`
+
+La commande `tr` (pour *translate*) lit uniquement **stdin** (l'entrée standard)[^man-tr]. Elle écrit son résultat sur **stdout** (la sortie standard)[^man-tr]. Elle ne prend jamais de nom de fichier en argument. Pour lui envoyer un fichier, utilise un **pipe** (`|`) ou une **redirection** (*redirection*, `<`).
+
+Son fonctionnement repose sur une table entre deux chaînes de caractères : `tr CHAINE1 CHAINE2`[^man-tr]. Pour chaque caractère reçu sur `stdin`, `tr` cherche s'il figure dans `CHAINE1`. Si oui, elle le remplace par le caractère placé au même rang dans `CHAINE2`[^man-tr]. Sinon, elle le laisse passer tel quel. Par exemple, avec `tr 'abc' '123'`, tout `a` devient `1`, tout `b` devient `2` et tout `c` devient `3`.
+
+Pour éviter d'écrire tout l'alphabet, utilise une plage ordonnée comme `'a-z'` ou `'A-Z'`[^man-tr]. La commande `tr 'a-z' 'A-Z'` convertit ainsi chaque minuscule ASCII (les caractères de base sans accent) en majuscule. Tu peux aussi utiliser des classes par paires, comme `tr '[:lower:]' '[:upper:]'`[^man-tr]. Si `CHAINE2` est plus courte que `CHAINE1`, `tr` répète son dernier caractère pour combler l'écart[^man-tr]. Par exemple, `tr 'abc' 'X'` remplace `a`, `b` et `c` par `X`. À l'inverse, si `CHAINE2` est plus longue que `CHAINE1`, les caractères en trop sont ignorés[^man-tr].
+
+Trois options rendent `tr` très utile pour nettoyer des exports bruts :
+
+- L'option `-d` (*delete*) supprime les caractères listés dans `CHAINE1`, sans remplacement[^man-tr]. Elle n'accepte donc qu'une seule chaîne en argument.
+- L'option `-s` (*squeeze-repeats*) compresse chaque suite de caractères identiques et consécutifs en un seul caractère[^man-tr]. Par exemple, `tr -s ' '` remplace plusieurs espaces collés par un espace unique. Si tu combines `-s` avec une traduction ou une suppression, la compression s'exécute après[^man-tr].
+- L'option `-c` (*complement*) inverse `CHAINE1` pour viser tous les caractères absents de la liste[^man-tr].
+
+<Attention>
+
+`tr` ne gère pleinement que les encodages à un octet par caractère[^man-tr]. Sur des lettres accentuées en UTF-8 (`é`, `à`, `ç`), `tr 'a-z' 'A-Z'` laisse les accents intacts. Comme `tr` traite chaque octet séparément[^man-tr], une suppression ciblée peut corrompre un caractère UTF-8 codé sur plusieurs octets. Réserve `tr` aux codes ASCII, aux chiffres, aux espaces et aux séparateurs. Pour du texte accentué, préfère `awk` ou un script Python.
+
+</Attention>
+
+### Lire le début et la fin avec `head` et `tail`
+
+Quand un fichier contient des milliers de lignes, `cat` noie l'écran. La commande `head` affiche par défaut les 10 premières lignes d'un fichier sur `stdout`[^man-head]. À l'inverse, `tail` affiche par défaut les 10 dernières lignes[^man-tail].
+
+Contrairement à `tr`, `head` et `tail` acceptent un ou plusieurs fichiers en argument. Si tu passes plusieurs fichiers, un **en-tête** (*header*) indique le nom de chaque fichier[^man-head][^man-tail]. L'option `-q` (*quiet*) masque ces en-têtes si tu veux une sortie brute[^man-head][^man-tail]. Sans fichier (ou avec `-`), elles lisent `stdin`[^man-head][^man-tail]. Tu peux donc les placer en bout de pipe (enchaînement de commandes avec `|`).
+
+De plus, `head` et `tail` peuvent aussi compter en octets avec l'option `-c` (*bytes*)[^man-head][^man-tail]. C'est utile pour inspecter un très long texte sur une seule ligne. Mais au quotidien, `-n` reste l'option la plus courante.
+
+L'option `-n` fixe exactement le nombre de lignes à afficher[^man-head][^man-tail] :
+
+- `head -n 5 ventes.csv` affiche les 5 premières lignes. Avec un signe moins (`head -n -2`), `head` affiche tout sauf les 2 dernières lignes[^man-head].
+- `tail -n 5 ventes.csv` affiche les 5 dernières lignes. Avec un signe plus (`tail -n +2`), `tail` commence à la ligne 2[^man-tail]. Elle saute ainsi la première ligne. C'est l'astuce idéale pour retirer l'en-tête d'un fichier CSV.
+
+### Suivre un journal en direct avec `tail -f`
+
+Un **log** (journal d'événements) grandit au fil de l'exécution d'un programme. Koffi veut voir les nouvelles lignes apparaître sans relancer `tail` à la main. Il utilise alors l'option `-f` (*follow*)[^man-tail].
+
+Avec `tail -f sync.log`, la commande affiche les 10 dernières lignes existantes. Ensuite, elle reste active et affiche chaque nouvelle ligne écrite à la fin du fichier[^man-tail]. Pour rendre la main au terminal, appuie sur `Ctrl+C`.
+
+Par défaut, `-f` suit le fichier via son descripteur interne (le lien maintenu par le système vers le fichier ouvert). Même si le fichier est renommé, `tail` continue à le lire[^man-tail]. Sur un serveur, un outil de rotation archive automatiquement les logs trop grands. Il renomme parfois le log et en crée un neuf. Utilise alors `--follow=name` ou `-F` pour suivre le nom du fichier[^man-tail].
+
+### L'analogie de l'atelier de Kara
+
+Imagine la chaîne de conditionnement à la coopérative de Kara. `tr` joue le rôle d'un tamis posé sur un tuyau. Tout ce qui passe est filtré grain par grain. Mais le tamis ne va jamais chercher les sacs lui-même dans la réserve. `head` et `tail` sont deux fenêtres aux deux bouts du tapis roulant. Tu vois vite les premiers ou les derniers sacs sans tout décharger. Avec `tail -f`, tu restes devant la sortie pour voir chaque nouveau sac arriver.
+
+Cette image a une limite claire. Sur un tapis roulant, tu peux marcher pour regarder le milieu. Avec `head` et `tail` seuls, tu n'inspectes que les bords. Il faut combiner `tail -n +N | head -n M` pour extraire une tranche au milieu.
+
+![Schéma comparant tr, head et tail : tr lit uniquement stdin (via pipe ou redirection) pour remplacer, supprimer (-d) ou compresser (-s) des caractères vers stdout, tandis que head -n N affiche le début et tail -n N ou -f affiche la fin ou suit les ajouts d'un fichier ou d'un flux.](./assets/tr-head-tail-schema.svg)
+
+<Exemple titre="Exemple 1 : nettoyer les espaces et normaliser la casse avec tr">
+
+Koffi veut inspecter les 3 premières lignes de `ventes.csv`. Il souhaite compresser les espaces multiples, puis passer les codes en majuscules. Il crée d'abord un extrait d'essai, puis enchaîne `head` et `tr` avec des pipes.
+
+```bash
+printf "code_lot   produit   quantite_kg\nkar-01   beurre_karite   25\nkar-02   noix_brutes   120\nkar-03   huile_karite   15\n" > ventes.csv
+head -n 3 ventes.csv | tr -s ' ' | tr 'a-z' 'A-Z'
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+CODE_LOT PRODUIT QUANTITE_KG
+KAR-01 BEURRE_KARITE 25
+KAR-02 NOIX_BRUTES 120
+```
+
+`tr -s ' '` a réduit chaque suite d'espaces à un seul espace. Puis `tr 'a-z' 'A-Z'` a converti les minuscules en majuscules. Pour retirer tous les espaces d'un montant avant un calcul, Aïcha utilise `-d` :
+
+```bash
+echo "kar-01;25 000 FCFA" | tr -d ' '
+```
+
+```text
+kar-01;25000FCFA
+```
+
+Sortie relevée le 18 décembre 2026. L'option `-d` a supprimé chaque espace sans toucher aux autres caractères.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : lire le début et sauter l'en-tête avec head et tail">
+
+Avant de lancer son script Python, Aïcha vérifie les 2 premières lignes de `ventes.csv`. Elle contrôle ainsi les noms de colonnes avec `head -n 2`.
+
+```bash
+head -n 2 ventes.csv
+```
+
+```text
+code_lot   produit   quantite_kg
+kar-01   beurre_karite   25
+```
+
+Sortie relevée le 18 décembre 2026. Elle veut maintenant lire les 3 premières lignes de données *sans* l'en-tête. Elle démarre à la ligne 2 avec `tail -n +2`. Puis elle coupe après 3 lignes avec `head -n 3`.
+
+```bash
+tail -n +2 ventes.csv | head -n 3
+```
+
+```text
+kar-01   beurre_karite   25
+kar-02   noix_brutes   120
+kar-03   huile_karite   15
+```
+
+Sortie relevée le 18 décembre 2026. La ligne `code_lot   produit   quantite_kg` a disparu. Seules les trois premières ventes s'affichent.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : surveiller un journal d'exécution avec tail">
+
+Le script d'import de la coopérative écrit sa progression dans `sync.log`. Koffi crée un journal d'exemple et consulte les deux derniers événements avec `tail -n 2`.
+
+```bash
+printf "2026-12-18 09:00:02 INFO Demarrage import\n2026-12-18 09:00:03 INFO Mise a jour page catalogue.md\n2026-12-18 09:00:04 INFO Export termine (0 erreur)\n" > sync.log
+tail -n 2 sync.log
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+2026-12-18 09:00:03 INFO Mise a jour page catalogue.md
+2026-12-18 09:00:04 INFO Export termine (0 erreur)
+```
+
+Pendant le prochain import, il ouvrira un second terminal. Il y lancera la commande en mode suivi :
+
+```bash
+tail -f sync.log
+```
+
+Chaque nouvelle ligne écrite par le script s'affichera aussitôt à l'écran. Koffi appuiera sur `Ctrl+C` pour arrêter le suivi.
+
+</Exemple>
+
+<Erreur titre="tr: extra operand 'ventes.csv'">
+
+**Symptôme :** Tu tapes `tr 'a-z' 'A-Z' ventes.csv`. Le terminal répond `tr: extra operand 'ventes.csv'` (sortie relevée le 18 décembre 2026).
+
+**Cause :** `tr` n'accepte pas de fichier en argument. Elle attend `CHAINE1` et `CHAINE2`, et lit ses données depuis `stdin`[^man-tr].
+
+**Correction :** Passe le fichier par une redirection `<` ou un pipe :
+
+```bash
+tr 'a-z' 'A-Z' < ventes.csv
+```
+
+</Erreur>
+
+<Erreur titre="Les lettres accentuées restent en minuscules avec tr">
+
+**Symptôme :** Sur `"beurre de karité à Kara"`, `tr 'a-z' 'A-Z'` affiche `"BEURRE DE KARITé à KARA"`.
+
+**Cause :** La plage `'a-z'` ne couvre que les 26 lettres ASCII sans accent. De plus, `tr` ne gère pleinement que les locales à un octet par caractère[^man-tr].
+
+**Correction :** Utilise `tr` sur des codes, des séparateurs ou des nombres sans accent. Garde `awk` ou Python pour du texte français accentué.
+
+</Erreur>
+
+<MiniExercice id="tr-head-tail-1">
+
+Koffi a un fichier `ventes.csv` avec un en-tête en ligne 1 et des espaces multiples entre les mots. Écris une commande en une ligne avec des pipes. Elle doit afficher les 3 premières lignes de données (sans l'en-tête), avec un seul espace entre chaque mot.
+
+<Solution>
+
+```bash
+tail -n +2 ventes.csv | head -n 3 | tr -s ' '
+```
+
+Raisonnement : `tail -n +2 ventes.csv` saute la ligne 1 et envoie la suite dans le pipe. Ensuite, `head -n 3` ne garde que les 3 premières lignes de données. Enfin, `tr -s ' '` compresse chaque suite d'espaces en un seul espace.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="tr-head-tail-2">
+
+Aïcha possède un fichier `lots.txt` contenant un code par ligne, comme `LOT-2026-01`. Elle veut supprimer tous les tirets `-`, puis afficher les 5 derniers codes. Écris la commande complète sans utiliser `cat`.
+
+<Solution>
+
+```bash
+tr -d '-' < lots.txt | tail -n 5
+```
+
+Raisonnement : Comme `tr` ne lit que `stdin`, on lui donne `lots.txt` avec `<`. L'option `-d '-'` supprime tous les tirets. Le résultat passe ensuite par le pipe vers `tail -n 5`, qui affiche les 5 dernières lignes.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `tr` lit uniquement `stdin` (via `|` ou `<`) pour remplacer (`tr 'a-z' 'A-Z'`), supprimer (`-d`) ou compresser (`-s`)[^man-tr].
+- `tr` travaille octet par octet : évite-la pour changer la casse de lettres accentuées en UTF-8[^man-tr].
+- `head` affiche les 10 premières lignes d'un fichier ou de `stdin` (`-n N` règle le nombre)[^man-head].
+- `tail` affiche les 10 dernières lignes (`-n +2` saute la première ligne)[^man-tail].
+- `tail -f fichier.log` suit un fichier en direct jusqu'à `Ctrl+C`[^man-tail].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **en-tête** | *header* | Première ligne d'un fichier CSV ou texte qui donne le nom de chaque colonne | — |
+| **log** | journal | Fichier texte où un programme enregistre ses événements au fil de son exécution | « log » |
+| **pipe** | tube | Opérateur `\|` qui branche la sortie standard (`stdout`) d'une commande sur l'entrée standard (`stdin`) de la suivante | « païp » |
+| **redirection** | *redirection* | Opération du shell qui détourne l'entrée ou la sortie d'une commande vers un fichier ou un autre flux (`>`, `>>`, `2>`, `<`) | — |
+| **stdin** | *standard input*, entrée standard | Flux d'entrée (descripteur 0) où une commande lit ses données quand aucun fichier n'est précisé | « ès-té-dé-inn » |
+| **stdout** | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur 1), relié à l'écran par défaut | « ès-té-dé-aout » |
+
+</Vocabulaire>
+
+[^man-tr]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: tr - translate or delete characters »](https://manpages.ubuntu.com/manpages/noble/en/man1/tr.1.html) (anglais), consultée le 18 décembre 2026.
+[^man-head]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: head - output the first part of files »](https://manpages.ubuntu.com/manpages/noble/en/man1/head.1.html) (anglais), consultée le 18 décembre 2026.
+[^man-tail]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: tail - output the last part of files »](https://manpages.ubuntu.com/manpages/noble/en/man1/tail.1.html) (anglais), consultée le 18 décembre 2026.

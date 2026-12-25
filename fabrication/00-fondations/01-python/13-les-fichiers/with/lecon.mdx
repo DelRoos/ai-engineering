@@ -1,0 +1,288 @@
+<Notion id="with" titre="Ouvrir proprement avec with">
+
+À Lomé, Kossi tient le registre d'une coopérative agricole dans un fichier texte. Chaque soir, son script ajoute les livraisons de maïs et les montants en FCFA. Un jour, une donnée manquante provoque une erreur en plein milieu du script. Le programme s'arrête net avant d'atteindre la ligne `f.close()`. Résultat : le fichier reste ouvert et les dernières écritures manquent sur le disque.
+
+Pour éviter ce problème, Python propose le mot-clé **with**. C'est la manière recommandée d'ouvrir et de fermer un fichier en toute sécurité.
+
+### Pourquoi `open()` et `close()` ne suffisent pas
+
+Dans la leçon précédente, tu as ouvert des fichiers avec `open()`, puis fermé le flux avec `f.close()`. Sans `with`, tu dois penser à appeler `f.close()` toi-même pour fermer le fichier. Cet appel libère tout de suite les ressources du système utilisées par le fichier[^python-doc-io].
+
+Le danger vient d'une erreur imprévue entre l'ouverture et la fermeture. Si une exception interrompt ton bloc avant `f.close()`, cette ligne n'est pas exécutée. Si l'erreur est rattrapée plus loin, le fichier reste ouvert et occupe des ressources système.
+
+Le risque est encore plus grave quand tu écris dans un fichier. Python et le système gardent souvent les données en mémoire tampon avant de les copier sur le disque. Appeler `f.write()` sans `with` ni `f.close()` peut empêcher l'écriture complète des données sur le disque[^python-doc-io]. Ce problème arrive même si le programme se termine normalement.
+
+Pour contourner ce risque à la main, il faudrait écrire des blocs `try ... finally` longs et répétitifs. L'instruction `with` remplace ce mécanisme par une écriture plus courte et plus lisible[^python-doc-io].
+
+### Comment fonctionne `with` : le context manager
+
+L'instruction `with` encadre un bloc de code grâce à un **context manager** (en français : gestionnaire de contexte)[^python-ref-with]. Un context manager est un objet qui contrôle l'environnement d'un bloc `with` selon un protocole précis[^python-glossary].
+
+Ce protocole repose sur deux méthodes spéciales appelées automatiquement par Python : `__enter__()` et `__exit__()`[^python-glossary]. Tu n'as pas encore besoin de savoir les programmer. Comprendre leur rôle explique toutefois pourquoi `with` est si fiable.
+
+Voici ce que fait Python étape par étape quand il rencontre `with open("registre.txt", "r") as f:` :
+
+1. Python évalue `open(...)` pour obtenir l'objet fichier, qui joue le rôle de context manager[^python-ref-with].
+2. Juste avant d'entrer dans le bloc indenté, Python appelle la méthode `__enter__()` de cet objet[^python-ref-with].
+3. La valeur renvoyée par `__enter__()` est rangée dans la variable placée après `as` (`f`)[^python-ref-with]. Ici, cette valeur est le fichier prêt à être lu.
+4. Python exécute ensuite toutes les instructions indentées à l'intérieur du bloc `with`[^python-ref-with].
+5. Dès que l'exécution quitte le bloc indenté, Python appelle automatiquement la méthode `__exit__()`[^python-ref-with].
+
+C'est cette cinquième étape qui change tout. Si `__enter__()` réussit sans erreur, Python garantit que `__exit__()` sera toujours appelée en sortie de bloc[^python-ref-with]. Pour un fichier, `__exit__()` déclenche la fermeture, vide les données en attente sur le disque et libère la ressource.
+
+Pense à la porte d'une chambre froide au marché de Lomé, équipée d'un ressort de rappel. Dès que tu sors de la pièce, la porte se referme toute seule derrière toi. Même si tu trébuches et lâches ton panier en sortant, le ressort ferme la porte.
+
+Cette analogie a une limite. Le ressort ferme la porte, mais il ne ramasse pas les mangues tombées par terre. De même, `with` ferme proprement ton fichier. En revanche, il ne répare pas une erreur survenue dans le bloc.
+
+![Cycle d'exécution d'un bloc with : open() ouvre le fichier, __enter__() le fournit, le bloc indenté s'exécute (fin normale ou erreur levée), puis __exit__() ferme toujours le fichier.](./assets/with-schema.svg)
+
+### Ce qui se passe en cas d'erreur dans le bloc
+
+Regardons de plus près ce que fait `__exit__()` quand une erreur survient à l'intérieur du bloc.
+
+Si le bloc se termine normalement, sans aucune erreur, Python passe trois valeurs `None` à `__exit__()`[^python-ref-with]. Le fichier se ferme et le programme continue à la ligne suivante, au même niveau d'indentation que `with`.
+
+Si une exception interrompt le bloc, Python transmet trois informations à `__exit__()` : type, valeur et trace d'appels[^python-ref-with]. Le fichier est d'abord fermé proprement par `__exit__()`. Ensuite, comme `__exit__()` d'un fichier renvoie `None` (une valeur fausse), Python relance l'exception normalement[^python-ref-with]. Autrement dit, `with` ne cache pas tes bugs. Il nettoie d'abord la ressource, puis laisse l'erreur s'afficher pour que tu puisses la corriger.
+
+<Exemple titre="Exemple 1 : ouvrir, lire et vérifier la fermeture automatique">
+
+Kossi enregistre deux livraisons de maïs dans un fichier, puis le relit avec `with`. Les trois premières lignes créent d'abord ce fichier avec `"w"` et `encoding="utf-8"` (vus aux leçons 3 et 4). À la sortie du bloc, il vérifie l'attribut booléen `f.closed`, qui indique si le fichier est fermé.
+
+```python title="registre_simple.py"
+# Écriture initiale avec with
+with open("deliveries.txt", "w", encoding="utf-8") as f:
+    f.write("Maïs blanc : 45000 FCFA\n")
+    f.write("Mil rouge : 32000 FCFA\n")
+
+# Lecture avec with
+with open("deliveries.txt", "r", encoding="utf-8") as f:
+    content = f.read()
+
+print(content.strip())
+print("Fichier fermé ?", f.closed)
+```
+
+```text
+Maïs blanc : 45000 FCFA
+Mil rouge : 32000 FCFA
+Fichier fermé ? True
+```
+
+Dès que l'indentation revient à gauche après le second bloc `with`, `f.closed` vaut `True`[^python-doc-io]. Remarque un détail important : la variable `f` existe toujours après le bloc. Tu peux donc lire son attribut `f.closed`. En revanche, le flux vers le disque est coupé. Le mode `"w"` ouvre en écriture et `.write()` écrit du texte (vus plus loin), comme `encoding="utf-8"` pour les accents.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : fermeture garantie même quand une erreur survient">
+
+Imaginons maintenant que Kossi calcule un prix moyen à l'intérieur du bloc `with`, mais divise par zéro par erreur. Le bloc s'interrompt avant la fin.
+
+```python title="fermeture_erreur.py"
+with open("deliveries.txt", "w", encoding="utf-8") as f:
+    f.write("Sorgho : 28000 FCFA\n")
+
+file_ref = None
+try:
+    with open("deliveries.txt", "r", encoding="utf-8") as f:
+        file_ref = f
+        line = f.readline().strip()
+        print("Ligne lue :", line)
+        average = 28000 / 0  # Erreur volontaire
+except ZeroDivisionError:
+    print("Une erreur de calcul a interrompu le bloc.")
+
+print("Fichier fermé malgré l'erreur ?", file_ref.closed)
+```
+
+```text
+Ligne lue : Sorgho : 28000 FCFA
+Une erreur de calcul a interrompu le bloc.
+Fichier fermé malgré l'erreur ? True
+```
+
+La sortie confirme que `file_ref.closed` vaut `True`, même après la division par zéro[^python-doc-io]. Le bloc `try ... except` (vu au chapitre suivant) attrape ici l'erreur volontaire pour afficher `file_ref.closed`.
+
+</Exemple>
+
+### Ouvrir plusieurs fichiers en même temps avec `with`
+
+Dans un programme réel, tu dois souvent lire un fichier source et écrire dans un second fichier. Par exemple, Kossi veut extraire les livraisons d'au moins 30 000 FCFA vers un fichier prioritaire.
+
+Tu pourrais imbriquer deux blocs `with` l'un dans l'autre, mais cela décale ton code vers la droite. Python autorise plutôt d'ouvrir plusieurs context managers dans un même `with`, séparés par des virgules[^python-ref-with]. Chaque élément possède alors ses propres méthodes `__enter__()` et `__exit__()`. En interne, Python les traite comme des blocs `with` imbriqués : le dernier ouvert est fermé en premier[^python-ref-with].
+
+Depuis Python 3.10, tu peux entourer ces ouvertures de parenthèses pour les répartir sur plusieurs lignes[^python-ref-with]. Cette écriture respecte la limite de longueur de ligne de PEP 8 et reste très lisible. Note aussi la virgule finale facultative après le dernier fichier : elle facilite l'ajout d'un troisième fichier plus tard.
+
+<Exemple titre="Exemple 3 : filtrer un fichier vers un autre avec deux context managers">
+
+Kossi lit `deliveries.txt` ligne par ligne et copie uniquement les lignes d'au moins 30 000 FCFA dans `priority.txt`.
+
+```python title="filtrer_livraisons.py"
+with open("deliveries.txt", "w", encoding="utf-8") as f:
+    f.write("Maïs;45000\n")
+    f.write("Niébé;18000\n")
+    f.write("Mil;32000\n")
+
+# Ouverture simultanée de deux fichiers sur plusieurs lignes
+with (
+    open("deliveries.txt", "r", encoding="utf-8") as source,
+    open("priority.txt", "w", encoding="utf-8") as target,
+):
+    for line in source:
+        parts = line.strip().split(";")
+        amount = int(parts[1])
+        if amount >= 30000:
+            target.write(line)
+
+with open("priority.txt", "r", encoding="utf-8") as check:
+    print(check.read().strip())
+```
+
+```text
+Maïs;45000
+Mil;32000
+```
+
+Les deux fichiers `source` et `target` restent ouverts pendant toute la boucle `for`. À la fin du bloc, Python ferme `target` puis `source` automatiquement, sans aucun appel manuel à `close()`.
+
+</Exemple>
+
+### Deux erreurs fréquentes avec `with`
+
+<Erreur titre="ValueError: I/O operation on closed file.">
+
+Si tu essaies de lire ou d'écrire sur `f` après la sortie du bloc `with`, Python lève `ValueError`[^python-doc-io]. La variable `f` existe encore, mais son flux est fermé et inutilisable.
+
+```python title="erreur_fichier_ferme.py"
+with open("deliveries.txt", "w", encoding="utf-8") as f:
+    f.write("Test\n")
+
+with open("deliveries.txt", "r", encoding="utf-8") as f:
+    pass
+
+print(f.read())
+```
+
+```text
+ValueError: I/O operation on closed file.
+```
+
+**Correction** : garde toutes les opérations de lecture et d'écriture à l'intérieur du bloc indenté sous `with`. Si tu veux réutiliser les données plus tard, range-les dans une variable avant de sortir du bloc.
+
+</Erreur>
+
+<Erreur titre="SyntaxError en ouvrant deux fichiers sur plusieurs lignes">
+
+Si tu écris deux appels à `open()` sur deux lignes sans parenthèses, Python lève une `SyntaxError`.
+
+```python title="erreur_parentheses.py"
+# Incorrect : sans parenthèses, le saut de ligne casse l'instruction
+with open("a.txt", "r") as src,
+    open("b.txt", "w") as dst:
+    pass
+```
+
+```text
+SyntaxError: invalid syntax
+```
+
+**Correction** : entoure toutes les clauses `open(...)` par une paire de parenthèses `with ( ... ):` comme dans l'Exemple 3.
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="with-1">
+
+Le script ci-dessous ouvre `ventes_abidjan.txt` avec `open()` et lit la première ligne sans fermer le fichier. Réécris-le avec `with`, puis affiche `f.closed` après le bloc pour prouver que le fichier est fermé.
+
+```python title="exo1_depart.py"
+with open("ventes_abidjan.txt", "w", encoding="utf-8") as init_file:
+    init_file.write("Attiéké : 12000 FCFA\nAlloco : 8500 FCFA\n")
+
+f = open("ventes_abidjan.txt", "r", encoding="utf-8")
+first_line = f.readline().strip()
+print(first_line)
+```
+
+<Solution>
+
+Il faut remplacer l'ouverture manuelle par un bloc `with` indenté, puis vérifier `f.closed` à l'extérieur du bloc.
+
+```python title="exo1_solution.py"
+with open("ventes_abidjan.txt", "w", encoding="utf-8") as init_file:
+    init_file.write("Attiéké : 12000 FCFA\nAlloco : 8500 FCFA\n")
+
+with open("ventes_abidjan.txt", "r", encoding="utf-8") as f:
+    first_line = f.readline().strip()
+
+print(first_line)
+print(f.closed)
+```
+
+```text
+Attiéké : 12000 FCFA
+True
+```
+
+Le bloc `with` lit la première ligne, puis ferme automatiquement `f` dès que l'indentation revient à gauche.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="with-2">
+
+Fatou veut copier les lignes non vides de `notes_brutes.txt` vers `notes_propres.txt`. Réécris ces deux blocs `with` imbriqués en une seule instruction `with` sur plusieurs lignes.
+
+```python title="exo2_depart.py"
+with open("notes_brutes.txt", "w", encoding="utf-8") as init_file:
+    init_file.write("Gari\n\nHuile rouge\n   \nSavon\n")
+
+with open("notes_brutes.txt", "r", encoding="utf-8") as src:
+    with open("notes_propres.txt", "w", encoding="utf-8") as dst:
+        for line in src:
+            if line.strip():
+                dst.write(line)
+```
+
+<Solution>
+
+Il suffit de regrouper les deux appels à `open()` dans un seul `with (...)`. Sépare-les par une virgule et entoure-les de parenthèses.
+
+```python title="exo2_solution.py"
+with open("notes_brutes.txt", "w", encoding="utf-8") as init_file:
+    init_file.write("Gari\n\nHuile rouge\n   \nSavon\n")
+
+with (
+    open("notes_brutes.txt", "r", encoding="utf-8") as src,
+    open("notes_propres.txt", "w", encoding="utf-8") as dst,
+):
+    for line in src:
+        if line.strip():
+            dst.write(line)
+
+with open("notes_propres.txt", "r", encoding="utf-8") as check:
+    print(check.read().strip())
+```
+
+```text
+Gari
+Huile rouge
+Savon
+```
+
+Les deux fichiers sont ouverts ensemble et fermés automatiquement dans l'ordre inverse dès la sortie du bloc.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Ouvre toujours tes fichiers avec `with open(...) as f:` pour garantir leur fermeture automatique.
+- Un context manager appelle `__enter__()` à l'entrée du bloc et `__exit__()` à la sortie, même en cas d'exception.
+- Après la sortie du bloc `with`, `f.closed` vaut `True` et toute lecture ou écriture lève une `ValueError`.
+- Tu peux ouvrir plusieurs fichiers dans un même `with`, séparés par une virgule entre parenthèses.
+
+</Notion>
+
+[^python-doc-io]: Python Software Foundation, [« 7. Input and output — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/inputoutput.html) (anglais), consultée le 16 décembre 2026.
+[^python-ref-with]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 16 décembre 2026.
+[^python-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 16 décembre 2026.

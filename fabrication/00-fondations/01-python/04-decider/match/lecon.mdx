@@ -1,0 +1,242 @@
+<Notion id="match" titre="Choisir parmi plusieurs cas avec match">
+
+À Dakar, Fatou développe un menu USSD de paiement mobile. L'utilisateur tape un code (`"1"` pour le solde, `"2"` pour un transfert, `"3"` ou `"4"` pour payer une facture). Elle pourrait écrire une longue suite de `if` et de `elif` avec `code == ...` à chaque ligne. Mais répéter le même nom de variable six fois rend le script lourd à lire.
+
+Python propose une structure plus nette pour ce besoin : l'instruction `match`[^python-tutorial-controlflow]. Elle est apparue dans Python 3.10 pour faire du **pattern matching** (en français : filtrage par motif)[^python-reference-compound]. Elle compare une valeur donnée à une série de cas bien alignés.
+
+### Comment fonctionne match et case
+
+L'instruction `match` prend une expression appelée sujet, puis compare sa valeur à des motifs placés dans des blocs `case`[^python-tutorial-controlflow][^python-reference-compound]. Tu écris d'abord `match`, suivi de la variable ou de l'expression à tester, puis deux-points (`:`). En dessous, tu alignes plusieurs clauses `case`, chacune indentée de quatre espaces, avec un motif et deux-points (`:`). Le code à exécuter sous chaque `case` est lui aussi indenté de quatre espaces.
+
+Quand Python exécute `match`, il calcule le sujet une seule fois. Il teste ensuite les motifs de haut en bas, l'un après l'autre[^python-tutorial-controlflow]. Dès qu'un motif correspond au sujet, Python exécute le bloc de ce `case` et s'arrête là[^python-tutorial-controlflow]. Il ignore tous les `case` placés plus bas, même s'ils pouvaient aussi correspondre. Si aucun motif ne correspond, Python n'exécute aucune branche et poursuit le script après le `match`[^python-tutorial-controlflow].
+
+Comment Python décide-t-il qu'un motif correspond ? Pour la plupart des valeurs fixes (nombres, chaînes de caractères), il teste l'égalité avec `==`[^python-tutorial-controlflow]. Pour les valeurs uniques `True`, `False` et `None`, il compare l'identité avec `is`[^python-tutorial-controlflow]. Tu fais déjà cela avec `if`. Tu peux donc écrire `case None:` sans risque de confusion.
+
+Une particularité importante mérite d'être connue dès le début. Les mots `match` et `case` sont des **mots-clés contextuels** (*soft keywords*)[^python-reference-compound]. Cela signifie qu'ils n'ont un sens spécial que lorsqu'ils ouvrent une structure `match` ou `case`. Ailleurs, tu peux encore nommer une variable `match` ou `case` sans erreur. Il vaut quand même mieux choisir des noms plus clairs.
+
+Tu peux voir `match` comme un standard téléphonique automatique à Dakar. Tu composes un chiffre sur ton clavier : c'est le sujet. Le standard lit la liste des touches dans l'ordre : 1 pour le solde, 2 pour le transfert. Il dirige ton appel vers le premier service qui correspond, puis coupe l'aiguillage. Si aucune touche ne correspond et sans accueil général, rien ne se passe.
+
+L'analogie a toutefois une limite. Sur un vrai téléphone, un message vocal te prévient toujours si tu appuies sur une mauvaise touche. En Python, sans cas par défaut à la fin, le bloc `match` reste totalement silencieux quand aucun `case` ne correspond[^python-tutorial-controlflow].
+
+![Parcours de décision match code : le sujet code vaut '3', le premier case '1' échoue, le deuxième case '2' | '3' correspond et fixe action à 'Facture', puis le programme saute case _ et continue vers la suite du script](./assets/match-schema.svg)
+
+<Exemple titre="Exemple 1 : un menu mobile money avec match">
+
+Voici le menu USSD de Fatou pour traiter le code tapé par un client à Dakar.
+
+```python title="menu_ussd.py"
+code = "2"
+
+match code:
+    case "1":
+        action = "Consulter le solde"
+    case "2":
+        action = "Envoyer de l'argent"
+    case "3":
+        action = "Payer une facture"
+    case _:
+        action = "Code inconnu"
+
+print(f"Choix {code} : {action}")
+```
+
+```text
+Choix 2 : Envoyer de l'argent
+```
+
+Python lit `code` qui vaut `"2"`. Il teste `case "1":`, qui échoue, puis `case "2":`, qui réussit. Il fixe `action` à `"Envoyer de l'argent"`, saute les deux `case` suivants et affiche le résultat. Si `code` valait `"9"`, aucun des trois premiers motifs ne correspondrait, et `case _:` prendrait le relais.
+
+</Exemple>
+
+### Regrouper plusieurs valeurs avec | et prévoir un défaut avec _
+
+Dans le menu de Fatou, les codes `"3"` et `"4"` mènent au même service. Par exemple, ils paient l'eau ou l'électricité. Tu peux éviter de copier le même bloc deux fois. Pour cela, combine plusieurs valeurs dans un `case` avec la barre verticale `|`[^python-tutorial-controlflow]. Ce symbole se lit « ou »[^python-tutorial-controlflow]. Python exécute le bloc dès que le sujet correspond à une des valeurs listées.
+
+À la fin d'un `match`, tu veux souvent gérer tous les autres cas imprévus. Tu écris alors `case _:`. Le tiret bas `_` joue le rôle d'un motif générique (*wildcard* en anglais)[^python-reference-compound]. Il réussit toujours, quelle que soit la valeur du sujet[^python-reference-compound]. Contrairement à une variable normale, `_` n'enregistre rien et ne crée aucune variable[^python-reference-compound].
+
+Attention à la place de `case _:`. Une instruction `match` accepte au plus un bloc qui réussit à tous les coups[^python-reference-compound]. Ce bloc doit obligatoirement se trouver tout en dernier[^python-reference-compound]. Si tu écris un autre `case` après `case _:`, Python refuse de lancer le script. Il affiche aussitôt une erreur de syntaxe.
+
+<Exemple titre="Exemple 2 : regrouper des codes avec | et gérer None">
+
+Dans une boutique à Abidjan, Moussa vérifie le statut d'un paiement mobile avant d'expédier un colis. Plusieurs codes signifient un échec temporaire, et `status` peut aussi valoir `None`.
+
+```python title="statut_paiement.py"
+status = "TIMEOUT"
+
+match status:
+    case "PAID" | "CONFIRMED":
+        message = "Paiement reçu, colis prêt"
+    case "PENDING" | "WAITING" | "TIMEOUT":
+        message = "Paiement en attente, réessayer"
+    case None:
+        message = "Aucun paiement démarré"
+    case _:
+        message = "Statut invalide"
+
+print(message)
+```
+
+```text
+Paiement en attente, réessayer
+```
+
+La variable `status` vaut `"TIMEOUT"`. Le premier `case` échoue. Le second réussit car `"TIMEOUT"` figure parmi les valeurs séparées par `|`. Python n'évalue ni `case None:` ni `case _:`. Remarque aussi la propreté de `case None:` pour traiter l'absence de valeur.
+
+</Exemple>
+
+### Affiner un cas avec une garde et éviter le piège des variables
+
+Parfois, la valeur du sujet ne suffit pas à trancher. Tu veux qu'un `case` s'exécute seulement si une condition supplémentaire est vraie. Tu peux alors ajouter une **garde** (*guard*), c'est-à-dire un `if` placé juste après le motif, avant les deux-points[^python-tutorial-controlflow].
+
+Comment Python évalue-t-il une garde ? Il vérifie d'abord le motif[^python-reference-compound]. Si le motif échoue, Python ignore complètement la garde et passe au `case` suivant[^python-reference-compound]. Si le motif réussit, Python évalue la condition après `if`[^python-reference-compound]. Si la garde est vraie, le bloc s'exécute[^python-reference-compound]. Si la garde est fausse, Python ne s'arrête pas là : il continue à tester les blocs `case` suivants[^python-tutorial-controlflow][^python-reference-compound].
+
+Il existe un piège très fréquent quand on débute avec `match`. Tu pourrais vouloir comparer `code` à une variable, en écrivant `case expected_code:`. En dehors de `True`, `False` et `None`, un nom simple sans guillemets n'est pas comparé[^python-reference-compound]. S'il diffère de `_`, c'est un motif de capture[^python-reference-compound]. Il réussit toujours et range le sujet dans cette variable[^python-reference-compound]. Son ancienne valeur est alors écrasée. Pour comparer deux variables, reste avec `if code == expected_code:`.
+
+Quand faut-il choisir `match` plutôt que `if / elif / else` ? Utilise `match` pour comparer une valeur à des constantes connues (`"1"`, `"PAID"`, `None`)[^python-tutorial-controlflow]. Garde `if / elif / else` pour tester des plages de nombres (comme `total >= 25000`). Garde-le aussi quand tu testes plusieurs variables différentes en même temps. Les deux outils se complètent très bien.
+
+<Exemple titre="Exemple 3 : vérifier un transfert avec une garde if">
+
+À Bamako, Aminata veut envoyer 15 000 FCFA. Son compte contient 12 000 FCFA. Le code `"2"` correspond au transfert, mais il faut vérifier le solde.
+
+```python title="transfert_garde.py"
+code = "2"
+amount = 15000
+balance = 12000
+
+match code:
+    case "1":
+        print(f"Solde disponible : {balance} FCFA")
+    case "2" if amount <= balance:
+        new_balance = balance - amount
+        print(f"Transfert validé, nouveau solde : {new_balance} FCFA")
+    case "2":
+        print("Solde insuffisant pour ce transfert")
+    case _:
+        print("Opération inconnue")
+```
+
+```text
+Solde insuffisant pour ce transfert
+```
+
+Le sujet `code` vaut `"2"`. Le premier `case` échoue. Le deuxième `case` reconnaît `"2"`, mais sa garde `amount <= balance` vaut `False`. En effet, `15000` dépasse `12000`. Python passe donc au troisième `case`. Celui-ci accepte `"2"` sans condition et affiche le message de solde insuffisant.
+
+</Exemple>
+
+<Erreur titre="SyntaxError: wildcard makes remaining patterns unreachable">
+
+Si tu places `case _:` avant un autre cas, Python bloque le programme avant même de l'exécuter.
+
+```python title="erreur_wildcard.py"
+day = "lundi"
+
+match day:
+    case _:
+        print("Autre jour")
+    case "lundi":
+        print("Début de semaine")
+```
+
+```text
+SyntaxError: wildcard makes remaining patterns unreachable
+```
+
+Le motif `_` correspond à tout[^python-reference-compound]. Comme Python s'arrête au premier `case` valide, le `case "lundi":` situé en dessous ne pourrait jamais être atteint[^python-tutorial-controlflow][^python-reference-compound]. Place toujours `case _:` en toute dernière position[^python-reference-compound].
+
+</Erreur>
+
+<Erreur titre="Un nom de variable nu dans case capture tout">
+
+Suppose que tu veuilles vérifier si `city` correspond à la variable `capital`.
+
+```python title="piege_capture.py"
+capital = "Yaoundé"
+city = "Douala"
+
+match city:
+    case capital:
+        print(f"C'est la capitale : {capital}")
+```
+
+```text
+C'est la capitale : Douala
+```
+
+Python n'a pas comparé `city` à `"Yaoundé"`. Il a traité `capital` comme une variable réceptrice[^python-reference-compound]. Ainsi, `case capital:` a réussi aussitôt et a remplacé `"Yaoundé"` par `"Douala"`. Pour comparer deux variables entre elles, utilise `if city == capital:`.
+
+</Erreur>
+
+<MiniExercice id="match-1">
+
+À Dakar, le tarif d'un trajet dépend du moyen de transport (`transport_mode`). Écris un bloc `match` qui fixe `price_fcfa` selon cette variable. Mets `200` pour `"car_rapide"`, `500` pour `"ter"`, `1500` pour `"taxi"`. Pour toute autre valeur, fixe `price_fcfa` à `None`. Teste ton code avec `"ter"`, puis affiche `price_fcfa`.
+
+<Solution>
+
+Il faut utiliser trois `case` avec des chaînes exactes et terminer par `case _:` pour le cas par défaut.
+
+```python title="solution_transport.py"
+transport_mode = "ter"
+
+match transport_mode:
+    case "car_rapide":
+        price_fcfa = 200
+    case "ter":
+        price_fcfa = 500
+    case "taxi":
+        price_fcfa = 1500
+    case _:
+        price_fcfa = None
+
+print(price_fcfa)
+```
+
+```text
+500
+```
+
+Python teste `"car_rapide"`, échoue, puis trouve `"ter"` et fixe `price_fcfa` à `500`. Si `transport_mode` valait `"pirogue"`, le bloc `case _:` fixerait `price_fcfa` à `None`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="match-2">
+
+Lis le code suivant sans le lancer. Prédis ce qu'il va afficher, puis vérifie en l'exécutant.
+
+```python title="exercice_garde.py"
+ticket_type = "vip"
+age = 16
+
+match ticket_type:
+    case "vip" | "premium" if age >= 18:
+        print("Accès salon VIP autorisé")
+    case "vip" | "premium":
+        print("Accès VIP refusé aux mineurs")
+    case _:
+        print("Billet standard")
+```
+
+<Solution>
+
+Le script affiche `Accès VIP refusé aux mineurs`.
+
+```text
+Accès VIP refusé aux mineurs
+```
+
+Le premier `case` reconnaît `"vip"` grâce au `|`. Mais sa garde `age >= 18` est fausse (`16 >= 18` vaut `False`). Python passe alors au deuxième `case`. Celui-ci accepte `"vip"` sans condition d'âge et exécute son `print`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `match` (Python 3.10+) compare un sujet de haut en bas et n'exécute que le premier `case` qui correspond[^python-tutorial-controlflow][^python-reference-compound].
+- La barre `|` regroupe plusieurs valeurs dans un `case`[^python-tutorial-controlflow]. `case _:` gère le cas par défaut tout à la fin[^python-reference-compound].
+- Une garde (`case motif if condition:`) ajoute un test booléen vérifié seulement si le motif correspond[^python-tutorial-controlflow][^python-reference-compound].
+- Un nom de variable nu (autre que `_`) capture le sujet au lieu de tester une égalité[^python-reference-compound].
+
+</Notion>
+
+[^python-tutorial-controlflow]: Python Software Foundation, [« 4. More Control Flow Tools — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 8 décembre 2026.
+[^python-reference-compound]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 8 décembre 2026.

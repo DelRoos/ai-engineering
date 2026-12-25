@@ -1,0 +1,295 @@
+<Notion id="encodage" titre="Les accents dans les fichiers : l'encodage UTF-8">
+
+Ibrahima envoie à Fatou le fichier des ventes du jour au marché de Sandaga, à Dakar.
+Le fichier contient des mots français avec accents, comme « café touba » et « beignets sucrés ».
+Il contient aussi des mots en wolof comme « Jërëjëf », qui veut dire merci.
+Sur le PC Windows de Fatou, Python affiche « cafÃ© » ou plante avec une erreur rouge.
+Pourquoi un texte lisible sur un ordinateur devient-il illisible sur un autre ?
+
+### Un fichier ne stocke que des octets
+
+Sur le disque dur, un fichier ne contient jamais de lettres.
+Il contient uniquement une suite de nombres entre 0 et 255, appelés des octets.
+En mémoire, Python manipule du texte sous forme de chaîne de caractères (`str`).
+Depuis Python 3.0, ce type `str` stocke des caractères Unicode[^python-doc-unicode-en].
+Unicode attribue un numéro unique à presque chaque caractère des langues du monde.
+
+Pour enregistrer une chaîne sur le disque, il faut traduire chaque caractère en octets.
+À la lecture, il faut faire l'opération inverse pour retrouver le texte.
+La règle qui relie chaque caractère à une suite d'octets s'appelle un **encodage** (*encoding*)[^python-doc-unicode-en].
+En Python, une suite d'octets brute porte le type **bytes** (une séquence d'octets).
+
+Imagine deux collègues, Aminata à Abidjan et Koffi à Lomé, qui s'envoient un message chiffré.
+Aminata utilise la table A pour transformer chaque lettre en nombres.
+Si Koffi utilise la table B pour relire ces nombres, le message devient absurde.
+Un encodage fonctionne pareil, sans chercher le secret : tout le monde connaît les tables.
+Pour relire un texte sans erreur, il faut simplement utiliser la même table à l'écriture et à la lecture.
+
+![Schéma en trois étapes du passage entre str et bytes : 1. "café" (str), encode("utf-8"), 2. b"caf\xc3\xa9" (bytes), puis 3. decode("utf-8") avec le même encodage retrouve "café" tandis que decode("cp1252") avec un autre encodage donne "cafÃ©"](./assets/encodage-schema.svg)
+
+### Pourquoi UTF-8 remplace les anciens encodages
+
+Pendant longtemps, chaque région du monde a utilisé sa propre table sur un seul octet.
+Un octet ne peut représenter que 256 valeurs différentes.
+L'encodage `cp1252`, utilisé principalement sous Windows, est limité à 256 valeurs[^python-doc-codecs-en].
+Il ne peut coder que 256 des 1 114 112 points de code définis par Unicode[^python-doc-codecs-en].
+Ainsi, les lettres du wolof (`ŋ`), du bambara (`ɛ`) ou de l'éwondo (`ə`) sont absentes de `cp1252`.
+
+L'encodage **UTF-8** (format de transformation Unicode sur 8 bits) résout cette limite.
+UTF-8 peut encoder toute la plage des caractères Unicode, sans exception[^python-doc-codecs-en].
+Un caractère ASCII comme `a` ou `1` prend un seul octet en UTF-8.
+Les caractères accentués courants comme `é` ou `ë` prennent deux octets, et d'autres symboles en prennent trois ou quatre[^python-doc-codecs-en].
+UTF-8 est aujourd'hui le standard moderne par défaut, recommandé par la documentation officielle[^python-doc-inputoutput-313-en].
+
+### Le piège de `open()` entre Windows et Linux
+
+Dans les leçons précédentes, tu as ouvert des fichiers avec `open()` et `with`.
+En mode texte, si tu ne précises pas le paramètre `encoding`, Python choisit un encodage par défaut.
+En Python 3.13 (et jusqu'en 3.14), ce choix dépend du système via `locale.getencoding()`[^python-doc-functions-313-en].
+
+Sous Unix (Linux, macOS), `locale.getencoding()` lit l'encodage de la locale du système, souvent UTF-8[^python-doc-locale-en].
+Sous Windows, elle renvoie la table locale du système (appelée page de code ANSI), souvent `cp1252`[^python-doc-locale-en][^python-doc-codecs-en].
+Un script sans `encoding` qui lit un fichier UTF-8 peut afficher `cafÃ©` sous Windows.
+Il peut aussi lever une erreur si les octets sont invalides.
+À partir de Python 3.15, UTF-8 devient l'encodage par défaut partout, grâce à la PEP 686[^python-doc-functions-en].
+Sur les différentes versions de Python 3, passe `encoding="utf-8"` à `open()` en mode texte.
+Tu n'omets ou ne changes ce paramètre que si tu sais devoir lire un autre encodage[^python-doc-inputoutput-313-en].
+
+En Python, une suite d'octets s'écrit avec le préfixe `b"..."`. Les octets non-ASCII s'affichent en hexadécimal après `\x` (par exemple `\xe9` vaut 233). La méthode `.encode()` (détaillée plus bas) convertit une chaîne en `bytes`.
+
+<Exemple titre="Exemple 1 : encoder en UTF-8 et en cp1252">
+
+```python title="compare_encodings.py"
+# Comparer la représentation en octets de deux textes
+french_item = "café"
+wolof_word = "Jërëjëf"
+
+print(french_item.encode("utf-8"))
+print(french_item.encode("cp1252"))
+print(wolof_word.encode("utf-8"))
+```
+
+```text
+b'caf\xc3\xa9'
+b'caf\xe9'
+b'J\xc3\xabr\xc3\xabj\xc3\xabf'
+```
+
+</Exemple>
+
+Regarde bien la sortie de cet exemple.
+Le mot `café` donne 5 octets en UTF-8, car le `é` est codé par `\xc3\xa9`.
+En `cp1252`, le même mot donne 4 octets, car le `é` est codé par un seul octet `\xe9`.
+Les lettres `c`, `a` et `f` restent identiques dans les deux encodages.
+Pour le mot wolof `Jërëjëf`, UTF-8 encode chaque `ë` sur deux octets sans difficulté.
+
+Ce décalage explique pourquoi un texte UTF-8 lu en `cp1252` affiche `cafÃ©`.
+En UTF-8, `é` s'écrit avec les deux octets `\xc3` et `\xa9`.
+En `cp1252`, `\xc3` correspond à `Ã` et `\xa9` correspond au symbole `©`.
+Le programme ne plante pas, mais il affiche deux caractères faux au lieu d'un seul.
+
+### Lire un fichier avec `encoding="utf-8"`
+
+Pour éviter toute mauvaise surprise, ajoute toujours `encoding="utf-8"` comme argument nommé dans `open()`.
+Cette règle vaut autant pour la lecture que pour l'écriture d'un fichier texte.
+La documentation officielle de Python recommande explicitement `encoding="utf-8"` pour tout nouveau code[^python-doc-inputoutput-313-en].
+
+<Exemple titre="Exemple 2 : ouvrir un fichier avec encoding='utf-8'">
+
+Supposons que le fichier `ventes_sandaga.txt` contienne ces trois lignes enregistrées en UTF-8 :
+
+```text
+café touba : 500 FCFA
+beignets sucrés : 1 000 FCFA
+Jërëjëf !
+```
+
+{/* ne pas exécuter : lit un fichier local absent ici */}
+```python title="read_sales.py"
+# Lire le cahier des ventes de Fatou en UTF-8
+with open("ventes_sandaga.txt", "r", encoding="utf-8") as sales_file:
+    for line in sales_file:
+        print(line.strip())
+```
+
+```text
+café touba : 500 FCFA
+beignets sucrés : 1 000 FCFA
+Jërëjëf !
+```
+
+</Exemple>
+
+Le fichier s'ouvre et s'affiche exactement de la même manière sous Windows, macOS et Linux.
+Attention toutefois : si tu ouvres un fichier en mode binaire (avec `"rb"` ou `"wb"`), ne passe pas `encoding`.
+Python interdit de préciser un encodage en mode binaire, car il lit alors des octets bruts[^python-doc-inputoutput-313-en].
+
+### Quand le décodage échoue : `UnicodeDecodeError` et `errors`
+
+Que se passe-t-il si un collègue t'envoie un fichier enregistré en `cp1252` sous Windows ?
+Si tu l'ouvres avec `encoding="utf-8"`, Python lit l'octet `\xe9` (le `é` en `cp1252`).
+Or, en UTF-8, un octet `\xe9` isolé n'est pas valide.
+Python lève alors une exception **UnicodeDecodeError** (erreur de décodage Unicode)[^python-doc-exceptions-en].
+
+Par défaut, `open()` et `decode()` utilisent la stratégie `errors="strict"`.
+Avec `"strict"`, une suite d'octets invalide lève une exception, qui arrête le programme si rien ne l'attrape[^python-doc-functions-313-en].
+Si tu ne peux pas connaître l'encodage d'origine, Python propose deux autres options pour le paramètre `errors`.
+Avec `errors="replace"`, Python remplace chaque octet invalide par le caractère de remplacement Unicode (`U+FFFD`, un losange avec `?`)[^python-doc-unicode-en].
+Avec `errors="ignore"`, Python saute les octets invalides sans rien insérer à la place[^python-doc-functions-313-en].
+
+<Attention>
+
+Utilise `errors="ignore"` et `errors="replace"` seulement en dernier recours sur un fichier abîmé.
+Comme le rappelle la documentation Python, ignorer les erreurs peut entraîner une perte silencieuse de données[^python-doc-functions-313-en].
+Avant de choisir cette option, essaie d'abord d'ouvrir le fichier avec `encoding="cp1252"`.
+
+</Attention>
+
+### Passer entre `str` et `bytes` : `encode()` et `decode()`
+
+Il arrive que tu reçoives des données déjà en mémoire sous forme de `bytes`, par exemple depuis le réseau.
+La méthode `str.encode()` convertit une chaîne de caractères `str` en une suite d'octets `bytes`.
+La méthode inverse `bytes.decode()` convertit des `bytes` en chaîne de caractères `str`.
+Les deux méthodes prennent `encoding="utf-8"` et `errors="strict"` par défaut[^python-doc-stdtypes-en].
+
+Une règle d'or guide tous les programmes Python fiables.
+Décode les octets en `str` dès l'entrée du programme, travaille uniquement en `str`, puis encode en `bytes` à la sortie[^python-doc-unicode-en].
+Tu évites ainsi de mélanger `str` et `bytes` dans ton code.
+
+<Exemple titre="Exemple 3 : UnicodeDecodeError, replace et ignore">
+
+```python title="decode_errors.py"
+# Octets venant d'un vieux fichier Windows en cp1252
+raw_bytes = b"caf\xe9"
+
+print(raw_bytes.decode("cp1252"))
+print(raw_bytes.decode("utf-8", errors="replace"))
+print(raw_bytes.decode("utf-8", errors="ignore"))
+```
+
+```text
+café
+caf�
+caf
+```
+
+</Exemple>
+
+Voici ce qui se produit si tu appelles `decode("utf-8")` sans préciser `errors` sur ces mêmes octets.
+
+<Exemple titre="Exemple 4 : déclencher UnicodeDecodeError">
+
+```python title="decode_crash.py"
+# Tenter de lire des octets cp1252 comme s'ils étaient en UTF-8
+raw_bytes = b"caf\xe9"
+print(raw_bytes.decode("utf-8"))
+```
+
+```text
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 3: unexpected end of data
+```
+
+</Exemple>
+
+Le message d'erreur est très précis : il indique l'encodage (`'utf-8'`), l'octet bloquant (`0xe9`) et sa position (`3`).
+Quand tu vois cette erreur, vérifie quel encodage a servi à créer le fichier.
+
+<Erreur titre="UnicodeDecodeError ou caractères « cafÃ© »">
+
+**Symptôme :** Python plante avec `UnicodeDecodeError`, ou affiche des symboles bizarres comme `cafÃ©` et `beignets sucrÃ©s`.
+
+**Cause :** Le fichier a été enregistré avec un encodage (souvent `cp1252` ou `utf-8`) et relu avec un autre.
+Par exemple, relire en `cp1252` les deux octets UTF-8 `\xc3\xa9` produit les deux caractères `Ã©`.
+
+**Correction :** Ouvre le fichier avec `encoding="utf-8"` s'il a été créé en UTF-8.
+S'il vient d'un vieux logiciel Windows, ouvre-le avec `encoding="cp1252"`.
+
+</Erreur>
+
+<Erreur titre="ValueError: binary mode doesn't take an encoding argument">
+
+**Symptôme :** `open()` lève une `ValueError` dès l'ouverture du fichier.
+
+**Cause :** Tu as passé `encoding="utf-8"` alors que le mode contient `"b"` (par exemple `"rb"` ou `"wb"`).
+
+**Correction :** Retire `encoding` si tu veux vraiment lire des octets bruts, ou utilise le mode texte `"r"` avec `encoding="utf-8"`.
+
+</Erreur>
+
+<MiniExercice id="encodage-1">
+
+Convertis la phrase en bambara `"Anw bɛɛ"` en suite d'octets UTF-8 avec `.encode()`, puis retrouve le texte d'origine avec `.decode()`.
+Vérifie avec `print()` que le texte décodé est bien identique au texte de départ.
+
+<Solution>
+
+```python title="bambara_utf8.py"
+# Encoder en UTF-8 puis décoder pour retrouver la chaîne d'origine
+greeting = "Anw bɛɛ"
+encoded_bytes = greeting.encode("utf-8")
+decoded_text = encoded_bytes.decode("utf-8")
+
+print(encoded_bytes)
+print(decoded_text)
+print(decoded_text == greeting)
+```
+
+```text
+b'Anw b\xc9\x9b\xc9\x9b'
+Anw bɛɛ
+True
+```
+
+La méthode `.encode("utf-8")` transforme chaque lettre `ɛ` en deux octets `\xc9\x9b`.
+La méthode `.decode("utf-8")` fait le chemin inverse et redonne exactement `"Anw bɛɛ"`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="encodage-2">
+
+Mamadou à Bamako reçoit une donnée brute `raw_label = b"beignet sucr\xe9"` venant d'un logiciel Windows en `cp1252`.
+Écris un petit script qui décode cette donnée avec le bon encodage, puis compare avec `decode("utf-8", errors="replace")`.
+
+<Solution>
+
+```python title="fix_cp1252.py"
+# Décoder avec cp1252 puis comparer avec errors="replace" en UTF-8
+raw_label = b"beignet sucr\xe9"
+
+clean_text = raw_label.decode("cp1252")
+fallback_text = raw_label.decode("utf-8", errors="replace")
+
+print(clean_text)
+print(fallback_text)
+```
+
+```text
+beignet sucré
+beignet sucr�
+```
+
+Avec `cp1252`, l'octet `\xe9` est bien reconnu comme `é`.
+Avec `utf-8` et `errors="replace"`, Python ne plante pas, mais remplace l'octet invalide par le caractère de remplacement (`U+FFFD`).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un fichier sur disque stocke des octets (`bytes`), jamais directement des lettres (`str`).
+- Passe toujours `encoding="utf-8"` à `open()` en mode texte pour éviter les écarts entre Windows (`cp1252`) et Linux ou macOS.
+- UTF-8 représente tous les caractères Unicode : accents français, langues africaines et symboles.
+- Une `UnicodeDecodeError` révèle un désaccord d'encodage ; corrige l'encodage ou utilise `errors="replace"` en dernier recours.
+- Utilise `str.encode()` et `bytes.decode()` pour convertir explicitement entre texte et octets.
+
+</Notion>
+
+[^python-doc-unicode-en]: Python Software Foundation, [« Unicode guide — Python 3.15.3 documentation »](https://docs.python.org/3/howto/unicode.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-functions-313-en]: Python Software Foundation, [« Built-in Functions — Python 3.13.18 documentation »](https://docs.python.org/3.13/library/functions.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-functions-en]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 3 décembre 2026.
+[^python-doc-inputoutput-313-en]: Python Software Foundation, [« 7. Input and Output — Python 3.13.18 documentation »](https://docs.python.org/3.13/tutorial/inputoutput.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-codecs-en]: Python Software Foundation, [« codecs — Codec registry and base classes — Python 3.15.3 documentation »](https://docs.python.org/3/library/codecs.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-exceptions-en]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 3 décembre 2026.
+[^python-doc-locale-en]: Python Software Foundation, [« locale — Internationalization services — Python 3.15.3 documentation »](https://docs.python.org/3/library/locale.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-stdtypes-en]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 6 décembre 2026.

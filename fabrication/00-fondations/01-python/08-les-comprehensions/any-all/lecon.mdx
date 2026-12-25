@@ -1,0 +1,257 @@
+<Notion id="any-all" titre="Tout ou au moins un : any et all">
+
+Le soir au marché de Sandaga, Fatou range son étal de beignets et de jus. Elle demande à son neveu Ibrahima de vérifier deux choses dans le cahier du jour. D'abord, est-ce qu'au moins un produit est en rupture de stock ? Ensuite, est-ce que tous les clients qui achètent à crédit ont bien payé leur dû ?
+
+Avec une boucle `for`, tu peux répondre à ces deux questions. Tu crées d'abord un **flag** (une variable booléenne) initialisé à `False` ou `True`. Ensuite, tu parcours la liste, tu testes chaque élément avec `if`, et tu ajoutes un `break` pour sortir tôt. Ce code prend cinq ou six lignes pour une question très simple. De plus, il est facile de se tromper sur la valeur de départ du flag. Python propose deux fonctions intégrées qui font ce travail en une seule ligne : **`any`** et **`all`**[^python-doc-functions].
+
+### Comment fonctionnent `any()` et `all()`
+
+La fonction `any(iterable)` répond à la question « y en a-t-il au moins un ? ». Elle parcourt l'itérable élément par élément et renvoie `True` dès qu'un élément est vrai. Si aucun élément n'est vrai, elle renvoie `False`[^python-doc-functions].
+
+La fonction `all(iterable)` répond à la question « sont-ils tous vrais ? ». Elle parcourt l'itérable élément par élément et renvoie `True` si tous les éléments sont vrais. Dès qu'elle rencontre un seul élément faux, elle renvoie `False`[^python-doc-functions].
+
+Imagine un panier de mangues que tu tries au marché. Pour savoir s'il y a au moins une mangue abîmée, tu fouilles le panier. Dès que tu trouves une mangue abîmée, tu t'arrêtes : la réponse est oui. C'est le rôle de `any()`.
+
+Pour vérifier que toutes les mangues sont mûres, tu fais l'inverse. Dès que tu vois une seule mangue encore verte, tu t'arrêtes : la réponse est non. C'est le rôle de `all()`. Cette analogie montre bien l'arrêt immédiat, mais elle a une limite. Un panier vide ne contient aucune mangue, pourtant `all([])` renvoie `True` en Python[^python-doc-functions].
+
+Pourquoi `all([])` renvoie-t-il `True` ? Pense à la question inverse : « y a-t-il une mangue verte dans le panier vide ? ». Non, aucune mangue n'est verte, donc `all()` ne trouve aucun contre-exemple et renvoie `True`. À l'inverse, `any([])` cherche au moins un élément vrai. Comme il n'y en a aucun dans une liste vide, `any([])` renvoie `False`[^python-doc-functions].
+
+### Le court-circuit : pourquoi c'est rapide
+
+Les fonctions `any()` et `all()` ne lisent pas toujours toute la collection. Elles utilisent le mécanisme de **court-circuit** (*short-circuit*), comme les opérateurs `or` et `and`[^python-doc-stdtypes]. Dès que la réponse finale est certaine, Python arrête la boucle interne sur-le-champ[^python-doc-functions].
+
+Pour `any()`, un seul élément vrai suffit à décider du résultat. Si le premier élément est `True`, Python renvoie `True` sans lire la suite. Pour `all()`, un seul élément faux suffit à faire échouer le test. Si le premier élément est `False`, Python renvoie `False` aussitôt[^python-doc-functions].
+
+![Comparaison du parcours de any et all sur la liste False, True, False : any s'arrête au premier True, all s'arrête au premier False](./assets/any-all-schema.svg)
+
+Ce comportement te fait gagner du temps sur de grandes listes. Fatou vérifie parfois des milliers de factures. Si la deuxième facture est impayée, `all()` s'arrête dès la deuxième. Python ne perd pas de temps à lire les 9 998 autres.
+
+### Ce que Python considère comme vrai ou faux
+
+Tu n'es pas obligé de donner uniquement des booléens `True` et `False` à `any()` et `all()`. En Python, n'importe quelle valeur peut être testée comme vraie ou fausse. Par défaut, tout objet est considéré comme vrai[^python-doc-stdtypes].
+
+Quelques valeurs précises font exception et sont considérées comme fausses[^python-doc-stdtypes] :
+
+- les constantes `False` et `None` ;
+- les zéros numériques comme `0` et `0.0` ;
+- les textes et collections vides : `""`, `()`, `[]`, `{}`, `set()`, `range(0)`.
+
+Tout le reste est considéré comme vrai par Python[^python-doc-stdtypes]. C'est le cas d'un nombre non nul comme `500`, d'un texte non vide comme `"mil"`, ou d'une liste non vide. Quand tu appelles `any([0, "", 250])`, Python teste `0` (faux), puis `""` (faux). Il arrive ensuite à `250` (vrai) et renvoie `True`.
+
+Fais attention si tu passes un dictionnaire directement à `any(d)` ou `all(d)`. Comme dans une boucle `for`, Python parcourt alors uniquement les clés du dictionnaire, pas ses valeurs. Si tu veux tester les valeurs, utilise `.values()`, par exemple `all(qty > 0 for qty in stocks.values())`.
+
+### Avec ou sans crochets : compréhensions et expressions génératrices
+
+Dans la pratique, on utilise rarement `any()` ou `all()` sur une liste déjà remplie de booléens. On veut plutôt vérifier une condition sur chaque élément d'une liste de prix ou de quantités. Tu peux écrire une compréhension de liste à l'intérieur des parenthèses : `any([q == 0 for q in stocks])`.
+
+Cette écriture fonctionne, mais elle fabrique toute la liste de booléens en mémoire avant de la tester. Si la liste contient un million de lignes, Python crée d'abord un million de booléens inutiles. De plus, tu perds tout l'intérêt du court-circuit pour la construction de la liste. Tu peux éviter ce gaspillage en enlevant simplement les crochets : `any(q == 0 for q in stocks)`[^python-tutorial-classes].
+
+Cette syntaxe sans crochets s'appelle une **expression génératrice** (*generator expression*). Elle ressemble à une compréhension, mais elle produit les valeurs une par une à la demande. Elle utilise donc moins de mémoire qu'une compréhension de liste[^python-tutorial-classes].
+
+Normalement, une expression génératrice s'écrit entre parenthèses. Quand elle est le seul argument d'une fonction comme `any()` ou `all()`, Python n'exige pas de double parenthèse. Tu écris directement `all(p >= 100 for p in prices)` au lieu de `all((p >= 100 for p in prices))`[^python-tutorial-classes]. Nous étudierons les générateurs en détail au chapitre 12.
+
+<Exemple titre="Exemple 1 : vérifier les statuts de Fatou avec des booléens">
+
+Fatou note par des booléens si trois produits sont disponibles. Elle veut vérifier s'il reste au moins un produit, et si tout est en stock.
+
+```python title="verifier_etals.py"
+# Disponibilité de trois produits : beignets, bissap, gingembre
+products_available = [True, False, True]
+
+# Au moins un produit est-il disponible ?
+has_stock = any(products_available)
+
+# Tous les produits sont-ils disponibles ?
+all_in_stock = all(products_available)
+
+print("Au moins un produit :", has_stock)
+print("Tout en stock :", all_in_stock)
+```
+
+```text
+Au moins un produit : True
+Tout en stock : False
+```
+
+Le premier appel renvoie `True` parce que les beignets (`True`) sont disponibles. Le second renvoie `False` parce que le bissap vaut `False`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : tester des conditions sans crochets">
+
+Ibrahima relève les stocks restants et les montants dus par quatre clients à crédit. Il utilise `any()` et `all()` avec une expression génératrice, sans crochets. Il peut aussi vérifier un dictionnaire de prix grâce à `.values()`.
+
+```python title="bilan_sandaga.py"
+stocks = [12, 0, 8, 5]
+credits_due = [0, 0, 1500, 0]
+prices = {"beignets": 100, "bissap": 300, "gingembre": 350}
+
+# Y a-t-il au moins un produit en rupture (stock égal à 0) ?
+out_of_stock = any(qty == 0 for qty in stocks)
+
+# Tous les clients à crédit ont-ils soldé leur dette (dû égal à 0) ?
+all_paid = all(debt == 0 for debt in credits_due)
+
+# Tous les prix du dictionnaire sont-ils positifs ?
+valid_prices = all(price > 0 for price in prices.values())
+
+print("Rupture de stock :", out_of_stock)
+print("Tous les crédits payés :", all_paid)
+print("Prix valides :", valid_prices)
+```
+
+```text
+Rupture de stock : True
+Tous les crédits payés : False
+Prix valides : True
+```
+
+Chaque condition est évaluée élément par élément à la volée, sans créer de liste intermédiaire. Python s'arrête dès le deuxième élément pour `out_of_stock` et dès le troisième pour `all_paid`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : le piège des valeurs fausses et de la liste vide">
+
+Voici comment `any()` et `all()` réagissent avec des valeurs qui ne sont pas des booléens, et sur une liste vide.
+
+```python title="valeurs_et_vide.py"
+# 0 et "" sont considérés comme faux, 500 est vrai
+amounts = [0, 0, 500]
+labels = ["", "beignets", "bissap"]
+
+print("Au moins un montant non nul :", any(amounts))
+print("Tous les libellés remplis :", all(labels))
+
+# Cas limite : une liste vide de commandes
+orders = []
+print("any([]) :", any(orders))
+print("all([]) :", all(orders))
+```
+
+```text
+Au moins un montant non nul : True
+Tous les libellés remplis : False
+any([]) : False
+all([]) : True
+```
+
+Sur `labels`, la chaîne vide `""` au début suffit à faire renvoyer `False` à `all()`. Sur une liste vide `[]`, `any([])` vaut `False` car aucun élément n'est vrai. En revanche, `all([])` vaut `True` car aucun élément n'est faux[^python-doc-functions].
+
+</Exemple>
+
+<Erreur titre="all() renvoie True sur une liste vide">
+
+**Symptôme** : `all(p > 0 for p in prices)` renvoie `True` alors que `prices` est vide (`[]`). Ton programme croit alors que tous les prix sont valides.
+
+**Cause** : Par définition, `all()` renvoie `True` quand l'itérable ne contient aucun élément faux[^python-doc-functions]. Une liste vide n'en contient aucun.
+
+**Correction** : Vérifie d'abord que la liste n'est pas vide avec `bool(prices)` (ou simplement `prices`) avant d'appeler `all()`.
+
+```python title="verifier_liste_non_vide.py"
+prices = []
+
+# Mauvais : renvoie True même si la liste est vide
+bad_check = all(price > 0 for price in prices)
+
+# Bon : exige au moins un élément ET tous positifs
+good_check = bool(prices) and all(price > 0 for price in prices)
+
+print("Sans vérification :", bad_check)
+print("Avec vérification :", good_check)
+```
+
+```text
+Sans vérification : True
+Avec vérification : False
+```
+
+</Erreur>
+
+<Erreur titre="TypeError: 'bool' object is not iterable">
+
+**Symptôme** : Python s'arrête avec `TypeError: 'bool' object is not iterable` quand tu écris `any(price > 500)`.
+
+**Cause** : Tu as passé une seule comparaison qui vaut `True` ou `False`. Or, `any()` attend un itérable, pas un booléen seul.
+
+**Correction** : Ajoute la boucle `for ... in ...` à l'intérieur des parenthèses de `any()` ou `all()`.
+
+```python title="oubli_for.py"
+prices = [300, 600, 450]
+
+# Correct : on parcourt prices avec for
+has_expensive = any(price > 500 for price in prices)
+print("Prix supérieur à 500 :", has_expensive)
+```
+
+```text
+Prix supérieur à 500 : True
+```
+
+</Erreur>
+
+<MiniExercice id="any-all-1">
+
+Sans lancer Python, prédis le résultat (`True` ou `False`) de ces quatre expressions :
+
+1. `any([0, "", False])`
+2. `any([0, "mil", False])`
+3. `all([500, 1200, 0])`
+4. `all([])`
+
+<Solution>
+
+1. `False` : `0`, `""` et `False` sont tous considérés comme faux par Python[^python-doc-stdtypes]. Aucun élément n'est vrai.
+2. `True` : dès que `any()` lit `"mil"` (chaîne non vide, donc vraie), elle s'arrête et renvoie `True`[^python-doc-functions].
+3. `False` : `500` et `1200` sont vrais, mais `0` est faux[^python-doc-stdtypes]. `all()` renvoie donc `False`.
+4. `True` : sur un itérable vide, `all()` renvoie toujours `True` car aucun élément faux n'est présent[^python-doc-functions].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="any-all-2">
+
+Fatou note des prix de lots de beignets dans `prices = [250, 500, 150, 300]`. Écris un court script qui affiche :
+
+- si tous les prix sont supérieurs ou égaux à `100` ;
+- si au moins un prix dépasse strictement `400`.
+
+Utilise `all()` et `any()` sans crochets (expression génératrice).
+
+<Solution>
+
+```python title="exo_prix_beignets.py"
+prices = [250, 500, 150, 300]
+
+# Tous les prix sont-ils supérieurs ou égaux à 100 ?
+all_valid = all(price >= 100 for price in prices)
+
+# Au moins un prix dépasse-t-il 400 ?
+has_high = any(price > 400 for price in prices)
+
+print("Tous >= 100 :", all_valid)
+print("Au moins un > 400 :", has_high)
+```
+
+```text
+Tous >= 100 : True
+Au moins un > 400 : True
+```
+
+Les quatre prix valent au moins `100`, donc `all()` renvoie `True`. Le prix `500` dépasse `400`, donc `any()` s'arrête dessus et renvoie `True`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `any(iterable)` renvoie `True` dès qu'au moins un élément est vrai, et `False` sur un itérable vide.
+- `all(iterable)` renvoie `True` si tous les éléments sont vrais, et `True` aussi sur un itérable vide.
+- Les deux fonctions s'arrêtent par court-circuit dès que la réponse finale est connue.
+- En Python, `0`, `0.0`, `None`, `False` et les collections ou chaînes vides sont considérés comme faux.
+- Écris `any(condition for x in liste)` sans crochets pour éviter de créer une liste inutile en mémoire.
+
+</Notion>
+
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-stdtypes]: Python Software Foundation, [« Built-in Types »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 9 décembre 2026.
+[^python-tutorial-classes]: Python Software Foundation, [« 9. Classes — The Python Tutorial »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 9 décembre 2026.

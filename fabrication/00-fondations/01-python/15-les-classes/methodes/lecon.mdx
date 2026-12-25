@@ -1,0 +1,345 @@
+<Notion id="methodes" titre="Attributs et méthodes">
+
+Fatou a déjà créé une classe pour son étal de beignets au marché de Sandaga, à Dakar. Grâce à `__init__`, chaque objet garde son stock et son prix unitaire. Pourtant, à chaque vente, Ibrahima modifie encore `stand.stock` et `stand.revenue` à la main depuis l'extérieur. Il risque d'oublier le chiffre d'affaires ou de noter un stock négatif. Pour éviter ces erreurs, l'objet doit porter ses propres actions.
+
+En Python, toute action sur une instance passe par le point pour lire ou modifier ses membres[^python-doc-classes]. Ces membres se rangent en deux familles : un **attribut** (*attribute*) de données ou une **méthode** (*method*). Un attribut de données contient une valeur propre à l'objet, comme `stand.stock` ou `stand.unit_price`. Ces attributs n'ont pas besoin d'être déclarés d'avance : ils existent dès qu'on leur affecte une valeur. Une méthode, elle, est une fonction définie dans la classe qui appartient à l'objet et agit sur lui.
+
+Tu connais déjà ce principe avec les listes de Python. Quand tu écris `items.append("beignet")`, `append` est une méthode qui modifie la liste `items`[^python-ref-datamodel]. Sur une classe que tu écris toi-même, le mécanisme est exactement le même. Certaines méthodes modifient l'objet sur place et ne renvoient rien (`None`), comme `sell` ou `restock`. D'autres méthodes lisent simplement les attributs pour calculer et renvoyer un résultat avec `return`.
+
+Pour bien distinguer les deux, pense à un compte Mobile Money sur ton téléphone. Ton numéro et ton solde sont des attributs : ils décrivent l'état actuel du compte. Envoyer de l'argent ou payer une facture sont des méthodes. Ce sont des actions qui vérifient les règles et mettent à jour ton solde.
+
+L'analogie a toutefois une limite. Sur un téléphone, l'application t'empêche de changer ton solde à la main. En Python, rien ne permet de bloquer l'accès direct aux attributs depuis l'extérieur[^python-doc-classes]. Modifier un attribut sans passer par les méthodes risque donc de casser les règles de l'objet.
+
+Que se passe-t-il quand tu appelles `stand.sell(5)` sur un étal `stand` qui contient `40` beignets ? Python suit un ordre précis en deux temps[^python-doc-classes]. D'abord, il cherche le nom `sell` sur l'instance `stand` elle-même. Comme `sell` n'est pas un attribut de données de `stand`, Python cherche ensuite dans la classe `BeignetStand`. Il y trouve la fonction `sell`, qui attend deux paramètres : `self` et `quantity`.
+
+Pourtant, tu ne donnes qu'un seul argument entre parenthèses : le nombre `5`. En réalité, la particularité d'une méthode est que Python passe l'instance comme premier argument. L'appel `stand.sell(5)` est donc exactement équivalent à `BeignetStand.sell(stand, 5)`. De façon générale, appeler une méthode avec *n* arguments revient à appeler la fonction de la classe. Python insère simplement l'objet en premier, avant les éventuels arguments[^python-doc-classes].
+
+Ce mécanisme explique aussi pourquoi deux étals différents ne mélangent jamais leurs données. Imagine que Fatou gère un stand à Sandaga et un autre à Tilène. Les deux objets partagent les mêmes méthodes dans la classe `BeignetStand`. Quand tu appelles `sandaga.sell(5)`, `self` désigne l'objet `sandaga`. Seul son stock diminue, tandis que celui de `tilene` reste intact.
+
+![Schéma en 5 étapes montrant comment Python traduit stand.sell(5) en BeignetStand.sell(stand, 5) : 1. Appel stand.sell(5), 2. Cherche sell dans BeignetStand, 3. Devient BeignetStand.sell(stand, 5), 4. self reçoit stand et quantity reçoit 5, 5. self.stock passe de 40 à 35](./assets/methodes-schema.svg)
+
+Dans la définition d'une méthode, ce premier paramètre s'appelle `self` par convention. Ce nom n'a aucun statut spécial pour Python, mais le respecter rend ton code clair[^python-doc-classes]. Si tu le remplaces par un autre mot, Python fonctionnera, mais ton code peut être moins lisible pour d'autres développeurs.
+
+À l'intérieur d'une méthode, il n'existe aucun raccourci implicite pour accéder aux membres de l'objet. Tu dois toujours écrire `self.` devant un attribut ou une autre méthode[^python-doc-classes]. Cette règle évite de confondre une variable locale temporaire, comme `quantity`, avec un attribut durable, comme `self.stock`. Une méthode peut aussi appeler une autre méthode du même objet grâce à `self.autre_methode()`.
+
+Tu n'es même pas obligé d'appeler une méthode tout de suite après l'avoir lue[^python-doc-classes]. Si tu écris `stand.sell` sans parenthèses, Python cherche la fonction `sell` dans la classe `BeignetStand`. Il fabrique ensuite un objet méthode lié qui associe l'instance `stand` et cette fonction[^python-ref-datamodel]. Cet objet garde l'instance dans son attribut `__self__` et la fonction d'origine dans `__func__`. Tu peux donc le ranger dans une variable et l'appeler plus tard avec des parenthèses.
+
+Enfin, deux précautions t'éviteront bien des bugs avec les attributs et les méthodes. D'abord, même si Python autorise d'ajouter un nouvel attribut à tout moment, initialise-les tous dans `__init__`. Ainsi, chaque objet de la classe possède exactement les mêmes données dès sa création.
+
+Ensuite, choisis avec soin les noms de tes attributs et de tes méthodes. Si un attribut d'instance porte le même nom qu'une méthode, Python s'arrête à l'instance lors de la recherche[^python-doc-classes]. L'attribut masque alors la méthode de la classe. Utilise donc des noms ou adjectifs pour les attributs (`stock`, `unit_price`) et des verbes pour les méthodes (`sell`, `restock`).
+
+<Exemple titre="Exemple 1 : attributs et méthodes sur l'étal de Fatou">
+
+Dans ce premier exemple, la classe `BeignetStand` regroupe les attributs de l'étal et deux méthodes : `sell` et `restock`. Regarde comment l'appel normal et l'appel via le nom de la classe donnent le même résultat.
+
+```python title="beignet_stand.py"
+class BeignetStand:
+    """Étal de beignets avec gestion du stock et des recettes."""
+
+    def __init__(self, product, unit_price, stock):
+        # Attributs de données propres à chaque étal
+        self.product = product
+        self.unit_price = unit_price
+        self.stock = stock
+        self.revenue = 0
+
+    def sell(self, quantity):
+        # Vérifier le stock avant de modifier les attributs
+        if quantity > self.stock:
+            print(f"Stock insuffisant : il reste {self.stock} {self.product}.")
+            return
+        self.stock -= quantity
+        self.revenue += quantity * self.unit_price
+
+    def restock(self, quantity):
+        self.stock += quantity
+
+
+stand = BeignetStand("beignets haricot", 100, 40)
+
+# Appel classique : Python passe stand en premier argument (self)
+stand.sell(5)
+print(f"Stock : {stand.stock}, recette : {stand.revenue} FCFA")
+
+# Appel équivalent en passant l'instance explicitement
+BeignetStand.sell(stand, 3)
+stand.restock(10)
+print(f"Stock : {stand.stock}, recette : {stand.revenue} FCFA")
+```
+
+```text
+Stock : 35, recette : 500 FCFA
+Stock : 42, recette : 800 FCFA
+```
+
+La première ligne montre que `stand.sell(5)` a bien réduit le stock et augmenté la recette. La deuxième ligne confirme que `BeignetStand.sell(stand, 3)` fait la même opération sur `stand`. Enfin, `restock(10)` remonte le stock disponible.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : appeler une autre méthode avec self et ranger une méthode">
+
+Dans un stand de jus au marché d'Adjamé, à Abidjan, une méthode peut appeler une autre méthode via `self`. On peut aussi garder une méthode liée dans une variable pour l'appeler plus tard.
+
+```python title="beverage_stand.py"
+class BeverageStand:
+    """Stand de jus frais avec calcul de remise et bilan."""
+
+    def __init__(self, drink, unit_price, bottles):
+        self.drink = drink
+        self.unit_price = unit_price
+        self.bottles = bottles
+        self.revenue = 0
+
+    def compute_amount(self, quantity, discount=0):
+        # Calcule le prix net après remise en pourcentage
+        gross = quantity * self.unit_price
+        return int(gross * (100 - discount) / 100)
+
+    def sell(self, quantity, discount=0):
+        if quantity > self.bottles:
+            print("Pas assez de bouteilles en stock.")
+            return
+        # Appelle une autre méthode du même objet via self
+        amount = self.compute_amount(quantity, discount)
+        self.bottles -= quantity
+        self.revenue += amount
+
+    def summary(self):
+        return f"{self.drink} : {self.bottles} bouteilles, {self.revenue} FCFA"
+
+
+bissap = BeverageStand("bissap", 500, 20)
+
+# On range l'objet méthode dans une variable sans l'appeler
+sell_bissap = bissap.sell
+print(sell_bissap.__self__ is bissap)
+
+# Appel différé de la méthode liée
+sell_bissap(4, discount=10)
+print(bissap.summary())
+```
+
+```text
+True
+bissap : 16 bouteilles, 1800 FCFA
+```
+
+La valeur `True` prouve que `sell_bissap` retient bien l'instance `bissap` dans son attribut `__self__`. Ensuite, `sell_bissap(4, discount=10)` appelle `compute_amount` via `self` et met à jour les attributs de `bissap`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : ajouter un attribut dynamique et garder les règles intactes">
+
+En Python, tu peux ajouter un attribut sur une instance à tout moment. Cependant, modifier directement les attributs gérés par les méthodes casse la cohérence de l'objet.
+
+```python title="dynamic_attribute.py"
+class BeignetStand:
+    def __init__(self, stock, unit_price):
+        self.stock = stock
+        self.unit_price = unit_price
+        self.revenue = 0
+
+    def sell(self, quantity):
+        if quantity <= self.stock:
+            self.stock -= quantity
+            self.revenue += quantity * self.unit_price
+
+
+stand = BeignetStand(20, 100)
+stand.sell(5)
+
+# Attribut ajouté à la volée : légal en Python, mais risqué si mal suivi
+stand.note = "Beignets chauds"
+print(f"{stand.note} - stock : {stand.stock}, recette : {stand.revenue}")
+
+# Mauvaise pratique : modifier le stock sans passer par sell()
+stand.stock -= 10
+print(f"Stock modifié à la main : {stand.stock}, recette inchangée : {stand.revenue}")
+```
+
+```text
+Beignets chauds - stock : 15, recette : 500
+Stock modifié à la main : 5, recette inchangée : 500
+```
+
+La deuxième ligne montre le danger d'une modification directe. Le stock a baissé sans que la recette soit mise à jour, ce qui fausse les comptes de Fatou.
+
+</Exemple>
+
+<Erreur titre="TypeError quand on oublie self dans la méthode">
+
+Une erreur fréquente avec les méthodes est d'oublier `self` dans la ligne `def`. Comme Python envoie l'instance en premier argument, la fonction reçoit un argument de trop[^python-doc-classes], ce qui lève une `TypeError` :
+
+```python title="oubli_self.py"
+class BeignetStand:
+    def __init__(self, stock):
+        self.stock = stock
+
+    def sell(quantity):  # Erreur : il manque self en premier paramètre
+        print(f"Vente de {quantity}")
+
+
+stand = BeignetStand(30)
+stand.sell(5)
+```
+
+```text
+TypeError: BeignetStand.sell() takes 1 positional argument but 2 were given
+```
+
+Python signale que `sell` attend 1 argument positionnel, mais en a reçu 2 (`stand` et `5`). Si la méthode n'avait aucun paramètre (`def show():`), le message dirait `takes 0 positional arguments but 1 was given`.
+
+Pour corriger, ajoute toujours `self` comme premier paramètre :
+
+```python title="oubli_self_corrige.py"
+class BeignetStand:
+    def __init__(self, stock):
+        self.stock = stock
+
+    def sell(self, quantity):
+        self.stock -= quantity
+        print(f"Vente de {quantity}, reste {self.stock}")
+
+
+stand = BeignetStand(30)
+stand.sell(5)
+```
+
+```text
+Vente de 5, reste 25
+```
+
+</Erreur>
+
+<Erreur titre="Un attribut qui masque une méthode">
+
+Si un attribut de données porte le même nom qu'une méthode, Python trouve l'attribut d'instance en premier[^python-doc-classes]. Quand tu essaies d'appeler la méthode, Python tente d'appeler la valeur de l'attribut. Cela lève une `TypeError` si cette valeur n'est pas appelable (comme un nombre ou un texte).
+
+```python title="masquage_methode.py"
+class BeignetStand:
+    def __init__(self, total):
+        self.total = total  # Même nom que la méthode ci-dessous
+
+    def total(self):
+        return self.total
+
+
+stand = BeignetStand(1500)
+print(stand.total())
+```
+
+```text
+TypeError: 'int' object is not callable
+```
+
+Comme `stand.total` vaut l'entier `1500`, écrire `stand.total()` revient à exécuter `1500()`, ce qui est impossible. Pour éviter ce conflit, nomme l'attribut `total_amount` et la méthode `get_total` ou `compute_total`.
+
+</Erreur>
+
+<MiniExercice id="methodes-1">
+
+Complète la classe `StockBatch` ci-dessous qui gère les cartons de farine de Fatou. Écris une méthode `deliver(self, boxes)` qui vérifie si `boxes` est inférieur ou égal à `self.boxes`. Si oui, elle retire `boxes` de `self.boxes` et affiche `Livraison effectuée, reste X cartons.` (avec le vrai nombre). Sinon, elle affiche `Stock insuffisant.`.
+
+```python title="exo1_depart.py"
+class StockBatch:
+    def __init__(self, product, boxes):
+        self.product = product
+        self.boxes = boxes
+
+
+batch = StockBatch("farine", 12)
+# Doit afficher : Livraison effectuée, reste 7 cartons.
+# Doit afficher : Stock insuffisant.
+```
+
+<Solution>
+
+Définis `deliver` dans `StockBatch` avec `self` en premier paramètre, puis utilise `self.boxes` pour lire et mettre à jour le stock. À chaque appel `batch.deliver(...)`, Python passe automatiquement `batch` dans `self`. Sans `self`, la méthode ne saurait pas quel lot modifier et lèverait une `TypeError`.
+
+```python title="exo1_solution.py"
+class StockBatch:
+    def __init__(self, product, boxes):
+        self.product = product
+        self.boxes = boxes
+
+    def deliver(self, boxes):
+        if boxes <= self.boxes:
+            self.boxes -= boxes
+            print(f"Livraison effectuée, reste {self.boxes} cartons.")
+        else:
+            print("Stock insuffisant.")
+
+
+batch = StockBatch("farine", 12)
+batch.deliver(5)
+batch.deliver(10)
+```
+
+```text
+Livraison effectuée, reste 7 cartons.
+Stock insuffisant.
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="methodes-2">
+
+Ajoute une méthode `daily_report(self)` à la classe `MarketSale` ci-dessous. Elle doit appeler `self.total_amount()` pour récupérer le total, puis afficher `Article : <item>, total : <total> FCFA`. Ne recopie pas le calcul dans `daily_report`.
+
+```python title="exo2_depart.py"
+class MarketSale:
+    def __init__(self, item, quantity, unit_price):
+        self.item = item
+        self.quantity = quantity
+        self.unit_price = unit_price
+
+    def total_amount(self):
+        return self.quantity * self.unit_price
+
+
+sale = MarketSale("beignets coco", 15, 100)
+```
+
+<Solution>
+
+Dans `daily_report(self)`, appelle `self.total_amount()` avec des parenthèses pour obtenir le montant calculé, puis affiche `self.item` et ce total. Réutiliser `self.total_amount()` évite de dupliquer le calcul de multiplication. Si Fatou ajoute plus tard une remise dans `total_amount`, `daily_report` en profitera aussitôt sans aucune modification.
+
+```python title="exo2_solution.py"
+class MarketSale:
+    def __init__(self, item, quantity, unit_price):
+        self.item = item
+        self.quantity = quantity
+        self.unit_price = unit_price
+
+    def total_amount(self):
+        return self.quantity * self.unit_price
+
+    def daily_report(self):
+        total = self.total_amount()
+        print(f"Article : {self.item}, total : {total} FCFA")
+
+
+sale = MarketSale("beignets coco", 15, 100)
+sale.daily_report()
+```
+
+```text
+Article : beignets coco, total : 1500 FCFA
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Les attributs gardent les données de l'objet ; les méthodes sont les fonctions de la classe.
+- Appeler `obj.methode(x)` revient exactement à appeler `Classe.methode(obj, x)` : Python passe l'instance comme premier argument.
+- Dans une méthode, passe toujours par `self` pour lire un attribut, le modifier ou appeler une autre méthode (`self.autre()`).
+- Oublier `self` dans la définition d'une méthode provoque une `TypeError` lors de l'appel.
+- Ne donne jamais le même nom à un attribut et à une méthode : l'attribut d'instance masque la méthode.
+
+</Notion>
+
+[^python-doc-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 17 décembre 2026.
+[^python-ref-datamodel]: Python Software Foundation, [« 3. Data model — Python 3.15.2 documentation »](https://docs.python.org/3/reference/datamodel.html) (anglais), consultée le 17 décembre 2026.

@@ -1,0 +1,270 @@
+<Notion id="comprehensions" titre="Construire une liste en une ligne : les compréhensions">
+
+Awa gère les ventes d'une coopérative de mangues à Korhogo, en Côte d'Ivoire. Chaque soir, elle note les poids des lots vendus dans une liste. Pour calculer le montant en FCFA de chaque lot, elle écrit toujours la même boucle `for` de quatre lignes. Elle crée une liste vide, parcourt les poids, calcule le prix et appelle `.append()`.
+
+Répéter ce bloc à chaque calcul allonge le script et cache l'intention du code. Python propose un raccourci lisible pour construire une nouvelle liste à partir d'une autre[^python-doc-tutorial-en]. C'est la **compréhension de liste** (*list comprehension*), aussi appelée liste en compréhension en français[^python-doc-tutorial-fr]. Elle remplace avantageusement des fonctions plus anciennes comme `map()` ou `filter()`, qui transforment ou filtrent une séquence[^python-pep-202].
+
+### De la boucle classique à la compréhension de liste
+
+Dans une boucle classique, trois éléments font toujours le même travail. Une liste vide accueille les résultats, une boucle `for` lit chaque valeur, et `.append()` ajoute le calcul. Une compréhension de liste rassemble ces trois morceaux sur une seule ligne, entre crochets[^python-doc-tutorial-en].
+
+```python
+# Syntaxe de base : [expression for element in iterable]
+```
+
+L'ordre des mots surprend au début, car le calcul arrive en premier. Tu écris d'abord l'expression qui fabrique chaque nouvel élément. Tu ajoutes ensuite le mot-clé `for`, la variable de boucle, `in`, puis l'**itérable**[^python-doc-expressions]. Un itérable est un objet parcourable avec `for`, comme une liste, un tuple ou `range()`. Python lit pourtant cette ligne dans un ordre précis à l'exécution.
+
+1. Python évalue d'abord l'itérable placé après `in`[^python-doc-expressions].
+2. Pour chaque élément, Python le range dans la variable placée après `for`[^python-doc-expressions].
+3. Python calcule ensuite l'expression placée au début, puis ajoute son résultat à la nouvelle liste[^python-doc-expressions].
+
+L'élément placé après `in` peut être n'importe quel itérable : une liste, un tuple, un `range()` ou une chaîne. Par exemple, `[n * 500 for n in range(1, 5)]` génère `[500, 1000, 1500, 2000]` à partir d'une suite d'entiers. Si l'itérable de départ est vide, la compréhension renvoie tout simplement une liste vide `[]`.
+
+Dans tous les cas, Python crée une nouvelle liste en mémoire et laisse l'itérable d'origine intact[^python-doc-expressions]. Tu peux donc transformer tes données sans risquer de perdre les valeurs de départ. C'est particulièrement utile quand tu prépares un rapport tout en gardant les données brutes disponibles pour d'autres calculs.
+
+Pense à une table de tri au marché de Korhogo. Chaque mangue passe devant toi (`for`). Tu la pèses pour calculer son prix (`expression`), puis tu la poses dans un nouveau panier (`[ ]`). L'analogie s'arrête là : sur une table, tu touches aux fruits. En Python, la liste d'origine reste intacte[^python-doc-expressions].
+
+![Anatomie et ordre d'exécution d'une compréhension de liste : crochets pour la nouvelle liste, étape 1 for x in it, étape 2 if cond optionnel, étape 3 expr ajoutée au résultat](./assets/comprehensions-schema.svg)
+
+L'étape 2 (`if cond`) est optionnelle : tu vas voir son rôle juste après.
+
+Un détail important protège ton programme contre les bugs discrets. Dans une boucle `for` classique, la variable de boucle existe encore après la fin de la boucle[^python-doc-tutorial-en]. Elle peut même écraser une autre variable qui portait le même nom[^python-doc-tutorial-en]. Dans une compréhension de liste, cette variable vit dans un espace privé[^python-doc-expressions]. Elle ne déborde donc jamais vers l'extérieur[^python-doc-expressions].
+
+<Exemple titre="Calculer les montants en FCFA avec une compréhension">
+
+Awa vend ses mangues à 400 FCFA le kilogramme (prix fictif pour l'exemple). Voici d'abord la boucle classique, puis la compréhension équivalente.
+
+```python
+weights = [12, 8, 25, 15]
+unit_price = 400
+
+# Méthode classique avec une boucle for
+amounts_loop = []
+for weight in weights:
+    amounts_loop.append(weight * unit_price)
+
+# Méthode avec une compréhension de liste
+weight = 999  # Variable extérieure de même nom
+amounts_comp = [weight * unit_price for weight in weights]
+
+print("Boucle :", amounts_loop)
+print("Compréhension :", amounts_comp)
+print("Variable extérieure weight :", weight)
+```
+
+```text
+Boucle : [4800, 3200, 10000, 6000]
+Compréhension : [4800, 3200, 10000, 6000]
+Variable extérieure weight : 999
+```
+
+Les deux listes produisent exactement les mêmes montants, mais la compréhension tient en une ligne. La variable extérieure `weight` vaut toujours `999`, car la compréhension ne l'a pas écrasée.
+
+</Exemple>
+
+### Filtrer les éléments avec une clause if à la fin
+
+Awa ne veut parfois garder que les gros lots, ceux qui dépassent un certain seuil. Dans une boucle classique, on place un test `if` à l'intérieur du `for`, juste avant `.append()`. Une compréhension de liste reprend cette logique en ajoutant `if` à la fin[^python-doc-tutorial-en].
+
+La syntaxe complète avec filtre devient alors `[expression for element in iterable if condition]`. Python garde la même mécanique, mais ajoute une vérification avant de calculer et d'ajouter l'élément[^python-doc-expressions]. Si la condition est fausse, Python ignore cet élément et passe au suivant[^python-doc-expressions].
+
+Tu peux combiner le filtre et une transformation dans la même compréhension. L'expression devant `for` ne s'exécute alors que sur les éléments retenus par le filtre `if`. Si aucun élément ne passe le filtre, Python renvoie simplement une liste vide `[]`, sans erreur. C'est très pratique pour nettoyer des saisies ou appliquer une remise ciblée.
+
+<Exemple titre="Filtrer les ventes et nettoyer des noms de villes">
+
+Moussa relève les montants d'une vente de beurre de karité à Bobo-Dioulasso. Il nettoie aussi des noms de villes clientes saisis à la main.
+
+```python
+sales = [3500, 8200, 4900, 12000, 6500]
+raw_cities = ["  abidjan", "BOUAKÉ ", "  bamako  ", ""]
+
+# Garder uniquement les ventes d'au moins 5 000 FCFA avec bonus de 500 FCFA
+big_sales = [amount + 500 for amount in sales if amount >= 5000]
+
+# Ignorer les chaînes vides et formater les villes
+clean_cities = [city.strip().title() for city in raw_cities if city.strip() != ""]
+
+print("Gros lots avec bonus :", big_sales)
+print("Villes nettoyées :", clean_cities)
+```
+
+```text
+Gros lots avec bonus : [8700, 12500, 7000]
+Villes nettoyées : ['Abidjan', 'Bouaké', 'Bamako']
+```
+
+Le filtre `if amount >= 5000` élimine `3500` et `4900`, et la liste résultat contient trois valeurs. Dans le second cas, `city.strip() != ""` écarte la chaîne vide avant d'appliquer `.title()`.
+
+</Exemple>
+
+### Choisir entre deux valeurs avant le for
+
+Le filtre `if` placé à la fin change la taille de la liste : il retire des éléments. Comment faire si tu veux garder tous les éléments, mais choisir entre deux transformations ? Dans ce cas, tu places une **expression conditionnelle** (*conditional expression*) devant le mot-clé `for`.
+
+Sa forme est `valeur_si_vrai if condition else valeur_si_faux`[^python-doc-expressions]. Python commence par évaluer la condition placée après `if`[^python-doc-expressions]. Si elle est vraie, Python calcule et renvoie uniquement `valeur_si_vrai`[^python-doc-expressions]. Sinon, Python calcule et renvoie uniquement `valeur_si_faux`[^python-doc-expressions].
+
+Ce comportement évite des erreurs quand l'une des deux branches est risquée. Par exemple, `[1000 / q if q != 0 else 0 for q in quantities]` ne divise jamais par zéro. Quand `q` vaut `0`, Python ignore `1000 / q` et renvoie directement `0`.
+
+Contrairement au filtre final, l'expression conditionnelle exige toujours un `else`. Sans `else`, Python ne saurait pas quoi mettre dans la liste quand la condition est fausse. La liste finale garde exactement la même longueur que l'itérable de départ.
+
+| Besoin | Où placer le `if` | `else` obligatoire ? | Longueur de la nouvelle liste |
+| --- | --- | --- | --- |
+| Filtrer des éléments | Après le `for` | Non | Inférieure ou égale |
+| Choisir entre deux valeurs | Avant le `for` | Oui | Toujours égale |
+
+<Astuce>
+
+Lis toujours la position du `if` pour comprendre une compréhension. S'il est après le `for`, la ligne sélectionne un sous-ensemble d'éléments. S'il est avant le `for`, avec un `else`, la ligne transforme chaque élément en une valeur ou une autre.
+
+</Astuce>
+
+### Produire des tuples dans une compréhension
+
+Il arrive que tu veuilles associer deux informations pour chaque élément, par exemple le poids et son montant. En Python, un tuple s'écrit souvent avec des parenthèses, comme `(weight, weight * 400)`. Dans une compréhension de liste, ces parenthèses autour du tuple sont obligatoires[^python-doc-tutorial-en].
+
+Si tu oublies les parenthèses et écris `[x, y for x in ...]`, Python refuse le code avec une erreur de syntaxe[^python-pep-202]. Ce choix évite toute ambiguïté entre les éléments d'une liste et les composants d'un tuple.
+
+<Exemple titre="Étiqueter tous les lots et associer des paires">
+
+Awa veut afficher chaque poids avec une étiquette `'gros'` à partir de 15 kg, ou `'standard'` en dessous.
+
+```python
+weights = [12, 8, 25, 15]
+
+# Expression conditionnelle devant le for : on garde tous les éléments
+labels = ["gros" if w >= 15 else "standard" for w in weights]
+
+# Association (poids, étiquette) avec des parenthèses obligatoires
+summary = [(w, "gros" if w >= 15 else "standard") for w in weights]
+
+print("Étiquettes :", labels)
+print("Résumé :", summary)
+```
+
+```text
+Étiquettes : ['standard', 'standard', 'gros', 'gros']
+Résumé : [(12, 'standard'), (8, 'standard'), (25, 'gros'), (15, 'gros')]
+```
+
+Les quatre poids sont tous présents dans `labels` et dans `summary`. Les parenthèses autour de `(w, ...)` indiquent à Python que chaque élément est un tuple à deux valeurs.
+
+</Exemple>
+
+### Les erreurs fréquentes à éviter
+
+Deux erreurs de syntaxe reviennent très souvent quand on découvre les compréhensions de liste. Elles bloquent le script avant même son exécution.
+
+<Erreur titre="SyntaxError : oubli du else devant le for">
+
+Symptôme : Python affiche `SyntaxError: expected 'else' after 'if' expression`.
+
+```python
+prices = [500, 1200, 800]
+high_prices = [p if p >= 1000 for p in prices]
+```
+
+```text
+SyntaxError: expected 'else' after 'if' expression
+```
+
+Cause : tu as placé `if p >= 1000` devant `for` sans écrire de `else`. Python attend une expression conditionnelle complète avec ses deux branches.
+
+Correction : déplace `if p >= 1000` après `for p in prices` pour filtrer. Tu peux aussi ajouter `else 0` devant `for` si tu veux remplacer les autres prix.
+
+```python
+prices = [500, 1200, 800]
+high_prices = [p for p in prices if p >= 1000]
+print(high_prices)
+```
+
+```text
+[1200]
+```
+
+</Erreur>
+
+<Erreur titre="SyntaxError : tuple sans parenthèses dans une compréhension">
+
+Symptôme : Python affiche `SyntaxError: did you forget parentheses around the comprehension target?`.
+
+```python
+prices = [500, 1200]
+pairs = [p, p * 2 for p in prices]
+```
+
+```text
+SyntaxError: did you forget parentheses around the comprehension target?
+```
+
+Cause : l'expression `p, p * 2` crée un tuple sans parenthèses, ce qui est interdit avant `for`[^python-pep-202].
+
+Correction : entoure le tuple de parenthèses : `(p, p * 2)`.
+
+```python
+prices = [500, 1200]
+pairs = [(p, p * 2) for p in prices]
+print(pairs)
+```
+
+```text
+[(500, 1000), (1200, 2400)]
+```
+
+</Erreur>
+
+<MiniExercice id="comprehensions-1">
+
+Voici la liste `prices = [500, 1200, 800, 2500]`. Écris une compréhension de liste qui garde les prix d'au moins 1 000 FCFA et leur retire 100 FCFA. Affiche le résultat.
+
+<Solution>
+
+Comme tu dois d'abord filtrer les prix, place `if price >= 1000` à la fin. Écris ensuite le calcul `price - 100` au début.
+
+```python
+prices = [500, 1200, 800, 2500]
+discounted = [price - 100 for price in prices if price >= 1000]
+print(discounted)
+```
+
+```text
+[1100, 2400]
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="comprehensions-2">
+
+Voici la liste `weights = [4, 12, 7, 15]`. Écris une compréhension qui crée des tuples `(poids, taille)`. `taille` vaut `'grand'` à partir de 10 kg, et `'petit'` sinon. Affiche le résultat.
+
+<Solution>
+
+Tu veux garder les quatre poids et choisir entre deux textes. Utilise une expression conditionnelle devant le `for`, et entoure le tuple de parenthèses.
+
+```python
+weights = [4, 12, 7, 15]
+tagged = [(w, "grand" if w >= 10 else "petit") for w in weights]
+print(tagged)
+```
+
+```text
+[(4, 'petit'), (12, 'grand'), (7, 'petit'), (15, 'grand')]
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une compréhension de liste `[expr for x in it]` crée une nouvelle liste sans modifier `it`.
+- La variable de boucle reste isolée dans la compréhension et ne modifie aucune variable extérieure.
+- Place `if cond` après le `for` pour filtrer des éléments.
+- Place `a if cond else b` devant le `for` pour transformer tous les éléments.
+- Entoure toujours de parenthèses une expression qui fabrique un tuple : `[(a, b) for x in it]`.
+
+</Notion>
+
+[^python-doc-tutorial-en]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-tutorial-fr]: Python Software Foundation, [« 5. Structures de données — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/datastructures.html) (français), consultée le 9 décembre 2026.
+[^python-doc-expressions]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 9 décembre 2026.
+[^python-pep-202]: Python Software Foundation, [« PEP 202 – List Comprehensions »](https://peps.python.org/pep-0202/) (anglais), consultée le 9 décembre 2026.

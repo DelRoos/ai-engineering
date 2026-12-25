@@ -1,0 +1,59 @@
+lecon: "0.1/chainer-exceptions"
+objectif: "Choisir entre raise ... from err, raise ... from None et la levée simple dans un bloc except pour préserver ou masquer la cause d'une erreur."
+probleme_de_depart: "À Lomé, Koffi écrit une fonction qui lit le fichier des tarifs d'un service de livraison et renvoie le tarif d'une zone. Quand le fichier manque ou qu'une zone n'existe pas, il veut lever une ValueError claire pour l'appelant, mais s'il écrit simplement raise ValueError(...) dans except, Python affiche un message ambigu qui fait croire à un bug dans le gestionnaire d'erreur."
+idee_cle: "Le chaînage d'exceptions relie une nouvelle erreur à celle qui l'a déclenchée : Python le fait implicitement via __context__, mais raise ... from err déclare une cause directe via __cause__, tandis que raise ... from None cache l'erreur technique d'origine."
+mecanisme:
+  - "Quand une nouvelle exception est levée pendant qu'une autre est déjà gérée (dans except, finally ou with), Python attache l'ancienne à l'attribut __context__ de la nouvelle."
+  - "Sans clause from, Python affiche les deux tracebacks séparés par « During handling of the above exception, another exception occurred: », ce qui suggère un accident dans except."
+  - "Pour transformer proprement une erreur technique en erreur métier claire, on écrit raise NouvelleErreur(...) from err."
+  - "Python attache alors err (instance ou classe instanciée sans argument) à l'attribut __cause__ de la nouvelle exception."
+  - "Si l'exception remonte sans être attrapée, Python affiche « The above exception was the direct cause of the following exception: », indiquant un lien volontaire."
+  - "À l'inverse, si l'erreur d'origine est un détail interne inutile ou bruyant, raise NouvelleErreur(...) from None active __suppress_context__ et n'affiche que la nouvelle exception."
+analogie:
+  image: "Un bon de réclamation chez un transporteur à Lomé : si un colis arrive mouillé parce que la bâche du camion était trouée, le guichetier rédige un nouveau bon (l'exception métier) en y agrafant le constat de la bâche trouée (__cause__) pour garder la preuve, ou au contraire remet juste un bon neuf au client sans montrer les notes internes du garage (from None)."
+  limite: "Sur papier, le constat agrafé reste toujours visible si on le laisse dans le dossier ; en Python, __context__ reste enregistré sur l'objet exception même avec from None, mais __suppress_context__ empêche son affichage dans le traceback."
+schema:
+  montre: "Les trois façons de lever une exception dans un bloc except (levée simple, from err, from None), l'attribut rempli (__context__ ou __cause__) et le message affiché par Python."
+  elements:
+    - "Erreur d'origine dans try"
+    - "Bloc except"
+    - "raise E() : __context__"
+    - "Message : During handling..."
+    - "raise E() from err : __cause__"
+    - "Message : direct cause..."
+    - "raise E() from None : __suppress_context__"
+    - "Message : E() seule affichée"
+exemples:
+  - description: "Comparer les trois comportements (raise simple, raise ... from err, raise ... from None) sur une fonction de lecture de tarif de livraison à Lomé, en observant les messages et les attributs __context__ et __cause__."
+    langage: python
+    executable: true
+  - description: "Transformer une KeyError en ValueError claire avec raise ... from err dans un convertisseur de devise XOF, et montrer pourquoi from None convient mieux quand on veut masquer un détail interne."
+    langage: python
+    executable: true
+erreurs:
+  - symptome: "Python affiche « During handling of the above exception, another exception occurred: » alors que l'exception a été levée volontairement."
+    cause: "On a écrit raise NouvelleErreur(...) sans clause from à l'intérieur du bloc except."
+    correction: "Capturer l'erreur d'origine avec as err et écrire raise NouvelleErreur(...) from err."
+  - symptome: "Oublier l'erreur d'origine en écrivant raise ... from None alors qu'on a besoin du diagnostic."
+    cause: "from None masque l'erreur technique initiale dans le traceback, ce qui cache la vraie raison d'une panne (par exemple un fichier introuvable vs un mauvais format)."
+    correction: "Réserver from None aux cas où l'erreur d'origine n'apporte rien à l'utilisateur, et préférer from err dès que le diagnostic compte."
+mini_exercices:
+  - consigne: "Observer un bloc try/except qui lève RuntimeError sans clause from, puis prédire le message de liaison affiché par Python et indiquer comment le corriger pour marquer la cause directe."
+    reponse: "Python affiche « During handling of the above exception, another exception occurred: » car __context__ est rempli implicitement. Pour marquer la cause directe (__cause__), on capture l'exception avec as err et on écrit raise RuntimeError(...) from err."
+  - consigne: "Écrire une fonction get_zone_fee(fees, zone) qui lève une ValueError explicite si la zone est absente du dictionnaire fees, en masquant la KeyError interne avec from None."
+    reponse: "Dans try: return fees[zone], puis except KeyError: raise ValueError(f'Zone inconnue : {zone}') from None."
+a_retenir:
+  - "Dans except, finally ou with, une nouvelle exception reçoit automatiquement l'ancienne dans __context__ (« During handling... »)."
+  - "raise Nouvelle(...) from err attache err à __cause__ et affiche « The above exception was the direct cause... »."
+  - "raise Nouvelle(...) from None active __suppress_context__ pour n'afficher que la nouvelle exception."
+  - "Garde from err pour le débogage et le diagnostic ; réserve from None aux erreurs internes qu'il vaut mieux cacher."
+notions_prealables: ["lire-erreur", "try-except", "plusieurs-exceptions", "else-finally", "raise", "with"]
+termes_nouveaux:
+  - terme: "chaînage d'exceptions"
+    categorie: B
+  - terme: "__cause__"
+    categorie: A
+  - terme: "__context__"
+    categorie: A
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13]
+resume: "Le chaînage d'exceptions relie une nouvelle exception à l'erreur précédente via __context__ (implicite), __cause__ (explicite avec raise ... from err) ou masque l'origine avec raise ... from None."

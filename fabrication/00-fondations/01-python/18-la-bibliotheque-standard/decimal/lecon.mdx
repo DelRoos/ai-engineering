@@ -1,0 +1,284 @@
+<Notion id="decimal" titre="Compter l'argent sans erreur : decimal">
+
+Au marché de Sandaga, à Dakar, Fatou accepte désormais les paiements par Mobile Money. Le soir, son neveu Ibrahima vérifie le cahier des comptes avec un script Python. Il additionne deux petits taux en `float` : `0.1 + 0.2`. Quand il teste si ce total vaut `0.3`, Python affiche `False`. Sur un bilan mensuel, ces écarts minuscules faussent les vérifications de caisse.
+
+Pour calculer de l'argent sans mauvaise surprise, Python fournit un outil dédié dans sa bibliothèque standard. C'est le module `decimal` et son type `Decimal`[^python-doc-decimal].
+
+### Pourquoi les flottants se trompent sur 0,1 + 0,2
+
+Tu as déjà vu au chapitre 2 que `0.1 + 0.2` ne donne pas `0.3` en `float`. Ce comportement vient de la façon dont l'ordinateur stocke les nombres à virgule.
+
+Un ordinateur compte uniquement avec des `0` et des `1`, en **binaire** (*binary*, base 2). Les nombres `float` sont donc enregistrés comme des fractions en base 2[^python-doc-floatingpoint]. Sur presque toutes les machines, Python utilise la norme **IEEE 754** en double précision sur 53 bits[^python-doc-floatingpoint].
+
+Le problème est mathématique. En base 10, la fraction `1 / 3` s'écrit `0,333333...` à l'infini. Tu ne peux jamais l'écrire exactement avec un nombre limité de chiffres. En base 2, la fraction `1 / 10` (`0,1`) joue le même tour à l'ordinateur[^python-doc-floatingpoint]. Elle forme une suite binaire infinie qui se répète[^python-doc-floatingpoint].
+
+Comme la précision est limitée à 53 bits, la machine coupe cette suite infinie[^python-doc-floatingpoint]. Elle stocke en réalité `0,10000000000000000555...` au lieu de `0,1`[^python-doc-floatingpoint]. Python masque ce détail à l'affichage en montrant `0.1`, mais l'erreur reste en mémoire[^python-doc-floatingpoint]. Lorsque tu additionnes ou soustrais plusieurs `float`, ces écarts s'accumulent et cassent les tests d'égalité[^python-doc-decimal].
+
+Imagine une calculatrice qui n'affiche que huit chiffres après la virgule. Si tu tapes `1 / 3`, elle garde `0,33333333`. En multipliant ce résultat par `3`, tu obtiens `0,99999999` au lieu de `1`. Le `float` subit exactement le même effet en base 2.
+
+### Comment fonctionne le type Decimal
+
+Le module `decimal` résout ce problème en changeant de base. Un objet **`Decimal`** stocke et calcule les nombres en base 10, exactement comme tu le fais sur papier[^python-doc-decimal]. Il garde en mémoire un signe, une suite de chiffres et un exposant[^python-doc-decimal].
+
+Ainsi, `Decimal("0.1")` représente exactement `1 / 10`, sans aucune approximation binaire[^python-doc-decimal]. Dans ce système, `Decimal("0.1") + Decimal("0.1") + Decimal("0.1") - Decimal("0.3")` vaut exactement zéro[^python-doc-decimal]. Cette exactitude rend les comparaisons fiables pour la comptabilité et la facturation[^python-doc-decimal].
+
+Un objet `Decimal` est **immuable** (*immutable*) : une fois créé, sa valeur ne change jamais[^python-doc-decimal]. Chaque opération fabrique donc un nouvel objet `Decimal`. De plus, `Decimal` conserve les zéros significatifs à droite après la virgule[^python-doc-decimal]. Par exemple, `Decimal("1.30") + Decimal("1.20")` donne `Decimal("2.50")`, ce qui suit l'affichage monétaire habituel[^python-doc-decimal].
+
+Cette représentation exacte a tout de même une limite. Une division comme `Decimal("1") / Decimal("3")` reste infinie en base 10. Python l'arrondit alors à la précision du contexte de calcul, fixée par défaut à 28 chiffres[^python-doc-decimal]. C'est largement suffisant pour des montants financiers, mais cela reste un arrondi.
+
+### Le piège du constructeur : chaîne contre flottant
+
+Tu peux créer un `Decimal` à partir d'un texte (`str`), d'un entier (`int`) ou d'un `float`[^python-doc-decimal]. Ce choix change tout pour l'exactitude de tes calculs.
+
+Si tu passes un `float` comme `Decimal(0.1)`, Python lit d'abord le `float` binaire déjà approché[^python-doc-decimal]. Il convertit ensuite cette valeur binaire sans perte vers son équivalent exact en base 10[^python-doc-decimal]. Tu récupères donc tous les chiffres parasites du `float` dans ton `Decimal`.
+
+Pour obtenir un nombre exact, passe toujours une chaîne de caractères (`Decimal("0.1")`) ou un entier (`Decimal(100)`). Python lit alors directement les chiffres décimaux que tu as écrits.
+
+<Exemple titre="Exemple 1 : float, Decimal('0.1') et le piège Decimal(0.1)">
+
+```python title="comparaison_decimal.py"
+from decimal import Decimal
+
+# En float, l'approximation binaire fausse l'égalité
+float_sum = 0.1 + 0.2
+print("float :", float_sum, float_sum == 0.3)
+
+# Avec une chaîne, Decimal reste exact en base 10
+exact_sum = Decimal("0.1") + Decimal("0.2")
+print("Decimal str :", exact_sum, exact_sum == Decimal("0.3"))
+
+# Piège : passer un float recopie son erreur binaire
+trap = Decimal(0.1)
+print("Decimal(0.1) :", trap)
+```
+
+```text
+float : 0.30000000000000004 False
+Decimal str : 0.3 True
+Decimal(0.1) : 0.1000000000000000055511151231257827021181583404541015625
+```
+
+La première ligne prouve que `0.1 + 0.2 == 0.3` échoue en `float`. La deuxième montre que `Decimal("0.1") + Decimal("0.2")` vaut exactement `Decimal("0.3")`. La dernière révèle les 55 décimales cachées derrière `0.1` quand on oublie les guillemets.
+
+</Exemple>
+
+Une autre règle protège tes programmes contre les mélanges accidentels. Python refuse d'additionner ou de multiplier un `Decimal` avec un `float`[^python-doc-decimal]. Une telle opération lève immédiatement une exception `TypeError`[^python-doc-decimal]. En revanche, tu peux combiner un `Decimal` avec un entier `int` sans problème[^python-doc-decimal].
+
+### Arrondir un montant avec quantize
+
+Sur une facture, on ne garde pas 28 chiffres après la virgule. Quand tu appliques un taux ou une remise, le résultat peut avoir trois ou quatre décimales. En informatique financière, on parle alors de calcul à **virgule fixe** (*fixed-point*) pour imposer un nombre fixe de décimales.
+
+La méthode **`quantize`** sert justement à arrondir un `Decimal` à un format précis[^python-doc-decimal]. Tu lui passes un modèle `Decimal` qui indique la précision voulue[^python-doc-decimal]. Par exemple, `Decimal("0.01")` impose deux décimales, et `Decimal("1")` arrondit à l'entier[^python-doc-decimal].
+
+Pour maîtriser l'arrondi sur les cas limites (un chiffre qui finit par `5`), tu précises le paramètre `rounding` :
+
+- `ROUND_HALF_EVEN` : c'est le mode par défaut du module `decimal`[^python-doc-decimal]. En cas d'égalité exacte (comme `2,5`), il arrondit vers le chiffre pair le plus proche (`2`)[^python-doc-decimal]. Ce mode évite de gonfler artificiellement les sommes sur des milliers de lignes.
+- `ROUND_HALF_UP` : c'est l'arrondi commercial classique appris à l'école. En cas d'égalité exacte (comme `2,5` ou `1,225`), il arrondit loin de zéro (`3` ou `1,23`)[^python-doc-decimal].
+
+![Comparaison entre float en base 2 et Decimal en base 10](./assets/decimal-schema.svg)
+
+Le schéma résume les deux chemins pour le nombre `0,1`. À gauche, passer par un `float` enferme l'erreur binaire dans le `Decimal`. À droite, partir de `"0.1"` garde la valeur exacte jusqu'à `.quantize(Decimal("0.01"))`.
+
+<Exemple titre="Exemple 2 : calculer une taxe et arrondir avec quantize">
+
+```python title="facture_taxe.py"
+from decimal import Decimal, ROUND_HALF_EVEN, ROUND_HALF_UP
+
+# Prix fictif en dirhams (MAD) pour illustrer deux décimales
+unit_price = Decimal("12.25")
+quantity = 1
+tax_rate = Decimal("0.10")
+
+subtotal = unit_price * quantity
+tax_raw = subtotal * tax_rate
+
+# Arrondi à deux décimales selon le mode choisi
+tax_even = tax_raw.quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+tax_up = tax_raw.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+print("Taxe brute :", tax_raw)
+print("Taxe HALF_EVEN :", tax_even)
+print("Taxe HALF_UP :", tax_up)
+```
+
+```text
+Taxe brute : 1.2250
+Taxe HALF_EVEN : 1.22
+Taxe HALF_UP : 1.23
+```
+
+Ici, `tax_raw` vaut `1.2250`, juste à mi-chemin entre `1.22` et `1.23`. `ROUND_HALF_EVEN` choisit `1.22` (le chiffre `2` est pair), alors que `ROUND_HALF_UP` arrondit vers le haut à `1.23`.
+
+</Exemple>
+
+### Gérer les erreurs avec InvalidOperation
+
+Quand ton programme lit un prix saisi par un utilisateur ou extrait d'un fichier CSV, le texte peut être invalide. Si tu passes `"1500 FCFA"` ou `"abc"` à `Decimal()`, Python refuse de le convertir.
+
+Dans le contexte par défaut de `decimal`, l'erreur **`InvalidOperation`** est piégée et lève une exception[^python-doc-decimal]. La même exception se déclenche si tu demandes une opération mathématique impossible, comme `Decimal("0") / Decimal("0")`[^python-doc-decimal]. Pour éviter un plantage devant un client, encadre toute saisie externe avec `try` et `except InvalidOperation`.
+
+<Attention>
+
+Ne désactive pas le piégeage des erreurs dans le contexte global pour masquer `InvalidOperation`. Sans ce piège, `Decimal` renvoie silencieusement la valeur spéciale `NaN` (*Not a Number*), qui contamine ensuite tous les totaux suivants[^python-doc-decimal].
+
+</Attention>
+
+### Quand un simple entier suffit
+
+`Decimal` est précieux, mais il reste plus lent et plus verbeux qu'un entier `int`. Avant de l'importer, pose-toi toujours une question simple : as-tu vraiment besoin de décimales ?
+
+En Afrique de l'Ouest et centrale, les paiements en francs CFA utilisent des nombres entiers, sans centimes. Si Fatou vend des beignets à `250` FCFA et encaisse `1 500` FCFA, tout se calcule exactement avec des `int`. Pour une devise à centimes, tu peux aussi compter en centimes entiers (`1235` pour `12,35`).
+
+Garde `int` pour les additions, soustractions et multiplications par des quantités entières. Choisis `Decimal` dès que tu calcules des pourcentages (TVA, remise, intérêt), des taux de change ou des divisions.
+
+<Exemple titre="Exemple 3 : choisir int pour les FCFA et valider avec InvalidOperation">
+
+```python title="caisse_sandaga.py"
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+
+def compute_fee(raw_amount: str, fee_rate: str) -> Decimal:
+    # Convertit les entrées et arrondit au franc CFA près
+    try:
+        amount = Decimal(raw_amount)
+        rate = Decimal(fee_rate)
+        return (amount * rate).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    except InvalidOperation as exc:
+        raise ValueError(
+            f"Montant ou taux invalide : {raw_amount!r}, {fee_rate!r}"
+        ) from exc
+
+
+# Vente simple en espèces : int suffit
+cash_total = 4 * 250 + 1500
+print("Total espèces (int) :", cash_total, "FCFA")
+
+# Commission de 1,5 % sur un transfert : Decimal + quantize
+print("Frais transfert :", compute_fee("15000", "0.015"), "FCFA")
+```
+
+```text
+Total espèces (int) : 2500 FCFA
+Frais transfert : 225 FCFA
+```
+
+Le calcul en espèces reste simple et rapide avec `int`. Pour la commission de `1,5 %`, `compute_fee` convertit les textes en `Decimal` et arrondit à l'entier. Elle protège aussi l'appel contre une saisie invalide.
+
+</Exemple>
+
+<Erreur titre="Oublier les guillemets dans Decimal(0.1)">
+
+**Symptôme** : `repr(Decimal(0.1) + Decimal(0.2))` donne `Decimal('0.3000000000000...')` (55 décimales parasites) au lieu de `Decimal('0.3')`.
+
+**Cause** : Python crée d'abord le `float` `0.1` en base 2, puis le copie tel quel dans `Decimal`[^python-doc-decimal].
+
+**Correction** : écris toujours une chaîne ou un entier entre les parenthèses.
+
+```python title="correction_chaine.py"
+from decimal import Decimal
+
+total = Decimal("0.1") + Decimal("0.2")
+print(repr(total))
+```
+
+```text
+Decimal('0.3')
+```
+
+</Erreur>
+
+<Erreur titre="Mélanger Decimal et float dans un calcul">
+
+**Symptôme** : Python s'arrête avec `TypeError: unsupported operand type(s) for *: 'decimal.Decimal' and 'float'`.
+
+**Cause** : Tu as multiplié un `Decimal` avec un `float`. Python interdit ce mélange pour éviter de réintroduire une erreur binaire[^python-doc-decimal].
+
+**Correction** : convertis tous les taux et montants en `Decimal` depuis une chaîne de caractères.
+
+```python title="erreur_melange.py"
+from decimal import Decimal
+
+price = Decimal("1500")
+tax = Decimal("0.18")  # Et non 0.18 en float
+print(price * tax)
+```
+
+```text
+270.00
+```
+
+</Erreur>
+
+<MiniExercice id="decimal-1">
+
+Ibrahima veut calculer un lot fictif : `3` articles à `1,10` dirham (MAD) et `2` articles à `2,20` dirhams. Calcule d'abord `3 * 1.10 + 2 * 2.20` en `float`. Refais ensuite le calcul avec `Decimal("1.10")` et `Decimal("2.20")`, puis compare les deux sorties.
+
+<Solution>
+
+```python title="mini_exo_1.py"
+from decimal import Decimal
+
+float_total = 3 * 1.10 + 2 * 2.20
+decimal_total = 3 * Decimal("1.10") + 2 * Decimal("2.20")
+
+print("En float :", float_total)
+print("En Decimal :", decimal_total)
+```
+
+```text
+En float : 7.700000000000001
+En Decimal : 7.70
+```
+
+En `float`, l'erreur binaire laisse un `1` à la fin (`7.700000000000001`). Avec `Decimal`, Python calcule en base 10 et conserve les deux décimales exactes (`7.70`).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="decimal-2">
+
+Écris une fonction `round_mad(raw_value: str) -> Decimal` qui convertit une chaîne en `Decimal`. Elle doit arrondir à 2 décimales avec `ROUND_HALF_UP`. Si le texte est invalide, attrape `InvalidOperation` et lève `ValueError`. Teste-la avec `"19.995"` puis `"vingt"`.
+
+<Solution>
+
+```python title="mini_exo_2.py"
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+
+def round_mad(raw_value: str) -> Decimal:
+    # Convertit le texte et arrondit à deux décimales commerciales
+    try:
+        amount = Decimal(raw_value)
+        return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except InvalidOperation as exc:
+        raise ValueError(f"Valeur invalide : {raw_value!r}") from exc
+
+
+print(round_mad("19.995"))
+try:
+    round_mad("vingt")
+except ValueError as err:
+    print("Erreur capturée :", err)
+```
+
+```text
+20.00
+Erreur capturée : Valeur invalide : 'vingt'
+```
+
+`Decimal("19.995")` s'arrondit à `20.00` grâce à `ROUND_HALF_UP`. La chaîne `"vingt"` déclenche `InvalidOperation`, que la fonction transforme proprement en `ValueError`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le type `float` stocke les nombres en base 2 (IEEE 754) et approche `0,1`, ce qui rend `0.1 + 0.2 == 0.3` faux.
+- `Decimal` calcule en base 10 à condition d'être créé depuis une chaîne (`Decimal("0.1")`) ou un entier. Ne passe jamais un `float` comme `Decimal(0.1)`.
+- La méthode `.quantize(Decimal("0.01"))` fixe le nombre de décimales avec un mode explicite (`ROUND_HALF_EVEN` par défaut ou `ROUND_HALF_UP`).
+- Attrape `InvalidOperation` lors de la conversion de textes externes, et garde `int` quand tu comptes uniquement en FCFA entiers.
+
+</Notion>
+
+[^python-doc-floatingpoint]: Python Software Foundation, [« 15. Floating-Point Arithmetic: Issues and Limitations — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/floatingpoint.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-decimal]: Python Software Foundation, [« decimal — Decimal fixed-point and floating-point arithmetic — Python 3.15.2 documentation »](https://docs.python.org/3/library/decimal.html) (anglais), consultée le 17 décembre 2026.

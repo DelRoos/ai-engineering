@@ -1,0 +1,320 @@
+<Notion id="polymorphisme" titre="Le polymorphisme : une même méthode, des comportements différents">
+
+Au marché de Sandaga à Dakar, Fatou encaisse ses ventes de beignets de plusieurs façons. Ses clients paient en espèces, par Wave, par Orange Money ou parfois avec un bon d'achat. Son neveu Ibrahima veut écrire une fonction `checkout(mode, amount)` qui encaisse une commande, quel que soit le moyen choisi.
+
+Sa première idée est d'écrire une suite de `if isinstance(...)` pour tester la classe de `mode`. Si `mode` est un `CashPayment`, il appelle `pay_cash()`. Si c'est un `WavePayment`, il appelle `pay_wave()`. Mais dès que Fatou ajoute un nouveau moyen de paiement, Ibrahima doit modifier `checkout()`. Il doit aussi mettre à jour chaque autre fonction qui teste le type de `mode`.
+
+Ce réflexe rend le code fragile et répétitif. Pour éviter ces cascades de conditions, la programmation orientée objet repose sur le **polymorphisme** (*polymorphism*).
+
+### Une même méthode, plusieurs comportements
+
+Le polymorphisme consiste à appeler la même méthode sur des objets de classes différentes. Chaque objet exécute alors le comportement propre à sa classe[^python-doc-tutorial-classes]. En Python, on évite ainsi de tester le type des objets avant d'agir[^python-doc-glossary]. Le mot vient du grec et signifie « plusieurs formes ». Une même interface prend plusieurs formes selon l'objet qui la reçoit.
+
+Ce principe apporte un avantage majeur : il sépare le code qui appelle du code qui exécute. La fonction `checkout()` sait seulement qu'elle doit appeler `pay(amount)`. Elle n'a pas besoin de connaître la liste de tous les moyens de paiement du marché. Demain, Ibrahima pourra créer une classe `FreeMoneyPayment` dans un nouveau fichier. La fonction `checkout()` continuera de fonctionner sans aucune modification.
+
+Tu peux voir ce principe comme une prise électrique murale à Dakar. Que tu branches un chargeur de téléphone, un ventilateur ou un fer à repasser, tu fais toujours le même geste. La prise fournit le courant sans savoir quel appareil est branché. Chaque appareil réagit ensuite selon sa propre fonction interne.
+
+Cette analogie a une limite importante. Une prise murale fournit simplement du courant sans vérifier de paramètres. En Python, les objets doivent partager le même nom de méthode. Ils doivent aussi accepter des arguments compatibles et renvoyer un résultat cohérent.
+
+![Schéma du polymorphisme : un seul appel mode.pay(1500) sans if isinstance(...) déclenche trois comportements différents selon la classe de l'objet (CashPayment, WavePayment et GiftVoucher).](./assets/polymorphisme-schema.svg)
+
+### Comment Python choisit la bonne méthode
+
+Lorsque Python exécute `mode.pay(1500)`, il ne regarde pas le nom de la variable `mode`. Il inspecte directement l'objet rangé dans `mode` à cet instant précis. Il cherche ensuite la méthode `pay` sur la classe réelle de cet objet.
+
+Dans une hiérarchie avec héritage, plusieurs sous-classes peuvent redéfinir une méthode héritée de leur classe parente. En Python, toutes les méthodes sont résolues dynamiquement à l'exécution. Même si une fonction manipule un objet via sa classe parente, Python exécute la version de la sous-classe réelle[^python-doc-tutorial-classes]. Ce choix se fait automatiquement à chaque appel, sans aucun `if` de ta part.
+
+Tu as déjà profité de ce mécanisme sans le nommer. Quand tu écris `len(collection)`, Python appelle la méthode spéciale `__len__()` de l'objet. Cela marche sur une chaîne `str`, une liste `list` ou un dictionnaire `dict`. De même, la boucle `for` parcourt n'importe quel itérable en appelant son protocole d'itération (`__iter__()`). Une seule syntaxe fonctionne sur des types très différents.
+
+<Exemple titre="Exemple 1 : remplacer if isinstance() par une fonction polymorphe">
+
+```python
+from abc import ABC, abstractmethod
+
+
+class PaymentMethod(ABC):
+    @abstractmethod
+    def pay(self, amount: int) -> str:
+        pass
+
+
+class CashPayment(PaymentMethod):
+    def pay(self, amount: int) -> str:
+        return f"Espèces reçues : {amount} FCFA"
+
+
+class WavePayment(PaymentMethod):
+    def __init__(self, phone: str) -> None:
+        self.phone = phone
+
+    def pay(self, amount: int) -> str:
+        return f"Wave ({self.phone}) : {amount} FCFA"
+
+
+class OrangeMoneyPayment(PaymentMethod):
+    def __init__(self, phone: str) -> None:
+        self.phone = phone
+
+    def pay(self, amount: int) -> str:
+        return f"Orange Money ({self.phone}) : {amount} FCFA"
+
+
+def checkout(payments: list[PaymentMethod], amount: int) -> None:
+    # Aucun if isinstance(...) : chaque objet exécute son propre pay()
+    for mode in payments:
+        print(mode.pay(amount))
+
+
+today_modes: list[PaymentMethod] = [
+    CashPayment(),
+    WavePayment("77 123 45 67"),
+    OrangeMoneyPayment("78 987 65 43"),
+]
+checkout(today_modes, 1500)
+```
+
+```text
+Espèces reçues : 1500 FCFA
+Wave (77 123 45 67) : 1500 FCFA
+Orange Money (78 987 65 43) : 1500 FCFA
+```
+
+La fonction `checkout()` contient une seule ligne dans sa boucle : `mode.pay(amount)`. Si Fatou accepte un quatrième moyen de paiement demain, Ibrahima crée une nouvelle sous-classe avec `pay()`. Il n'a rien à modifier dans `checkout()`.
+
+</Exemple>
+
+### Le *duck typing* : le polymorphisme sans héritage
+
+Dans de nombreux langages comme Java, deux objets doivent partager une classe parente ou une interface explicite. Sans ce lien, une fonction ne peut pas les traiter ensemble. En Python, l'héritage commun n'est même pas obligatoire.
+
+Python pratique le **duck typing** : ce style ne vérifie pas le type d'un objet avant d'agir[^python-doc-glossary]. L'expression vient d'un proverbe anglais bien connu. Si un objet ressemble à un canard et cancane comme un canard, on le traite comme un canard.
+
+Concrètement, si une classe possède une méthode `pay(amount)` compatible, `checkout()` l'accepte à l'exécution. Peu importe que cette classe hérite de `PaymentMethod` ou non. Cette souplesse évite les tests rigides avec `type()` ou `isinstance()`[^python-doc-glossary]. En effet, `isinstance(obj, Classe)` renvoie `True` uniquement pour cette classe ou ses sous-classes[^python-doc-tutorial-classes]. Un test `isinstance()` bloquerait donc des objets pourtant tout à fait capables de payer.
+
+Pour garder des *type hints* précis, tu peux combiner cette liberté avec `typing.Protocol`. Tu as vu cet outil dans la leçon sur les classes abstraites. Un `Protocol` décrit les méthodes attendues pour un *type checker* statique sans imposer d'héritage. C'est ce qu'on appelle le sous-typage structurel[^python-doc-typing]. Ainsi, une classe abstraite (`ABC`) impose un contrat explicite par héritage[^python-doc-glossary]. À l'inverse, `Protocol` vérifie le contrat uniquement par la forme de l'objet[^python-doc-typing].
+
+<Exemple titre="Exemple 2 : duck typing et Protocol sans héritage commun">
+
+```python
+from typing import Protocol
+
+
+class Payable(Protocol):
+    def pay(self, amount: int) -> str: ...
+
+
+class WavePayment:
+    def __init__(self, phone: str) -> None:
+        self.phone = phone
+
+    def pay(self, amount: int) -> str:
+        return f"Wave ({self.phone}) : {amount} FCFA"
+
+
+class GiftVoucher:
+    # Aucun héritage de PaymentMethod ni de Payable
+    def __init__(self, code: str) -> None:
+        self.code = code
+
+    def pay(self, amount: int) -> str:
+        return f"Bon d'achat {self.code} : {amount} FCFA"
+
+
+def process_all(payments: list[Payable], amount: int) -> None:
+    for mode in payments:
+        print(mode.pay(amount))
+
+
+modes: list[Payable] = [
+    WavePayment("77 123 45 67"),
+    GiftVoucher("SANDAGA-2026"),
+]
+process_all(modes, 2000)
+```
+
+```text
+Wave (77 123 45 67) : 2000 FCFA
+Bon d'achat SANDAGA-2026 : 2000 FCFA
+```
+
+`WavePayment` et `GiftVoucher` n'ont aucune classe parente commune (comme plus haut, `...` dans `Payable` remplace `pass`). Pourtant, la boucle `process_all()` les traite de manière identique grâce au *duck typing*. Les *type hints* avec `Payable` restent propres et vérifiables.
+
+</Exemple>
+
+### EAFP plutôt que LBYL : gérer les objets incompatibles
+
+Que se passe-t-il si quelqu'un glisse dans la liste un objet sans méthode `pay()` ? En Python, deux styles s'opposent face à ce risque[^python-doc-glossary].
+
+Le premier style s'appelle **LBYL** (*Look Before You Leap*, « regarder avant de sauter »). Il consiste à tester des préconditions avec de nombreux `if` avant d'appeler la méthode[^python-doc-glossary]. Par exemple, on vérifie `if isinstance(...)` ou `if hasattr(obj, "pay"):`. Ce style multiplie les conditions et alourdit la lecture.
+
+Le second style, typique de Python, s'appelle **EAFP** (*Easier to Ask for Forgiveness than Permission*). En français, cela signifie « demander pardon plutôt que la permission ». Tu appelles directement la méthode en supposant que l'objet respecte le contrat. Si la méthode manque, Python lève `AttributeError`, que tu attrapes avec `try` et `except`. Ce style reste plus lisible et rapide dans le cas normal où les objets sont valides[^python-doc-glossary].
+
+<Exemple titre="Exemple 3 : calculer des frais de livraison avec le style EAFP">
+
+```python
+class MotoDelivery:
+    def __init__(self, km: int) -> None:
+        self.km = km
+
+    def fee(self) -> int:
+        return 500 + 200 * self.km
+
+
+class WalkDelivery:
+    def fee(self) -> int:
+        return 300
+
+
+class InvalidEntry:
+    # Oubli volontaire de la méthode fee()
+    pass
+
+
+def total_delivery_cost(deliveries: list) -> int:
+    total = 0
+    for item in deliveries:
+        try:
+            # Style EAFP : on appelle directement fee()
+            total += item.fee()
+        except AttributeError:
+            print(f"Objet ignoré (pas de méthode fee) : {type(item).__name__}")
+    return total
+
+
+batch = [MotoDelivery(3), WalkDelivery(), InvalidEntry()]
+print(f"Total livraison : {total_delivery_cost(batch)} FCFA")
+```
+
+```text
+Objet ignoré (pas de méthode fee) : InvalidEntry
+Total livraison : 1400 FCFA
+```
+
+L'appel `item.fee()` réussit directement pour `MotoDelivery` et `WalkDelivery`. Lorsque `InvalidEntry` arrive dans la boucle, le bloc `except AttributeError` intercepte l'anomalie. L'attribut `type(item).__name__` affiche le nom exact de la classe fautive, et la tournée continue.
+
+</Exemple>
+
+### Respecter le contrat entre toutes les classes
+
+Pour que le polymorphisme reste fiable, toutes les classes doivent respecter la même signature de méthode. Si `CashPayment.pay(self, amount)` prend un entier et renvoie une chaîne, `WavePayment.pay()` doit faire pareil. Si une classe attend un second argument obligatoire comme `currency`, l'appel `mode.pay(1500)` lèvera une `TypeError`.
+
+La valeur de retour doit aussi garder le même sens. Si une fonction additionne les résultats de `mode.fee()`, chaque classe doit renvoyer un nombre, jamais `None` ni un texte. Lorsque plusieurs classes partagent un contrat important, utilise une `ABC` ou un `Protocol` pour figer cette signature clairement.
+
+<Erreur titre="Garder des cascades de if isinstance(...) par habitude">
+
+**Symptôme** : une fonction contient un long bloc `if isinstance(obj, A): ... elif isinstance(obj, B): ...` pour choisir quelle méthode appeler.
+
+**Cause** : tu appliques un réflexe procédural qui force ta fonction à connaître toutes les classes possibles. Chaque nouvelle classe oblige à modifier cette fonction.
+
+**Correction** : donne une méthode portant le même nom (par exemple `pay()` ou `fee()`) à chaque classe. Remplace ensuite tout le bloc `if/elif` par un seul appel `obj.pay()`.
+
+</Erreur>
+
+<Erreur titre="AttributeError ou TypeError sur une signature différente">
+
+**Symptôme** : Python lève `AttributeError: '...' object has no attribute 'pay'` ou `TypeError: pay() missing 1 required positional argument`.
+
+**Cause** : une classe a nommé sa méthode autrement (par exemple `charge()` au lieu de `pay()`). Ou bien elle attend un nombre de paramètres différent des autres classes.
+
+**Correction** : aligne exactement le nom de la méthode et ses paramètres sur toutes les classes concernées. Utilise une `ABC` ou un `Protocol` pour repérer ces écarts plus tôt.
+
+</Erreur>
+
+<MiniExercice id="polymorphisme-1">
+
+Ibrahima a écrit la fonction suivante pour calculer le tarif de livraison d'une commande à Dakar :
+
+```python
+class MotoDelivery:
+    def moto_cost(self) -> int:
+        return 1000
+
+
+class WalkDelivery:
+    def walk_cost(self) -> int:
+        return 300
+
+
+def delivery_fee(mode: object) -> int:
+    if isinstance(mode, MotoDelivery):
+        return mode.moto_cost()
+    if isinstance(mode, WalkDelivery):
+        return mode.walk_cost()
+    raise TypeError("Mode inconnu")
+```
+
+Réécris ces classes et la fonction `delivery_fee()` de façon polymorphe pour supprimer tous les `isinstance()`. Ajoute ensuite une classe `TricycleDelivery` facturant `1500` FCFA sans modifier `delivery_fee()`.
+
+<Solution>
+
+Il faut donner la même méthode `cost(self) -> int` aux trois classes. Ensuite, `delivery_fee()` appelle directement `mode.cost()`.
+
+```python
+class MotoDelivery:
+    def cost(self) -> int:
+        return 1000
+
+
+class WalkDelivery:
+    def cost(self) -> int:
+        return 300
+
+
+class TricycleDelivery:
+    def cost(self) -> int:
+        return 1500
+
+
+def delivery_fee(mode) -> int:
+    return mode.cost()
+
+
+for mode in [MotoDelivery(), WalkDelivery(), TricycleDelivery()]:
+    print(delivery_fee(mode))
+```
+
+```text
+1000
+300
+1500
+```
+
+Chaque classe expose désormais l'interface `cost()`. On peut ajouter `TricycleDelivery` (et n'importe quel autre transport) sans jamais toucher à `delivery_fee()`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="polymorphisme-2">
+
+On dispose de la fonction suivante :
+
+```python
+def collect_payment(mode, amount: int) -> str:
+    return mode.pay(amount)
+```
+
+Une nouvelle classe `LoyaltyCard` est écrite sans hériter de `PaymentMethod`. Elle définit `def pay(self, amount: int) -> str:`.
+
+1. L'appel `collect_payment(LoyaltyCard(), 500)` fonctionne-t-il à l'exécution ? Pourquoi ?
+2. Que se passe-t-il à l'exécution si la méthode de `LoyaltyCard` s'appelle `charge(self, amount: int)` à la place de `pay` ?
+
+<Solution>
+
+1. **Oui**, l'appel fonctionne à l'exécution. Grâce au *duck typing*, Python n'exige aucun lien d'héritage. Il lui suffit que l'objet passé à `collect_payment()` possède une méthode `pay()` compatible.
+2. Si la méthode s'appelle `charge`, Python lève une exception `AttributeError` lors de l'appel `mode.pay(amount)`. En effet, `LoyaltyCard` ne possède pas d'attribut `pay`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le **polymorphisme** permet d'appeler la même méthode sur des objets de classes différentes. Chaque objet exécute son propre comportement.
+- Remplace les cascades de `if isinstance(...)` par un appel direct à une méthode commune. Tu pourras ajouter de nouvelles classes sans modifier le code appelant.
+- Grâce au **duck typing**, Python accepte tout objet qui fournit la méthode et les paramètres attendus, même sans héritage commun.
+- Le style **EAFP** (`try` / `except AttributeError`) et les contrats (`ABC` ou `typing.Protocol`) rendent le polymorphisme sûr et lisible.
+
+</Notion>
+
+[^python-doc-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-tutorial-classes]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-typing]: Python Software Foundation, [« typing — Support for type hints — Python 3.15.3 documentation »](https://docs.python.org/3/library/typing.html) (anglais), consultée le 17 décembre 2026.

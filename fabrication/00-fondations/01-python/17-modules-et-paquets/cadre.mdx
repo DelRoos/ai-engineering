@@ -1,0 +1,147 @@
+---
+id: "0.1"
+chapitre: 17
+titre: "Modules et paquets"
+parcours: "00-fondations"
+objectifs: [O6]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-17
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O6** — représenter un problème avec des classes et organiser son code en modules et paquets réutilisables.
+- Découper un programme en plusieurs fichiers (modules) avec `import`, `from ... import ...` et `as`, sans import circulaire.
+- Structurer un projet en packages et sous-packages avec `__init__.py`, imports absolus ou relatifs et `__all__`.
+- Comprendre comment Python résout un import via `sys.modules`, les modules intégrés et `sys.path`, et éviter le masquage (*shadowing*).
+- Séparer le code importable du lancement direct avec `if __name__ == "__main__":`, `main()` et `__main__.py`.
+- Décrire un paquet avec `pyproject.toml` en `src layout` et l'installer en mode développement (`pip install -e .`).
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 16 du module `0.1` (fonctions, classes, fichiers et exceptions).
+- Les leçons 1 à 4 tournent hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+- La leçon 5 télécharge `setuptools` une fois (environ 1 à 2 Mo) lors de `pip install -e .`.
+
+</Prerequis>
+
+<Pourquoi>
+
+Un seul fichier `.py` suffit pour un petit script. Mais dès qu'un logiciel grandit, tout garder dans un unique fichier devient vite ingérable. Au marché de Sandaga à Dakar, Ibrahima veut réutiliser le calcul de remise de Fatou dans un autre script. À Daloa, Mariam et Koffi doivent ranger dix fichiers de leur coopérative de cacao par thème. À Lomé et à Korhogo, Awa rencontre `ModuleNotFoundError` dès qu'elle lance ses scripts depuis un autre dossier.
+
+Organiser ton code en modules et en paquets évite le copier-coller et facilite les tests. Ce dix-septième chapitre te guide en cinq leçons :
+
+- leçon 1 : découper ton code en plusieurs fichiers et éviter les imports circulaires ;
+- leçon 2 : regrouper tes modules dans un package avec `__init__.py` et choisir entre import absolu et relatif ;
+- leçon 3 : suivre le chemin de recherche de Python (`sys.modules`, `sys.path`) et déjouer le masquage ;
+- leçon 4 : protéger le point d'entrée d'un script avec `if __name__ == "__main__":`, `main()` et `__main__.py` ;
+- leçon 5 : configurer `pyproject.toml` en `src layout` et installer ton paquet avec `pip install -e .`.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="ImportError due à un import circulaire">
+
+**Symptôme** : au lancement, Python s'arrête avec `ImportError: cannot import name 'Order' from 'orders'` (ou `partially initialized module`). Pourtant, la classe ou la fonction existe bien dans le fichier cité.
+
+**Cause** : deux modules s'importent mutuellement tout en haut du fichier avec `from ... import ...` (leçon 1). Le premier module n'a pas fini de se charger quand le second réclame déjà un de ses noms.
+
+**Correction** : déplace les définitions partagées dans un troisième fichier (comme `models.py`). Les deux autres modules l'importent alors sans créer de boucle.
+
+</Erreur>
+
+<Erreur titre="ImportError: attempted relative import with no known parent package">
+
+**Symptôme** : Python lève `ImportError: attempted relative import with no known parent package` quand tu lances directement `python3 coop_app/billing/taxes.py`.
+
+**Cause** : ce fichier contient un import relatif (`from . import pricing`). Lancé directement comme script principal, il n'est rattaché à aucun package parent (leçon 2).
+
+**Correction** : utilise des imports absolus dans tout fichier lancé directement. Sinon, exécute ton code depuis un script placé au-dessus du dossier du package.
+
+</Erreur>
+
+<Erreur titre="AttributeError après avoir nommé son fichier comme un module standard">
+
+**Symptôme** : Python affiche `AttributeError: module 'random' has no attribute 'choice'` (ou `partially initialized module 'random'`).
+
+**Cause** : tu as nommé un fichier local `random.py` (ou `csv.py`, `json.py`) dans le dossier du script. Comme ce dossier passe en tête de `sys.path`, Python charge ton fichier à la place du module standard (leçon 3).
+
+**Correction** : donne toujours des noms métier précis à tes fichiers, par exemple `tirage_clientes.py`.
+
+</Erreur>
+
+<Erreur titre="Le script s'arrête avec le code d'erreur 1 alors que tout a réussi">
+
+**Symptôme** : un programme lancé avec `sys.exit(main())` quitte avec le code `1` et affiche un texte sur la sortie d'erreur.
+
+**Cause** : ta fonction `main()` renvoie une chaîne de caractères (comme `"Bilan terminé"`) au lieu d'un entier (leçon 4). La fonction `sys.exit()` traite toute chaîne comme un message d'erreur.
+
+**Correction** : affiche ton message avec `print()` et fais renvoyer `0` (succès) ou `None` par `main()`.
+
+</Erreur>
+
+<Erreur titre="ERROR: ... neither 'setup.py' nor 'pyproject.toml' found.">
+
+**Symptôme** : quand tu lances `pip install -e .`, `pip` refuse d'installer le projet et affiche `neither 'setup.py' nor 'pyproject.toml' found`.
+
+**Cause** : tu as lancé la commande depuis un mauvais dossier (comme `src/`). Il se peut aussi que `pyproject.toml` manque ou que ton `pip` soit trop ancien (leçon 5).
+
+**Correction** : place-toi dans le dossier qui contient `pyproject.toml`. Mets à jour `pip` si besoin (`python -m pip install --upgrade pip`), puis relance `python -m pip install -e .`.
+
+</Erreur>
+
+<Resume>
+
+- Un fichier `.py` est un **module** avec son propre espace de nommage. Casse les imports circulaires via un troisième fichier.
+- Un **package régulier** est un dossier contenant `__init__.py` ; préfère les imports absolus et évite `from ... import *`.
+- Lors d'un `import`, Python cherche dans `sys.modules`, puis les modules intégrés, puis chaque dossier de `sys.path` dans l'ordre.
+- Donne des noms métier à tes fichiers pour ne pas masquer les modules de la bibliothèque standard.
+- Protège le lancement direct avec `if __name__ == "__main__":` et une fonction `main()`, ou ajoute `__main__.py` pour `python3 -m`.
+- Range ton code dans `src/nom_paquet/`, décris-le dans `pyproject.toml` et installe-le avec `pip install -e .`.
+- Passe maintenant aux exercices `0.1-ex74` à `0.1-ex76`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `__all__` | *dunder all* | Liste de chaînes de caractères définissant les noms publics (ou sous-modules) exportés lors d'un `from ... import *` | « deun-deur ôl » |
+| `__init__.py` | — | Fichier spécial placé dans un dossier pour en faire un package régulier Python, exécuté automatiquement lors du premier import du package | « deun-deur i-nit point paï » |
+| `__main__` | *dunder main* | Valeur prise par `__name__` dans l'environnement d'exécution principal, et nom du fichier `__main__.py` exécuté lors du lancement d'un package avec `python3 -m` | « deun-deur mèïn » |
+| `__name__` | *dunder name* | Variable globale créée automatiquement dans chaque module Python contenant le nom du module lors d'un import, ou `"__main__"` lors d'une exécution directe | « deun-deur nèïm » |
+| `alias` (l', m.) | *alias* | Autre nom donné localement à un module ou à un objet lors d'un import avec `as` | — |
+| `editable install` (l', m.) | installation en mode développement | Installation locale (`pip install -e .`) qui relie le dossier source à l'environnement Python sans copier les fichiers, rendant les modifications de code immédiatement actives | « é-di-ta-beul inn-stôl » |
+| espace de nommage (l', m.) | *namespace* | Espace où Python associe les noms (variables, fonctions, modules) aux objets correspondants pour éviter les collisions | « nèïm-spèïss » |
+| `import` (l', m.) | — | Instruction Python (`import`, `from ... import ...`) qui charge un module ou certains de ses outils dans l'espace de nommage courant | « im-port » |
+| import absolu (l', m.) | *absolute import* | Import qui indique le chemin complet depuis le nom du package racine (`from coop_app.storage import csv_store`) | — |
+| import circulaire (l', m.) | *circular import* | Situation où deux modules s'importent mutuellement au chargement, provoquant une `ImportError` si l'un réclame un nom pas encore défini dans l'autre | — |
+| import relatif (l', m.) | *relative import* | Import interne à un package utilisant des points (`.` pour le package courant, `..` pour le parent) avec la syntaxe `from ... import ...` | — |
+| masquage (le) | *shadowing* | Fait qu'un fichier, un dossier ou une variable locale portant le même nom qu'un module ou d'une fonction intégrée empêche Python d'y accéder | — |
+| mode interactif (le) | *interactive mode* | Mode dans lequel l'interpréteur Python lit et exécute tes instructions ligne par ligne après l'invite `>>>` | — |
+| module (le) | *module* | Partie de Python qu'on appelle par son nom (`venv`, `ensurepip`), ou fichier `.py` qu'on importe | — |
+| `ModuleNotFoundError` (la) | erreur de module introuvable | Exception (sous-classe d'`ImportError`) levée quand Python ne trouve pas le module ou package demandé | « mo-dioul-not-faound-è-reur » |
+| `namespace package` (le) | package d'espace de nommage | Package Python sans fichier `__init__.py` (PEP 420) dont les sous-dossiers peuvent être répartis sur plusieurs emplacements | « nèïm-spèïss pa-kidj » |
+| `package` (le) | paquet | Code réutilisable qu'on installe, par exemple avec `pip`, ou dossier qui regroupe plusieurs modules Python | « pa-kidj » |
+| package régulier (le) | *regular package* | Package Python classique implémenté par un dossier contenant un fichier `__init__.py` | — |
+| point d'entrée (le) | *entry point* | Module ou fonction par lequel démarre l'exécution d'un programme | — |
+| `pyproject.toml` (le) | — | Fichier de configuration standardisé à la racine d'un projet Python qui décrit les métadonnées du paquet (`[project]`) et son système de construction (`[build-system]`) | « paï-pro-djekt-point-to-meul » |
+| `PYTHONPATH` | — | Variable d'environnement qui ajoute des dossiers à `sys.path` après le dossier de départ | « païe-tone-pass » |
+| `script` (le) | *script* | Programme enregistré dans un fichier (`.py` pour Python), qu'on lance d'un coup | « skript » |
+| sous-package (le) | *subpackage* | Package placé à l'intérieur d'un autre package pour organiser ses modules par thème | — |
+| `src layout` (le) | — | Organisation de projet qui place les packages Python importables dans un sous-dossier `src/` séparé de la racine pour éviter les imports accidentels depuis le dossier courant | « ès-èr-cé lè-aout » |
+| `sys.path` | — | Liste de chaînes de caractères contenant les dossiers où Python cherche les modules lors d'un import | « sis-point-pass » |
+| `SystemExit` (la) | sortie système | Exception (sous-classe de `BaseException`) levée quand un programme demande son arrêt avec `sys.exit()` | « sis-tèm-èg-zit » |
+| test unitaire (le) | *unit test* | Test qui vérifie le comportement d'une seule fonction isolée à partir d'entrées choisies | — |
+
+</Vocabulaire>

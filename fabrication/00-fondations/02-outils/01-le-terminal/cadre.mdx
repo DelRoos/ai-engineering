@@ -1,0 +1,146 @@
+---
+id: "0.2"
+chapitre: 1
+titre: "Le terminal"
+parcours: "00-fondations"
+objectifs: [O1, O2]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-18
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O1** — Te déplacer dans les dossiers (`.`, `..`, `cd -`) et gérer des fichiers (`mkdir`, `cp`, `mv`, `rm`). Retrouver des fichiers avec les jokers et `find`.
+- **O2** — Lire et filtrer des fichiers (`cat`, `less`, `grep`). Rediriger les flux (`>`, `2>`, `/dev/null`) et enchaîner des commandes avec `|` et `tee`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le module `0.0` (« Préparer son PC ») : Ubuntu sous WSL est prêt, avec les bases (`pwd`, `ls`, `cd`, `~`).
+- Le module `0.1` (« Python pour l'ingénieur ») : tu connais déjà les notions de *flux* et de sortie d'erreur (`stderr`).
+- Aucun téléchargement ni compte externe : toutes les commandes tournent hors ligne (moins de 100 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha construisent le site web d'une coopérative de karité basée à Kara. Leur dossier de projet grandit vite : fiches produits en Markdown, images, journaux d'accès et scripts Python s'accumulent dans plusieurs sous-dossiers. Cliquer dans l'explorateur de fichiers pour trier, chercher, nettoyer ou extraire des tarifs devient vite long et source d'erreurs.
+
+Ce chapitre te donne les réflexes du terminal Linux en sept étapes progressives :
+
+- leçon 1 : te repérer vite (`.`, `..`, `cd -`, `ls -la`) et éviter les pièges de WSL ;
+- leçon 2 : créer, copier, déplacer et supprimer sans accident (`mkdir`, `touch`, `cp`, `mv`, `rmdir`, `rm`) ;
+- leçon 3 : agir sur plusieurs fichiers d'un coup grâce aux jokers (`*`, `?`, `[...]`) ;
+- leçon 4 : retrouver des fichiers dans toute une arborescence avec `find` ;
+- leçon 5 : lire un fichier (`cat`, `less`) et filtrer ses lignes avec `grep` ;
+- leçon 6 : enregistrer ou séparer résultats et erreurs grâce aux redirections (`>`, `>>`, `2>`, `/dev/null`) ;
+- leçon 7 : enchaîner tes commandes sans fichier intermédiaire avec le pipe `|` et `tee`.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="bash: cd: Pages: No such file or directory">
+
+**Symptôme** : tu tapes `cd Pages` et le terminal répond `bash: cd: Pages: No such file or directory`.
+
+**Cause** : Linux distingue strictement les majuscules et les minuscules (la casse) : le dossier s'appelle `pages`, pas `Pages`.
+
+**Correction** : vérifie le nom exact avec `ls` et utilise la touche `Tab` pour compléter le nom sans erreur.
+
+</Erreur>
+
+<Erreur titre="cp: -r not specified; omitting directory">
+
+**Symptôme** : tu tapes `cp pages pages-copie` et le terminal affiche `cp: -r not specified; omitting directory 'pages'`.
+
+**Cause** : par défaut, `cp` ne copie que des fichiers ordinaires et refuse les dossiers.
+
+**Correction** : ajoute l'option `-r` (récursif) : `cp -r pages pages-copie`.
+
+</Erreur>
+
+<Erreur titre="find: paths must precede expression">
+
+**Symptôme** : tu tapes `find . -name *.md` et `find` échoue avec `find: paths must precede expression: 'a.md'`.
+
+**Cause** : sans guillemets, `bash` remplace `*.md` par les fichiers du dossier courant avant même de lancer `find`.
+
+**Correction** : entoure toujours le motif de guillemets : `find . -name '*.md'`.
+
+</Erreur>
+
+<Erreur titre="grep: pages/: Is a directory">
+
+**Symptôme** : tu tapes `grep 'karite' pages/` et `grep` répond `grep: pages/: Is a directory`.
+
+**Cause** : sans l'option `-r`, `grep` attend des fichiers et ne descend pas dans les dossiers.
+
+**Correction** : ajoute `-r` pour chercher récursivement dans le dossier : `grep -rn 'karite' pages/`.
+
+</Erreur>
+
+<Erreur titre="Les messages d'erreur restent à l'écran avec 2>&1">
+
+**Symptôme** : tu tapes `ls pages brouillons 2>&1 > tout.log`, mais l'erreur sur `brouillons` s'affiche encore dans le terminal.
+
+**Cause** : Bash lit les redirections de gauche à droite. `2>&1` copie la destination actuelle de `stdout` (l'écran) vers `stderr` *avant* que `> tout.log` ne redirige `stdout` vers le fichier.
+
+**Correction** : place toujours `> tout.log` avant `2>&1`, ou utilise le raccourci Bash `&>` : `ls pages brouillons > tout.log 2>&1`.
+
+</Erreur>
+
+<Erreur titre="Un fichier nommé grep est créé au lieu de filtrer">
+
+**Symptôme** : tu tapes `ls pages > grep "karite"` et aucun filtrage ne se produit.
+
+**Cause** : `>` redirige `stdout` vers un fichier nommé `grep`, au lieu d'envoyer la sortie vers la commande `grep`.
+
+**Correction** : utilise la barre verticale `|` (pipe) entre deux commandes : `ls pages | grep "karite"`.
+
+</Erreur>
+
+<Resume>
+
+- `.` désigne le dossier courant, `..` le parent et `cd -` le dossier précédent (`$OLDPWD`). `ls -lAh` montre les dotfiles ; sous WSL, range tes projets dans `~`.
+- `mkdir -p`, `touch`, `cp -r`, `mv` et `rmdir` gèrent fichiers et dossiers. `rm` efface définitivement sans corbeille : protège-toi avec `-i` ou `-I`.
+- Le shell développe les jokers (`*`, `?`, `[...]`) avant la commande, sans traverser `/` ni prendre les dotfiles. Teste ton motif avec `ls` avant `rm`.
+- `find` parcourt une arborescence (`-name`, `-iname`, `-type`, `-size`, `-mtime`, `-maxdepth`). Il agit ensuite avec `-exec ... {} +` ou `\;`.
+- `cat` lit un fichier court et `less` feuillette un fichier long (`/` et `q`). `grep` filtre les lignes (`-i`, `-n`, `-r`, `-v`, `-c`, `^`, `$`).
+- Tout programme ouvre `stdin` (`0`), `stdout` (`1`) et `stderr` (`2`). `>` écrase, `>>` ajoute, `2>` isole les erreurs et `/dev/null` jette.
+- Le pipe `|` relie `stdout` d'une commande à `stdin` de la suivante sans fichier temporaire. `tee` sauvegarde tout en continuant la chaîne (`|&` inclut `stderr`).
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| arborescence (l', f.) | *directory tree* | Hiérarchie de dossiers imbriqués les uns dans les autres sur un disque | — |
+| caractère d'échappement (le) | *escape character* | Caractère (souvent l'antislash `\` en bash) qui retire au caractère suivant son sens spécial pour le faire lire littéralement | — |
+| casse (la) | *case* | Distinction entre lettres majuscules et minuscules dans un nom ou un texte | — |
+| dotfile (le) | fichier caché | Fichier ou dossier Linux dont le nom commence par un point (`.gitignore`, `.bashrc`), masqué par défaut par `ls` | « dot-faïl » |
+| expansion des noms de fichiers (l', f.) | *filename expansion*, *globbing* | Opération par laquelle le shell remplace un motif contenant des jokers par la liste triée des chemins correspondants avant de lancer la commande | — |
+| globbing (le) | *filename expansion*, expansion des noms de fichiers | Remplacement automatique d'un motif avec jokers (`*.md`) par les noms de fichiers correspondants par le shell | « glo-bing » |
+| `grep` | — | Commande du terminal qui filtre les lignes d'un fichier ou d'un flux selon un motif | « grèp » |
+| joker (le) | *wildcard* | Caractère spécial (`*`, `?`, `[...]`) utilisé dans le shell pour représenter un ou plusieurs caractères dans un nom de fichier | — |
+| motif (le) | *pattern* | Texte ou expression décrivant ce qu'un outil (`find`, `grep`, `bash`) doit chercher | « pa-teurne » |
+| option (l', f.) | *option*, *flag* | Argument facultatif de ligne de commande préfixé par `-` (forme courte) ou `--` (forme longue) qui modifie le comportement d'une commande | — |
+| pipe (le) | tube | Opérateur `\|` qui branche la sortie standard (`stdout`) d'une commande sur l'entrée standard (`stdin`) de la suivante | « païp » |
+| pipeline (le) | chaîne de traitement | Suite de commandes reliées par `\|` (ou `\|&`) qui traitent un flux de données étape par étape | « paï-p-laïn » |
+| récursif, récursive | *recursive* | Action qui s'applique à un dossier puis descend automatiquement dans tous ses sous-dossiers | — |
+| redirection (la) | *redirection* | Opération du shell qui détourne l'entrée ou la sortie d'une commande vers un fichier ou un autre flux (`>`, `>>`, `2>`, `<`) | — |
+| `regex` (la) | expression régulière (*regular expression*) | Petit langage de symboles (`^`, `$`, `.`, `*`) décrivant la forme d'un texte | « rè-guèks » |
+| `stderr` | *standard error*, sortie d'erreur | Flux de sortie réservé aux erreurs et diagnostics (descripteur `2`), rappel du module `0.1` | « ès-té-dé-è-reur » |
+| `stdin` | *standard input*, entrée standard | Flux d'entrée par défaut d'un programme (descripteur `0`), relié au clavier | « ès-té-dé-inn » |
+| `stdout` | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur `1`), relié à l'écran | « ès-té-dé-aout » |
+
+</Vocabulaire>

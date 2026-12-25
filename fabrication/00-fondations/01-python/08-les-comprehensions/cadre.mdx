@@ -1,0 +1,145 @@
+---
+id: "0.1"
+chapitre: 8
+titre: "Les compréhensions"
+parcours: "00-fondations"
+objectifs: [O3]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-09
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O3** — choisir la bonne collection (liste, tuple, dictionnaire, ensemble) selon le besoin et la parcourir.
+- Construire une liste avec une compréhension, pour filtrer (`if` après `for`) ou transformer (`a if cond else b` avant `for`).
+- Enchaîner plusieurs clauses `for` pour aplatir ou croiser des séquences. Imbriquer des compréhensions quand cela reste lisible.
+- Construire des dictionnaires et des ensembles par compréhension. Évaluer une condition sur une collection avec `any()` et `all()`.
+- Arbitrer entre compréhension, fonction intégrée et boucle `for` explicite selon la lisibilité (PEP 8).
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 7 du module `0.1` (variables, conditions, boucles, listes, tuples, dictionnaires et ensembles).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+À Korhogo comme à Dakar, Awa, Fatou et Ibrahima répètent souvent les mêmes boucles `for`. Ils créent une collection vide, parcourent des ventes, filtrent les montants et ajoutent chaque résultat. Ce motif de quatre lignes revient sans cesse et alourdit les scripts. Python propose une écriture plus directe pour construire des collections et tester des conditions en une expression.
+
+Ce huitième chapitre te montre comment aller plus vite sans sacrifier la lisibilité, en cinq leçons progressives :
+
+- leçon 1 : construire et filtrer une liste en une ligne avec les compréhensions de liste ;
+- leçon 2 : enchaîner plusieurs clauses `for` et imbriquer des compréhensions pour aplatir ou croiser des données ;
+- leçon 3 : bâtir des ensembles et des dictionnaires par compréhension entre accolades ;
+- leçon 4 : vérifier si au moins un ou tous les éléments passent un test avec `any()` et `all()` ;
+- leçon 5 : choisir entre compréhension, fonction intégrée et boucle `for` selon la lisibilité.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="SyntaxError : if sans else devant for, ou else à la fin">
+
+**Symptôme** : Python affiche `SyntaxError: expected 'else' after 'if' expression` sur `[p if p >= 1000 for p in prices]`. Il affiche `SyntaxError: invalid syntax` sur `[s for s in sales if s >= 1000 else 1000]`.
+
+**Cause** : la position du `if` fixe son rôle (leçons 1 et 2). Devant `for`, l'expression conditionnelle exige un `else`. Après `for`, le filtre `if` refuse tout `else`.
+
+**Correction** : place `if cond` seul après `for` pour filtrer. Utilise `a if cond else b` devant `for` pour choisir entre deux valeurs.
+
+</Erreur>
+
+<Erreur titre="SyntaxError : tuple sans parenthèses avant for">
+
+**Symptôme** : Python affiche `SyntaxError: did you forget parentheses around the comprehension target?` quand tu écris `[p, p * 2 for p in prices]`.
+
+**Cause** : sans parenthèses, Python ne sépare pas les éléments de la compréhension de ceux du tuple (leçons 1 et 2).
+
+**Correction** : entoure toujours le tuple de parenthèses : `[(p, p * 2) for p in prices]`.
+
+</Erreur>
+
+<Erreur titre="NameError lors d'un aplatissement à deux clauses for">
+
+**Symptôme** : sur `[item for item in stall for stall in grid]`, Python lève `NameError: name 'stall' is not defined`.
+
+**Cause** : les clauses `for` sont inversées. Python lit les clauses de gauche à droite, donc la boucle externe précède la boucle interne (leçon 2).
+
+**Correction** : écris la boucle externe en premier : `[item for stall in grid for item in stall]`.
+
+</Erreur>
+
+<Erreur titre="Obtenir un générateur au lieu d'un tuple, ou un ensemble au lieu d'un dictionnaire">
+
+**Symptôme** : `(x * 100 for x in [1, 2])` affiche `<generator object <genexpr> at ...>` au lieu d'un tuple. De même, `{(k, v) for k, v in items}` crée un ensemble de tuples au lieu d'un dictionnaire.
+
+**Cause** : il n'existe pas de compréhension de tuple : les parenthèses créent une expression génératrice. Entre accolades, un dictionnaire exige deux-points `:` entre la clé et la valeur (leçon 3).
+
+**Correction** : écris `tuple(x * 100 for x in [1, 2])` pour un tuple, et `{k: v for k, v in items}` avec `:` pour un dictionnaire.
+
+</Erreur>
+
+<Erreur titre="TypeError: 'bool' object is not iterable ou all([]) qui vaut True">
+
+**Symptôme** : `any(price > 500)` lève `TypeError: 'bool' object is not iterable`. À l'inverse, `all(p > 0 for p in [])` renvoie `True` sur une liste vide.
+
+**Cause** : `any()` et `all()` attendent un itérable, pas un booléen seul. Sur une liste vide, `all()` renvoie `True` car aucun élément n'est faux (leçon 4).
+
+**Correction** : écris `for` dans les parenthèses (`any(p > 500 for p in prices)`). Ajoute `bool(prices) and all(...)` pour refuser une liste vide.
+
+</Erreur>
+
+<Erreur titre="Utiliser une compréhension pour un effet de bord ou tasser une ligne illisible">
+
+**Symptôme** : `[print(x) for x in sales]` crée une liste `[None, None, ...]` inutile en mémoire. Une compréhension à plusieurs `for` et `if` dépasse vite 100 caractères.
+
+**Cause** : une compréhension construit une nouvelle collection. Elle ne sert pas à exécuter `print()` ou `.append()`, ni à tasser un code complexe (leçon 5).
+
+**Correction** : écris une boucle `for` dès qu'il y a un effet de bord (`print()`), `break` ou plusieurs imbrications.
+
+</Erreur>
+
+<Resume>
+
+- Une **compréhension de liste** (`[expr for x in it]`) crée une nouvelle liste sans modifier l'itérable d'origine. La variable de boucle reste isolée.
+- Place `if cond` après `for` pour filtrer, et `a if cond else b` avant `for` pour transformer tous les éléments.
+- Plusieurs clauses `for` se lisent de gauche à droite (boucle externe d'abord), comme des boucles imbriquées.
+- Entre accolades, `{expr for x in it}` crée un **ensemble** sans doublons, et `{cle: val for x in it}` crée un **dictionnaire**.
+- Pour obtenir un tuple, passe une expression génératrice à `tuple(...)`.
+- `any(...)` renvoie `True` dès qu'un élément est vrai (`False` sur vide). `all(...)` renvoie `True` si tous sont vrais (`True` sur vide).
+- Écris `any()` et `all()` sans crochets pour profiter du **court-circuit** sans allouer de liste.
+- La lisibilité prime sur la concision (PEP 8). Préfère une boucle `for` pour un effet de bord (`print()`), `break` ou `continue`.
+- Passe maintenant aux exercices `0.1-ex35` à `0.1-ex37`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| all | — | Fonction intégrée qui renvoie `True` si tous les éléments d'un itérable sont vrais (ou si l'itérable est vide) | « ôl » |
+| any | — | Fonction intégrée qui renvoie `True` si au moins un élément d'un itérable est vrai, et `False` si l'itérable est vide | « é-ni » |
+| aplatissement (l', m.) | *flattening* | Transformation d'une liste de listes en une seule liste plate à un niveau | — |
+| compréhension de dictionnaire (la) | *dict comprehension*, *dictionary comprehension* | Syntaxe concise entre accolades `{cle: valeur for ...}` qui construit un dictionnaire en une expression | — |
+| compréhension de liste (la) | *list comprehension*, liste en compréhension | Syntaxe concise entre crochets (`[expr for x in it]`) qui crée une nouvelle liste en transformant et éventuellement en filtrant un itérable | — |
+| compréhension d'ensemble (la) | *set comprehension* | Syntaxe concise entre accolades `{expr for ...}` qui construit un ensemble sans doublons en une expression | — |
+| court-circuit (le) | *short-circuit* | Évaluation paresseuse de `and` et `or` : Python s'arrête dès que le premier opérande suffit à déterminer le résultat | — |
+| expression (l', f.) | *expression* | Morceau de code Python qui s'évalue pour produire une valeur (`1500 * 3`) | — |
+| expression conditionnelle (l', f.) | *conditional expression*, opérateur ternaire | Expression de la forme `a if cond else b` qui évalue `cond` en premier et renvoie `a` si elle est vraie, sinon `b` | — |
+| expression génératrice (l', f.) | *generator expression* | Syntaxe proche d'une compréhension entre parenthèses qui produit ses valeurs une par une sans créer de liste en mémoire | — |
+| filtre (le) | *filter* | Clause `if` placée après un `for` dans une compréhension pour ne garder que les éléments qui vérifient une condition | — |
+| flag (le) | drapeau, variable témoin | Variable booléenne (`True` ou `False`) utilisée pour retenir si un événement s'est produit pendant une boucle | « flag » |
+| hachable | *hashable* | Se dit d'un objet dont l'empreinte numérique calculée par `hash()` ne change pas pendant sa vie, ce qui l'autorise comme clé de dictionnaire ou élément d'ensemble (`str`, `int`, `tuple` d'immuables) | « ha-cha-beul » |
+| itérable (l', m.) | *iterable* | Objet capable de fournir ses éléments un par un dans une boucle `for` (chaîne, liste, tuple, `range`) | — |
+| PEP 8 | — | Guide de style officiel du code Python (espaces, noms, commentaires, lisibilité) | « pèp huit » |
+
+</Vocabulaire>

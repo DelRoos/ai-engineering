@@ -1,0 +1,281 @@
+<Notion id="exceptions-perso" titre="Créer tes propres exceptions">
+
+Imagine que tu développes un service de paiement Mobile Money à Abidjan. Lors d'un retrait, deux incidents métier peuvent arriver : le solde est trop bas, ou le plafond du jour est dépassé. Tu sais déjà lever une erreur avec `raise` et `ValueError`. Mais si ta fonction lève `ValueError` dans les deux cas, le programme appelant ne peut pas les distinguer facilement. Il devrait analyser le texte du message, ce qui reste fragile dès qu'un mot change.
+
+Pour éviter ce piège, tu peux créer tes propres types d'erreurs avec des noms précis. En Python, un programme peut créer une nouvelle classe (une catégorie d'erreur) qui dérive d'`Exception`[^python-doc-errors]. On appelle cela une **exception personnalisée** (*user-defined exception*). Grâce à elle, ton bloc `try / except` cible exactement l'incident métier voulu.
+
+### Créer une exception en trois lignes
+
+Tu verras les classes en détail au chapitre suivant. Pour créer une exception, une écriture très courte suffit déjà. Tu utilises le mot-clé `class`, suivi du nom de ton erreur, puis `(Exception):` entre parenthèses. À l'intérieur du bloc indenté, le mot-clé `pass` indique à Python que la classe est prête sans code supplémentaire.
+
+Cette nouvelle exception s'utilise alors exactement comme `ValueError` ou `TypeError`. Tu peux la lever avec `raise` et l'attraper avec `except`. Python garde le message passé entre parenthèses et l'affiche avec `print(err)`.
+
+### Bien nommer et bien faire hériter
+
+Pour que ton code reste lisible par d'autres développeurs, Python fixe deux conventions simples. D'abord, la norme PEP 8 recommande d'écrire les noms de classes en **CapWords**. Chaque mot commence par une majuscule, sans tiret bas. Ensuite, le nom d'une exception qui signale une erreur devrait se terminer par `Error`, comme les erreurs intégrées de Python[^pep8][^python-doc-errors].
+
+Par exemple, préfère `InsufficientBalanceError` à `insufficient_balance` ou `ErreurSolde`. Ce nom indique tout de suite la nature du problème, même dans un long traceback. De nombreux modules de la bibliothèque standard créent ainsi leurs propres erreurs pour signaler les pannes propres à leurs fonctions[^python-doc-errors].
+
+Le choix de la classe parente entre parenthèses compte tout autant. Il est recommandé de faire dériver tes exceptions personnalisées d'`Exception` ou d'une de ses sous-classes[^python-doc-exceptions]. Une **sous-classe** (*subclass*) est une catégorie plus précise qui reprend le comportement d'une catégorie plus large.
+
+Par exemple, si une erreur signale une valeur métier invalide, tu peux choisir `(ValueError)` au lieu de `(Exception)`. Le code appelant pourra alors l'attraper soit par son nom précis, soit avec `except ValueError:`. Dans le doute, hériter directement d'`Exception` reste le choix le plus clair et le plus courant.
+
+Évite d'hériter de `BaseException`. En effet, `KeyboardInterrupt` (l'arrêt par `Ctrl+C`) dérive de `BaseException` pour éviter d'être attrapé par erreur par `except Exception:`[^python-doc-exceptions]. En héritant d'`Exception`, ton erreur reste une erreur métier non fatale. Un bloc `except Exception:` pourra la traiter sans bloquer l'arrêt normal du programme.
+
+De plus, il est recommandé de ne faire hériter ton exception que d'un seul type d'exception à la fois. Mélanger plusieurs parents peut créer des conflits internes sur la gestion des arguments ou en mémoire[^python-doc-exceptions].
+
+### Organiser une famille d'erreurs métier
+
+Pense aux formulaires papier dans une agence de transfert d'argent à Dakar ou à Abidjan. Le guichet utilise un formulaire rouge pour un solde insuffisant et un formulaire bleu pour un plafond dépassé. Les deux formulaires sont rangés dans un même classeur nommé « Incidents de transfert ». Si le responsable demande tous les incidents du jour, il prend tout le classeur. S'il cherche seulement les plafonds dépassés, il prend uniquement les formulaires bleus.
+
+En Python, tu obtiens le même résultat avec une exception parente commune :
+
+```python
+class MobileMoneyError(Exception):
+    pass
+
+
+class InsufficientBalanceError(MobileMoneyError):
+    pass
+
+
+class DailyLimitError(MobileMoneyError):
+    pass
+```
+
+Une clause `except` qui nomme une classe attrape aussi toutes les sous-classes qui en dérivent[^python-doc-exceptions]. Ainsi, `except MobileMoneyError:` attrape à la fois les deux erreurs précises. En revanche, l'inverse est faux : `except DailyLimitError:` n'attrape jamais `MobileMoneyError` ni `InsufficientBalanceError`.
+
+Fais donc attention à l'ordre de tes clauses `except`. Quand une erreur est levée, Python teste les blocs `except` de haut en bas. Il s'arrête sur le premier bloc qui correspond au type de l'erreur ou à l'un de ses parents.
+
+Place donc toujours la sous-classe la plus précise en premier, puis la classe parente ensuite. Si tu écris `except MobileMoneyError:` avant `except InsufficientBalanceError:`, le premier bloc attrape tout. La branche spécialisée ne s'exécutera jamais.
+
+Attention aussi à une limite importante de l'analogie du classeur. Deux classes créées séparément avec le même nom ne sont jamais équivalentes sans lien d'héritage[^python-doc-exceptions]. Tu dois donc définir chaque classe une seule fois et l'importer là où tu en as besoin.
+
+![Hiérarchie montrant BaseException au sommet, puis Exception, puis MobileMoneyError qui se sépare en InsufficientBalanceError et DailyLimitError, avec une note indiquant que except MobileMoneyError attrape les deux sous-classes](./assets/exceptions-perso-schema.svg)
+
+### Ajouter une donnée utile si besoin
+
+Dans la majorité des cas, `pass` suffit amplement. Pourtant, le code appelant a parfois besoin d'un chiffre précis. Par exemple, il veut lire le montant manquant pour proposer un dépôt. Les exceptions personnalisées restent souvent simples et se limitent à quelques attributs pour transmettre ces détails au gestionnaire[^python-doc-errors].
+
+Pour stocker une donnée, on ajoute une petite fonction spéciale appelée `__init__` dans la classe. Cette méthode spéciale prépare l'erreur au moment où tu la crées (juste après `raise`). À l'intérieur, `self` représente l'erreur en cours de création, et Python le remplit automatiquement lors de l'appel. Tu y ranges tes valeurs, par exemple `self.missing = amount - balance`.
+
+Enfin, tu appelles `super().__init__(message)` pour transmettre le texte descriptif à la classe parente `Exception`. Ici, `super()` désigne cette classe parente. Sans cet appel, `Exception` ne reçoit pas le message et `print(err)` affiche une chaîne vide. Tu reverras `self`, `__init__` et `super()` en détail au chapitre suivant.
+
+<Exemple titre="Exemple 1 : créer et lever une exception métier">
+
+```python title="retrait_simple.py"
+class InsufficientBalanceError(Exception):
+    pass
+
+
+def withdraw(balance, amount):
+    # Vérifier que le solde couvre le retrait demandé
+    if amount > balance:
+        raise InsufficientBalanceError(
+            f"Solde insuffisant : {balance} FCFA disponibles."
+        )
+    return balance - amount
+
+
+try:
+    new_balance = withdraw(15000, 25000)
+except InsufficientBalanceError as err:
+    print(f"Opération refusée : {err}")
+```
+
+```text
+Opération refusée : Solde insuffisant : 15000 FCFA disponibles.
+```
+
+La fonction `withdraw` lève `InsufficientBalanceError` dès que le montant dépasse le solde. Le bloc `except` cible uniquement cette erreur. Il laisse ainsi passer d'autres bugs éventuels, comme une division par zéro ou une erreur de type.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : regrouper plusieurs erreurs sous un parent commun">
+
+```python title="famille_mobile_money.py"
+class MobileMoneyError(Exception):
+    pass
+
+
+class InsufficientBalanceError(MobileMoneyError):
+    pass
+
+
+class DailyLimitError(MobileMoneyError):
+    pass
+
+
+def send_money(balance, amount, daily_limit=50000):
+    # Contrôler le plafond avant le solde
+    if amount > daily_limit:
+        raise DailyLimitError(f"Plafond de {daily_limit} FCFA dépassé.")
+    if amount > balance:
+        raise InsufficientBalanceError("Solde trop bas pour cet envoi.")
+    return balance - amount
+
+
+for amount in (60000, 30000):
+    try:
+        new_balance = send_money(20000, amount)
+        print(f"Nouveau solde : {new_balance} FCFA")
+    except InsufficientBalanceError as err:
+        print(f"Recharger le compte : {err}")
+    except MobileMoneyError as err:
+        print(f"Erreur Mobile Money : {err}")
+```
+
+```text
+Erreur Mobile Money : Plafond de 50000 FCFA dépassé.
+Recharger le compte : Solde trop bas pour cet envoi.
+```
+
+Au premier tour, `DailyLimitError` n'est pas attrapée par `InsufficientBalanceError`. Elle remonte alors jusqu'à sa classe parente `MobileMoneyError`, qui l'attrape. Au second tour, `InsufficientBalanceError` est attrapée tout de suite par le premier `except`, plus précis.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : attacher le montant manquant à l'exception">
+
+```python title="erreur_avec_montant.py"
+class InsufficientBalanceError(Exception):
+    def __init__(self, balance, amount):
+        self.balance = balance
+        self.amount = amount
+        self.missing = amount - balance
+        # Transmettre le message à Exception pour l'affichage standard
+        super().__init__(
+            f"Solde {balance} FCFA insuffisant pour {amount} FCFA."
+        )
+
+
+def pay_bill(balance, amount):
+    if amount > balance:
+        raise InsufficientBalanceError(balance, amount)
+    return balance - amount
+
+
+try:
+    pay_bill(8000, 12500)
+except InsufficientBalanceError as err:
+    print(err)
+    print(f"Montant manquant à déposer : {err.missing} FCFA")
+```
+
+```text
+Solde 8000 FCFA insuffisant pour 12500 FCFA.
+Montant manquant à déposer : 4500 FCFA
+```
+
+Le gestionnaire affiche le message complet grâce à `super().__init__()`. Il lit ensuite directement `err.missing` pour obtenir le montant exact. C'est bien plus fiable que d'extraire un nombre d'une phrase avec `split()`.
+
+</Exemple>
+
+<Erreur titre="L'exception hérite de BaseException au lieu d'Exception">
+
+Symptôme : un bloc `except BaseException:` avale `Ctrl+C`, ou ton exception personnalisée échappe à un bloc `except Exception:` qui devrait l'afficher ou l'enregistrer.
+
+Cause : la classe a été déclarée avec `(BaseException)` par confusion avec la racine de toutes les exceptions.
+
+Correction : remplace toujours `BaseException` par `Exception` dans la définition de ta classe.
+
+```python title="correction_heritage.py"
+# Mauvais : hérite de BaseException
+# class TicketError(BaseException):
+#     pass
+
+# Correct : hérite d'Exception
+class TicketError(Exception):
+    pass
+```
+
+</Erreur>
+
+<Erreur titre="except n'attrape pas une erreur qui porte pourtant le bon nom">
+
+Symptôme : le traceback affiche `InsufficientBalanceError`, mais ton bloc `except InsufficientBalanceError:` ne s'exécute pas et le script plante.
+
+Cause : tu as défini une classe `InsufficientBalanceError` à deux endroits différents, par exemple dans deux fonctions ou deux fichiers. Python considère deux définitions séparées sans lien d'héritage comme deux types différents[^python-doc-exceptions].
+
+Correction : définis `InsufficientBalanceError` une seule fois au niveau du module et réutilise exactement cette classe partout.
+
+</Erreur>
+
+<MiniExercice id="exceptions-perso-1">
+
+Une boutique de riz à Cotonou veut signaler une rupture de stock sans utiliser `ValueError`. Écris une exception `StockEmptyError` qui hérite d'`Exception` avec `pass`. Écris ensuite une fonction `sell_rice(stock, quantity)` qui lève `StockEmptyError` si `quantity` dépasse `stock`. Teste enfin un appel dans un bloc `try / except` qui affiche le message d'erreur.
+
+<Solution>
+
+```python title="stock_riz.py"
+class StockEmptyError(Exception):
+    pass
+
+
+def sell_rice(stock, quantity):
+    if quantity > stock:
+        raise StockEmptyError(
+            f"Stock insuffisant : {stock} sacs restants pour {quantity} demandés."
+        )
+    return stock - quantity
+
+
+try:
+    remaining = sell_rice(10, 15)
+except StockEmptyError as err:
+    print(f"Vente impossible : {err}")
+```
+
+On déclare `StockEmptyError(Exception)` en deux lignes avec `pass`, en respectant la casse CapWords et le suffixe `Error`. Quand `quantity` dépasse `stock`, la fonction lève cette erreur précise. Le bloc `except StockEmptyError` l'attrape proprement sans toucher aux autres erreurs.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="exceptions-perso-2">
+
+Un service de livraison de colis à Yaoundé gère deux pannes : une adresse introuvable et un marché fermé. Crée une exception parente `DeliveryError(Exception)` et deux sous-classes `AddressError(DeliveryError)` et `ClosedMarketError(DeliveryError)`. Écris une fonction `deliver_parcel(market_open)` qui lève `ClosedMarketError` quand le marché est fermé. Vérifie avec `try / except DeliveryError as err:` que cette erreur est bien attrapée.
+
+<Solution>
+
+```python title="livraison_yaounde.py"
+class DeliveryError(Exception):
+    pass
+
+
+class AddressError(DeliveryError):
+    pass
+
+
+class ClosedMarketError(DeliveryError):
+    pass
+
+
+def deliver_parcel(market_open):
+    if not market_open:
+        raise ClosedMarketError("Le marché Mokolo est fermé aujourd'hui.")
+    return "Colis livré"
+
+
+try:
+    deliver_parcel(False)
+except DeliveryError as err:
+    print(f"Livraison reportée : {err}")
+```
+
+Comme `ClosedMarketError` dérive de `DeliveryError`, la clause `except DeliveryError` l'attrape automatiquement. Ce mécanisme permet de traiter toute panne de livraison au même endroit ou de séparer chaque cas plus tard.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Crée une exception personnalisée avec `class MyCustomError(Exception): pass`.
+- Respecte la convention PEP 8 : nom en CapWords terminé par `Error`.
+- Hérite toujours d'`Exception` (ou d'une de ses sous-classes), jamais de `BaseException`, et d'un seul parent à la fois.
+- Une exception parente métier permet à `except` d'attraper soit toute la famille d'erreurs, soit un cas précis.
+- Place toujours les blocs `except` des sous-classes avant celui de leur classe parente.
+
+</Notion>
+
+[^python-doc-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.
+[^pep8]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.

@@ -1,0 +1,281 @@
+<Notion id="try-except" titre="Attraper une erreur avec try et except">
+
+Au marché de Sandaga à Dakar, Fatou vend des beignets chaque matin. Son neveu Ibrahima écrit un script pour suivre la recette du jour. Le script demande le nombre de beignets vendus, puis calcule le prix moyen d'une pièce.
+
+Si Fatou tape une lettre par erreur, `int()` échoue aussitôt. Python lève une **exception** (*exception*), une erreur détectée pendant l'exécution[^python-doc-errors]. Le programme s'arrête d'un coup et affiche un message d'erreur. Comment éviter cet arrêt brutal et afficher plutôt un message clair ?
+
+Avec `if`, tu devrais vérifier chaque cas avant d'agir. Par exemple, `isdigit()` refuse `"-5"` et `" 12 "`, alors que `int()` les accepte. Tester tous les formats possibles avec des conditions devient vite long et fragile.
+
+Python propose une approche plus directe avec deux mots-clés : **try** (essayer) et **except** (en cas d'erreur). Tu places l'opération risquée dans un bloc surveillé par `try`. Tu écris ensuite le plan de secours dans le bloc `except`. On résume souvent cette idée ainsi : il vaut mieux essayer d'abord, puis gérer l'erreur si elle survient.
+
+Pense à un disjoncteur dédié sur la prise d'un moulin électrique dans un atelier. Si le moulin force trop, ce disjoncteur réagit aussitôt. Il protège cet appareil sans couper l'électricité de tout le bâtiment. L'analogie s'arrête là : un disjoncteur coupe le courant jusqu'au réarmement manuel. Un bloc `except`, lui, exécute un code de secours puis laisse le programme continuer.
+
+Voici comment Python exécute `try` et `except`, dans l'ordre du schéma ci-dessous :
+
+1. Bloc `try` : Python exécute d'abord la **clause** (*clause*) `try`, le bloc indenté entre `try:` et `except`[^python-doc-errors].
+2. Exception levée ? : si aucune erreur ne survient, Python saute tout le bloc `except` et passe à l'étape 5[^python-doc-errors].
+3. Type correspond ? : si une exception survient, Python arrête le bloc `try` sur-le-champ. La clause `except` et son bloc forment un **gestionnaire d'exception** (*exception handler*). Python vérifie si le type de l'erreur correspond au type nommé après `except` ; sinon, l'erreur se propage hors du bloc[^python-doc-errors].
+4. Bloc `except` : si le type correspond, Python exécute les instructions du bloc `except`[^python-doc-errors].
+5. Continuer : le programme reprend son cours juste après toute la structure `try` / `except`[^python-doc-errors].
+
+![Schéma du déroulement de try et except : 1. Bloc try ; 2. Exception levée ? Si non, 5. Continuer ; si oui, 3. Type correspond ? Si oui, 4. Bloc except puis 5. Continuer ; si non, propager l'erreur.](./assets/try-except-schema.svg)
+
+Un bloc `try` ne surveille pas seulement ses propres lignes. Il attrape aussi les exceptions levées dans les fonctions appelées depuis ce bloc[^python-doc-errors]. Suppose que `compute_total()` appelle `parse_price()`, et que `parse_price()` échoue sur un texte invalide. Si l'appel à `compute_total()` se trouve dans un `try`, Python remonte la pile d'appels. Il quitte `parse_price()`, puis `compute_total()`, et rejoint aussitôt le bloc `except` correspondant.
+
+Il arrive aussi qu'un bloc `except` ne corresponde pas au type de l'erreur levée. Dans ce cas, Python ignore ce gestionnaire et cherche plus haut dans le programme. Si un autre `try` englobe cet appel, il peut encore attraper l'erreur. Sinon, l'exception reste non gérée et affiche le traceback (en français : trace d'appels) habituel[^python-doc-errors].
+
+<Exemple titre="Exemple 1 : convertir une saisie sans planter">
+
+```python
+# Cas 1 : la saisie est valide
+raw_valid = "12"
+
+try:
+    quantity = int(raw_valid)
+    print(f"Quantité enregistrée : {quantity}")
+except ValueError:
+    print("Saisie invalide : entre un nombre entier.")
+
+# Cas 2 : la saisie contient des lettres
+raw_invalid = "dix"
+
+try:
+    quantity = int(raw_invalid)
+    print(f"Quantité enregistrée : {quantity}")
+except ValueError:
+    print("Saisie invalide : entre un nombre entier.")
+
+print("Fin de l'enregistrement.")
+```
+
+```text
+Quantité enregistrée : 12
+Saisie invalide : entre un nombre entier.
+Fin de l'enregistrement.
+```
+
+Dans le premier cas, `int("12")` réussit : Python saute le bloc `except`. Dans le second cas, `int("dix")` lève une `ValueError`. Le `print` situé juste après dans `try` est sauté. Le bloc `except ValueError:` affiche le message de secours, puis le programme continue.
+
+</Exemple>
+
+Souvent, tu veux connaître la cause précise d'une erreur. C'est utile pour journaliser un incident ou aider l'utilisateur. Tu peux ranger l'objet exception dans une variable avec `as`, par exemple `except ValueError as err:`[^python-doc-errors].
+
+Cet objet contient les détails de l'erreur, souvent rangés dans son attribut `args`. Les exceptions intégrées savent aussi s'afficher directement avec `print(err)`. Tu n'as donc pas besoin de fouiller dans `err.args` pour lire le message[^python-doc-errors].
+
+Attention : cette variable `err` vit uniquement dans le bloc `except`. Quand Python sort du bloc `except`, il efface automatiquement `err`. Cela évite de retenir en mémoire les variables locales liées à la trace d'appels[^python-ref-try]. Si tu lis `err` après le bloc `except`, Python lèvera une `NameError`. Pour garder ce message après le bloc, copie son texte avec `str(err)` dans une autre variable.
+
+<Exemple titre="Exemple 2 : récupérer le détail avec as err et voir une erreur non attrapée">
+
+```python
+def parse_quantity(raw_quantity: str) -> int | None:
+    """Convertit une quantité texte en entier."""
+    try:
+        return int(raw_quantity)
+    except ValueError as err:
+        # On affiche le message technique fourni par Python
+        print(f"Impossible de lire la quantité ({err}).")
+        return None
+
+
+print(parse_quantity("10"))
+print(parse_quantity("douze"))
+```
+
+```text
+10
+Impossible de lire la quantité (invalid literal for int() with base 10: 'douze').
+None
+```
+
+Dans le premier appel, `int("10")` réussit et renvoie `10`. Dans le second appel, `err` contient le détail exact de la `ValueError`. Tu vois tout de suite que `"douze"` a causé l'échec.
+
+Que se passe-t-il si la saisie vaut `"0"` et qu'on divise ensuite la recette par cette quantité ? Comme `int("0")` réussit, `except ValueError:` ne se déclenche pas. La division par zéro lève une `ZeroDivisionError` qui n'est pas attrapée ici :
+
+```python
+def compute_unit_price(revenue: int, raw_quantity: str) -> float:
+    """Calcule le prix moyen à partir d'une quantité texte."""
+    try:
+        quantity = int(raw_quantity)
+        return revenue / quantity
+    except ValueError as err:
+        print(f"Quantité invalide : {err}")
+        return 0.0
+
+
+print(compute_unit_price(1500, "0"))
+```
+
+```text
+ZeroDivisionError: division by zero
+```
+
+La `ZeroDivisionError` ne correspond pas à `ValueError`. Elle traverse donc le gestionnaire sans être bloquée et arrête le script.
+
+</Exemple>
+
+Pourquoi faut-il toujours écrire un type précis après `except`, comme `except ValueError:` ? Python permet techniquement d'écrire `except:` tout seul, sans nom d'exception. On appelle cela un `except` nu (*bare except*). Cette clause sans expression attrape absolument toutes les exceptions[^python-ref-try].
+
+Pourtant, le guide officiel PEP 8 déconseille fortement cette écriture[^pep8]. En Python, les erreurs courantes appartiennent à une grande famille nommée `Exception`. Au-dessus d'elle se trouve `BaseException`, la famille mère de toutes les exceptions[^python-doc-errors].
+
+Certains signaux d'arrêt viennent directement de `BaseException`, et non de `Exception`. C'est le cas de `SystemExit` quand un programme demande son arrêt avec `sys.exit()`. C'est aussi le cas de `KeyboardInterrupt` quand tu appuies sur `Ctrl+C` pour stopper un script[^python-doc-errors].
+
+Un `except:` nu équivaut à écrire `except BaseException:`[^pep8]. Il attrape donc aussi `KeyboardInterrupt`, ce qui rend difficile l'interruption d'un programme avec `Ctrl+C`. Pire encore, un `except:` nu avale tes propres fautes de frappe, comme une `NameError`. Au lieu de repérer le bug tout de suite, tu vois un faux message de secours.
+
+La bonne pratique consiste donc à nommer uniquement les exceptions attendues. Ainsi, les erreurs imprévues remontent et te montrent le vrai problème[^python-doc-errors]. Pour la même raison, garde toujours le bloc `try` le plus court possible. Ne place sous `try:` que la ou les lignes qui risquent vraiment de lever cette exception[^pep8].
+
+<Exemple titre="Exemple 3 : isoler la seule ligne risquée dans try">
+
+```python
+raw_price = "250"
+
+try:
+    # Seule la conversion risquée est dans le bloc try
+    unit_price = int(raw_price)
+except ValueError:
+    print("Prix invalide.")
+    unit_price = 0
+
+total = unit_price * 4
+print(f"Total pour 4 beignets : {total} FCFA")
+```
+
+```text
+Total pour 4 beignets : 1000 FCFA
+```
+
+En isolant `int(raw_price)` dans le bloc `try`, tu protèges uniquement la conversion. Le calcul de `total` reste dehors. Suppose maintenant que tu écrives une faute de frappe, comme `unit_pric * 4`. Python signale aussitôt cette `NameError` et te montre la ligne fautive.
+
+Avec un bloc `try` trop large et un `except:` nu, ce bug serait resté caché. Tu aurais lu « Prix invalide. » alors que `raw_price` valait bien `"250"`. C'est la règle d'or : tu cibles l'erreur que tu sais réparer et tu laisses les autres erreurs remonter.
+
+</Exemple>
+
+<Erreur titre="Écrire un except: nu qui complique l'arrêt par Ctrl+C et cache les bugs">
+
+**Symptôme :** Ton programme résiste à `Ctrl+C` dans une boucle. Ou bien il affiche « Erreur de saisie » alors que ton code contient une faute de frappe.
+
+**Cause :** Une clause `except:` sans nom d'exception attrape tout, y compris `KeyboardInterrupt` et `NameError`[^pep8].
+
+**Correction :** Écris toujours le type précis d'exception attendu après `except` :
+
+```python
+# À éviter : attrape KeyboardInterrupt et masque les fautes de frappe
+# except:
+#     print("Une erreur est survenue.")
+
+# Correct : cible uniquement l'erreur prévue
+raw_count = "cinq"
+try:
+    count = int(raw_count)
+except ValueError:
+    print("Entre un nombre entier valide.")
+```
+
+```text
+Entre un nombre entier valide.
+```
+
+</Erreur>
+
+<Erreur titre="Mettre trop de code dans le bloc try">
+
+**Symptôme :** Le message d'erreur prévu pour la saisie s'affiche alors que la saisie était bonne. Un vrai bug passe inaperçu.
+
+**Cause :** Trop d'opérations sont regroupées dans le même `try`. Le gestionnaire `except` attrape alors une erreur venue d'une autre ligne[^pep8].
+
+**Correction :** Réduis le bloc `try` au minimum nécessaire, autour de l'instruction qui peut lever l'exception attendue :
+
+```python
+raw_price = "100"
+
+# On protège uniquement la conversion
+try:
+    price = int(raw_price)
+except ValueError:
+    price = 0
+
+# Le calcul suivant reste en dehors du try
+print(f"Lot de 3 beignets : {price * 3} FCFA")
+```
+
+```text
+Lot de 3 beignets : 300 FCFA
+```
+
+</Erreur>
+
+<MiniExercice id="try-except-1">
+
+Lis le script ci-dessous sans le lancer. Prédis ensuite les lignes exactes qui s'affichent à l'écran :
+
+```python
+print("Début du calcul")
+try:
+    print("Lecture en cours")
+    donuts = int("vingt")
+    print(f"Nombre lu : {donuts}")
+except ValueError:
+    print("Erreur de format")
+print("Programme terminé")
+```
+
+<Solution>
+
+Les lignes affichées sont :
+
+```text
+Début du calcul
+Lecture en cours
+Erreur de format
+Programme terminé
+```
+
+**Raisonnement :** Python affiche d'abord `"Début du calcul"`, puis entre dans `try` et affiche `"Lecture en cours"`. Juste après, `int("vingt")` lève une `ValueError`. Python saute aussitôt la ligne `print(f"Nombre lu : {donuts}")`. Il exécute le bloc `except ValueError:`, puis poursuit avec `"Programme terminé"`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="try-except-2">
+
+Ibrahima lit des lignes d'un carnet au format `"produit:quantite"`, comme `"beignets:15"` ou `"beignets:inconnu"`. Écris une fonction `parse_stock_line(line: str) -> int` qui découpe la ligne sur `":"`. Convertis ensuite la deuxième partie en entier dans un bloc `try` / `except ValueError as err:`. Si la conversion échoue, affiche `err` et renvoie `0`.
+
+<Solution>
+
+```python
+def parse_stock_line(line: str) -> int:
+    """Extrait la quantité entière d'une ligne 'produit:quantite'."""
+    parts = line.split(":")
+    raw_qty = parts[1]
+    try:
+        return int(raw_qty)
+    except ValueError as err:
+        print(f"Quantité illisible : {err}")
+        return 0
+
+
+print(parse_stock_line("beignets:15"))
+print(parse_stock_line("beignets:inconnu"))
+```
+
+```text
+15
+Quantité illisible : invalid literal for int() with base 10: 'inconnu'
+0
+```
+
+**Raisonnement :** Le découpage `line.split(":")` reste en dehors du `try` pour garder le bloc surveillé le plus court possible. Seule la conversion `int(raw_qty)` est protégée. En cas de `ValueError`, `except ValueError as err:` affiche le détail et renvoie `0`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'instruction `try` surveille un bloc de code risqué. Dès qu'une exception survient, le reste du bloc `try` est sauté.
+- La clause `except TypeErreur:` exécute un plan de secours si le type correspond, puis le programme continue après le bloc.
+- Ajouter `as err` après le type permet de lire l'erreur dans le bloc `except`. La variable `err` est effacée juste après.
+- N'écris jamais de `except:` nu : il rend difficile l'arrêt par `Ctrl+C` et cache les bugs. Cible un type précis et garde le bloc `try` court.
+
+</Notion>
+
+[^python-doc-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+[^python-ref-try]: Python Software Foundation, [« 8. Compound statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/compound_stmts.html) (anglais), consultée le 17 décembre 2026.
+[^pep8]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 17 décembre 2026.

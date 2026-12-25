@@ -1,0 +1,229 @@
+<Notion id="planifier-cron" titre="Lancer un script à heure fixe : cron">
+
+À Lomé, Koffi et Aïcha gèrent le site de la coopérative de karité de Kara. Ils ont déjà écrit un script shell qui sauvegarde chaque soir les commandes du jour. Mais un problème demeure. S'ils oublient de lancer ce script avant de dormir, la journée n'est pas sauvegardée. Il leur faut un outil qui exécute leurs scripts automatiquement, même sans personne devant l'écran.
+
+Sous Linux, ce rôle revient à **cron**, un service système qui lance des commandes selon un calendrier précis[^man-cron].
+
+### Le démon `cron` et la commande `crontab`
+
+Un **démon** (*daemon*) est un programme qui tourne en arrière-plan, sans fenêtre ni interaction directe. Le démon `cron` démarre automatiquement au lancement du système[^man-cron]. Chaque minute, il se réveille et inspecte les tâches planifiées[^man-cron][^man-crontab-5]. Il vérifie si l'une d'elles doit s'exécuter à cet instant[^man-cron][^man-crontab-5].
+
+Chaque utilisateur dispose de sa propre table de planification, appelée **crontab** (contraction de *cron table*)[^man-crontab-1]. Le système range ces fichiers dans `/var/spool/cron/crontabs`[^man-cron][^man-crontab-1]. Tu ne dois jamais modifier ces fichiers directement avec un éditeur classique[^man-crontab-1]. Utilise toujours la commande `crontab` pour les gérer en sécurité :
+
+- `crontab -l` (*list*) affiche ta crontab actuelle sur **stdout** (la sortie standard)[^man-crontab-1].
+- `crontab -e` (*edit*) ouvre ta crontab dans ton éditeur par défaut (comme `nano` ou `/usr/bin/editor`)[^man-crontab-1]. Elle vérifie la syntaxe et installe la nouvelle table dès que tu quittes l'éditeur[^man-crontab-1].
+- `crontab -r` (*remove*) supprime ta crontab actuelle[^man-crontab-1].
+
+Dès que tu sauvegardes et quittes l'éditeur avec `crontab -e`, le démon `cron` détecte le changement et recharge ta table en mémoire[^man-cron]. Tu n'as pas besoin de redémarrer le service[^man-cron].
+
+### Le format des 5 champs horaires
+
+Une ligne de tâche dans une crontab utilisateur suit toujours la même structure[^man-crontab-5]. Elle commence par cinq champs de temps séparés par des espaces ou des tabulations[^man-crontab-5]. La commande complète à exécuter vient juste après[^man-crontab-5] :
+
+```text
+minute  heure  jour_du_mois  mois  jour_semaine  commande
+```
+
+Chaque champ accepte une plage précise de nombres entiers[^man-crontab-5] :
+
+| Champ | Plage autorisée | Signification |
+| --- | --- | --- |
+| `minute` | `0` à `59` | La minute exacte dans l'heure |
+| `heure` | `0` à `23` | L'heure au format 24 heures |
+| `jour_du_mois` | `1` à `31` | Le numéro du jour dans le mois |
+| `mois` | `1` à `12` | Le mois de l'année (ou `jan`, `feb`, etc.) |
+| `jour_semaine` | `0` à `7` | Le jour de la semaine (`0` et `7` = dimanche, ou `mon`, `tue`…) |
+
+Plusieurs symboles rendent ces cinq champs très souples[^man-crontab-5] :
+
+- L'astérisque (`*`) signifie « toutes les valeurs possibles » de la plage[^man-crontab-5].
+- La barre oblique après une étoile (`*/N`) définit un pas régulier, comme `*/15` pour toutes les 15 minutes[^man-crontab-5].
+- Une virgule sépare une liste de valeurs (`1,15`), et un tiret indique un intervalle inclusif (`1-5`)[^man-crontab-5].
+
+Une ligne qui commence par `#` est un commentaire ignoré par `cron`[^man-crontab-5]. Ne place jamais de commentaire `#` sur la même ligne qu'une commande[^man-crontab-5]. `cron` l'enverrait sinon comme argument à ta commande[^man-crontab-5]. Termine aussi toujours ta dernière ligne par un retour à la ligne, sinon `cron` juge la crontab invalide[^man-crontab-5].
+
+<Attention>
+
+Si tu restreins `jour_du_mois` et `jour_semaine` (sans `*`), la tâche tourne dès que l'un **ou** l'autre correspond[^man-crontab-5]. Par exemple, `30 4 1,15 * 5` tourne le 1er et le 15 du mois, **et aussi** tous les vendredis à 4 h 30[^man-crontab-5].
+
+</Attention>
+
+### Les pièges classiques de `cron`
+
+Un script qui fonctionne dans ton terminal peut échouer quand `cron` le lance. Trois différences expliquent presque toutes ces pannes.
+
+D'abord, `cron` n'exécute pas tes commandes dans ton terminal interactif habituel. Il utilise `/bin/sh` par défaut et ne charge pas ton fichier `.bashrc`[^man-crontab-5]. De plus, par défaut, `cron` impose son propre **PATH** (les dossiers où chercher les programmes) à ses processus enfants au lieu d'hériter de ton terminal[^man-cron]. Si ton script appelle un outil dans un dossier personnel, `cron` risque de ne pas le trouver.
+
+Ensuite, `cron` démarre la tâche depuis ton dossier personnel (`HOME`), et non depuis le dossier de ton projet[^man-crontab-5]. Avec un chemin relatif comme `./export.py`, `cron` cherchera le fichier au mauvais endroit. Utilise donc toujours des chemins absolus (commençant par `/`) pour la commande, l'interpréteur et les fichiers. Tu peux aussi redéfinir `PATH` en haut de ta crontab, mais sans `$PATH` ni `~`[^man-crontab-5]. En effet, la crontab ne remplace pas les variables dans ces définitions[^man-crontab-5].
+
+Enfin, par défaut, `cron` envoie par mail local toute sortie écrite sur **stdout** ou **stderr** (la sortie d'erreur)[^man-cron]. Sans serveur mail configuré, tu ne verras jamais les messages d'erreur de ton script. Redirige donc les deux flux vers un **log** (journal d'événements) avec `>> /chemin/fichier.log 2>&1`[^gnu-bash-redirections]. L'opérateur `>>` ajoute le texte à la fin du fichier sans l'effacer. Ensuite, `2>&1` copie le flux d'erreur (`2`) vers la sortie standard (`1`), déjà dirigée vers le fichier[^gnu-bash-redirections]. Place toujours `>> fichier.log` avant `2>&1`, sinon `stderr` reste dirigé vers l'ancienne sortie[^gnu-bash-redirections].
+
+### L'analogie du veilleur de nuit à Kara
+
+Imagine un veilleur de nuit à l'atelier de la coopérative de Kara. Il garde un carnet de consignes collé au mur. Chaque minute, il regarde l'horloge et parcourt les lignes du carnet. Il lance uniquement les tâches prévues pour cette minute précise, sans discuter.
+
+Cette image montre bien le rôle régulier de `cron`, mais elle a une limite. Un veilleur humain remarque une coupure de courant et rattrape le travail au matin. `cron`, lui, n'a aucune mémoire du passé. Si le serveur était éteint à 2 h 00, la sauvegarde de 2 h 00 est sautée. Et sans log redirigé, tu ne sauras jamais pourquoi une tâche a échoué.
+
+![Anatomie d'une ligne crontab : 5 champs horaires (minute 0-59, heure 0-23, jour 1-31, mois 1-12, jour de la semaine 0-7) suivis de la commande en chemin absolu et de la redirection >> backup.log 2>&1 pour enregistrer stdout et stderr.](./assets/planifier-cron-schema.svg)
+
+<Exemple titre="Exemple 1 : inspecter sa crontab et planifier une sauvegarde à 2 h 00">
+
+Koffi veut sauvegarder la base de la coopérative chaque nuit à 2 h 00. Il vérifie d'abord ses tâches avec `crontab -l`, puis ajoute une ligne via `crontab -e`.
+
+{/* ne pas exécuter : crontab nécessite le démon cron Linux */}
+
+```bash
+crontab -l
+```
+
+Exemple conforme aux pages de manuel Ubuntu (`crontab(1)` et `crontab(5)`), vérifié le 23 décembre 2026 :
+
+```text
+# Sauvegarde nocturne de la cooperative de Kara a 2 h 00
+0 2 * * * /home/koffi/coop/scripts/backup.sh >> /home/koffi/logs/backup.log 2>&1
+```
+
+Dans `0 2 * * *`, la minute vaut `0` et l'heure vaut `2`[^man-crontab-5]. Les trois étoiles couvrent tous les jours, tous les mois et tous les jours de la semaine[^man-crontab-5]. Le script tourne donc chaque jour à 2 h 00 précises, avec des chemins absolus.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : exécuter toutes les 15 minutes et tester le PATH minimal">
+
+Aïcha veut vérifier toutes les 15 minutes que le site de la coopérative répond bien. Elle ajoute cette ligne dans sa crontab :
+
+{/* ne pas exécuter : crontab nécessite le démon cron Linux */}
+
+```text
+*/15 * * * * /home/aicha/coop/scripts/check_site.sh >> /home/aicha/logs/check.log 2>&1
+```
+
+La notation `*/15` dans le premier champ déclenche la commande aux minutes `0`, `15`, `30` et `45` de chaque heure[^man-crontab-5].
+
+Koffi veut montrer pourquoi les chemins absolus sont indispensables quand le `PATH` est réduit. Il lance un shell vierge avec un `PATH` limité à `/usr/bin:/bin` :
+
+```bash
+env -i PATH=/usr/bin:/bin /bin/bash -c 'mon_outil_karite' 2>&1
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+/bin/bash: line 1: mon_outil_karite: command not found
+```
+
+Le dossier `/home/koffi/bin` ne figure pas dans ce `PATH` minimal. Le shell ne trouve donc pas `mon_outil_karite`. En écrivant `/home/koffi/bin/mon_outil_karite`, le problème disparaît aussitôt. (Sous Ubuntu, `cron` exécute par défaut avec `/bin/sh`[^man-crontab-5], qui afficherait `not found` de la même façon.)
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : capturer stdout et stderr dans un fichier de log">
+
+Aïcha veut vérifier que ses logs capturent les messages normaux et les erreurs. Elle teste la redirection de son script de sauvegarde dans le bon ordre[^gnu-bash-redirections] :
+
+```bash
+cat << 'EOF' > /tmp/test_backup.sh
+#!/bin/sh
+echo "2026-12-23 02:00:01 INFO Sauvegarde demarree"
+echo "2026-12-23 02:00:02 ERREUR Dossier archives absent" >&2
+EOF
+chmod +x /tmp/test_backup.sh
+/tmp/test_backup.sh >> /tmp/backup.log 2>&1
+cat /tmp/backup.log
+rm -f /tmp/test_backup.sh /tmp/backup.log
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+2026-12-23 02:00:01 INFO Sauvegarde demarree
+2026-12-23 02:00:02 ERREUR Dossier archives absent
+```
+
+Les deux lignes (`stdout` et `stderr`) se retrouvent bien dans `/tmp/backup.log`. Sans `2>&1`, la ligne d'erreur aurait échappé au fichier de log.
+
+</Exemple>
+
+<Erreur titre="La tâche marche dans le terminal mais échoue dans cron">
+
+**Symptôme :** Tu lances `./backup.sh` à la main et tout réussit. Une fois planifié dans `crontab -e`, le log affiche `command not found` ou `No such file or directory`.
+
+**Cause :** `cron` impose un `PATH` restreint à ses processus enfants et démarre dans ton dossier personnel (`HOME`), pas dans le dossier du projet[^man-cron][^man-crontab-5].
+
+**Correction :** Remplace tous les chemins relatifs par des chemins absolus, dans la crontab et dans le script. Redirige aussi les logs :
+
+```text
+0 2 * * * /home/koffi/coop/scripts/backup.sh >> /home/koffi/logs/backup.log 2>&1
+```
+
+</Erreur>
+
+<Erreur titre="La dernière ligne de la crontab est ignorée ou refusée">
+
+**Symptôme :** Tu ajoutes une tâche à la fin de `crontab -e`, tu quittes l'éditeur, et `cron` refuse d'installer la table ou signale une erreur.
+
+**Cause :** Tu as oublié le retour à la ligne après la dernière commande, ou un champ dépasse sa plage autorisée[^man-crontab-1][^man-crontab-5].
+
+**Correction :** Appuie toujours sur `Entrée` à la fin de ta dernière ligne pour poser un retour à la ligne[^man-crontab-5]. `crontab -e` vérifie ensuite la syntaxe à la fermeture et n'installe la table que si elle est valide[^man-crontab-1].
+
+</Erreur>
+
+<MiniExercice id="planifier-cron-1">
+
+Koffi veut lancer `/home/koffi/scripts/rapport_hebdo.sh` tous les lundis à 7 h 30. Il souhaite ajouter `stdout` et `stderr` dans `/home/koffi/logs/rapport.log`. Écris la ligne complète à ajouter dans sa crontab.
+
+<Solution>
+
+```text
+30 7 * * 1 /home/koffi/scripts/rapport_hebdo.sh >> /home/koffi/logs/rapport.log 2>&1
+```
+
+Raisonnement : le premier champ (`30`) fixe la minute et le deuxième (`7`) fixe l'heure. Les champs jour du mois (`*`) et mois (`*`) restent ouverts. Le cinquième champ (`1`) désigne le lundi. La commande et le log utilisent des chemins absolus, et `>> ... 2>&1` enregistre toute la sortie.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="planifier-cron-2">
+
+Décode la ligne crontab ci-dessous et explique pourquoi elle évite les deux pièges courants de `cron` :
+
+```text
+*/15 8-18 * * 1-5 /usr/bin/python3 /home/aicha/coop/sync.py >> /home/aicha/logs/sync.log 2>&1
+```
+
+<Solution>
+
+Cette tâche lance `sync.py` toutes les 15 minutes (`*/15`), du lundi au vendredi (`1-5`). Elle s'exécute uniquement entre 8 h 00 et 18 h 59 (`8-18`).
+
+Elle évite les pièges courants pour deux raisons :
+1. L'interpréteur (`/usr/bin/python3`), le script et le log utilisent tous des chemins absolus. Le `PATH` minimal et le dossier de départ de `cron` ne bloquent donc pas l'exécution.
+2. La redirection `>> ... 2>&1` capture `stdout` et `stderr` dans le journal, ce qui permet de diagnostiquer toute panne.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le démon `cron` vérifie chaque minute les tâches inscrites dans les crontabs en mémoire[^man-cron][^man-crontab-5].
+- Gère ta table avec `crontab -l` (afficher) et `crontab -e` (modifier), sans éditer les fichiers système à la main[^man-crontab-1].
+- Une ligne suit l'ordre `minute heure jour_du_mois mois jour_semaine commande`, avec `*` pour « tout » et `*/N` pour un intervalle régulier[^man-crontab-5].
+- Utilise toujours des chemins absolus et ajoute `>> /chemin/fichier.log 2>&1` pour garder la trace des erreurs[^man-cron][^gnu-bash-redirections].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **cron** | — | Service système (démon) sous Linux qui exécute des commandes automatiquement selon un calendrier | « kronn » |
+| **crontab** | — | Fichier de configuration (et commande) listant les tâches planifiées d'un utilisateur pour `cron` | « kronn-tab » |
+| **démon** | *daemon* | Programme qui tourne en arrière-plan sur le système sans interaction directe avec l'utilisateur | — |
+| **log** | journal | Fichier texte où un programme enregistre ses événements au fil de son exécution | « log » |
+| **PATH** | — | Variable d'environnement listant les dossiers où le shell cherche les commandes exécutables | « pass » |
+| **stderr** | *standard error* | Flux de sortie réservé aux messages d'erreur et diagnostics | « ès-té-dé-è-reur » |
+| **stdout** | *standard output* | Flux de sortie normale d'un programme | « ès-té-dé-aout » |
+
+</Vocabulaire>
+
+[^man-cron]: Canonical Ltd. / Vixie Cron, [« Ubuntu Manpage: cron - daemon to execute scheduled commands (Vixie Cron) »](https://manpages.ubuntu.com/manpages/jammy/en/man8/cron.8.html) (anglais), consultée le 23 décembre 2026.
+[^man-crontab-1]: Canonical Ltd. / Vixie Cron, [« Ubuntu Manpage: crontab - maintain crontab files for individual users (Vixie Cron) »](https://manpages.ubuntu.com/manpages/jammy/en/man1/crontab.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-crontab-5]: Canonical Ltd. / Vixie Cron, [« Ubuntu Manpage: crontab - tables for driving cron »](https://manpages.ubuntu.com/manpages/jammy/en/man5/crontab.5.html) (anglais), consultée le 23 décembre 2026.
+[^gnu-bash-redirections]: Free Software Foundation, [« Redirections (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Redirections.html) (anglais), consultée le 23 décembre 2026.

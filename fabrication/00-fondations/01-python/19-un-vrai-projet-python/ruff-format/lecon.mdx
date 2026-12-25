@@ -1,0 +1,277 @@
+<Notion id="ruff-format" titre="Formater automatiquement ton code avec ruff">
+
+Ibrahima et son amie Mariama travaillent ensemble sur les scripts de vente de Fatou à Dakar. Chacun utilise ses propres habitudes pour écrire du Python. Mariama met des guillemets simples et écrit ses listes sur une seule ligne. Ibrahima préfère les guillemets doubles et coupe ses listes sur plusieurs lignes. À chaque commit dans Git, leurs fichiers changent de mise en page sans raison. Les vraies corrections disparaissent au milieu de dizaines de lignes modifiées pour rien. Un **formatter** (en français : outil de mise en page) résout ce problème. Il applique un style unique à tout le projet[^ruff-formatter].
+
+### Linter et formatter : deux rôles complémentaires
+
+Dans la leçon précédente, tu as découvert `ruff check`, le linter de Ruff. Un linter analyse le code sans l'exécuter. Il repère les règles enfreintes et corrige certaines erreurs réparables avec `--fix`[^ruff-linter]. Par exemple, il signale un import inutilisé ou une variable jamais lue.
+
+Un formatter joue un rôle différent. Il ne cherche pas de bugs. Il ne supprime aucun import inutile. Il réécrit uniquement la mise en page du fichier. Cela inclut les espaces, l'indentation, les guillemets et les retours à la ligne[^ruff-formatter]. Le programme garde exactement le même comportement après son passage. Le formatter de Ruff, lancé avec `ruff format`, remplace l'outil historique Black. Il reste aussi très rapide[^ruff-formatter].
+
+Imagine un metteur en page automatique pour les cahiers de comptes du marché de Sandaga. Il aligne toutes les colonnes et uniformise la taille des titres. Il garde exactement les mêmes montants. En revanche, il ne vérifie pas si les additions sont justes. Il ne signale pas non plus une ligne inutile. C'est le rôle des tests et du linter.
+
+### Formater ses fichiers avec `ruff format`
+
+La commande `ruff format` accepte un fichier précis, un dossier entier ou rien du tout[^ruff-formatter]. Sans argument, elle traite le dossier courant. Elle formate alors tous les fichiers Python trouvés dans ce dossier et ses sous-dossiers[^ruff-formatter]. Par défaut, elle modifie les fichiers directement **en place** sur le disque[^ruff-formatter].
+
+```bash
+ruff format sales.py
+ruff format src/
+ruff format
+```
+
+Si la commande réussit, elle renvoie le code de sortie `0`[^ruff-formatter]. C'est vrai qu'elle ait modifié des fichiers ou non[^ruff-formatter]. Par défaut, Ruff indente avec quatre espaces[^ruff-config]. Il utilise des guillemets doubles et vise 88 caractères par ligne au maximum[^ruff-config].
+
+### Vérifier sans modifier : `--check` et `--diff`
+
+Avant un commit ou une relecture, tu veux parfois contrôler un fichier sans le modifier. L'option `--check` vérifie tous les fichiers ciblés sans rien écrire sur le disque[^ruff-formatter]. Elle renvoie le code de sortie `0` si tout est déjà formaté[^ruff-formatter]. Elle renvoie `1` si au moins un fichier doit être repris[^ruff-formatter]. En cas d'erreur de configuration ou d'option invalide, elle renvoie `2`[^ruff-formatter].
+
+L'option `--diff` n'écrit rien non plus sur le disque. Elle affiche un **diff** (en français : différence) dans le terminal. Ce diff montre chaque ligne ajoutée ou retirée entre le fichier actuel et la version formatée. C'est très pratique pour prévisualiser l'effet de Ruff avant de modifier tes fichiers. En intégration continue, `ruff format --diff` permet aussi de vérifier le dépôt et d'afficher les écarts[^ruff-integrations].
+
+```bash
+ruff format --diff sales.py
+ruff format --check .
+```
+
+### Enchaîner `ruff check` et `ruff format` dans le bon ordre
+
+Beaucoup de débutants pensent que `ruff format` suffit à nettoyer un projet. Pourtant, `ruff format` ne trie pas les imports[^ruff-formatter]. Pour trier les imports et corriger les règles automatiques, lance d'abord `ruff check --fix`. Tu peux aussi cibler les seuls imports avec `ruff check --select I --fix`. Lance ensuite `ruff format` juste après[^ruff-formatter][^ruff-integrations].
+
+Cet ordre compte vraiment. Quand `ruff check --fix` modifie du code, il crée parfois une ligne trop longue ou mal espacée[^ruff-integrations]. En passant `ruff format` juste après, tu remets tout au propre d'un coup[^ruff-integrations]. À l'inverse, lancer `ruff check --fix` après `ruff format` risque de casser la mise en page.
+
+Attention aussi aux règles de lint qui contredisent le formatter. Par exemple, la règle `Q000` vérifie la cohérence des guillemets en ligne[^ruff-formatter]. Si elle impose l'opposé de `quote-style`, les deux outils entrent en conflit[^ruff-formatter]. De même, `ruff format` essaie de couper les lignes à la limite fixée. Pourtant, une très longue chaîne de texte peut encore dépasser et déclencher `E501`[^ruff-formatter]. Avec la configuration par défaut de Ruff, aucune de ces règles conflictuelles n'est activée[^ruff-formatter].
+
+![Deux circuits pilotés par pyproject.toml : à gauche le formatage local avec ruff check --fix puis ruff format avant le commit Git, à droite le contrôle sans écriture avec --check ou --diff en CI](./assets/ruff-format-schema.svg)
+
+### Configurer `[tool.ruff.format]` dans `pyproject.toml`
+
+Ibrahima et Mariama veulent partager exactement les mêmes règles. Ils placent donc la configuration dans le fichier `pyproject.toml` à la racine du dépôt[^ruff-config]. Ruff lit aussi `ruff.toml` ou `.ruff.toml`. Toutefois, `pyproject.toml` centralise déjà tout le projet[^ruff-config].
+
+Les réglages `line-length = 88` et `indent-width = 4` vivent sous `[tool.ruff]`[^ruff-config]. Ils servent en effet au linter comme au formatter[^ruff-config]. Les options propres au formatage se rangent sous `[tool.ruff.format]`[^ruff-config].
+
+Voici les cinq réglages les plus utiles dans `[tool.ruff.format]` :
+
+- `quote-style` : vaut `"double"` par défaut, ou `"single"` pour préférer les guillemets simples[^ruff-config].
+- `indent-style` : vaut `"space"` par défaut (espaces), ou `"tab"` pour des tabulations[^ruff-config].
+- `line-ending` : vaut `"auto"` par défaut, ou `"lf"` pour uniformiser les fins de ligne entre Windows et Linux[^ruff-config].
+- `skip-magic-trailing-comma` : vaut `false` par défaut. Une virgule finale garde alors une liste sur plusieurs lignes[^ruff-config].
+- `docstring-code-format` : vaut `false` par défaut. Passé à `true`, il formate aussi le code Python dans les docstrings[^ruff-config].
+
+Parfois, un tableau de données reste plus lisible aligné à la main. Tu peux suspendre le formatter sur un bloc avec `# fmt: off` et `# fmt: on`. Pour une seule instruction, ajoute `# fmt: skip` en fin de ligne[^ruff-formatter].
+
+### Automatiser avec Git et en intégration continue (optionnel)
+
+Cette partie suppose un dépôt Git déjà initialisé, ce que tu verras en détail au module 0.2. Lancer `ruff format` à la main fonctionne bien, mais on oublie vite avant un commit. L'outil **pre-commit** (vérification avant commit) lance des **hooks** (scripts déclenchés automatiquement) avant chaque commit Git. Il s'installe dans ton `.venv` avec `python -m pip install pre-commit` (quelques dizaines de Mo avec ses dépendances). Ensuite, `pre-commit install` active le branchement dans ton dépôt Git. Grâce au dépôt `ruff-pre-commit`, il exécute `ruff-check` puis `ruff-format` tout seul[^ruff-integrations].
+
+En équipe, on ajoute aussi un contrôle automatique sur le serveur Git. Il tourne à chaque envoi de code (`push`) ou demande d'intégration (`pull request`). C'est l'intégration continue, souvent abrégée CI. Sur GitHub Actions, `astral-sh/ruff-action@v3` lance Ruff directement[^ruff-integrations]. Sur GitLab CI, on exécute par exemple `ruff format --diff` pour repérer tout fichier non formaté[^ruff-integrations].
+
+<Exemple titre="Exemple 1 : comparer avant et après ruff format">
+
+Voici un script brut de calcul des ventes du stand de Fatou. Il fonctionne, mais sa mise en page mélange guillemets simples et lignes tassées.
+
+```python title="sales.py"
+# Calcul des ventes du stand de Fatou
+def compute_total(items,discount=0):
+    subtotal=sum(item['price']*item['qty'] for item in items)
+    return subtotal - discount
+
+sales=[{'name':'beignet','price':100,'qty':12},{'name':'bissap','price':250,'qty':5}]
+print("Total :", compute_total(sales, 50))
+```
+
+```text
+Total : 2400
+```
+
+La commande `ruff format --diff sales.py` montre ce qui va changer sans toucher au fichier. Cette sortie a été relevée avec `ruff 0.17.6` le 18 décembre 2026.
+
+```bash
+ruff format --diff sales.py
+```
+
+```text
+--- sales.py
++++ sales.py
+@@ -1,7 +1,11 @@
+ # Calcul des ventes du stand de Fatou
+-def compute_total(items,discount=0):
+-    subtotal=sum(item['price']*item['qty'] for item in items)
++def compute_total(items, discount=0):
++    subtotal = sum(item["price"] * item["qty"] for item in items)
+     return subtotal - discount
+ 
+-sales=[{'name':'beignet','price':100,'qty':12},{'name':'bissap','price':250,'qty':5}]
++
++sales = [
++    {"name": "beignet", "price": 100, "qty": 12},
++    {"name": "bissap", "price": 250, "qty": 5},
++]
+ print("Total :", compute_total(sales, 50))
+```
+
+Le diff affiche chaque ligne retirée (`-`) et ajoutée (`+`). On voit deux lignes vides après la fonction, des espaces autour de `=` et des guillemets doubles. La liste `sales` passe aussi sur plusieurs lignes. La logique du calcul reste intacte et affiche toujours `Total : 2400`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : configurer pyproject.toml et contrôler avec --check">
+
+Ibrahima et Mariama fixent les règles du projet dans `pyproject.toml`. Ils évitent ainsi les écarts entre Windows et Ubuntu (WSL)[^ruff-config].
+
+```toml title="pyproject.toml"
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+docstring-code-format = true
+```
+
+Ils vérifient le fichier `sales.py` avant de committer, appliquent le formatage puis revérifient. Cette sortie a été relevée avec `ruff 0.17.6` le 18 décembre 2026.
+
+```bash
+ruff format --check sales.py
+ruff format sales.py
+ruff format --check sales.py
+```
+
+```text
+unformatted: File would be reformatted
+  --> sales.py:2:25
+   |
+1  | # Calcul des ventes du stand de Fatou
+   - def compute_total(items,discount=0):
+   -     subtotal=sum(item['price']*item['qty'] for item in items)
+2  + def compute_total(items, discount=0):
+3  +     subtotal = sum(item["price"] * item["qty"] for item in items)
+4  |     return subtotal - discount
+5  |
+   - sales=[{'name':'beignet','price':100,'qty':12},{'name':'bissap','price':250,'qty':5}]
+6  +
+7  + sales = [
+8  +     {"name": "beignet", "price": 100, "qty": 12},
+9  +     {"name": "bissap", "price": 250, "qty": 5},
+10 + ]
+11 | print("Total :", compute_total(sales, 50))
+   |
+
+1 file would be reformatted
+1 file reformatted
+1 file already formatted
+```
+
+Au premier appel, `--check` repère le fichier non conforme et renvoie `1`[^ruff-formatter]. Après `ruff format`, le second `--check` confirme que tout est propre et renvoie `0`[^ruff-formatter].
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : automatiser avant chaque commit avec pre-commit">
+
+Dans un dépôt Git déjà initialisé, l'équipe crée un fichier `.pre-commit-config.yaml` à la racine[^ruff-integrations]. Ce fichier utilise le format YAML (texte indenté). Après `python -m pip install pre-commit`, ils lancent `pre-commit install` une seule fois dans le dépôt.
+
+```yaml title=".pre-commit-config.yaml"
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+```
+
+Le hook `ruff-check` avec `--fix` passe en premier. Il trie les imports et corrige les règles automatiques[^ruff-integrations]. Le hook `ruff-format` passe juste après pour mettre en page le résultat[^ruff-integrations].
+
+</Exemple>
+
+<Erreur titre="Les imports restent dans le désordre après ruff format">
+
+**Symptôme** : Tu lances `ruff format`, mais tes imports restent mal rangés. Un import inutilisé demeure aussi en haut du fichier.
+
+**Cause** : `ruff format` gère uniquement la mise en page. Il ne trie pas les imports et ne supprime aucune instruction[^ruff-formatter].
+
+**Correction** : Lance le linter avec `F` et `I` pour nettoyer et trier, puis le formatter juste après[^ruff-formatter][^ruff-integrations] :
+
+```bash
+ruff check --select F,I --fix .
+ruff format .
+```
+
+</Erreur>
+
+<Erreur titre="Conflit entre une règle de lint et ruff format">
+
+**Symptôme** : Ruff affiche un avertissement de règle incompatible. Parfois, `--check` échoue juste après `ruff check --fix`.
+
+**Cause** : Une règle de lint activée contredit le formatter, comme `Q000` sur les guillemets. Ou bien tu as lancé `ruff check --fix` après `ruff format`[^ruff-formatter][^ruff-integrations].
+
+**Correction** : Retire les règles conflictuelles dans `[tool.ruff.lint]` via `ignore`. Exécute toujours `ruff check --fix` avant `ruff format`[^ruff-formatter][^ruff-integrations].
+
+</Erreur>
+
+<MiniExercice id="ruff-format-1">
+
+Voici un extrait de script écrit par Mariama :
+
+```python
+import os
+import json
+price=250
+label='Beignet au mil'
+```
+
+Indique ce que `ruff format` modifie avec la configuration par défaut, et ce qu'il laisse intact. Quel code de sortie renvoie `ruff format --check` avant puis après le formatage ?
+
+<Solution>
+
+Avec la configuration par défaut, `ruff format` ajoute des espaces autour de `=` (`price = 250`). Il remplace aussi les guillemets simples par des doubles (`label = "Beignet au mil"`). En revanche, il laisse `import os` et `import json` intacts et dans cet ordre. Trier ou supprimer des imports relève du linter `ruff check`.
+
+Avant formatage, `ruff format --check` renvoie le code de sortie `1` sans modifier le fichier. Une fois `ruff format` exécuté, `ruff format --check` renvoie `0`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="ruff-format-2">
+
+Écris la section `[tool.ruff.format]` d'un fichier `pyproject.toml` qui impose :
+
+1. Des guillemets simples par défaut.
+2. Des fins de ligne de style Unix (`lf`).
+3. Le formatage des exemples de code dans les docstrings.
+
+Donne ensuite les deux commandes à lancer dans le bon ordre pour trier les imports puis formater le dossier courant.
+
+<Solution>
+
+Dans `pyproject.toml`, on écrit :
+
+```toml
+[tool.ruff.format]
+quote-style = "single"
+line-ending = "lf"
+docstring-code-format = true
+```
+
+On lance ensuite le linter pour trier les imports avant le formatter :
+
+```bash
+ruff check --select I --fix .
+ruff format .
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `ruff format` réécrit la mise en page du code Python sur place, sans changer ce que fait le programme.
+- `ruff format --check` (code `0`, `1` ou `2`) et `ruff format --diff` contrôlent le formatage sans écrire sur le disque.
+- Le formatter complète le linter : on exécute toujours `ruff check --fix` avant `ruff format`.
+- La section `[tool.ruff.format]` de `pyproject.toml` fixe les choix de l'équipe, automatisables avec `pre-commit` et en CI.
+
+</Notion>
+
+[^ruff-formatter]: Astral, [« The Ruff Formatter »](https://docs.astral.sh/ruff/formatter/) (anglais), consultée le 18 décembre 2026.
+[^ruff-config]: Astral, [« Configuring Ruff »](https://docs.astral.sh/ruff/configuration/) (anglais), consultée le 18 décembre 2026.
+[^ruff-integrations]: Astral, [« Integrations »](https://docs.astral.sh/ruff/integrations/) (anglais), consultée le 18 décembre 2026.
+[^ruff-linter]: Astral, [« The Ruff Linter »](https://docs.astral.sh/ruff/linter/) (anglais), consultée le 3 décembre 2026.

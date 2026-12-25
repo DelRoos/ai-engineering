@@ -1,0 +1,283 @@
+<Notion id="enumerate-zip" titre="Parcourir avec enumerate et zip">
+
+Au marché de Sandaga, Fatou gère ses ventes de beignets et de boissons sur son cahier. Son neveu Ibrahima prépare un ticket récapitulatif pour la journée. Il a trois listes : les noms des produits, les quantités vendues et les prix unitaires. Comment numéroter chaque ligne du ticket sans gérer un compteur à la main ? Et comment relier chaque produit à son prix dans une seule boucle ?
+
+Jusqu'ici, tu as vu deux façons de parcourir une liste avec `for`. La boucle simple `for item in products:` te donne chaque valeur, mais pas sa position. À l'inverse, `for i in range(len(products)):` te donne l'indice `i`, mais t'oblige à écrire `products[i]` partout. Cette écriture devient vite lourde quand tu manipules plusieurs listes en même temps.
+
+Python propose deux fonctions intégrées pour rendre ces parcours plus propres et plus sûrs : **enumerate** et **zip**. La première ajoute un numéro de position à chaque élément d'une liste[^python-tutorial-datastructures]. La seconde associe plusieurs listes élément par élément pour les parcourir en parallèle[^python-tutorial-datastructures].
+
+### Numéroter chaque élément avec enumerate
+
+La fonction **enumerate** prend un objet parcourable (comme une liste) et associe un compteur à chacun de ses éléments[^python-functions]. Elle ne renvoie pas directement une liste, mais un objet spécial qui produit les paires au fil de la boucle[^python-functions]. Chaque paire est un **tuple**, c'est-à-dire une suite de valeurs groupées entre parenthèses et non modifiable[^python-functions].
+
+Par défaut, ce compteur démarre à `0`, comme les indices d'une liste[^python-functions]. À chaque tour de boucle, `enumerate` te donne donc une paire `(indice, valeur)`.
+
+Voici comment lire cette écriture dans une boucle `for` :
+
+```python title="numeroter.py"
+products = ["beignets", "bissap", "bouye"]
+
+# Déballer chaque paire (indice, valeur) dans deux variables
+for index, product in enumerate(products):
+    print(f"Ligne {index} : {product}")
+```
+
+```text
+Ligne 0 : beignets
+Ligne 1 : bissap
+Ligne 2 : bouye
+```
+
+Regarde bien la ligne `for index, product in enumerate(products):`. À chaque tour, `enumerate` fournit une paire de deux valeurs. Python place la première dans `index` et la seconde dans `product`. Tu n'as plus besoin d'écrire `i = 0` avant la boucle, ni `i += 1` à la fin.
+
+La fonction `enumerate` accepte n'importe quel objet parcourable : une liste, une chaîne de caractères ou un `range`[^python-functions]. Elle est aussi paresseuse. Concrètement, elle ne fabrique pas toute une liste de paires en mémoire d'un seul coup. Elle calcule la paire suivante uniquement au moment où la boucle `for` la demande[^python-functions]. Sur une liste de dix mille ventes, ton programme reste rapide et léger.
+
+Pour un client au marché, voir « Ligne 0 » sur un reçu semble étrange. Heureusement, `enumerate` accepte un second paramètre nommé `start`[^python-functions]. Si tu passes `start=1`, la numérotation commence à `1` pour l'affichage[^python-functions]. La liste d'origine ne change pas : ses indices restent basés sur `0`. Tu peux même choisir `start=100` pour numéroter des factures à partir de cent.
+
+Pense aux lignes numérotées d'un cahier de caisse papier. Chaque produit garde sa vraie place dans le stock, mais le numéro écrit dans la marge commence à `1`. C'est exactement ce que fait `start=1`.
+
+Cette analogie a une petite limite. Sur un cahier papier, tous les numéros sont déjà écrits sur la page avant même de commencer. En Python, `enumerate` génère chaque numéro à la volée, un tour après l'autre[^python-functions]. Si tu veux inspecter toutes les paires d'un coup, tu dois les convertir avec `list(enumerate(products))`.
+
+### Parcourir plusieurs listes en parallèle avec zip
+
+Pour son bilan du soir, Ibrahima veut multiplier chaque quantité vendue par le prix du produit. Il a deux listes de même taille : `products` et `prices`. Avec `range(len(products))`, il devrait écrire `products[i]` et `prices[i]`. Cette méthode fonctionne, mais elle alourdit le code et multiplie les risques d'erreur d'indice.
+
+La fonction **zip** résout ce problème. Elle prend deux listes (ou plus) et les parcourt en parallèle, élément par élément[^python-functions]. Au premier tour, elle assemble le premier élément de chaque liste dans un tuple. Au deuxième tour, elle prend le deuxième élément de chaque liste, et ainsi de suite[^python-functions]. Tu peux ainsi combiner deux, trois ou quatre listes dans une seule boucle `for`.
+
+Imagine une fermeture éclair sur un sac de sport. Quand tu remontes le curseur, chaque dent de gauche s'accroche à la dent en face à droite. En anglais, *zip* désigne d'ailleurs une fermeture éclair.
+
+Comme `enumerate`, `zip` est paresseux : il ne fabrique pas toute une nouvelle liste d'un coup[^python-functions]. Il prépare chaque tuple seulement quand la boucle `for` passe au tour suivant[^python-functions]. Si tu veux voir tout le contenu d'un coup, tu peux l'envelopper dans `list(zip(...))`[^python-functions].
+
+Que se passe-t-il si l'une des listes passées à `zip` est vide ? La boucle s'arrête aussitôt et n'affiche rien, car la liste la plus courte contient zéro élément[^python-functions].
+
+Le schéma ci-dessous résume les deux mécanismes sur les listes `products = ["mil", "sucre", "lait"]` et `prices = [500, 750]`.
+
+![Schéma comparant enumerate qui associe un indice à chaque élément de products, et zip qui apparie deux listes élément par élément en s'arrêtant sur la plus courte](./assets/enumerate-zip-schema.svg)
+
+### Le piège des listes de longueurs différentes et strict=True
+
+L'image de la fermeture éclair a toutefois une limite importante. Sur un vrai sac, s'il reste cinq dents d'un côté sans vis-à-vis, tu le remarques tout de suite. En Python, par défaut, `zip` est silencieux. Il s'arrête dès que la liste la plus courte est terminée et ignore le reste[^python-functions].
+
+Si Ibrahima oublie un prix dans la liste `prices`, le programme ne plante pas. Il calcule simplement un total faux en oubliant le dernier produit. Ce genre de bug discret est très difficile à repérer dans un vrai projet.
+
+Depuis Python 3.10, `zip` possède un paramètre nommé `strict`[^python-functions]. Par défaut, il vaut `False`[^python-functions]. Si tu écris `strict=True`, Python vérifie que toutes les listes ont exactement la même longueur. Dès qu'une liste se termine avant une autre, Python lève une erreur `ValueError`[^python-functions].
+
+Dans la majorité des cas réels, tes listes parallèles doivent avoir la même taille. Prends donc l'habitude d'ajouter `strict=True` pour détecter immédiatement un oubli de saisie.
+
+<Exemple titre="Exemple 1 : numéroter le menu de Fatou avec enumerate">
+
+Voici comment afficher les produits disponibles avec leur position technique (à partir de `0`). Ensuite, affiche un menu client numéroté à partir de `1`.
+
+```python title="menu_sandaga.py"
+products = ["beignets", "bissap", "gingembre", "bouye"]
+
+print("--- Indices internes ---")
+for index, name in enumerate(products):
+    print(f"Indice {index} -> {name}")
+
+print("--- Menu client ---")
+for position, name in enumerate(products, start=1):
+    print(f"{position}. {name}")
+```
+
+```text
+--- Indices internes ---
+Indice 0 -> beignets
+Indice 1 -> bissap
+Indice 2 -> gingembre
+Indice 3 -> bouye
+--- Menu client ---
+1. beignets
+2. bissap
+3. gingembre
+4. bouye
+```
+
+La même liste `products` sert aux deux affichages. Seul le paramètre `start=1` change le compteur de départ dans la seconde boucle.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : calculer la recette totale avec zip">
+
+Ibrahima relie plusieurs listes en parallèle : les produits, les quantités vendues et les prix unitaires.
+
+```python title="recette_jour.py"
+products = ["beignets", "bissap", "bouye"]
+quantities = [40, 15, 12]
+unit_prices = [100, 300, 350]
+
+total_revenue = 0
+
+# Parcours simultané des trois listes avec vérification stricte
+for name, qty, price in zip(products, quantities, unit_prices, strict=True):
+    subtotal = qty * price
+    total_revenue += subtotal
+    print(f"{name} : {qty} x {price} = {subtotal} FCFA")
+
+print(f"Total du jour : {total_revenue} FCFA")
+```
+
+```text
+beignets : 40 x 100 = 4000 FCFA
+bissap : 15 x 300 = 4500 FCFA
+bouye : 12 x 350 = 4200 FCFA
+Total du jour : 12700 FCFA
+```
+
+À chaque tour, `zip` produit un tuple de trois valeurs. Python les range dans `name`, `qty` et `price`, puis calcule le sous-total sans aucun indice `i`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : repérer un oubli de saisie grâce à strict=True">
+
+Supposons qu'Ibrahima a noté 3 produits, mais seulement 2 prix. Par défaut (`strict=False`), `zip` s'arrête à la fin de `prices` et ignore `'lait'`.
+
+```python title="sans_strict.py"
+products = ["mil", "sucre", "lait"]
+prices = [500, 750]
+
+# Par défaut (strict=False), 'lait' est ignoré sans erreur
+print("Sans strict :", list(zip(products, prices)))
+```
+
+```text
+Sans strict : [('mil', 500), ('sucre', 750)]
+```
+
+Avec `strict=True`, Python vérifie les longueurs au fur et à mesure. Il affiche les deux premières paires, puis s'arrête avec une `ValueError` dès qu'il constate que `prices` est plus courte.
+
+```python title="oubli_prix.py"
+products = ["mil", "sucre", "lait"]
+prices = [500, 750]
+
+# Avec strict=True, Python signale immédiatement l'écart de taille
+for name, price in zip(products, prices, strict=True):
+    print(name, price)
+```
+
+```text
+mil 500
+sucre 750
+ValueError: zip() argument 2 is shorter than argument 1
+```
+
+Dès que la boucle avec `strict=True` atteint la fin de `prices`, Python lève `ValueError` pour t'avertir du décalage.
+
+</Exemple>
+
+<Erreur titre="Des éléments disparaissent sans erreur à la fin de zip()">
+
+**Symptôme :** Ta boucle `for a, b in zip(list_a, list_b):` se termine sans message d'erreur, mais les derniers éléments d'une liste manquent dans le résultat.
+
+**Cause :** Une des listes est plus courte que l'autre. Par défaut, `zip()` s'arrête dès qu'il atteint la fin de la liste la plus courte et ignore le surplus[^python-functions].
+
+**Correction :** Ajoute `strict=True` quand les listes doivent avoir exactement la même longueur.
+
+```python title="correction_zip.py"
+days = ["lundi", "mardi", "mercredi"]
+sales = [12000, 15500, 9000]
+
+for day, amount in zip(days, sales, strict=True):
+    print(f"{day} : {amount} FCFA")
+```
+
+```text
+lundi : 12000 FCFA
+mardi : 15500 FCFA
+mercredi : 9000 FCFA
+```
+
+</Erreur>
+
+<Erreur titre="Oublier la boucle ou le déballage avec enumerate() et zip()">
+
+**Symptôme :** Tu écris `print(enumerate(products))` et Python affiche `<enumerate object at 0x...>`. Ou bien tu écris `for item in enumerate(products):` et `item` contient une paire `(0, 'beignets')` au lieu du nom seul.
+
+**Cause :** `enumerate()` et `zip()` préparent les paires à la demande[^python-functions]. Ils ne créent pas de liste visible tout de suite. De plus, chaque tour produit deux valeurs qu'il faut séparer dans deux variables.
+
+**Correction :** Parcours-les avec une boucle `for` en nommant deux variables, ou utilise `list()` uniquement pour vérifier rapidement le contenu.
+
+```python title="correction_enumerate.py"
+products = ["beignets", "bissap"]
+
+# Pour afficher rapidement toutes les paires
+print(list(enumerate(products)))
+
+# Pour parcourir proprement dans une boucle
+for index, name in enumerate(products, start=1):
+    print(index, name)
+```
+
+```text
+[(0, 'beignets'), (1, 'bissap')]
+1 beignets
+2 bissap
+```
+
+</Erreur>
+
+<MiniExercice id="enumerate-zip-1">
+
+Pars de la liste `drinks = ["bissap", "gingembre", "bouye"]`. Écris une boucle avec `enumerate` pour afficher chaque boisson numérotée à partir de `1`, sous la forme `1. bissap`.
+
+<Solution>
+
+Il faut passer `start=1` à `enumerate` pour que le compteur commence à `1` au lieu de `0`.
+
+```python title="exo1_drinks.py"
+drinks = ["bissap", "gingembre", "bouye"]
+
+for number, drink in enumerate(drinks, start=1):
+    print(f"{number}. {drink}")
+```
+
+```text
+1. bissap
+2. gingembre
+3. bouye
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="enumerate-zip-2">
+
+Fatou note ses recettes : `days = ["jeudi", "vendredi", "samedi"]` et `sales = [14000, 18500, 21000]`. Parcours ces listes avec `zip` et `strict=True` pour afficher chaque jour et sa recette. Affiche ensuite le total.
+
+<Solution>
+
+On initialise un accumulateur `total = 0` avant la boucle. Ensuite, `zip(days, sales, strict=True)` associe chaque jour à sa recette et vérifie que les deux listes ont la même taille.
+
+```python title="exo2_sales.py"
+days = ["jeudi", "vendredi", "samedi"]
+sales = [14000, 18500, 21000]
+
+total = 0
+for day, amount in zip(days, sales, strict=True):
+    print(f"{day} : {amount} FCFA")
+    total += amount
+
+print(f"Total : {total} FCFA")
+```
+
+```text
+jeudi : 14000 FCFA
+vendredi : 18500 FCFA
+samedi : 21000 FCFA
+Total : 53500 FCFA
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `enumerate(liste)` fournit à chaque tour de boucle une paire `(indice, valeur)` sans gérer de compteur manuel.
+- Passer `start=1` à `enumerate` fait démarrer la numérotation à `1` pour l'affichage, sans toucher à la liste.
+- `zip(liste_a, liste_b)` parcourt plusieurs listes en parallèle élément par élément.
+- Par défaut, `zip` s'arrête sur la liste la plus courte ; ajoute `strict=True` pour lever une `ValueError` si les tailles diffèrent.
+
+</Notion>
+
+[^python-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 3 décembre 2026.
+[^python-tutorial-datastructures]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.

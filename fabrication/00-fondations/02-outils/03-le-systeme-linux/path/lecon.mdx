@@ -1,0 +1,272 @@
+<Notion id="path" titre="Variables d'environnement et PATH">
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. Pour gagner du temps, Aïcha écrit un petit script `karite-check` qui vérifie leurs fiches produits. Elle le rend exécutable et le range dans `~/.local/bin`, un dossier réservé à ses outils personnels. Pourtant, dès qu'elle tape `karite-check` dans son terminal Ubuntu, le shell répond `karite-check: command not found`. Le fichier existe bien et fonctionne quand elle tape `~/.local/bin/karite-check`.
+
+Pour résoudre ce blocage, voyons comment le shell garde ses réglages en mémoire. Nous verrons ensuite comment il retrouve tes programmes sur le disque.
+
+### Variable shell et variable d'environnement
+
+Quand tu ouvres un terminal, **bash** (le shell d'Ubuntu) retient des informations en mémoire. Tu crées une **variable shell** (*shell variable*) en écrivant `NOM=valeur`, sans espace autour du signe `=`. Par exemple, `COOP_VILLE="Kara"` enregistre le texte `Kara` dans la variable `COOP_VILLE`.
+
+Mais une variable shell créée ainsi reste privée. Elle vit uniquement dans la session de terminal en cours. Si tu lances un script depuis ce terminal, ce programme enfant ne voit pas `COOP_VILLE`.
+
+Pour partager une donnée avec les programmes lancés, utilise une **variable d'environnement** (*environment variable*). Lorsqu'un programme démarre, le système lui remet un tableau de paires `NOM=valeur` appelé environnement[^bash-env]. Les commandes lancées par Bash héritent de cet environnement[^bash-env].
+
+La commande interne `export` marque une variable shell pour l'ajouter à cet environnement partagé[^bash-builtins-bourne]. Tu peux exporter une variable déjà créée avec `export COOP_VILLE`. Tu peux aussi tout faire en une ligne avec `export COOP_VILLE="Kara"`[^bash-builtins-bourne]. Si tu modifies une variable déjà exportée, la nouvelle valeur remplace l'ancienne dans l'environnement[^bash-env]. À l'inverse, `export -n COOP_VILLE` la retire de l'environnement tout en la gardant dans le shell[^bash-builtins-bourne].
+
+Il existe aussi un raccourci pour un seul lancement. Écris `COOP_VILLE="Kara" python3 script.py`. La variable `COOP_VILLE` entre alors dans l'environnement uniquement pendant l'exécution de `script.py`[^bash-env].
+
+### Inspecter l'environnement avec `env` et `printenv`
+
+Comment savoir si une variable est locale ou exportée dans l'environnement ? La commande `echo "$COOP_VILLE"` affiche sa valeur dans les deux cas : elle ne fait pas la différence.
+
+Pour voir uniquement les variables exportées, utilise `env` ou `printenv`. Sans argument, `env` affiche tout l'environnement courant[^man-env]. Elle lance aussi un programme avec une variable temporaire via `env NOM=VALEUR commande`[^man-env].
+
+De son côté, `printenv` sans argument affiche toutes les variables d'environnement[^coreutils-printenv]. Si tu passes un nom comme `printenv COOP_VILLE`, elle affiche sa valeur si elle existe[^coreutils-printenv]. Sinon, elle n'affiche rien. Elle renvoie le **code de sortie** `0` si la variable existe, et `1` sinon[^coreutils-printenv].
+
+### Le rôle de `$PATH` dans la recherche d'une commande
+
+Parmi toutes les variables d'environnement, une joue un rôle central : **PATH** (prononcé « pass »). La variable `$PATH` contient une liste de dossiers séparés par deux-points (`:`)[^bash-vars]. Le shell y cherche les commandes que tu tapes. Une valeur courante est `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`[^bash-vars].
+
+Quand tu tapes une commande sans slash (`/`), comme `grep` ou `karite-check`, Bash suit un ordre précis[^bash-search] :
+
+1. Il vérifie d'abord s'il existe une fonction shell de ce nom[^bash-search].
+2. Sinon, il regarde dans la liste des **builtins** (commandes internes à Bash, comme `cd` ou `export`)[^bash-search].
+3. Sinon, il parcourt les dossiers de `$PATH`, de gauche à droite, pour trouver un fichier exécutable[^bash-search].
+
+Dès que Bash trouve un exécutable dans un dossier de `$PATH`, il s'arrête et le lance[^bash-search]. Pour éviter de relire le disque à chaque appel, Bash garde le chemin complet en mémoire[^bash-search]. En revanche, si ta commande contient un slash, comme `./mon-script.sh`, Bash ne cherche pas dans `$PATH`. Il exécute directement le fichier indiqué[^bash-search].
+
+### Localiser une commande avec `which` et `command -v`
+
+Parfois, deux versions d'un outil existent sur la machine, ou une commande échoue. Il faut alors savoir exactement ce que Bash va lancer.
+
+La commande `which` cherche dans `$PATH` l'exécutable correspondant au nom donné et affiche son chemin[^man-which]. Avec `-a`, `which -a python3` affiche tous les exécutables trouvés dans `$PATH`, pas seulement le premier[^man-which].
+
+Toutefois, `which` est un programme externe : il ignore les builtins et les fonctions du shell. Le builtin `command -v` est plus fiable dans Bash. Il affiche en un mot le chemin de l'exécutable ou le nom du builtin utilisé[^bash-builtins]. Pour une phrase détaillée, `command -V` précise s'il s'agit d'un builtin ou d'un fichier[^bash-builtins]. Avec `-v` comme avec `-V`, `command` renvoie `0` si la commande existe, et une valeur non nulle sinon[^bash-builtins].
+
+### Comprendre l'erreur `command not found`
+
+Parfois, le nom tapé n'est ni une fonction, ni un builtin, ni présent dans `$PATH`. La recherche échoue alors[^bash-search]. Bash cherche ensuite une fonction spéciale nommée `command_not_found_handle`[^bash-search]. Si cette fonction manque, Bash affiche `command not found` et renvoie le code de sortie `127`[^bash-search].
+
+C'est ce qui bloque Aïcha : son script `karite-check` est dans `~/.local/bin`, mais ce dossier manque dans `$PATH`.
+
+### Ajouter un dossier au `$PATH` sans rien casser
+
+Pour que Bash trouve `karite-check`, ajoute son dossier à `$PATH` avec `export` :
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Regarde bien cette syntaxe. La variable `$HOME` contient ton **dossier personnel** (par exemple `/home/aicha`)[^bash-vars]. Les deux-points `:` séparent le nouveau dossier de l'ancienne liste `$PATH`[^bash-vars]. Les guillemets doubles protègent la valeur si un dossier contient un espace. En plaçant `$HOME/.local/bin` au début, il devient prioritaire en cas de doublon.
+
+Attention : un `export` tapé au terminal disparaît dès que tu fermes la fenêtre. Quand tu ouvres un terminal sous Ubuntu, Bash lit et exécute `~/.bashrc` s'il existe[^bash-startup]. Pour garder l'ajout, écris `export PATH="$HOME/.local/bin:$PATH"` à la fin de `~/.bashrc`[^bash-startup]. Ensuite, ouvre un nouveau terminal ou recharge ce fichier avec `source ~/.bashrc`.
+
+<Attention>
+
+Ne mets jamais de dossier vide dans `$PATH`, comme un `:` au début ou à la fin (`PATH=":$PATH"`). Dans Bash, un élément vide dans `$PATH` désigne le dossier courant[^bash-vars]. Si un dossier téléchargé cache un faux script nommé `ls`, tu risques de l'exécuter par erreur.
+
+</Attention>
+
+### L'analogie du coursier à Lomé
+
+Imagine un bureau à Lomé. Une **variable shell** ressemble à une note dans ton carnet de poche : toi seul la lis. Une **variable d'environnement**, créée avec `export`, ressemble à l'ordre de mission remis au coursier. Chaque personne qu'il rencontre ensuite peut lire cette feuille.
+
+Dans cette feuille, `$PATH` est une liste d'adresses d'ateliers classées par priorité, séparées par des deux-points. Quand tu demandes un outil, le coursier vérifie d'abord son sac (les builtins). Puis il visite les ateliers de la liste dans l'ordre. Dès qu'il trouve l'outil, il s'arrête et revient.
+
+Cette image a une limite. Un coursier humain qui ne trouve rien peut téléphoner pour demander une adresse. Bash ne devine jamais : au bout de `$PATH`, il s'arrête et renvoie le code `127`. De plus, placer ton atelier en tête lui donne priorité sur l'atelier principal.
+
+![Schéma montrant comment export transfère une variable shell dans l'environnement hérité par les programmes, et comment Bash cherche une commande : d'abord les builtins ou fonctions, puis chaque dossier de $PATH de gauche à droite, jusqu'à trouver un exécutable ou renvoyer command not found (code 127).](./assets/path-schema.svg)
+
+<Exemple titre="Exemple 1 : comparer variable shell et variable d'environnement">
+
+Koffi définit `COOP_SITE` dans son terminal. Il vérifie ensuite ce que voit `printenv` et un sous-shell `bash -c` avant et après `export`.
+
+```bash
+COOP_SITE="karite-kara.tg"
+echo "echo: $COOP_SITE"
+printenv COOP_SITE
+echo "Code printenv avant export : $?"
+bash -c 'echo "Sous-shell avant export : [$COOP_SITE]"'
+
+export COOP_SITE
+printenv COOP_SITE
+echo "Code printenv apres export : $?"
+bash -c 'echo "Sous-shell apres export : [$COOP_SITE]"'
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+echo: karite-kara.tg
+Code printenv avant export : 1
+Sous-shell avant export : []
+karite-kara.tg
+Code printenv apres export : 0
+Sous-shell apres export : [karite-kara.tg]
+```
+
+Avant `export`, `echo` lit la variable locale. Mais `printenv` renvoie `1` et le sous-shell `bash -c` reçoit une valeur vide. Après `export`, `COOP_SITE` entre dans l'environnement : `printenv` renvoie `0` et le sous-shell affiche `karite-kara.tg`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : lire $PATH et localiser des commandes">
+
+Aïcha découpe un `$PATH` ligne par ligne avec `tr`. Elle compare ensuite `command -v` et `which` sur `cd`, `grep` et une commande absente.
+
+```bash
+echo "/usr/local/bin:/usr/bin:/bin" | tr ':' '\n'
+command -v cd
+command -v grep
+which grep
+outil_absent
+echo "Code sortie : $?"
+```
+
+Sortie relevée le 23 décembre 2026 (exemple de `$PATH` conforme au format Linux documenté dans le manuel GNU Bash) :
+
+```text
+/usr/local/bin
+/usr/bin
+/bin
+cd
+/usr/bin/grep
+/usr/bin/grep
+bash: outil_absent: command not found
+Code sortie : 127
+```
+
+`command -v cd` affiche `cd` car c'est un builtin. Pour `grep`, `command -v` et `which` affichent le chemin trouvé dans `$PATH`. Pour `outil_absent`, Bash affiche `command not found` et renvoie `127`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : ajouter un dossier au $PATH pour karite-check">
+
+Aïcha crée un dossier temporaire pour simuler `~/.local/bin` avec un script `karite-check`. Elle l'ajoute ensuite devant `$PATH` sans perdre les commandes système.
+
+```bash
+TMP_BIN=$(mktemp -d)
+printf '#!/bin/bash\necho "Verification fiche karite Kara : OK"\n' > "$TMP_BIN/karite-check"
+chmod +x "$TMP_BIN/karite-check"
+
+karite-check
+echo "Code avant PATH : $?"
+
+export PATH="$TMP_BIN:$PATH"
+command -v karite-check
+karite-check
+rm -rf "$TMP_BIN"
+```
+
+Sortie relevée le 23 décembre 2026 (le nom du dossier temporaire change à chaque exécution) :
+
+```text
+bash: karite-check: command not found
+Code avant PATH : 127
+/tmp/tmp.u0IZiRoh0w/karite-check
+Verification fiche karite Kara : OK
+```
+
+Avant de modifier `$PATH`, `karite-check` échoue avec le code `127`. Après l'ajout devant `$PATH` avec `:$PATH`, `command -v` trouve le script et `karite-check` s'exécute.
+
+</Exemple>
+
+<Erreur titre="Écraser $PATH en oubliant :$PATH">
+
+**Symptôme :** Tu tapes `export PATH="$HOME/.local/bin"`. Aussitôt, `ls`, `cat` et `which` affichent `command not found`.
+
+**Cause :** Sans `:$PATH`, tu remplaces toute la liste des dossiers système par un seul dossier. Bash ne trouve plus les outils de base dans `/usr/bin` ou `/bin`[^bash-vars].
+
+**Correction :** Garde l'ancienne valeur après les deux-points. Si la session est bloquée, ferme puis rouvre le terminal :
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+</Erreur>
+
+<Erreur titre="La modification disparaît au terminal suivant">
+
+**Symptôme :** Tu lances `export PATH="$HOME/.local/bin:$PATH"` et tout marche. Le lendemain, dans un autre terminal, `karite-check` renvoie encore `command not found`.
+
+**Cause :** `export` modifie uniquement la session Bash ouverte et ses programmes enfants[^bash-env]. Un nouveau terminal démarre avec un environnement neuf lu depuis ses fichiers de démarrage[^bash-startup].
+
+**Correction :** Ajoute la ligne à la fin de `~/.bashrc`, puis recharge-le[^bash-startup] :
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
+```
+
+</Erreur>
+
+<MiniExercice id="path-1">
+
+Koffi ouvre son terminal et tape `COOP_TEL="+22890000000"` sans `export`. Il lance ensuite `printenv COOP_TEL`, puis `echo "$COOP_TEL"`. Qu'affiche chaque commande, et pourquoi ? Comment corriger la première commande pour que `printenv` voie le numéro ?
+
+<Solution>
+
+`printenv COOP_TEL` n'affiche rien et renvoie le code de sortie `1`. En effet, `COOP_TEL` est une variable shell locale, absente de l'environnement transmis aux programmes enfants. En revanche, avec `echo "$COOP_TEL"`, le shell remplace `"$COOP_TEL"` par sa valeur avant de l'afficher, ce qui donne `+22890000000`.
+
+Pour que `printenv` et les scripts enfants voient `COOP_TEL`, Koffi doit écrire :
+
+```bash
+export COOP_TEL="+22890000000"
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="path-2">
+
+Aïcha veut rendre disponible son script `~/.local/bin/karite-check`. Elle ajoute cette ligne dans `~/.bashrc`, puis tape `source ~/.bashrc` :
+
+```bash
+export PATH="$HOME/.local/bin"
+```
+
+Aussitôt, `ls` échoue avec `command not found`. Explique pourquoi et écris la ligne exacte pour `~/.bashrc`.
+
+<Solution>
+
+En écrivant `export PATH="$HOME/.local/bin"` sans `:$PATH`, Aïcha a écrasé toute la liste des dossiers de `$PATH`. Comme `ls` se trouve dans `/usr/bin`, Bash ne le trouve plus et renvoie `command not found`.
+
+La ligne exacte à mettre dans `~/.bashrc` pour garder les dossiers existants est :
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une variable shell (`NOM=val`) reste locale ; `export` la place dans l'environnement transmis aux programmes lancés[^bash-env][^bash-builtins-bourne].
+- `env` et `printenv` affichent les variables d'environnement exportées[^man-env][^coreutils-printenv].
+- `$PATH` liste des dossiers séparés par `:`, lus de gauche à droite après les fonctions et les builtins[^bash-vars][^bash-search].
+- `which` et `command -v` localisent une commande ; si elle manque, Bash renvoie `command not found` et le code `127`[^man-which][^bash-builtins][^bash-search].
+- Ajoute un dossier dans `~/.bashrc` avec `export PATH="$HOME/.local/bin:$PATH"`, sans oublier `:$PATH`[^bash-startup].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **builtin** | commande interne | Commande intégrée directement dans le shell (`cd`, `echo`, `export`), exécutée sans chercher de fichier dans `$PATH` | « bil-tinn » |
+| **PATH** | — | Variable d'environnement contenant la liste des dossiers, séparés par `:`, où le shell cherche les programmes exécutables | « pass » |
+| **variable d'environnement** | *environment variable* | Paire nom-valeur stockée dans l'environnement et transmise par le shell aux programmes qu'il lance | — |
+| **variable shell** | *shell variable* | Variable définie dans la session shell en cours, non transmise aux sous-programmes tant qu'elle n'est pas exportée | — |
+
+</Vocabulaire>
+
+[^bash-env]: Free Software Foundation, [« Environment (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Environment.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins-bourne]: Free Software Foundation, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-vars]: Free Software Foundation, [« Bourne Shell Variables (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Variables.html) (anglais), consultée le 23 décembre 2026.
+[^bash-search]: Free Software Foundation, [« Command Search and Execution (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Command-Search-and-Execution.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins]: Free Software Foundation, [« Bash Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-startup]: Free Software Foundation, [« Bash Startup Files (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html) (anglais), consultée le 23 décembre 2026.
+[^man-env]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: env - run a program in a modified environment »](https://manpages.ubuntu.com/manpages/noble/en/man1/env.1.html) (anglais), consultée le 23 décembre 2026.
+[^coreutils-printenv]: Free Software Foundation, [« printenv invocation (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/printenv-invocation.html) (anglais), consultée le 23 décembre 2026.
+[^man-which]: Canonical Ltd. / debianutils, [« Ubuntu Manpage: which - locate a command »](https://manpages.ubuntu.com/manpages/noble/en/man1/which.debianutils.1.html) (anglais), consultée le 23 décembre 2026.

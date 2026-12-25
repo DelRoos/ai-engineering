@@ -1,0 +1,240 @@
+<Notion id="jokers" titre="Agir sur plusieurs fichiers : les jokers">
+
+Koffi et Aïcha construisent à Lomé le site web d'une coopérative de karité de Kara. Leur dossier de projet contient déjà une douzaine de brouillons en Markdown : `brouillon-1.md`, `brouillon-2.md`, et ainsi de suite. Ils veulent tous les déplacer dans le sous-dossier `archives/`.
+
+Taper douze fois la commande `mv` serait long et pénible. Une faute de frappe sur un nom arriverait vite. Comment agir sur tout un groupe de fichiers en une seule commande ?
+
+### L'idée : laisser le shell faire la liste
+
+Dans le terminal, tu peux utiliser des caractères spéciaux appelés **jokers** (*wildcards*), comme `*` ou `?`. Ils servent à décrire un **motif** (*pattern*) pour sélectionner plusieurs fichiers à la fois[^bash-filename-expansion].
+
+Le point essentiel est simple : le programme que tu lances ne voit jamais le joker. C'est `bash`, ton **shell**, qui lit le motif et cherche les fichiers correspondants dans le dossier[^bash-filename-expansion]. Il remplace ensuite le motif par la liste triée des vrais noms de fichiers[^bash-filename-expansion]. Cette opération porte le nom d'**expansion des noms de fichiers** (*filename expansion*)[^bash-filename-expansion]. On l'appelle aussi couramment **globbing**, d'où vient le terme **glob**.
+
+Voici l'ordre exact des opérations quand tu appuies sur Entrée :
+
+1. Tu tapes une commande contenant un caractère spécial non protégé (`*`, `?` ou `[`)[^bash-filename-expansion].
+2. Juste après avoir découpé ta ligne en mots, `bash` inspecte le dossier ciblé[^bash-shell-expansions].
+3. Il remplace le mot contenant le joker par la liste triée des fichiers qui correspondent[^bash-filename-expansion].
+4. Seulement ensuite, `bash` lance la commande (`ls`, `cp`, `mv` ou `rm`) avec cette liste d'arguments[^bash-filename-expansion].
+
+Imagine un assistant qui prépare tes fiches de récolte sur un bureau. Au lieu de lui dicter douze noms un par un, tu lui donnes une règle simple. Tu lui demandes toutes les fiches dont le nom commence par `kara-`. L'assistant trie la pile et la dépose devant toi avant même que tu commences à travailler.
+
+Cette analogie a deux limites importantes. D'abord, l'assistant n'ouvre pas les tiroirs fermés : `*` ne traverse jamais les sous-dossiers[^bash-filename-expansion]. Ensuite, il ignore les fiches rangées dans une pochette cachée. Les fichiers commençant par un point `.` sont ignorés par défaut[^bash-filename-expansion].
+
+![Schéma en quatre étapes montrant comment bash remplace brouillon-*.md par brouillon-1.md et brouillon-2.md avant de lancer mv](./assets/jokers-schema.svg)
+
+### Les quatre jokers de base
+
+Pour construire tes motifs, `bash` reconnaît trois mécanismes principaux, déclinés en quatre formes courantes ci-dessous[^bash-pattern-matching].
+
+| Joker | Ce qu'il remplace | Exemple | Correspond à | Ne correspond pas à |
+| --- | --- | --- | --- | --- |
+| `*` | Zéro, un ou plusieurs caractères | `*.md` | `index.md`, `a.md`, `karite.md` | `prix.py`, `.gitignore` |
+| `?` | Exactement un caractère | `page-?.md` | `page-1.md`, `page-a.md` | `page-10.md`, `page-.md` |
+| `[abc]` | Un seul caractère parmi `a`, `b` ou `c` | `lot-[12].md` | `lot-1.md`, `lot-2.md` | `lot-3.md`, `lot-12.md` |
+| `[a-z]` | Un seul caractère dans une plage | `lot-[a-c].md` | `lot-a.md`, `lot-b.md`, `lot-c.md` | `lot-d.md` |
+
+Le joker `*` remplace n'importe quelle suite de caractères, y compris une suite vide[^bash-pattern-matching]. Ainsi, `karite*.md` sélectionne à la fois `karite.md` et `karite-kara.md`.
+
+Le joker `?` est plus strict : il exige *exactement un caractère* à cet endroit[^bash-pattern-matching]. C'est utile pour cibler des numéros à un chiffre (`brouillon-?.md`) sans toucher aux nombres à deux chiffres (`brouillon-10.md`).
+
+Les crochets `[...]` sélectionnent *un seul caractère* pris dans la liste écrite entre les crochets[^bash-pattern-matching]. Tu peux lister les caractères un par un (`[abc]`) ou définir une plage (`[0-9]`, `[a-z]`)[^bash-pattern-matching]. Un `!` juste après le crochet ouvrant (`[!0-9]`) inverse la règle : il exclut ces caractères[^bash-pattern-matching].
+
+Les plages de lettres comme `[a-z]` ont toutefois une subtilité. L'ordre des caractères dépend de la langue configurée sur ton système[^bash-pattern-matching]. Dans beaucoup de configurations système (locales), le tri mélange minuscules et majuscules (`a`, `B`, `b`, `C`, `c`…)[^bash-pattern-matching]. Le motif `[a-c]` peut donc inclure `B` ou `C`[^bash-pattern-matching]. Pour éviter toute surprise, liste les caractères exacts ou vérifie d'abord avec `ls`.
+
+### Ce que les jokers ne font pas
+
+Trois règles de `bash` surprennent souvent les débutants.
+
+D'abord, un joker ne traverse jamais un dossier tout seul. Le séparateur `/` doit toujours être écrit explicitement dans le motif[^bash-filename-expansion]. Par exemple, `*.md` ne regarde que dans le dossier courant. Pour cibler le sous-dossier `pages/`, tu dois écrire `pages/*.md`.
+
+Ensuite, les fichiers cachés dont le nom commence par un point (comme `.gitignore`) sont ignorés par `*` ou `?`[^bash-filename-expansion]. Pour les inclure, le point initial doit apparaître au début du motif, par exemple `.*`[^bash-filename-expansion].
+
+Enfin, si aucun fichier ne correspond, `bash` ne renvoie pas une liste vide par défaut. Il laisse le motif tel quel dans la commande[^bash-filename-expansion]. La commande (comme `ls`) reçoit donc littéralement `*.html` comme nom de fichier. Elle affiche une erreur si elle attend un fichier existant.
+
+### Guillemets et espaces dans les noms de fichiers
+
+Les guillemets doubles (`"..."`) protègent un texte pour que `bash` n'interprète pas les jokers[^bash-double-quotes]. Si tu entoures un joker de guillemets, comme `ls "*.md"`, tu désactives l'expansion[^bash-filename-expansion]. C'est alors la commande (`ls`) qui cherche un vrai fichier nommé littéralement `*.md`[^bash-pattern-matching].
+
+À l'inverse, que se passe-t-il si un fichier s'appelle `fiche karite.md`, avec un espace au milieu ? Quand tu tapes `ls *karite*` sans guillemets, `bash` fait l'expansion *après* avoir découpé la ligne en mots[^bash-shell-expansions]. Il transmet donc `fiche karite.md` comme un seul argument complet à la commande, sans le couper en deux.
+
+En résumé, ne mets pas de guillemets autour d'un joker que tu veux voir développé. Garde les guillemets uniquement pour taper à la main un nom précis contenant un espace.
+
+### Précaution vitale avec `rm`
+
+Sous Linux, la commande `rm` supprime les fichiers définitivement. Il n'existe pas de corbeille ni de commande pour annuler une suppression[^tlcl-manipulating-files]. Combiner `rm` avec un joker comme `*` peut donc effacer tout un dossier en un instant[^tlcl-manipulating-files].
+
+Adopte un réflexe simple avant chaque `rm` avec joker. Tape d'abord la commande avec `ls` à la place de `rm`[^tlcl-manipulating-files]. Vérifie attentivement chaque nom affiché à l'écran. Si la liste est exacte, rappelle la ligne avec la flèche haut et remplace `ls` par `rm`[^tlcl-manipulating-files].
+
+<Exemple titre="Exemple 1 : trier les pages du site avec *, ? et [...]">
+
+Koffi se place dans le dossier du projet de la coopérative. Ce dossier contient `index.md`, `brouillon-1.md`, `brouillon-2.md`, `brouillon-10.md`, `karite-a.md`, `karite-b.md`, `karite-c.md`, `prix.py`, `.gitignore`, `fiche karite.md` et un dossier `archives/`.
+
+Il teste plusieurs motifs avec `ls -1` pour voir un nom par ligne (sortie relevée le 18 décembre 2026) :
+
+```bash
+ls -1 *.md
+```
+
+```text
+brouillon-1.md
+brouillon-10.md
+brouillon-2.md
+fiche karite.md
+index.md
+karite-a.md
+karite-b.md
+karite-c.md
+```
+
+Tous les fichiers terminés par `.md` apparaissent par ordre alphabétique, y compris `fiche karite.md`. En revanche, `prix.py` et le fichier caché `.gitignore` sont absents.
+
+Koffi cible ensuite uniquement les brouillons de `1` à `9`. Puis il sélectionne seulement les fiches `a` et `b` (sortie relevée le 18 décembre 2026) :
+
+```bash
+ls -1 brouillon-?.md
+ls -1 karite-[ab].md
+```
+
+```text
+brouillon-1.md
+brouillon-2.md
+```
+
+```text
+karite-a.md
+karite-b.md
+```
+
+Le motif `brouillon-?.md` exclut `brouillon-10.md`, car `10` contient deux caractères et `?` n'en accepte qu'un.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : motif sans résultat, guillemets et espaces">
+
+Aïcha cherche d'éventuelles pages HTML dans le dossier. Elle essaie aussi par erreur de mettre des guillemets autour de `*.md` (sortie relevée le 18 décembre 2026) :
+
+```bash
+ls *.html
+ls "*.md"
+```
+
+```text
+ls: cannot access '*.html': No such file or directory
+```
+
+```text
+ls: cannot access '*.md': No such file or directory
+```
+
+Dans les deux cas, `ls` indique qu'aucun fichier ne s'appelle littéralement `*.html` ou `*.md`. Pour `*.html`, aucun fichier ne correspondait, donc `bash` a laissé le motif intact. Pour `"*.md"`, les guillemets ont bloqué l'expansion.
+
+Elle vérifie ensuite qu'un joker sans guillemets retrouve bien `fiche karite.md` malgré son espace (sortie relevée le 18 décembre 2026) :
+
+```bash
+ls -1 *karite*
+```
+
+```text
+fiche karite.md
+karite-a.md
+karite-b.md
+karite-c.md
+```
+
+Le motif `*karite*` correspond à tout nom contenant le mot `karite`, même avec des espaces ou des tirets.
+
+</Exemple>
+
+<Erreur titre="Aucun fichier trouvé alors que le dossier en contient">
+
+**Symptôme** : `ls "*.md"` ou `mv *.md archives/` affiche `No such file or directory`, alors que des fichiers `.md` existent.
+
+**Cause** : Soit tu as entouré le joker de guillemets (`"*.md"`), ce qui bloque l'expansion. Soit les fichiers sont dans un sous-dossier, et `*` ne traverse pas `/`.
+
+**Correction** : Retire les guillemets autour du joker et précise le sous-dossier dans le motif si besoin :
+
+```bash
+mv pages/*.md archives/
+```
+
+</Erreur>
+
+<Erreur titre="Supprimer tout le dossier à cause d'un espace avant *">
+
+**Symptôme** : Tu tapes `rm brouillon- *` avec un espace devant l'étoile au lieu de `rm brouillon-*`. Tous les fichiers du dossier disparaissent.
+
+**Cause** : À cause de l'espace, `bash` voit deux arguments séparés : `brouillon-` et `*`. Or `*` correspond à *tous* les fichiers visibles du dossier courant.
+
+**Correction** : Vérifie toujours le résultat avec `ls` avant d'utiliser `rm`, et relis ta commande avant d'appuyer sur Entrée :
+
+```bash
+ls brouillon-*
+rm brouillon-*
+```
+
+</Erreur>
+
+<MiniExercice id="jokers-1">
+
+Le dossier du site contient exactement six éléments : `index.md`, `karite-1.md`, `karite-2.md`, `karite-10.md`, `prix.py` et `.gitignore`.
+
+Sans lancer de terminal, écris la liste exacte des fichiers sélectionnés par chacun de ces quatre motifs :
+
+1. `*.md`
+2. `karite-?.md`
+3. `karite-[12].md`
+4. `*`
+
+<Solution>
+
+1. `*.md` : `index.md`, `karite-1.md`, `karite-10.md`, `karite-2.md`. Tous les fichiers finissant par `.md` sont pris, triés par ordre alphabétique (`10` vient avant `2`).
+2. `karite-?.md` : `karite-1.md` et `karite-2.md`. Le `?` remplace exactement un caractère, donc `karite-10.md` est exclu.
+3. `karite-[12].md` : `karite-1.md` et `karite-2.md`. Les crochets acceptent `1` ou `2` sur un seul caractère.
+4. `*` : `index.md`, `karite-1.md`, `karite-10.md`, `karite-2.md`, `prix.py`. Le fichier caché `.gitignore` est ignoré car il commence par un point.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="jokers-2">
+
+Le dossier d'Aïcha contient `karite-a.md`, `karite-b.md`, `karite-c.md`, `brouillon-1.md`, `brouillon-2.md` et `brouillon-final.md`.
+
+Elle veut copier `karite-a.md` et `karite-b.md` dans un dossier `sauvegarde/`. Elle veut ensuite supprimer `brouillon-1.md` et `brouillon-2.md` sans toucher à `brouillon-final.md`.
+
+Écris dans l'ordre les commandes sûres qu'elle doit taper dans `bash`, en incluant la vérification avant suppression.
+
+<Solution>
+
+```bash
+mkdir -p sauvegarde
+cp karite-[ab].md sauvegarde/
+ls brouillon-?.md
+rm brouillon-?.md
+```
+
+Raisonnement :
+
+- `karite-[ab].md` cible uniquement `karite-a.md` et `karite-b.md`, sans prendre `karite-c.md`.
+- `ls brouillon-?.md` vérifie que seuls `brouillon-1.md` et `brouillon-2.md` seront ciblés (`brouillon-final.md` a cinq caractères après le tiret).
+- Une fois la liste vérifiée, `rm brouillon-?.md` supprime uniquement ces deux fichiers (le motif `brouillon-[12].md` est aussi valide).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le shell (`bash`) remplace les jokers par la liste triée des fichiers correspondants avant d'exécuter la commande.
+- `*` remplace zéro ou plusieurs caractères et `?` remplace un seul caractère.
+- `[abc]` ou `[a-z]` remplace un caractère parmi ceux indiqués.
+- `*` ne traverse pas les sous-dossiers (`/`) et ignore les fichiers cachés commençant par un point (`.`).
+- Ne mets pas de guillemets autour d'un joker, sinon tu désactives son expansion.
+- Teste toujours ton motif avec `ls` avant de lancer `rm`.
+
+</Notion>
+
+[^bash-filename-expansion]: Free Software Foundation (GNU Project), [« Filename Expansion (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Filename-Expansion.html) (anglais), consultée le 18 décembre 2026.
+[^bash-shell-expansions]: Free Software Foundation (GNU Project), [« Shell Expansions (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Expansions.html) (anglais), consultée le 18 décembre 2026.
+[^bash-pattern-matching]: Free Software Foundation (GNU Project), [« Pattern Matching (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Pattern-Matching.html) (anglais), consultée le 18 décembre 2026.
+[^bash-double-quotes]: Free Software Foundation (GNU Project), [« Double Quotes (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Double-Quotes.html) (anglais), consultée le 18 décembre 2026.
+[^tlcl-manipulating-files]: William E. Shotts, Jr., [« Learning the shell - Lesson 5: Manipulating Files »](https://linuxcommand.org/lc3_lts0050.php) (anglais), consultée le 18 décembre 2026.

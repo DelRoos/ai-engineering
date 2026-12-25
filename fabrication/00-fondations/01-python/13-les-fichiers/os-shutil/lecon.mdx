@@ -1,0 +1,265 @@
+<Notion id="os-shutil" titre="Parcourir et organiser des dossiers : os et shutil">
+
+Au marché de Sandaga, à Dakar, Fatou et son neveu Ibrahima notent chaque jour leurs ventes de beignets. Ils enregistrent tout dans des fichiers texte. Au bout de trois mois, le dossier principal contient près de cent reçus mélangés. Ibrahima veut créer des sous-dossiers par mois, classer les fichiers et supprimer les brouillons inutiles. Tu sais déjà lire, écrire et désigner un chemin avec `pathlib`. Il te manque maintenant les outils pour parcourir des dossiers, copier des fichiers, les déplacer et les supprimer automatiquement.
+
+En Python, ces tâches se partagent entre deux modules de la bibliothèque standard : `os` et `shutil`. Le module `os` fournit des fonctions portables pour interagir avec le système d'exploitation[^python-doc-os]. Il gère les gestes simples sur un fichier ou un dossier. Le module `shutil` (*shell utilities*) fournit des opérations de haut niveau sur des fichiers ou des dossiers entiers[^python-doc-shutil]. Dans la réserve de Fatou au marché, `os` est l'employé qui lit l'étiquette d'une étagère. Il sait aussi ouvrir une boîte neuve ou jeter un papier isolé. De son côté, `shutil` est le manutentionnaire qui duplique une caisse avec sa date ou vide toute une travée.
+
+![Schéma montrant les trois couches : pathlib.Path pour construire et tester des chemins, avec des flèches vers os (listdir, walk, makedirs, remove) et shutil (copy, copy2, move, rmtree)](./assets/os-shutil-schema.svg)
+
+### Lister un dossier ou parcourir une arborescence
+
+Pour voir le contenu d'un dossier sans descendre dans ses sous-dossiers, utilise `os.listdir(chemin)`. Cette fonction renvoie une liste des noms présents dans ce dossier[^python-doc-os]. L'ordre de cette liste est arbitraire et dépend du système de fichiers[^python-doc-os]. Elle ne contient jamais les entrées spéciales `.` (dossier courant) ni `..` (dossier parent)[^python-doc-os]. Sans argument, `os.listdir()` liste le dossier de travail courant[^python-doc-os].
+
+Tu peux passer à `os.listdir()` une chaîne `str` ou un objet **path-like**[^python-doc-os]. Un objet path-like représente un chemin système, comme un `Path` de `pathlib`. Quand tu passes une chaîne `str` ou un `Path`, `os.listdir()` te renvoie des chaînes `str`[^python-doc-os]. Si tu passes un chemin de type `bytes`, la fonction renvoie des noms de type `bytes`[^python-doc-os]. Dans tous les cas, elle ne renvoie que les noms simples, sans le chemin du dossier parent.
+
+Quand tes fichiers sont rangés dans plusieurs niveaux de sous-dossiers, `os.listdir()` ne suffit plus. Une telle hiérarchie de dossiers imbriqués s'appelle une **arborescence** (*directory tree*). Pour l'explorer en entier, tu appelles `os.walk(racine)`[^python-doc-os]. À chaque dossier visité, `os.walk()` produit un tuple de trois éléments : `(dirpath, dirnames, filenames)`[^python-doc-os]. Le premier élément, `dirpath`, est le chemin du dossier en cours. Le deuxième, `dirnames`, est la liste de ses sous-dossiers. Le troisième, `filenames`, est la liste de ses fichiers.
+
+Attention à un détail essentiel : `dirnames` et `filenames` ne contiennent que des noms courts, sans chemin complet[^python-doc-os]. Pour obtenir le chemin complet d'un fichier, colle `dirpath` et le nom avec `os.path.join(dirpath, name)`[^python-doc-os]. Tu peux aussi écrire `Path(dirpath) / name`. Par défaut (`topdown=True`), `os.walk()` visite d'abord un dossier avant d'entrer dans ses sous-dossiers[^python-doc-os]. Grâce à cet ordre, tu peux retirer un nom de `dirnames` en place pour ignorer ce sous-dossier[^python-doc-os].
+
+### Créer des dossiers sans erreur avec `os.makedirs()`
+
+Avant de ranger les reçus de Fatou par année et par mois, il faut créer les dossiers cibles. La fonction `os.makedirs(chemin)` crée le dossier final et tous les dossiers intermédiaires qui manquent[^python-doc-os]. Par exemple, créer `archives/2026/novembre` fabrique `archives`, puis `2026`, puis `novembre` en un seul appel.
+
+Par défaut, le paramètre `exist_ok` de `os.makedirs()` vaut `False`[^python-doc-os]. Si le dossier existe déjà, Python lève une exception `FileExistsError` et stoppe le script[^python-doc-os]. Pour éviter ce blocage quand tu relances un script, passe `exist_ok=True`. Python vérifie alors que le dossier existe et continue sans erreur.
+
+<Exemple titre="Créer une arborescence et la parcourir">
+
+Ici, `tempfile.TemporaryDirectory()` crée un dossier provisoire qui s'efface tout seul à la fin du bloc `with`. Pour obtenir un affichage identique sous Windows et sous Linux, nous convertissons chaque chemin relatif avec `.as_posix()`.
+
+```python title="parcourir_dossiers.py"
+import os
+from pathlib import Path
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    # Création de deux niveaux de dossiers en une seule instruction
+    nov_dir = os.path.join(work_dir, "ventes", "2026-11")
+    os.makedirs(nov_dir, exist_ok=True)
+
+    # Création de deux fichiers factices dans ce dossier
+    for name in ("recu_01.txt", "recu_02.txt"):
+        file_path = os.path.join(nov_dir, name)
+        with open(file_path, "w", encoding="utf-8") as f:
+            f.write("Beignets : 1500 FCFA\n")
+
+    print("Contenu de work_dir :", os.listdir(work_dir))
+
+    # Parcours complet de l'arborescence avec affichage portable
+    for dirpath, dirnames, filenames in os.walk(work_dir):
+        rel_dir = Path(dirpath).relative_to(work_dir).as_posix()
+        print("Dossier :", rel_dir, "| sous-dossiers :", sorted(dirnames), "| fichiers :", sorted(filenames))
+```
+
+```text
+Contenu de work_dir : ['ventes']
+Dossier : . | sous-dossiers : ['ventes'] | fichiers : []
+Dossier : ventes | sous-dossiers : ['2026-11'] | fichiers : []
+Dossier : ventes/2026-11 | sous-dossiers : [] | fichiers : ['recu_01.txt', 'recu_02.txt']
+```
+
+</Exemple>
+
+La sortie montre bien la différence entre les deux fonctions. `os.listdir(work_dir)` ne voit que `'ventes'`, au premier niveau. En revanche, `os.walk(work_dir)` descend jusqu'à `ventes/2026-11` et liste les deux reçus.
+
+### Copier et déplacer avec `shutil`
+
+Le module `os` ne propose pas de fonction simple pour copier un fichier : c'est le rôle de `shutil`[^python-doc-shutil]. Pour copier un fichier `src` vers une destination `dst`, tu as le choix entre `shutil.copy()` et `shutil.copy2()`[^python-doc-shutil].
+
+Avec `shutil.copy(src, dst)`, Python copie le contenu du fichier et ses permissions, puis renvoie le nouveau chemin[^python-doc-shutil]. Si `dst` est un dossier existant, la copie garde le même nom dans ce dossier[^python-doc-shutil]. Si `dst` désigne un fichier déjà présent, celui-ci est remplacé sans avertissement[^python-doc-shutil]. En revanche, `shutil.copy()` ne conserve pas les **métadonnées** (*metadata*) du fichier[^python-doc-shutil]. Les métadonnées sont les informations annexes du fichier, comme les dates de création et de modification.
+
+Pour garder un maximum de métadonnées lors d'une sauvegarde, utilise plutôt `shutil.copy2(src, dst)`[^python-doc-shutil]. Elle fonctionne comme `shutil.copy()`, mais tente en plus de recopier les métadonnées du fichier d'origine[^python-doc-shutil]. Aucune des deux fonctions ne copie toutes les métadonnées système[^python-doc-shutil]. Sous Windows comme sous Linux, le propriétaire ou les droits avancés (ACL, listes de contrôle d'accès) ne sont pas recopiés[^python-doc-shutil].
+
+Pour déplacer un fichier ou tout un dossier, appelle `shutil.move(src, dst)`[^python-doc-shutil]. Si `dst` est un dossier existant, `src` est déplacé dedans, si le nom n'y existe pas déjà[^python-doc-shutil]. En interne, `shutil.move()` essaie un renommage rapide (`os.rename()`) sur le même système de fichiers (ou partition)[^python-doc-shutil]. Si le renommage échoue (entre deux systèmes de fichiers distincts), Python copie avec `copy2()` par défaut puis supprime l'original[^python-doc-shutil].
+
+### Supprimer prudemment : `os.remove()` et `shutil.rmtree()`
+
+Pour effacer un fichier isolé, utilise `os.remove(chemin)`[^python-doc-os]. Si le fichier n'existe pas, Python lève une exception `FileNotFoundError`[^python-doc-os]. Si tu passes un dossier à `os.remove()`, Python refuse et lève une erreur `OSError`[^python-doc-os].
+
+Pour effacer un dossier vide, il existe `os.rmdir()`[^python-doc-os]. Dès qu'un dossier contient des fichiers ou des sous-dossiers, il faut appeler `shutil.rmtree(chemin)`[^python-doc-shutil]. Cette fonction supprime tout le dossier cible, ses sous-dossiers et tout leur contenu[^python-doc-shutil]. Son argument doit pointer vers un vrai dossier, pas vers un lien symbolique (raccourci vers un dossier)[^python-doc-shutil].
+
+Prends toujours une grande précaution avant de lancer `os.remove()` ou `shutil.rmtree()`. Contrairement à l'explorateur Windows, Python n'envoie rien à la corbeille : la suppression est définitive. C'est ici que l'analogie de la réserve s'arrête. Un employé hésite avant de jeter une caisse pleine, alors que `shutil.rmtree()` exécute l'ordre sans poser de question. Avant d'effacer des archives, fais une sauvegarde, vérifie que la copie s'ouvre bien, puis supprime l'original.
+
+<Exemple titre="Copier, déplacer et nettoyer une arborescence">
+
+Dans cet exemple, `os.path.basename()` extrait le nom du fichier ou du dossier à la fin d'un chemin.
+
+```python title="organiser_ventes.py"
+import os
+import shutil
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    inbox_dir = os.path.join(work_dir, "vrac")
+    temp_dir = os.path.join(work_dir, "tampon")
+    archive_dir = os.path.join(work_dir, "archives", "2026-11")
+    for folder in (inbox_dir, temp_dir, archive_dir):
+        os.makedirs(folder, exist_ok=True)
+
+    receipt = os.path.join(inbox_dir, "ventes_15_nov.txt")
+    draft = os.path.join(inbox_dir, "brouillon.txt")
+    temp_note = os.path.join(temp_dir, "essai.txt")
+    for path in (receipt, draft, temp_note):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("Total jour : 18500 FCFA\n")
+
+    # Sauvegarde du reçu vers les archives
+    backup_path = shutil.copy2(receipt, archive_dir)
+    print("Copie créée :", os.path.basename(backup_path))
+
+    # Suppression d'un fichier isolé
+    os.remove(draft)
+    print("Dans vrac après remove :", os.listdir(inbox_dir))
+
+    # Déplacement du dossier complet vers archives
+    moved_dir = shutil.move(inbox_dir, archive_dir)
+    print("Dossier déplacé :", os.path.basename(moved_dir))
+
+    # Suppression complète du dossier temporaire non vide
+    shutil.rmtree(temp_dir)
+    print("Dans work_dir après rmtree :", sorted(os.listdir(work_dir)))
+```
+
+```text
+Copie créée : ventes_15_nov.txt
+Dans vrac après remove : ['ventes_15_nov.txt']
+Dossier déplacé : vrac
+Dans work_dir après rmtree : ['archives']
+```
+
+</Exemple>
+
+### Choisir entre `pathlib`, `os` et `shutil`
+
+Dans la leçon précédente, tu as découvert `pathlib` et sa classe `Path`. Pourquoi garder `os` et `shutil` en plus de `pathlib` ? D'abord, `pathlib` remplace les fonctions simples de `os` : `Path.iterdir()` correspond à `os.listdir()`, `Path.mkdir(parents=True, exist_ok=True)` à `os.makedirs()`, et `Path.unlink()` à `os.remove()`. Pour construire et tester des chemins, `pathlib` est plus lisible.
+
+Cependant, `pathlib` dépend de la version de Python utilisée. La méthode `Path.walk()` n'existe qu'à partir de Python 3.12[^python-doc-pathlib]. Les méthodes `Path.copy()` et `Path.move()` n'arrivent qu'en Python 3.14[^python-doc-pathlib]. Comme la formation cible Python 3.11 et plus, tu dois connaître `os.walk()` et `shutil`. C'est `shutil` qui gère la copie, le déplacement et la suppression d'un dossier non vide avec `shutil.rmtree()`. De plus, beaucoup de scripts existants utilisent `os.listdir()`, `os.walk()` et `os.makedirs()`. La bonne habitude est de combiner les deux outils. Construis tes chemins avec `pathlib.Path`, puis passe-les directement à `shutil.copy2()`, `shutil.move()` ou `shutil.rmtree()`[^python-doc-shutil]. Toutes ces fonctions acceptent des objets path-like[^python-doc-shutil].
+
+<Erreur titre="FileExistsError avec os.makedirs()">
+
+**Symptôme** : ton script plante au deuxième lancement avec `FileExistsError: [Errno 17] File exists: '...'`.
+
+**Cause** : par défaut, `os.makedirs(dossier)` a `exist_ok=False`[^python-doc-os]. Dès que le dossier existe déjà, Python refuse de continuer.
+
+**Correction** : ajoute `exist_ok=True` dans l'appel (`os.path.isdir()` vérifie ensuite que le dossier existe) :
+
+```python title="creer_dossier_sur.py"
+import os
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    target = os.path.join(work_dir, "rapports", "dakar")
+    os.makedirs(target, exist_ok=True)
+    # Un second appel identique ne lève aucune erreur
+    os.makedirs(target, exist_ok=True)
+    print("Dossier prêt :", os.path.isdir(target))
+```
+
+```text
+Dossier prêt : True
+```
+
+</Erreur>
+
+<Erreur titre="OSError quand on passe un dossier à os.remove()">
+
+**Symptôme** : Python lève une `OSError` quand tu appelles `os.remove()` sur un dossier. Sous Windows, tu obtiens `PermissionError` ; sous Linux ou WSL, tu obtiens `IsADirectoryError`.
+
+**Cause** : `os.remove()` ne supprime que des fichiers[^python-doc-os]. Sur un dossier, il lève une `OSError`[^python-doc-os].
+
+{/* ne pas exécuter : l'exception varie entre Windows (PermissionError) et Linux (IsADirectoryError) */}
+
+```python title="erreur_remove_dossier.py"
+import os
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    folder = os.path.join(work_dir, "a_supprimer")
+    os.makedirs(folder)
+    os.remove(folder)
+```
+
+```text
+PermissionError: [WinError 5] Access is denied: '...'
+```
+
+**Correction** : vérifie d'abord avec `os.path.isfile()` si la cible est un fichier. Sinon, appelle `shutil.rmtree()` pour effacer le dossier et son contenu[^python-doc-shutil].
+
+```python title="supprimer_dossier_sur.py"
+import os
+import shutil
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    folder = os.path.join(work_dir, "a_supprimer")
+    os.makedirs(folder)
+    if os.path.isdir(folder):
+        shutil.rmtree(folder)
+    print("Dossier encore présent :", os.path.exists(folder))
+```
+
+```text
+Dossier encore présent : False
+```
+
+</Erreur>
+
+<MiniExercice id="os-shutil-1">
+
+Écris un court script autonome dans un dossier temporaire `tempfile.TemporaryDirectory()`. Crée la hiérarchie `archives/2026/decembre` avec `os.makedirs()` sans erreur si le dossier existe déjà. Affiche ensuite la liste renvoyée par `os.listdir()` sur `archives`.
+
+<Solution>
+
+Passe `exist_ok=True` à `os.makedirs()` pour créer les trois niveaux sans erreur au second passage. Appelle ensuite `os.listdir()` sur le dossier `archives`.
+
+```python title="exo_makedirs.py"
+import os
+import tempfile
+
+with tempfile.TemporaryDirectory() as work_dir:
+    dec_dir = os.path.join(work_dir, "archives", "2026", "decembre")
+    os.makedirs(dec_dir, exist_ok=True)
+    os.makedirs(dec_dir, exist_ok=True)
+
+    archives_dir = os.path.join(work_dir, "archives")
+    print(os.listdir(archives_dir))
+```
+
+```text
+['2026']
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="os-shutil-2">
+
+Ibrahima doit automatiser trois actions sur les fichiers de la boutique de Fatou :
+
+1. Sauvegarder le fichier `ventes_jour.txt` dans le dossier `sauvegardes` en conservant sa date de modification.
+2. Déplacer tout le dossier `octobre` vers le dossier `archives`.
+3. Supprimer définitivement le dossier temporaire `brouillons` qui contient encore 12 fichiers.
+
+Quelle fonction précise de `os` ou `shutil` doit-il choisir pour chaque action, et pourquoi ?
+
+<Solution>
+
+1. `shutil.copy2("ventes_jour.txt", "sauvegardes")` : contrairement à `shutil.copy()`, `copy2()` tente de conserver aussi les métadonnées comme la date de modification[^python-doc-shutil].
+2. `shutil.move("octobre", "archives")` : cette fonction déplace un dossier entier dans un dossier existant[^python-doc-shutil]. Sur le même système de fichiers, elle renomme rapidement ; sinon, elle copie puis supprime l'original[^python-doc-shutil].
+3. `shutil.rmtree("brouillons")` : `os.remove()` ne supprime que des fichiers et `os.rmdir()` exige un dossier vide[^python-doc-os]. Seul `shutil.rmtree()` efface un dossier non vide et tout son contenu[^python-doc-shutil]. Vérifie bien la cible avant de lancer, car il n'y a pas de corbeille.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `os.listdir()` liste un seul niveau dans un ordre arbitraire ; `os.walk()` parcourt toute une arborescence en produisant `(dirpath, dirnames, filenames)`.
+- `os.makedirs(chemin, exist_ok=True)` crée les dossiers intermédiaires manquants sans lever `FileExistsError` si la cible existe déjà.
+- `shutil.copy()` copie le contenu et les permissions d'un fichier ; `shutil.copy2()` tente aussi de préserver les métadonnées comme les dates.
+- `shutil.move()` déplace fichiers et dossiers ; `os.remove()` supprime un fichier ; `shutil.rmtree()` efface définitivement tout un dossier non vide.
+- Utilise `pathlib.Path` pour les chemins et `os.walk()` dès Python 3.11. Emploie `shutil` pour copier, déplacer ou supprimer un dossier non vide.
+
+</Notion>
+
+[^python-doc-os]: Python Software Foundation, [« os — Miscellaneous operating system interfaces — Python 3.15.3 documentation »](https://docs.python.org/3/library/os.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-shutil]: Python Software Foundation, [« shutil — High-level file operations — Python 3.15.3 documentation »](https://docs.python.org/3/library/shutil.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-pathlib]: Python Software Foundation, [« pathlib — Object-oriented filesystem paths — Python 3.15.3 documentation »](https://docs.python.org/3/library/pathlib.html) (anglais), consultée le 16 décembre 2026.

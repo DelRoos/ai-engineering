@@ -11,7 +11,7 @@ Chrome installé, sur un téléphone d'entrée de gamme (360 × 740) et sur un o
 - les sources apparaissent en bas de page et chaque renvoi y mène ;
 - les images se chargent et ont un texte alternatif ;
 - le poids de la page reste raisonnable pour une connexion lente.
-Les captures (pleine page et par écran) sont gardées dans le dépôt de fabrication, pour la relecture.
+Les captures (pleine page et par écran) sont gardées dans le dossier `fabrication/`, pour la relecture.
 
 Usage :
     python outils/production/visuel.py <module> [--chapitre N] [--url http://localhost:3000]

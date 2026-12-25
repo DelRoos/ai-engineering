@@ -12,7 +12,7 @@ pip install -r outils/production/requirements.txt   # playwright (pilote le Chro
 cd plateforme && npm ci                               # pour la compilation MDX et les tests visuels
 ```
 
-Le dépôt de fabrication est attendu à côté du dépôt de la formation (`../ai-engineer-fabrication`),
+Les traces de fabrication sont écrites dans le dossier `fabrication/` du dépôt,
 ou à l'endroit indiqué par la variable `AI_ENGINEER_FABRICATION`.
 
 ## Fichiers
@@ -22,7 +22,7 @@ ou à l'endroit indiqué par la variable `AI_ENGINEER_FABRICATION`.
 | `produire.py` | Pilote une tâche : consigne, appel à Gemini en session neuve (`agy -p`, sans aucune commande permise), lecture des pages, contrôles, corrections (3 essais), état, trace. `--moteur gemini-cli` reste possible. |
 | `consignes/` | Ce que reçoit Gemini : `commun.md` (rôle, règles, journal) puis la tâche (`recherche`, `extraction`, `plan`, `redaction`, `chapitre`, `exercice`, `qcm`) et, en cas d'échec, `correction.md`. |
 | `politique-gemini.toml` | Pour le moteur `gemini-cli` seulement : ce que Gemini a le droit de faire : lire et écrire des fichiers, chercher sur le web, lancer `lire_page.py`, les outils de contrôle, pytest et ruff. Tout le reste est refusé, y compris `web_fetch` (il résume au lieu de donner le texte exact). |
-| `lire_page.py` | Lit une page (HTML ou PDF) et en garde le texte exact dans `ai-engineer-fabrication/pages/`. |
+| `lire_page.py` | Lit une page (HTML ou PDF) et en garde le texte exact dans `fabrication/pages/`. |
 | `sources.py` | Contrôle `sources.yaml` et son usage : sources lues, citations retrouvées mot pour mot, renvois, plagiat, faits datés sans renvoi. |
 | `tableau_faits.py` | Prépare la relecture expert : chaque phrase sourcée face aux citations les plus proches de sa source, termes en gras hors glossaire, sorties sans date. Écrit `audits/tableau-faits.md`. |
 | `traces.py` | Analyse le raisonnement de Gemini : pages lues, recherches, commandes refusées, doutes, appels à sa mémoire, contournements, journal, corrections. |
@@ -44,7 +44,7 @@ python outils/production/produire.py 0.0 qcm 1             # QCM du chapitre
 
 ## Ce qui est gardé pour chaque leçon
 
-Dans `ai-engineer-fabrication/<étape>/<module>/<NN-chapitre>/<id-leçon>/` :
+Dans `fabrication/<étape>/<module>/<NN-chapitre>/<id-leçon>/` :
 `candidats.yaml`, `pages.yaml` et `pages/` (texte exact des pages lues), `sources.yaml`, `plan.yaml`,
 `journal.md`, `lecon.mdx`, `brouillons/vN.mdx`, `traces/<étape>-<essai>.{consigne.md, stream.jsonl,
 conversation.db}` (conversation complète d'Antigravity), `audits/<étape>-<essai>.yaml`.

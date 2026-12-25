@@ -1,0 +1,301 @@
+<Notion id="fonction-argument" titre="Passer une fonction à une autre fonction">
+
+Au marché de Sandaga, à Dakar, Fatou prépare ses comptes du soir. Certains jours, elle accorde une remise de 10 % aux clients fidèles. D'autres jours, elle ajoute 200 FCFA de livraison par commande. Parfois, elle applique une taxe de 5 % sur les gros paniers.
+
+Tu sais déjà écrire une boucle `for` pour modifier une liste de prix. Mais vas-tu copier la même boucle pour chaque nouvelle règle de calcul ? Non, car tu répéterais toujours la même logique de parcours. Et si tu trouves une erreur dans cette boucle, tu devras la corriger partout.
+
+La solution consiste à séparer le parcours de la règle de calcul. Tu écris une seule fonction qui parcourt la liste. Ensuite, tu lui donnes en argument la fonction qui contient le calcul voulu.
+
+### Une fonction est un objet en Python
+
+En Python, tout ce que tu manipules en mémoire est un objet. Un nombre entier est un objet, une chaîne de caractères aussi. Une fonction suit exactement la même règle.
+
+Quand tu écris `def apply_discount(price):`, Python fabrique un objet fonction en mémoire. Il attache ensuite le nom `apply_discount` à cet objet[^python-doc-controlflow-en]. Ce nom fonctionne donc comme une étiquette posée sur une boîte à outils.
+
+Tu peux coller une seconde étiquette sur cette même boîte. Si tu écris `promo = apply_discount`, Python n'exécute rien. Il fait simplement pointer la variable `promo` vers la même fonction[^python-doc-controlflow-en]. Tu peux alors appeler `promo(1000)` et obtenir `900`.
+
+Mieux encore, tu peux ranger ces objets fonction dans une liste ou dans un dictionnaire. Par exemple, Fatou peut créer un dictionnaire `rules = {"remise": apply_discount, "livraison": add_delivery}`. Quand un client choisit une option, le programme pioche la bonne fonction dans le dictionnaire et l'exécute.
+
+### Sans parenthèses ou avec parenthèses : tout change
+
+C'est le point le plus important de cette leçon. Le rôle des parenthèses `()` change complètement ce que Python fait à cet endroit du programme :
+
+- *Sans parenthèses* (`apply_discount`) : tu désignes l'objet fonction lui-même. Tu le passes comme une donnée, sans l'exécuter. Si tu l'affiches avec `print(apply_discount)`, Python écrit quelque chose comme `<function apply_discount at 0x...>`.
+- *Avec parenthèses* (`apply_discount(1000)`) : tu demandes à Python d'exécuter la fonction tout de suite. Python entre dans la fonction, fait le calcul, puis te renvoie le résultat (`900`).
+
+Imagine une presse à huile au marché. La machine fait toujours le même travail : elle presse les sacs qu'on lui donne. Mais tu peux glisser dedans différentes grilles selon le grain.
+
+La presse est la fonction principale qui gère la boucle. La grille interchangeable est la fonction passée en argument. Tu donnes la grille *sans la faire tourner* avant l'heure. Une fois dedans, la presse l'utilise sur chaque sac.
+
+Où cette image s'arrête-t-elle ? Une grille en métal est figée, alors qu'une fonction Python peut contenir n'importe quelle logique. Tu peux même passer une fonction anonyme `lambda` fabriquée sur place pour un besoin ponctuel.
+
+![Schéma en trois étapes : d'abord l'appel apply_rule(prices, discount) sans parenthèses sur discount, puis la réception dans def apply_rule(items, rule) où rule désigne discount, et enfin l'exécution rule(item) dans la boucle](./assets/fonction-argument-schema.svg)
+
+### Écrire sa propre fonction qui reçoit une fonction
+
+Une fonction qui accepte une autre fonction en paramètre porte un nom précis. On l'appelle une **fonction d'ordre supérieur** (*higher-order function*). La fonction que tu lui confies s'appelle souvent un **callback** (en français : fonction de rappel, prononcé « kôl-bak »).
+
+Pourquoi ce nom de rappel ? Parce que tu donnes ton outil à la fonction principale, puis elle « rappelle » cet outil au moment utile. Tu ne contrôles pas l'instant exact de chaque appel, c'est la boucle interne qui s'en charge.
+
+Comment l'écrire en pratique ? Tu crées un paramètre normal, par exemple `rule`. Pour Python, ce paramètre est une variable comme les autres. Dans le corps de ta fonction, tu ajoutes simplement `()` après `rule` pour l'appeler sur chaque élément.
+
+Python remplace alors `rule(item)` par la fonction reçue lors de l'appel. Si tu as passé `apply_discount`, il exécute `apply_discount(item)`. Si tu as passé `add_delivery`, il exécute `add_delivery(item)`.
+
+<Exemple titre="Appliquer différentes règles aux paniers de Fatou">
+
+```python title="regles_prix.py"
+def apply_discount(price):
+    # Appliquer une remise de 10 %
+    return int(price * 0.9)
+
+
+def add_delivery(price):
+    # Ajouter 200 FCFA de livraison
+    return price + 200
+
+
+def apply_rule(prices, rule):
+    # Parcourir les prix et appliquer la fonction reçue
+    updated = []
+    for price in prices:
+        updated.append(rule(price))
+    return updated
+
+
+orders = [1000, 2500, 4000]
+
+# On passe les fonctions sans parenthèses
+print("Remise :", apply_rule(orders, apply_discount))
+print("Livraison :", apply_rule(orders, add_delivery))
+print("Taxe 5 % :", apply_rule(orders, lambda p: int(p * 1.05)))
+```
+
+```text
+Remise : [900, 2250, 3600]
+Livraison : [1200, 2700, 4200]
+Taxe 5 % : [1050, 2625, 4200]
+```
+
+La fonction `apply_rule` reste identique pour les trois cas. Seule la fonction passée en second argument change le résultat produit. Tu peux aussi vérifier que `orders` n'a pas été modifiée : une nouvelle liste est renvoyée.
+
+</Exemple>
+
+### Des fonctions intégrées qui attendent une fonction : sorted, min et max
+
+Tu connais déjà `sorted()` pour trier une liste. Les fonctions `sorted()`, `min()` et `max()` sont elles aussi des fonctions d'ordre supérieur. Elles possèdent toutes un paramètre nommé `key`[^python-doc-sorting-en].
+
+Par défaut, `key` vaut `None` et Python compare les éléments directement[^python-doc-builtins-en]. Cela suffit pour trier des nombres ou des mots simples. Mais que faire si chaque élément est un dictionnaire de vente ou un tuple ? Python ne sait pas tout seul quel champ comparer.
+
+Si tu passes une fonction à `key=`, Python change sa façon de comparer. Il appelle ta fonction *exactement une fois* sur chaque élément pour obtenir sa clé de comparaison[^python-doc-sorting-en]. Ensuite, il trie ou cherche le minimum et le maximum d'après ces clés calculées.
+
+Attention à deux détails importants. D'abord, `sorted()`, `min()` et `max()` te renvoient toujours l'élément d'origine, jamais la clé calculée. Ensuite, le paramètre `key=` doit toujours être passé par son nom[^python-doc-builtins-en]. Écrire `sorted(sales, total_revenue)` sans `key=` déclenche une erreur.
+
+Pour `min()` et `max()`, pense aussi au paramètre nommé `default=`. Si la liste passée est vide et que `default=` manque, Python lève une erreur `ValueError`[^python-doc-builtins-en]. Donner une valeur de repli évite que ton script plante sur une journée sans vente.
+
+<Exemple titre="Classer les ventes quotidiennes avec sorted, min et max">
+
+```python title="bilan_ventes.py"
+def total_revenue(day_record):
+    # Calculer la recette : quantité multipliée par le prix unitaire
+    return day_record["qty"] * day_record["unit_price"]
+
+
+sales = [
+    {"day": "lundi", "qty": 40, "unit_price": 100},
+    {"day": "mardi", "qty": 25, "unit_price": 150},
+    {"day": "mercredi", "qty": 55, "unit_price": 100},
+]
+
+# Trier du plus petit chiffre d'affaires au plus grand
+ordered = sorted(sales, key=total_revenue)
+print("Ordre croissant :", [item["day"] for item in ordered])
+
+# Trouver la meilleure et la pire journée
+best = max(sales, key=total_revenue)
+worst = min(sales, key=total_revenue)
+print("Meilleur jour :", best["day"], total_revenue(best), "FCFA")
+print("Plus faible jour :", worst["day"], total_revenue(worst), "FCFA")
+```
+
+```text
+Ordre croissant : ['mardi', 'lundi', 'mercredi']
+Meilleur jour : mercredi 5500 FCFA
+Plus faible jour : mardi 3750 FCFA
+```
+
+Python compare `4000`, `3750` et `5500` en interne. Pourtant, `max()` et `min()` renvoient bien les dictionnaires complets de mercredi et mardi.
+
+</Exemple>
+
+### Transformer et filtrer avec map et filter
+
+Python propose deux autres fonctions intégrées qui prennent une fonction en premier argument. La fonction `map(func, iterable)` applique `func` à chaque élément d'un itérable[^python-doc-builtins-en]. Elle sert à transformer toute une série de valeurs avec la même règle.
+
+La fonction `filter(func, iterable)` sélectionne les éléments qui réussissent un test[^python-doc-builtins-en]. Elle garde uniquement ceux pour lesquels `func(element)` est vrai. Une fonction d'un seul argument qui renvoie `True` ou `False` s'appelle un **prédicat** (*predicate*)[^python-doc-functional-en].
+
+Contrairement à `sorted()`, `map()` et `filter()` ne construisent pas une liste tout de suite. Elles renvoient un itérateur, qui calcule chaque valeur au moment où tu la demandes[^python-doc-builtins-en]. Pour voir toutes les valeurs d'un coup, tu dois les entourer de `list(...)` ou les parcourir avec `for`.
+
+En Python, une compréhension de liste reproduit le même effet que `map()` et `filter()`[^python-doc-functional-en]. Quand choisir l'un ou l'autre ? Si tu veux appeler une fonction déjà prête comme `int` ou `str.strip`, `map(int, texts)` est très court et clair. En revanche, dès que tu dois combiner transformation et condition, une compréhension de liste reste plus lisible.
+
+<Exemple titre="Nettoyer et filtrer des montants saisis avec map et filter">
+
+```python title="nettoyage_montants.py"
+def is_large_order(amount):
+    # Garder uniquement les commandes d'au moins 2 000 FCFA
+    return amount >= 2000
+
+
+raw_amounts = [" 1500 ", "2500", " 800", "4200 "]
+
+# Nettoyer les espaces puis convertir en entiers avec map
+cleaned = list(map(str.strip, raw_amounts))
+numbers = list(map(int, cleaned))
+
+# Filtrer les grosses commandes avec filter
+large_orders = list(filter(is_large_order, numbers))
+print("Montants convertis :", numbers)
+print("Grosses commandes :", large_orders)
+
+# Équivalent en compréhension de liste
+same_result = [int(item.strip()) for item in raw_amounts if int(item.strip()) >= 2000]
+print("Avec compréhension :", same_result)
+```
+
+```text
+Montants convertis : [1500, 2500, 800, 4200]
+Grosses commandes : [2500, 4200]
+Avec compréhension : [2500, 4200]
+```
+
+Ici, `str.strip` désigne la méthode `.strip()` du type `str`, que `map()` applique sur chaque chaîne de `raw_amounts`. Ensuite, `map(int, cleaned)` évite d'écrire une `lambda`. La compréhension de liste en bas donne exactement le même résultat final en une seule ligne.
+
+</Exemple>
+
+### Pièges fréquents avec les fonctions en argument
+
+<Erreur titre="TypeError: 'int' object is not callable">
+
+**Symptôme :** Python affiche `TypeError: 'int' object is not callable` (ou `float`, ou `NoneType`).
+
+```python title="erreur_parentheses.py"
+def get_length(word):
+    return len(word)
+
+
+words = ["bissap", "mil", "gingembre"]
+print(sorted(words, key=get_length("bissap")))
+```
+
+```text
+TypeError: 'int' object is not callable
+```
+
+**Cause :** Tu as mis des parenthèses après `get_length` dans `key=get_length("bissap")`. Python a donc exécuté la fonction tout de suite. Il a passé l'entier `6` à `key=` au lieu de la fonction. Sans argument, `key=get_length()` lèverait une `TypeError` pour argument manquant.
+
+**Correction :** Retire les parenthèses quand tu passes la fonction :
+
+```python title="correction_parentheses.py"
+def get_length(word):
+    return len(word)
+
+
+words = ["bissap", "mil", "gingembre"]
+print(sorted(words, key=get_length))
+```
+
+```text
+['mil', 'bissap', 'gingembre']
+```
+
+</Erreur>
+
+<Erreur titre="Afficher un objet map ou filter au lieu des valeurs">
+
+**Symptôme :** `print(map(int, ["100", "200"]))` affiche `<map object at 0x...>` au lieu de `[100, 200]`.
+
+**Cause :** `map()` et `filter()` renvoient un itérateur paresseux, pas une liste construite en mémoire[^python-doc-builtins-en].
+
+**Correction :** Convertis le résultat avec `list(...)`, parcours-le avec `for`, ou utilise une compréhension de liste.
+
+```python title="correction_map.py"
+texts = ["100", "200", "350"]
+values = list(map(int, texts))
+print(values)
+```
+
+```text
+[100, 200, 350]
+```
+
+</Erreur>
+
+<MiniExercice id="fonction-argument-1">
+
+Écris une fonction `transform_sales(amounts, operation)` qui applique la fonction `operation` à chaque montant de `amounts` et renvoie une nouvelle liste. Teste-la avec une fonction `add_fee(amount)` qui ajoute `500` FCFA à un montant.
+
+<Solution>
+
+```python title="exo_transform.py"
+def add_fee(amount):
+    # Ajouter 500 FCFA de frais fixes
+    return amount + 500
+
+
+def transform_sales(amounts, operation):
+    # Construire une nouvelle liste en appelant operation sur chaque montant
+    return [operation(amount) for amount in amounts]
+
+
+sales = [1500, 3000, 4500]
+print(transform_sales(sales, add_fee))
+```
+
+```text
+[2000, 3500, 5000]
+```
+
+**Raisonnement :** `transform_sales` reçoit la fonction `add_fee` sans parenthèses dans le paramètre `operation`. Dans la compréhension, `operation(amount)` l'exécute sur chaque élément et crée la nouvelle liste.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="fonction-argument-2">
+
+On te donne une liste de tuples `(produit, prix_fcfa, quantite)`. Utilise `max()` avec le paramètre `key=` pour trouver le tuple qui génère le plus grand chiffre d'affaires (`prix_fcfa * quantite`).
+
+<Solution>
+
+```python title="exo_max_ca.py"
+items = [
+    ("beignet", 100, 80),
+    ("bissap", 500, 25),
+    ("pain", 150, 40),
+]
+
+best_item = max(items, key=lambda item: item[1] * item[2])
+print(best_item)
+```
+
+```text
+('bissap', 500, 25)
+```
+
+**Raisonnement :** La fonction `lambda` calcule `500 * 25 = 12500` pour le bissap, `8000` pour les beignets et `6000` pour le pain. `max()` compare ces montants et renvoie le tuple gagnant en entier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- En Python, une fonction est un objet : son nom sans `()` désigne la fonction, avec `()` il l'exécute.
+- Pour passer une fonction en argument, écris son nom sans parenthèses (ou une expression `lambda`).
+- Dans une fonction d'ordre supérieur, le paramètre reçu s'appelle ensuite avec des parenthèses : `rule(item)`.
+- `sorted()`, `min()` et `max()` acceptent une fonction via `key=` pour choisir le critère de comparaison.
+- `map()` et `filter()` prennent une fonction et un itérable, mais une compréhension de liste est souvent plus lisible.
+
+</Notion>
+
+[^python-doc-controlflow-en]: Python Software Foundation, [« 4. More Control Flow Tools »](https://docs.python.org/3/tutorial/controlflow.html) (anglais), consultée le 6 décembre 2026.
+[^python-doc-sorting-en]: Python Software Foundation, [« Sorting Techniques »](https://docs.python.org/3/howto/sorting.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-builtins-en]: Python Software Foundation, [« Built-in functions »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 3 décembre 2026.
+[^python-doc-functional-en]: Python Software Foundation, [« Functional Programming HOWTO »](https://docs.python.org/3/howto/functional.html) (anglais), consultée le 9 décembre 2026.

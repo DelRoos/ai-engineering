@@ -1,0 +1,259 @@
+<Notion id="pep8-ruff" titre="Le style PEP 8, vérifié par ruff">
+
+Trois semaines après avoir écrit un script pour les comptes de Fatou, Ibrahima le rouvre. Il tombe sur des lignes de cent vingt caractères, des imports inutiles et des noms mélangés. Le programme fonctionne, mais sa relecture prend dix minutes au lieu de dix secondes.
+
+En Python, le code est lu bien plus souvent qu'il n'est écrit[^pep8]. Une équipe doit pouvoir relire un fichier sans effort. Python propose donc un guide de style officiel : **PEP 8**[^pep8]. Ce guide fixe la présentation du code et les conventions de nommage[^pep8].
+
+### Les règles essentielles de PEP 8
+
+PEP 8 vise deux objectifs : la **lisibilité** (*readability*) et la cohérence entre fichiers[^pep8]. Voici les règles que tu appliqueras dans chaque script :
+
+- L'**indentation** (*indentation*) : utilise toujours 4 espaces par niveau, jamais de tabulations mélangées[^pep8].
+- Longueur des lignes : PEP 8 recommande 79 caractères au plus pour le code, et 72 pour les commentaires[^pep8]. En équipe, un maximum jusqu'à 99 caractères reste toléré pour le code[^pep8].
+- Lignes vides : place deux lignes vides avant et après chaque fonction ou classe de haut niveau[^pep8]. À l'intérieur d'une classe, sépare les méthodes par une seule ligne vide[^pep8].
+- Espaces : évite les espaces superflus juste à l'intérieur des parenthèses, crochets ou accolades[^pep8]. Évite-les aussi avant une virgule, avant la parenthèse d'un appel, et avant deux-points hors *slicing*[^pep8].
+- Imports : place les imports en haut du fichier, en général sur des lignes séparées (ou `from mod import a, b`)[^pep8]. Classe-les en trois groupes séparés par une ligne vide : bibliothèque standard, tiers, puis modules locaux[^pep8].
+- Comparaisons à `None` : écris toujours `is None` ou `is not None`, jamais `== None` ni `!= None`[^pep8].
+
+Pourquoi imposer `is None` plutôt que `== None` ? En Python, `None` est un objet unique (*singleton*). L'opérateur `is` vérifie directement l'identité de cet objet. À l'inverse, l'opérateur `==` peut être redéfini par certaines bibliothèques, ce qui fausse parfois la comparaison[^ruff-e711].
+
+Pour le nommage, PEP 8 distingue quatre cas selon le rôle du nom :
+
+| Élément | Convention | Exemple |
+| --- | --- | --- |
+| Variable, fonction, méthode | **snake_case** (minuscules et tirets bas)[^pep8] | `total_sales`, `compute_total` |
+| Classe, exception | **CapWords** (majuscule à chaque mot)[^pep8] | `BeignetOrder`, `StockError` |
+| **Constante** (*constant*, valeur fixe du module) | Majuscules et tirets bas[^pep8] | `MAX_DISCOUNT`, `CURRENCY` |
+| Noms à éviter | Lettres isolées `l`, `O` ou `I`[^pep8] | Confondues avec `1` et `0` |
+
+### Linter et exécution : deux rôles bien séparés
+
+Quand tu lances `python3 script.py`, l'interpréteur vérifie la syntaxe, puis exécute tes instructions. Tant que la syntaxe est valide, Python ignore les lignes trop longues ou les imports inutilisés. Un programme qui tourne sans erreur peut donc rester sale et difficile à maintenir.
+
+Un **linter** (outil qui vérifie le style et repère des erreurs dans le code sans le lancer) fait l'inverse[^pep8]. Il pratique une **analyse statique** (*static analysis*) : il lit tes fichiers `.py` sans les exécuter. L'outil utilisé ici s'appelle **ruff** (un linter Python très rapide écrit en Rust, installable avec `pip`)[^ruff-overview].
+
+Pense à `ruff` comme à un correcteur d'orthographe et de mise en page sur un cahier de comptes. Il vérifie que les titres sont alignés et qu'aucune colonne ne déborde. En revanche, il ne refait pas tes additions. Vérifier que ta logique de calcul est juste reste le rôle des tests automatiques.
+
+### Vérifier et corriger avec `ruff check`
+
+Si `ruff` n'est pas encore dans ton `.venv` actif, installe-le avec `python -m pip install ruff` (environ 10 à 15 Mo). Ensuite, la commande principale est `ruff check`[^ruff-linter]. Sans argument, elle analyse récursivement tous les fichiers Python du dossier courant[^ruff-linter]. Tu peux aussi viser un fichier précis avec `ruff check mon_script.py`[^ruff-linter]. Si un fichier `pyproject.toml` existe à la racine, Ruff lit ses règles automatiquement[^ruff-config].
+
+![Circuit de vérification PEP 8 avec ruff check : le fichier Python et pyproject.toml optionnel entrent dans ruff check qui réalise une analyse statique sans exécution ; la sortie vaut 0 si le style est conforme, ou 1 avec les codes E, F, W, I à corriger avec --fix ou à la main.](./assets/pep8-ruff-schema.svg)
+
+Chaque anomalie détectée porte un code composé de lettres et d'un numéro[^ruff-linter]. Les lettres indiquent l'outil historique dont vient la règle[^ruff-linter]. Voici les quatre préfixes les plus courants :
+
+- `F` (Pyflakes) : repère des oublis ou des erreurs probables sans exécuter le code[^ruff-linter]. Par exemple, `F401` signale un import inutilisé[^ruff-f401]. De même, `F841` signale une variable locale affectée mais jamais lue[^ruff-f841].
+- `E` (pycodestyle, erreurs de style) : vérifie la mise en page PEP 8[^ruff-linter]. Par exemple, `E501` signale une ligne trop longue[^ruff-e501]. Ruff fixe cette limite à 88 caractères par défaut, par compatibilité avec des outils de mise en forme comme Black[^ruff-e501]. La règle `E711` signale une comparaison `== None` ou `!= None`[^ruff-e711].
+- `W` (pycodestyle, avertissements) : signale des défauts discrets comme `W291`, les espaces invisibles en fin de ligne[^ruff-w291].
+- `I` (isort) : vérifie l'ordre et le regroupement des imports (`I001`)[^ruff-i001].
+
+Regarde le code de sortie renvoyé au shell par `ruff check`. Il vaut `0` si aucune erreur n'est trouvée, ou si toutes ont été corrigées[^ruff-linter]. Il vaut `1` s'il reste des anomalies[^ruff-linter]. Il vaut `2` si Ruff s'arrête anormalement (configuration invalide, option invalide ou erreur interne)[^ruff-linter].
+
+Pour laisser Ruff réparer seul les erreurs simples, ajoute l'option `--fix` (`ruff check --fix`)[^ruff-linter]. Par défaut, Ruff applique uniquement les corrections sûres[^ruff-linter]. Elles ne changent pas le comportement du programme à l'exécution, comme supprimer un import inutilisé[^ruff-linter]. Les corrections risquées peuvent modifier le comportement ou effacer un commentaire[^ruff-linter]. Elles restent signalées, et ne s'appliquent qu'avec `--unsafe-fixes`[^ruff-linter].
+
+<Exemple titre="Exemple 1 : inspecter et corriger un script avec ruff check">
+
+Voici un petit script `sales_report.py` écrit à la va-vite pour les ventes de Fatou :
+
+```python title="sales_report.py"
+import sys
+import json
+
+def ComputeTotal(prices, tax_rate=None):
+    unused_note = "Sandaga"
+    if tax_rate == None:
+        return sum(prices)
+    return sum(prices) * (1 + tax_rate)
+
+print(ComputeTotal([500, 750]))
+```
+
+```text
+1250
+```
+
+Python exécute ce script et affiche `1250` sans se plaindre. Par défaut, Ruff vérifie surtout `E` et `F`. Lançons le linter avec `--select E,F,W,I` pour ajouter `W` et `I` (relevé le 18 décembre 2026, Ruff 0.17.6)[^ruff-linter] :
+
+```bash
+ruff check --select E,F,W,I sales_report.py
+```
+
+```text
+I001 [*] Import block is un-sorted or un-formatted
+…
+F401 [*] `sys` imported but unused
+…
+F401 [*] `json` imported but unused
+…
+F841 Local variable `unused_note` is assigned to but never used
+…
+E711 Comparison to `None` should be `cond is None`
+…
+Found 5 errors.
+[*] 3 fixable with `--fix` (2 unsafe fixes available with `--fix --unsafe-fixes`).
+```
+
+Remarque deux détails importants dans cet extrait. D'abord, `ComputeTotal` n'est pas signalé ici, car les règles de nommage appartiennent à un autre groupe (`N`). Ensuite, les trois anomalies marquées `[*]` (`I001` et les deux `F401`) ont une correction sûre. Lançons `--fix` pour les réparer aussitôt (relevé le 18 décembre 2026)[^ruff-linter] :
+
+```bash
+ruff check --select E,F,W,I --fix sales_report.py
+```
+
+```text
+F841 Local variable `unused_note` is assigned to but never used
+…
+E711 Comparison to `None` should be `cond is None`
+…
+Found 5 errors (3 fixed, 2 remaining).
+```
+
+Ruff a supprimé les imports inutilisés sans toucher au reste. Pour passer à zéro erreur, tu dois valider deux choix humains. Supprime `unused_note` (ou préfixe-la par `_`), puis remplace `== None` par `is None`.
+
+</Exemple>
+
+### Configurer Ruff dans `pyproject.toml`
+
+À la racine d'un projet Python, le fichier `pyproject.toml` regroupe les réglages du projet. Ruff le lit automatiquement pour appliquer les mêmes règles à toute l'équipe[^ruff-config].
+
+Tu y places deux sections principales : `[tool.ruff]` et `[tool.ruff.lint]`[^ruff-config]. La première fixe les réglages généraux (`line-length`, `target-version`)[^ruff-config]. La seconde choisit les règles actives (`select`, `ignore`)[^ruff-config]. Sans configuration, Ruff cible Python 3.11 et limite les lignes à 88 caractères[^ruff-config]. Il fixe aussi l'indentation à 4 espaces et exclut des dossiers courants comme `.venv`[^ruff-config].
+
+Parfois, tu dois garder une règle enfreinte sur une seule ligne précise. Ajoute alors le commentaire **noqa** (pour *no quality assurance*, ignore la règle sur cette ligne) suivi du code (`# noqa: E501`)[^ruff-linter]. Utilise-le avec retenue : il vaut mieux corriger le code que masquer l'alerte.
+
+<Exemple titre="Exemple 2 : configurer Ruff et écrire un script conforme à PEP 8">
+
+Voici un fichier `pyproject.toml` simple pour un projet de gestion de boutique :
+
+```toml title="pyproject.toml"
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = []
+```
+
+En suivant ces règles, le script de Fatou devient lisible et passe `ruff check` avec un code de sortie `0` :
+
+```python title="sales_report_clean.py"
+"""Calcul du total des ventes journalières."""
+
+DEFAULT_TAX_RATE = 0.18
+
+
+def compute_total(prices: list[int], tax_rate: float | None = None) -> float:
+    """Calcule le total des ventes, avec taxe optionnelle."""
+    subtotal = sum(prices)
+    if tax_rate is None:
+        return float(subtotal)
+    return subtotal * (1 + tax_rate)
+
+
+print(compute_total([500, 750]))
+print(round(compute_total([500, 750], tax_rate=DEFAULT_TAX_RATE)))
+```
+
+```text
+1250.0
+1475
+```
+
+Chaque nom suit PEP 8 (`DEFAULT_TAX_RATE` en majuscules, `compute_total` en `snake_case`). Deux lignes vides entourent la fonction, et le test sur `tax_rate` utilise `is None`. La fonction renvoie désormais un `float` (`1250.0`), et n'importe quel développeur comprend le fichier au premier coup d'œil.
+
+</Exemple>
+
+<Erreur titre="Le script marche avec python3, mais ruff check renvoie 1">
+
+**Symptôme** : `python3 mon_script.py` s'exécute sans erreur, mais `ruff check` échoue avec `F401` ou `E711`.
+
+**Cause** : L'interpréteur Python vérifie la syntaxe, mais n'applique pas le style PEP 8 à l'exécution. Il exécute donc un script qui contient des imports inutilisés ou des comparaisons `== None`.
+
+**Correction** : Lance `ruff check` avant de partager ou d'enregistrer ton travail, puis corrige les lignes signalées.
+
+</Erreur>
+
+<Erreur titre="ruff check --fix laisse des erreurs non corrigées">
+
+**Symptôme** : Après `ruff check --fix`, Ruff signale encore des codes comme `F841` ou `E501`.
+
+**Cause** : Certaines règles n'ont pas de correction automatique (`E501`), ou ont une correction jugée risquée (`F841`)[^ruff-linter][^ruff-f841][^ruff-e501]. L'option `--fix` ne les applique pas par défaut[^ruff-linter].
+
+**Correction** : Lis la ligne indiquée par Ruff et corrige-la à la main. Découpe la ligne longue entre parenthèses, ou supprime la variable inutilisée (ou préfixe-la par `_`)[^ruff-f841].
+
+</Erreur>
+
+<MiniExercice id="pep8-ruff-1">
+
+Repère les quatre violations de PEP 8 dans ce bloc de code, puis écris la version corrigée :
+
+```python
+import math
+
+
+def ComputeDiscount(price, rate=None):
+    unused_discount = 0
+    if rate == None:
+        return price
+    return price * (1 - rate)
+```
+
+<Solution>
+
+Les quatre violations sont :
+1. `import math` est inutilisé (`F401`).
+2. `ComputeDiscount` doit être en `snake_case` (`compute_discount`), pas en `CapWords`.
+3. `unused_discount` est définie mais jamais lue (`F841`).
+4. `rate == None` doit s'écrire `rate is None` (`E711`).
+
+Version corrigée :
+
+```python
+def compute_discount(price, rate=None):
+    if rate is None:
+        return price
+    return price * (1 - rate)
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pep8-ruff-2">
+
+Écris `[tool.ruff]` et `[tool.ruff.lint]` dans `pyproject.toml` pour cibler Python 3.11. Limite les lignes à 79 caractères. Active `E`, `F`, `W` et `I`, mais ignore `E501`.
+
+<Solution>
+
+```toml
+[tool.ruff]
+target-version = "py311"
+line-length = 79
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+```
+
+La section `[tool.ruff]` fixe la version cible de Python et la longueur maximale des lignes[^ruff-config]. La section `[tool.ruff.lint]` active les quatre préfixes demandés dans `select` et exclut `E501` dans `ignore`[^ruff-linter][^ruff-config].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- PEP 8 fixe les conventions : 4 espaces d'indentation, lignes courtes, `snake_case`, `CapWords`, constantes en majuscules, et `is None`.
+- Un linter réalise une analyse statique sans exécuter le code : un script qui tourne sous `python3` peut enfreindre PEP 8.
+- `ruff check` signale les anomalies (`E` et `W` style, `F` oublis, `I` imports) et `ruff check --fix` corrige les cas sûrs.
+- Le fichier `pyproject.toml` centralise les règles sous `[tool.ruff]` et `[tool.ruff.lint]` pour tout le projet.
+
+</Notion>
+
+[^pep8]: Python Software Foundation, [« PEP 8 – Style Guide for Python Code »](https://peps.python.org/pep-0008/) (anglais), consultée le 3 décembre 2026.
+[^ruff-overview]: Astral, [« Ruff »](https://docs.astral.sh/ruff/) (anglais), consultée le 18 décembre 2026.
+[^ruff-linter]: Astral, [« The Ruff Linter »](https://docs.astral.sh/ruff/linter/) (anglais), consultée le 3 décembre 2026.
+[^ruff-config]: Astral, [« Configuring Ruff »](https://docs.astral.sh/ruff/configuration/) (anglais), consultée le 18 décembre 2026.
+[^ruff-f401]: Astral, [« unused-import (F401) »](https://docs.astral.sh/ruff/rules/unused-import/) (anglais), consultée le 18 décembre 2026.
+[^ruff-f841]: Astral, [« unused-variable (F841) »](https://docs.astral.sh/ruff/rules/unused-variable/) (anglais), consultée le 18 décembre 2026.
+[^ruff-e501]: Astral, [« line-too-long (E501) »](https://docs.astral.sh/ruff/rules/line-too-long/) (anglais), consultée le 18 décembre 2026.
+[^ruff-e711]: Astral, [« none-comparison (E711) »](https://docs.astral.sh/ruff/rules/none-comparison/) (anglais), consultée le 18 décembre 2026.
+[^ruff-w291]: Astral, [« trailing-whitespace (W291) »](https://docs.astral.sh/ruff/rules/trailing-whitespace/) (anglais), consultée le 18 décembre 2026.
+[^ruff-i001]: Astral, [« unsorted-imports (I001) »](https://docs.astral.sh/ruff/rules/unsorted-imports/) (anglais), consultée le 18 décembre 2026.

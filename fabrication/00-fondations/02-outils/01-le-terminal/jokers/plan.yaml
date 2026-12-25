@@ -1,0 +1,58 @@
+lecon: "0.2/jokers"
+objectif: "Sélectionner plusieurs fichiers ou dossiers en une seule commande à l'aide des jokers (*, ?, [abc], [a-z]) sans risquer de suppression accidentelle ni d'erreur sur les espaces."
+probleme_de_depart: "Koffi et Aïcha préparent le site de la coopérative de karité de Kara et se retrouvent avec douze pages Markdown de brouillon à ranger dans un dossier archives/. Taper douze fois la commande mv une par une serait long et source d'erreurs."
+idee_cle: "Le shell remplace les jokers (*, ?, [...]) par la liste triée des noms de fichiers correspondants avant même de lancer la commande, ce qui permet d'agir sur plusieurs fichiers d'un coup tout en exigeant de vérifier la liste avant de supprimer."
+mecanisme:
+  - "Le shell lit la commande tapée et cherche les caractères spéciaux non protégés : *, ? et [."
+  - "Avant de lancer le programme (ls, cp, mv, rm), le shell parcourt le dossier ciblé et remplace le motif par la liste triée des noms de fichiers qui correspondent."
+  - "La commande reçue ne voit jamais le joker : elle reçoit uniquement les noms de fichiers réels développés par le shell."
+  - "Signification de chaque joker : * remplace zéro ou plusieurs caractères ; ? remplace exactement un caractère ; [abc] remplace un caractère parmi a, b ou c ; [a-z] remplace un caractère dans la plage (attention à l'ordre de la locale, et [!...] pour exclure)."
+  - "Règles de frontière : * ne traverse pas les slashs (/) des sous-dossiers et ignore les fichiers cachés commençant par un point (.) sauf si le motif commence par un point."
+  - "Si aucun fichier ne correspond, bash laisse le motif tel quel par défaut (d'où une erreur 'No such file or directory' sur le motif littéral)."
+  - "Piège des espaces et des guillemets : entourer un motif de guillemets doubles ou simples désactive l'expansion des jokers ; à l'inverse, si un nom de fichier contient des espaces, le shell gère chaque nom développé comme un argument entier, mais les guillemets mal placés cassent le motif."
+  - "Sécurité avec rm : comme rm n'a pas de corbeille, toujours tester d'abord le motif avec ls (ou echo) avant de remplacer ls par rm."
+analogie:
+  image: "Un filtre de recherche rapide sur une liste de fiches de récolte : au lieu de dicter chaque nom de productrice à voix haute, tu dis « toutes les fiches qui commencent par kara- » et l'assistant pose la pile correspondante sur le bureau avant que la tâche ne commence."
+  limite: "L'assistant ne fouille pas dans les tiroirs fermés (les sous-dossiers, car * s'arrête au slash /) et ne sort pas les fiches rangées dans la pochette cachée (les fichiers commençant par un point .), sauf si tu le demandes explicitement."
+schema:
+  montre: "Comment bash transforme une commande contenant un joker en liste de fichiers réels avant d'exécuter le programme."
+  elements:
+    - "1. Commande tapée : mv brouillon-*.md archives/"
+    - "2. Dossier courant : brouillon-01.md, brouillon-02.md, prix.md"
+    - "3. Expansion par bash (globbing)"
+    - "4. Commande exécutée : mv brouillon-01.md brouillon-02.md archives/"
+exemples:
+  - description: "Sélectionner les pages Markdown du site de karité avec *, ? et [0-9] dans le dossier du projet."
+    langage: bash
+    executable: false
+  - description: "Tester un motif avec ls avant rm, et comprendre l'effet des guillemets sur un fichier contenant un espace."
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "ls: cannot access '*.txt': No such file or directory (ou aucun fichier déplacé alors qu'il y en a dans un sous-dossier)"
+    cause: "Aucun fichier ne correspond dans le dossier courant, soit parce que le motif est entre guillemets ('*.txt'), soit parce que les fichiers sont dans un sous-dossier (* ne traverse pas /), soit parce que bash a laissé le motif inchangé faute de correspondance."
+    correction: "Retirer les guillemets autour du joker et inclure le nom du sous-dossier dans le chemin (pages/*.md)."
+  - symptome: "Suppression involontaire de mauvais fichiers avec rm * ou rm brouillon *"
+    cause: "Un espace accidentel entre le préfixe et * (rm brouillon *) fait passer deux arguments à rm : 'brouillon' et '*' (tous les fichiers du dossier)."
+    correction: "Toujours lancer ls avec le même motif avant rm pour voir exactement quels fichiers seront ciblés, puis rappeler la commande avec la flèche haut."
+mini_exercices:
+  - consigne: "Dans le dossier du site de la coopérative contenant index.md, karite-1.md, karite-2.md, karite-10.md, prix.py et .gitignore, indique quels fichiers sont sélectionnés par : a) *.md  b) karite-?.md  c) karite-[12].md  d) *"
+    reponse: "a) index.md, karite-1.md, karite-10.md, karite-2.md (ordre alphabétique, pas .gitignore ni prix.py) ; b) karite-1.md et karite-2.md (? vaut exactement 1 caractère, donc pas karite-10.md) ; c) karite-1.md et karite-2.md ; d) index.md, karite-1.md, karite-10.md, karite-2.md, prix.py (pas .gitignore car il commence par un point)."
+  - consigne: "Aïcha veut copier tous les fichiers .md dont le nom commence par a, b ou c (en minuscule) vers le dossier sauvegarde/, sauf ceux qui ont un espace dans le nom, puis supprimer les brouillons brouillon-1.md et brouillon-2.md sans toucher à brouillon-final.md. Écris les commandes sûres étape par étape."
+    reponse: "1. mkdir -p sauvegarde  2. cp [abc]*.md sauvegarde/ (en supposant la locale C ou [a-c]*.md sans espace : pour éviter tout souci, on vérifie d'abord avec ls [abc]*.md)  3. ls brouillon-?.md (vérifie que seul brouillon-1.md et brouillon-2.md apparaissent, pas brouillon-final.md)  4. rm brouillon-?.md."
+a_retenir:
+  - "Le shell (bash) remplace les jokers par la liste triée des noms de fichiers avant de lancer la commande."
+  - "* remplace zéro ou plusieurs caractères, ? remplace un seul caractère, et [abc] ou [a-z] remplace un caractère parmi ceux indiqués."
+  - "* ne traverse pas les sous-dossiers (/) et ignore les fichiers cachés commençant par un point (.)."
+  - "Les guillemets empêchent l'expansion des jokers : ne mets pas le joker lui-même entre guillemets."
+  - "Teste toujours ton motif avec ls avant d'utiliser rm."
+notions_prealables: ["se-reperer", "gerer-fichiers"]
+termes_nouveaux:
+  - terme: "glob"
+    categorie: A
+  - terme: "joker"
+    categorie: B
+  - terme: "expansion des noms de fichiers"
+    categorie: B
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14]
+resume: "Le shell développe les jokers (*, ?, [...]) en liste de fichiers avant d'exécuter une commande, ce qui permet d'agir sur plusieurs fichiers à la fois avec la précaution de tester d'abord par ls avant rm."

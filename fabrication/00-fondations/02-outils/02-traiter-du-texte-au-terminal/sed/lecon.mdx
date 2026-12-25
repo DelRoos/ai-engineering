@@ -1,0 +1,294 @@
+<Notion id="sed" titre="Remplacer du texte : sed">
+
+À Lomé, Koffi et Aïcha préparent le site web de la coopérative de karité de Kara. Ils viennent de récupérer quinze pages Markdown rédigées à la main. Ces fichiers contiennent trois erreurs répétitives. Le nom du site utilise encore `http://` au lieu de `https://`. Plusieurs lignes de brouillon marquées `BROUILLON` traînent au milieu des fiches. Enfin, le mot `karite` apparaît sans accent, parfois en minuscules, parfois en majuscules.
+
+Ouvrir quinze fichiers un par un dans un éditeur prendrait trop de temps. Tu risques aussi d'oublier une ligne. Pour automatiser ces corrections depuis le terminal, tu utilises la commande `sed`.
+
+### Qu'est-ce que `sed` et comment lit-il ton texte ?
+
+`sed` est un **stream editor** (en français : éditeur de flux)[^man-sed]. Il lit du texte depuis un fichier ou depuis l'entrée standard (**stdin**) via un **pipe** (`|`)[^man-sed]. Il applique des transformations simples sur ce flux, puis écrit le résultat sur la sortie standard (**stdout**)[^man-sed].
+
+Contrairement à un éditeur classique, `sed` lit l'entrée ligne par ligne en une seule passe[^man-sed]. Cette méthode le rend rapide, même sur de gros fichiers[^man-sed]. Pour chaque ligne lue, `sed` suit toujours le même cycle :
+
+1. Il copie la ligne courante dans une mémoire temporaire appelée **pattern space** (espace de motif)[^man-sed].
+2. Il vérifie si la ligne correspond à l'**adresse** demandée (un numéro, une plage ou un motif)[^man-sed].
+3. Si oui, il exécute la commande sur le **pattern space** (remplacer, supprimer ou afficher)[^man-sed].
+4. Par défaut, il affiche le contenu final du **pattern space** sur `stdout`[^ss64-bash-sed]. Puis il vide cette mémoire et passe à la ligne suivante[^man-sed].
+
+Important : sans option particulière, `sed` ne modifie jamais le fichier sur ton disque. Il affiche seulement le texte transformé à l'écran[^ss64-bash-sed].
+
+![Schéma du cycle de sed ligne par ligne : lecture depuis un fichier ou stdin vers le pattern space, test d'adresse (numéro, plage 1,5 ou /motif/), exécution de la commande (s///, p ou d qui saute la ligne), puis écriture vers stdout (test sûr par défaut) ou réécriture sur place avec l'option -i.](./assets/sed-schema.svg)
+
+### L'analogie du tampon sur le tapis roulant
+
+Imagine l'atelier de conditionnement de la coopérative à Kara. Les sacs de beurre de karité passent un par un sur un tapis roulant devant Aïcha. Elle prend un sac et regarde son étiquette. Elle corrige une faute au tampon ou met le sac de côté s'il est périmé. Puis elle pose le sac dans le carton de sortie.
+
+Le sac dans ses mains correspond au **pattern space**. Le tapis roulant avance en une seule passe, sans revenir en arrière. Le carton de sortie est `stdout`. Le stock dans la réserve reste intact tant qu'elle ne remplace pas les anciens sacs.
+
+Cette analogie a une limite. Sur un tapis roulant, Aïcha peut parfois jeter un œil au sac précédent. Avec les commandes de base de `sed`, tu traites une seule ligne à la fois dans le **pattern space**.
+
+### Remplacer du texte avec `s/ancien/nouveau/`
+
+La commande de substitution `s` remplace un texte par un autre. Sa forme de base est `s/ancien/nouveau/`. Sans option `-e` ni `-f`, le premier argument non optionnel est le script `sed`[^man-sed]. Les arguments suivants sont les fichiers à lire[^man-sed].
+
+Par défaut, `sed 's/karite/karité/' catalogue.md` remplace uniquement la **première** occurrence de `karite` sur chaque ligne. Si le mot apparaît deux fois sur la même ligne, le second reste intact.
+
+Pour corriger toutes les occurrences sur chaque ligne, ajoute le **flag** (indicateur d'option) `g` (*global*)[^ss64-bash-sed]. Tu peux aussi ignorer la **casse** (majuscules et minuscules). En GNU `sed`, le flag `I` rend le motif insensible à la casse[^ss64-bash-sed]. Sur macOS, les flags `i` et `I` jouent ce rôle[^ss64-mac-sed]. Tu peux combiner les flags dans n'importe quel ordre, par exemple `gI` ou `Ig`.
+
+### Changer de délimiteur avec `s|ancien|nouveau|g`
+
+Dans `s/ancien/nouveau/`, le caractère `/` sert de **délimiteur** (*delimiter*)[^posix-sed]. Il sépare le motif à chercher, le texte de remplacement et les flags[^posix-sed]. Mais quand Koffi veut remplacer `http://coop-kara.tg` par `https://coop-kara.tg`, l'URL contient déjà des slashs `/`.
+
+Si tu gardes `/` comme délimiteur, `sed` coupe la commande au mauvais endroit. La norme autorise presque n'importe quel caractère juste après `s` comme délimiteur[^posix-sed]. Seuls le backslash `\` et le retour à la ligne sont interdits[^posix-sed]. Le caractère `|` (barre verticale) ou `#` est très lisible pour les URL :
+
+```bash
+sed 's|http://coop-kara.tg|https://coop-kara.tg|g' catalogue.md
+```
+
+Autre astuce utile : le caractère `&` dans le remplacement représente tout le texte trouvé[^posix-sed]. Par exemple, `s/FCFA/& (XOF)/` ajoute ` (XOF)` après `FCFA` sans retaper le mot.
+
+### Cibler des lignes, supprimer (`d`) et extraire (`-n '1,5p'`)
+
+Par défaut, une commande `sed` s'applique à toutes les lignes du flux[^man-sed]. Tu peux la restreindre en plaçant une **adresse** juste avant la commande[^man-sed] :
+
+- **Un numéro de ligne** : `4d` applique la commande `d` (*delete*) à la ligne 4 uniquement[^man-sed]. La commande `d` vide le **pattern space** et passe à la ligne suivante[^man-sed]. La ligne ciblée disparaît donc du résultat.
+- **Un motif entre slashs** : `/BROUILLON/d` supprime toutes les lignes qui contiennent `BROUILLON`[^man-sed].
+- **Une plage de lignes** : `1,5` désigne toutes les lignes de la 1 à la 5 incluse[^man-sed]. L'adresse `$` désigne la dernière ligne du flux[^man-sed]. Ainsi, `5,$d` supprime tout de la ligne 5 jusqu'à la fin.
+
+Pour extraire seulement une plage de lignes, combine l'option `-n` et la commande `p` (*print*)[^man-sed][^ss64-bash-sed]. L'option `-n` coupe l'affichage automatique de fin de cycle[^man-sed]. La commande `p` affiche explicitement le **pattern space**[^man-sed]. Ainsi, `sed -n '1,5p' catalogue.md` n'affiche que les lignes 1 à 5[^ss64-bash-sed]. Si tu oublies `-n`, `sed '1,5p'` affiche tout le fichier et imprime les lignes 1 à 5 en double.
+
+Tu peux aussi enchaîner plusieurs instructions en une seule passe avec l'option `-e` (*expression*)[^man-sed]. Par exemple, `sed -e '/BROUILLON/d' -e 's/karite/karité/gI' catalogue.md` nettoie les brouillons et corrige l'orthographe en une seule lecture. Sans fichier en argument, `sed` lit `stdin`[^man-sed]. Tu peux donc le placer dans un **pipe**, après `grep` ou `cat`. Contrairement à `tr` qui remplace caractère par caractère, `sed` remplace des mots ou des motifs complets.
+
+### Modifier un fichier sur place avec `-i` (toujours tester avant)
+
+Jusqu'ici, `sed` écrit uniquement sur `stdout`. Si tu veux garder le résultat dans un nouveau fichier, utilise une redirection : `sed 's/a/b/g' entree.txt > sortie.txt`. Mais attention : n'écris jamais `sed 's/a/b/g' fichier.txt > fichier.txt`. Le shell vide le fichier de destination avant même que `sed` commence à le lire. Tu perdrais toutes tes données.
+
+Pour enregistrer les modifications directement dans le fichier d'origine, utilise plutôt l'option `-i` (*in-place*)[^man-sed]. Elle gère la réécriture proprement sans vider le fichier avant lecture.
+
+<Attention>
+
+Teste **toujours** ta commande `sed` sans `-i` d'abord pour vérifier le résultat sur `stdout`. Une erreur avec `-i` écrase le fichier d'origine sur le disque. En GNU `sed`, `-i.bak` modifie le fichier et crée une copie `.bak` juste à côté[^man-sed]. Sur macOS (`BSD sed`), `-i` exige toujours un argument d'extension[^ss64-mac-sed]. Écris `sed -i '' 's/a/b/g' fichier.txt` sans sauvegarde, ou `sed -i '.bak' 's/a/b/g' fichier.txt` pour garder une copie[^ss64-mac-sed].
+
+</Attention>
+
+<Exemple titre="Exemple 1 : remplacer avec g et i sur le catalogue de Kara">
+
+Koffi inspecte un extrait du fichier `catalogue.md`. Il veut ajouter un accent à `karite` (`karité`). Ce mot apparaît parfois plusieurs fois par ligne ou avec des majuscules. Voici le contenu de départ de `catalogue.md` :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karite brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+BROUILLON : test interne à retirer
+Lien : http://coop-kara.tg/produits (miroir : http://coop-kara.tg)
+Lot 3 : huile de karite vierge - 3000 fcfa
+```
+
+Il teste d'abord `s/karite/karité/` sans flag :
+
+```bash
+sed 's/karite/karité/' catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karité brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+BROUILLON : test interne à retirer
+Lien : http://coop-kara.tg/produits (miroir : http://coop-kara.tg)
+Lot 3 : huile de karité vierge - 3000 fcfa
+```
+
+Sur la ligne 2, seul le premier `karite` a changé. Le mot `(karite pur)` est resté sans accent. Sur la ligne 3, `Karite` et `KARITE` n'ont pas bougé à cause des majuscules. Koffi ajoute donc les flags `g` et `I` :
+
+```bash
+sed 's/karite/karité/gI' catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karité brut (karité pur) - 2500 fcfa
+Lot 2 : savon au karité (karité bio) - 1500 FCFA
+BROUILLON : test interne à retirer
+Lien : http://coop-kara.tg/produits (miroir : http://coop-kara.tg)
+Lot 3 : huile de karité vierge - 3000 fcfa
+```
+
+Cette fois, toutes les occurrences sur chaque ligne sont corrigées, quelle que soit leur casse. Le fichier `catalogue.md` sur le disque n'a pas encore été modifié.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : changer de délimiteur, supprimer des lignes et extraire une plage">
+
+Aïcha s'occupe maintenant des liens, du nettoyage des brouillons et de la vérification rapide. Pour passer les URL en `https://`, elle remplace `/` par le délimiteur `|` :
+
+```bash
+sed 's|http://coop-kara.tg|https://coop-kara.tg|g' catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karite brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+BROUILLON : test interne à retirer
+Lien : https://coop-kara.tg/produits (miroir : https://coop-kara.tg)
+Lot 3 : huile de karite vierge - 3000 fcfa
+```
+
+Les deux adresses sur la ligne `Lien` sont passées en `https://` sans erreur de syntaxe. Ensuite, Aïcha veut retirer la ligne de brouillon avec `/BROUILLON/d` (elle aurait aussi pu viser son numéro avec `4d`) :
+
+```bash
+sed '/BROUILLON/d' catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karite brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+Lien : http://coop-kara.tg/produits (miroir : http://coop-kara.tg)
+Lot 3 : huile de karite vierge - 3000 fcfa
+```
+
+Enfin, pour relire uniquement les 3 premières lignes de `catalogue.md`, elle combine `-n` et `'1,3p'` :
+
+```bash
+sed -n '1,3p' catalogue.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+# Catalogue Karité de Kara
+Lot 1 : beurre de karite brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+```
+
+Seules les lignes 1 à 3 s'affichent grâce à `-n` qui coupe l'impression automatique des autres lignes.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : sauvegarder avant de modifier sur place avec -i.bak">
+
+Une fois ses tests sur `stdout` validés, Koffi applique la mise à jour HTTPS sur place sur une copie `page.md`. Il utilise `-i.bak` sous Linux/WSL pour garder une sauvegarde automatique :
+
+```bash
+sed -i.bak 's|http://coop-kara.tg|https://coop-kara.tg|g' page.md
+ls -1 page.md*
+cat page.md
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+page.md
+page.md.bak
+# Catalogue Karité de Kara
+Lot 1 : beurre de karite brut (karite pur) - 2500 fcfa
+Lot 2 : savon au Karite (KARITE bio) - 1500 FCFA
+BROUILLON : test interne à retirer
+Lien : https://coop-kara.tg/produits (miroir : https://coop-kara.tg)
+Lot 3 : huile de karite vierge - 3000 fcfa
+```
+
+`sed` a créé `page.md.bak` avec l'ancien contenu et a mis à jour `page.md`. Si Koffi découvre une erreur, il pourra restaurer `page.md.bak` avec `mv page.md.bak page.md`.
+
+</Exemple>
+
+<Erreur titre="sed: -e expression #1, char 10: unknown option to `s'">
+
+**Symptôme :** Tu lances `sed 's/http://coop-kara.tg/https://coop-kara.tg/g' catalogue.md`. Le terminal répond `sed: -e expression #1, char 10: unknown option to `s'` (sortie relevée le 23 décembre 2026).
+
+**Cause :** Les slashs `/` dans `http://` coupent la commande `s///` trop tôt. `sed` lit `s/http://` et prend la lettre `c` de `coop-kara.tg` pour un flag inconnu.
+
+**Correction :** Choisis un délimiteur absent de ton texte, par exemple `|` :
+
+```bash
+sed 's|http://coop-kara.tg|https://coop-kara.tg|g' catalogue.md
+```
+
+</Erreur>
+
+<Erreur titre="Sur macOS, sed -i échoue ou crée un fichier suffixé">
+
+**Symptôme :** Sur un Mac, tu lances `sed -i 's/karite/karité/g' catalogue.md`. La commande échoue avec une erreur ou crée un fichier inattendu.
+
+**Cause :** En GNU `sed`, le suffixe après `-i` est optionnel[^man-sed]. Sur macOS, la version BSD exige toujours une extension après `-i`[^ss64-mac-sed]. Elle lit donc `'s/karite/karité/g'` comme une extension de sauvegarde.
+
+**Correction :** Sur macOS, ajoute `''` (chaîne vide) ou une extension comme `'.bak'` juste après `-i` :
+
+```bash
+sed -i '' 's/karite/karité/g' catalogue.md
+```
+
+</Erreur>
+
+<MiniExercice id="sed-1">
+
+Koffi a un fichier `tarifs.txt` avec la ligne : `Prix : 2500 fcfa (ancien : 2500 fcfa)`. Écris la commande `sed` qui remplace chaque `fcfa` (quelle que soit la casse) par `XOF`. Le fichier sur le disque doit rester intact.
+
+<Solution>
+
+```bash
+sed 's/fcfa/XOF/gI' tarifs.txt
+```
+
+Raisonnement : le flag `g` remplace toutes les occurrences sur chaque ligne. Le flag `I` en GNU `sed` (ou `i` sur macOS) ignore les différences entre majuscules et minuscules. Sans `-i`, `sed` affiche le résultat sur `stdout` et laisse `tarifs.txt` intact.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="sed-2">
+
+Aïcha travaille sur `catalogue.md`. Écris d'abord la commande qui affiche uniquement les lignes 2 à 4 du fichier. Écris ensuite la commande qui prévisualise le fichier sans aucune ligne `# TODO`. Le fichier original doit rester intact.
+
+<Solution>
+
+1. Afficher uniquement les lignes 2 à 4 :
+
+```bash
+sed -n '2,4p' catalogue.md
+```
+
+2. Prévisualiser le fichier sans les lignes `# TODO` :
+
+```bash
+sed '/# TODO/d' catalogue.md
+```
+
+Raisonnement : dans la première commande, `-n` bloque l'affichage automatique et `'2,4p'` imprime la plage 2 à 4. Dans la seconde, l'adresse `/# TODO/` cible ces lignes et `d` les supprime du flux sur `stdout`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `sed` est un **stream editor** qui lit un fichier ou `stdin` ligne par ligne dans un **pattern space**[^man-sed].
+- `s/ancien/nouveau/gI` (ou `gi` sur macOS) remplace toutes les occurrences sur chaque ligne sans tenir compte de la casse[^ss64-bash-sed][^ss64-mac-sed].
+- Quand le texte contient des slashs `/`, utilise un autre **délimiteur** juste après `s`, comme `s|http://|https://|g`[^posix-sed].
+- Place une adresse avant une commande : `/motif/d` ou `Nd` supprime des lignes, et `sed -n '1,5p'` affiche les lignes 1 à 5[^man-sed][^ss64-bash-sed].
+- Teste toujours sans `-i` d'abord ; en GNU `sed`, `-i.bak` sauvegarde, et sur macOS `-i` exige une extension (`-i ''` ou `-i '.bak'`)[^man-sed][^ss64-mac-sed].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **stream editor** | éditeur de flux | Programme qui modifie un flux de texte ligne par ligne au fil de la lecture, sans ouvrir tout le fichier dans un éditeur visuel | « strim é-di-tor » |
+| **pattern space** | espace de motif | Mémoire temporaire où `sed` place la ligne en cours de lecture pour y appliquer ses commandes avant de l'afficher | « pa-teurne spèss » |
+| **délimiteur** | *delimiter* | Caractère (par défaut `/` dans `s///`) qui sépare le motif, le texte de remplacement et les flags | — |
+
+</Vocabulaire>
+
+[^man-sed]: Canonical Ltd. / GNU Project, [« Ubuntu Manpage: sed - stream editor for filtering and transforming text »](https://manpages.ubuntu.com/manpages/noble/en/man1/sed.1.html) (anglais), consultée le 20 décembre 2026.
+[^posix-sed]: IEEE and The Open Group, [« sed - stream editor (IEEE Std 1003.1-2017) »](https://pubs.opengroup.org/onlinepubs/9699919799/utilities/sed.html) (anglais), consultée le 20 décembre 2026.
+[^ss64-bash-sed]: SS64.com, [« sed Man Page - Linux »](https://ss64.com/bash/sed.html) (anglais), consultée le 20 décembre 2026.
+[^ss64-mac-sed]: SS64.com, [« SED Command: Stream editor in macOS »](https://ss64.com/mac/sed.html) (anglais), consultée le 20 décembre 2026.

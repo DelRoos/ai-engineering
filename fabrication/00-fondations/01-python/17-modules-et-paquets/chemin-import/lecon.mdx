@@ -1,0 +1,237 @@
+<Notion id="chemin-import" titre="Où Python cherche les modules">
+
+Awa gère le stock de sa boutique de tissus à Lomé avec plusieurs scripts Python. Elle range ses outils de calcul dans un dossier et ses scripts de vente dans un autre. Quand elle lance directement un script de vente, Python affiche `ModuleNotFoundError`. Plus étrange encore : elle crée un fichier `random.py` pour tirer un pagne au sort. Aussitôt, ses autres scripts qui utilisent `import random` cessent de fonctionner. Pour comprendre ces blocages, il faut savoir où Python cherche un module.
+
+### L'ordre de recherche lors d'un import
+
+Quand tu écris `import nom`, Python ne fouille pas tout ton disque dur au hasard. Il suit un ordre précis en trois étapes, toujours le même.
+
+D'abord, Python regarde dans `sys.modules`[^python-doc-import]. C'est un dictionnaire en mémoire qui associe chaque nom de module aux modules déjà chargés[^python-doc-sys]. Par efficacité, chaque module n'est importé qu'une seule fois pendant une session de l'interpréteur[^python-doc-modules]. Si le module s'y trouve déjà, Python le réutilise tout de suite sans relire le disque[^python-doc-import]. C'est pourquoi, si tu modifies un fichier pendant une session interactive, Python garde l'ancienne version en mémoire jusqu'au redémarrage[^python-doc-modules].
+
+Ensuite, si le module manque en mémoire, Python cherche parmi les modules intégrés directement dans l'interpréteur[^python-doc-modules]. Le tuple `sys.builtin_module_names` contient les noms de tous les modules compilés dans l'interpréteur, comme `sys`[^python-doc-modules][^python-doc-sys]. Aucun fichier `.py` séparé n'est donc nécessaire pour les charger.
+
+Enfin, si le module est absent, Python cherche un fichier `nom.py` ou un paquet `nom`. Il parcourt alors, un par un, les dossiers de **`sys.path`** (le chemin de recherche des modules)[^python-doc-modules]. Dès qu'il trouve une correspondance dans un dossier, il charge ce fichier et s'arrête.
+
+Tu peux imaginer cette recherche comme celle d'un carnet de commandes dans une boutique. Tu vérifies d'abord s'il est déjà ouvert sur le comptoir (`sys.modules`). Sinon, tu regardes dans le tiroir fixe de la caisse (les modules intégrés). Sinon, tu fouilles tes étagères dans l'ordre de ta liste (`sys.path`), en commençant par ton sac posé devant toi. Cette analogie a toutefois une limite. Un humain qui voit deux carnets portant le même nom hésite et vérifie l'auteur. Python, lui, prend toujours le premier fichier trouvé dans `sys.path` sans te prévenir.
+
+![Ordre de recherche d'un module lors d'un import : d'abord sys.modules en mémoire, puis les modules intégrés, puis chaque dossier de sys.path dans l'ordre (dossier du script ou courant, PYTHONPATH, bibliothèque standard et site-packages), ou ModuleNotFoundError si rien n'est trouvé](./assets/chemin-import-schema.svg)
+
+### Comment Python remplit `sys.path`
+
+Au démarrage, Python construit la liste de chaînes `sys.path` selon ta façon de le lancer[^python-doc-sys].
+
+En première position, Python place le dossier de départ :
+
+- Avec `python script.py`, il ajoute le dossier qui contient le fichier `script.py`[^python-doc-sys]. Si tu utilises Ubuntu sous WSL, la commande s'écrit souvent `python3 script.py`.
+- Avec `python -m module`, il ajoute ton dossier de travail courant[^python-doc-sys]. L'option `-m` demande à Python de localiser le module via le mécanisme d'import standard[^python-doc-cmdline].
+- Avec `python -c` ou le mode interactif, il ajoute une chaîne vide `""`, qui désigne aussi le dossier courant[^python-doc-sys].
+
+À partir de Python 3.11, l'option `-P` ou la variable `PYTHONSAFEPATH` empêche d'ajouter ce premier dossier[^python-doc-sys][^python-doc-cmdline]. En usage courant, il reste cependant en tête de `sys.path`.
+
+En deuxième position viennent les dossiers listés dans **`PYTHONPATH`**[^python-doc-sys][^python-doc-cmdline]. C'est une variable d'environnement, c'est-à-dire un réglage nommé transmis par le terminal au programme qu'il lance. Comme la variable `PATH` du shell, elle contient un ou plusieurs chemins de dossiers[^python-doc-cmdline]. Ils sont séparés par `:` sous Linux ou macOS, et par `;` sous Windows[^python-doc-cmdline]. Python ignore en silence les dossiers de `PYTHONPATH` qui n'existent pas[^python-doc-cmdline]. Sous Ubuntu dans WSL, tu lances par exemple :
+
+```bash
+PYTHONPATH=/home/awa/projet:/home/awa/outils python3 script.py
+```
+
+En fin de liste, Python ajoute les dossiers par défaut de ton installation[^python-doc-modules][^python-doc-sys]. On y trouve la bibliothèque standard, puis le dossier `site-packages` géré par le module `site`[^python-doc-modules]. C'est dans `site-packages` que vivent les packages externes installés dans ton environnement virtuel ou ton système.
+
+Tu peux aussi modifier `sys.path` depuis un programme Python avec `sys.path.append()` ou `sys.path.insert()`, car c'est une liste[^python-doc-sys]. Seules les chaînes de caractères y sont prises en compte lors d'un import[^python-doc-sys]. En pratique, mieux vaut structurer ton projet ou utiliser `PYTHONPATH` et `python -m` plutôt que bricoler `sys.path` dans chaque script.
+
+<Exemple titre="Inspecter sys.path et sys.modules en direct">
+
+```python title="inspecter_chemin.py"
+import sys
+from pathlib import Path
+
+# Vérifier si sys fait partie des modules intégrés
+print("sys intégré :", "sys" in sys.builtin_module_names)
+
+# Vérifier le cache sys.modules avant et après un import
+print("json en mémoire avant import :", "json" in sys.modules)
+
+import json
+
+print("json en mémoire après import :", "json" in sys.modules)
+
+# Comparer l'ordre du dossier de départ et de la bibliothèque standard
+stdlib_dir = Path(json.__file__).parent.parent.resolve()
+stdlib_index = [
+    index
+    for index, entry in enumerate(sys.path)
+    if entry and Path(entry).resolve() == stdlib_dir
+][0]
+print("Dossier de départ avant stdlib :", 0 < stdlib_index)
+```
+
+```text
+sys intégré : True
+json en mémoire avant import : False
+json en mémoire après import : True
+Dossier de départ avant stdlib : True
+```
+
+Le module `sys` est bien intégré à l'interpréteur. Avant `import json`, `json` est absent de `sys.modules`, puis il y apparaît aussitôt après l'import. Enfin, le dossier placé à l'indice `0` de `sys.path` précède bien celui de la bibliothèque standard.
+
+</Exemple>
+
+### Le piège du masquage (*shadowing*)
+
+Puisque le dossier du script passe avant la bibliothèque standard dans `sys.path`, un danger guette les débutants[^python-doc-modules]. Si tu crées un fichier `random.py` ou `csv.py` dans le dossier de ton script, Python le trouve en premier[^python-doc-modules]. Il charge ton fichier local à la place du module officiel de la bibliothèque standard[^python-doc-modules]. Ce phénomène s'appelle le masquage (*shadowing*).
+
+Dans la grande majorité des cas, ce remplacement est une erreur involontaire[^python-doc-modules]. Python ne te prévient pas et charge silencieusement le fichier local. Par exemple, Awa crée `random.py` pour tirer une cliente gagnante à Lomé. Si ce fichier ou un script voisin importe `random` pour appeler `random.choice`, Python charge le fichier local. Comme ce fichier ne définit pas `choice`, le programme plante.
+
+<Exemple titre="Observer le masquage selon l'ordre de sys.path">
+
+```python title="masquage_shadowing.py"
+import sys
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    local_dir = root / "boutique_lome"
+    std_dir = root / "bibliotheque"
+    local_dir.mkdir()
+    std_dir.mkdir()
+
+    # Deux fichiers portent exactement le même nom : tarifs.py
+    (local_dir / "tarifs.py").write_text('ORIGINE = "dossier local"', encoding="utf-8")
+    (std_dir / "tarifs.py").write_text('ORIGINE = "bibliotheque"', encoding="utf-8")
+
+    # Le dossier local passe avant la bibliothèque dans sys.path
+    sys.path.insert(0, str(std_dir))
+    sys.path.insert(0, str(local_dir))
+
+    import tarifs
+
+    print("Module chargé :", tarifs.ORIGINE)
+
+    # Nettoyage pour ne pas polluer le reste du script
+    sys.modules.pop("tarifs", None)
+    sys.path.remove(str(local_dir))
+    sys.path.remove(str(std_dir))
+```
+
+```text
+Module chargé : dossier local
+```
+
+Même si `bibliotheque` contient un fichier `tarifs.py`, Python s'arrête au premier dossier qui correspond dans `sys.path`. Ici, `boutique_lome` est à l'indice `0`, donc c'est le fichier local qui gagne.
+
+</Exemple>
+
+### Comprendre `ModuleNotFoundError` et `ImportError`
+
+Quand un import échoue, Python lève une exception précise. Il faut distinguer deux cas proches.
+
+L'exception `ImportError` survient si Python échoue à charger un module. Elle apparaît aussi quand un nom demandé dans `from ... import ...` est introuvable[^python-doc-exceptions]. L'exception **`ModuleNotFoundError`** (erreur de module introuvable) est une sous-classe d'`ImportError`[^python-doc-exceptions]. Python la lève quand le module demandé reste introuvable, par exemple après avoir parcouru tout `sys.path`[^python-doc-exceptions].
+
+Si tu obtiens `ModuleNotFoundError`, vérifie trois choses dans l'ordre. D'abord, relis l'orthographe du nom du module et respecte les minuscules et majuscules. Ensuite, vérifie le dossier de départ de ta commande (`python3 script.py` ou `python3 -m paquet.script`). Enfin, si c'est un package externe, vérifie que ton environnement virtuel est bien activé.
+
+<Exemple titre="Distinguer ModuleNotFoundError et ImportError">
+
+```python title="diagnostic_import.py"
+try:
+    import stock_pagnes
+except ModuleNotFoundError as error:
+    print("Module introuvable :", error.name)
+
+try:
+    from math import compute_discount
+except ModuleNotFoundError:
+    print("Le module math est introuvable")
+except ImportError as error:
+    print("Nom absent dans le module :", error.name)
+```
+
+```text
+Module introuvable : stock_pagnes
+Nom absent dans le module : math
+```
+
+Dans le premier bloc, aucun dossier de `sys.path` ne contient `stock_pagnes`, donc Python lève `ModuleNotFoundError`. Dans le second bloc, `math` est bien trouvé. En revanche, il ne contient pas `compute_discount` : Python lève alors `ImportError`. L'attribut `error.name` vaut `'math'` car il indique le module qui a déclenché l'erreur.
+
+</Exemple>
+
+<Erreur titre="AttributeError après avoir nommé son fichier comme un module standard">
+
+**Symptôme :** Python affiche `AttributeError: module 'random' has no attribute 'choice'` (ou `partially initialized module 'random'...` si ton fichier `random.py` importe lui-même `random`).
+
+**Cause :** Tu as créé un fichier nommé `random.py` (ou `csv.py`, `json.py`) dans le même dossier que ton script. Comme ce dossier est en tête de `sys.path`, Python importe ton fichier au lieu du module de la bibliothèque standard.
+
+**Correction :** Renomme ton fichier avec un nom métier précis, par exemple `tirage_clientes.py`.
+
+</Erreur>
+
+<Erreur titre="ModuleNotFoundError quand on lance un script directement depuis un sous-dossier">
+
+**Symptôme :** `import outils.prix` fonctionne quand tu lances `python3 -m scripts.facture` depuis la racine, mais lève `ModuleNotFoundError: No module named 'outils'` avec `python3 scripts/facture.py` ou `python3 facture.py` depuis `scripts/`.
+
+**Cause :** En lançant `python3 scripts/facture.py`, Python place le dossier `scripts/` en tête de `sys.path`, et non la racine du projet. Le dossier parent qui contient `outils/` est donc absent de `sys.path`.
+
+**Correction :** Place-toi à la racine du projet et lance le script en tant que module avec `python3 -m scripts.facture`. Sinon, ajoute le chemin de la racine du projet dans la variable `PYTHONPATH`.
+
+</Erreur>
+
+<MiniExercice id="chemin-import-1">
+
+Dans le dossier `atelier_kpalime/`, Awa a créé deux fichiers. Le premier s'appelle `json.py` et sauvegarde des factures. Le second s'appelle `caisse.py`, commence par `import json` et appelle `json.loads('{"prix": 500}')`. Elle lance `python3 caisse.py` depuis ce dossier. Que va charger Python, et comment corriger le problème ?
+
+<Solution>
+
+Python va charger le fichier local `json.py` au lieu du module `json` de la bibliothèque standard. En effet, le dossier qui contient `caisse.py` (`atelier_kpalime/`) est placé en tête de `sys.path`, avant la bibliothèque standard.
+
+Pour corriger le problème, il faut renommer `json.py` avec un nom précis. Choisis un nom absent de la bibliothèque standard, par exemple `sauvegarde_factures.py`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="chemin-import-2">
+
+Crée un dossier temporaire avec `tempfile.TemporaryDirectory()`. Écris dedans un fichier `remise.py` contenant `RATE = 0.10`. Ajoute ce dossier à la fin de `sys.path`, puis importe `remise`. Affiche `remise.RATE` et vérifie que `"remise"` est dans `sys.modules`.
+
+<Solution>
+
+```python title="exercice_chemin.py"
+import sys
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    folder = Path(tmp_dir)
+    # Créer le module dans le dossier temporaire
+    (folder / "remise.py").write_text("RATE = 0.10", encoding="utf-8")
+
+    # Ajouter le dossier à la fin de sys.path
+    sys.path.append(str(folder))
+
+    import remise
+
+    print("Taux :", remise.RATE)
+    print("En mémoire :", "remise" in sys.modules)
+
+    # Nettoyer l'état de l'interpréteur
+    sys.modules.pop("remise", None)
+    sys.path.remove(str(folder))
+```
+
+En ajoutant le dossier temporaire avec `sys.path.append()`, Python le parcourt lors de l'import. Il trouve alors `remise.py` et l'enregistre aussitôt dans `sys.modules`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Lors d'un import, Python cherche dans cet ordre : `sys.modules` en mémoire, les modules intégrés, puis chaque dossier de `sys.path`.
+- Au démarrage, `sys.path` place le dossier du script (ou le dossier courant avec `-m`) en premier. Viennent ensuite `PYTHONPATH`, la bibliothèque standard et `site-packages`.
+- Un fichier local nommé comme un module standard (`random.py`, `csv.py`, `json.py`) masque le module officiel. Donne toujours des noms métier à tes fichiers.
+- `ModuleNotFoundError` signale qu'aucun dossier de `sys.path` ne contient le module demandé. `ImportError` couvre aussi un nom absent dans un module trouvé.
+
+</Notion>
+
+[^python-doc-import]: Python Software Foundation, [« 5. The import system — Python 3.15.3 documentation »](https://docs.python.org/3/reference/import.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-modules]: Python Software Foundation, [« 6. Modules — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/modules.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-sys]: Python Software Foundation, [« sys — System-specific parameters and functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/sys.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-cmdline]: Python Software Foundation, [« 1. Command line and environment — Python 3.15.3 documentation »](https://docs.python.org/3/using/cmdline.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.

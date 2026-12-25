@@ -1,0 +1,353 @@
+lecon: "3.4/pourquoi-rag"
+date_recherche: 2026-11-26
+questions:
+  - "Quelles sont les limites d'un LLM utilisé seul face à des documents privés, récents ou précis (date de coupure, mémoire paramétrique figée, hallucinations, absence de sources vérifiables) ?"
+  - "Qu'est-ce que le RAG (Retrieval-Augmented Generation), comment associe-t-il mémoire paramétrique et mémoire non paramétrique, et en quoi l'injection de passages retrouvés dans le prompt résout-elle ces limites ?"
+  - "Comment comparer le RAG et le fine-tuning (et quand les combiner) pour apporter des connaissances factuelles à jour et vérifiables à un LLM ?"
+  - "Comment écrire un exemple minimal de RAG en Python (notamment en local avec Ollama) pour voir concrètement l'effet d'un passage documentaire injecté dans le prompt ?"
+  - "Quelles sont les limites fondamentales et les cas d'échec dès le principe du RAG (hallucinations résiduelles y compris en droit, dépendance à la recherche et aux documents, information manquante ou ignorée dans le contexte) ?"
+sources:
+  - id: lewis-2020-rag
+    url: https://arxiv.org/abs/2005.11401
+    titre: "[2005.11401] Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks"
+    editeur: "Patrick Lewis et al. (NeurIPS 2020, arXiv)"
+    type: article-scientifique
+    langue: anglais
+    date_publication: "2021-04-12"
+    date_consultation: 2026-11-26
+    licence: "inconnue"
+  - id: gao-2023-rag-survey
+    url: https://arxiv.org/abs/2312.10997
+    titre: "[2312.10997] Retrieval-Augmented Generation for Large Language Models: A Survey"
+    editeur: "Yunfan Gao et al. (arXiv)"
+    type: article-scientifique
+    langue: anglais
+    date_publication: "2024-03-27"
+    date_consultation: 2026-11-26
+    licence: "inconnue"
+  - id: barnett-2024-rag-failures
+    url: https://arxiv.org/html/2401.05856
+    titre: "Seven Failure Points When Engineering a Retrieval Augmented Generation System"
+    editeur: "Scott Barnett et al. (Applied Artificial Intelligence Institute, Deakin University, arXiv)"
+    type: article-scientifique
+    langue: anglais
+    date_publication: "2024-01-11"
+    date_consultation: 2026-11-26
+    licence: "CC BY 4.0"
+  - id: magesh-2024-legal-rag
+    url: https://arxiv.org/abs/2405.20362
+    titre: "[2405.20362] Hallucination-Free? Assessing the Reliability of Leading AI Legal Research Tools"
+    editeur: "Varun Magesh et al. (arXiv)"
+    type: article-scientifique
+    langue: anglais
+    date_publication: "2024-05-30"
+    date_consultation: 2026-11-26
+    licence: "inconnue"
+  - id: stanford-hai-legal-rag
+    url: https://hai.stanford.edu/news/ai-trial-legal-models-hallucinate-1-out-6-or-more-benchmarking-queries
+    titre: "AI on Trial: Legal Models Hallucinate in 1 out of 6 (or More) Benchmarking Queries | Stanford HAI"
+    editeur: "Stanford HAI (Faiz Surani, Daniel E. Ho)"
+    type: blog-expert
+    langue: anglais
+    date_publication: "2024-05-30"
+    date_consultation: 2026-11-26
+    licence: "tous droits réservés"
+  - id: aws-rag-fr
+    url: https://aws.amazon.com/fr/what-is/retrieval-augmented-generation/
+    titre: "Qu’est-ce que la génération à enrichissement contextuel (RAG) ? – Explication de l’IA de génération augmentée de récupération – AWS"
+    editeur: "Amazon Web Services (AWS)"
+    type: documentation-officielle
+    langue: français
+    date_publication: "inconnue"
+    date_consultation: 2026-11-26
+    licence: "tous droits réservés"
+  - id: microsoft-rag-fr
+    url: https://learn.microsoft.com/fr-fr/azure/ai-foundry/concepts/retrieval-augmented-generation
+    titre: "Génération augmentée par récupération et indexation dans Microsoft Foundry - Microsoft Foundry | Microsoft Learn"
+    editeur: "Microsoft Learn"
+    type: documentation-officielle
+    langue: français
+    date_publication: "2026-11-18"
+    date_consultation: 2026-11-26
+    licence: "tous droits réservés"
+  - id: openai-llm-accuracy
+    url: https://platform.openai.com/docs/guides/optimizing-llm-accuracy
+    titre: "Optimizing LLM Accuracy | OpenAI API"
+    editeur: "OpenAI"
+    type: documentation-officielle
+    langue: anglais
+    date_publication: "inconnue"
+    date_consultation: 2026-11-26
+    licence: "inconnue"
+faits:
+  - id: f1
+    affirmation: "Les grands modèles de langage préentraînés stockent des connaissances factuelles dans leurs paramètres, mais leur capacité à y accéder précisément reste limitée, et fournir la provenance de leurs décisions ou mettre à jour leurs connaissances demeure difficile."
+    source: lewis-2020-rag
+    repond_a: [1]
+    citation: "Large pre-trained language models have been shown to store factual knowledge in their parameters, and achieve state-of-the-art results when fine-tuned on downstream NLP tasks. However, their ability to access and precisely manipulate knowledge is still limited, and hence on knowledge-intensive tasks, their performance lags behind task-specific architectures. Additionally, providing provenance for their decisions and updating their world knowledge remain open research problems."
+  - id: f2
+    affirmation: "Le RAG (retrieval-augmented generation) désigne des modèles qui combinent une mémoire paramétrique préentraînée et une mémoire non paramétrique pour la génération de langage."
+    source: lewis-2020-rag
+    repond_a: [2]
+    citation: "We explore a general-purpose fine-tuning recipe for retrieval-augmented generation (RAG) -- models which combine pre-trained parametric and non-parametric memory for language generation."
+  - id: f3
+    affirmation: "Sur des tâches de génération de langage, les modèles RAG produisent des textes plus précis, plus variés et plus factuels qu'un modèle purement paramétrique de référence."
+    source: lewis-2020-rag
+    repond_a: [2]
+    citation: "For language generation tasks, we find that RAG models generate more specific, diverse and factual language than a state-of-the-art parametric-only seq2seq baseline."
+  - id: f4
+    affirmation: "Les LLM utilisés seuls se heurtent aux hallucinations, à des connaissances obsolètes et à un raisonnement non transparent et impossible à tracer."
+    source: gao-2023-rag-survey
+    repond_a: [1]
+    citation: "Large Language Models (LLMs) showcase impressive capabilities but encounter challenges like hallucination, outdated knowledge, and non-transparent, untraceable reasoning processes."
+  - id: f5
+    affirmation: "Le RAG intègre des connaissances issues de bases de données externes pour améliorer la précision et la crédibilité des réponses, mettre à jour les connaissances en continu et intégrer des informations propres à un domaine."
+    source: gao-2023-rag-survey
+    repond_a: [2]
+    citation: "Retrieval-Augmented Generation (RAG) has emerged as a promising solution by incorporating knowledge from external databases. This enhances the accuracy and credibility of the generation, particularly for knowledge-intensive tasks, and allows for continuous knowledge updates and integration of domain-specific information."
+  - id: f6
+    affirmation: "Le RAG combine en synergie les connaissances intrinsèques du LLM avec des bases de données externes dynamiques."
+    source: gao-2023-rag-survey
+    repond_a: [2]
+    citation: "RAG synergistically merges LLMs' intrinsic knowledge with the vast, dynamic repositories of external databases."
+  - id: f7
+    affirmation: "Les données d'entraînement d'un LLM sont statiques et imposent une date limite sur les connaissances dont il dispose."
+    source: aws-rag-fr
+    repond_a: [1]
+    citation: "De plus, les données de formation LLM sont statiques et introduisent une date limite sur les connaissances dont elles disposent."
+  - id: f8
+    affirmation: "Un LLM seul peut présenter de fausses informations lorsqu'il ne dispose pas de la réponse."
+    source: aws-rag-fr
+    repond_a: [1]
+    citation: "Présenter de fausses informations alors qu’il n’y a pas de réponse."
+  - id: f9
+    affirmation: "Un LLM seul peut fournir des informations obsolètes ou génériques alors que l'utilisateur attend une réponse précise et actuelle."
+    source: aws-rag-fr
+    repond_a: [1]
+    citation: "Présenter des informations obsolètes ou génériques lorsque l’utilisateur attend une réponse spécifique et actuelle."
+  - id: f10
+    affirmation: "Le RAG étend les capacités d'un LLM à des domaines spécifiques ou à la base de connaissances interne d'une organisation sans devoir réentraîner le modèle."
+    source: aws-rag-fr
+    repond_a: [2, 3]
+    citation: "La RAG étend les capacités déjà très puissantes des LLM à des domaines spécifiques ou à la base de connaissances interne d’une organisation, le tout sans qu’il soit nécessaire de réentraîner le modèle."
+  - id: f11
+    affirmation: "Réentraîner un modèle de fondation pour des informations propres à une organisation engendre des coûts informatiques et financiers élevés, alors que le RAG constitue une approche plus rentable pour intégrer de nouvelles données."
+    source: aws-rag-fr
+    repond_a: [3]
+    citation: "Les coûts informatiques et financiers liés à la reconversion des FM pour des informations spécifiques à une organisation ou à un domaine sont élevés. La RAG est une approche plus rentable pour introduire de nouvelles données dans le LLM."
+  - id: f12
+    affirmation: "Le RAG permet d'attribuer les réponses à leurs sources avec des citations ou des références, afin que les utilisateurs puissent vérifier eux-mêmes les documents d'origine."
+    source: aws-rag-fr
+    repond_a: [2]
+    citation: "La RAG permet au LLM de présenter des informations précises avec l’attribution de la source. Le résultat peut inclure des citations ou des références à des sources. Les utilisateurs peuvent également rechercher eux-mêmes les documents sources s’ils ont besoin de précisions ou de détails supplémentaires."
+  - id: f13
+    affirmation: "Dans un système RAG, un composant de recherche extrait d'abord des informations d'une source externe à partir de la question, puis la question et les informations pertinentes sont transmises ensemble au LLM."
+    source: aws-rag-fr
+    repond_a: [2]
+    citation: "Avec la RAG, un composant de récupération d’informations est introduit qui utilise les entrées de l’utilisateur pour d’abord extraire des informations d’une nouvelle source de données. La demande de l’utilisateur et les informations pertinentes sont toutes deux transmises au LLM."
+  - id: f14
+    affirmation: "Les LLM sont entraînés sur des données Internet publiques disponibles au moment de leur apprentissage, ce qui ne suffit pas pour répondre sur des documents privés ou des informations à jour."
+    source: microsoft-rag-fr
+    repond_a: [1]
+    citation: "Les modèles de langage volumineux sont formés sur des données Internet publiques disponibles lors de l’apprentissage du modèle. Les données publiques peuvent ne pas être suffisantes pour vos besoins. Par exemple, vous pouvez souhaiter des réponses basées sur des documents privés, ou bien avoir besoin d'informations à jour."
+  - id: f15
+    affirmation: "Le RAG résout le manque de données privées ou à jour en récupérant le contenu pertinent et en l'incluant dans l'entrée du modèle, qui génère ensuite des réponses ancrées dans ce contenu."
+    source: microsoft-rag-fr
+    repond_a: [2]
+    citation: "RAG traite cela en récupérant du contenu pertinent à partir de vos données et en l’incluant dans l’entrée du modèle. Le modèle peut ensuite générer des réponses ancrées dans le contenu récupéré."
+  - id: f16
+    affirmation: "À la première étape du flux RAG (Récupérer), l'application interroge un index ou un magasin de données pour trouver du contenu pertinent pour la question."
+    source: microsoft-rag-fr
+    repond_a: [2]
+    citation: "Récupérer : lorsqu’un utilisateur pose une question, votre application interroge un index ou un magasin de données pour trouver du contenu pertinent."
+  - id: f17
+    affirmation: "À la deuxième étape du flux RAG (Augmenter), l'application combine la question de l'utilisateur et le contenu récupéré (données d'ancrage) pour former le prompt."
+    source: microsoft-rag-fr
+    repond_a: [2, 4]
+    citation: "Augmenter : l’application combine la question de l’utilisateur et le contenu récupéré (données d’ancrage) pour former une invite."
+  - id: f18
+    affirmation: "À la troisième étape du flux RAG (Générer), le modèle reçoit le prompt augmenté et produit une réponse ancrée dans le contenu récupéré, ce qui réduit les inexactitudes et permet des citations précises."
+    source: microsoft-rag-fr
+    repond_a: [2]
+    citation: "Générer : le modèle reçoit l’invite augmentée et génère une réponse ancrée dans le contenu récupéré, réduisant ainsi les inexactitudes et activant des citations précises."
+  - id: f19
+    affirmation: "Le RAG est adapté lorsque l'on a besoin de réponses ancrées dans des données privées ou fréquemment modifiées."
+    source: microsoft-rag-fr
+    repond_a: [3]
+    citation: "Utilisez RAG quand vous avez besoin de réponses ancrées dans des données privées ou fréquemment modifiées."
+  - id: f20
+    affirmation: "Le fine-tuning est adapté pour modifier le comportement, le style ou les performances sur une tâche, plutôt que pour ajouter de nouvelles connaissances."
+    source: microsoft-rag-fr
+    repond_a: [3]
+    citation: "Utilisez le fine-tuning lorsque vous devez modifier le comportement du modèle, le style ou les performances des tâches, plutôt que d’ajouter de nouvelles connaissances."
+  - id: f21
+    affirmation: "La qualité d'un RAG dépend directement de la préparation des documents, de la stratégie d'indexation, de la configuration de la recherche et de la conception du prompt."
+    source: microsoft-rag-fr
+    repond_a: [5]
+    citation: "La qualité RAG dépend de la préparation du contenu, de la configuration de l'extraction et de la conception de l'invite. Une mauvaise préparation des données ou une stratégie d’indexation a un impact direct sur la qualité de la réponse."
+  - id: f22
+    affirmation: "Si la recherche renvoie des passages non pertinents ou incomplets, le modèle peut produire des réponses incomplètes ou inexactes même avec un RAG."
+    source: microsoft-rag-fr
+    repond_a: [5]
+    citation: "Si la récupération retourne des passages non pertinents ou incomplets, le modèle peut toujours produire des réponses incomplètes ou inexactes malgré la base."
+  - id: f23
+    affirmation: "Même lorsque le modèle reçoit du contenu récupéré, il peut encore halluciner ; activer les citations et donner des instructions claires aide à le contraindre à suivre ce contenu."
+    source: microsoft-rag-fr
+    repond_a: [4, 5]
+    citation: "même avec du contenu récupéré, les modèles peuvent encore générer des réponses inexactes. Activez les citations et utilisez des messages système et des invites clairs pour instruire le modèle à adhérer au contenu récupéré."
+  - id: f24
+    affirmation: "Les passages récupérés doivent être traités comme des entrées non fiables, car ils exposent le système à des injections de prompt dissimulées dans les documents."
+    source: microsoft-rag-fr
+    repond_a: [5]
+    citation: "Traitez le contenu récupéré comme une entrée non approuvée. Votre logique de message système et d’application doit réduire le risque d’injection d’invites à partir de documents et de passages récupérés."
+  - id: f25
+    affirmation: "Les passages récupérés augmentent le nombre de tokens en entrée, ce qui peut accroître les coûts."
+    source: microsoft-rag-fr
+    repond_a: [5]
+    citation: "Utilisation des jetons : les passages récupérés augmentent le nombre de jetons d’entrée, ce qui peut accroître les coûts."
+  - id: f26
+    affirmation: "L'optimisation du contexte (notamment via le RAG) est nécessaire quand le modèle manque d'une connaissance absente de son jeu d'entraînement, obsolète ou propriétaire ; elle vise à maximiser la précision des réponses."
+    source: openai-llm-accuracy
+    repond_a: [2, 3]
+    citation: "Context optimization: You need to optimize for context when 1) the model lacks contextual knowledge because it wasn’t in its training set, 2) its knowledge is out of date, or 3) it requires knowledge of proprietary information. This axis maximizes response accuracy."
+  - id: f27
+    affirmation: "L'optimisation du LLM (notamment via le fine-tuning) sert quand le modèle produit un formatage incohérent, un ton inadapté ou un raisonnement irrégulier ; elle vise la régularité du comportement."
+    source: openai-llm-accuracy
+    repond_a: [3]
+    citation: "LLM optimization: You need to optimize the LLM when 1) the model is producing inconsistent results with incorrect formatting, 2) the tone or style of speech is not correct, or 3) the reasoning is not being followed consistently. This axis maximizes consistency of behavior."
+  - id: f28
+    affirmation: "Le RAG correspond à la mémoire en contexte, comparable à un examen à livre ouvert où l'on consulte le manuel pour répondre à une question."
+    source: openai-llm-accuracy
+    repond_a: [2, 3]
+    citation: "You have the textbook with you, and can look up the right information to answer the question with. This is in-context memory - we solve this in LLMs by stuffing relevant information into the context window, either in a static way using prompt engineering, or in an industrial way using RAG."
+  - id: f29
+    affirmation: "Le fine-tuning correspond à la mémoire apprise, comparable à des mois de cours fondés sur de nombreux exemples répétés d'une tâche."
+    source: openai-llm-accuracy
+    repond_a: [3]
+    citation: "You attend class for the last 6 months, where you see many repeated examples of how a particular concept works. This is learned memory - you solve this with LLMs by showing examples of the prompt and the response you expect, and the model learning from those."
+  - id: f30
+    affirmation: "Le RAG et le fine-tuning sont des méthodes additives et non exclusives qui peuvent être combinées pour atteindre de meilleures performances sur certains cas d'usage."
+    source: openai-llm-accuracy
+    repond_a: [3]
+    citation: "These two optimization methods are additive, not exclusive - they stack, and some use cases will require you to use them together to use optimal performance."
+  - id: f31
+    affirmation: "Lorsqu'on combine fine-tuning et RAG, les exemples d'entraînement du fine-tuning doivent inclure des exemples de format RAG afin que le modèle apprenne à exploiter le contexte fourni."
+    source: openai-llm-accuracy
+    repond_a: [3]
+    citation: "For example, if you have a RAG application, fine-tune the model with RAG examples in it so it isn’t learning how to use the context zero-shot."
+  - id: f32
+    affirmation: "Ajouter du RAG sur un problème purement comportemental déjà résolu par fine-tuning peut dégrader la précision en introduisant du bruit supplémentaire dans le prompt."
+    source: openai-llm-accuracy
+    repond_a: [3, 5]
+    citation: "This was borne out in practice - RAG actually confounded the model by giving it extra noise when it had already learned the task effectively through fine-tuning."
+  - id: f33
+    affirmation: "Côté recherche, un RAG échoue s'il fournit un mauvais contexte au modèle ou trop de passages hors sujet qui noient l'information utile et provoquent des hallucinations."
+    source: openai-llm-accuracy
+    repond_a: [5]
+    citation: "You can supply the wrong context, so the model can’t possibly answer, or you can supply too much irrelevant context, which drowns out the real information and causes hallucinations."
+  - id: f34
+    affirmation: "Côté génération, un LLM peut recevoir le bon contexte dans un RAG et néanmoins mal l'exploiter."
+    source: openai-llm-accuracy
+    repond_a: [5]
+    citation: "The model can also get the right context and do the wrong thing with it."
+  - id: f35
+    affirmation: "Les LLM sont des modèles généralistes qui peuvent ignorer les spécificités d'un domaine et dont les connaissances s'arrêtent à une date de coupure."
+    source: barnett-2024-rag-failures
+    repond_a: [1]
+    citation: "However, these models are general-purpose models (may not know the very specifics of your domain) and also not up to date (there is a cutoff date on their knowledge)."
+  - id: f36
+    affirmation: "Avec le fine-tuning, toutes les données sont intégrées dans les poids du modèle, ce qui complique le contrôle d'accès et impose de relancer un entraînement à chaque évolution du modèle ou ajout de données."
+    source: barnett-2024-rag-failures
+    repond_a: [3]
+    citation: "Finetuning requires curating internal datasets to adapt and train the LLM on. However, all your data are baked into the model and you need to sort out the security/privacy (who can access what). Furthermore, as the foundation model itself evolves or you get new data to add to the model, you will need to run finetuning again."
+  - id: f37
+    affirmation: "Le RAG facilite la mise à jour continue avec de nouveaux documents et permet de contrôler précisément à quels passages chaque utilisateur a accès."
+    source: barnett-2024-rag-failures
+    repond_a: [2, 3]
+    citation: "On the other side, RAG systems seem to offer a pragmatic solution allowing you to chunk your data as needed and only use relevant chunks into the context to ask the LLM to generate an answer from the included context. This facilitates continuously updating the knowledge with new documents and also gives the control over what chunks the user is able to access."
+  - id: f38
+    affirmation: "Les systèmes RAG cumulent les limites propres aux moteurs de recherche d'information et celles liées à la dépendance aux LLM."
+    source: barnett-2024-rag-failures
+    repond_a: [5]
+    citation: "However, RAG systems suffer from limitations inherent to information retrieval systems and from reliance on LLMs."
+  - id: f39
+    affirmation: "Point de défaillance FP1 (contenu absent) : quand la réponse n'existe pas dans les documents mais que la question touche un sujet proche, un RAG peut être trompé et inventer une réponse au lieu de dire qu'il ne sait pas."
+    source: barnett-2024-rag-failures
+    repond_a: [5]
+    citation: "The first fail case is when asking a question that cannot be answered from the available documents. In the happy case the RAG system will respond with something like “Sorry, I don’t know\". However, for questions that are related to the content but don’t have answers the system could be fooled into giving a response."
+  - id: f40
+    affirmation: "Point de défaillance FP2 (passage absent du top K) : la réponse figure bien dans la base documentaire, mais le passage n'est pas assez bien classé par la recherche pour figurer parmi les K passages retenus."
+    source: barnett-2024-rag-failures
+    repond_a: [5]
+    citation: "The answer to the question is in the document but did not rank highly enough to be returned to the user. In theory, all documents are ranked and used in the next steps. However, in practice the top K documents are returned where K is a value selected based on performance."
+  - id: f41
+    affirmation: "Point de défaillance FP3 (absent du contexte après consolidation) : le bon document est retrouvé dans la base, mais est éliminé lors de l'étape de filtrage ou de consolidation avant d'entrer dans le prompt."
+    source: barnett-2024-rag-failures
+    repond_a: [5]
+    citation: "Documents with the answer were retrieved from the database but did not make it into the context for generating an answer. This occurs when many documents are returned from the database and a consolidation process takes place to retrieve the answer."
+  - id: f42
+    affirmation: "Point de défaillance FP4 (non extrait du contexte) : la bonne réponse est bien présente dans le contexte fourni au LLM, mais celui-ci échoue à l'extraire, souvent à cause du bruit ou d'informations contradictoires."
+    source: barnett-2024-rag-failures
+    repond_a: [5]
+    citation: "Here the answer is present in the context, but the large language model failed to extract out the correct answer. Typically, this occurs when there is too much noise or contradicting information in the context."
+  - id: f43
+    affirmation: "Point de défaillance FP7 (réponse incomplète) : la réponse n'est pas fausse, mais omet une partie des informations pourtant présentes et disponibles dans le contexte."
+    source: barnett-2024-rag-failures
+    repond_a: [5]
+    citation: "Incomplete answers are not incorrect but miss some of the information even though that information was in the context and available for extraction."
+  - id: f44
+    affirmation: "Dans l'évaluation empirique de Magesh et al. (2024), des outils de recherche juridique commerciaux basés sur le RAG réduisent les hallucinations face à GPT-4, mais hallucinent encore dans 17 % à 33 % des cas."
+    source: magesh-2024-legal-rag
+    repond_a: [5]
+    citation: "While hallucinations are reduced relative to general-purpose chatbots (GPT-4), we find that the AI research tools made by LexisNexis (Lexis+ AI) and Thomson Reuters (Westlaw AI-Assisted Research and Ask Practical Law AI) each hallucinate between 17% and 33% of the time."
+  - id: f45
+    affirmation: "Une étude antérieure des mêmes chercheurs de Stanford sur des chatbots généralistes utilisés seuls en droit a relevé entre 58 % et 82 % d'hallucinations sur des questions juridiques."
+    source: stanford-hai-legal-rag
+    repond_a: [1]
+    citation: "previous study of general-purpose chatbots found that they hallucinated between 58% and 82% of the time on legal queries, highlighting the risks of incorporating AI into legal practice."
+  - id: f46
+    affirmation: "Dans la synthèse publiée par Stanford HAI (mise à jour le 30 mai 2024), les outils RAG juridiques Lexis+ AI et Ask Practical Law AI produisent des informations erronées dans plus de 17 % des cas, et Westlaw AI-Assisted Research dans plus de 34 % des cas."
+    source: stanford-hai-legal-rag
+    repond_a: [5]
+    citation: "But even these bespoke legal AI tools still hallucinate an alarming amount of the time: the Lexis+ AI and Ask Practical Law AI systems produced incorrect information more than 17% of the time, while Westlaw’s AI-Assisted Research hallucinated more than 34% of the time."
+  - id: f47
+    affirmation: "Un outil RAG juridique peut halluciner de deux manières : soit la réponse est fausse (incorrecte), soit l'énoncé est juste mais la source citée ne le prouve pas (mal ancrée ou misgrounded)."
+    source: stanford-hai-legal-rag
+    repond_a: [5]
+    citation: "These systems can hallucinate in one of two ways. First, a response from an AI tool might just be incorrect—it describes the law incorrectly or makes a factual error. Second, a response might be misgrounded—the AI tool describes the law correctly, but cites a source which does not in fact support its claims."
+  - id: f48
+    affirmation: "Dans le système juridique américain, les règles et précédents varient selon les juridictions et les périodes ; un document sémantiquement proche d'une question peut donc être juridiquement inapplicable."
+    source: stanford-hai-legal-rag
+    repond_a: [5]
+    citation: "In the American legal system, rules and precedents differ across jurisdictions and time periods; documents that might be relevant on their face due to semantic similarity to a query may actually be inapposite for idiosyncratic reasons that are unique to the law."
+  - id: f49
+    affirmation: "La complaisance du modèle (sycophancy), qui consiste à aller dans le sens d'une prémisse fausse posée par l'utilisateur, reste un risque important en contexte juridique."
+    source: stanford-hai-legal-rag
+    repond_a: [5]
+    citation: "Third, sycophancy—the tendency of AI to agree with the user's incorrect assumptions—also poses unique risks in legal settings."
+  - id: f60
+    affirmation: "Un index est une structure de données optimisée pour la récupération (par mots-clés, sémantique, vecteur ou hybride)."
+    source: microsoft-rag-fr
+    repond_a: [2]
+    citation: "structure de données optimisée pour la récupération (mot clé, sémantique, vecteur ou recherche hybride)."
+  - id: f61
+    affirmation: "Les embeddings sont des représentations numériques du contenu utilisées pour la recherche de similarité vectorielle."
+    source: microsoft-rag-fr
+    repond_a: [2]
+    citation: "représentations numériques du contenu utilisées pour la recherche de similarité vectorielle."
+  - id: f62
+    affirmation: "L'interrogation d'un index ajoute des allers-retours et du calcul, ce qui entraîne de la latence."
+    source: microsoft-rag-fr
+    repond_a: [5]
+    citation: "l’interrogation d’un index ajoute des allers-retours et un calcul."
+  - id: f63
+    affirmation: "Les passages récupérés peuvent rapidement atteindre les limites de tokens du modèle."
+    source: microsoft-rag-fr
+    repond_a: [5]
+    citation: "les passages récupérés peuvent rapidement atteindre les limites de jetons."
+  - id: f64
+    affirmation: "La même équipe de chercheurs (Stanford RegLab et HAI) montre dans son nouveau préprint que les outils RAG juridiques évalués réduisent les erreurs face à des modèles généralistes comme GPT-4."
+    source: stanford-hai-legal-rag
+    repond_a: [5]
+    citation: "We show that their tools do reduce errors compared to general-purpose AI models like GPT-4."
+questions_sans_source: []

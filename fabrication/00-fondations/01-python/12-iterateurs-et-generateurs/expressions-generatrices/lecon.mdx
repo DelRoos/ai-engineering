@@ -1,0 +1,237 @@
+<Notion id="expressions-generatrices" titre="Les expressions génératrices">
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets et du bissap chaque jour. Son neveu Ibrahima note chaque vente dans un grand registre. À la fin du mois, ce registre compte des milliers de lignes. Ibrahima veut calculer la recette totale du mois. Avec une **compréhension de liste** (*list comprehension*), Python fabrique d'abord toute la liste des montants en mémoire. Ensuite seulement, `sum()` additionne ces nombres et jette la liste[^pep-0289]. Sur un PC de 8 Go de RAM, créer cette liste juste pour l'additionner gaspille de la mémoire.
+
+Comment calculer cette somme directement, sans stocker toute la liste intermédiaire ? Python propose une syntaxe plus légère : une **expression génératrice** (*generator expression*).
+
+### Passer des crochets aux parenthèses
+
+Une expression génératrice reprend presque mot pour mot l'écriture d'une compréhension de liste[^python-doc-classes-fr]. Tu remplaces simplement les crochets `[...]` par des parenthèses `(...)`[^python-doc-classes-fr]. Elle contient une expression de calcul, suivie d'une clause `for` et d'une clause `if` facultative[^python-glossary].
+
+Ce simple changement de signe transforme complètement le comportement de Python. Au lieu de construire une liste complète, Python crée un **itérateur** (*iterator*). Cet objet fournit ses valeurs une par une à la demande[^python-ref-expressions]. C'est le principe de l'**évaluation paresseuse** (*lazy evaluation*). Python attend qu'on lui demande la valeur suivante pour la calculer[^python-ref-expressions].
+
+Pense à un robinet d'eau comparé à une grande bassine. Avec une compréhension de liste, tu remplis toute la bassine avant de boire le premier verre. Avec une expression génératrice, tu ouvres le robinet et tu verses un verre à la fois. Dès que tu as bu ce verre, tu passes au suivant sans garder l'eau en stock.
+
+Cette analogie a tout de même une limite importante. Un robinet peut couler encore et encore si tu le rouvres. Une expression génératrice, elle, s'arrête définitivement dès que toutes les données de départ ont été lues[^python-glossary].
+
+![Comparaison mémoire entre une compréhension de liste qui stocke toute la liste en RAM et une expression génératrice qui calcule une valeur à la fois pour sum().](./assets/expressions-generatrices-schema.svg)
+
+### Ce que Python calcule tout de suite ou plus tard
+
+Quand tu écris une expression génératrice, Python ne repousse pas tout au plus tard. Il évalue immédiatement l'itérable de la première clause `for`, celle qui est la plus à gauche[^python-ref-expressions]. Si cette variable de départ n'existe pas, Python lève l'erreur tout de suite. Il le fait aussi si elle n'est pas parcourable[^python-ref-expressions].
+
+Tout le reste attend le moment de la lecture[^python-ref-expressions]. Le calcul de chaque élément et les filtres `if` ne s'exécutent que lorsque le programme réclame une valeur[^python-ref-expressions]. Ainsi, une erreur sur la source de données apparaît dès la création, pas plus tard[^python-ref-expressions].
+
+Tu peux lire les valeurs d'une expression génératrice dans une boucle `for` ou avec `next()`. En revanche, tu ne peux pas utiliser le mot-clé `yield` à l'intérieur d'une expression génératrice[^python-ref-expressions]. Elle sert uniquement à produire une suite de valeurs de façon simple et compacte[^python-doc-classes-en].
+
+<Exemple titre="Calculer une recette et comparer la taille en mémoire">
+
+Ibrahima calcule le chiffre d'affaires sur 100 000 ventes fictives de beignets. Il compare la taille en mémoire d'une compréhension de liste et d'une expression génératrice. La fonction `sys.getsizeof()` mesure la taille d'un objet Python en octets.
+
+```python title="comparer_memoire.py"
+import sys
+
+# Liste fictive de 100 000 ventes (prix unitaire fixe de 250 FCFA)
+quantities = [2] * 100_000
+
+# Compréhension de liste : toute la liste est créée en RAM
+amounts_list = [q * 250 for q in quantities]
+
+# Expression génératrice : presque rien n'est stocké en RAM
+amounts_gen = (q * 250 for q in quantities)
+
+print("Total liste :", sum(amounts_list))
+print("Total générateur :", sum(amounts_gen))
+print("Mémoire liste (octets) :", sys.getsizeof(amounts_list))
+print("Mémoire générateur (octets) :", sys.getsizeof(amounts_gen))
+```
+
+```text
+Total liste : 50000000
+Total générateur : 50000000
+Mémoire liste (octets) : 800984
+Mémoire générateur (octets) : 200
+```
+
+Les deux calculs donnent exactement 50 000 000 FCFA. La liste occupe environ 800 Ko en mémoire. Le générateur pèse seulement 200 octets (100 à 200 selon la version de Python). Le générateur retient seulement son état courant et le lien vers `quantities`, jamais les résultats calculés. Même avec dix millions de ventes, sa taille en RAM resterait minuscule.
+
+</Exemple>
+
+Sur de très gros volumes de données, cette économie de RAM aide aussi la vitesse d'exécution. Le processeur garde ses petites mémoires rapides libres au lieu de les remplir avec une grande liste[^pep-0289].
+
+### Omettre les parenthèses dans un appel de fonction
+
+Les expressions génératrices servent surtout quand une fonction consomme aussitôt leurs valeurs[^python-doc-classes-en]. C'est le cas des fonctions de réduction comme `sum()`, `min()` ou `max()`[^pep-0289]. Tu peux aussi les passer à `list()` ou `set()` pour construire une collection[^python-doc-classes-en].
+
+Pour alléger le code, Python autorise une règle pratique. Tu peux enlever la paire de parenthèses propres de l'expression dans un cas précis. L'expression doit être le seul argument positionnel d'une fonction, sans aucun argument nommé[^python-ref-expressions]. Les parenthèses de l'appel de fonction suffisent alors à encadrer l'expression[^python-ref-expressions].
+
+Si tu ajoutes un autre argument ou un argument nommé comme `start=0`, remets les parenthèses autour de l'expression[^python-ref-expressions]. Sans elles, Python ne sait plus où s'arrête le générateur et où commence l'argument suivant.
+
+<Exemple titre="Filtrer et résumer les ventes avec sum, max et any">
+
+Ibrahima analyse les commandes du matin pour Fatou. Chaque commande est un tuple `(product, price, qty)` pour le produit, le prix unitaire et la quantité. Il enchaîne plusieurs appels directs sans écrire de doubles parenthèses.
+
+```python title="resume_matin.py"
+orders = [
+    ("beignet", 100, 12),
+    ("bissap", 300, 5),
+    ("beignet", 100, 25),
+    ("gingembre", 350, 8),
+]
+
+# Parenthèses omises : l'expression génératrice est le seul argument
+beignets_total = sum(
+    price * qty for product, price, qty in orders if product == "beignet"
+)
+highest_order = max(price * qty for _, price, qty in orders)
+has_big_order = any(price * qty >= 3000 for _, price, qty in orders)
+
+print("Recette beignets :", beignets_total, "FCFA")
+print("Plus grosse commande :", highest_order, "FCFA")
+print("Commande >= 3000 FCFA :", has_big_order)
+```
+
+```text
+Recette beignets : 3700 FCFA
+Plus grosse commande : 2800 FCFA
+Commande >= 3000 FCFA : False
+```
+
+Le code reste très lisible grâce à l'absence de doubles parenthèses. Chaque fonction lit les montants un par un et renvoie son résultat sans créer de liste intermédiaire.
+
+</Exemple>
+
+<Erreur titre="SyntaxError: Generator expression must be parenthesized">
+
+**Symptôme :** Python refuse de lancer le script et affiche `SyntaxError: Generator expression must be parenthesized`.
+
+**Cause :** Tu as oublié les parenthèses propres de l'expression dans un appel à plusieurs arguments. Par exemple, `start=1000` compte comme un deuxième argument.
+
+**Correction :** Entoure l'expression génératrice de parenthèses pour la séparer des autres arguments[^python-ref-expressions].
+
+```python title="correction_parentheses.py"
+sales = [500, 1200, 800]
+
+# Correct : l'expression a ses propres parenthèses avant start=1000
+total_with_fund = sum((amount for amount in sales), start=1000)
+print(total_with_fund)
+```
+
+```text
+3500
+```
+
+Le fond de caisse de 1 000 FCFA s'ajoute bien aux 2 500 FCFA de ventes.
+
+</Erreur>
+
+### Attention à la consommation unique
+
+Une expression génératrice produit un itérateur générateur[^python-ref-expressions]. Comme tout itérateur, elle ne se parcourt qu'une seule fois. Une fois qu'elle a donné son dernier élément, elle est **épuisée** (*exhausted*)[^python-glossary].
+
+Si tu appelles `next()` sur un générateur épuisé, Python lève `StopIteration`[^python-glossary]. Si tu le passes à `sum()`, la fonction reçoit zéro élément et renvoie `0`. Si tu le passes à `max()`, la fonction lève `ValueError` car la séquence est vide.
+
+<Exemple titre="Le piège de la consommation unique">
+
+Ibrahima range une expression génératrice dans la variable `amounts`. Il veut ensuite calculer la somme puis le maximum sur cette même variable.
+
+```python title="consommation_unique.py"
+prices = [500, 1200, 750, 900]
+amounts = (p * 2 for p in prices)
+
+# Premier parcours : consomme toutes les valeurs
+print("Somme 1 :", sum(amounts))
+
+# Second parcours : le générateur est déjà épuisé
+print("Somme 2 :", sum(amounts))
+print("Liste restante :", list(amounts))
+```
+
+```text
+Somme 1 : 6700
+Somme 2 : 0
+Liste restante : []
+```
+
+Le premier appel `sum(amounts)` lit les quatre valeurs et vide le générateur. Le second `sum(amounts)` reçoit un flux vide et renvoie `0`. Ensuite, `list(amounts)` renvoie une liste vide `[]`.
+
+</Exemple>
+
+<Erreur titre="Le second calcul sur le générateur échoue ou renvoie 0">
+
+**Symptôme :** Tu calcules `sum(gen)` puis `max(gen)`. Le second appel renvoie `0` ou lève `ValueError: max() iterable argument is empty`.
+
+**Cause :** La variable `gen` est un itérateur déjà épuisé par le premier appel.
+
+**Correction :** Utilise une compréhension de liste si tu dois parcourir plusieurs fois les mêmes valeurs. Si les données sont trop grandes pour la RAM, écris une seule boucle `for`. Elle met à jour la somme et le maximum en même temps.
+
+</Erreur>
+
+### Expression génératrice ou compréhension de liste ?
+
+Les deux écritures se ressemblent beaucoup. Tu peux passer de l'une à l'autre en changeant deux caractères[^python-doc-classes-fr]. Garde ce repère simple pour choisir la bonne :
+
+- Choisis une **expression génératrice** pour un seul parcours. C'est idéal avec `sum()`, `min()`, `max()`, `any()`, `all()` ou `for`.
+- Choisis une **compréhension de liste** quand tu dois relire plusieurs fois les résultats. Fais le même choix pour appeler `len()`, lire `liste[0]` ou trier sur place avec `.sort()`.
+
+N'essaie pas non plus de tout faire tenir dans une seule expression génératrice. Elles sont moins souples qu'une fonction génératrice complète avec `yield`[^python-doc-classes-en]. Dès que la logique demande plusieurs étapes complexes, écris une fonction `def` avec `yield`. Tu as vu cette méthode dans la notion précédente.
+
+<MiniExercice id="expressions-generatrices-1">
+
+Ibrahima a écrit ce code pour compter combien de clients ont acheté pour au moins 1 000 FCFA :
+`total_big = sum([1 for amount in [400, 1200, 800, 1500] if amount >= 1000])`
+
+Réécris cette ligne avec une expression génératrice, sans doubles parenthèses inutiles.
+
+<Solution>
+
+Remplace les crochets `[...]` par rien du tout, puisque l'expression est l'unique argument de `sum()` :
+
+```python title="mini_ex_1.py"
+total_big = sum(1 for amount in [400, 1200, 800, 1500] if amount >= 1000)
+print(total_big)
+```
+
+```text
+2
+```
+
+Comme l'expression génératrice est le seul argument positionnel de `sum()`, les parenthèses de `sum()` suffisent.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="expressions-generatrices-2">
+
+Observe ce code sans l'exécuter. Que va afficher chacun des deux `print()` ?
+
+{/* ne pas exécuter : code de l'énoncé dont la réponse est dans Solution */}
+```python title="mini_ex_2.py"
+items = (x + 100 for x in [200, 300])
+print(list(items))
+print(list(items))
+```
+
+<Solution>
+
+Le premier `print(list(items))` affiche `[300, 400]` et consomme toutes les valeurs de l'expression génératrice.
+
+Le second `print(list(items))` affiche `[]` car l'itérateur est désormais épuisé et ne peut plus produire de valeur.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une expression génératrice remplace les crochets `[...]` par des parenthèses `(...)`. Elle calcule ses valeurs une par une à la demande.
+- Elle économise de la RAM en évitant de construire une liste complète en mémoire pour un simple parcours.
+- Quand elle est le seul argument d'une fonction sans argument nommé, on omet ses parenthèses propres. Exemple : `sum(x for x in data)`.
+- Elle s'épuise après un seul parcours : si tu as besoin de relire les données, garde une liste.
+
+</Notion>
+
+[^pep-0289]: Python Software Foundation, [« PEP 289 – Generator Expressions »](https://peps.python.org/pep-0289/) (anglais), consultée le 16 décembre 2026.
+[^python-doc-classes-fr]: Python Software Foundation, [« 9. Classes — Documentation Python 3.15.3 »](https://docs.python.org/fr/3/tutorial/classes.html) (français), consultée le 16 décembre 2026.
+[^python-doc-classes-en]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 16 décembre 2026.
+[^python-ref-expressions]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 16 décembre 2026.
+[^python-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 16 décembre 2026.

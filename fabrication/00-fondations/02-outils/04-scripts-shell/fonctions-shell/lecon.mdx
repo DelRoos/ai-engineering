@@ -1,0 +1,294 @@
+<Notion id="fonctions-shell" titre="Des fonctions dans un script">
+
+À Lomé, Koffi et Aïcha automatisent le **build** (préparation du code pour la livraison) du site de Kara. Ils gèrent aussi sa sauvegarde. Leur script vérifie trois dossiers différents avant d'assembler les pages. À chaque dossier, ils ont copié-collé les mêmes tests et les mêmes messages datés. Quand Aïcha modifie le format du message, elle doit corriger trois blocs identiques et en oublie un.
+
+Pour éviter ces répétitions, tu peux regrouper une suite de commandes sous un nom unique. En bash, c'est le rôle d'une **fonction** (*function*)[^bash-functions].
+
+### Déclarer et appeler une fonction bash
+
+Une fonction regroupe plusieurs commandes pour les exécuter plus tard en tapant simplement son nom[^bash-functions]. Elle s'exécute dans le shell en cours, sans lancer un nouveau processus[^bash-functions]. Elle est donc rapide et partage l'environnement du script.
+
+La syntaxe standard s'écrit avec le nom suivi de parenthèses vides et d'accolades : `ma_fonction() { ... }`[^bash-functions]. Le mot-clé `function` devant le nom reste facultatif[^bash-functions]. Tu appelles ensuite la fonction comme une commande ordinaire, sans écrire de parenthèses après son nom[^bash-functions].
+
+Bash impose deux règles strictes autour des accolades[^bash-functions]. D'abord, laisse un espace ou un retour à la ligne juste après `{` et juste avant `}`[^bash-functions]. Ensuite, termine la dernière commande du bloc par un retour à la ligne ou un point-virgule[^bash-functions]. Sans ces séparateurs, bash ne reconnaît pas les accolades et affiche une erreur de syntaxe.
+
+### Passer des arguments avec `$1`, `$2` et `$#`
+
+Pour qu'une fonction s'adapte à plusieurs dossiers, elle reçoit des valeurs au moment de l'appel. Tu écris ces arguments à la suite du nom, séparés par des espaces : `verifier_dossier "src" "kara"`.
+
+Pendant la fonction, bash place ces valeurs dans les **paramètres positionnels** (*positional parameters*) : `$1`, `$2`, etc.[^bash-functions] Le paramètre spécial `$#` indique le nombre d'arguments reçus par la fonction[^bash-functions]. Au-delà de neuf arguments, entoure le numéro d'accolades, comme `${10}`[^bash-positional].
+
+Une fois la fonction terminée, bash restaure automatiquement les valeurs de `$1`, `$2` et `$#` du script principal[^bash-functions]. Tes arguments de départ passés au script ne sont donc jamais perdus. En revanche, `$0` garde toujours le nom du script, pas celui de la fonction[^bash-functions].
+
+### Isoler les variables avec `local`
+
+Par défaut, toutes les variables d'un script bash ont une **portée** (*scope*, zone où une variable est visible) globale. Si une fonction crée ou modifie une variable, ce changement reste actif dans tout le script après son appel[^bash-functions]. Une fonction utilisant un compteur `i` ou un nom `tmp` peut écraser une variable du même nom ailleurs.
+
+Pour éviter ce piège, déclare tes variables internes avec le mot-clé **local**[^bash-functions]. Ce mot-clé ne s'utilise qu'à l'intérieur d'une fonction ; l'écrire dehors provoque une erreur[^bash-builtins]. Une variable déclarée avec `local` n'existe que dans cette fonction et dans les sous-fonctions qu'elle appelle[^bash-builtins].
+
+Si une variable globale porte déjà le même nom, la variable `local` la masque temporairement[^bash-functions]. Toutes les modifications touchent uniquement la copie locale. Dès que la fonction se termine, la variable globale retrouve sa valeur d'origine intacte[^bash-functions]. Prends donc l'habitude d'écrire `local` devant chaque variable de travail dans tes fonctions.
+
+### Signaler le succès ou l'échec avec `return`
+
+À la fin d'une fonction, tu veux souvent savoir si l'opération a réussi ou échoué. L'instruction `return` arrête immédiatement la fonction et rend la main au script juste après l'appel[^bash-functions]. Sans `return` explicite, la fonction renvoie le statut de la dernière commande qu'elle a exécutée[^bash-functions].
+
+Contrairement à Python, `return` en bash ne renvoie jamais du texte. Il renvoie un code entier entre `0` et `255`[^bash-exit-status][^bourne-builtins]. Si tu lui donnes un nombre plus grand, bash garde ses 8 bits de poids faible (modulo 256)[^bourne-builtins].
+
+En shell, `0` signifie toujours un succès, et tout nombre de `1` à `255` signale une erreur[^bash-exit-status]. Ce code s'appelle le **code de sortie** (*exit status*). Tu le récupères aussitôt dans la variable spéciale `$?`[^bash-exit-status], ou tu testes directement l'appel dans un `if`.
+
+### Renvoyer du texte avec `echo` et `$(...)`
+
+Comment une fonction peut-elle renvoyer du texte, comme le nom d'une archive datée ? La fonction écrit ce texte sur **stdout** (la sortie standard) avec `echo` ou `printf`. L'appelant capture ensuite cette sortie grâce à une **substitution de commande** (*command substitution*), écrite `$(ma_fonction)`[^bash-command-substitution].
+
+Bash exécute `$(...)` dans un sous-shell et récupère tout ce qui sort sur `stdout`. Il retire aussi les retours à la ligne finaux[^bash-command-substitution]. Entoure toujours la capture de guillemets doubles, comme `nom="$(construire_nom)"`. Sinon, bash découpe le texte aux espaces et peut interpréter des caractères spéciaux[^bash-command-substitution].
+
+<Attention>
+
+Puisque `$(ma_fonction)` tourne dans un sous-shell[^bash-command-substitution], toute modification d'une variable globale à l'intérieur disparaît à la sortie. De plus, tout `echo` lancé dans la fonction finit dans la variable capturée. Pour afficher un message à l'écran pendant ce calcul, envoie-le sur **stderr** (la sortie d'erreur) avec `>&2`.
+
+</Attention>
+
+### L'analogie de l'atelier de Kara
+
+Imagine une fonction comme un poste spécialisé dans l'atelier de la coopérative de Kara. Tu confies à l'opératrice un sac de noix (`$1`) et un calibre cible (`$2`). Elle travaille sur sa propre table avec ses propres outils (`local`), sans déplacer ceux de la salle voisine.
+
+Quand elle a fini, elle dispose de deux gestes bien distincts. D'une main, elle lève le pouce ou secoue la tête pour dire si tout va bien (`return 0` ou `return 1`). De l'autre, elle pose le sac étiqueté sur le comptoir (`echo` sur `stdout`). Le responsable le récupère (`$(...)`).
+
+Cette image a une limite importante. Dans un atelier réel, deux personnes ne partagent pas les mêmes tiroirs sans le vouloir. En bash, si tu oublies `local`, ta fonction modifie directement les variables du script principal.
+
+![Schéma d'une fonction bash : l'appel transmet les arguments, les variables local restent isolées, return envoie un code de sortie 0-255 et echo envoie du texte sur stdout capturé par substitution de commande.](./assets/fonctions-shell-schema.svg)
+
+<Exemple titre="Exemple 1 : déclarer une fonction, passer des arguments et isoler avec local">
+
+Koffi écrit une fonction `log_step` qui affiche une étape avec deux arguments. Il crée d'abord la variable globale `status_msg`. Ensuite, il déclare `local status_msg` dans la fonction pour vérifier qu'elle reste isolée.
+
+```bash title="exemple_local.sh"
+#!/usr/bin/env bash
+status_msg="global_intact"
+
+log_step() {
+    # Récupère les arguments et isole la variable locale
+    local step_name="$1"
+    local target="$2"
+    local status_msg="interne"
+    echo "[$status_msg] $step_name -> $target ($# args)"
+}
+
+log_step "Verification" "site_kara"
+echo "Hors fonction : $status_msg"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+[interne] Verification -> site_kara (2 args)
+Hors fonction : global_intact
+```
+
+À l'intérieur de `log_step`, `$1` vaut `"Verification"`, `$2` vaut `"site_kara"` et `$#` vaut `2`. Dans la fonction, `status_msg` vaut `"interne"`. Pourtant, la variable globale garde sa valeur `"global_intact"` après l'appel.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : distinguer return (code 0-255) et echo + $(...) (texte)">
+
+Aïcha sépare la vérification d'un dossier et la construction du nom d'archive. La fonction `check_dir` renvoie un code de sortie avec `return`, tandis que `build_archive_name` écrit une chaîne de caractères avec `echo`.
+
+```bash title="exemple_retour.sh"
+#!/usr/bin/env bash
+check_dir() {
+    local dir_path="$1"
+    if [ -d "$dir_path" ]; then
+        return 0
+    fi
+    return 1
+}
+
+build_archive_name() {
+    local project="$1"
+    local date_tag="$2"
+    echo "${project}-${date_tag}.tar.gz"
+}
+
+mkdir -p /tmp/kara-test/site
+if check_dir "/tmp/kara-test/site"; then
+    archive="$(build_archive_name "kara" "20261223")"
+    echo "Archive prete : $archive"
+fi
+
+check_dir "/tmp/kara-test/absent"
+echo "Code retour dossier absent : $?"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Archive prete : kara-20261223.tar.gz
+Code retour dossier absent : 1
+```
+
+Le `if` teste directement le code `0` renvoyé par `check_dir`. La variable `archive` reçoit uniquement le texte produit par `echo` grâce à `"$(...)"`. Quand le dossier n'existe pas, `check_dir` renvoie `1`, que `$?` affiche aussitôt.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : structurer le script de sauvegarde et de build de la coopérative">
+
+Pour le site de Kara, Koffi et Aïcha découpent le script complet en quatre petites fonctions spécialisées. Chaque fonction a un rôle unique, des variables `local` et des messages envoyés sur `stderr`.
+
+```bash title="build_coop.sh"
+#!/usr/bin/env bash
+set -u
+
+log_info() {
+    # Écrit les logs sur stderr pour ne pas polluer stdout
+    local message="$1"
+    echo "[INFO] $message" >&2
+}
+
+check_source() {
+    local dir="$1"
+    if [ ! -d "$dir" ]; then
+        echo "[ERREUR] Dossier introuvable : $dir" >&2
+        return 1
+    fi
+    return 0
+}
+
+make_backup_name() {
+    local prefix="$1"
+    echo "${prefix}-20261223.tar.gz"
+}
+
+run_backup() {
+    local src_dir="$1"
+    local out_dir="$2"
+    local archive_name
+    check_source "$src_dir" || return 1
+    archive_name="$(make_backup_name "kara-site")"
+    tar -czf "${out_dir}/${archive_name}" -C "$src_dir" . || return 1
+    log_info "Sauvegarde creee : ${out_dir}/${archive_name}"
+    return 0
+}
+
+run_backup "/tmp/kara-coop/src" "/tmp/kara-coop/backups"
+echo "Statut final : $?"
+```
+
+Sortie relevée le 23 décembre 2026 (après création de `/tmp/kara-coop/src` et `/tmp/kara-coop/backups`) :
+
+```text
+[INFO] Sauvegarde creee : /tmp/kara-coop/backups/kara-site-20261223.tar.gz
+Statut final : 0
+```
+
+Le script reste lisible car chaque tâche tient dans une petite fonction. Si `check_source` échoue, l'opérateur `|| return 1` stoppe `run_backup` immédiatement sans lancer `tar`.
+
+</Exemple>
+
+<Erreur titre="return: kara-20261223.tar.gz: numeric argument required">
+
+**Symptôme :** Tu écris `return "kara-20261223.tar.gz"` dans une fonction. Bash affiche `line 44: return: kara-20261223.tar.gz: numeric argument required` avec le code `2` (sortie relevée le 23 décembre 2026).
+
+**Cause :** `return` n'accepte qu'un entier entre `0` et `255`[^bash-exit-status][^bourne-builtins]. Il ne sait pas renvoyer du texte.
+
+**Correction :** Affiche le texte avec `echo` et capture-le avec `"$(...)"` :
+
+```bash
+build_archive_name() {
+    echo "${1}-${2}.tar.gz"
+}
+archive="$(build_archive_name "kara" "20261223")"
+```
+
+</Erreur>
+
+<Erreur titre="Accolades collées au corps ou variable globale écrasée">
+
+**Symptôme :** Bash refuse la fonction `f() {echo ok;}`. Ou bien une variable du script change sans raison après un appel.
+
+**Cause :** Les accolades `{` et `}` doivent être séparées des commandes par des espaces ou des sauts de ligne[^bash-functions]. De plus, sans `local`, toute variable modifiée dans une fonction modifie la variable globale[^bash-functions].
+
+**Correction :** Ajoute des espaces autour des accolades (et `;` avant `}` sur une ligne). Déclare aussi chaque variable interne avec `local` :
+
+```bash
+f() {
+    local msg="ok"
+    echo "$msg"
+}
+```
+
+</Erreur>
+
+<MiniExercice id="fonctions-shell-1">
+
+Écris une fonction `check_file` qui prend un chemin de fichier en `$1`. Elle renvoie `0` si le fichier existe et n'est pas vide (`[ -s "$1" ]`). Sinon, elle écrit `Fichier manquant ou vide` sur `stderr` (`>&2`) et renvoie `1`. Montre ensuite comment l'appeler dans un `if`.
+
+<Solution>
+
+```bash
+check_file() {
+    local file_path="$1"
+    if [ -s "$file_path" ]; then
+        return 0
+    fi
+    echo "Fichier manquant ou vide" >&2
+    return 1
+}
+
+if check_file "ventes.csv"; then
+    echo "Fichier pret"
+fi
+```
+
+Raisonnement : On range `$1` dans une variable `local` pour garder le script propre. Comme on attend un statut vrai ou faux pour le `if`, on utilise `return 0` et `return 1`. Le message d'erreur part sur `stderr` (`>&2`) pour ne pas se mêler aux données.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="fonctions-shell-2">
+
+Aïcha a écrit la fonction suivante pour calculer le nom d'un dossier de build :
+
+```bash
+get_build_dir() {
+    dir_name="build-$1"
+    return "$dir_name"
+}
+TARGET=$(get_build_dir "kara")
+```
+
+Repère deux erreurs dans ce code et écris la version corrigée.
+
+<Solution>
+
+1. `return "$dir_name"` échoue car `return` n'accepte qu'un code numérique `0-255` ; il faut utiliser `echo "$dir_name"`.
+2. `dir_name` devrait être déclarée avec `local`, et la capture `"$(get_build_dir "kara")"` doit être entourée de guillemets doubles.
+
+Version corrigée :
+
+```bash
+get_build_dir() {
+    local dir_name="build-$1"
+    echo "$dir_name"
+}
+TARGET="$(get_build_dir "kara")"
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Déclare une fonction avec `nom() { ... }`. Laisse un espace après `{` et un `;` ou un saut de ligne avant `}`[^bash-functions].
+- Dans une fonction, `$1`, `$2` et `$#` contiennent les arguments de l'appel, sans écraser ceux du script[^bash-functions].
+- Déclare tes variables internes avec `local` pour ne pas modifier les variables globales[^bash-functions][^bash-builtins].
+- `return` renvoie uniquement un code de sortie entier (`0` pour succès, `1` à `255` pour erreur)[^bash-exit-status][^bourne-builtins].
+- Pour renvoyer du texte, écris-le avec `echo` et capture-le avec `"$(ma_fonction ...)"`[^bash-command-substitution].
+
+</Notion>
+
+[^bash-functions]: Free Software Foundation, [« Shell Functions (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Functions.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins]: Free Software Foundation, [« Bash Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bourne-builtins]: Free Software Foundation, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-exit-status]: Free Software Foundation, [« Exit Status (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html) (anglais), consultée le 23 décembre 2026.
+[^bash-command-substitution]: Free Software Foundation, [« Command Substitution (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Command-Substitution.html) (anglais), consultée le 23 décembre 2026.
+[^bash-positional]: Free Software Foundation, [« Positional Parameters (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Positional-Parameters.html) (anglais), consultée le 23 décembre 2026.

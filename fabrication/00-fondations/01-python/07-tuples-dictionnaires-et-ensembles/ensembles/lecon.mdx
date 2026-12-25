@@ -1,0 +1,238 @@
+<Notion id="ensembles" titre="Sans doublons : les ensembles">
+
+À la fin de la journée au marché de Sandaga, Fatou et son neveu Ibrahima relisent le cahier des ventes. La liste contient des dizaines de fois `"beignet mil"`, `"bissap"` ou `"bouye"`. Comment obtenir en une ligne la liste des produits différents vendus aujourd'hui ? Et comment vérifier très vite si un produit figure déjà au menu sans parcourir toute la liste ?
+
+Une liste garde chaque élément à sa place, même s'il apparaît vingt fois. Pour éliminer les répétitions et tester une présence rapidement, Python propose un autre conteneur : un **ensemble** (*set*)[^python-tutorial-datastructures].
+
+### Créer un ensemble et éviter le piège du vide
+
+Tu peux créer un ensemble de deux façons[^python-tutorial-datastructures]. Quand tu connais déjà les valeurs, tu les places entre accolades, séparées par des virgules : `{"beignet mil", "bissap", "bouye"}`[^python-tutorial-datastructures]. Quand tu pars d'une collection existante, tu appelles `set()` avec un itérable[^python-stdtypes]. Cet itérable peut être une liste, un tuple ou une chaîne de caractères.
+
+Attention si tu passes une seule chaîne de caractères à `set()`. Comme une chaîne est un itérable, `set("mil")` découpe le mot lettre par lettre. Il crée l'ensemble des trois lettres `'m'`, `'i'` et `'l'`. Pour créer un ensemble contenant le mot entier `"mil"`, écris plutôt `{"mil"}` avec des accolades.
+
+Attention aussi quand tu veux partir d'une collection vide. Pour créer un ensemble vide, tu dois écrire `set()`[^python-tutorial-datastructures]. Si tu écris `{}` avec des accolades vides, Python crée un dictionnaire vide, jamais un ensemble[^python-tutorial-datastructures]. Les dictionnaires utilisent les mêmes accolades, et Python leur réserve le cas vide `{}`.
+
+### Suppression des doublons, hachage et absence d'ordre
+
+Lorsqu'un élément entre dans un ensemble, Python ne le pose pas simplement à la suite des autres. Il calcule d'abord une empreinte numérique fixe à partir de cet élément : sa **valeur de hachage** (*hash value*)[^python-glossary]. Cette empreinte sert d'adresse interne pour ranger l'élément[^python-glossary].
+
+Imagine un tampon de pointage à l'entrée d'une réunion de commerçantes à Dakar. Chaque participante reçoit son coup de tampon une seule fois sur la fiche des présences. Même si elle sort puis revient trois fois dans la salle, son nom n'est tamponné qu'une fois. De plus, l'organisatrice retrouve son nom en ouvrant le registre directement à la bonne lettre.
+
+En Python, le principe est proche : si tu ajoutes `"bissap"` une deuxième fois, il produit la même empreinte. Python voit que la case est déjà occupée et ignore le doublon[^python-tutorial-datastructures]. Comme les éléments sont rangés d'après leur empreinte, l'ensemble ne mémorise ni leur position ni leur ordre d'arrivée[^python-stdtypes].
+
+L'analogie avec le registre papier s'arrête ici : sur papier, les noms restent souvent dans l'ordre d'inscription. Dans un ensemble Python, l'ordre d'affichage diffère souvent de l'ordre attendu[^python-tutorial-datastructures]. Par conséquent, tu ne peux pas lire un élément par sa position avec `[0]` ni découper avec un slicing[^python-stdtypes]. Si tu essaies `products[0]`, Python lève une erreur `TypeError`.
+
+En revanche, tu peux compter les éléments avec `len()` et parcourir l'ensemble avec une boucle `for`[^python-stdtypes]. Si tu as besoin d'un affichage trié après avoir supprimé les doublons, appelle `sorted()` sur ton ensemble. Cette fonction renvoie une nouvelle liste classée par ordre alphabétique ou numérique.
+
+### Tester rapidement la présence avec in
+
+Sur une grande liste de 10 000 ventes, l'opérateur `in` doit parfois parcourir presque toute la liste. Il vérifie les éléments un par un jusqu'à trouver le bon. Sur un ensemble, le test `in` fonctionne autrement grâce à la valeur de hachage[^python-glossary].
+
+Python calcule l'empreinte de la valeur cherchée, puis regarde directement à la case correspondante[^python-glossary]. Que l'ensemble contienne dix éléments ou dix mille, la réponse arrive très vite[^python-tutorial-datastructures]. C'est pourquoi on utilise souvent un ensemble dès qu'un programme doit tester de nombreuses appartenances.
+
+![Schéma comparant une liste ordonnée avec doublons, sa conversion par set() en un ensemble sans doublons ni indices, et la différence entre set() et les accolades vides](./assets/ensembles-schema.svg)
+
+<Exemple titre="Extraire les produits distincts des ventes de Fatou">
+
+```python title="produits_uniques.py"
+# Liste des ventes du matin avec plusieurs répétitions
+morning_sales = ["beignet mil", "bissap", "beignet mil", "bouye", "bissap"]
+
+# Conversion en ensemble pour supprimer les doublons
+unique_products = set(morning_sales)
+print("Produits triés :", sorted(unique_products))
+print("Nombre de produits :", len(unique_products))
+
+# Piège de set("mil") vs {"mil"}
+print("set('mil') compte :", len(set("mil")), "lettres")
+print("{'mil'} compte :", len({"mil"}), "mot")
+
+# Piège classique : {} crée un dict, set() crée un ensemble vide
+print("Type de {} :", type({}))
+print("Type de set() :", type(set()))
+```
+
+```text
+Produits triés : ['beignet mil', 'bissap', 'bouye']
+Nombre de produits : 3
+set('mil') compte : 3 lettres
+{'mil'} compte : 1 mot
+Type de {} : <class 'dict'>
+Type de set() : <class 'set'>
+```
+
+Les cinq ventes donnent seulement trois produits dans `unique_products`, et `sorted()` permet de les afficher dans un ordre fixe. Les quatre dernières lignes montrent la différence entre `set("mil")` et `{"mil"}`, ainsi que celle entre `{}` et `set()`.
+
+</Exemple>
+
+### Ajouter et retirer des éléments
+
+Un ensemble est un objet modifiable : tu peux ajouter ou retirer des valeurs après sa création[^python-stdtypes]. Pour ajouter un élément, tu utilises la méthode `add()`[^python-stdtypes]. Si l'élément est déjà présent, l'ensemble ne change pas et ne produit aucune erreur.
+
+Pour retirer un élément précis, Python offre deux méthodes proches : `remove()` et `discard()`[^python-stdtypes]. La méthode `remove()` supprime l'élément, mais lève une `KeyError` s'il n'existe pas dans l'ensemble[^python-stdtypes]. La méthode `discard()` supprime l'élément s'il est là, et ne fait rien s'il est absent[^python-stdtypes].
+
+Choisis `remove()` quand l'absence de l'élément révèle un bug dans ton programme. Par exemple, si Fatou veut retirer un produit censé être encore au menu du jour, une erreur signale une anomalie. Choisis `discard()` quand tu veux simplement t'assurer que l'élément n'est plus dans l'ensemble. Enfin, la méthode `clear()` vide entièrement l'ensemble[^python-stdtypes].
+
+<Exemple titre="Mettre à jour les ingrédients disponibles au stand">
+
+```python title="ingredients_stand.py"
+# Ingrédients disponibles en début d'après-midi
+ingredients = {"farine", "mil", "sucre"}
+
+# Ajout d'un nouvel ingrédient et test d'appartenance
+ingredients.add("gingembre")
+ingredients.add("mil")  # Déjà présent, ignoré sans erreur
+print("Gingembre présent ?", "gingembre" in ingredients)
+print("Après ajouts :", len(ingredients), "ingrédients")
+
+# Retrait sûr avec discard() même si l'élément est absent
+ingredients.discard("sucre")
+ingredients.discard("miel")  # Absent, aucune erreur
+print("Sucre encore là ?", "sucre" in ingredients)
+
+# Remise à zéro en fin de journée
+ingredients.clear()
+print("En fin de journée :", ingredients)
+```
+
+```text
+Gingembre présent ? True
+Après ajouts : 4 ingrédients
+Sucre encore là ? False
+En fin de journée : set()
+```
+
+Ajouter `"mil"` en double laisse la taille à `4`. De même, `discard("miel")` ne bloque pas le script malgré l'absence de `"miel"`. Quand `ingredients` devient vide après `clear()`, Python l'affiche `set()` pour le distinguer de `{}`.
+
+</Exemple>
+
+### Ce qui peut entrer dans un ensemble : la hachabilité
+
+Pour ranger un élément par son empreinte, Python exige que cette empreinte ne change jamais tant que l'objet existe[^python-glossary]. Un objet qui respecte cette règle et qui sait se comparer à d'autres est dit **hachable** (*hashable*)[^python-glossary].
+
+Les types immuables courants (`int`, `float`, `str`, `bool`) sont hachables[^python-glossary]. En revanche, une liste ou un dictionnaire peuvent être modifiés sur place[^python-glossary]. Comme leur contenu peut changer à tout moment, ils ne sont pas hachables[^python-glossary]. Si tu essaies de mettre une liste dans un ensemble, Python refuse immédiatement avec une `TypeError`.
+
+Un tuple est immuable, mais il n'est hachable que si tous ses propres éléments sont hachables[^python-glossary]. Par exemple, `(1, "A")` entre sans problème dans un ensemble. À l'inverse, `(1, ["A", "B"])` est refusé car il contient une liste. Cette même règle s'applique aux clés d'un dictionnaire[^python-glossary].
+
+<Note>
+
+Dans la prochaine leçon, tu verras comment combiner deux ensembles avec les opérations mathématiques : union, intersection et différence.
+
+</Note>
+
+<Exemple titre="Un élément non hachable : la liste refusée">
+
+```python title="pieges_ensembles.py"
+# Un tuple de valeurs immuables est hachable et accepté
+stalls = {(1, "A"), (2, "B")}
+print("Emplacement (1, 'A') occupé ?", (1, "A") in stalls)
+
+# Tenter d'ajouter une liste échoue car une liste est modifiable
+stalls.add([3, "C"])
+```
+
+```text
+Emplacement (1, 'A') occupé ? True
+TypeError: unhashable type: 'list'
+```
+
+Python valide le tuple `(1, "A")`, puis stoppe dès qu'il rencontre la liste `[3, "C"]`. Pour stocker des paires de valeurs dans un ensemble, remplace toujours les listes par des tuples.
+
+</Exemple>
+
+<Erreur titre="TypeError: 'set' object is not subscriptable">
+
+**Symptôme :** Python affiche `TypeError: 'set' object is not subscriptable` quand tu écris `products[0]`.
+
+**Cause :** Un ensemble ne garde pas l'ordre des éléments et ne possède pas d'indices numériques[^python-stdtypes].
+
+**Correction :** Parcours l'ensemble avec une boucle `for item in products:`, ou teste une présence avec `in`. Si tu as besoin d'un ordre précis, convertis d'abord l'ensemble avec `sorted(products)`.
+
+</Erreur>
+
+<Erreur titre="AttributeError: 'dict' object has no attribute 'add'">
+
+**Symptôme :** Python affiche `AttributeError: 'dict' object has no attribute 'add'` juste après `seen = {}` suivi de `seen.add("bissap")`.
+
+**Cause :** Les accolades vides `{}` créent un dictionnaire vide, qui ne possède pas de méthode `add()`[^python-tutorial-datastructures].
+
+**Correction :** Remplace `seen = {}` par `seen = set()` pour initialiser un ensemble vide.
+
+</Erreur>
+
+<Erreur titre="KeyError lors d'un remove()">
+
+**Symptôme :** Python affiche `KeyError: 'attiéké'` quand tu appelles `products.remove("attiéké")`.
+
+**Cause :** La méthode `remove()` lève une erreur dès que l'élément demandé est absent de l'ensemble[^python-stdtypes].
+
+**Correction :** Remplace `products.remove("attiéké")` par `products.discard("attiéké")` si l'élément peut déjà être absent.
+
+</Erreur>
+
+<MiniExercice id="ensembles-1">
+
+Fatou note les moyens de paiement reçus ce matin : `payments = ["Wave", "espèces", "Wave", "Orange Money", "espèces"]`. Crée un ensemble `unique_methods` sans doublons, puis ajoutes-y `"carte"`. Affiche ensuite le nombre de moyens de paiement différents, puis vérifie si `"Wave"` en fait partie.
+
+<Solution>
+
+```python title="exo_paiements.py"
+payments = ["Wave", "espèces", "Wave", "Orange Money", "espèces"]
+
+# Suppression des doublons puis ajout d'un nouveau moyen
+unique_methods = set(payments)
+unique_methods.add("carte")
+
+print("Nombre de moyens :", len(unique_methods))
+print("Wave présent ?", "Wave" in unique_methods)
+```
+
+```text
+Nombre de moyens : 4
+Wave présent ? True
+```
+
+`set(payments)` élimine les répétitions et ne garde que trois chaînes, puis `add("carte")` porte la taille de `unique_methods` à `4`. Le test `"Wave" in unique_methods` renvoie `True`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="ensembles-2">
+
+Ibrahima suit les emplacements occupés au marché dans `occupied = {(1, "A"), (2, "B")}`. Il veut retirer `(3, "C")` sans faire planter le programme si l'emplacement est absent. Il ajoute ensuite l'emplacement `4` de la rangée `"D"`. Pourquoi `occupied.add([4, "D"])` échoue-t-il, et quel code écrire à la place ?
+
+<Solution>
+
+```python title="exo_emplacements.py"
+occupied = {(1, "A"), (2, "B")}
+
+# discard() évite KeyError si (3, "C") est absent
+occupied.discard((3, "C"))
+
+# On utilise un tuple immuable au lieu d'une liste
+occupied.add((4, "D"))
+print("Emplacements :", len(occupied))
+```
+
+```text
+Emplacements : 3
+```
+
+La méthode `remove((3, "C"))` lèverait une `KeyError`, donc `discard()` est le bon choix ici. L'appel `occupied.add([4, "D"])` échoue car une liste est modifiable et non hachable. Remplace-la par le tuple `(4, "D")`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un ensemble (`set`) regroupe des éléments uniques, sans doublons et sans ordre garanti.
+- Écris `set()` pour créer un ensemble vide : `{}` crée un dictionnaire vide.
+- Tu ne peux pas accéder aux éléments par indice (`[0]`) : utilise `for`, `len()` et le test rapide `in`.
+- Utilise `add()` pour ajouter, `remove()` si l'absence est une erreur, et `discard()` pour retirer sans risquer une `KeyError`.
+- Seuls les objets hachables (nombres, chaînes, booléens, tuples d'immuables) peuvent entrer dans un ensemble, jamais une liste.
+
+</Notion>
+
+[^python-tutorial-datastructures]: Python Software Foundation, [« 5. Data Structures — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.
+[^python-stdtypes]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 9 décembre 2026.
+[^python-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 9 décembre 2026.

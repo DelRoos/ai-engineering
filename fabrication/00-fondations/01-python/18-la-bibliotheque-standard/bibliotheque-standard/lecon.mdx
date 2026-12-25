@@ -1,0 +1,307 @@
+<Notion id="bibliotheque-standard" titre="La bibliothèque standard : math et random">
+
+Koffi gère les livraisons d'une coopérative de mangues à Abidjan. Ce matin, il prépare 53 kg de fruits à répartir dans des caisses de 10 kg. Il doit aussi vérifier les totaux de factures décimales et tirer au sort trois caisses pour le contrôle qualité. Pour résoudre ces problèmes courants, tu n'as pas besoin de tout coder à la main.
+
+Python est livré avec une grande boîte à outils appelée la **bibliothèque standard** (*standard library*). Elle suit la philosophie « piles incluses » (*batteries included*)[^python-doc-stdlib]. Dès que Python est installé sur ton ordinateur, ces modules sont déjà présents. Tu les importes simplement avec `import`, sans utiliser `pip` et sans connexion internet.
+
+Si tu travailles hors ligne, tu peux même explorer un module directement dans ton terminal. Après avoir tapé `import math`, `dir(math)` liste tous les noms du module. La fonction `help(math)` ouvre ensuite son manuel complet[^python-doc-stdlib]. C'est très pratique quand ton forfait mobile est limité.
+
+Cette bibliothèque fonctionne comme la trousse de secours rangée dans le coffre d'une voiture. Tu peux réparer une panne courante dès le premier jour, sans passer acheter d'équipement. En revanche, cette trousse a une limite : elle ne remplace pas un garage spécialisé. Pour des tâches avancées comme l'entraînement de modèles d'IA, tu installeras plus tard des bibliothèques externes avec `pip`.
+
+![Schéma de la bibliothèque standard Python (incluse sans pip) : en haut la bibliothèque standard ; à gauche le module math (ceil, floor, sqrt, pi, isclose) ; à droite le module random (randint, choice, sample, shuffle, seed) ; en bas un encadré relié à la bibliothèque standard indiquant d'utiliser secrets à la place de random pour la sécurité (mots de passe, jetons, codes secrets).](./assets/bibliotheque-standard-schema.svg)
+
+### Calculer et arrondir sans piège avec math
+
+Le module `math` donne accès aux fonctions mathématiques courantes et à des constantes, comme `pi`. Il inclut les fonctions définies par la norme C. Sauf mention contraire, ses fonctions renvoient des `float` et refusent les nombres complexes[^python-doc-math]. Cela aide à repérer plus tôt une valeur inattendue dans un calcul réel.
+
+Regardons d'abord comment arrondir selon ton besoin métier. Pour 53 kg de mangues dans des caisses de 10 kg, la division `53 / 10` donne `5.3`. Ce nombre se situe entre `5` et `6`. Il faut pourtant 6 caisses, sinon 3 kg de fruits restent au sol.
+
+La fonction `math.ceil(x)` (plafond) renvoie le plus petit entier supérieur ou égal à `x`, soit `6`. À l'inverse, `math.floor(x)` (plancher) renvoie le plus grand entier inférieur ou égal à `x`, soit `5` caisses pleines[^python-doc-math]. Même avec des nombres négatifs, `ceil` monte toujours (`math.ceil(-5.3)` vaut `-5`). De même, `floor` descend toujours (`math.floor(-5.3)` vaut `-6`).
+
+Attention à ne pas confondre ces deux fonctions avec la fonction intégrée `round()`. Par défaut, `round(x)` arrondit à l'entier le plus proche : `round(5.3)` donne `5`, ce qui serait faux pour Koffi. À mi-chemin (`.5`), `round()` arrondit vers l'entier pair le plus proche. Ainsi, `round(2.5)` donne `2`, tandis que `round(3.5)` donne `4`[^python-doc-builtins].
+
+Le comportement de `round()` avec un second argument peut aussi surprendre sur les flottants. Par exemple, `round(2.675, 2)` renvoie `2.67` au lieu de `2.68`. En effet, la plupart des fractions décimales ne s'écrivent pas exactement en binaire (`float`)[^python-doc-builtins]. Retiens donc `math.ceil()` et `math.floor()` dès que tu comptes des caisses, des places ou des lots.
+
+Le module `math` fournit aussi des outils géométriques. La fonction `math.sqrt(x)` calcule la racine carrée de `x`, et renvoie toujours un `float` (`10.0` pour `100`). La constante `math.pi` donne la valeur de $\pi$ (`3.141592...`) avec la précision de la machine[^python-doc-math]. Elle évite d'écrire `3.14` à la main pour calculer l'aire d'une bâche ronde (`math.pi * radius ** 2`).
+
+Enfin, tu sais déjà que les nombres décimaux en binaire (`float`) souffrent de petites erreurs d'arrondi. Pour vérifier si deux totaux sont égaux, n'utilise pas `==`. La fonction `math.isclose(a, b)` vérifie si `a` et `b` sont proches selon deux tolérances. La tolérance relative (`rel_tol`) est proportionnelle à la taille des nombres. La tolérance absolue (`abs_tol`) fixe un seuil minimal.
+
+Par défaut, `rel_tol` vaut `1e-09` (environ neuf chiffres décimaux) et `abs_tol` vaut `0.0`. Une nuance importante apparaît quand tu compares un résultat à `0.0`. Avec `rel_tol < 1.0`, `abs(x)` reste toujours supérieur à `rel_tol * abs(x)` pour tout `x` non nul. Comme `abs_tol` vaut `0.0`, `math.isclose(x, 0.0)` renvoie `False`. Ajoute alors un écart absolu positif, comme `abs_tol=1e-09`[^python-doc-math].
+
+<Exemple titre="Exemple 1 : caisses de mangues et surface d'une bâche">
+
+```python title="warehouse_math.py"
+import math
+
+mango_weight_kg = 53
+crate_capacity_kg = 10
+
+# Calculer le nombre de caisses nécessaires et de caisses pleines
+needed_crates = math.ceil(mango_weight_kg / crate_capacity_kg)
+full_crates = math.floor(mango_weight_kg / crate_capacity_kg)
+
+# Calculer la diagonale d'un entrepôt de 6 m sur 8 m
+diagonal_m = math.sqrt(6**2 + 8**2)
+
+# Calculer l'aire d'une bâche ronde de 2,5 m de rayon
+tarp_area = math.pi * 2.5**2
+
+print("Caisses nécessaires :", needed_crates)
+print("Caisses pleines :", full_crates)
+print("Diagonale (m) :", diagonal_m)
+print("Aire de la bâche (m²) :", round(tarp_area, 2))
+```
+
+```text
+Caisses nécessaires : 6
+Caisses pleines : 5
+Diagonale (m) : 10.0
+Aire de la bâche (m²) : 19.63
+```
+
+`math.ceil` garantit qu'aucun fruit ne reste sans caisse, tandis que `math.sqrt` renvoie bien un `float` (`10.0`).
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : comparer des montants et comprendre round()">
+
+```python title="float_comparison.py"
+import math
+
+# Deux calculs censés donner 0.3
+total = 0.1 + 0.2
+expected = 0.3
+
+print("Égalité stricte (==) :", total == expected)
+print("Proches avec isclose :", math.isclose(total, expected))
+
+# Comparer un écart très faible à zéro
+residual = total - expected
+print("Proche de 0 sans abs_tol :", math.isclose(residual, 0.0))
+print("Proche de 0 avec abs_tol :", math.isclose(residual, 0.0, abs_tol=1e-09))
+
+# Arrondi au pair le plus proche et limite des flottants
+print("round(2.5) :", round(2.5), "| round(3.5) :", round(3.5))
+print("round(2.675, 2) :", round(2.675, 2))
+```
+
+```text
+Égalité stricte (==) : False
+Proches avec isclose : True
+Proche de 0 sans abs_tol : False
+Proche de 0 avec abs_tol : True
+round(2.5) : 2 | round(3.5) : 4
+round(2.675, 2) : 2.67
+```
+
+La sortie prouve que `==` échoue sur `0.1 + 0.2`, alors que `math.isclose` valide l'égalité approchée. Elle montre aussi qu'une comparaison à `0.0` exige `abs_tol`.
+
+</Exemple>
+
+### Tirer au sort de façon reproductible avec random
+
+Koffi veut maintenant inspecter trois caisses au hasard parmi les six préparées, puis fixer l'ordre de tournée de ses livreurs. Un ordinateur suit des règles fixes et ne peut pas inventer un vrai hasard par le calcul. Le module `random` repose donc sur un générateur **pseudo-aléatoire** (*pseudo-random*) : un algorithme déterministe qui imite le hasard[^python-doc-random].
+
+Voici les quatre fonctions essentielles de `random` :
+
+- `random.randint(a, b)` tire un entier `N` tel que `a <= N <= b`. Contrairement à `range(a, b)`, les deux bornes sont incluses : pour simuler un dé à six faces, écris donc `random.randint(1, 6)`.
+- `random.choice(seq)` choisit un élément au hasard dans une séquence non vide. Si tu appelles `choice` plusieurs fois de suite, le même élément peut ressortir deux fois.
+- `random.sample(population, k)` renvoie une nouvelle liste de `k` éléments tirés sans remise. Chaque position de la séquence n'est choisie qu'une seule fois, et la liste d'origine reste intacte.
+- `random.shuffle(x)` mélange la liste `x` **en place**[^python-doc-random]. Elle modifie directement la liste en mémoire sans en créer une nouvelle, quand tu veux réordonner une liste existante.
+
+Quand tu testes ton programme, voir les résultats changer à chaque lancement gêne le débogage. Sans réglage, Python initialise le générateur avec l'heure système ou une source fournie par le système d'exploitation. Chaque exécution donne alors un tirage différent.
+
+Pour figer le hasard, appelle `random.seed(valeur)` au début du script. Cette valeur s'appelle une **seed** (en français : graine) : elle fixe le point de départ du générateur interne. En réutilisant la même seed, ton script reproduit la même suite d'une exécution à l'autre. Depuis Python 3.11, cette graine doit être `None`, un entier, un flottant, une chaîne, des `bytes` ou un `bytearray`[^python-doc-random].
+
+<Attention>
+
+Le module `random` utilise l'algorithme Mersenne Twister, qui est entièrement déterministe. Si quelqu'un retrouve son état interne (ou sa graine), il peut prédire les prochains tirages. N'utilise donc jamais `random` pour créer un mot de passe, un code PIN ou un jeton de paiement[^python-doc-random]. Pour tout besoin de sécurité, importe le module `secrets` de la bibliothèque standard. Ce module s'appuie sur la source d'aléa la plus sûre fournie par ton système d'exploitation. Il offre par exemple `secrets.choice()` pour tirer un caractère ou `secrets.token_hex()` pour créer un jeton[^python-doc-secrets].
+
+</Attention>
+
+<Exemple titre="Exemple 3 : contrôle qualité et tournée reproductibles">
+
+```python title="quality_draw.py"
+import random
+
+# Fixer la seed pour obtenir le même tirage lors des tests
+random.seed(2026)
+
+crates = ["C1", "C2", "C3", "C4", "C5", "C6"]
+drivers = ["Aïcha", "Bamba", "Chloé", "Diallo"]
+
+# Tirer un numéro de quai entre 1 et 4 inclus
+dock_number = random.randint(1, 4)
+
+# Choisir un chef d'équipe au hasard
+lead_driver = random.choice(drivers)
+
+# Tirer 3 caisses distinctes sans modifier la liste crates
+sampled_crates = random.sample(crates, k=3)
+
+# Mélanger l'ordre des livreurs en place
+random.shuffle(drivers)
+
+print("Quai de contrôle :", dock_number)
+print("Chef d'équipe :", lead_driver)
+print("Caisses inspectées :", sampled_crates)
+print("Liste d'origine intacte :", crates)
+print("Ordre de tournée :", drivers)
+```
+
+```text
+Quai de contrôle : 1
+Chef d'équipe : Chloé
+Caisses inspectées : ['C5', 'C6', 'C1']
+Liste d'origine intacte : ['C1', 'C2', 'C3', 'C4', 'C5', 'C6']
+Ordre de tournée : ['Aïcha', 'Diallo', 'Chloé', 'Bamba']
+```
+
+Grâce à `random.seed(2026)`, ce tirage reste identique à chaque exécution. La liste `crates` n'a pas bougé, alors que `drivers` a été mélangée sur place.
+
+</Exemple>
+
+<Erreur titre="La liste devient None après random.shuffle()">
+
+**Symptôme :** tu écris `ordre = random.shuffle(drivers)`, puis `ordre[0]` lève `TypeError` (ou `print(ordre)` affiche `None`).
+
+**Cause :** comme `list.sort()`, la fonction `random.shuffle()` modifie la liste en place et renvoie toujours `None`.
+
+**Correction :** appelle `random.shuffle(drivers)` seul sur sa ligne. Tu peux aussi utiliser `random.sample(drivers, k=len(drivers))` pour garder la liste d'origine intacte[^python-doc-random].
+
+```python title="shuffle_fix.py"
+import random
+
+random.seed(1)
+drivers = ["Aïcha", "Bamba", "Chloé"]
+
+# Bonne pratique : garder l'original intact avec sample
+shuffled_copy = random.sample(drivers, k=len(drivers))
+print("Copie mélangée :", shuffled_copy)
+print("Original intact :", drivers)
+```
+
+```text
+Copie mélangée : ['Aïcha', 'Chloé', 'Bamba']
+Original intact : ['Aïcha', 'Bamba', 'Chloé']
+```
+
+</Erreur>
+
+<Erreur titre="ValueError ou IndexError sur des entrées invalides">
+
+**Symptôme :** `math.sqrt(-4)` ou `random.sample(["A", "B"], k=5)` lève `ValueError`[^python-doc-math][^python-doc-random], et `random.choice([])` lève `IndexError`.
+
+**Cause :** `math.sqrt()` refuse les nombres négatifs. De son côté, `random.sample()` refuse un échantillon plus grand que la population, et `random.choice()` exige une séquence non vide[^python-doc-random].
+
+**Correction :** vérifie tes données avant l'appel avec une condition `if`.
+
+```python title="safe_calls.py"
+import math
+import random
+
+value = -4
+if value >= 0:
+    print(math.sqrt(value))
+else:
+    print("Racine impossible pour un nombre négatif.")
+
+crates = ["A", "B"]
+sample_size = 5
+if sample_size <= len(crates):
+    print(random.sample(crates, k=sample_size))
+else:
+    print("Échantillon trop grand pour cette liste.")
+
+items = []
+if items:
+    print(random.choice(items))
+else:
+    print("Liste vide : aucun tirage possible.")
+```
+
+```text
+Racine impossible pour un nombre négatif.
+Échantillon trop grand pour cette liste.
+Liste vide : aucun tirage possible.
+```
+
+</Erreur>
+
+<MiniExercice id="bibliotheque-standard-1">
+
+À Cotonou, Nadia doit transporter 112 litres d'huile de palme dans des bidons de 20 litres. Écris un script qui affiche le nombre minimal de bidons nécessaires, et le nombre de bidons remplis à ras bord.
+
+<Solution>
+
+Utilise `math.ceil()` pour le nombre minimal de bidons. Il faut en effet un bidon pour les 12 litres restants. Utilise ensuite `math.floor()` pour compter les bidons pleins.
+
+```python title="exo_bidons.py"
+import math
+
+oil_liters = 112
+can_capacity = 20
+
+total_cans = math.ceil(oil_liters / can_capacity)
+full_cans = math.floor(oil_liters / can_capacity)
+
+print("Bidons nécessaires :", total_cans)
+print("Bidons pleins :", full_cans)
+```
+
+```text
+Bidons nécessaires : 6
+Bidons pleins : 5
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="bibliotheque-standard-2">
+
+On te donne la liste `cities = ["Abidjan", "Bouaké", "Korhogo", "Daloa", "San-Pédro"]`. Écris un script qui fixe la seed à `2026`. Tire ensuite `2` villes distinctes pour un audit sans modifier `cities`. Mélange enfin une copie nommée `tour` et affiche les trois listes.
+
+<Solution>
+
+Fixe d'abord `random.seed(2026)`. Appelle ensuite `random.sample(cities, k=2)` pour le tirage sans remise, puis copie la liste avec `cities.copy()` avant d'appeler `random.shuffle(tour)`.
+
+```python title="exo_villes.py"
+import random
+
+random.seed(2026)
+
+cities = ["Abidjan", "Bouaké", "Korhogo", "Daloa", "San-Pédro"]
+audit_cities = random.sample(cities, k=2)
+
+tour = cities.copy()
+random.shuffle(tour)
+
+print("Villes d'audit :", audit_cities)
+print("Tournée :", tour)
+print("Liste d'origine :", cities)
+```
+
+```text
+Villes d'audit : ['Abidjan', 'Korhogo']
+Tournée : ['Korhogo', 'Bouaké', 'Daloa', 'Abidjan', 'San-Pédro']
+Liste d'origine : ['Abidjan', 'Bouaké', 'Korhogo', 'Daloa', 'San-Pédro']
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- La bibliothèque standard est fournie avec Python : un simple `import` suffit, sans `pip` ni connexion.
+- `math.ceil()` arrondit toujours vers le haut et `math.floor()` vers le bas, tandis que `round()` arrondit au plus proche.
+- Utilise `math.isclose()` pour comparer deux `float`, en ajoutant `abs_tol` si tu compares à `0.0`.
+- `random.sample()` renvoie une nouvelle liste sans remise, alors que `random.shuffle()` modifie la liste en place et renvoie `None`.
+- Fixe `random.seed()` pour reproduire tes tests, et utilise `secrets` au lieu de `random` pour la sécurité.
+
+</Notion>
+
+[^python-doc-stdlib]: Python Software Foundation, [« 10. Brief tour of the standard library »](https://docs.python.org/3/tutorial/stdlib.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-math]: Python Software Foundation, [« math — Mathematical functions »](https://docs.python.org/3/library/math.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-builtins]: Python Software Foundation, [« Built-in functions »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-random]: Python Software Foundation, [« random — Generate pseudo-random numbers »](https://docs.python.org/3/library/random.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-secrets]: Python Software Foundation, [« secrets — Generate secure random numbers for managing secrets »](https://docs.python.org/3/library/secrets.html) (anglais), consultée le 17 décembre 2026.

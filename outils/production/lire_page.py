@@ -1,4 +1,4 @@
-"""Lit une page web et renvoie son texte exact, puis le garde dans le dépôt de fabrication.
+"""Lit une page web et renvoie son texte exact, puis le garde dans le dossier `fabrication/`.
 
 Gemini doit passer par cet outil pour lire une source : son outil web_fetch ne
 renvoie qu'un résumé, impossible à citer mot pour mot. Le texte gardé sert

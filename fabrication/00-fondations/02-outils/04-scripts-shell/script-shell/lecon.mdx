@@ -1,0 +1,267 @@
+<Notion id="script-shell" titre="Ton premier script shell">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. Chaque soir, ils nettoient les exports CSV des ventes et copient les pages Markdown dans un dossier d'archive. Taper les mêmes quatre commandes à la main finit par lasser. Une seule faute de frappe oblige à tout recommencer.
+
+Pour gagner du temps, ils enregistrent ces commandes dans un fichier texte. C'est un **script shell** (en anglais : *shell script*, un fichier de commandes exécuté par le terminal)[^bash-scripts].
+
+### Pourquoi un fichier `.sh` et des commentaires `#`
+
+Un **script shell** est un fichier texte qui contient des commandes que tu aurais tapées au clavier[^bash-scripts]. Quand tu le lances avec `bash`, l'interpréteur exécute les commandes ligne par ligne[^bash-scripts]. Puis il se ferme une fois le travail terminé[^bash-scripts]. L'extension `.sh` n'est pas obligatoire sous Linux, mais elle signale vite qu'il s'agit d'un script shell.
+
+Dans un script, tu peux ajouter des notes pour toi ou pour un collègue. Le caractère `#` en début de ligne ou après un espace ouvre un commentaire[^bash-comments]. Bash ignore `#` et tout le reste de la ligne[^bash-comments]. Ces notes servent à expliquer *pourquoi* tu exécutes une commande, pas seulement ce qu'elle fait.
+
+### Choisir l'interpréteur avec le shebang
+
+Comment le système sait-il quel programme doit lire ton fichier ? Grâce à la toute première ligne du script, appelée **shebang** (les caractères `#!` suivis d'un chemin)[^bash-scripts]. Lorsque cette première ligne commence par `#!`, le système lance le programme indiqué pour interpréter le fichier[^bash-scripts]. Attention : le shebang doit occuper la ligne 1, sans ligne vide ni commentaire avant lui.
+
+Tu verras souvent deux écritures en haut des scripts bash :
+
+- `#!/bin/bash` suppose que **bash** (le shell d'Ubuntu et de la plupart des Linux) vit dans `/bin`[^bash-scripts].
+- `#!/usr/bin/env bash` utilise l'outil `env`. Il cherche le premier exécutable `bash` disponible dans ton `PATH` (la liste des dossiers des commandes)[^bash-scripts].
+
+La seconde forme fonctionne même si `bash` est installé dans un autre dossier que `/bin`[^bash-scripts]. C'est donc celle que Koffi et Aïcha adoptent pour leurs scripts.
+
+### Lancer le script : `bash script.sh` ou `chmod +x` et `./script.sh`
+
+Tu as deux façons d'exécuter un script nommé `prep_karite.sh` :
+
+1. Taper `bash prep_karite.sh` : tu appelles `bash` et tu lui passes le fichier en argument[^bash-scripts]. Le fichier n'a même pas besoin du droit d'exécution.
+2. Taper `./prep_karite.sh` : tu lances le fichier directement comme un programme. Le préfixe `./` désigne le dossier courant, car ce dossier n'est pas dans `PATH`.
+
+Pour que `./prep_karite.sh` fonctionne, le fichier doit posséder le droit d'exécution (`x`)[^bash-scripts]. Tu l'ajoutes une seule fois avec **`chmod`** (*change mode*, la commande qui modifie les droits) : `chmod +x prep_karite.sh`[^man-chmod]. L'opérateur `+` ajoute le droit choisi aux permissions déjà en place[^man-chmod]. Une fois ce droit activé, `./prep_karite.sh` démarre une nouvelle instance de `bash` grâce au shebang[^bash-scripts]. Ce nouveau shell se ferme dès la fin du script, sans modifier ton terminal actuel[^bash-scripts].
+
+### Éviter les catastrophes silencieuses avec `set -euo pipefail`
+
+Par défaut, bash est très indulgent. Si une commande échoue au milieu d'un script, bash passe à la ligne suivante. Si tu utilises une variable non définie par erreur, bash la remplace par du texte vide sans prévenir. Enfin, dans un pipe (`cmd1 | cmd2`), bash ne retient par défaut que le résultat de la dernière commande.
+
+Pour bloquer ces trois pièges dès le départ, place `set -euo pipefail` juste après le shebang :
+
+- `set -e` arrête le script dès qu'une commande échoue. Il fait exception pour les tests (`if`, `while`), l'inversion `!` et les `&&` ou `||` intermédiaires[^bash-set].
+- `set -u` traite toute variable non définie comme une erreur. Il affiche un message sur `stderr` (la sortie d'erreur) et arrête le script[^bash-set].
+- `set -o pipefail` change la règle des pipes. Le pipe renvoie le code de la dernière commande en échec, au lieu de masquer la panne[^bash-set].
+
+### Lire et renvoyer un code de sortie (`$?`, `exit 0`, `exit 1`)
+
+À sa fin, chaque commande du shell renvoie un entier entre `0` et `255`[^bash-exit-status]. Ce nombre s'appelle son **code de sortie** (*exit code* ou *exit status*)[^bash-exit-status]. La convention est simple : `0` signifie succès, et toute autre valeur signale un échec[^bash-exit-status]. Il existe une seule façon de réussir (`0`) et plusieurs nombres pour distinguer les pannes[^bash-exit-status].
+
+Bash stocke toujours le code de sortie de la dernière commande exécutée dans la variable spéciale `$?`[^bash-special-params]. Ton script renvoie lui aussi un code au programme qui l'a lancé. Par défaut, il renvoie le code de sa dernière commande[^bash-exit-status]. Tu peux aussi choisir ce code avec `exit 0` (succès) ou `exit 1` (erreur)[^bash-builtins].
+
+### L'analogie de la fiche plastifiée à l'atelier de Kara
+
+Imagine une fiche de recette plastifiée affichée dans l'atelier de transformation du karité à Kara. Au lieu de dicter les quatre mêmes consignes chaque matin, la responsable pointe la fiche. Tout le monde suit les étapes dans l'ordre. Les remarques écrites au feutre dans la marge sont tes commentaires `#`.
+
+Cette image a une limite importante. Un ouvrier qui constate qu'un sac de noix manque s'arrête par bon sens. Sans `set -euo pipefail`, bash n'a pas ce réflexe et continue les étapes suivantes sur du vide.
+
+![Schéma du cycle d'exécution d'un script shell : 1. Droit d'exécution chmod +x pour lancer ./prep_karite.sh, 2. Shebang #!/usr/bin/env bash qui trouve bash dans $PATH, 3. Mode strict set -euo pipefail et commentaires # ignorés, 4a. Succès avec exit 0 ($? vaut 0) ou 4b. Échec avec exit 1-255 ($? non nul et arrêt via -e).](./assets/script-shell-schema.svg)
+
+<Exemple titre="Exemple 1 : créer, commenter et lancer un premier script">
+
+Koffi crée un dossier `coop_kara`, puis écrit le script `prep_karite.sh` avec un shebang portable et un commentaire. Il le lance d'abord avec `bash`, puis lui donne le droit d'exécution avec `chmod +x`.
+
+```bash
+mkdir -p coop_kara/donnees coop_kara/archives
+printf "lot,produit,kg\nK01,beurre,25\nK02,noix,80\n" > coop_kara/donnees/ventes.csv
+
+cat << 'EOF' > prep_karite.sh
+#!/usr/bin/env bash
+# Prepare l'archive quotidienne des ventes de la cooperative de Kara
+
+echo "Verification des fichiers de ventes..."
+wc -l coop_kara/donnees/ventes.csv
+cp coop_kara/donnees/ventes.csv coop_kara/archives/ventes_jour.csv
+echo "Archive prete dans coop_kara/archives/"
+EOF
+
+bash prep_karite.sh
+chmod +x prep_karite.sh
+./prep_karite.sh
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Verification des fichiers de ventes...
+3 coop_kara/donnees/ventes.csv
+Archive prete dans coop_kara/archives/
+Verification des fichiers de ventes...
+3 coop_kara/donnees/ventes.csv
+Archive prete dans coop_kara/archives/
+```
+
+Les deux lancements produisent exactement le même résultat. Le commentaire `# Prepare...` n'apparaît pas à l'écran car bash l'ignore.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : lire le code de sortie avec $?">
+
+Aïcha veut vérifier si un lot précis figure dans `ventes.csv` sans afficher de texte inutile. Elle utilise `grep -q` (mode silencieux). Puis elle inspecte `$?` après une recherche réussie et après une recherche infructueuse.
+
+```bash
+grep -q "K01" coop_kara/donnees/ventes.csv
+echo "Code apres succes : $?"
+grep -q "K99" coop_kara/donnees/ventes.csv
+echo "Code apres absence : $?"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Code apres succes : 0
+Code apres absence : 1
+```
+
+Quand `K01` est trouvé, `$?` vaut `0`. Quand `K99` est absent, `grep` renvoie `1`. Dans un script, termine par `exit 0` pour confirmer le succès. Sinon, utilise `exit 1` pour interrompre le script sur une erreur.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : comparer un script sans garde-fou et un script avec set -euo pipefail">
+
+Pour mesurer l'effet du mode strict, Koffi teste deux scripts sur une erreur volontaire. Le test combine un dossier inexistant dans un pipe et une variable non définie (`$DOSSIER_ABSENT`).
+
+```bash
+cat << 'EOF' > sans_garde_fou.sh
+#!/usr/bin/env bash
+ls coop_kara/inconnu | wc -l
+echo "Code du pipe sans pipefail : $?"
+echo "Dossier : $DOSSIER_ABSENT"
+echo "Le script continue quand meme."
+EOF
+bash sans_garde_fou.sh
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+ls: cannot access 'coop_kara/inconnu': No such file or directory
+0
+Code du pipe sans pipefail : 0
+Dossier : 
+Le script continue quand meme.
+```
+
+Sans garde-fou, le pipe renvoie `0` alors que `ls` a échoué. De plus, la variable manquante reste silencieusement vide. Aïcha ajoute maintenant `set -euo pipefail` en tête du script :
+
+```bash
+cat << 'EOF' > avec_garde_fou.sh
+#!/usr/bin/env bash
+set -euo pipefail
+ls coop_kara/inconnu | wc -l
+echo "Cette ligne ne s'affiche jamais."
+EOF
+bash avec_garde_fou.sh
+echo "Code de sortie : $?"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+ls: cannot access 'coop_kara/inconnu': No such file or directory
+0
+Code de sortie : 2
+```
+
+Grâce à `set -euo pipefail`, bash stoppe le script dès le pipe en erreur et renvoie `2`. De même, avec `set -u`, lire `$DOSSIER_ABSENT` arrête aussitôt le script avec une erreur sur `stderr`.
+
+</Exemple>
+
+<Erreur titre="Permission denied lors de l'exécution avec ./script.sh">
+
+**Symptôme :** Tu lances `./prep_karite.sh` sous Linux ou Ubuntu (WSL) et le terminal affiche `bash: ./prep_karite.sh: Permission denied`. Dans ce cas, bash renvoie le code de sortie `126`[^bash-exit-status].
+
+**Cause :** Le fichier existe, mais son bit d'exécution (`x`) n'est pas activé[^bash-scripts].
+
+**Correction :** Ajoute le droit d'exécution avec `chmod +x`, puis relance le script :
+
+```bash
+chmod +x prep_karite.sh
+./prep_karite.sh
+```
+
+</Erreur>
+
+<Erreur titre="Le script continue après une erreur ou une variable vide">
+
+**Symptôme :** Une étape échoue ou une variable mal orthographiée reste vide, mais bash exécute quand même les commandes suivantes.
+
+**Cause :** Sans option stricte, bash ignore les variables non définies et n'arrête pas un script après un échec[^bash-set].
+
+**Correction :** Ajoute toujours `set -euo pipefail` juste après le shebang :
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+```
+
+</Erreur>
+
+<MiniExercice id="script-shell-1">
+
+Écris un script nommé `verif_kara.sh` avec un shebang portable, `set -euo pipefail` et un commentaire. Il doit afficher `"Controle demarre"` puis compter les lignes de `coop_kara/donnees/ventes.csv` avec `wc -l`. Indique les deux commandes pour le rendre exécutable et le lancer sans écrire `bash`.
+
+<Solution>
+
+Contenu du fichier `verif_kara.sh` :
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+# Affiche le nombre de lignes du fichier de ventes de Kara
+
+echo "Controle demarre"
+wc -l coop_kara/donnees/ventes.csv
+```
+
+Commandes pour l'exécuter directement :
+
+```bash
+chmod +x verif_kara.sh
+./verif_kara.sh
+```
+
+Raisonnement : `#!/usr/bin/env bash` trouve `bash` dans `PATH`. La ligne `set -euo pipefail` protège le script contre les erreurs silencieuses. `chmod +x` active le droit d'exécution, ce qui autorise `./verif_kara.sh`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="script-shell-2">
+
+Aïcha tape `ls dossier_inexistant | wc -l` dans un script *sans* `set -euo pipefail`, puis affiche `echo $?`. Quel nombre s'affiche à la fin ? Que change l'ajout de `set -o pipefail` ?
+
+<Solution>
+
+Sans `set -o pipefail`, `echo $?` affiche `0`. Même si `ls` échoue, bash ne retient par défaut que le code de `wc -l`, qui compte `0` ligne et réussit.
+
+Avec `set -o pipefail`, bash retient le code de la dernière commande en erreur dans le pipe (ici `ls`). Combiné à `set -e`, le script s'arrête aussitôt au lieu de masquer l'erreur.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **script shell** (`.sh`) enregistre des commandes dans un fichier texte exécuté par bash[^bash-scripts].
+- Commence chaque script par le **shebang** `#!/usr/bin/env bash` et `set -euo pipefail`[^bash-scripts][^bash-set].
+- Utilise `chmod +x script.sh` puis `./script.sh` (ou `bash script.sh` directement)[^bash-scripts][^man-chmod].
+- Documente le *pourquoi* de tes commandes avec des commentaires `#`[^bash-comments].
+- Vérifie le résultat avec `$?` (`0` = succès, non nul = échec) et termine par `exit 0` ou `exit 1`[^bash-exit-status][^bash-special-params][^bash-builtins].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **bash** | — | Le shell d'Ubuntu et de la plupart des Linux ; son invite ressemble à `awa@pc:~$` | « bache » |
+| **chmod** | *change mode* | Commande Linux qui modifie les droits d'accès (`rwx`) d'un fichier ou d'un dossier | « cé-ach-mod » |
+| **code de sortie** | *exit code*, *exit status* | Entier de `0` à `255` renvoyé au shell à la fin d'une commande ou d'un script (`0` pour succès, non nul pour erreur) | — |
+| **script shell** | *shell script* | Fichier texte contenant des commandes shell exécutées d'un coup par un interpréteur comme bash | « skript chèl » |
+| **shebang** | `#!` | Première ligne d'un script (`#!/usr/bin/env bash`) qui indique au système quel interpréteur doit lire le fichier | « chi-bang » |
+
+</Vocabulaire>
+
+[^bash-scripts]: Free Software Foundation, [« Shell Scripts (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Scripts.html) (anglais), consultée le 23 décembre 2026.
+[^bash-comments]: Free Software Foundation, [« Comments (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Comments.html) (anglais), consultée le 23 décembre 2026.
+[^bash-set]: Free Software Foundation, [« The Set Builtin (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html) (anglais), consultée le 23 décembre 2026.
+[^bash-exit-status]: Free Software Foundation, [« Exit Status (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html) (anglais), consultée le 23 décembre 2026.
+[^bash-special-params]: Free Software Foundation, [« Special Parameters (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Special-Parameters.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins]: Free Software Foundation, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^man-chmod]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: chmod - change file mode bits »](https://manpages.ubuntu.com/manpages/noble/en/man1/chmod.1.html) (anglais), consultée le 23 décembre 2026.

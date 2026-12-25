@@ -1,0 +1,286 @@
+<Notion id="main" titre='Lancer un script : if __name__ == "__main__"'>
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets et du bissap chaque matin. Son neveu Ibrahima a rangé ses fonctions de calcul dans un **module** (*module*), le fichier `billing.py`. Pour vérifier ses formules, il a laissé deux appels `print()` tout en bas du fichier.
+
+Le soir, Ibrahima écrit `daily_report.py` et importe `billing` pour préparer le bilan. Dès qu'il lance son bilan, les anciens messages de test s'affichent à l'écran. Comment garder `billing.py` à la fois réutilisable par **import** et lançable directement comme **script** (*script*) ?
+
+### Pourquoi un module exécute-t-il du code lors d'un import ?
+
+Un fichier `.py` ne contient pas seulement des définitions de fonctions ou de classes. Il peut aussi contenir des instructions placées au niveau racine, en dehors de toute fonction[^python-doc-modules]. Lorsque Python charge un module pour la première fois, il exécute toutes ces instructions pour l'initialiser[^python-doc-modules].
+
+Si tu laisses un `print()` hors fonction dans `billing.py`, Python l'exécute dès le premier `import billing`. Le même problème arrive quand tu lances un **test unitaire** (*unit test*), un code qui vérifie une fonction[^python-doc-main]. Tes tests déclenchent alors le script entier sans le vouloir[^python-doc-main].
+
+Python exécute ces instructions uniquement lors du premier chargement du module[^python-doc-modules]. Si un autre module importe `billing` à son tour, Python réutilise le module déjà chargé. Le problème vient donc uniquement de ce premier chargement.
+
+### Comment Python sait-il si un fichier est importé ou lancé ?
+
+Dans chaque module, Python crée automatiquement une variable globale spéciale nommée **`__name__`**[^python-doc-modules]. Cette variable contient une chaîne de caractères. Elle indique comment Python a chargé le fichier[^python-doc-modules][^python-doc-main].
+
+En cas d'importation, `__name__` prend le nom du module, en général le nom du fichier sans `.py`[^python-doc-main]. Un **package** (en français : paquet) est un dossier qui regroupe plusieurs modules. Si le fichier en fait partie, `__name__` inclut le chemin du package parent[^python-doc-main]. Par exemple, pour `billing` dans un package `sandaga`, `__name__` vaut `'sandaga.billing'`.
+
+En cas de lancement direct, Python exécute le fichier dans l'environnement principal, appelé environnement de premier niveau[^python-doc-main]. Dans cette situation, `__name__` vaut la chaîne spéciale **`"__main__"`**[^python-doc-modules][^python-doc-main].
+
+Cet environnement de premier niveau est le **point d'entrée** (*entry point*) du programme[^python-doc-main]. C'est le premier module qui démarre et importe tous les autres modules utiles[^python-doc-main]. Python attribue `"__main__"` à `__name__` notamment dans cinq situations courantes[^python-doc-main] :
+
+- un fichier lancé avec la commande `python3 mon_script.py` ;
+- un module ou un package lancé avec l'option `-m`, comme `python3 -m sandaga` ;
+- le **mode interactif** (*interactive mode*), c'est-à-dire l'invite `>>>` ;
+- du code envoyé à l'interpréteur sur l'entrée standard ;
+- du code passé directement en ligne de commande avec l'option `-c`.
+
+Imagine la fiche de recette de Fatou dans sa cuisine. Quand Ibrahima consulte la fiche pour vérifier le prix du sucre, il lit une information sans allumer le feu. Quand Fatou ouvre cette même fiche le matin, elle démarre la fournée complète. La limite de cette image est simple. Lors du premier import, Python exécute quand même les définitions placées hors du bloc de lancement[^python-doc-modules].
+
+![Comparaison entre le lancement direct de billing.py où __name__ vaut '__main__' et le bloc s'exécute, et son import où __name__ vaut 'billing' et le bloc est ignoré](./assets/main-schema.svg)
+
+### Protéger le point d'entrée avec `if __name__ == "__main__":`
+
+Pour séparer le code réutilisable du code de lancement, place ce dernier à la fin du fichier. Encadre-le sous la condition `if __name__ == "__main__":`[^python-doc-modules].
+
+Lorsque tu lances le fichier directement, `__name__` vaut `"__main__"`. La condition est vraie et le bloc s'exécute[^python-doc-modules]. Lorsque tu importes le module, `__name__` vaut le nom du module, donc Python ignore ce bloc[^python-doc-modules][^python-doc-main].
+
+<Exemple titre="Exemple 1 : inspecter __name__ et protéger un affichage de test">
+
+```python title="billing.py"
+def compute_total(unit_price: int, quantity: int) -> int:
+    # Calcule le montant total en FCFA
+    return unit_price * quantity
+
+
+print(f"Valeur de __name__ : {__name__}")
+
+if __name__ == "__main__":
+    # Ce bloc ne tourne que si billing.py est lancé directement
+    sample_total = compute_total(250, 4)
+    print(f"Test direct : {sample_total} FCFA")
+```
+
+```text
+Valeur de __name__ : __main__
+Test direct : 1000 FCFA
+```
+
+</Exemple>
+
+Ici, `__name__` vaut `"__main__"` parce que le script est exécuté directement. Les deux lignes s'affichent donc l'une après l'autre. Si un autre fichier faisait `import billing`, la première ligne afficherait `Valeur de __name__ : billing`. Le bloc `if` ne tournerait pas.
+
+### Isoler le lancement dans une fonction `main()`
+
+La documentation officielle conseille de garder le bloc sous `if __name__ == "__main__":` le plus court possible[^python-doc-main]. La bonne pratique consiste à regrouper le comportement principal dans une fonction `main()`. Tu appelles ensuite cette fonction depuis le bloc conditionnel[^python-doc-main].
+
+Pourquoi ne pas laisser tes variables directement sous le `if` ? En Python, une variable créée dans un `if` au niveau du module devient globale à tout le module[^python-doc-main]. Les autres fonctions du fichier risquent alors de lire cette variable globale par erreur[^python-doc-main]. Enfermer ce code dans `main()` garde ces variables locales et isole tes autres fonctions pour les tests[^python-doc-main].
+
+Tu verras souvent l'écriture `sys.exit(main())` en bas des scripts Python[^python-doc-main]. Cette convention transmet un code de fin au système d'exploitation[^python-doc-main]. Elle devient très utile si tu transformes plus tard ton programme en commande installée avec `pip`[^python-doc-main]. Dans ce cas, `main()` doit renvoyer un entier (comme `0` pour un succès) ou `None`[^python-doc-main].
+
+<Attention>
+
+Ne renvoie jamais une chaîne de caractères depuis `main()` avec `sys.exit(main())`[^python-doc-main]. La fonction `sys.exit()` traite toute chaîne comme un message d'erreur[^python-doc-main]. Elle l'affiche sur la sortie d'erreur (le canal réservé aux erreurs) et quitte avec le code `1`[^python-doc-main].
+
+</Attention>
+
+<Exemple titre="Exemple 2 : structurer un script avec main() et sys.exit()">
+
+```python title="daily_report.py"
+import sys
+
+
+def format_receipt(vendor: str, amount: int) -> str:
+    # Met en forme une ligne de reçu en FCFA
+    return f"{vendor} : {amount} FCFA"
+
+
+def main() -> int:
+    # Point d'entrée principal du script
+    receipt = format_receipt("Fatou", 12500)
+    print(receipt)
+    return 0
+
+
+if __name__ == "__main__":
+    # Transmet le code de retour au système
+    try:
+        sys.exit(main())
+    except SystemExit as exit_signal:
+        print(f"Code de sortie : {exit_signal.code}")
+```
+
+```text
+Fatou : 12500 FCFA
+Code de sortie : 0
+```
+
+</Exemple>
+
+Dans cet exemple, `main()` affiche le reçu et renvoie `0`. L'exception `SystemExit` attrapée ici montre que `sys.exit(0)` demande bien l'arrêt avec le code `0`. Un code `0` signale toujours au système que le programme s'est terminé sans erreur. Dans un vrai script, tu écris simplement `sys.exit(main())` sans bloc `try`.
+
+### Lancer un package complet avec `__main__.py`
+
+Quand ton projet grandit, tu ranges plusieurs modules dans un dossier qui forme un package, par exemple `sandaga/`. Python te permet de lancer tout le package depuis le terminal avec l'option `-m`, via `python3 -m sandaga`.
+
+Pour que cette commande fonctionne, place un fichier nommé `__main__.py` dans le dossier `sandaga/`[^python-doc-main]. Python exécute automatiquement ce fichier lorsque tu appelles le package avec `-m`[^python-doc-main]. Ce fichier sert le plus souvent à offrir une interface en ligne de commande à ton package[^python-doc-main].
+
+À la différence d'un module ordinaire, `__main__.py` ne contient en général pas de bloc `if __name__ == "__main__":`[^python-doc-main]. Il reste très court et importe les fonctions utiles depuis les autres modules du package[^python-doc-main]. Par exemple, dans `sandaga/__main__.py`, tu écris `from .billing import compute_total`, puis tu appelles `compute_total`. Les autres modules du package restent ainsi faciles à importer et à tester[^python-doc-main].
+
+Dans un package en dossier, un test `if __name__ == "__main__":` fonctionne pourtant lors d'un import[^python-doc-main]. En revanche, il échoue lors d'un import si `__main__.py` est placé à la racine d'une archive `.zip`[^python-doc-main]. Garder un fichier `__main__.py` minimal sans ce test reste donc plus cohérent[^python-doc-main].
+
+<Exemple titre="Exemple 3 : lancer un package complet grâce à __main__.py">
+
+```python title="demo_package_main.py"
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    pkg = root / "sandaga"
+    pkg.mkdir()
+
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "billing.py").write_text(
+        "def compute_beignet_revenue(count: int, price: int = 100) -> int:\n"
+        "    return count * price\n",
+        encoding="utf-8",
+    )
+    (pkg / "__main__.py").write_text(
+        "from .billing import compute_beignet_revenue\n\n"
+        "revenue = compute_beignet_revenue(30)\n"
+        'print(f"Recette du matin : {revenue} FCFA")\n',
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-m", "sandaga"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    print(result.stdout.strip())
+```
+
+```text
+Recette du matin : 3000 FCFA
+```
+
+</Exemple>
+
+Ce script crée un package `sandaga/` avec `billing.py` et `__main__.py`. La commande `python -m sandaga` (lancée ici via `subprocess.run`) exécute automatiquement `__main__.py` et affiche `Recette du matin : 3000 FCFA`.
+
+<Erreur titre="Des affichages ou calculs partent tous seuls pendant un import">
+
+**Symptôme** : tu importes `billing` dans un autre fichier ou dans `pytest`, et des messages s'affichent immédiatement.
+
+**Cause** : des appels de fonctions ou des `print()` sont restés au niveau racine du fichier, sans protection.
+
+**Correction** : déplace ces appels dans une fonction `main()` appelée uniquement sous `if __name__ == "__main__":`.
+
+```python title="billing_fixed.py"
+def compute_total(unit_price: int, quantity: int) -> int:
+    # Calcule le total sans effet de bord
+    return unit_price * quantity
+
+
+def main() -> None:
+    # Exécuté seulement en lancement direct
+    print(compute_total(250, 4))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+```text
+1000
+```
+
+</Erreur>
+
+<Erreur titre="Le script s'arrête avec le code d'erreur 1 alors que tout a réussi">
+
+**Symptôme** : ton programme lancé avec `sys.exit(main())` quitte avec le code `1`[^python-doc-main]. Il affiche aussi un texte sur la sortie d'erreur[^python-doc-main].
+
+**Cause** : ta fonction `main()` renvoie une chaîne de caractères (par exemple `return "Bilan terminé"`) au lieu d'un entier[^python-doc-main].
+
+**Correction** : affiche le message avec `print()` et fais renvoyer `0` (succès) ou `None` par `main()`.
+
+</Erreur>
+
+<MiniExercice id="main-1">
+
+Ibrahima écrit un fichier `prices.py` qui contient une fonction `apply_discount(price)` et ce bloc à la fin :
+
+```python title="prices.py"
+def apply_discount(price: int) -> int:
+    return price - 100
+
+
+if __name__ == "__main__":
+    print(apply_discount(1000))
+```
+
+Que se passe-t-il si Ibrahima lance `python3 prices.py` dans son terminal ? Et que se passe-t-il s'il écrit `import prices` depuis un autre fichier ?
+
+<Solution>
+
+1. Avec `python3 prices.py`, le fichier est lancé directement dans l'environnement principal. Python fixe `__name__` à `"__main__"`, donc la condition est vraie et le programme affiche `900`.
+2. Avec `import prices` dans un autre fichier, Python fixe `__name__` à `"prices"`. La condition est fausse, le bloc `if` est ignoré et rien ne s'affiche. La fonction `apply_discount` reste disponible via `prices.apply_discount(1000)`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="main-2">
+
+Nettoie ce script pour qu'il puisse être importé sans rien afficher. Utilise une fonction `main()` qui renvoie `0` et le bloc `if __name__ == "__main__":` :
+
+```python title="bissap_stock.py"
+def remaining_bottles(initial: int, sold: int) -> int:
+    return initial - sold
+
+
+left = remaining_bottles(40, 15)
+print(f"Bouteilles restantes : {left}")
+```
+
+```text
+Bouteilles restantes : 25
+```
+
+<Solution>
+
+Il faut déplacer les instructions de test dans une fonction `main()` pour éviter de créer la variable globale `left`. Appelle ensuite `main()` sous `if __name__ == "__main__":` :
+
+```python title="bissap_stock_clean.py"
+import sys
+
+
+def remaining_bottles(initial: int, sold: int) -> int:
+    # Calcule le stock restant
+    return initial - sold
+
+
+def main() -> int:
+    # Lance l'affichage uniquement en script
+    left = remaining_bottles(40, 15)
+    print(f"Bouteilles restantes : {left}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Dans chaque module, `__name__` vaut le nom du module lors d'un `import`, et `"__main__"` lors d'une exécution directe.
+- Le bloc `if __name__ == "__main__":` isole le point d'entrée pour rendre un fichier à la fois importable et exécutable.
+- Regrouper le lancement dans une fonction `main()` évite de créer des variables globales accidentelles.
+- Avec `sys.exit(main())`, `main()` renvoie un entier (`0` pour un succès) ou `None`, jamais une chaîne de caractères.
+- Dans un package lancé avec `python3 -m mon_paquet`, Python exécute `__main__.py`, gardé court et sans bloc `if __name__ == "__main__":`.
+
+</Notion>
+
+[^python-doc-modules]: Python Software Foundation, [« 6. Modules — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/modules.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-main]: Python Software Foundation, [« __main__ — Top-level code environment — Python 3.15.3 documentation »](https://docs.python.org/3/library/__main__.html) (anglais), consultée le 17 décembre 2026.

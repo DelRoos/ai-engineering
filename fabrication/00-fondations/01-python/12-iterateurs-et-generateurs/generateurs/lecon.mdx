@@ -1,0 +1,244 @@
+<Notion id="generateurs" titre="Produire des valeurs une à une : les générateurs et yield">
+
+Au marché de Sandaga, à Dakar, Fatou prépare des beignets toute la journée. Son neveu Ibrahima veut numéroter chaque commande client avec un ticket unique, de 1 jusqu'à un million. S'il écrit une fonction classique avec `return`, Python doit d'abord remplir une liste d'un million de tickets en mémoire. Sur un PC avec 8 Go de RAM, cette liste occupe de la place pour rien. C'est encore plus vrai si Fatou ne sert que cinquante clients ce matin-là.
+
+Comment écrire une fonction qui fabrique les valeurs une à une, seulement quand ton programme les demande ? En Python, tu utilises le mot-clé **yield** (en anglais : produire ou céder). Il transforme une fonction ordinaire en **fonction génératrice** (*generator function*)[^python-doc-stdtypes-en].
+
+### De la fonction ordinaire au générateur
+
+Dans une fonction classique, l'instruction `return` évalue une valeur et quitte la fonction tout de suite[^python-doc-simple-stmts-en]. Python efface alors ses variables locales. Si tu appelles cette fonction une deuxième fois, elle recommence au tout début. Elle ne peut donc pas retenir où elle en était entre deux demandes.
+
+Dès que tu places au moins un `yield` dans une fonction, Python change son comportement[^python-doc-stdtypes-en]. Quand tu appelles cette fonction génératrice, Python n'exécute pas encore les lignes qu'elle contient[^python-doc-stdtypes-en]. À la place, il crée et renvoie un objet appelé **générateur** (*generator*)[^python-doc-glossary-en].
+
+Un générateur est un itérateur prêt à l'emploi. Python fabrique automatiquement pour lui les méthodes `__iter__()` et `__next__()`[^python-doc-tutorial-classes-en]. Tu peux donc l'utiliser directement avec `next()` ou dans une boucle `for`, sans rien écrire de plus[^python-doc-tutorial-classes-en].
+
+### Comment `yield` met la fonction en pause
+
+L'exécution du code démarre au premier appel à `next()`, ou au premier tour d'une boucle `for`[^python-doc-expressions-en]. Python lit alors les instructions de haut en bas jusqu'au premier `yield`[^python-doc-expressions-en].
+
+À ce moment précis, `yield` envoie la valeur indiquée au code appelant. Ensuite, il met la fonction en pause[^python-doc-expressions-en]. Si tu écris `yield` sans valeur derrière, le générateur renvoie `None`[^python-doc-expressions-en].
+
+Contrairement à `return`, cette pause ne détruit rien. Python garde en mémoire toutes les variables locales et la ligne exacte d'arrêt. Il conserve aussi l'état des boucles et des blocs en cours[^python-doc-expressions-en]. Quand tu appelles `next()` une nouvelle fois, la fonction reprend juste après ce `yield`, avec ses variables intactes[^python-doc-tutorial-classes-en].
+
+Tu peux voir le générateur comme un distributeur de tickets dans une agence de mobile money à Dakar. L'appareil n'imprime pas mille tickets d'avance sur le comptoir. Il imprime le numéro suivant uniquement quand un client appuie sur le bouton. Entre deux clients, il retient simplement le dernier numéro sorti. Mais l'analogie a une limite : tu peux recharger un distributeur de papier. Un générateur Python épuisé ne repart jamais en arrière. Pour recommencer, tu dois appeler la fonction génératrice une nouvelle fois.
+
+![Schéma en quatre étapes du cycle de vie d'un générateur Python : création de l'objet générateur lors de l'appel, pause sur yield avec sauvegarde des variables locales, reprise après yield au next suivant, puis arrêt avec StopIteration.](./assets/generateurs-schema.svg)
+
+### Comparer `return` et `yield` en un coup d'œil
+
+Le tableau suivant résume les différences entre une fonction classique avec `return` et une fonction génératrice avec `yield`.
+
+| Critère | Fonction avec `return` | Fonction génératrice avec `yield` |
+| --- | --- | --- |
+| À l'appel `f()` | Exécute tout le code tout de suite | Renvoie un objet générateur sans rien exécuter |
+| Valeurs produites | Une seule valeur (ou une liste entière) | Une valeur à la fois, à la demande |
+| Variables locales | Effacées dès que la fonction quitte | Conservées en mémoire pendant chaque pause |
+| Fin de la fonction | Renvoie la valeur (ou `None`) | Lève l'exception `StopIteration` |
+
+### Quand le générateur s'arrête : `StopIteration` et `return`
+
+Un générateur s'arrête dès qu'il n'a plus de `yield` à exécuter. Quand le code atteint la dernière ligne de la fonction, le générateur lève automatiquement l'exception `StopIteration`[^python-doc-tutorial-classes-en]. La boucle `for` attrape ce signal pour se terminer proprement, sans afficher d'erreur.
+
+Tu peux aussi placer un `return` sans valeur dans une fonction génératrice pour l'arrêter plus tôt selon une condition. Dans ce cas, `return` ne produit pas une valeur dans la boucle `for`. Il signale simplement que le générateur est terminé et provoque la levée de `StopIteration`[^python-doc-simple-stmts-en].
+
+Voici un premier exemple pour observer la création du générateur, puis chaque pause et reprise avec `next()`.
+
+<Exemple titre="Exemple 1 : observer la pause et la reprise pas à pas">
+
+```python title="etapes_journee.py"
+def generate_daily_steps():
+    # Chaque yield met la fonction en pause et fournit une étape
+    print("Début de la fonction")
+    yield "Préparer la pâte à Sandaga"
+    print("Reprise après le premier yield")
+    yield "Frire les beignets de midi"
+    print("Reprise après le deuxième yield")
+    yield "Compter la caisse du soir"
+
+
+steps = generate_daily_steps()
+print("Objet créé :", type(steps).__name__)
+
+print("1 :", next(steps))
+print("2 :", next(steps))
+print("3 :", next(steps))
+```
+
+```text
+Objet créé : generator
+Début de la fonction
+1 : Préparer la pâte à Sandaga
+Reprise après le premier yield
+2 : Frire les beignets de midi
+Reprise après le deuxième yield
+3 : Compter la caisse du soir
+```
+
+</Exemple>
+
+Regarde bien l'ordre des lignes affichées. La ligne `Objet créé : generator` apparaît avant `Début de la fonction`. En effet, l'appel `generate_daily_steps()` ne lance aucune ligne du corps. Chaque appel à `next(steps)` fait avancer la fonction jusqu'au `yield` suivant. Ensuite, la fonction s'endort jusqu'au prochain appel. Si tu appelais `next(steps)` une quatrième fois, Python lèverait `StopIteration`.
+
+### Produire des tickets à la demande avec une boucle
+
+Pour bien sentir la différence entre `return` et `yield`, imaginons la file devant l'étal de Fatou. Ibrahima veut fabriquer une fonction qui produit les numéros de tickets à la demande. Avec `return`, une boucle `for` s'arrêterait au tout premier tour et quitterait la fonction. Avec `yield`, la boucle reste en vie d'un appel à l'autre. Elle conserve la variable de comptage `offset` en mémoire.
+
+<Exemple titre="Exemple 2 : produire des tickets à la demande">
+
+```python title="tickets.py"
+def generate_tickets(start, count):
+    # Produire un numéro de ticket à chaque tour sans liste en mémoire
+    for offset in range(count):
+        ticket_number = start + offset
+        yield f"T-{ticket_number}"
+
+
+# Création du générateur pour 3 tickets à partir de 101
+morning_tickets = generate_tickets(101, 3)
+
+for ticket in morning_tickets:
+    print("Ticket servi :", ticket)
+```
+
+```text
+Ticket servi : T-101
+Ticket servi : T-102
+Ticket servi : T-103
+```
+
+</Exemple>
+
+La boucle `for` appelle `next()` en coulisses à chaque tour. La variable locale `offset` garde sa valeur entre deux tours, car Python sauvegarde l'état de la fonction[^python-doc-expressions-en]. Lorsque `range(3)` est fini, la fonction atteint sa fin. Elle lève alors `StopIteration`, ce qui arrête proprement la boucle `for`[^python-doc-tutorial-classes-en].
+
+### Filtrer des données sans remplir la mémoire
+
+Dans un programme réel, tu dois souvent filtrer des milliers d'enregistrements avant de calculer un total. Avec une fonction classique qui remplit une liste `result = []`, tu gardes toutes les valeurs en mémoire en même temps. Avec un générateur, chaque valeur filtrée passe directement à `sum()`, une par une, puis disparaît. Ton programme utilise donc très peu de RAM, même sur une grande série de données.
+
+L'exemple suivant filtre les ventes de Fatou au-dessus d'un seuil donné. Il montre aussi ce qui se passe quand tu essaies de relire un générateur déjà terminé.
+
+<Exemple titre="Exemple 3 : filtrer des ventes à la volée et constater l'épuisement">
+
+```python title="filtre_ventes.py"
+def big_sales(sales, threshold):
+    # Ne produire que les montants supérieurs au seuil
+    for amount in sales:
+        if amount > threshold:
+            yield amount
+
+
+day_sales = [1500, 2500, 800, 3200, 2000, 4100]
+filtered = big_sales(day_sales, 2000)
+
+# Premier parcours : sum() consomme toutes les valeurs
+total = sum(filtered)
+print("Total des grosses ventes :", total, "FCFA")
+
+# Deuxième parcours sur le même générateur : il est déjà épuisé
+remaining = list(filtered)
+print("Deuxième lecture :", remaining)
+```
+
+```text
+Total des grosses ventes : 9800 FCFA
+Deuxième lecture : []
+```
+
+</Exemple>
+
+Le premier parcours avec `sum(filtered)` additionne `2500`, `3200` et `4100` pour obtenir `9800`. Au moment où `sum()` finit, le générateur a terminé sa boucle et levé `StopIteration`. Quand `list(filtered)` essaie ensuite de le lire une deuxième fois, le générateur est vide. Il renvoie donc une liste vide `[]`.
+
+<Erreur titre="Afficher « generator object » au lieu des valeurs">
+
+**Symptôme** : tu écris `print(generate_tickets(101, 3))` et Python affiche `<generator object generate_tickets at 0x...>`.
+
+**Cause** : appeler une fonction génératrice crée seulement l'objet générateur sans lancer son code[^python-doc-stdtypes-en].
+
+**Correction** : parcours l'objet avec une boucle `for` ou appelle `next()` pour lire une valeur. Si tu veux toutes les valeurs d'un coup, utilise `list(generate_tickets(101, 3))`.
+
+</Erreur>
+
+<Erreur titre="Parcourir deux fois le même générateur">
+
+**Symptôme** : ton premier `sum(filtered)` ou ta première boucle `for` fonctionne. Mais la deuxième lecture renvoie `0` ou une liste vide `[]`. Un appel direct à `next(filtered)` lève `StopIteration`.
+
+**Cause** : un générateur est un itérateur à usage unique. Une fois qu'il a terminé, il reste épuisé et ne redémarre jamais tout seul.
+
+**Correction** : rappelle la fonction génératrice pour créer un nouvel objet générateur avant le second parcours.
+
+</Erreur>
+
+<MiniExercice id="generateurs-1">
+
+Lis le code suivant sans l'exécuter. Quelles lignes s'affichent à l'écran, et dans quel ordre ? Où la fonction est-elle en pause juste après le premier `next()` ?
+
+```python title="exercice_pause.py"
+def count_batches():
+    batch = 1
+    print("Préparation lot", batch)
+    yield batch
+    batch = batch + 1
+    print("Préparation lot", batch)
+    yield batch
+
+
+batches = count_batches()
+print("A :", next(batches))
+print("B :", next(batches))
+```
+
+<Solution>
+
+Voici l'ordre exact affiché par Python :
+
+```text
+Préparation lot 1
+A : 1
+Préparation lot 2
+B : 2
+```
+
+**Raisonnement** : la ligne `batches = count_batches()` crée le générateur sans rien afficher. Le premier `next(batches)` exécute la fonction jusqu'au premier `yield batch`. Il affiche `Préparation lot 1`, puis renvoie `1` après `A :`. La fonction se met en pause juste après ce premier `yield`, avec `batch` égal à `1`. Le deuxième `next(batches)` reprend à la ligne `batch = batch + 1`. Il affiche `Préparation lot 2`, puis s'arrête au second `yield batch` et renvoie `2`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="generateurs-2">
+
+Écris une fonction génératrice `even_prices(prices)` qui reçoit une liste de prix en FCFA. Elle doit produire un par un uniquement les prix pairs. Teste ensuite ta fonction avec `list(even_prices([500, 755, 1000, 1255, 1500]))` pour vérifier qu'elle affiche `[500, 1000, 1500]`.
+
+<Solution>
+
+```python title="prix_pairs.py"
+def even_prices(prices):
+    # Parcourir chaque prix et produire seulement les nombres pairs
+    for price in prices:
+        if price % 2 == 0:
+            yield price
+
+
+sample = [500, 755, 1000, 1255, 1500]
+print(list(even_prices(sample)))
+```
+
+```text
+[500, 1000, 1500]
+```
+
+**Raisonnement** : l'expression `price % 2 == 0` teste si le reste de la division par deux vaut zéro. À chaque prix pair trouvé, `yield price` suspend la fonction et envoie ce prix à `list()`. Quand la boucle `for` a fini de parcourir `prices`, le générateur lève `StopIteration`. La fonction `list()` renvoie alors la liste complète.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une fonction avec `yield` est une **fonction génératrice** : son appel renvoie un **générateur** sans lancer le code.
+- À chaque `next()`, le générateur avance jusqu'au `yield` suivant, renvoie la valeur et garde ses variables locales en pause.
+- Contrairement à `return` qui quitte la fonction d'un coup, `yield` permet plusieurs pauses et reprises successives.
+- Quand la fonction génératrice se termine ou exécute `return`, le générateur lève `StopIteration` et reste épuisé.
+
+</Notion>
+
+[^python-doc-stdtypes-en]: Python Software Foundation, [« Built-in Types — Python 3.15.2 documentation »](https://docs.python.org/3/library/stdtypes.html) (anglais), consultée le 6 décembre 2026.
+[^python-doc-glossary-en]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 6 décembre 2026.
+[^python-doc-tutorial-classes-en]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-expressions-en]: Python Software Foundation, [« 6. Expressions — Python 3.15.2 documentation »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 6 décembre 2026.
+[^python-doc-simple-stmts-en]: Python Software Foundation, [« 7. Simple statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 6 décembre 2026.

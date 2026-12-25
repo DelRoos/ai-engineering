@@ -1,0 +1,97 @@
+<Notion id="apprendre" titre="Qu'est-ce qu'apprendre, pour une machine">
+
+À Kinshasa, Grâce analyse 5 000 prêts fictifs pour sa microfinance. Ce **dataset** (en français : jeu de données) indique montant, durée, activité, historique et retard. Elle calcule aussi une colonne supplémentaire : le taux d'endettement (mensualité divisée par le revenu). Le comité demande comment faire « apprendre » un programme pour prévoir un retard de paiement. Il veut aussi savoir comment vérifier qu'il a vraiment appris.
+
+Le **machine learning** (en français : apprentissage automatique) est une branche de l'intelligence artificielle, domaine plus large vu bientôt. Elle donne aux machines la capacité d'apprendre à partir de données[^cnil-ml]. Par définition, ces systèmes s'adaptent et apprennent sur des données pour améliorer leur exactitude (faire moins d'erreurs)[^nist-csrc-ml]. Pour prédire un retard de paiement, une relation mathématique tirée des données sert de **modèle** (*model*)[^google-ml-intro-fr].
+
+Pour créer un modèle, on l'entraîne sur des exemples passés : c'est l'**entraînement** (*training*). Entraîner (ajuster) ce modèle trouve les réglages internes (les paramètres) les plus performants sur sa tâche[^cnil-ml]. Une fois entraîné, il prédit sur de nouveaux cas sans être réentraîné[^sklearn-getting-started].
+
+Apprendre, c'est ajuster les paramètres d'un modèle pour bien prédire sur des cas jamais vus, pas mémoriser. Entraîner un modèle ne garantit pas de bonnes prédictions sur des cas inédits : cela s'évalue directement[^sklearn-getting-started]. S'il mémorise trop étroitement l'entraînement, il réussit sur l'historique mais échoue sur des cas nouveaux. Ce piège s'appelle l'*overfitting* (vu plus loin). Ton objectif est de bien prédire sur de nouveaux clients, arrivés après l'entraînement[^google-mlcc-overfitting-fr].
+
+En général, on apprend des propriétés d'un dataset pour les tester sur un autre[^sklearn-intro]. Sur son unique lot fictif de 5 000 prêts, Grâce met par exemple 1 000 dossiers de côté. Le programme ne voit jamais ces dossiers pendant l'entraînement. Elle entraîne son modèle sur le reste, puis mesure son score sur cette part réservée.
+
+Pense à un élève qui prépare le bac avec cinquante annales. S'il retient les réponses par cœur, il échoue devant un sujet nouveau. S'il dégage la méthode qui relie l'énoncé au résultat, il réussit devant des exercices inédits. Cette image a une limite : contrairement à l'élève, le modèle ne comprend pas le problème. Il ajuste seulement des nombres dans une relation mathématique tirée des données.
+
+<Attention>
+
+Les 5 000 prêts fictifs de Grâce ne comptent que des clients déjà acceptés, pas les futurs demandeurs. Des échantillons non représentatifs peuvent fausser le système de façon systématique. Un modèle mathématique peut aussi perdre un contexte nécessaire en résumant une situation humaine complexe. On suppose parfois qu'il marche partout ; à tort ou à raison, on le croit souvent plus objectif. Des données médiocres peuvent réduire la confiance qu'on peut lui accorder et causer des effets négatifs[^nist-ai-rmf].
+
+</Attention>
+
+<Exemple titre="Apprendre un seuil sur des prêts à Kinshasa">
+
+Grâce étudie six prêts fictifs de Kinshasa décrits par leur taux d'endettement et leur retard. Règle : si le taux vaut au moins le seuil, le programme prédit un retard. L'entraînement choisit ce paramètre parmi trois seuils d'essai (0,30, 0,40 et 0,50) pour maximiser le score. Le score compte les bonnes prédictions ; sa proportion mesure l'exactitude (*accuracy*). On part de `best_score = -1` pour que tout score gagne ; lance `python apprendre_seuil.py`.
+
+```python title="apprendre_seuil.py"
+# Fictional Kinshasa microfinance data: (debt_ratio, was_late)
+past_loans = [
+    (0.20, False), (0.28, False), (0.35, False),
+    (0.45, True), (0.52, True), (0.60, True),
+]
+new_loans = [(0.25, False), (0.55, True), (0.42, False)]
+
+
+def count_correct(loans, threshold):
+    correct = 0
+    for ratio, was_late in loans:
+        prediction = ratio >= threshold
+        if prediction == was_late:
+            correct += 1
+    return correct
+
+
+# Training: test three candidate thresholds; start at -1 so any score wins
+best_threshold = 0.0
+best_score = -1
+for threshold in [0.30, 0.40, 0.50]:
+    score = count_correct(past_loans, threshold)
+    if score > best_score:
+        best_score = score
+        best_threshold = threshold
+
+# Prediction on unseen loans without retraining
+new_score = count_correct(new_loans, best_threshold)
+
+print(f"Seuil appris : {best_threshold:.2f}")
+print(f"Score sur l'historique : {best_score}/{len(past_loans)}")
+print(f"Score sur les nouveaux dossiers : {new_score}/{len(new_loans)}")
+```
+
+```text
+Seuil appris : 0.40
+Score sur l'historique : 6/6
+Score sur les nouveaux dossiers : 2/3
+```
+
+Le modèle obtient 6 sur 6 sur l'historique, mais se trompe sur le dossier au taux 0,42. Ce n'est pas une mémorisation : il simplifie trop avec une seule variable et trois seuils candidats. De plus, un score sur trois dossiers fictifs ne mesure presque rien ; il faut beaucoup plus de cas.
+
+</Exemple>
+
+<MiniExercice id="apprendre-1">
+
+Un collègue de Grâce propose un dictionnaire Python qui mémorise la fiche exacte de chaque prêt passé. Chaque fiche associe montant, durée et activité au retard constaté. Sur ces 5 000 prêts fictifs, ce programme obtient presque 100 % de bonnes réponses. En pratique, un nouveau client a presque toujours une combinaison montant, durée et activité inédite. Réponds en trois phrases au comité de crédit :
+
+1. Ce programme a-t-il appris au sens du machine learning ?
+2. Que se passe-t-il pour un nouveau client absent de l'historique ?
+3. Comment évaluer la vraie valeur d'un modèle ?
+
+<Solution>
+
+1. Pas au sens utile : il a mémorisé l'historique et ne sait rien dire d'un cas inédit. Arthur Samuel a étudié un apprentissage par cœur (*rote learning*)[^samuel-1967-checkers]. Ici, le but est de généraliser, donc de bien prédire sur des cas nouveaux[^google-mlcc-overfitting-fr].
+2. Si cette combinaison manque dans le dictionnaire, le programme ne trouve rien et ne prédit pas.
+3. Sa vraie valeur se mesure sur des cas jamais vus, comme de nouveaux clients arrivés après l'entraînement.
+
+</Solution>
+
+</MiniExercice>
+
+</Notion>
+
+[^cnil-ml]: Commission Nationale de l'Informatique et des Libertés (CNIL), [« Apprentissage automatique | CNIL »](https://www.cnil.fr/fr/definition/apprentissage-automatique) (français), consultée le 26 novembre 2026.
+[^nist-csrc-ml]: National Institute of Standards and Technology (NIST), glossaire CSRC (SP 800-55v1), [« Machine Learning - Glossary | CSRC »](https://csrc.nist.gov/glossary/term/machine_learning) (anglais), consultée le 26 novembre 2026.
+[^google-ml-intro-fr]: Google for Developers, [« Qu'est-ce que le machine learning ? | Machine Learning | Google for Developers »](https://developers.google.com/machine-learning/intro-to-ml/what-is-ml?hl=fr) (français), consultée le 26 novembre 2026.
+[^sklearn-getting-started]: scikit-learn developers, [« Getting Started — scikit-learn 1.9.1 documentation »](https://scikit-learn.org/stable/getting_started.html) (anglais), consultée le 26 novembre 2026.
+[^google-mlcc-overfitting-fr]: Google for Developers, [« Surapprentissage | Machine Learning | Google for Developers »](https://developers.google.com/machine-learning/crash-course/overfitting/overfitting?hl=fr) (français), consultée le 26 novembre 2026.
+[^sklearn-intro]: scikit-learn developers, [« An introduction to machine learning with scikit-learn — scikit-learn 0.21.3 documentation »](https://scikit-learn.org/0.21/tutorial/basic/tutorial.html) (anglais), consultée le 26 novembre 2026.
+[^nist-ai-rmf]: National Institute of Standards and Technology (NIST), [« NIST AI 100-1 — Artificial Intelligence Risk Management Framework (AI RMF 1.0) »](https://nvlpubs.nist.gov/nistpubs/ai/nist.ai.100-1.pdf) (anglais), consultée le 26 novembre 2026.
+[^samuel-1967-checkers]: A. L. Samuel, IBM Journal, [« Some Studies in Machine Learning Using the Game of Checkers. II-Recent Progress »](https://www.cs.mcgill.ca/~dprecup/courses/AI/Materials/samuel_1969.pdf) (anglais), consultée le 26 novembre 2026.

@@ -1,0 +1,280 @@
+<Notion id="argparse" titre="Lire les arguments de la ligne de commande">
+
+Chaque soir au marché de Sandaga, Ibrahima lance son script Python pour résumer les ventes de beignets de Fatou. Jusqu'ici, il ouvre le fichier `.py` pour changer le nom du CSV ou le seuil d'alerte. Dans la leçon précédente, tu as vu que `sys.argv` contient les mots tapés dans le terminal. Mais lire `sys.argv` à la main casse dès que l'utilisateur change l'ordre des mots ou oublie une valeur. Python propose le module **argparse** (analyseur d'arguments) pour régler ce problème[^python-doc-argparse].
+
+### Pourquoi ne pas lire sys.argv directement
+
+Quand tu tapes `python3 resume.py ventes.csv 5000`, `sys.argv` vaut `["resume.py", "ventes.csv", "5000"]`. Si quelqu'un inverse les deux valeurs ou tape `--aide`, ton code doit tout vérifier à la main. Tu dois gérer les conversions en entier, les valeurs absentes et les messages d'erreur. Sans cadre précis, ces vérifications deviennent vite longues et pleines de bugs.
+
+Le module argparse automatise tout ce travail[^python-doc-argparse]. Tu décris les entrées attendues une seule fois dans ton script. Ensuite, argparse lit les chaînes de `sys.argv`, vérifie leur forme et les convertit dans le bon type[^python-doc-argparse]. Il fabrique aussi une page d'aide complète quand l'utilisateur tape `-h` ou `--help`[^python-doc-argparse][^python-doc-argparse-howto].
+
+Pense à une fiche de commande dans un restaurant de Dakar. Les plats obligatoires s'écrivent dans l'ordre prévu, en haut de la fiche. Les suppléments facultatifs ont chacun une case à cocher ou un champ dédié. Si un client écrit « trois » ou un chiffre illisible, le serveur refuse la fiche. Il la bloque avant l'envoi en cuisine.
+
+Cette analogie a toutefois une limite importante. Le module argparse vérifie la forme et le type des valeurs, mais il ignore tes règles métier. Il vérifie qu'un prix est un entier positif ou négatif, pas qu'il est cohérent. Il ne vérifie pas non plus que le fichier CSV existe vraiment sur ton disque.
+
+### Comment fonctionne ArgumentParser pas à pas
+
+Le flux suit quatre étapes précises, de la commande tapée jusqu'aux variables Python utilisables dans ton code.
+
+![Schéma du flux d'argparse : entrée argv, règles ArgumentParser, conversion et sortie Namespace](./assets/argparse-schema.svg)
+
+Tout commence à l'étape 1 avec l'entrée `argv`, une liste de chaînes de caractères. En usage normal, argparse lit `sys.argv` automatiquement[^python-doc-argparse]. En test, tu peux lui donner directement ta propre liste de chaînes[^python-doc-argparse].
+
+À l'étape 2, tu crées un objet `ArgumentParser`, qui rassemble toutes les règles de ta commande[^python-doc-argparse]. Tu lui passes souvent une `description` courte pour expliquer ce que fait le programme[^python-doc-argparse]. Cet objet ajoute aussi tout seul les options `-h` et `--help` pour afficher l'aide et quitter[^python-doc-argparse][^python-doc-argparse-howto].
+
+Tu déclares ensuite chaque entrée attendue avec la méthode `add_argument()`[^python-doc-argparse]. Le module distingue deux familles selon le préfixe du nom[^python-doc-argparse] :
+
+- Un **argument positionnel** (*positional argument*) s'écrit sans tiret, comme `"filename"`. Il est obligatoire par défaut, et le programme connaît son rôle grâce à sa place sur la ligne de commande[^python-doc-argparse-howto].
+- Une **option** (*option*) commence par `-` ou `--`, comme `"-l"` ou `"--limit"`. Elle est facultative par défaut, et son ordre par rapport aux arguments positionnels n'a pas d'importance[^python-doc-argparse-howto].
+
+Tu peux donner deux noms à une même option : une forme courte (`-l`) et une forme longue (`--limit`). La forme courte est rapide à taper dans le terminal. La forme longue rend les commandes plus lisibles dans un script ou un fichier README. Sur la ligne de commande, l'utilisateur peut écrire `--limit 5000` avec un espace, ou `--limit=5000` avec un signe égal[^python-doc-argparse].
+
+Si l'utilisateur demande `--help` ou donne une entrée invalide, argparse s'arrête dès l'analyse. Cela arrive s'il oublie un argument positionnel, tape une option inconnue ou donne un texte pour un entier[^python-doc-argparse]. Le module affiche alors le message d'erreur et le résumé d'usage, puis quitte le programme[^python-doc-argparse].
+
+À l'étape 3, argparse applique les conversions et les valeurs par défaut. Par défaut, toute valeur lue sur la ligne de commande arrive sous forme de texte (`str`)[^python-doc-argparse]. Avec `type=int` ou `type=float`, argparse convertit la chaîne pour toi[^python-doc-argparse]. Si la conversion lève `ValueError`, `TypeError` ou `ArgumentTypeError`, le programme affiche une erreur claire et s'arrête[^python-doc-argparse].
+
+Quand une option avec valeur est absente, son résultat vaut `None` par défaut[^python-doc-argparse-howto]. Le paramètre `default=` permet de choisir une autre valeur de secours, comme `default=5000`[^python-doc-argparse]. Si tu combines `type=` et `default=`, argparse ne convertit `default` que s'il s'agit d'une chaîne[^python-doc-argparse]. Par exemple, avec `default="10"` et `type=int`, tu obtiens l'entier `10`.
+
+Pour un interrupteur qui active ou désactive un mode, tu utilises `action="store_true"`[^python-doc-argparse]. L'option agit alors comme un **flag** (drapeau) sans valeur associée. Si le flag est présent, l'attribut vaut `True` ; s'il est absent, il vaut `False`[^python-doc-argparse].
+
+À l'étape 4, la méthode `parse_args()` renvoie un objet **Namespace** (espace de noms simple qui stocke chaque argument comme attribut)[^python-doc-argparse]. Tu lis ensuite `args.filename`, `args.limit` ou `args.verbose` comme sur n'importe quel objet Python. Si tu as déclaré `-l` et `--limit`, argparse choisit le nom de l'option longue pour l'attribut (`args.limit`)[^python-doc-argparse]. Si une option longue contient un tiret, comme `--min-sales`, argparse le remplace par un tiret bas `args.min_sales`[^python-doc-argparse].
+
+<Exemple titre="Exemple 1 : le script de caisse de Sandaga">
+
+Voici comment déclarer un fichier CSV positionnel, une limite entière par défaut et un mode détaillé.
+
+```python title="sandaga_cli.py"
+import argparse
+
+
+def parse_cli(argv: list[str] | None = None) -> argparse.Namespace:
+    # Créer l'analyseur avec une description claire pour --help
+    parser = argparse.ArgumentParser(
+        description="Résume les ventes de beignets de Sandaga."
+    )
+    parser.add_argument("filename", help="Chemin du fichier CSV des ventes")
+    parser.add_argument(
+        "-l",
+        "--limit",
+        type=int,
+        default=5000,
+        help="Seuil minimal en FCFA (défaut : 5000)",
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Affiche le détail par journée",
+    )
+    return parser.parse_args(argv)
+
+
+# Simuler deux ordres différents sur la ligne de commande
+args_a = parse_cli(["ventes_mars.csv", "--limit", "10000", "-v"])
+args_b = parse_cli(["-v", "ventes_mars.csv"])
+print(args_a.filename, args_a.limit, args_a.verbose)
+print(args_b.filename, args_b.limit, args_b.verbose)
+```
+
+```text
+ventes_mars.csv 10000 True
+ventes_mars.csv 5000 True
+```
+
+La fonction `parse_cli` accepte une liste `argv` optionnelle, ce qui permet de la tester directement. Dans le premier appel, `"ventes_mars.csv"` remplit `args_a.filename` et `"10000"` devient l'entier `10000`. Dans le second appel, `-v` est placé avant le nom du fichier, mais le résultat reste valide. Comme `--limit` est absent, `args_b.limit` prend la valeur par défaut `5000`.
+
+</Exemple>
+
+### Tester sans sys.argv et lire l'aide générée
+
+Quand tu écris des tests avec `pytest`, modifier `sys.argv` à la main rend les tests fragiles. Si un test échoue avant de restaurer `sys.argv`, les tests suivants risquent de lire de mauvaises valeurs. Une bonne pratique consiste à séparer la création de l'analyseur dans `build_parser()`. Tu passes ensuite `argv` directement à `parse_args(argv)`[^python-doc-argparse].
+
+En production, quand tu lances `python3 resume.py` sous Ubuntu (WSL) ou `python resume.py` sous PowerShell, `argv` vaut `None`. La méthode `parse_args(None)` lit alors automatiquement `sys.argv`[^python-doc-argparse]. En test, tu passes une liste comme `["ventes.csv"]` sans le nom du script, et `parse_args()` analyse exactement cette liste[^python-doc-argparse].
+
+Une erreur fréquente mérite aussi attention quand tu passes une option avec valeur. Si l'utilisateur tape `--limit` tout seul sans nombre derrière, `parse_args()` s'arrête et signale qu'un argument manque[^python-doc-argparse][^python-doc-argparse-howto]. À l'inverse, un flag `action="store_true"` ne consomme pas de valeur : passer un mot en trop provoque une erreur d'argument inconnu[^python-doc-argparse].
+
+Tu peux aussi vérifier le contenu de l'aide générée sans quitter le programme grâce à `parser.format_help()`[^python-doc-argparse]. C'est utile pour t'assurer que chaque option possède une description claire pour l'utilisateur final.
+
+<Exemple titre="Exemple 2 : analyseur réutilisable, tirets et aide --help">
+
+Cet exemple montre la séparation entre `build_parser()` et `main(argv)`, la règle sur les tirets et l'aide générée.
+
+```python title="caisse_tool.py"
+import argparse
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="caisse",
+        description="Analyse les ventes quotidiennes.",
+    )
+    parser.add_argument("csv_file", help="Fichier CSV à lire")
+    parser.add_argument(
+        "--min-sales",
+        type=int,
+        default=2500,
+        help="Seuil d'alerte en FCFA",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    # Le tiret de --min-sales devient un tiret bas dans args
+    print(f"Fichier : {args.csv_file}, seuil : {args.min_sales} FCFA")
+
+
+main(["sandaga.csv"])
+print("---")
+print(build_parser().format_help().strip())
+```
+
+```text
+Fichier : sandaga.csv, seuil : 2500 FCFA
+---
+usage: caisse [-h] [--min-sales MIN_SALES] csv_file
+
+Analyse les ventes quotidiennes.
+
+positional arguments:
+  csv_file              Fichier CSV à lire
+
+options:
+  -h, --help            show this help message and exit
+  --min-sales MIN_SALES
+                        Seuil d'alerte en FCFA
+```
+
+L'appel `main(["sandaga.csv"])` utilise la valeur par défaut `2500` pour `args.min_sales`. Ici, `prog="caisse"` fixe le nom affiché dans la ligne `usage:` de l'aide générée. La méthode `format_help()` renvoie exactement ce texte, avec `-h, --help` ajouté automatiquement.
+
+</Exemple>
+
+### Deux pièges fréquents avec argparse
+
+<Erreur titre="L'option --verbose False vaut True avec type=bool">
+
+Symptôme : tu écris `parser.add_argument("--verbose", type=bool)` et tu lances le script avec `--verbose False`. Contre toute attente, `args.verbose` vaut `True`.
+
+Cause : en Python, la fonction `bool()` renvoie `True` pour toute chaîne non vide, y compris `"False"` ou `"0"`. La documentation déconseille donc d'utiliser `type=bool`[^python-doc-argparse].
+
+Correction : utilise `action="store_true"` pour un flag sans valeur à taper.
+
+```python title="bon_drapeau.py"
+import argparse
+
+parser = argparse.ArgumentParser()
+parser.add_argument("-v", "--verbose", action="store_true")
+
+print(parser.parse_args([]).verbose)
+print(parser.parse_args(["--verbose"]).verbose)
+```
+
+```text
+False
+True
+```
+
+</Erreur>
+
+<Erreur titre="parse_args() appelé sans paramètre argv empêche les tests">
+
+Symptôme : dans ton fichier de script, `main()` appelle `parser.parse_args()` sans argument. Quand `pytest` importe et appelle `main()`, argparse lit les arguments de `pytest` dans `sys.argv` et plante.
+
+Cause : sans argument, `parse_args()` lit toujours `sys.argv`[^python-doc-argparse].
+
+Correction : ajoute un paramètre `argv: list[str] | None = None` à `main` et transmets-le à `parser.parse_args(argv)`.
+
+```python title="main_testable.py"
+import argparse
+
+
+def run(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("amount", type=int)
+    args = parser.parse_args(argv)
+    return args.amount * 2
+
+
+print(run(["1500"]))
+```
+
+```text
+3000
+```
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="argparse-1">
+
+Écris une fonction `parse_market(argv: list[str] | None = None)`. Elle doit accepter un argument positionnel `market` et une option `-d` / `--days` entière valant `7` par défaut. Appelle ensuite `parse_market(["Sandaga"])` et affiche `args.market` et `args.days`.
+
+<Solution>
+
+```python title="exo_market.py"
+import argparse
+
+
+def parse_market(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("market", help="Nom du marché")
+    parser.add_argument("-d", "--days", type=int, default=7)
+    return parser.parse_args(argv)
+
+
+args = parse_market(["Sandaga"])
+print(args.market, args.days)
+```
+
+```text
+Sandaga 7
+```
+
+Comme `-d` n'est pas fourni dans la liste `["Sandaga"]`, argparse applique `default=7` et place `7` dans `args.days`. L'argument positionnel `market` reçoit `"Sandaga"`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="argparse-2">
+
+Écris une fonction `parse_filter(argv: list[str] | None = None)` avec une option `--min-price` (entier, défaut `500`) et un flag `-v` / `--verbose` (`action="store_true"`). Teste-la avec la liste `["--min-price", "1000", "-v"]` et affiche `args.min_price` et `args.verbose`.
+
+<Solution>
+
+```python title="exo_price.py"
+import argparse
+
+
+def parse_filter(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--min-price", type=int, default=500)
+    parser.add_argument("-v", "--verbose", action="store_true")
+    return parser.parse_args(argv)
+
+
+args = parse_filter(["--min-price", "1000", "-v"])
+print(args.min_price, args.verbose)
+```
+
+```text
+1000 True
+```
+
+Le tiret de `--min-price` est automatiquement remplacé par un tiret bas dans l'attribut `args.min_price`. Le flag `-v` passe `args.verbose` à `True`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `ArgumentParser` et `add_argument()` remplacent la lecture manuelle et fragile de `sys.argv`, tout en générant `--help`.
+- Un nom sans tiret déclare un argument positionnel (obligatoire par défaut). Avec `-` ou `--`, tu déclares une option facultative.
+- Utilise `type=int` pour convertir les valeurs, `default=` pour les valeurs de secours, et `action="store_true"` pour les flags booléens.
+- Passe `argv: list[str] | None = None` à `parse_args(argv)` pour tester ton script facilement sans modifier `sys.argv`.
+
+</Notion>
+
+[^python-doc-argparse]: Python Software Foundation, [« argparse — Parser for command-line options, arguments and subcommands — Python 3.15.3 documentation »](https://docs.python.org/3/library/argparse.html) (anglais), consultée le 18 décembre 2026.
+[^python-doc-argparse-howto]: Python Software Foundation, [« Argparse tutorial — Python 3.15.3 documentation »](https://docs.python.org/3/howto/argparse.html) (anglais), consultée le 18 décembre 2026.

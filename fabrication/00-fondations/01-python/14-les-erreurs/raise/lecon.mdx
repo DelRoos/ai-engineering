@@ -1,0 +1,318 @@
+<Notion id="raise" titre="Lever ta propre exception">
+
+À Dakar, Moussa écrit un module de caisse pour une boutique. Sa fonction applique une remise sur le prix d'un article. Parfois, un autre bout du programme lui envoie un taux négatif ou un texte au lieu d'un nombre.
+
+Si la fonction renvoie simplement `None` ou affiche un message, le bug passe inaperçu. Le total de la facture devient faux sans que personne ne le voie. Pour refuser une donnée invalide dès l'entrée, Python fournit l'instruction **`raise`**.
+
+### Pourquoi bloquer tôt au lieu de renvoyer `None`
+
+Une fonction reçoit des arguments et promet un résultat précis. Quand une donnée viole ses règles, continuer le calcul produit des chiffres absurdes. Renvoyer `None` ou `-1` ne règle rien si le code appelant oublie de tester cette valeur.
+
+Au contraire, déclencher une exception arrête immédiatement la fonction en cours. Le programme ne peut plus ignorer le problème. Soit l'appelant attrape l'erreur avec `try ... except`, soit Python s'arrête et affiche un traceback clair.
+
+Tu connais déjà les exceptions levées par Python lui-même, comme `ValueError` lors d'un `int("abc")`. L'instruction `raise` te permet de forcer l'apparition d'une exception précise depuis ton propre code[^python-doc-errors]. En français, la documentation officielle parle de lever une exception, et de la propager lorsqu'on la relance[^python-doc-errors-fr].
+
+### Comment fonctionne l'instruction `raise`
+
+En Python, tu écris `raise` suivi d'une exception à déclencher[^python-doc-errors]. La règle est stricte : `raise` attend un objet erreur déjà créé (une instance)[^python-doc-errors]. Il accepte aussi un type d'erreur (une classe) dérivé de `BaseException`[^python-doc-errors].
+
+En pratique, toutes les erreurs courantes que tu lèves dérivent de `Exception`, qui dérive elle-même de `BaseException`. Tu crées l'objet erreur avec des parenthèses et un message texte, par exemple `raise ValueError("Le prix doit être positif")`. La plupart des exceptions intégrées acceptent ainsi une chaîne qui explique la cause précise de l'erreur[^python-lib-exceptions].
+
+Il est aussi possible d'écrire le type sans parenthèses, comme `raise ValueError`. Python crée alors l'objet erreur automatiquement sans argument[^python-doc-errors]. Évite ce raccourci dans ton code applicatif : sans message explicite, l'erreur devient plus dure à diagnostiquer.
+
+Évite aussi de lever `Exception("...")` de façon trop générale. L'appelant serait obligé d'écrire `except Exception`, au risque de masquer d'autres pannes imprévues. Choisis plutôt un type précis qui décrit la nature du problème.
+
+### Choisir entre `TypeError` et `ValueError`
+
+Tu peux lever les exceptions intégrées de Python pour signaler une erreur comme le ferait l'interpréteur lui-même. Dans la majorité des validations, tu hésiteras entre `TypeError` et `ValueError`. La documentation officielle fixe une règle simple pour les distinguer[^python-lib-exceptions] :
+
+| Exception | Quand la lever | Exemple concret |
+| --- | --- | --- |
+| `TypeError` | L'argument n'a pas le bon type | Une liste ou une chaîne à la place d'un `int` |
+| `ValueError` | L'argument a le bon type, mais une valeur interdite | Un entier négatif pour un prix en FCFA |
+
+Vérifie toujours le type en premier avec `isinstance()`. Si quelqu'un passe `"5000"` ou `None` là où tu attends un entier, comparer `"5000" < 0` provoquerait déjà une erreur confuse. Lever `TypeError` d'abord donne un message net à la personne qui appelle ta fonction.
+
+Un piège existe en Python avec les booléens : comme vu au chapitre 4, `bool` hérite de `int`. Donc `isinstance(True, int)` vaut `True`. Si tu veux refuser `True` et `False` pour un prix, teste `isinstance(price, bool)` avant `not isinstance(price, int)`.
+
+### Relancer l'erreur avec `raise` nu dans `except`
+
+Parfois, tu veux savoir qu'une erreur s'est produite, mais tu ne veux pas l'étouffer. Tu souhaites par exemple écrire une ligne dans un journal technique. Ensuite, tu veux laisser le code appelant décider comment réagir à la panne.
+
+Pour cela, tu attrapes l'exception dans un bloc `except` et tu fais ton action. Puis tu écris `raise` tout seul sur une ligne, sans aucun argument. Ce motif courant sert à journaliser l'exception avant de la relancer[^python-doc-errors].
+
+En Python, l'exception en cours de traitement s'appelle une **exception active** (*active exception*). L'instruction `raise` sans expression relance exactement cette exception active telle quelle[^python-ref-simple]. Elle garde son type, son message et son traceback d'origine.
+
+Attention : ce `raise` nu ne fonctionne que pendant le traitement d'une exception. Si tu l'exécutes en dehors d'un bloc `except` actif, Python lève une `RuntimeError`[^python-ref-simple].
+
+Si ton code contient aussi un bloc `finally`, Python exécute d'abord ce nettoyage (comme vu dans la leçon précédente). Ensuite seulement, l'exception levée ou relancée remonte vers le code appelant.
+
+### L'analogie du contrôleur qualité à Abidjan
+
+Imagine un contrôleur qualité à l'entrée d'un entrepôt au port d'Abidjan. Un camion arrive avec des caisses de mangues destinées à l'exportation.
+
+Le contrôleur vérifie d'abord la nature du chargement. Si le camion livre du gravier au lieu de fruits, il le refuse tout de suite. C'est le rôle de `TypeError`.
+
+Si ce sont bien des mangues, il contrôle ensuite le poids et l'état des caisses. Si une caisse pèse zéro kilo ou est abîmée, il la refuse aussi. Il note alors le motif précis sur le bon de refus : c'est `ValueError`. Il ne range jamais une mauvaise marchandise en rayon en espérant que personne ne le voie.
+
+Cette image a une limite. À l'entrepôt, un chauffeur têtu peut ignorer le bon de refus et forcer le passage. En Python, `raise` coupe net l'exécution de la fonction. Aucune ligne suivante ne peut tourner tant que l'exception n'est pas attrapée.
+
+![Les deux usages de raise : en haut, valider une donnée invalide (type ou valeur) mène à raise TypeError ou ValueError ; en bas, un bloc except journalise ou nettoie puis exécute raise nu pour relancer l'erreur vers l'appelant.](./assets/raise-schema.svg)
+
+<Exemple titre="Exemple 1 : valider le prix et la remise avec TypeError et ValueError">
+
+Moussa écrit la fonction `apply_discount(price, discount_percent)` pour sa boutique à Dakar. Elle vérifie d'abord les types, puis les bornes des valeurs avant de calculer le prix final.
+
+```python title="caisse_dakar.py"
+def apply_discount(price: int, discount_percent: int) -> int:
+    # Vérifier d'abord le type (en excluant bool, sous-classe de int)
+    if isinstance(price, bool) or not isinstance(price, int):
+        raise TypeError("Le prix doit être un entier.")
+    if isinstance(discount_percent, bool) or not isinstance(discount_percent, int):
+        raise TypeError("La remise doit être un entier.")
+
+    # Vérifier ensuite les valeurs autorisées
+    if price < 0:
+        raise ValueError("Le prix ne peut pas être négatif.")
+    if not 0 <= discount_percent <= 100:
+        raise ValueError("La remise doit être comprise entre 0 et 100.")
+
+    return price - (price * discount_percent) // 100
+
+
+print("Prix remisé :", apply_discount(5000, 10))
+
+for test_args in [("5000", 10), (5000, 120)]:
+    try:
+        apply_discount(*test_args)
+    except (TypeError, ValueError) as err:
+        print(f"Erreur attrapée ({type(err).__name__}) : {err}")
+```
+
+```text
+Prix remisé : 4500
+Erreur attrapée (TypeError) : Le prix doit être un entier.
+Erreur attrapée (ValueError) : La remise doit être comprise entre 0 et 100.
+```
+
+Pour `(5000, 10)`, tout est valide et la fonction renvoie `4500`. Pour `("5000", 10)`, `raise TypeError(...)` coupe la fonction avant même de tester `price < 0`. Pour `(5000, 120)`, le type est bon mais la valeur dépasse `100`, donc `ValueError` est levée.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : journaliser puis relancer avec raise nu">
+
+Dans le système de caisse, une fonction `parse_amount(raw_text)` convertit une saisie et la valide. Si la saisie est mauvaise, la fonction écrit une trace technique. Ensuite, elle relance l'erreur avec `raise` pour prévenir l'écran de caisse.
+
+```python title="journal_caisse.py"
+def parse_amount(raw_text: str) -> int:
+    try:
+        amount = int(raw_text)
+        if amount <= 0:
+            raise ValueError("Le montant doit être strictement positif.")
+        return amount
+    except ValueError as err:
+        # Journaliser l'incident avant de le transmettre plus haut
+        print(f"[JOURNAL] Échec sur '{raw_text}' : {err}")
+        raise
+
+
+for entry in ["2500", "-300", "mille"]:
+    try:
+        validated = parse_amount(entry)
+        print(f"Saisie acceptée : {validated} FCFA")
+    except ValueError:
+        print("Caisse : saisie refusée, merci de recommencer.")
+```
+
+```text
+Saisie acceptée : 2500 FCFA
+[JOURNAL] Échec sur '-300' : Le montant doit être strictement positif.
+Caisse : saisie refusée, merci de recommencer.
+[JOURNAL] Échec sur 'mille' : invalid literal for int() with base 10: 'mille'
+Caisse : saisie refusée, merci de recommencer.
+```
+
+Dans les deux cas invalides (`"-300"` et `"mille"`), `parse_amount` écrit d'abord la ligne `[JOURNAL]`. Grâce au `raise` nu, la fonction ne renvoie pas `None` en silence. Le bloc `except ValueError` de l'appelant reçoit l'exception et refuse la saisie.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : deux erreurs classiques avec raise">
+
+Voyons ce que fait Python si on passe une simple chaîne à `raise`. Voyons aussi ce qui arrive si on appelle `raise` nu hors d'un bloc `except`.
+
+```python title="pieges_raise.py"
+# Piège 1 : passer une chaîne au lieu d'une exception
+try:
+    raise "Prix invalide"
+except TypeError as err:
+    print("Piège 1 :", err)
+
+# Piège 2 : raise nu sans exception active
+try:
+    raise
+except RuntimeError as err:
+    print("Piège 2 :", err)
+```
+
+```text
+Piège 1 : exceptions must derive from BaseException
+Piège 2 : No active exception to reraise
+```
+
+Dans le premier cas, Python rejette `"Prix invalide"` avec une `TypeError`, car une chaîne ne dérive pas de `BaseException`. Dans le second cas, aucune exception n'est active dans le `try`, donc `raise` nu lève `RuntimeError`.
+
+</Exemple>
+
+<Erreur titre="TypeError: exceptions must derive from BaseException">
+
+Tu essaies de lever une erreur avec `raise "Montant trop élevé"` et Python affiche `TypeError: exceptions must derive from BaseException` au lieu de ton message.
+
+La cause est simple : `raise` exige une classe ou une instance d'exception, jamais une chaîne de caractères brute.
+
+Pour corriger, enveloppe ton message dans la classe adaptée, le plus souvent `ValueError` ou `TypeError` :
+
+```python title="correction_type.py"
+def check_price(price: int) -> None:
+    if price < 0:
+        raise ValueError("Montant négatif interdit.")
+
+
+try:
+    check_price(-500)
+except ValueError as err:
+    print("Erreur capturée :", err)
+```
+
+```text
+Erreur capturée : Montant négatif interdit.
+```
+
+</Erreur>
+
+<Erreur titre="La fonction affiche un message d'erreur puis renvoie None">
+
+Une fonction attrape une erreur dans `except`, affiche `"Erreur de saisie"`, et l'appelant continue comme si tout allait bien avec `None`.
+
+Tu as oublié de relancer l'exception à la fin du bloc `except`. Sans `raise` nu, Python considère que l'erreur est réglée et sort normalement de la fonction.
+
+Ajoute `raise` seul sur la dernière ligne du bloc `except` après ton message :
+
+```python title="correction_relance.py"
+def read_quantity(raw_text: str) -> int:
+    try:
+        return int(raw_text)
+    except ValueError:
+        print("Journal : saisie invalide")
+        raise
+
+
+try:
+    read_quantity("trois")
+except ValueError:
+    print("Appelant : impossible de valider la commande.")
+```
+
+```text
+Journal : saisie invalide
+Appelant : impossible de valider la commande.
+```
+
+</Erreur>
+
+<MiniExercice id="raise-1">
+
+Écris une fonction `validate_quantity(quantity)` qui vérifie une quantité de sacs de riz commandés. Elle lève `TypeError` si `quantity` n'est pas un `int` (y compris pour `True` et `False`). Elle lève `ValueError` si `quantity` est inférieur ou égal à `0`. Sinon, elle renvoie `quantity`. Teste-la ensuite sur `3`, `True` et `0` dans un bloc `try ... except`.
+
+<Solution>
+
+Il faut tester le type avant la valeur, en excluant `bool` qui hérite de `int`.
+
+```python title="exo1_solution.py"
+def validate_quantity(quantity: int) -> int:
+    # Exclure bool car isinstance(True, int) vaut True
+    if isinstance(quantity, bool) or not isinstance(quantity, int):
+        raise TypeError("La quantité doit être un entier.")
+    if quantity <= 0:
+        raise ValueError("La quantité doit être supérieure à zéro.")
+    return quantity
+
+
+for value in [3, True, 0]:
+    try:
+        print("Valide :", validate_quantity(value))
+    except (TypeError, ValueError) as err:
+        print(f"{type(err).__name__} : {err}")
+```
+
+```text
+Valide : 3
+TypeError : La quantité doit être un entier.
+ValueError : La quantité doit être supérieure à zéro.
+```
+
+L'appel avec `True` est arrêté par `TypeError` avant le test `<= 0`. L'appel avec `0` passe le test de type et déclenche `ValueError`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="raise-2">
+
+Complète la fonction `record_payment(raw_amount)` ci-dessous. Elle convertit `raw_amount` en entier et vérifie qu'il est positif. En cas de `ValueError`, elle doit afficher `"[LOG] Paiement invalide"` puis relancer l'exception pour que l'appelant la voie.
+
+```python title="exo2_depart.py"
+def record_payment(raw_amount: str) -> int:
+    try:
+        amount = int(raw_amount)
+        if amount <= 0:
+            raise ValueError("Montant non positif.")
+        return amount
+    except ValueError:
+        print("[LOG] Paiement invalide")
+        # Complète ici
+```
+
+<Solution>
+
+Ajoute simplement `raise` nu après l'affichage du journal pour propager l'exception active vers l'appelant.
+
+```python title="exo2_solution.py"
+def record_payment(raw_amount: str) -> int:
+    try:
+        amount = int(raw_amount)
+        if amount <= 0:
+            raise ValueError("Montant non positif.")
+        return amount
+    except ValueError:
+        print("[LOG] Paiement invalide")
+        raise
+
+
+try:
+    print("Payé :", record_payment("-1000"))
+except ValueError as err:
+    print("Appelant prévenu :", err)
+```
+
+```text
+[LOG] Paiement invalide
+Appelant prévenu : Montant non positif.
+```
+
+La fonction journalise bien l'incident, puis `raise` transmet la `ValueError` d'origine au bloc `try ... except` extérieur.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- L'instruction `raise` interrompt immédiatement la fonction et signale une exception au code appelant.
+- Choisis `TypeError` pour un mauvais type d'argument et `ValueError` pour une valeur invalide du bon type.
+- Passe toujours une exception dérivée de `BaseException` avec un message explicite, comme `raise ValueError("...")`.
+- Dans un bloc `except`, `raise` sans argument relance l'exception active après journalisation ou nettoyage.
+
+</Notion>
+
+[^python-doc-errors]: Python Software Foundation, [« 8. Errors and Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/tutorial/errors.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-errors-fr]: Python Software Foundation, [« 8. Erreurs et exceptions — Documentation Python 3.15.2 »](https://docs.python.org/fr/3/tutorial/errors.html) (français), consultée le 17 décembre 2026.
+[^python-ref-simple]: Python Software Foundation, [« 7. Simple statements — Python 3.15.2 documentation »](https://docs.python.org/3/reference/simple_stmts.html) (anglais), consultée le 17 décembre 2026.
+[^python-lib-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 17 décembre 2026.

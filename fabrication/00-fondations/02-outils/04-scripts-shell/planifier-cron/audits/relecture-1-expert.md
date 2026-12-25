@@ -1,0 +1,25 @@
+## Rapport de relecture expert — `planifier-cron` (étape 8)
+
+- [bloquant] `lecon.mdx:15`, `lecon.mdx:165` et `sources.yaml:11-28,93-96` — Option `crontab -T` inexistante dans le `cron` par défaut d'Ubuntu (Vixie Cron) — `sources.yaml` cite les pages de manuel `noble` de `cronie` (`man-cron`, `man-crontab-1`, `man-crontab-5`) alors qu'Ubuntu (22.04 Jammy, 24.04 Noble et WSL Ubuntu, environnement d'Awa) installe par défaut **Vixie Cron** (`cron`), où `crontab -T` échoue avec une erreur d'option invalide (`crontab -T` est propre à `cronie` et `systemd-cron`). De plus, `sources.yaml` mélange `cronie` (`noble`) et `Vixie Cron` (`man-crontab-5-jammy`). — Retirer `crontab -T` (ou préciser qu'elle est spécifique à `cronie`/RHEL/Fedora) et expliquer qu'avec `crontab -e` sous Ubuntu, `crontab` vérifie la syntaxe à la fermeture de l'éditeur avant d'installer. Aligner toutes les sources `man-*` sur la documentation Ubuntu de Vixie Cron (`cron`).
+
+- [bloquant] `lecon.mdx:105-112` — Sortie de commande relevée incohérente avec `/bin/sh` sous Ubuntu — La commande exécutée est `env -i PATH=/usr/bin:/bin /bin/sh -c 'mon_outil_karite' 2>&1` avec la sortie `/bin/sh: line 1: mon_outil_karite: command not found`. Sous Ubuntu (y compris WSL), `/bin/sh` est `dash`, qui affiche `/bin/sh: 1: mon_outil_karite: not found` (le format `line 1: ...: command not found` est celui de `bash`). — Exécuter la commande dans un shell Ubuntu réel (ou préciser `/bin/bash` si la sortie vient de bash) et reporter la sortie exacte relevée le jour même.
+
+- [majeur] `lecon.mdx:55,102,149` et `sources.yaml:73-76` — Citation `f6` inadaptée pour `PATH` et valeur `/usr/bin:/bin` non prouvée par les sources citées — `f6` (`man-cron`) cite la description du drapeau `-P` (`Don't set PATH. PATH is instead inherited from the environment.`), pas le comportement par défaut ni la valeur `/usr/bin:/bin` ; `f12` (`man-crontab-5`) ne mentionne que `SHELL`, `LOGNAME` et `HOME`. La phrase ligne 102 (`PATH réduit à /usr/bin:/bin[^man-cron][^man-crontab-5]`) affirme donc plus que les sources citées. — Ajouter dans `sources.yaml` le fait exact de `crontab(5)` (Vixie Cron) qui définit le `PATH` par défaut (`/usr/bin:/bin`) et corriger `f6`.
+
+- [majeur] `lecon.mdx:41` et `sources.yaml:113-126` — Listes (`,`) et intervalles (`-`) non prouvés dans `sources.yaml` — La phrase `Une virgule sépare une liste de valeurs (1,15), et un tiret indique un intervalle inclusif (1-5)[^man-crontab-5]` renvoie à `man-crontab-5`, mais aucun fait de `sources.yaml` (`f14`–`f16`) ne mentionne les listes ni les intervalles (`audits/tableau-faits.md:45-46`). — Ajouter les faits et citations correspondants de `crontab(5)` dans `sources.yaml`.
+
+- [majeur] `lecon.mdx:5,9,11,59` et `docs/glossaire.md` — Termes techniques absents du glossaire — `cron`, `démon`, `crontab` (signalés dans `audits/tableau-faits.md:112-116`) ainsi que `log` (en gras ligne 59 et présent dans `<Vocabulaire>` ligne 219) ne figurent pas dans `docs/glossaire.md`. — Ajouter les entrées `cron` (A), `crontab` (A), `démon` (B) et `log` (A) dans `docs/glossaire.md` (tout en veillant à ne pas dépasser 3 termes anglais nouveaux par notion).
+
+- [mineur] `lecon.mdx:17` — Imprécision sur le moment d'installation de la crontab — La ligne 17 écrit `Dès que tu sauvegardes avec crontab -e`, alors que la ligne 14 et la source `f9` (`After you exit from the editor`) précisent que l'installation a lieu en **quittant** l'éditeur après sauvegarde. — Harmoniser la ligne 17 : `Dès que tu sauvegardes et quittes l'éditeur avec crontab -e…`.
+
+- [mineur] `lecon.mdx:43,165` — Formulation « retour à la ligne vide » — `f19` exige que la dernière entrée se termine par un caractère de retour à la ligne (`newline character`), pas nécessairement une ligne vide supplémentaire. — Écrire `Termine toujours ta dernière ligne par un retour à la ligne` (et préciser qu'appuyer sur `Entrée` à la fin de la dernière ligne évite l'erreur).
+
+- [mineur] `assets/planifier-cron-schema.svg:15,20,25,30,35,39` — Taille de police trop petite sur écran mobile — Dans un `viewBox` de `600` px de large, `font-size="18"` donne `10,8 px` une fois réduit à `360 px` (en dessous du minimum de `14 px` fixé par `docs/guide-pedagogique.md` § 1.7, qui correspond à ~`24 px` dans ce `viewBox`). — Passer les textes de `18` px à au moins `23–24` px (ou réduire la largeur du `viewBox`).
+
+### Faits non vérifiés
+- Exécution directe en local de `env -i PATH=/usr/bin:/bin /bin/sh -c 'mon_outil_karite' 2>&1` et `crontab -T` sous WSL Ubuntu (la commande `wsl` n'a pas répondu dans le délai d'attente ; l'absence de `-T` dans Vixie Cron sous Ubuntu et le comportement de `dash` ont été confirmés via la documentation).
+
+### Décompte exact des mots de prose de `lecon.mdx`
+- **Prose pure** (hors blocs de code, commentaires MDX, balises JSX, notes de bas de page, `<Vocabulaire>`, tableaux Markdown et texte alternatif d'image) : **1 439 mots** (espaces) / **1 496 tokens** (`\b\w+\b`).
+- **Avec tableaux Markdown et texte alternatif d'image** : **1 540 mots** (espaces) / **1 611 tokens** (`\b\w+\b`).
+- Conforme à la cible de **1 200 à 2 000 mots**.

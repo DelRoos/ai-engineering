@@ -1,0 +1,227 @@
+<Notion id="iterateurs" titre="Comprendre l'itération : iter et next">
+
+Chaque matin, Ibrahima reçoit les relevés de ventes de Fatou dans une liste. La première ligne contient l'en-tête du tableau. Toutes les lignes suivantes contiennent les ventes du jour. Il veut lire cette première ligne à part. Ensuite, il veut additionner les ventes avec une boucle `for`. S'il utilise un *slicing* (`rows[1:]`), Python copie toute la liste en mémoire. Cette copie devient coûteuse quand le relevé contient des milliers de lignes. Python propose un mécanisme simple pour avancer élément par élément sans rien copier.
+
+Pour comprendre ce mécanisme, il faut séparer deux rôles bien distincts. Le premier rôle est celui d'un **itérable** (*iterable*). C'est un objet capable de fournir ses éléments un par un[^python-glossary]. Tu en utilises déjà depuis le début du module. Les listes (`list`), les textes (`str`) et les tuples (`tuple`) sont des itérables[^python-glossary]. Les dictionnaires (`dict`) et les objets fichiers (que tu verras au chapitre 13) le sont aussi[^python-glossary]. Tu sais déjà que les ensembles (`set`) et les objets `range` se parcourent également avec `for`.
+
+Pourtant, un itérable ne retient pas sa position de lecture. Quand tu écris une boucle `for` sur une liste, Python lui demande un outil de suivi. Il appelle pour cela la fonction intégrée `iter()`[^python-doc-classes-en]. Cet appel fabrique un nouvel objet appelé un **itérateur** (*iterator*)[^python-glossary].
+
+L'itérateur représente un flux de données avec une position courante[^python-glossary]. Une liste stocke toutes ses valeurs d'un coup en mémoire. À l'inverse, l'itérateur retient seulement où il est rendu. Il livre l'élément suivant uniquement quand on le lui demande. Si tu passes à `iter()` un objet non parcourable, comme un entier `int`, Python lève `TypeError`[^python-doc-functions].
+
+Une fois que tu tiens un itérateur, tu peux lui demander le prochain élément. Tu utilises pour cela la fonction intégrée `next()`[^python-doc-classes-en]. À chaque appel, `next(it)` appelle en interne la méthode `__next__()` de l'itérateur[^python-doc-functions]. L'itérateur avance alors d'un cran et renvoie la valeur suivante[^python-doc-classes-en]. Tu avances à ton rythme, sans boucle et sans copier la collection.
+
+Que se passe-t-il après le dernier élément ? L'itérateur n'a plus aucune valeur à produire. Au prochain appel à `next()`, il lève l'exception **StopIteration** pour signaler la fin du flux[^python-doc-exceptions]. À partir de cet instant, l'itérateur est épuisé. Tout nouvel appel à `next()` lèvera de nouveau `StopIteration`[^python-glossary].
+
+Parfois, tu ne veux pas que ton programme plante en fin de flux. La fonction `next()` accepte donc un deuxième argument optionnel : une valeur par défaut[^python-doc-functions]. Quand tu écris `next(it, "Fin")`, Python renvoie l'élément suivant s'il existe. Sinon, il renvoie `"Fin"` au lieu de lever `StopIteration`[^python-doc-functions]. C'est très utile pour lire le premier élément d'une liste qui pourrait être vide.
+
+C'est exactement ce duo `iter()` et `next()` qui anime chaque boucle `for` en arrière-plan[^python-doc-classes-en]. Au départ, Python appelle `iter()` sur ton itérable. Il garde l'itérateur obtenu dans une variable interne cachée[^python-glossary]. À chaque tour, il appelle `next()` sur cet itérateur et range la valeur dans ta variable de boucle[^python-doc-classes-en]. Dès que `next()` lève `StopIteration`, la boucle `for` attrape ce signal et s'arrête proprement[^python-doc-classes-en].
+
+![Schéma du mécanisme interne de la boucle for : iter() crée un itérateur à partir de l'itérable, next() extrait chaque élément jusqu'à StopIteration qui termine la boucle](./assets/iterateurs-schema.svg)
+
+Cette séparation entre itérable et itérateur explique un comportement très important. Un conteneur comme une liste crée un nouvel itérateur à chaque appel à `iter()`[^python-glossary]. Il fait de même à chaque nouvelle boucle `for`[^python-glossary]. Si tu appelles `iter(morning_sales)` deux fois, tu obtiens deux objets distincts en mémoire. Chaque boucle repart donc du début avec son propre curseur tout neuf. Deux boucles sur une même liste ne se gênent jamais.
+
+Un itérateur fonctionne à l'opposé : il ne sert que pour un seul parcours[^python-glossary]. Tout itérateur possède aussi une méthode `__iter__()` qui le renvoie lui-même[^python-glossary]. Si tu appelles `iter(it)` sur un itérateur `it`, Python te rend exactement le même objet `it`[^python-glossary]. Grâce à cette règle, un itérateur est aussi un itérable, et tu peux le passer à `for`[^python-glossary]. Mais une seconde boucle `for` sur ce même itérateur récupère l'objet déjà vidé. Elle reçoit tout de suite `StopIteration` et n'exécute aucun tour[^python-glossary].
+
+Cette propriété a un côté très pratique quand tu lis un flux en plusieurs étapes. Imagine que la première boucle `for` cherche une vente précise puis s'arrête avec `break`. L'itérateur garde en mémoire sa position exacte au moment de l'arrêt. Si tu lances ensuite une seconde boucle sur ce même itérateur, elle reprend juste après cet élément. De même, un appel à `next(it)` avant une boucle `for` consomme uniquement le premier élément. La boucle `for` traite ensuite tous les éléments suivants sans copier la liste.
+
+Tu connais déjà plusieurs outils qui renvoient directement des itérateurs, comme `zip()` ou `enumerate()`. En revanche, `range(1000)` est un itérable réutilisable, comme une liste. Tu peux le parcourir deux fois de suite sans qu'il s'épuise. Garder cette distinction en tête t'évitera bien des surprises quand tu traiteras de grands flux de données.
+
+Avec un seul argument, `iter()` vérifie si l'objet possède la méthode `__iter__()`[^python-doc-functions]. S'il ne l'a pas, Python vérifie s'il accepte les indices entiers comme `[0]`, `[1]`...[^python-doc-functions]. Si aucune des deux conditions n'est remplie, `iter()` lève `TypeError`[^python-doc-functions]. C'est ce qui arrive si tu passes un nombre ou `None` à `iter()`.
+
+Imagine le cahier de comptes de Fatou posé sur son étal au marché de Sandaga. Ce cahier est l'itérable : il contient toutes les ventes de la semaine. Un marque-page glissé entre deux feuilles joue le rôle de l'itérateur. Tu peux poser deux marque-pages neufs dans le cahier pour deux lectures séparées. Chaque `next()` fait avancer le marque-page d'une ligne vers le bas. Lorsqu'il sort à la fin du cahier, il n'y a plus rien à lire. Cette image a une limite importante. En papier, tu peux reprendre le marque-page et le replacer à la page 1. En Python, un itérateur avance dans un seul sens et ne se rembobine jamais.
+
+<Exemple titre="Avancer pas à pas avec iter et next">
+
+```python title="parcours_manuel.py"
+# Ventes du matin en FCFA au stand de Fatou
+morning_sales = [1500, 2000, 750]
+sales_iterator = iter(morning_sales)
+
+print("Première vente :", next(sales_iterator))
+print("Deuxième vente :", next(sales_iterator))
+print("Troisième vente :", next(sales_iterator))
+print("Suite :", next(sales_iterator, "Plus de vente"))
+```
+
+```text
+Première vente : 1500
+Deuxième vente : 2000
+Troisième vente : 750
+Suite : Plus de vente
+```
+
+Les trois premiers appels à `next()` extraient les montants dans l'ordre. Au quatrième appel, l'itérateur est épuisé. Grâce au deuxième argument, `next()` renvoie `"Plus de vente"` sans planter.
+
+</Exemple>
+
+<Exemple titre="Isoler l'en-tête puis boucler sur le reste">
+
+```python title="traiter_releve.py"
+# Relevé brut : la première ligne est le titre des colonnes
+rows = ["Produit;Recette", "Beignets;12500", "Bissap;8000", "Gingembre;4500"]
+row_iterator = iter(rows)
+
+# Lire uniquement la première ligne sans copier la liste
+header = next(row_iterator)
+print("En-tête :", header)
+
+total = 0
+# La boucle for reprend exactement là où next() s'est arrêté
+for row in row_iterator:
+    product, amount = row.split(";")
+    total += int(amount)
+    print(f"- {product} : {amount} FCFA")
+
+print("Total :", total, "FCFA")
+```
+
+```text
+En-tête : Produit;Recette
+- Beignets : 12500 FCFA
+- Bissap : 8000 FCFA
+- Gingembre : 4500 FCFA
+Total : 25000 FCFA
+```
+
+Ibrahima lit l'en-tête avec `next(row_iterator)`. Il passe ensuite `row_iterator` à la boucle `for`. La boucle reprend au deuxième élément sans créer de copie `rows[1:]`.
+
+</Exemple>
+
+<Exemple titre="Observer l'épuisement d'un itérateur">
+
+```python title="epuisement.py"
+products = ["Beignets", "Bissap"]
+prices = [100, 250]
+
+# zip() renvoie un itérateur, pas une liste
+catalog_iterator = zip(products, prices)
+
+print("Premier passage :")
+for name, price in catalog_iterator:
+    print(f"{name} -> {price} FCFA")
+
+print("Second passage :")
+for name, price in catalog_iterator:
+    print(f"{name} -> {price} FCFA")
+```
+
+```text
+Premier passage :
+Beignets -> 100 FCFA
+Bissap -> 250 FCFA
+Second passage :
+```
+
+La fonction `zip()` produit un itérateur. Le premier `for` le consomme jusqu'à `StopIteration`. Le second `for` reçoit le même itérateur vidé et n'affiche rien.
+
+</Exemple>
+
+<Erreur titre="StopIteration lors d'un appel à next() sur un itérateur vide">
+
+**Symptôme** : ton script s'arrête brutalement avec le message suivant :
+
+```python title="erreur_stop.py"
+sales = [500]
+it = iter(sales)
+next(it)
+print(next(it))
+```
+
+```text
+StopIteration
+```
+
+**Cause** : tu as appelé `next(it)` une fois de trop sans valeur par défaut. Tous les éléments avaient déjà été lus.
+
+**Correction** : passe une valeur par défaut en deuxième argument (`next(it, None)`). Tu peux aussi utiliser une boucle `for` qui gère `StopIteration` toute seule :
+
+```python title="correction_stop.py"
+sales = [500]
+it = iter(sales)
+print(next(it, None))
+print(next(it, None))
+```
+
+```text
+500
+None
+```
+
+</Erreur>
+
+<Erreur titre="TypeError ou deuxième boucle vide par confusion entre itérable et itérateur">
+
+**Symptôme** : tu obtiens `TypeError: 'int' object is not iterable` en appelant `iter(total)`. Ou bien une boucle `for` ne fait aucun tour sur un `zip()` déjà parcouru.
+
+**Cause** : un entier n'est pas un itérable. Et un itérateur déjà épuisé reste vide pour toute boucle suivante.
+
+**Correction** : passe uniquement des objets itérables à `iter()`. Si tu dois parcourir plusieurs fois un `zip()`, transforme-le une fois en liste (`list(zip(products, prices))`).
+
+</Erreur>
+
+<MiniExercice id="iterateurs-1">
+
+Sans lancer Python, prédis exactement ce que va afficher ce code :
+
+```python
+items = ["Mil", "Niébé"]
+it = iter(items)
+print(next(it))
+print(next(it))
+print(next(it, "Stock vide"))
+```
+
+<Solution>
+
+La sortie affichée est :
+
+```text
+Mil
+Niébé
+Stock vide
+```
+
+Raisonnement : `iter(items)` crée un itérateur au début de la liste. Le premier `next(it)` renvoie `"Mil"`. Le deuxième renvoie `"Niébé"`. Au troisième appel, l'itérateur est épuisé. `next()` renvoie donc `"Stock vide"` au lieu de lever `StopIteration`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="iterateurs-2">
+
+Ibrahima a une liste `records = [5000, 1200, 800, 1500]`. Le premier nombre est le fond de caisse du matin. Les suivants sont les ventes de la journée. Écris les 3 lignes de traitement utilisant `iter()`, `next()` et `sum()`. Isole le fond de caisse dans `opening_cash` et calcule les ventes dans `daily_sales`. N'utilise pas de *slicing* (`records[1:]`).
+
+<Solution>
+
+```python title="caisse_du_jour.py"
+records = [5000, 1200, 800, 1500]
+it = iter(records)
+opening_cash = next(it)
+daily_sales = sum(it)
+
+print("Fond de caisse :", opening_cash)
+print("Ventes du jour :", daily_sales)
+```
+
+```text
+Fond de caisse : 5000
+Ventes du jour : 3500
+```
+
+Raisonnement : `next(it)` lit le premier nombre (`5000`) et avance d'un cran. Ensuite, `sum(it)` consomme uniquement les valeurs restantes (`1200`, `800`, `1500`). Aucune copie de la liste n'est créée en mémoire.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un **itérable** (`list`, `str`, `dict`, `range`) se parcourt plusieurs fois. Un **itérateur** ne sert que pour un seul passage.
+- `iter(objet)` demande un itérateur à un itérable. Il lève `TypeError` si l'objet n'est pas itérable.
+- `next(it)` renvoie l'élément suivant, ou lève `StopIteration` en fin de flux. Tu peux éviter l'erreur avec `next(it, defaut)`.
+- La boucle `for` appelle `iter()` au départ, puis `next()` à chaque tour jusqu'à `StopIteration`.
+
+</Notion>
+
+[^python-doc-classes-en]: Python Software Foundation, [« 9. Classes — Python 3.15.3 documentation »](https://docs.python.org/3/tutorial/classes.html) (anglais), consultée le 16 décembre 2026.
+[^python-glossary]: Python Software Foundation, [« Glossary — Python 3.15.2 documentation »](https://docs.python.org/3/glossary.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-functions]: Python Software Foundation, [« Built-in functions — Python 3.15.2 documentation »](https://docs.python.org/3/library/functions.html) (anglais), consultée le 16 décembre 2026.
+[^python-doc-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 16 décembre 2026.

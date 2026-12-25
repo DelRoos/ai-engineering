@@ -1,0 +1,157 @@
+---
+id: "0.2"
+chapitre: 3
+titre: "Le système Linux"
+parcours: "00-fondations"
+objectifs: [O1]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-23
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O1** — Gérer les droits sur les fichiers (`chmod`, `chown`) et installer des paquets (`sudo`, `apt`). Configurer ton environnement (`$PATH`, `alias`, `~/.bashrc`), contrôler les processus (`ps`, `top`, `kill`, `&`, `jobs`, `fg`), éditer avec `nano` et manipuler des archives (`curl`, `zip`, `tar`).
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 1 (« Le terminal ») : tu sais naviguer dans les dossiers, utiliser `ls -l`, les redirections (`>`, `>>`) et les pipes (`|`).
+- Le chapitre 2 (« Traiter du texte au terminal ») : tu sais inspecter et filtrer du texte avec `grep`, `head` et `tr`.
+- Le module `0.1` (« Python pour l'ingénieur ») : tu connais les notions de script, d'environnement virtuel (`venv`) et de `pip`.
+- Aucun compte externe : la majorité des commandes tournent hors ligne (moins de 100 Mo de RAM). Seuls `curl` et `apt` demandent une connexion ponctuelle, avec taille vérifiable avant téléchargement (`64,2 ko` pour `jq` sur Ubuntu 24.04)[^ubuntu-pkg-jq].
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha préparent la mise en ligne du site de la coopérative de karité de Kara. Dès qu'ils passent des tests locaux à un vrai environnement Linux, de nouveaux blocages apparaissent. Un script refuse de se lancer (`Permission denied`), un outil manque sur Ubuntu, une commande personnelle reste introuvable, ou un serveur bloque leur terminal. Sur leur forfait mobile limité, ils doivent aussi télécharger et empaqueter leurs fichiers sans gaspiller de données.
+
+Ce chapitre te donne la maîtrise du système Linux en sept étapes :
+
+- leçon 1 : lire et régler les droits d'accès (`chmod`, `chown`) ;
+- leçon 2 : installer et nettoyer des logiciels système (`sudo`, `apt`) ;
+- leçon 3 : configurer les variables d'environnement et `$PATH` ;
+- leçon 4 : créer des raccourcis durables (`alias`, `~/.bashrc`) ;
+- leçon 5 : observer, lancer en arrière-plan et arrêter des processus (`ps`, `top`, `kill`, `&`, `jobs`, `fg`) ;
+- leçon 6 : modifier un fichier dans le terminal (`nano` et sortie d'urgence de `Vim`) ;
+- leçon 7 : télécharger et gérer des archives (`curl`, `zip`, `tar`).
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="bash: ./deploy.sh: Permission denied">
+
+**Symptôme** : tu lances `./deploy.sh` et le terminal affiche `bash: ./deploy.sh: Permission denied`[^glibc-errors].
+
+**Cause** : le fichier est un fichier texte ordinaire (`-rw-r--r--`), sans le droit d'exécution `x` pour ton utilisateur[^gnu-mode-structure].
+
+**Correction** : ajoute le droit `x` au propriétaire avec `chmod u+x deploy.sh`[^man-chmod], puis relance `./deploy.sh`.
+
+</Erreur>
+
+<Erreur titre="E: Unable to locate package lors d'une installation">
+
+**Symptôme** : tu tapes `sudo apt install jq` sur un Ubuntu WSL tout neuf et `apt` répond `E: Unable to locate package jq`.
+
+**Cause** : l'index local des paquets est encore vide ou périmé : `apt` ne sait pas encore où trouver le paquet[^ubuntu-pkg][^man-apt].
+
+**Correction** : rafraîchis d'abord l'index local avec `sudo apt update`, puis relance `sudo apt install jq`[^ubuntu-pkg].
+
+</Erreur>
+
+<Erreur titre="Écraser $PATH en oubliant :$PATH">
+
+**Symptôme** : tu tapes `export PATH="$HOME/.local/bin"`. Aussitôt, `ls`, `cat` et `which` affichent `command not found`.
+
+**Cause** : sans `:$PATH`, tu remplaces toute la liste des dossiers système par un seul dossier. Bash ne trouve plus les outils de base dans `/usr/bin` ou `/bin`[^bash-vars].
+
+**Correction** : garde toujours l'ancienne liste après les deux-points (`export PATH="$HOME/.local/bin:$PATH"`). Si la session est bloquée, ferme puis rouvre le terminal.
+
+</Erreur>
+
+<Erreur titre="Mon nouvel alias dans ~/.bashrc donne « command not found »">
+
+**Symptôme** : tu as ajouté `alias tk='python3 -m pytest -v'` dans `~/.bashrc`, mais quand tu tapes `tk` dans ton terminal ouvert, bash répond `tk: command not found`.
+
+**Cause** : Bash ne lit `~/.bashrc` qu'au démarrage d'un nouveau shell interactif[^bash-startup]. Ton terminal déjà ouvert garde l'ancienne configuration en mémoire.
+
+**Correction** : recharge le fichier dans le terminal courant avec `source ~/.bashrc`[^bash-startup].
+
+</Erreur>
+
+<Erreur titre="Utiliser kill -9 dès qu'un programme doit être fermé">
+
+**Symptôme** : tu tapes `kill -9 <PID>` par réflexe pour fermer un script, et un jour ton fichier de données reste à moitié écrit.
+
+**Cause** : `kill -9` envoie `SIGKILL`, que le noyau exécute brutalement sans prévenir le programme[^man-signal]. Le script n'a pas le temps de vider ses tampons ni de fermer ses fichiers.
+
+**Correction** : commence toujours par `Ctrl+C` (au premier plan) ou `kill <PID>` (`SIGTERM` par défaut)[^man-kill]. Réserve `kill -9 <PID>` au cas où le programme ne répond plus.
+
+</Erreur>
+
+<Erreur titre="Tu appuies sur Ctrl+O dans nano mais tes modifications sont perdues">
+
+**Symptôme** : tu modifies un fichier dans `nano` et tu appuies sur `Ctrl+O`, puis tu fermes le terminal sans valider. À la réouverture, tes changements ont disparu.
+
+**Cause** : `Ctrl+O` demande d'abord le nom du fichier dans la barre d'état[^doc-nano]. Sans `Entrée`, rien n'est écrit sur le disque.
+
+**Correction** : après `Ctrl+O`, vérifie le nom affiché en bas et appuie sur `Entrée`, puis appuie sur `Ctrl+X` pour quitter[^doc-nano].
+
+</Erreur>
+
+<Resume>
+
+- `ls -l` affiche les droits `rwx` pour `u`, `g` et `o`. `chmod` modifie ces droits (`u+x`, `755`, `644`) et `chown` change le propriétaire ou le groupe.
+- `sudo` exécute une commande avec les privilèges administrateur. `sudo apt update`, `apt show` et `sudo apt install` gèrent les paquets Ubuntu (à ne pas confondre avec `pip` dans un `venv`).
+- Une variable shell reste locale ; `export` la place dans l'environnement. `$PATH` liste les dossiers où Bash cherche les commandes après les fonctions et les builtins.
+- `alias nom='commande'` crée un raccourci en mémoire. Enregistre-le dans `~/.bashrc` et recharge avec `source ~/.bashrc` pour le garder entre les sessions.
+- Chaque programme actif est un processus avec un `PID`. Observe-le avec `ps aux` ou `top`, lance-le en arrière-plan avec `&` (`jobs`, `fg`) et arrête-le avec `Ctrl+C`, `kill <PID>` ou `kill -9 <PID>` en dernier recours.
+- `nano` modifie un fichier dans le terminal (`Ctrl+O` puis `Entrée` pour enregistrer, `Ctrl+X` pour quitter). Si Vim s'ouvre par surprise, quitte avec `Échap`, `:q!`, `Entrée`.
+- `curl` télécharge ou inspecte des URL (`-I`, `-L`, `-o`, `-O`, `-s`). `zip` et `tar` empaquettent des dossiers ; liste toujours une archive (`unzip -l`, `tar -tf`) avant de l'extraire dans un dossier cible (`-d`, `-C`).
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `archive` (l', f.) | *archive* | Fichier unique qui regroupe plusieurs fichiers et dossiers en conservant leur structure, souvent avec compression | — |
+| `buffer` (le) | tampon | Zone de mémoire temporaire où un éditeur comme `nano` garde le texte avant de l'enregistrer sur le disque | « beu-feur » |
+| `builtin` (le) | commande interne | Commande intégrée directement dans le shell (`cd`, `echo`, `export`), exécutée sans chercher de fichier dans `$PATH` | « bil-tinn » |
+| `chmod` | *change mode* | Commande Linux qui modifie les droits d'accès (`rwx`) d'un fichier ou d'un dossier, en mode symbolique ou octal | « cé-ach-mod » |
+| `chown` | *change owner* | Commande Linux qui modifie l'utilisateur propriétaire ou le groupe associé à un fichier ou un dossier | « cé-ach-ôwn » |
+| `curl` | — | Outil en ligne de commande pour transférer des données ou lire des en-têtes depuis une URL (HTTP, HTTPS, FTP) | « keurl » |
+| `droits` (les, m.) | *permissions* | Règles (`r` lecture, `w` écriture, `x` exécution ou traversée) qui fixent ce que le propriétaire (`u`), le groupe (`g`) et les autres (`o`) peuvent faire | — |
+| `gestionnaire de paquets` (le) | *package manager* | Outil (`apt` sous Ubuntu) qui automatise la recherche, l'installation, la mise à jour et la suppression des logiciels et de leurs dépendances | — |
+| `nano` | — | Éditeur de texte simple et sans mode utilisable directement dans le terminal | « na-no » |
+| `PID` (le) | *Process ID*, identifiant de processus | Numéro entier unique attribué par le système à chaque processus actif | « pé-i-dé » |
+| `processus` (le) | *process* | Instance d'un programme en cours d'exécution, avec sa mémoire propre et un `PID` | — |
+| `shell de connexion` (le) | *login shell* | Session shell démarrée lors d'une connexion (SSH ou `--login`), qui lit `/etc/profile` et `~/.bash_profile` | — |
+| `signal` (le) | *signal* | Message court envoyé par le noyau ou un utilisateur à un processus pour l'interrompre ou l'arrêter (`SIGINT`, `SIGTERM`, `SIGKILL`) | — |
+| `tar` | *tape archiver* | Utilitaire Linux qui assemble plusieurs fichiers et dossiers en une archive (souvent compressée en `.tar.gz` avec `-z`) | « tar » |
+| `variable shell` (la) | *shell variable* | Variable définie dans la session shell en cours (`NOM=valeur`), non transmise aux sous-programmes tant qu'elle n'est pas exportée | — |
+| `Vim` | — | Éditeur de texte modal en terminal, souvent configuré par défaut sur les systèmes Unix (quitter sans sauver avec `:q!`) | « vim » |
+| `zsh` | Z shell | Interpréteur de commandes Unix utilisé par défaut sur macOS récent, dont le fichier de configuration est `~/.zshrc` | « zède-ès-ach » |
+
+</Vocabulaire>
+
+[^ubuntu-pkg-jq]: Canonical Ltd., [« Ubuntu – Détails du paquet jq dans noble »](https://packages.ubuntu.com/noble/jq) (français), consultée le 20 décembre 2026.
+[^glibc-errors]: GNU Project / Free Software Foundation, [« Error Codes (The GNU C Library) »](https://sourceware.org/glibc/manual/latest/html_node/Error-Codes.html) (anglais), consultée le 23 décembre 2026.
+[^gnu-mode-structure]: GNU Project / Free Software Foundation, [« Mode Structure (GNU Coreutils 9.12) »](https://www.gnu.org/software/coreutils/manual/html_node/Mode-Structure.html) (anglais), consultée le 23 décembre 2026.
+[^man-chmod]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: chmod - change file mode bits »](https://manpages.ubuntu.com/manpages/noble/en/man1/chmod.1.html) (anglais), consultée le 23 décembre 2026.
+[^ubuntu-pkg]: Canonical Ltd., [« Install and manage packages - Ubuntu Server documentation »](https://documentation.ubuntu.com/server/how-to/software/package-management/index.html) (anglais), consultée le 23 décembre 2026.
+[^man-apt]: Debian / APT team, [« apt(8) — apt — Debian bookworm — Debian Manpages »](https://manpages.debian.org/bookworm/apt/apt.8.en.html) (anglais), consultée le 23 décembre 2026.
+[^bash-vars]: Free Software Foundation, [« Bourne Shell Variables (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Variables.html) (anglais), consultée le 23 décembre 2026.
+[^bash-startup]: Free Software Foundation, [« Bash Startup Files (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Startup-Files.html) (anglais), consultée le 23 décembre 2026.
+[^man-signal]: Linux man-pages, [« signal(7) - Linux manual page »](https://man7.org/linux/man-pages/man7/signal.7.html) (anglais), consultée le 23 décembre 2026.
+[^man-kill]: Canonical Ltd. / procps, [« Ubuntu Manpage: kill - send a signal to a process »](https://manpages.ubuntu.com/manpages/noble/en/man1/kill.1.html) (anglais), consultée le 23 décembre 2026.
+[^doc-nano]: GNU Project / Free Software Foundation, [« The GNU nano text editor »](https://www.nano-editor.org/dist/latest/nano.html) (anglais), consultée le 23 décembre 2026.

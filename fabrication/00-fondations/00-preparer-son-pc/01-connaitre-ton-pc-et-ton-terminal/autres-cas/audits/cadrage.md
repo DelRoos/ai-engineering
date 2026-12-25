@@ -1,0 +1,12 @@
+# Cadrage de la leçon autres-cas — 26 novembre 2026
+
+Leçon nouvelle, née de la décision du mainteneur du 26 novembre 2026 : la partie « Autres cas » de `pc-pas-pret` sort de cette leçon (voir `../pc-pas-pret/audits/relecture-2-relecteurs.md` et `relecture-3-relecteurs.md`). Pages déjà lues dans `../pc-pas-pret/pages/` (relis-les dans ta recherche si elles servent) : Apple (Libérer de l'espace de stockage sur Mac ; Mettre à jour macOS ; compatibilité macOS 27 et Tahoe 26), GNOME (Suppression de fichiers), VS Code (Requirements).
+
+## Ce que la leçon doit couvrir
+
+1. **Mac** : comment le mettre à jour (le menu change selon la version : « Réglages Système » depuis Ventura 13, « Préférences Système » avant, avec une source, sinon `TODO(vérifier)`), avec une connexion qui n'utilise pas ton forfait ; comment libérer de l'espace ; comment sauvegarder (Time Machine ou copie sur disque externe, si une page le dit). 
+2. **Mac trop ancien** (macOS que VS Code ne suit plus) — règle de la formation (AGENTS.md § 4.2) : essayer quand même les étapes 0 et 1 ; si un outil refuse de s'installer, utiliser un autre ordinateur (proche, école) ou un Linux. Ne pas dire « installe Linux sur ton Mac » (opération risquée non expliquée) : « un autre ordinateur sous Linux ». Passer à un Mac récent n'est jamais exigé.
+3. **Linux** : versions minimales demandées par VS Code (Ubuntu 20.04, Debian 10, glibc 2.28, avec la source) ; libérer de l'espace (Corbeille GNOME) ; mettre la distribution à jour hors forfait ; sur un Linux trop ancien, même règle que le Mac trop ancien. Autre bureau que GNOME : `TODO(vérifier)` ou renvoi à la documentation de la distribution.
+4. **RAM et cœurs** — règles de la formation (AGENTS.md § 4.2) : avec 4 Go, les étapes 0 et 1 se suivent sur tout système (en fermant les autres programmes) ; ensuite 8 Go sont nécessaires : Colab ou Kaggle (gratuits, en ligne, compte requis), ou ajouter de la RAM si le PC le permet ; l'achat n'est jamais obligatoire. 4 cœurs conseillés, 2 acceptés : avec 2 cœurs, les étapes 0 et 1 se suivent sans problème ; ensuite les entraînements sont plus lents (Colab ou Kaggle en option).
+5. **Verdict pour chaque cas** : la lectrice sait toujours quoi conclure (prête, pas prête, quelle leçon suivre) et quoi faire ensuite (refaire les vérifications de `pc-pret`).
+6. Exemple et mini-exercice avec un Mac ou un Linux, et un PC à 4 Go ou 2 cœurs. Phrases complètes, niveau B1, 800 mots au plus.

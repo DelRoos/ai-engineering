@@ -1,0 +1,260 @@
+<Notion id="dates-heures" titre="Les dates et les heures : datetime">
+
+Aminata gère les expéditions de mangues et de bissap d'une coopérative à Dakar. Elle envoie des colis vers Abidjan et Paris. Dans son script Python, elle note d'abord les dates comme du texte. Quand elle compare `"09/03/2026"` et `"12/02/2026"`, Python les trie par ordre alphabétique.
+
+Il place `"09/03/2026"` avant `"12/02/2026"`, alors que février précède mars. De plus, du texte seul ne sait pas calculer une date de livraison. Il ne sait pas non plus convertir une heure de Dakar vers Paris.
+
+Pour résoudre ce problème, Python fournit le module `datetime` dans sa bibliothèque standard[^python-doc-datetime]. Ce module propose des classes qui connaissent les règles du calendrier et des durées. Avec elles, tu peux créer, comparer, additionner et formater des dates sans erreur.
+
+### Les quatre briques de base de `datetime`
+
+Le module `datetime` repose sur quatre types complémentaires[^python-doc-datetime] :
+
+- **`date(year, month, day)`** représente un jour du calendrier grégorien. Il possède les attributs `year`, `month` et `day`.
+- **`time(hour, minute, second)`** représente une heure de la journée, sans jour précis.
+- **`datetime(year, month, day, hour, minute, second)`** réunit une date et une heure dans un seul objet.
+- **`timedelta(...)`** représente une durée entre deux dates ou deux instants.
+
+Tous ces objets sont **immuables** (*immutable*)[^python-doc-datetime]. Tu ne modifies jamais une date sur place : chaque opération crée un nouvel objet. Par exemple, `.replace(year=2027)` renvoie une copie avec l'année changée. L'objet d'origine reste intact.
+
+Deux `date` se comparent directement avec `<`, `>` ou `==` dans l'ordre chronologique. Il en va de même pour deux `datetime`, à condition de ne pas mêler naïf et aware (voir plus bas)[^python-doc-datetime].
+
+Pour extraire seulement la date ou l'heure d'un `datetime`, appelle `.date()` ou `.time()`. En sens inverse, `datetime.combine(d, t)` réunit une `date` et un `time` en un `datetime`[^python-doc-datetime]. Pour lire la date du jour sur ta machine, appelle la **méthode de classe** (*class method*) `date.today()`[^python-doc-datetime].
+
+Pour obtenir la date et l'heure locales actuelles, appelle `datetime.now()`[^python-doc-datetime]. La documentation officielle préfère `datetime.now()` à `datetime.today()` et à `datetime.utcnow()`, dépréciée depuis Python 3.12[^python-doc-datetime].
+
+Le type `timedelta` stocke en interne des jours (`days`), des secondes (`seconds`) et des microsecondes (`microseconds`)[^python-doc-datetime]. Tu peux toutefois lui passer `weeks`, `hours` ou `minutes` : il les convertit automatiquement. Par exemple, `timedelta(hours=36)` devient un jour et douze heures en interne.
+
+Quand tu soustrais deux `date` ou deux `datetime`, Python renvoie un `timedelta`[^python-doc-datetime]. Sa méthode `.total_seconds()` donne la durée totale en secondes, pratique pour calculer un tarif horaire. Attention : l'attribut `.seconds` ne donne que le reste après les jours (ici `43200`, pas `129600`). Enfin, quand tu ajoutes un `timedelta` à une date, Python gère seul les fins de mois et les années bissextiles[^python-doc-datetime].
+
+![Flux de conversion entre texte str, objet datetime et format ISO 8601 avec calcul timedelta et distinction entre objet naïf et objet aware](./assets/dates-heures-schema.svg)
+
+<Exemple titre="Calculer une date de livraison avec date et timedelta">
+
+```python title="delivery_date.py"
+from datetime import date, timedelta
+
+# Date d'expédition d'un lot de mangues à Dakar
+shipped_on = date(2026, 2, 26)
+transit_delay = timedelta(days=5)
+
+# Addition d'une durée : Python passe automatiquement en mars
+delivered_on = shipped_on + transit_delay
+remaining_days = delivered_on - date(2026, 2, 28)
+
+print("Expédié :", shipped_on)
+print("Livré   :", delivered_on)
+print("Écart   :", remaining_days.days, "jours")
+```
+
+```text
+Expédié : 2026-02-26
+Livré   : 2026-03-03
+Écart   : 3 jours
+```
+
+Python passe de février à mars sans calcul manuel, car février s'arrête au 28 cette année-là. La soustraction de deux `date` produit un `timedelta` dont `.days` donne le nombre de jours.
+
+</Exemple>
+
+### Passer du texte à l'objet et inversement
+
+Dans un fichier CSV ou une base de données, les dates arrivent souvent en texte. Pour les échanger entre programmes sans ambiguïté, la norme internationale s'appelle ISO 8601. Elle écrit toujours du plus grand au plus petit : `AAAA-MM-JJ` pour une date[^python-doc-datetime]. Pour un instant complet, elle place la lettre `T` entre le jour et l'heure : `AAAA-MM-JJTHH:MM:SS`[^python-doc-datetime]. À condition d'utiliser le même fuseau horaire et le même format fixe, ces textes se trient dans l'ordre chronologique.
+
+Chaque objet `date` ou `datetime` possède la méthode `.isoformat()` qui renvoie cette chaîne normalisée[^python-doc-datetime]. En sens inverse, `date.fromisoformat()` et `datetime.fromisoformat()` reconstruisent l'objet depuis une chaîne ISO 8601[^python-doc-datetime]. Cette paire reste la plus sûre pour sauvegarder puis relire des dates.
+
+Parfois, tu dois afficher une date pour un humain, comme `"28/02/2026"`. D'autres fois, tu lis un fichier existant qui n'utilise pas ISO 8601. Tu utilises alors deux méthodes complémentaires[^python-doc-datetime] :
+
+- **`.strftime(format)`** transforme un objet `date`, `time` ou `datetime` en texte selon un modèle explicite.
+- **`datetime.strptime(texte, format)`** analyse une chaîne et construit un objet `datetime` selon le modèle fourni.
+
+Voici les codes les plus courants pour construire ce modèle[^python-doc-datetime] :
+
+| Code | Signification | Exemple |
+| --- | --- | --- |
+| `%Y` | Année sur quatre chiffres | `2026` |
+| `%m` | Mois sur deux chiffres | `02` |
+| `%d` | Jour du mois sur deux chiffres | `28` |
+| `%H` | Heure sur 24 heures | `14` |
+| `%M` | Minutes sur deux chiffres | `30` |
+| `%S` | Secondes sur deux chiffres | `05` |
+
+<Exemple titre="Lire un format local et exporter en ISO 8601">
+
+```python title="format_orders.py"
+from datetime import datetime
+
+# Chaîne reçue depuis un bordereau de transport
+raw_departure = "28/02/2026 08:30"
+
+# Conversion du texte vers un objet datetime
+departure = datetime.strptime(raw_departure, "%d/%m/%Y %H:%M")
+
+# Export normalisé et affichage lisible
+print("ISO 8601  :", departure.isoformat())
+print("Affichage :", departure.strftime("%d-%m-%Y à %Hh%M"))
+```
+
+```text
+ISO 8601  : 2026-02-28T08:30:00
+Affichage : 28-02-2026 à 08h30
+```
+
+Avec `strptime()`, la chaîne `"28/02/2026 08:30"` devient un vrai objet `datetime`. Tu peux ensuite l'enregistrer en ISO 8601 avec `isoformat()` ou l'afficher autrement avec `strftime()`.
+
+</Exemple>
+
+### Objets naïfs et objets aware : gérer les fuseaux horaires
+
+Imagine un ticket de car qui indique « départ à 14 h 00 » sans nom de ville. Entre Dakar et Paris, ce billet ne désigne pas le même instant. Un objet **naïf** (*naive*) ressemble à ce ticket incomplet : il ignore son fuseau horaire[^python-doc-datetime]. Son attribut `tzinfo` vaut `None`, ou sa méthode `.utcoffset()` renvoie `None`[^python-doc-datetime]. Les objets `date` sont d'ailleurs toujours naïfs[^python-doc-datetime].
+
+À l'inverse, un objet **aware** (conscient de son fuseau) porte une information de fuseau horaire[^python-doc-datetime]. Sa méthode `.utcoffset()` ne renvoie jamais `None`[^python-doc-datetime]. Un ticket papier reste figé. Au contraire, un objet aware connaît son décalage avec l'horloge mondiale et sait changer de fuseau.
+
+Cette horloge mondiale de référence s'appelle **UTC** (*Coordinated Universal Time*, temps universel coordonné)[^python-doc-datetime]. Elle ne subit ni décalage géographique ni changement d'heure saisonnier. Pour obtenir l'instant présent en UTC, appelle `datetime.now(timezone.utc)`[^python-doc-datetime].
+
+La classe `timezone` représente des décalages fixes par rapport à UTC[^python-doc-datetime]. Son attribut `timezone.utc` correspond au décalage nul. Depuis Python 3.11, la constante `UTC` du module `datetime` (`from datetime import UTC` ou `import datetime` puis `datetime.UTC`) désigne ce même objet[^python-doc-datetime]. Ne la confonds pas avec la classe `datetime` importée via `from datetime import datetime`.
+
+Pour les fuseaux horaires réels des pays et des villes, utilise le module `zoneinfo`[^python-doc-zoneinfo]. Sa classe `ZoneInfo` s'appuie sur la base internationale IANA[^python-doc-zoneinfo]. Tu peux ainsi écrire `ZoneInfo("Africa/Dakar")` ou `ZoneInfo("Europe/Paris")`. Contrairement à `timezone`, `ZoneInfo` gère les changements d'heure d'été et d'hiver[^python-doc-zoneinfo].
+
+Pour convertir un `datetime` aware vers un autre fuseau, appelle `.astimezone(tz)`[^python-doc-datetime]. L'instant réel ne change pas, seule l'heure locale s'ajuste. Par exemple, `14:00` à Dakar devient `16:00` à Paris en juillet.
+
+En revanche, `.replace(tzinfo=tz)` colle une étiquette de fuseau sans modifier l'heure affichée[^python-doc-datetime]. Tu utilises `.replace(tzinfo=tz)` uniquement pour préciser le fuseau d'un objet naïf déjà exprimé dans cette ville. Ne t'en sers jamais pour convertir entre deux pays.
+
+<Attention>
+
+Sous Windows, le système ne fournit pas toujours la base IANA par défaut[^python-doc-zoneinfo]. Sans données système ni paquet `tzdata`, `ZoneInfo` lève l'exception `ZoneInfoNotFoundError`[^python-doc-zoneinfo]. Pour un projet compatible avec Windows, installe `tzdata` (moins de 1 Mo) avec `python -m pip install tzdata`[^python-doc-zoneinfo]. Sous Windows 10 avec WSL, lance ces scripts dans Ubuntu. La base système y est déjà présente hors ligne.
+
+</Attention>
+
+<Exemple titre="Convertir un horodatage de Dakar vers UTC et Paris">
+
+```python title="timezones_shipping.py"
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+dakar_tz = ZoneInfo("Africa/Dakar")
+paris_tz = ZoneInfo("Europe/Paris")
+
+# Départ du colis à 14h00 heure de Dakar en juillet
+dakar_departure = datetime(2026, 7, 15, 14, 0, tzinfo=dakar_tz)
+utc_departure = dakar_departure.astimezone(timezone.utc)
+paris_departure = dakar_departure.astimezone(paris_tz)
+
+print("Dakar :", dakar_departure.isoformat())
+print("UTC   :", utc_departure.isoformat())
+print("Paris :", paris_departure.isoformat())
+print("Même instant :", dakar_departure == paris_departure)
+```
+
+```text
+Dakar : 2026-07-15T14:00:00+00:00
+UTC   : 2026-07-15T14:00:00+00:00
+Paris : 2026-07-15T16:00:00+02:00
+Même instant : True
+```
+
+En juillet, Dakar reste à `+00:00`, tandis que Paris passe à `+02:00` avec l'heure d'été. Les heures affichées diffèrent (`14:00` et `16:00`). Pourtant, `==` renvoie `True` car les deux objets désignent le même instant.
+
+</Exemple>
+
+<Erreur titre="TypeError: can't compare offset-naive and offset-aware datetimes">
+
+**Symptôme :** Python lève `TypeError` quand tu compares deux dates avec `<` ou calcules `dt1 - dt2`.
+
+**Cause :** L'un des deux objets `datetime` est naïf et l'autre est aware[^python-doc-datetime]. Python refuse de deviner le fuseau manquant.
+
+**Correction :** Crée toujours l'heure actuelle avec `datetime.now(timezone.utc)`. Si tu pars d'un objet naïf dont tu connais la ville, attache le fuseau avec `.replace()` et `tzinfo=ZoneInfo("Africa/Dakar")`[^python-doc-datetime].
+
+```python title="fix_naive_aware.py"
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+local_naive = datetime(2026, 7, 15, 14, 0)
+local_aware = local_naive.replace(tzinfo=ZoneInfo("Africa/Dakar"))
+reference_utc = datetime(2026, 7, 15, 12, 0, tzinfo=timezone.utc)
+
+diff = local_aware - reference_utc
+print("Écart en heures :", diff.total_seconds() / 3600)
+```
+
+```text
+Écart en heures : 2.0
+```
+
+</Erreur>
+
+<Erreur titre="ValueError: time data ... does not match format ...">
+
+**Symptôme :** `datetime.strptime()` lève `ValueError` lors de la lecture d'une chaîne.
+
+**Cause :** Le modèle passé en second argument ne correspond pas exactement à la chaîne[^python-doc-datetime]. Les oublis fréquents sont un mauvais séparateur (`/` au lieu de `-`) ou l'ordre jour-mois inversé. Confondre `%y` (deux chiffres) et `%Y` (quatre chiffres) provoque aussi cette erreur[^python-doc-datetime].
+
+**Correction :** Vérifie chaque caractère du modèle. Dès que la chaîne suit le standard ISO 8601, préfère `datetime.fromisoformat()` qui évite d'écrire un format à la main.
+
+</Erreur>
+
+<MiniExercice id="dates-heures-1">
+
+À partir de la date ISO `"2026-02-25"` d'un paiement mobile money, calcule la date d'échéance sept jours plus tard. Affiche ensuite cette date au format `JJ/MM/AAAA`.
+
+<Solution>
+
+On convertit la chaîne ISO avec `date.fromisoformat()`, puis on ajoute `timedelta(days=7)`. Enfin, on formate le résultat avec `strftime("%d/%m/%Y")`. Python gère seul le passage de février à mars.
+
+```python title="solution_exo_1.py"
+from datetime import date, timedelta
+
+payment_date = date.fromisoformat("2026-02-25")
+due_date = payment_date + timedelta(days=7)
+
+print(due_date.strftime("%d/%m/%Y"))
+```
+
+```text
+04/03/2026
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="dates-heures-2">
+
+Écris une fonction `arrival_in_abidjan(departure_iso: str, hours: int) -> str`. Elle lit un horodatage ISO avec fuseau, par exemple `"2026-07-15T10:00:00+02:00"`. Elle ajoute ensuite une durée de vol en heures. Enfin, elle convertit le résultat en heure d'Abidjan (`ZoneInfo("Africa/Abidjan")`) et renvoie la chaîne ISO 8601.
+
+<Solution>
+
+On lit l'horodatage avec `datetime.fromisoformat()`, puis on ajoute `timedelta(hours=hours)`. On convertit ensuite vers Abidjan avec `.astimezone()` et `ZoneInfo("Africa/Abidjan")` avant d'appeler `.isoformat()`.
+
+```python title="solution_exo_2.py"
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+
+def arrival_in_abidjan(departure_iso: str, hours: int) -> str:
+    """Calcule l'heure d'arrivée à Abidjan au format ISO 8601."""
+    departure = datetime.fromisoformat(departure_iso)
+    arrival = departure + timedelta(hours=hours)
+    return arrival.astimezone(ZoneInfo("Africa/Abidjan")).isoformat()
+
+
+print(arrival_in_abidjan("2026-07-15T10:00:00+02:00", 6))
+```
+
+```text
+2026-07-15T14:00:00+00:00
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Ne compare jamais des dates stockées en `str` : utilise `date`, `datetime` et `timedelta`.
+- Utilise `.isoformat()` et `.fromisoformat()` pour enregistrer ou échanger des dates au format ISO 8601.
+- `.strftime()` transforme un objet en texte personnalisé ; `.strptime()` analyse un texte vers un objet.
+- Utilise `datetime.now(timezone.utc)` ou `ZoneInfo("Africa/Dakar")` pour créer des objets aware, et ne mélange jamais naïf et aware.
+
+</Notion>
+
+[^python-doc-datetime]: Python Software Foundation, [« datetime — Basic date and time types »](https://docs.python.org/3/library/datetime.html) (anglais), consultée le 17 décembre 2026.
+[^python-doc-zoneinfo]: Python Software Foundation, [« zoneinfo — IANA time zone support »](https://docs.python.org/3/library/zoneinfo.html) (anglais), consultée le 17 décembre 2026.

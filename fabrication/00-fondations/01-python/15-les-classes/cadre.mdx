@@ -1,0 +1,162 @@
+---
+id: "0.1"
+chapitre: 15
+titre: "Les classes"
+parcours: "00-fondations"
+objectifs: [O6]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-17
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O6** — modéliser des données et des comportements avec des classes simples et des `dataclass`.
+- Définir une classe en `CapWords`, créer des instances indépendantes et vérifier un type avec `isinstance()`.
+- Initialiser et valider chaque objet dès sa création avec `__init__` et `self`, sans valeur par défaut modifiable.
+- Regrouper des actions dans des méthodes d'instance et éviter qu'un attribut ne masque une méthode.
+- Distinguer les variables de classe partagées des variables d'instance propres à chaque objet.
+- Écrire des constructeurs alternatifs avec `@classmethod` (`cls`) et des utilitaires avec `@staticmethod`.
+- Appliquer la convention du simple tiret bas (`_`) pour les membres non publics et comprendre le `name mangling` (`__`).
+- Personnaliser l'affichage (`__str__`, `__repr__`), la comparaison (`__eq__`, `NotImplemented`) et la longueur (`__len__`).
+- Générer `__init__`, `__repr__` et `__eq__` avec `@dataclass`, ainsi que `field(default_factory=...)`, `asdict()` et `frozen=True`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 14 du module `0.1` (variables, collections, fonctions, `namedtuple`, exceptions et `raise`).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Jusqu'ici, tu as rangé tes données dans des dictionnaires et écrit tes traitements dans des fonctions séparées. À Dakar, Moussa gère son épicerie et Fatou tient son étal de beignets à Sandaga. À Bamako, Mariam suit les commandes de mangues séchées, tandis qu'à Abidjan, Kouassi enregistre les colis à la gare d'Adjamé. Quand leurs programmes grandissent, séparer les données et les fonctions multiplie les oublis et les erreurs.
+
+Les classes réunissent données et actions dans un même type sur mesure. Ce quinzième chapitre te guide en huit leçons :
+
+- leçon 1 : créer une classe en `CapWords`, fabriquer des instances et tester leur type ;
+- leçon 2 : initialiser et valider chaque objet dès sa création avec `__init__` et `self` ;
+- leçon 3 : écrire des méthodes d'instance pour agir sur les attributs de l'objet ;
+- leçon 4 : séparer les variables de classe partagées des variables d'instance ;
+- leçon 5 : ajouter des constructeurs alternatifs (`@classmethod`) et des utilitaires (`@staticmethod`) ;
+- leçon 6 : protéger les détails internes avec `_` et comprendre le `name mangling` (`__`) ;
+- leçon 7 : personnaliser `__str__`, `__repr__`, `__eq__` et `__len__` ;
+- leçon 8 : simplifier les classes de données avec `@dataclass`, `field`, `asdict` et `frozen=True`.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="Oublier les parenthèses à l'instanciation : isinstance(...) vaut False">
+
+**Symptôme** : `isinstance(item, Product)` renvoie `False`, ou modifier `item.price` change la valeur pour toute la classe.
+
+**Cause** : tu as écrit `item = Product` sans parenthèses. Tu as copié une référence vers la classe elle-même au lieu de créer une instance (leçon 1).
+
+**Correction** : ajoute toujours les parenthèses lors de la création : `item = Product(...)`.
+
+</Erreur>
+
+<Erreur titre="TypeError: ... takes 2 positional arguments but 3 were given">
+
+**Symptôme** : Python lève `TypeError` dès que tu appelles `obj.methode(...)`, `Classe(...)` ou une méthode `@classmethod` (leçons 2, 3 et 5).
+
+**Cause** : tu as oublié `self` dans une méthode d'instance, ou `cls` dans `@classmethod`. Python passe toujours l'instance ou la classe en premier, donc il compte un argument de trop.
+
+**Correction** : ajoute `self` en premier paramètre des méthodes d'instance, et `cls` pour `@classmethod`. Utilise `@staticmethod` si la fonction n'a besoin ni de l'un ni de l'autre.
+
+</Erreur>
+
+<Erreur titre="Toutes les instances partagent la même liste ou le même dictionnaire">
+
+**Symptôme** : tu ajoutes un article sur un seul objet. Aussitôt, il apparaît aussi dans tous les autres objets de la classe.
+
+**Cause** : tu as mis `items = []` dans le bloc `class` (leçon 4), ou `items=[]` dans `__init__` (leçon 2). Python crée cette collection une seule fois et la partage entre toutes les instances.
+
+**Correction** : utilise `None` comme valeur sentinelle dans `__init__`. Crée ensuite la liste dans le corps (`self.items = [] if items is None else list(items)`).
+
+</Erreur>
+
+<Erreur titre="AttributeError lors de l'accès à un attribut avec __">
+
+**Symptôme** : tu lis `wallet.__fee_rate` depuis l'extérieur et Python lève `AttributeError: 'MobileWallet' object has no attribute '__fee_rate'`.
+
+**Cause** : un nom commençant par deux tirets bas (sans deux tirets bas à la fin) déclenche le `name mangling` (leçon 6). Python le renomme en interne `_MobileWallet__fee_rate`.
+
+**Correction** : préfère un simple tiret bas (`_fee_rate`) pour signaler un attribut interne, ou expose une méthode publique dédiée.
+
+</Erreur>
+
+<Erreur titre="ValueError: mutable default for field parcels is not allowed">
+
+**Symptôme** : Python lève `ValueError` dès la définition d'une `@dataclass` qui contient un champ comme `parcels: list[str] = []`.
+
+**Cause** : `@dataclass` interdit les valeurs par défaut modifiables pour empêcher leur partage entre instances (leçon 8).
+
+**Correction** : importe `field` depuis `dataclasses` et écris `parcels: list[str] = field(default_factory=list)` (sans parenthèses après `list`).
+
+</Erreur>
+
+<Resume>
+
+- Une **classe** (`class NomEnCapWords:`) définit un nouveau type ; `NomClasse()` crée une **instance** indépendante, vérifiable avec `isinstance()`.
+- `__init__(self, ...)` initialise et valide les attributs dès la création. Évite `[]` ou `{}` en valeur par défaut.
+- Les méthodes reçoivent `self` en premier argument ; évite de donner le même nom à un attribut et à une méthode.
+- Les variables de classe sont partagées entre toutes les instances ; les variables d'instance (`self.x`) sont propres à chaque objet.
+- Utilise `@classmethod` (`cls`) pour les constructeurs alternatifs et `@staticmethod` pour les fonctions utilitaires liées à la classe.
+- Préfixe les membres internes par `_` par convention. Réserve `__` au `name mangling` pour éviter les collisions en héritage.
+- Implémente `__repr__`, `__str__`, `__eq__` (avec `NotImplemented`) et `__len__` pour intégrer tes objets aux syntaxes Python.
+- Décore tes classes de données avec `@dataclass` pour éviter le code répétitif. Utilise `field(default_factory=...)`, `asdict()` et `frozen=True` selon tes besoins.
+- Passe maintenant aux exercices `0.1-ex65` à `0.1-ex69`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `__eq__` | *dunder eq* | Méthode spéciale appelée par l'opérateur `==` pour comparer deux objets par valeur (renvoie un booléen ou `NotImplemented`) | « deun-deur i-kiou » |
+| `__init__` | *dunder init* | Méthode spéciale appelée automatiquement à l'instanciation pour initialiser les attributs de l'objet | « deun-deur i-nit » |
+| `__len__` | *dunder len* | Méthode spéciale appelée par `len()` (et par `bool()` si `__bool__` manque) qui renvoie la longueur d'un objet (entier `>= 0`) | « deun-deur lène » |
+| `__repr__` | *dunder repr* | Méthode spéciale appelée par `repr()` pour renvoyer la représentation officielle et sans ambiguïté d'un objet, utile au débogage | « deun-deur rèp-reur » |
+| `__str__` | *dunder str* | Méthode spéciale appelée par `str()`, `format()` et `print()` pour renvoyer une représentation textuelle lisible d'un objet | « deun-deur ès-té-èr » |
+| attribut (l', m.) | *attribute* | Donnée attachée à un objet en Python, lue avec un point (`sale.price`) | — |
+| `AttributeError` (l', f.) | erreur d'attribut | Exception levée par Python quand on tente d'accéder à un attribut inexistant ou de modifier un attribut en lecture seule | « a-tri-biout-è-reur » |
+| `CapWords` | *PascalCase*, *CamelCase* | Convention de nommage PEP 8 qui met une majuscule au début de chaque mot sans tiret bas, utilisée pour les noms de classes (`Product`) | « kap-weurdz » |
+| classe (la) | *class* | Modèle qui définit un nouveau type d'objet en Python en regroupant ses données et ses méthodes | — |
+| `cls` | *class parameter* | Paramètre passé par convention en premier argument d'une méthode de classe (`@classmethod`) pour recevoir la classe appelante | « cé-èl-èss » |
+| constructeur (le) | *constructor* | Méthode spéciale `__init__` qui initialise une nouvelle instance lors de sa création | — |
+| constructeur alternatif (le) | *alternate constructor* | Méthode de classe (`@classmethod`, souvent nommée `from_...`) qui fabrique et renvoie une instance à partir d'un autre format que `__init__` | — |
+| `dataclass` (la) | classe de données | Classe décorée par `@dataclass` (module `dataclasses`) qui génère automatiquement `__init__`, `__repr__` et `__eq__` à partir de ses champs typés | « dé-ta-klass » |
+| décorateur (le) | *decorator* | Fonction qui reçoit une fonction ou une classe et la transforme, appliquée avec la syntaxe `@decorateur` | « dé-co-ra-teur » |
+| `dunder` | *double underscore* | Identifiant entouré de deux tirets bas de chaque côté (`__init__`, `__str__`), réservé aux attributs et méthodes spéciaux documentés de Python | « deun-deur » |
+| espace de nommage (l', m.) | *namespace* | Espace où Python associe les noms (variables, fonctions, classes) aux objets correspondants pour éviter les collisions | « nèïm-spèïss » |
+| hachable | *hashable* | Se dit d'un objet dont l'empreinte numérique calculée par `hash()` ne change pas pendant sa vie, ce qui l'autorise comme clé de dictionnaire ou élément d'ensemble | — |
+| identité (l', f.) | *identity* | Fait pour deux variables de désigner exactement le même objet en mémoire, testé avec `is` et `is not` | — |
+| instance (l', f.) | *instance* | Objet concret fabriqué à partir d'une classe (`milk = Product()`) | — |
+| instanciation (l', f.) | *instantiation* | Action de créer une nouvelle instance en appelant une classe avec des parenthèses (`Product()`) | — |
+| `isinstance` | — | Fonction intégrée qui renvoie `True` si un objet est une instance d'une classe donnée ou d'une de ses sous-classes | « iz-inn-steunss » |
+| méthode (la) | *method* | Fonction attachée à un type d'objet, appelée avec un point (`stand.sell(5)`) | — |
+| méthode de classe (la) | *class method* | Méthode décorée par `@classmethod` qui reçoit la classe (`cls`) comme premier argument implicite, qu'elle soit appelée sur la classe ou sur une instance | — |
+| méthode spéciale (la) | *special method*, *dunder method* | Méthode au nom entouré de deux tirets bas (`__str__`, `__eq__`, `__len__`) appelée automatiquement par Python via une syntaxe ou une fonction intégrée | — |
+| méthode statique (la) | *static method* | Méthode décorée par `@staticmethod` qui ne reçoit aucun argument implicite (`self` ni `cls`) et sert de fonction utilitaire rattachée à une classe | — |
+| mutable default (le) | valeur par défaut modifiable | Objet modifiable (`[]`, `{}`) placé comme valeur par défaut dans un `def`, évalué une seule fois et partagé entre les appels | « miou-ta-beul di-folt » |
+| `name mangling` (le) | altération de nom | Mécanisme Python qui réécrit dans une classe tout identifiant commençant par au moins deux tirets bas (`__nom`, sans deux tirets bas à la fin) en `_NomClasse__nom` | « nèïm man-gling » |
+| `NotImplemented` | — | Singleton renvoyé par une méthode spéciale binaire (comme `__eq__`) pour indiquer qu'elle ne sait pas traiter le type de l'autre opérande | « not im-pleu-mèn-tid » |
+| `self` | — | Premier paramètre d'une méthode d'instance par convention, qui reçoit automatiquement l'objet concerné | « sèlf » |
+| singleton (le) | — | Objet dont il n'existe qu'une seule instance en mémoire dans tout le programme (`None`, `NotImplemented`) | « sin-gle-tonne » |
+| sous-classe (la) | *subclass* | Classe plus précise qui hérite du comportement d'une classe parente (par exemple `ExpressOrder` qui dérive de `Order`) | — |
+| type hint (le) | annotation de type | Indication facultative écrite dans le code (`city: str`, `-> None`) pour préciser le type attendu ; obligatoire sur les champs d'une `dataclass` | « taïp hint » |
+| valeur sentinelle (la) | *sentinel value* | Valeur neutre (souvent `None` en Python) utilisée comme signal pour indiquer qu'aucune valeur ou collection n'a été fournie | — |
+| variable de classe (la) | *class variable* | Variable définie directement dans le bloc `class`, stockée dans l'espace de nommage de la classe et partagée par toutes ses instances | — |
+| variable d'instance (la) | *instance variable* | Variable attachée à un objet précis via `self` (souvent dans `__init__`), propre à cette instance | — |
+
+</Vocabulaire>

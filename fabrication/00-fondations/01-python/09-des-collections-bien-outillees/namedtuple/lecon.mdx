@@ -1,0 +1,277 @@
+<Notion id="namedtuple" titre="Des tuples avec des noms : namedtuple">
+
+Au marché de Sandaga à Dakar, Fatou note chaque vente sur une fiche simple. Dans son premier script Python, elle a rangé une vente dans un tuple : `("beignet mil", 150, 24)`. Trois semaines plus tard, son neveu Ibrahima relit le programme. Il bloque devant l'expression `sale[1] * sale[2]`. Est-ce que `150` est le prix unitaire en FCFA ou le poids en grammes ? Un tuple classique garde bien l'ordre des valeurs. Mais il t'oblige à retenir de tête ce que chaque position signifie.
+
+Tu pourrais utiliser un dictionnaire pour nommer chaque donnée. Mais un dictionnaire prend plus de place en mémoire pour chaque fiche. De plus, il peut être modifié par erreur pendant un calcul. Tu as besoin d'une structure légère et fixe comme un tuple. En même temps, tu veux des noms clairs comme dans un dictionnaire.
+
+C'est exactement le rôle d'un **namedtuple** (en français : n-uplet nommé)[^python-doc-collections-fr]. Cette fonction du module standard `collections` fabrique un nouveau type de tuple dont chaque position porte un nom[^python-doc-collections-en]. Tu peux ainsi lire `sale.price` au lieu de `sale[1]`. Le code devient immédiatement lisible pour toi et pour toute personne qui le relit.
+
+### Comment fonctionne namedtuple
+
+Pense à un carnet de reçus pré-imprimés au marché. Sur une feuille blanche, tu écris trois informations à la suite sans titre. Il faut alors deviner leur sens. Sur un reçu pré-imprimé, chaque ligne porte une étiquette claire : `Produit`, `Prix`, `Quantité`. Une fois le reçu rempli, tu ne ratures pas une case. Si tu dois corriger un montant, tu rédiges un nouveau reçu propre.
+
+L'analogie s'arrête là sur un point important. Sur un papier, rien ne t'empêche de gribouiller par-dessus un chiffre avec un stylo. En Python, un `namedtuple` interdit toute modification sur place et déclenche une erreur si tu essaies.
+
+Pour créer ce modèle de reçu, tu importes `namedtuple` depuis le module `collections`[^python-doc-collections-en]. Tu appelles ensuite `namedtuple` avec deux informations : le nom du modèle et la liste de ses champs[^python-doc-collections-en].
+
+```python
+from collections import namedtuple
+
+# Créer un modèle de vente nommé Sale
+Sale = namedtuple("Sale", ["product", "price", "quantity"])
+```
+
+Par convention, le nom du modèle commence par une majuscule (`Sale`). Il représente en effet un nouveau type de données. La chaîne `"Sale"` fixe le nom affiché par `print()`, tandis que la variable `Sale` à gauche sert à l'appeler. Tu peux donner les noms de champs dans une seule chaîne. Sépare-les alors par des espaces ou des virgules, comme `"product, price, quantity"`[^python-doc-collections-en].
+
+Une fois le modèle `Sale` créé, tu fabriques des ventes en l'appelant comme une fonction. Tu passes les valeurs dans l'ordre ou avec des arguments nommés. Chaque valeur devient un **attribut** (*attribute*)[^python-doc-collections-en]. C'est une donnée attachée à un objet et lue avec un point, comme `sale.price`.
+
+![Schéma d'un namedtuple Sale associant les attributs .product, .price et .quantity aux indices 0, 1 et 2 d'un tuple immuable](./assets/namedtuple-schema.svg)
+
+Comme tu le vois sur le schéma, un `namedtuple` reste un vrai tuple sous le capot[^python-doc-collections-en]. Chaque instance ne crée pas de dictionnaire caché en mémoire[^python-doc-collections-en]. Elle reste donc aussi légère qu'un tuple ordinaire. Tu gardes toutes les habitudes apprises sur les tuples : l'accès par indice (`sale[1]`) et le parcours avec `for`[^python-doc-collections-en]. L'unpacking (déballage) sur plusieurs variables fonctionne aussi exactement pareil.
+
+### Choisir entre tuple, dictionnaire et namedtuple
+
+Pourquoi ne pas toujours utiliser un dictionnaire ? Dans un dictionnaire, chaque fiche répète les clés `"product"`, `"price"` et `"quantity"` en mémoire. Avec dix mille ventes, cette répétition pèse lourd. Avec un `namedtuple`, les noms de champs sont définis une seule fois dans le modèle `Sale`. Chaque vente ne stocke que ses trois valeurs.
+
+De plus, un dictionnaire accepte n'importe quelle faute de frappe quand tu ajoutes une clé (`sale["prcie"] = 200`). Au contraire, le modèle `Sale` fixe la liste exacte des champs dès le départ. Si tu oublies un champ obligatoire ou si tu tapes un mauvais nom, Python te prévient tout de suite. Garde donc le dictionnaire quand les clés changent souvent ou quand tu dois modifier les valeurs sur place. Choisis `namedtuple` quand tu représentes des fiches fixes, légères et en lecture seule.
+
+### Règles sur les noms et valeurs par défaut
+
+Tous les noms ne sont pas autorisés pour les champs. Un nom de champ doit être un identifiant Python valide, sans chiffre au début[^python-doc-collections-en]. Il ne peut pas être un mot-clé réservé de Python comme `class`, `for` ou `return`[^python-doc-collections-en]. Enfin, il ne doit jamais commencer par un tiret bas `_`[^python-doc-collections-en].
+
+Pourquoi cette interdiction du tiret bas ? Parce que les `namedtuple` ajoutent trois méthodes et deux attributs qui commencent tous par `_`[^python-doc-collections-en]. Ce préfixe évite tout conflit entre tes noms de champs et les outils internes de Python[^python-doc-collections-en]. Parfois, des noms de colonnes viennent d'un fichier externe et contiennent un mot interdit ou un doublon. Dans ce cas, l'option `rename=True` les remplace automatiquement par des noms de position comme `_1` ou `_3`[^python-doc-collections-en].
+
+Tu peux aussi donner des valeurs par défaut aux derniers champs grâce au paramètre `defaults`[^python-doc-collections-en]. Attention à l'ordre : les valeurs par défaut s'appliquent toujours aux champs les plus à droite[^python-doc-collections-en]. Par exemple, passons `defaults=[1]` sur `["product", "price", "quantity"]`. Seul `quantity` reçoit `1` par défaut, tandis que `product` et `price` restent obligatoires.
+
+### Trois méthodes utiles : _make, _asdict et _replace
+
+Un `namedtuple` propose trois méthodes pratiques en plus des outils habituels d'un tuple[^python-doc-collections-en] :
+
+- `_make(iterable)` fabrique une instance directement depuis une liste ou un tuple existant[^python-doc-collections-en]. C'est très pratique quand tu lis une ligne brute depuis un fichier CSV.
+- `_asdict()` transforme l'enregistrement en un nouveau dictionnaire associant chaque nom de champ à sa valeur[^python-doc-collections-en]. Tu peux alors l'afficher ou l'exporter facilement.
+- `_replace(champ=nouvelle_valeur, ...)` renvoie une **nouvelle** instance en changeant seulement les champs nommés que tu indiques (par exemple `price=600`)[^python-doc-collections-en]. L'instance de départ reste intacte, car le `namedtuple` est immuable.
+
+Tu peux aussi consulter `_fields` pour obtenir le tuple des noms de champs[^python-doc-collections-en]. De même, `_field_defaults` donne le dictionnaire des valeurs par défaut[^python-doc-collections-en]. Si tu as déjà un dictionnaire `d` dont les clés correspondent aux champs, écris `Sale(**d)`[^python-doc-collections-en]. La syntaxe `**d` déballe chaque paire clé-valeur du dictionnaire en arguments nommés pour remplir le `namedtuple`.
+
+<Exemple titre="Exemple 1 : créer une vente et la lire par nom ou par indice">
+
+```python
+from collections import namedtuple
+
+# Définition du modèle Sale avec trois champs
+Sale = namedtuple("Sale", ["product", "price", "quantity"])
+
+# Création d'une vente avec argument positionnel et nommé
+morning_sale = Sale("beignet mil", 150, quantity=24)
+
+# Lecture par nom d'attribut (plus lisible)
+print(f"Produit : {morning_sale.product}")
+print(f"Montant : {morning_sale.price * morning_sale.quantity} FCFA")
+
+# Accès par indice et unpacking toujours possibles
+print(f"Premier champ : {morning_sale[0]}")
+item, unit_price, qty = morning_sale
+print(f"Déballé : {qty} x {item} à {unit_price} FCFA")
+
+# Affichage complet lisible
+print(morning_sale)
+```
+
+```text
+Produit : beignet mil
+Montant : 3600 FCFA
+Premier champ : beignet mil
+Déballé : 24 x beignet mil à 150 FCFA
+Sale(product='beignet mil', price=150, quantity=24)
+```
+
+L'affichage direct avec `print(morning_sale)` montre le nom du modèle et chaque paire `champ=valeur`. C'est beaucoup plus clair pour relire tes résultats qu'un simple `('beignet mil', 150, 24)`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : valeurs par défaut, _make et _asdict">
+
+```python
+from collections import namedtuple
+
+# quantity vaut 1 par défaut si on ne la précise pas
+Sale = namedtuple("Sale", "product, price, quantity", defaults=[1])
+
+# Création sans préciser la quantité
+quick_sale = Sale("jus de bissap", 500)
+print(quick_sale)
+print("Champs :", Sale._fields)
+print("Défauts :", Sale._field_defaults)
+
+# Conversion d'une liste brute (ex: ligne de cahier) avec _make
+raw_row = ["fataya", 250, 6]
+converted = Sale._make(raw_row)
+print("Depuis liste :", converted)
+
+# Export en dictionnaire avec _asdict
+print("En dictionnaire :", converted._asdict())
+```
+
+```text
+Sale(product='jus de bissap', price=500, quantity=1)
+Champs : ('product', 'price', 'quantity')
+Défauts : {'quantity': 1}
+Depuis liste : Sale(product='fataya', price=250, quantity=6)
+En dictionnaire : {'product': 'fataya', 'price': 250, 'quantity': 6}
+```
+
+Ici, `Sale("jus de bissap", 500)` complète automatiquement `quantity` avec `1`. La méthode `_make` évite d'écrire `Sale(raw_row[0], raw_row[1], raw_row[2])`. Quant à `_asdict`, elle prépare les données quand une autre fonction attend un dictionnaire.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : calculer un bilan et appliquer une remise avec _replace">
+
+```python
+from collections import namedtuple
+
+Sale = namedtuple("Sale", ["product", "price", "quantity"])
+
+# Journal des ventes de Fatou en FCFA
+daily_sales = [
+    Sale("beignet mil", 150, 24),
+    Sale("jus de bissap", 500, 10),
+    Sale("thiakry", 700, 8),
+]
+
+# Calcul du chiffre d'affaires total
+revenue = sum(sale.price * sale.quantity for sale in daily_sales)
+print(f"Recette totale : {revenue} FCFA")
+
+# Remise exceptionnelle sur le thiakry sans modifier l'original
+original = daily_sales[2]
+discounted = original._replace(price=600)
+print("Original :", original)
+print("Avec remise :", discounted)
+```
+
+```text
+Recette totale : 14200 FCFA
+Original : Sale(product='thiakry', price=700, quantity=8)
+Avec remise : Sale(product='thiakry', price=600, quantity=8)
+```
+
+L'expression `sale.price * sale.quantity` dans la somme se lit comme du français. Quand on applique la remise, `original` garde bien son prix de `700` FCFA. De son côté, `discounted` contient le nouveau prix de `600` FCFA.
+
+</Exemple>
+
+<Erreur titre="AttributeError: can't set attribute">
+
+**Symptôme :** tu écris `sale.price = 200` pour corriger un prix. Python arrête le programme avec une **AttributeError** (erreur d'attribut) : `AttributeError: can't set attribute`.
+
+**Cause :** un `namedtuple` est immuable comme tout tuple. Une fois l'objet créé, ses attributs sont verrouillés en lecture seule.
+
+**Correction :** utilise `_replace()` et réaffecte le résultat à ta variable.
+
+```python
+from collections import namedtuple
+
+Sale = namedtuple("Sale", ["product", "price", "quantity"])
+sale = Sale("beignet mil", 150, 24)
+
+# Créer une nouvelle instance avec le prix corrigé
+sale = sale._replace(price=200)
+print(sale)
+```
+
+```text
+Sale(product='beignet mil', price=200, quantity=24)
+```
+
+</Erreur>
+
+<Erreur titre="ValueError: Field names cannot start with an underscore">
+
+**Symptôme :** tu crées le modèle avec `namedtuple("Sale", ["_id", "price"])`. Python lève aussitôt `ValueError: Field names cannot start with an underscore: '_id'`.
+
+**Cause :** Python bloque les noms de champs commençant par `_` et les mots-clés comme `class`. Cela évite toute collision avec les méthodes internes.
+
+**Correction :** renomme le champ sans tiret bas au début, par exemple `"sale_id"`. Si les noms viennent d'une source externe, passe `rename=True`.
+
+```python
+from collections import namedtuple
+
+# Option 1 : choisir un nom valide sans _ au début
+Sale = namedtuple("Sale", ["sale_id", "price"])
+print(Sale(1, 150))
+
+# Option 2 : laisser Python renommer automatiquement les champs invalides
+ExternalSale = namedtuple("ExternalSale", ["_id", "price"], rename=True)
+print(ExternalSale._fields)
+```
+
+```text
+Sale(sale_id=1, price=150)
+('_0', 'price')
+```
+
+</Erreur>
+
+<MiniExercice id="namedtuple-1">
+
+Définis un `namedtuple` appelé `Product` avec les champs `name` et `price` (en FCFA). Crée une instance pour un pot de miel de Casamance à `2500` FCFA. Affiche ensuite une phrase avec une f-string montrant son nom et son prix.
+
+<Solution>
+
+```python
+from collections import namedtuple
+
+Product = namedtuple("Product", ["name", "price"])
+honey = Product("miel de Casamance", 2500)
+print(f"{honey.name} : {honey.price} FCFA")
+```
+
+```text
+miel de Casamance : 2500 FCFA
+```
+
+On importe `namedtuple` depuis `collections` et on déclare les deux champs dans l'ordre. On lit ensuite les valeurs par leurs attributs `.name` et `.price`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="namedtuple-2">
+
+Reprends `honey = Product("miel de Casamance", 2500)`. Crée une nouvelle instance `promo_honey` où le prix passe à `2000` FCFA sans modifier `honey`. Affiche les deux instances pour vérifier que `honey` n'a pas changé.
+
+<Solution>
+
+```python
+from collections import namedtuple
+
+Product = namedtuple("Product", ["name", "price"])
+honey = Product("miel de Casamance", 2500)
+
+# _replace crée une nouvelle instance sans toucher à l'originale
+promo_honey = honey._replace(price=2000)
+
+print("Normal :", honey)
+print("Promo :", promo_honey)
+```
+
+```text
+Normal : Product(name='miel de Casamance', price=2500)
+Promo : Product(name='miel de Casamance', price=2000)
+```
+
+Comme un `namedtuple` est immuable, `_replace(price=2000)` fabrique un nouvel objet `Product`. La variable `honey` conserve donc intact son prix de `2500` FCFA.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `namedtuple` crée un modèle de tuple où chaque position porte un nom lisible (`sale.price` au lieu de `sale[1]`).
+- Il garde les avantages du tuple : immuabilité, faible empreinte mémoire, accès par indice et unpacking.
+- Les noms de champs ne peuvent ni être des mots-clés Python, ni commencer par `_`.
+- Le paramètre `defaults` donne des valeurs par défaut aux champs les plus à droite.
+- `_make()`, `_asdict()` et `_replace()` servent à créer depuis une liste, convertir en dictionnaire et copier en modifiant.
+
+</Notion>
+
+[^python-doc-collections-en]: Python Software Foundation, [« collections — Container datatypes »](https://docs.python.org/3/library/collections.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-collections-fr]: Python Software Foundation, [« collections --- Container datatypes »](https://docs.python.org/fr/3/library/collections.html) (français), consultée le 9 décembre 2026.

@@ -1,0 +1,212 @@
+<Notion id="redirections" titre="Envoyer la sortie dans un fichier : les redirections">
+
+À Lomé, Koffi et Aïcha préparent le site web de la coopérative de karité de Kara. Leur dossier contient déjà des dizaines de pages Markdown et un petit script Python de vérification. Koffi lance `find` ou `grep` pour lister les pages. Des centaines de lignes défilent alors à l'écran. Elles disparaissent trop vite pour être relues tranquillement. Pire, si un dossier pose problème, les messages d'erreur se mélangent aux résultats utiles. Comment enregistrer la sortie dans un fichier, séparer les erreurs ou jeter ce qui ne sert pas ?
+
+### Les trois flux de chaque programme
+
+En règle générale, sous Linux, tout programme reçoit à son démarrage trois canaux déjà ouverts pour échanger des données[^man7-stdin]. On appelle chacun de ces canaux un flux (*stream*, notion déjà rencontrée en Python)[^man7-stdin]. Par défaut, ces trois flux sont reliés à ton terminal[^man7-stdin]. Chaque flux porte un nom abrégé et un numéro entier fixe, appelé descripteur de fichier[^man7-stdin].
+
+| Numéro | Nom | Signification | Branchement par défaut |
+| --- | --- | --- | --- |
+| `0` | `stdin` | Entrée standard | Clavier du terminal |
+| `1` | `stdout` | Sortie standard | Écran du terminal |
+| `2` | `stderr` | Sortie d'erreur | Écran du terminal |
+
+Le canal `0` est l'entrée standard, notée **stdin** (*standard input*)[^man7-stdin]. C'est par là que la commande lit ce que tu tapes au clavier[^man7-stdin]. Le canal `1` est la sortie standard, notée **stdout** (*standard output*)[^man7-stdin]. Le programme y écrit ses résultats normaux, comme la liste des fichiers trouvée par `find`[^man7-stdin]. Le canal `2` est la sortie d'erreur, notée **stderr** (*standard error*, déjà vue en Python)[^man7-stdin]. Le programme y envoie uniquement ses messages d'erreur ou de diagnostic[^man7-stdin].
+
+Pourquoi séparer `1` et `2` alors que les deux s'affichent au même endroit ? Imagine que tu génères un inventaire des pages du site dans un fichier texte. Si un dossier est inaccessible, le message « Permission denied » risque de salir ta liste. Grâce à cette séparation, tu peux ranger les résultats d'un côté et les erreurs de l'autre.
+
+### Comment fonctionnent les redirections
+
+Pour comprendre ce mécanisme, imagine un moulin à karité équipé de trois tuyaux numérotés. Le tuyau `0` amène les noix depuis un panier placé devant toi (le clavier). Le tuyau `1` verse le beurre filtré dans une bassine propre (l'écran). Le tuyau `2` évacue les coques cassées dans une autre bassine, posée juste à côté (l'écran aussi). Faire une **redirection** (*redirection*), c'est déplacer l'embout d'un tuyau avant de démarrer le moulin. Tu le diriges ainsi vers un autre récipient, comme un fichier[^bash-ref].
+
+Cette image aide à retenir l'idée, mais elle a deux limites importantes. D'abord, le shell Bash ne déplace pas les tuyaux au hasard pendant que la commande tourne. Il lit et applique les redirections avant d'exécuter la commande, strictement de gauche à droite[^bash-ref]. Ensuite, l'opérateur d'écriture simple vide d'abord le récipient cible avant d'y verser la moindre goutte[^bash-ref].
+
+![Schéma des trois flux d'une commande Linux : 0 stdin depuis le clavier ou un fichier, 1 stdout vers un fichier avec simple ou double chevron, 2 stderr vers un fichier d'erreurs, ou 1 et 2 réunis ou jetés dans /dev/null.](./assets/redirections-schema.svg)
+
+### Enregistrer la sortie : écraser (`>`) ou ajouter (`>>`)
+
+Pour envoyer la sortie normale (`stdout`) vers un fichier au lieu de l'écran, utilise l'opérateur `>`[^bash-ref]. Quand tu ne précises aucun numéro devant `>`, Bash comprend automatiquement qu'il s'agit du canal `1` (`stdout`)[^bash-ref]. Si le fichier cible n'existe pas, Bash le crée[^bash-ref]. Si ce fichier existe déjà, Bash le vide entièrement avant d'y écrire la nouvelle sortie[^bash-ref]. Il le tronque à zéro octet.
+
+Pour conserver le contenu d'un fichier existant et écrire à la suite, utilise l'opérateur double `>>`[^bash-ref]. Si le fichier n'existe pas encore, Bash le crée quand même[^bash-ref]. S'il existe déjà, chaque exécution ajoute les nouvelles lignes à la fin[^linuxcommand-redirection]. Le fichier grandit sans rien perdre. C'est l'opérateur idéal pour tenir un journal d'opérations.
+
+<Attention>
+
+L'opérateur `>` efface sans confirmation tout ce que contenait le fichier cible[^bash-ref]. Relis toujours le nom du fichier après `>` avant d'appuyer sur Entrée, surtout sur les fichiers du projet. En cas de doute, utilise `>>` ou choisis un nouveau nom de fichier.
+
+</Attention>
+
+### Isoler ou réunir les erreurs (`2>`, `2>&1`, `&>`)
+
+Pour détourner uniquement les messages d'erreur (`stderr`), place le numéro `2` juste devant le signe `>` (sans espace)[^bash-ref]. Ainsi, `commande 2> erreurs.log` enregistre les erreurs dans `erreurs.log`. La sortie normale continue de s'afficher à l'écran[^bash-ref]. De la même façon, `2>> erreurs.log` ajoute les nouvelles erreurs à la fin du fichier existant[^bash-ref].
+
+Parfois, Koffi et Aïcha veulent tout enregistrer au même endroit : les résultats normaux et les erreurs. Bash propose pour cela le raccourci `&> journal.log`, qui envoie à la fois `stdout` et `stderr` dans `journal.log`[^bash-ref]. Pour ajouter à la fin sans écraser, Bash propose `&>> journal.log`[^bash-ref].
+
+Tu rencontreras aussi très souvent une autre écriture : `> journal.log 2>&1`[^bash-ref]. Elle signifie exactement la même chose que `&> journal.log`[^bash-ref]. Comment se lit-elle ? Bash lit de gauche à droite[^bash-ref]. D'abord, `> journal.log` branche le canal `1` sur le fichier `journal.log`[^bash-ref]. Ensuite, `2>&1` demande au canal `2` de copier la destination actuelle du canal `1`[^bash-ref]. Comme le canal `1` pointe déjà vers `journal.log`, le canal `2` y pointe à son tour[^bash-ref].
+
+### Lire depuis un fichier (`<`) et jeter dans `/dev/null`
+
+La redirection fonctionne aussi dans l'autre sens, pour l'entrée standard (`stdin`, canal `0`)[^bash-ref]. Sans numéro devant, `<` désigne le canal `0`[^bash-ref]. Il ouvre un fichier en lecture pour nourrir la commande à la place du clavier[^bash-ref]. Par exemple, `grep "karité" < accueil.md` lit directement le texte de `accueil.md` sur son entrée standard.
+
+Enfin, que faire quand une commande affiche des erreurs inutiles que tu ne veux pas sauvegarder ? Sous Linux, le fichier spécial `/dev/null` sert de trou noir silencieux[^man7-null]. Toute donnée écrite dans `/dev/null` est immédiatement jetée par le système[^man7-null]. Si tu le lis avec `< /dev/null`, il renvoie aussitôt une fin de fichier, sans aucune donnée[^man7-null]. Combiné à `2>`, `2> /dev/null` masque les messages d'erreur[^bash-ref][^man7-null]. Aucun fichier n'est créé sur le disque.
+
+<Exemple titre="Exemple 1 : Koffi enregistre la liste des pages avec > puis ajoute une note avec >>">
+
+Koffi veut garder une trace écrite des pages Markdown du site de la coopérative. Il lance d'abord `find` avec `>`. Il ajoute ensuite une remarque à la fin avec `>>` (sortie relevée le 18 décembre 2026 sous Bash).
+
+```bash
+find pages -name "*.md" > inventaire.txt
+echo "--- Vérifié par Koffi ---" >> inventaire.txt
+cat inventaire.txt
+```
+
+```text
+pages/accueil.md
+pages/cooperative.md
+pages/produits.md
+--- Vérifié par Koffi ---
+```
+
+La première commande crée `inventaire.txt` sans rien afficher à l'écran. La seconde ajoute la ligne de signature à la fin du fichier au lieu de tout effacer.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : Aïcha sépare les erreurs, puis les jette dans /dev/null">
+
+Aïcha vérifie deux dossiers : `pages`, qui existe, et `brouillons`, qui n'existe pas encore. Elle sépare la sortie normale et l'erreur, puis masque l'erreur avec `/dev/null` (sortie relevée le 18 décembre 2026 sous Bash).
+
+```bash
+ls pages brouillons > trouves.txt 2> erreurs.txt
+cat trouves.txt
+cat erreurs.txt
+ls pages brouillons 2> /dev/null
+```
+
+```text
+pages:
+accueil.md
+cooperative.md
+produits.md
+ls: cannot access 'brouillons': No such file or directory
+pages:
+accueil.md
+cooperative.md
+produits.md
+```
+
+Avec `> trouves.txt 2> erreurs.txt`, `ls` range la liste des fichiers d'un côté et le message d'erreur de l'autre. Avec `2> /dev/null`, le message d'erreur disparaît et seuls les fichiers trouvés s'affichent à l'écran.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : Tout enregistrer dans un journal et lire depuis un fichier">
+
+Koffi réunit tout dans un seul fichier avec `&> tout.log`. Il cherche ensuite un mot dans `pages/accueil.md` avec `<` (sortie relevée le 18 décembre 2026 sous Bash).
+
+```bash
+ls pages brouillons &> tout.log
+grep "Kara" < pages/accueil.md
+```
+
+```text
+Coopérative de karité de Kara
+```
+
+La première commande reste silencieuse car `stdout` et `stderr` sont tous les deux partis dans `tout.log`. La seconde lit `pages/accueil.md` sur son entrée standard et n'affiche que la ligne contenant « Kara ».
+
+</Exemple>
+
+<Erreur titre="Un fichier important se retrouve vide après une commande">
+
+**Symptôme :** Aïcha veut ajouter une nouvelle ligne à `inventaire.txt`, mais après sa commande, toutes les anciennes lignes ont disparu.
+
+**Cause :** Elle a tapé `>` au lieu de `>>`. L'opérateur `>` tronque le fichier existant à zéro octet avant d'écrire la nouvelle ligne[^bash-ref].
+
+**Correction :** Utilise toujours `>>` pour ajouter à la fin d'un fichier existant :
+
+```bash
+echo "pages/contact.md" >> inventaire.txt
+```
+
+</Erreur>
+
+<Erreur titre="Les messages d'erreur continuent de s'afficher à l'écran avec 2>&1">
+
+**Symptôme :** Koffi tape `ls pages brouillons 2>&1 > tout.log`, mais l'erreur sur `brouillons` s'affiche encore dans le terminal.
+
+**Cause :** Bash traite les redirections de gauche à droite[^bash-ref]. Ici, `2>&1` copie d'abord la destination actuelle de `stdout` (l'écran) vers `stderr`[^bash-ref]. Ensuite, `> tout.log` déplace `stdout` vers le fichier[^bash-ref]. Seul `stdout` va dans `tout.log`, tandis que `stderr` reste branché sur l'écran[^bash-ref].
+
+**Correction :** Place toujours `> tout.log` avant `2>&1`, ou utilise le raccourci Bash `&>`[^bash-ref] :
+
+```bash
+ls pages brouillons > tout.log 2>&1
+```
+
+</Erreur>
+
+<MiniExercice id="redirections-1">
+
+Koffi exécute ces deux commandes l'une après l'autre dans un dossier vide :
+
+```bash
+echo "Kara" > villes.txt
+echo "Lomé" > villes.txt
+```
+
+Que contient `villes.txt` à la fin, et quelle ligne dois-tu modifier pour garder les deux villes dans le fichier ?
+
+<Solution>
+
+À la fin, `villes.txt` contient uniquement `Lomé`. La première commande crée le fichier avec `Kara`. La deuxième utilise aussi `>`, ce qui efface le contenu précédent avant d'écrire `Lomé`[^bash-ref].
+
+Pour garder les deux villes, remplace `>` par `>>` sur la deuxième commande :
+
+```bash
+echo "Kara" > villes.txt
+echo "Lomé" >> villes.txt
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="redirections-2">
+
+Aïcha lance un script Python avec `python3 verifier.py`. Ce script affiche le bilan normal sur `stdout` et des avertissements de test sur `stderr`. Écris la commande pour enregistrer le bilan normal dans `bilan.txt` en remplaçant l'ancien fichier. Les avertissements doivent être jetés sans créer de fichier d'erreurs.
+
+<Solution>
+
+La commande est :
+
+```bash
+python3 verifier.py > bilan.txt 2> /dev/null
+```
+
+Explication : `>` (raccourci de `1>`) envoie `stdout` dans `bilan.txt`. De son côté, `2> /dev/null` jette `stderr` dans la poubelle du système[^bash-ref][^man7-null].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Tout programme Linux ouvre trois flux numérotés : `0` (`stdin`, entrée), `1` (`stdout`, sortie normale) et `2` (`stderr`, sortie d'erreur).
+- `>` crée ou écrase le fichier cible ; `>>` ajoute à la fin sans effacer l'existant.
+- `2>` redirige uniquement les erreurs ; `&> fichier` (ou `> fichier 2>&1`) réunit sortie normale et erreurs.
+- Bash lit les redirections de gauche à droite : écris toujours `> fichier 2>&1`, jamais `2>&1 > fichier`.
+- `<` lit l'entrée standard depuis un fichier, et `/dev/null` jette tout ce qu'on y envoie.
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **redirection** (la) | *redirection* | Opération du shell qui détourne l'entrée ou la sortie d'une commande vers un fichier ou un autre flux | — |
+| **stdin** (le) | *standard input*, entrée standard | Flux d'entrée par défaut d'un programme (descripteur `0`), relié au clavier | « ès-té-dé-ine » |
+| **stdout** (le) | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur `1`), relié à l'écran | « ès-té-dé-aoute » |
+| **stderr** (le) | *standard error*, sortie d'erreur | Flux de sortie réservé aux erreurs et diagnostics (descripteur `2`), rappel du module 0.1 | « ès-té-dé-è-reur » |
+
+</Vocabulaire>
+
+</Notion>
+
+[^bash-ref]: Free Software Foundation / Chet Ramey, [« Bash Reference Manual (Edition 5.3, Section 3.6 Redirections) »](https://tiswww.case.edu/php/chet/bash/bashref.html) (anglais), consultée le 18 décembre 2026.
+[^man7-stdin]: Linux man-pages project, [« stdin(3) — Linux manual page »](https://man7.org/linux/man-pages/man3/stdin.3.html) (anglais), consultée le 18 décembre 2026.
+[^man7-null]: Linux man-pages project, [« null(4) — Linux manual page »](https://man7.org/linux/man-pages/man4/null.4.html) (anglais), consultée le 18 décembre 2026.
+[^linuxcommand-redirection]: William E. Shotts, Jr., [« Learning the shell - Lesson 7: I/O Redirection »](https://linuxcommand.org/lc3_lts0070.php) (anglais), consultée le 18 décembre 2026.

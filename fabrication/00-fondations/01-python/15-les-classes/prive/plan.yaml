@@ -1,0 +1,52 @@
+lecon: "0.1/prive"
+objectif: "Distinguer les conventions de nommage public, non public (_) et de name mangling (__) dans une classe Python, et choisir la bonne visibilité pour protéger les invariants d'un objet."
+probleme_de_depart: "À Dakar, Fatou développe une classe MobileWallet pour gérer le solde en FCFA et l'historique des transactions de ses clients. Un collègue modifie directement wallet.balance = -5000 depuis l'extérieur, ce qui contourne les vérifications de dépôt et de retrait."
+idee_cle: "En Python, aucun attribut n'est techniquement inaccessible depuis l'extérieur : la séparation entre public et interne repose sur la convention du simple tiret bas (_nom), complétée par le name mangling (__nom) pour éviter les collisions de noms dans les sous-classes."
+mecanisme:
+  - "Contrairement à d'autres langages, Python ne propose pas de variables d'instance véritablement privées : tout attribut reste lisible et modifiable depuis l'extérieur."
+  - "Un nom sans tiret bas initial (comme owner) est public : il fait partie de l'interface officielle de la classe, et PEP 8 conseille d'exposer directement les données publiques simples sans accesseurs inutiles."
+  - "Un nom préfixé par un seul tiret bas (comme _balance ou _transactions) signale un détail d'implémentation non public : Python n'empêche pas d'y accéder, mais prévient les autres développeurs que cet attribut peut changer sans préavis (et from M import * l'ignore)."
+  - "Un nom préfixé par au moins deux tirets bas et terminé par au plus un tiret bas (comme __fee_rate) déclenche le name mangling dans une classe : Python remplace textuellement __fee_rate par _NomClasse__fee_rate."
+  - "Ce mécanisme sert uniquement à éviter les collisions accidentelles lorsqu'une sous-classe définit un attribut ou une méthode du même nom, pas à verrouiller un secret : _NomClasse__fee_rate reste accessible, et getattr() ou __dict__ ne font pas cette transformation."
+  - "Deux autres formes existent selon PEP 8 : un tiret bas final (class_) évite un conflit avec un mot-clé Python, tandis qu'un double tiret bas des deux côtés (__init__) est réservé aux noms spéciaux documentés (dunder)."
+analogie:
+  image: "Une boutique de transfert d'argent à Dakar : le guichet ouvert aux clients représente l'interface publique, tandis que l'arrière-boutique porte une pancarte « Réservé au personnel » pour les attributs en _nom. La porte n'est pas blindée, mais chacun sait qu'il ne faut pas y entrer."
+  limite: "Même avec __nom, il n'y a pas de coffre-fort infranchissable en Python : Python se contente de réécrire le nom de l'attribut avec celui de la classe, et n'importe qui peut encore le lire s'il connaît le nouveau nom."
+schema:
+  montre: "Les trois niveaux de visibilité en Python (public, _non_public, __name_mangling) et la transformation opérée par Python sur chacun."
+  elements:
+    - "owner (public) -> obj.owner"
+    - "_balance (convention interne) -> obj._balance"
+    - "__fee (name mangling) -> obj._Wallet__fee"
+exemples:
+  - description: "Exemple 1 : classe MobileWallet à Dakar avec un attribut public owner, des attributs internes _balance et _transactions protégés par des méthodes, et la démonstration que _balance reste techniquement accessible."
+    langage: python
+    executable: true
+  - description: "Exemple 2 : name mangling avec __fee_rate dans MobileWallet et sa sous-classe MerchantWallet, montrant l'AttributeError sur __fee_rate, l'absence de collision entre classes et l'accès via _MobileWallet__fee_rate."
+    langage: python
+    executable: true
+erreurs:
+  - symptome: "AttributeError: 'MobileWallet' object has no attribute '__fee_rate'"
+    cause: "Tentative d'accéder directement à wallet.__fee_rate depuis l'extérieur de la classe (ou via getattr(wallet, '__fee_rate')), alors que Python l'a renommé en _MobileWallet__fee_rate."
+    correction: "Utiliser une méthode publique dédiée (ou, si c'est vraiment un attribut interne normal, préférer un seul tiret bas _fee_rate)."
+  - symptome: "Un collègue modifie wallet._balance = -5000 sans que Python lève d'erreur"
+    cause: "Croire que le simple tiret bas _ empêche techniquement la lecture ou la modification depuis l'extérieur."
+    correction: "Comprendre que _ est une convention de lecture seule morale : documenter l'interface publique et passer par deposit() / withdraw()."
+mini_exercices:
+  - consigne: "Dans une classe Parcel (colis Abidjan–Bouaké), classer les quatre noms tracking_code, _internal_note, type_ et __str__ selon les conventions PEP 8."
+    reponse: "tracking_code est public ; _internal_note est non public (usage interne) ; type_ évite le mot-clé type ; __str__ est une méthode spéciale documentée (dunder)."
+  - consigne: "Écrire une classe TontineMember (cotisation en FCFA à Yaoundé) avec un attribut public name, un attribut interne _total_paid et une méthode pay(amount) qui refuse un montant négatif ou nul."
+    reponse: "Initialiser self.name = name et self._total_paid = 0 dans __init__, puis vérifier amount > 0 dans pay() avant d'ajouter à self._total_paid."
+a_retenir:
+  - "En Python, aucun attribut n'est vraiment privé : tout reste accessible depuis l'extérieur."
+  - "Un simple tiret bas (_nom) indique un attribut ou une méthode non public, réservé à l'usage interne."
+  - "Un double tiret bas (__nom) active le name mangling (_Classe__nom) pour éviter les collisions avec des sous-classes."
+  - "En cas de doute selon PEP 8, choisis non public (_), et expose directement les attributs publics simples sans getters inutiles."
+notions_prealables: ["classes", "init-self", "methodes", "variables-classe", "exceptions-perso", "import"]
+termes_nouveaux:
+  - terme: "name mangling"
+    categorie: A
+  - terme: "dunder"
+    categorie: A
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12]
+resume: "En Python, la confidentialité repose sur la convention du simple tiret bas (_nom) pour les détails internes et sur le name mangling (__nom -> _Classe__nom) pour éviter les collisions dans les sous-classes."

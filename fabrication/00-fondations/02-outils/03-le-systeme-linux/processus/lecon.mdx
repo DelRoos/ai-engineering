@@ -1,0 +1,233 @@
+<Notion id="processus" titre="Voir et arrêter un programme : les processus">
+
+À Lomé, Koffi et Aïcha testent le site de la coopérative de karité de Kara. Koffi lance un petit serveur local en Python dans son terminal. Aussitôt, l'invite de commande disparaît et le terminal reste bloqué. De son côté, Aïcha a lancé un script d'import qui tourne en boucle. Son ventilateur souffle fort et son PC ralentit.
+
+Comment voir quels programmes tournent sur ta machine ? Comment garder la main dans ton terminal pendant qu'un serveur fonctionne ? Et surtout, comment arrêter proprement un programme qui bloque ?
+
+### Qu'est-ce qu'un processus et un PID ?
+
+Un fichier sur ton disque (comme `python3` ou `script.py`) reste inerte tant que tu ne le lances pas. Dès que tu exécutes une commande, Linux crée un **processus** (*process*). C'est une instance vivante du programme en cours d'exécution. Le système lui attribue un espace mémoire séparé pour éviter qu'il ne gêne les autres programmes[^man-fork].
+
+Pour distinguer chaque programme actif, le système donne un numéro unique à chaque processus. On l'appelle le **PID** (identifiant de processus, *Process ID*)[^man-ps]. Même si tu lances deux fois le même script Python, chacun reçoit son propre PID. Ce numéro te sert à cibler le programme que tu veux inspecter ou arrêter.
+
+### Observer les processus : `ps` et `top`
+
+Pour savoir ce qui tourne à un instant précis, utilise la commande `ps`[^man-ps]. Sans option, `ps` affiche uniquement les processus liés à ton utilisateur et à ton terminal[^man-ps]. Elle montre quatre colonnes : `PID`, `TTY` (le terminal), `TIME` (temps processeur) et `CMD` (la commande)[^man-ps].
+
+Souvent, le programme qui ralentit ton PC tourne ailleurs ou sans terminal visible. Dans ce cas, tape `ps aux` :
+
+- L'option `a` élargit la liste aux processus des autres utilisateurs attachés à un terminal[^man-ps].
+- L'option `x` ajoute les processus qui tournent sans terminal, comme les services du système[^man-ps].
+- L'option `u` affiche un format détaillé orienté utilisateur[^man-ps]. Tu y lis `USER` (compte), `%CPU` (processeur), `%MEM` (mémoire), `STAT` (état) et `COMMAND` (commande complète)[^man-ps].
+
+La commande `ps` prend une photo figée au moment où tu appuies sur Entrée[^man-ps]. Pour surveiller l'évolution en direct, lance plutôt `top`[^man-ps][^man-top]. Le programme `top` affiche un tableau de bord mis à jour en temps réel. En haut figure un résumé du processeur et de la mémoire, suivi de la liste des processus actifs[^man-top].
+
+Dans `top`, tu interagis directement au clavier :
+
+- Appuie sur `P` pour trier par processeur (`%CPU`), ou sur `M` pour trier par mémoire (`%MEM`)[^man-top].
+- Appuie sur `N` pour trier par `PID`, ou sur `T` pour trier par temps cumulé (`TIME+`)[^man-top].
+- Appuie sur `R` pour inverser l'ordre du tri (du plus petit au plus grand, ou l'inverse)[^man-top].
+- Appuie sur `q` (ou `Ctrl+C`) pour quitter `top` et retrouver ton invite de commande[^man-top].
+
+<Astuce>
+
+La sortie de `ps aux` contient souvent des dizaines de lignes. Combine-la avec un **pipe** et `grep` (vus au chapitre 1) pour filtrer, par exemple `ps aux | grep python3`.
+
+</Astuce>
+
+### Arrêter un programme : `Ctrl+C` et `kill`
+
+Sous Linux, le système communique avec les processus en leur envoyant un **signal** (*signal*)[^man-kill][^man-signal]. Chaque signal possède un nom et un numéro[^man-kill][^man-signal]. Trois signaux suffisent pour gérer la quasi-totalité des blocages.
+
+Quand un programme occupe le premier plan de ton terminal, appuie sur `Ctrl+C`. Ce raccourci envoie le signal `SIGINT` (numéro `2`, interruption clavier)[^man-signal][^bash-signals]. Par défaut, `SIGINT` demande au programme de s'interrompre aussitôt[^man-signal]. Un script Python qui le reçoit lève par défaut une exception `KeyboardInterrupt` (s'il ne l'intercepte pas) et s'arrête[^python-exceptions]. Le shell interactif, lui, attrape ce signal pour te rendre la main sans se fermer[^bash-signals].
+
+Si le programme tourne dans un autre terminal ou en arrière-plan, `Ctrl+C` ne l'atteint pas[^bash-job-control]. Envoie alors un signal avec `kill` suivi de son `PID`[^man-kill]. Par défaut, `kill <PID>` envoie le signal `SIGTERM` (numéro `15`)[^man-kill][^man-signal]. Ce signal demande poliment au programme de terminer[^man-signal]. Le programme peut l'intercepter pour sauvegarder un fichier ou fermer une connexion avant de quitter[^man-signal].
+
+Parfois, un programme gelé par un bug ignore `SIGTERM` et refuse de s'arrêter. En dernier recours, envoie `SIGKILL` (numéro `9`) avec `kill -9 <PID>` ou `kill -SIGKILL <PID>`[^man-kill][^man-signal]. Le noyau exécute `SIGKILL` directement : aucun programme ne peut ni l'intercepter, ni le bloquer, ni l'ignorer[^man-signal]. Le processus disparaît sur-le-champ, sans pouvoir sauvegarder ses données en cours.
+
+Pour consulter la liste complète des signaux disponibles sur ta machine, tape `kill -l`[^man-kill].
+
+<Attention>
+
+Garde toujours `kill -9` pour la fin. Si tu tues un script avec `-9` pendant qu'il écrit un fichier CSV, tu risques de corrompre ce fichier. Essaie toujours `Ctrl+C` ou `kill <PID>` d'abord.
+
+</Attention>
+
+### Premier plan et arrière-plan : `&`, `jobs`, `fg`
+
+Par défaut, une commande s'exécute au premier plan. Le shell attend qu'elle finisse avant de t'afficher une nouvelle invite[^bash-job-control]. Pour lancer un serveur sans bloquer ton terminal, ajoute `&` à la fin de la ligne.
+
+Bash démarre alors le programme en arrière-plan. Il affiche son numéro de tâche (*job*) entre crochets, suivi de son `PID`, par exemple `[1] 25647`[^bash-job-control]. Le terminal redevient libre immédiatement. Autre point clé : les processus en arrière-plan ignorent les signaux clavier comme `Ctrl+C`[^bash-job-control].
+
+Pour suivre ce qui tourne en arrière-plan dans ton terminal courant :
+
+- `jobs` affiche les tâches actives du shell avec leur numéro entre crochets (`[1]`, `[2]`…)[^bash-job-control][^bash-job-builtins]. Ajoute `-l` (`jobs -l`) pour voir aussi le `PID` de chaque tâche[^bash-job-builtins].
+- `fg` (*foreground*) ramène la tâche courante au premier plan[^bash-job-builtins]. Si tu as plusieurs tâches, précise son numéro avec `%`, par exemple `fg %1`[^bash-job-control][^bash-job-builtins].
+- La commande interne `kill` de Bash accepte aussi bien un `PID` qu'un numéro de tâche comme `kill %1`[^bash-job-builtins].
+
+### L'analogie de l'atelier de Kara
+
+Imagine les postes de travail dans l'atelier de la coopérative à Kara. Chaque machine allumée est un processus avec son numéro de badge (son `PID`). Passer voir l'atelier avec `ps` donne une photo instantanée des machines en marche. Regarder `top` revient à consulter un écran de surveillance en direct.
+
+Demander un arrêt avec `kill <PID>` (`SIGTERM`) revient à prévenir l'opérateur. Il termine son sac en cours, range ses outils et coupe la machine proprement. Si la machine est bloquée, `kill -9 <PID>` (`SIGKILL`) coupe directement le disjoncteur général. Lancer avec `&` revient à lancer une torréfaction au fond de l'atelier tout en gardant les mains libres.
+
+Cette image a une limite. Dans un vrai atelier, deux ouvriers peuvent partager le même poste. Sous Linux, chaque processus garde sa propre mémoire isolée et son propre `PID`. De plus, un arrêt par `SIGKILL` ne laisse jamais le temps de ranger quoi que ce soit.
+
+![Schéma du cycle d'un processus sous Linux : un programme lancé reçoit un PID unique, tourne au premier plan ou en arrière-plan (&, jobs, fg), s'observe avec ps aux ou top, et s'arrête par signaux : Ctrl+C (SIGINT 2), kill (SIGTERM 15, arrêt propre) ou kill -9 (SIGKILL 9, dernier recours).](./assets/processus-schema.svg)
+
+<Exemple titre="Exemple 1 : lancer un serveur en arrière-plan, le lister et l'arrêter">
+
+Koffi lance le serveur web local Python sur le port `8000` avec `&` pour garder son terminal libre. Il vérifie ensuite la tâche avec `jobs -l`, puis l'arrête proprement avec `kill`.
+
+```bash
+python3 -m http.server 8000 &
+jobs -l
+kill %1
+```
+
+Exemple conforme au manuel officiel GNU Bash (`Job Control Basics` et `Job Control Builtins`), sortie relevée le 23 décembre 2026 :
+
+```text
+[1] 14820
+Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ...
+[1]+ 14820 Running                 python3 -m http.server 8000 &
+[1]+  Terminated              python3 -m http.server 8000
+```
+
+La ligne `[1] 14820` confirme que le job `1` tourne en arrière-plan avec le `PID` `14820`[^bash-job-control]. Le serveur affiche ensuite son message de démarrage, puis `jobs -l` montre l'état `Running` et le `PID`[^bash-job-builtins]. Enfin, `kill %1` envoie `SIGTERM` (15) et Bash signale la fin du job (`Terminated`)[^bash-job-builtins].
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : repérer un script bloqué avec ps aux et top">
+
+Aïcha remarque que son ordinateur chauffe. Elle cherche les processus Python actifs avec `ps aux | grep python3`, puis vérifie leur consommation dans `top`.
+
+```bash
+ps aux | grep python3
+```
+
+Exemple conforme à la page man officielle `ps(1)` d'Ubuntu, sortie relevée le 23 décembre 2026 :
+
+```text
+aicha     4812 97.4  1.2  45210 24180 pts/0    R+   10:14   1:42 python3 import_karite.py
+aicha     4905  0.0  0.0   6480  2140 pts/1    S+   10:16   0:00 grep --color=auto python3
+```
+
+La première ligne montre que `import_karite.py` (PID `4812`) utilise `97,4 %` du processeur (`%CPU`)[^man-ps]. Aïcha peut aussi lancer `top`, appuyer sur `P` pour trier par processeur, puis quitter avec `q`[^man-top]. Elle tente d'abord un arrêt propre :
+
+```bash
+kill 4812
+```
+
+Dix secondes plus tard, `ps aux | grep 4812` montre que le script est toujours bloqué. En dernier recours, elle force l'arrêt avec `SIGKILL`[^man-kill][^man-signal] :
+
+```bash
+kill -9 4812
+```
+
+Cette fois, le noyau termine immédiatement le processus `4812`, et la charge du processeur retombe.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : ramener un job au premier plan avec fg et utiliser Ctrl+C">
+
+Koffi a deux scripts en cours dans son terminal. Il affiche ses tâches avec `jobs`, ramène la première au premier plan avec `fg %1`, puis l'interrompt avec `Ctrl+C`.
+
+```bash
+jobs
+fg %1
+```
+
+Exemple conforme au manuel GNU Bash et au module `http.server` de Python, sortie relevée le 23 décembre 2026[^bash-job-builtins][^bash-signals] :
+
+```text
+[1]-  Running                 python3 -m http.server 8000 &
+[2]+  Running                 tail -f sync.log &
+python3 -m http.server 8000
+^C
+Keyboard interrupt received, exiting.
+```
+
+Une fois `fg %1` exécuté, le serveur revient au premier plan. Il reçoit alors `Ctrl+C` (`^C`), qui envoie `SIGINT`[^bash-job-builtins][^bash-signals]. Le module `http.server` intercepte `KeyboardInterrupt`[^python-exceptions]. Il affiche ce message et rend l'invite. (Un script sans gestionnaire s'arrêterait avec un *traceback* complet.)
+
+</Exemple>
+
+<Erreur titre="Utiliser kill -9 dès qu'un programme doit être fermé">
+
+**Symptôme :** Tu tapes `kill -9 <PID>` par réflexe pour fermer un script. Un jour, ton fichier de données reste à moitié écrit.
+
+**Cause :** `kill -9` envoie `SIGKILL`, que le noyau exécute brutalement sans prévenir le programme[^man-signal]. Le script n'a pas le temps de vider ses tampons mémoire ni de fermer ses fichiers.
+
+**Correction :** Commence par `Ctrl+C` (au premier plan) ou `kill <PID>` (`SIGTERM` par défaut)[^man-kill]. Réserve `kill -9 <PID>` uniquement au cas où le programme ne répond plus après quelques secondes.
+
+</Erreur>
+
+<Erreur titre="Ctrl+C ne stoppe pas une commande lancée avec &">
+
+**Symptôme :** Tu as lancé `python3 -m http.server 8000 &`. Tu appuies sur `Ctrl+C`, mais le serveur continue de répondre sur ton navigateur.
+
+**Cause :** Une tâche lancée avec `&` n'appartient pas au groupe de premier plan du terminal. Elle est immunisée contre les signaux clavier comme `SIGINT` (`Ctrl+C`)[^bash-job-control].
+
+**Correction :** Liste tes tâches avec `jobs -l`. Arrête-la ensuite avec `kill %1` (ou `kill <PID>`), ou ramène-la au premier plan avec `fg %1` avant d'appuyer sur `Ctrl+C`[^bash-job-builtins].
+
+</Erreur>
+
+<MiniExercice id="processus-1">
+
+Koffi a lancé `python3 -m http.server 8000 &` dans son terminal. Quelques minutes plus tard, il ne se souvient plus du `PID` du serveur. Quelle suite de deux commandes tape-t-il pour retrouver le `PID` puis arrêter le serveur proprement sans `kill -9` ?
+
+<Solution>
+
+```bash
+jobs -l
+kill %1
+```
+
+Raisonnement : `jobs -l` affiche les tâches actives du terminal courant avec leur numéro (`[1]`) et leur `PID`[^bash-job-builtins]. Ensuite, `kill %1` (ou `kill <PID>`) envoie `SIGTERM` (15), qui arrête le serveur proprement[^man-kill][^bash-job-builtins].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="processus-2">
+
+Dans `ps aux`, Aïcha repère un script bloqué portant le `PID` `6240` qui sature le processeur. Elle tape `kill 6240`, attend 10 secondes, mais le `PID` `6240` reste actif. Explique pourquoi le processus est encore là et écris la commande à taper en dernier recours.
+
+<Solution>
+
+```bash
+kill -9 6240
+```
+
+Raisonnement : `kill 6240` envoie `SIGTERM` (signal `15`), qu'un programme bloqué peut ignorer ou ne pas traiter[^man-kill][^man-signal]. Comme le processus ne répond pas, Aïcha tape `kill -9 6240` pour envoyer `SIGKILL` (signal `9`). Le noyau l'exécute sans laisser le processus l'intercepter[^man-kill][^man-signal].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Tout programme actif est un **processus** identifié par un **PID** unique[^man-ps].
+- `ps aux` affiche un instantané de tous les processus. `top` donne une vue en direct (`P` : CPU, `M` : mémoire, `q` : quitter)[^man-ps][^man-top].
+- `Ctrl+C` envoie `SIGINT` (`2`) au premier plan ; `kill <PID>` envoie `SIGTERM` (`15`, arrêt propre) ; `kill -9 <PID>` envoie `SIGKILL` (`9`, dernier recours)[^man-kill][^man-signal][^bash-signals].
+- `&` lance une commande en arrière-plan ; `jobs` liste les tâches et `fg` en ramène une au premier plan[^bash-job-control][^bash-job-builtins].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **PID** | *Process ID*, identifiant de processus | Numéro entier unique attribué par le système à chaque processus actif | « pé-i-dé » |
+| **processus** | *process* | Instance d'un programme en cours d'exécution, avec sa mémoire propre et un `PID` | — |
+| **signal** | *signal* | Message court envoyé par le noyau ou un utilisateur à un processus pour l'interrompre ou l'arrêter (`SIGINT`, `SIGTERM`, `SIGKILL`) | — |
+
+</Vocabulaire>
+
+[^man-ps]: Canonical Ltd. / procps, [« Ubuntu Manpage: ps - report a snapshot of the current processes. »](https://manpages.ubuntu.com/manpages/noble/en/man1/ps.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-top]: Linux man-pages / procps, [« top(1) - Linux manual page »](https://man7.org/linux/man-pages/man1/top.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-kill]: Canonical Ltd. / procps, [« Ubuntu Manpage: kill - send a signal to a process »](https://manpages.ubuntu.com/manpages/noble/en/man1/kill.1.html) (anglais), consultée le 23 décembre 2026.
+[^man-signal]: Linux man-pages, [« signal(7) - Linux manual page »](https://man7.org/linux/man-pages/man7/signal.7.html) (anglais), consultée le 23 décembre 2026.
+[^bash-job-control]: Free Software Foundation, [« Job Control Basics (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Job-Control-Basics.html) (anglais), consultée le 23 décembre 2026.
+[^bash-job-builtins]: Free Software Foundation, [« Job Control Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Job-Control-Builtins.html) (anglais), consultée le 23 décembre 2026.
+[^bash-signals]: Free Software Foundation, [« Signals (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Signals.html) (anglais), consultée le 23 décembre 2026.
+[^man-fork]: Linux man-pages, [« fork(2) - Linux manual page »](https://man7.org/linux/man-pages/man2/fork.2.html) (anglais), consultée le 23 décembre 2026.
+[^python-exceptions]: Python Software Foundation, [« Built-in Exceptions — Python 3.15.2 documentation »](https://docs.python.org/3/library/exceptions.html) (anglais), consultée le 23 décembre 2026.

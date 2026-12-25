@@ -1,0 +1,148 @@
+---
+id: "0.1"
+chapitre: 9
+titre: "Des collections bien outillées"
+parcours: "00-fondations"
+objectifs: [O3, O6]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-09
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O3** — choisir la bonne collection (liste, tuple, dictionnaire, ensemble) et la parcourir.
+- **O6** — organiser son code en modules (ici : importer des modules ; les classes arrivent au chapitre 15).
+- Importer un module ou un outil de la bibliothèque standard (`import`, `from ... import ...`, `as`) et l'explorer avec `dir()`.
+- Compter avec `Counter`, regrouper par clé avec `defaultdict` et structurer des fiches avec `namedtuple`.
+- Enchaîner, découper et combiner des itérables sans copie mémoire avec `itertools` (`chain`, `islice`, `product`, `combinations`).
+- Comparer des listes et des tuples selon l'ordre lexicographique. Distinguer l'égalité (`==`) de l'identité (`is`).
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 8 du module `0.1` (variables, conditions, boucles, listes, tuples, dictionnaires, ensembles et compréhensions).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec la bibliothèque standard (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Les scripts de Fatou et de son neveu Ibrahima grandissent vite au fil des journées de vente. Les listes et dictionnaires de base ne suffisent plus pour suivre les commandes, compter les produits ou regrouper les recettes. Réécrire ces boucles à la main alourdit le code. Cela multiplie aussi les risques de `KeyError`.
+
+Python intègre déjà ces outils dans sa bibliothèque standard. Ce neuvième chapitre te montre comment les importer et les utiliser en six leçons :
+
+- leçon 1 : importer des modules de la bibliothèque standard avec `import`, `from ... import ...` et `as` ;
+- leçon 2 : compter des éléments et trouver les plus fréquents avec `Counter` ;
+- leçon 3 : regrouper et cumuler des valeurs sans erreur de clé avec `defaultdict` ;
+- leçon 4 : nommer les champs d'un tuple léger et immuable avec `namedtuple` ;
+- leçon 5 : enchaîner, découper et combiner des flux sans copier les listes avec `itertools` ;
+- leçon 6 : comparer des listes et des tuples avec `==`, `<` et distinguer valeur et identité (`is`).
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="NameError ou ModuleNotFoundError après un import">
+
+**Symptôme** : Python affiche `NameError: name 'ceil' is not defined` après `import math`. Il affiche `ModuleNotFoundError: No module named 'maths'` en cas de faute.
+
+**Cause** : avec `import math`, seul `math` existe dans l'espace de nommage ; la fonction s'appelle `math.ceil()`. Inversement, `from math import ceil` ne définit pas `math` (leçon 1).
+
+**Correction** : garde la même syntaxe entre l'import et l'appel (`math.ceil()` ou `ceil()`). Vérifie aussi l'orthographe exacte du module.
+
+</Erreur>
+
+<Erreur titre="Croire qu'affecter 0 à un Counter supprime la clé">
+
+**Symptôme** : après `counts["coco"] = 0`, la clé `'coco'` apparaît toujours dans `len(counts)` et dans les boucles `for` (leçon 2).
+
+**Cause** : mettre une valeur à `0` ne retire pas la clé du dictionnaire. De même, `Counter([("mil", 3)])` compte le tuple comme un élément unique.
+
+**Correction** : utilise `del counts["coco"]` pour supprimer une entrée. Passe `Counter(dict(pairs))` pour convertir une liste de paires.
+
+</Erreur>
+
+<Erreur titre="TypeError: first argument must be callable or None dans defaultdict">
+
+**Symptôme** : `defaultdict(list())` ou `defaultdict(0)` échoue dès la création avec `TypeError: first argument must be callable or None` (leçon 3).
+
+**Cause** : `defaultdict` attend une fonction fabrique (`list`, `int`, `set`), pas une valeur déjà créée. De plus, lire `d[cle]` insère une clé absente.
+
+**Correction** : passe la fabrique sans parenthèses (`defaultdict(list)`). Utilise `cle in d` ou `d.get(cle)` pour consulter sans rien insérer.
+
+</Erreur>
+
+<Erreur titre="AttributeError ou ValueError avec namedtuple">
+
+**Symptôme** : `sale.price = 200` lève `AttributeError: can't set attribute`. Un champ `"_id"` lève `ValueError: Field names cannot start with an underscore` (leçon 4).
+
+**Cause** : un `namedtuple` est immuable. Les noms commençant par `_` sont réservés aux méthodes internes (`_make`, `_asdict`, `_replace`).
+
+**Correction** : utilise `sale = sale._replace(price=200)` pour créer une version modifiée. Choisis des noms sans `_` au début (ou passe `rename=True`).
+
+</Erreur>
+
+<Erreur titre="Itérateur itertools déjà vide au second parcours">
+
+**Symptôme** : une deuxième boucle `for` sur `chain()` ou `product()` n'affiche rien. De même, `islice(sales, -2, None)` lève `ValueError` (leçon 5).
+
+**Cause** : `itertools` renvoie des itérateurs paresseux à usage unique. Ils ne connaissent pas leur fin et refusent les indices négatifs.
+
+**Correction** : convertis un petit flux avec `list(...)` avant de le relire. Utilise uniquement des indices positifs ou nuls dans `islice()`.
+
+</Erreur>
+
+<Erreur titre="TypeError entre liste et tuple lors d'une comparaison d'ordre, ou confusion == / is">
+
+**Symptôme** : `[2026, 11] < (2026, 12)` lève `TypeError: '<' not supported between instances of 'list' and 'tuple'`. `list_a is list_b` renvoie `False` pour deux listes identiques (leçon 6).
+
+**Cause** : Python refuse d'ordonner deux types différents. De son côté, `is` teste l'adresse en mémoire et non le contenu.
+
+**Correction** : convertis une séquence (`tuple(list_a) < tuple_b`) avant de comparer l'ordre. Utilise toujours `==` ou `!=` pour comparer des valeurs.
+
+</Erreur>
+
+<Resume>
+
+- La **bibliothèque standard** s'importe en haut du script avec `import`, `from ... import ...` ou `as` (évite `from module import *`).
+- `Counter(iterable)` compte des objets hachables sans `KeyError`. `most_common(n)` classe les plus fréquents et `total()` les additionne.
+- `defaultdict(fabrique)` crée une valeur par défaut lors d'un accès `d[cle]`. Utilise `d.get(cle)` pour lire sans insérer.
+- `namedtuple` crée un tuple immuable aux champs nommés (`sale.price`), avec `_make()`, `_asdict()` et `_replace()`.
+- `itertools` produit des **itérateurs** à usage unique : `chain()` enchaîne, `islice()` découpe, `product()` et `combinations()` combinent.
+- Listes et tuples se comparent selon l'**ordre lexicographique**. Deux séquences de types différents ne sont jamais égales (`==`) et lèvent `TypeError` avec `<`.
+- Utilise `==` pour comparer le contenu, et réserve `is` aux tests d'identité en mémoire ou à `None`.
+- Passe maintenant aux exercices `0.1-ex38` à `0.1-ex41`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| alias (l', m.) | *alias* | Surnom local donné à un module ou un outil lors d'un import avec `as` | — |
+| attribut (l', m.) | *attribute* | Donnée attachée à un objet en Python, lue avec un point (`sale.price`) | — |
+| AttributeError (l', f.) | erreur d'attribut | Exception levée par Python quand on tente d'accéder à un attribut inexistant ou de modifier un attribut en lecture seule (comme sur un `namedtuple`) | « a-tri-biout-è-reur » |
+| bibliothèque standard (la) | *standard library* | Ensemble des modules fournis directement avec Python (`math`, `statistics`, `collections`), utilisables sans installation ni connexion | — |
+| Counter (le) | compteur (`collections.Counter`) | Sous-classe de dictionnaire du module `collections` qui compte les occurrences d'objets hachables et renvoie `0` pour toute clé absente | « kaoun-teur » |
+| default_factory (la) | fabrique par défaut | Paramètre et attribut d'un `defaultdict` contenant la fonction appelée sans argument pour fournir la valeur initiale d'une clé absente (`None` par défaut) | « di-folt-fak-to-ri » |
+| defaultdict (le) | — | Sous-classe de `dict` du module `collections` qui appelle automatiquement une fabrique (`default_factory`) pour créer la valeur d'une clé absente lors d'un accès par crochets | « di-folt-dikt » |
+| espace de nommage (l', m.) | *namespace* | Espace où Python associe les noms (variables, fonctions, modules) aux objets correspondants pour éviter les collisions | « nèïm-spèïss » |
+| évaluation paresseuse (l', f.) | *lazy evaluation* | Stratégie qui calcule chaque valeur uniquement au moment où le programme la demande, sans tout stocker à l'avance | — |
+| identité (l', f.) | *identity* | Fait pour deux variables de désigner exactement le même objet en mémoire, testé avec `is` et `is not` | — |
+| import (l', m.) | — | Instruction Python (`import`, `from ... import ...`) qui charge un module ou certains de ses outils dans l'espace de nommage courant | « im-port » |
+| itérateur (l', m.) | *iterator* | Objet qui produit les éléments d'un flux un par un à la demande et s'épuise après un seul parcours | — |
+| module (le) | *module* | Fichier `.py` de la bibliothèque standard ou d'un projet qu'on importe pour utiliser ses fonctions et ses classes | — |
+| multiset (le) | multi-ensemble (*bag*) | Collection proche d'un ensemble où un même élément peut apparaître plusieurs fois avec un effectif positif | « meul-ti-sèt » |
+| namedtuple (le) | n-uplet nommé | Fonction de `collections` qui crée un type de tuple immuable dont chaque position est accessible par un nom d'attribut (`sale.price`) en plus de son indice | « nèïmd-tiou-peul » |
+| ordre lexicographique (l', m.) | *lexicographical order* | Méthode de comparaison des séquences élément par élément de gauche à droite, qui s'arrête dès la première différence (ou classe la plus courte en premier) | — |
+| produit cartésien (le) | *cartesian product* | Ensemble de toutes les combinaisons possibles obtenues en associant chaque élément d'une collection avec chaque élément des autres (`itertools.product()`) | — |
+
+</Vocabulaire>

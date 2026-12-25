@@ -1,0 +1,266 @@
+<Notion id="counter" titre="Compter avec Counter">
+
+Au marché de Sandaga, à Dakar, Fatou vend des beignets et des jus frais. Son neveu Ibrahima note chaque vente dans une liste au fil de la journée. Le soir, il veut compter combien de fois chaque produit a été vendu. Avec un dictionnaire classique, il doit écrire une boucle, tester si la clé existe et initialiser le compteur à zéro. Cette tâche revient très souvent en programmation et en analyse de données. Python fournit un outil dédié pour la faire en une seule ligne.
+
+### Pourquoi utiliser Counter plutôt qu'un dictionnaire classique
+
+Pour compter des éléments, tu as déjà vu comment utiliser un **dictionnaire** (*dictionary*) avec la méthode `get()`. Cette approche fonctionne, mais elle demande quatre ou cinq lignes de code à chaque fois. Elle oblige aussi à gérer le cas où un produit n'a jamais été vendu. Si tu lis une clé absente avec des crochets, un dictionnaire ordinaire lève une `KeyError`. Ton script s'arrête aussitôt.
+
+Le module `collections` de la bibliothèque standard résout ce problème avec **Counter** (un compteur spécialisé pour compter des objets)[^python-collections-doc]. Un `Counter` est une sous-classe de `dict` qui compte des objets hachables[^python-collections-doc]. Chaque élément devient une clé du dictionnaire, et son nombre d'occurrences devient la valeur associée[^python-collections-doc]. En tant que sous-classe de `dict`, il conserve aussi l'ordre d'insertion des clés[^python-collections-doc].
+
+Imagine une ardoise de pointage posée sur le comptoir de Fatou. À chaque vente, Ibrahima trace un bâton en face du nom du produit. Si un client demande un jus de tamarin qui n'est pas sur l'ardoise, le total lu est simplement zéro. Tu n'as pas besoin d'effacer ni de préparer chaque case à l'avance. Cette analogie a toutefois une limite : sur une ardoise, on n'inscrit pas de bâtons négatifs. En Python, un `Counter` accepte n'importe quel entier, y compris zéro ou des nombres négatifs[^python-collections-doc].
+
+![Schéma montrant comment Counter transforme une liste de ventes en comptage, renvoie 0 pour une clé absente, trouve l'élément le plus fréquent avec most_common(1) et calcule le total avec total()](./assets/counter-schema.svg)
+
+### Créer un Counter et lire ses valeurs
+
+Tu peux créer un `Counter` de plusieurs façons selon tes données de départ[^python-collections-doc]. La plus courante consiste à lui passer un itérable, comme une liste, un tuple ou une chaîne de caractères[^python-collections-doc]. Python parcourt alors l'itérable une fois et compte chaque élément automatiquement. Tu peux aussi initialiser un `Counter` à partir d'un dictionnaire (`Counter({"mil": 4})`) ou avec des arguments nommés (`Counter(mil=4, bissap=2)`)[^python-collections-doc]. Cette deuxième forme est pratique pour enregistrer un stock de départ dont tu connais déjà les quantités.
+
+Une fois créé, le `Counter` s'utilise comme un dictionnaire pour lire ou modifier un effectif. La grande différence concerne les clés absentes : lire `counts["tamarin"]` renvoie `0` au lieu de provoquer une `KeyError`[^python-collections-doc]. Tu peux donc incrémenter directement un compteur avec `counts["bissap"] += 1`, même si `"bissap"` n'existait pas encore. Comme pour tout dictionnaire, les clés doivent être des objets hachables (`str`, `int`, `tuple` d'immuables)[^python-collections-doc]. Une liste ne peut donc pas servir de clé dans un `Counter`.
+
+<Exemple titre="Compter les ventes du matin à Sandaga">
+
+```python title="morning_sales.py"
+from collections import Counter
+
+# Liste des ventes enregistrées par Ibrahima le matin
+morning_sales = [
+    "mil", "bissap", "mil", "coco", "mil",
+    "bissap", "banane", "mil", "gingembre",
+]
+
+counts = Counter(morning_sales)
+print("Comptage :", counts)
+
+# Une clé absente renvoie 0 sans lever d'erreur
+print("Ventes de tamarin :", counts["tamarin"])
+
+# Somme totale et top 2 des ventes
+print("Total vendu :", counts.total())
+print("Top 2 :", counts.most_common(2))
+```
+
+```text
+Comptage : Counter({'mil': 4, 'bissap': 2, 'coco': 1, 'banane': 1, 'gingembre': 1})
+Ventes de tamarin : 0
+Total vendu : 9
+Top 2 : [('mil', 4), ('bissap', 2)]
+```
+
+`Counter(morning_sales)` compte les neuf ventes en une ligne et place `'mil'` en tête avec `4` unités. La lecture de `'tamarin'` renvoie `0` sans erreur. `total()` additionne tous les effectifs (`9`). De son côté, `most_common(2)` renvoie les deux produits les plus vendus sous forme de liste de tuples.
+
+</Exemple>
+
+### Classer, sommer et retrouver les éléments
+
+Quand tu analyses des ventes ou des mots dans un texte, tu veux souvent connaître les éléments les plus fréquents. La méthode `most_common(n)` renvoie une liste de tuples `(element, effectif)` triés du plus grand au plus petit[^python-collections-doc]. Si tu ne passes aucun argument, ou si tu passes `None`, elle renvoie tous les éléments classés par fréquence[^python-collections-doc]. En cas d'égalité entre deux produits, `most_common()` garde l'ordre dans lequel ils ont été rencontrés la première fois[^python-collections-doc].
+
+Pour connaître le nombre total d'articles comptés, utilise la méthode `total()`, disponible depuis Python 3.10[^python-collections-doc]. Elle additionne toutes les valeurs du `Counter`, ce qui évite d'écrire `sum(counts.values())`. À l'inverse, tu peux reconstruire la liste des éléments répétés selon leur compteur avec `elements()`[^python-collections-doc]. Cette méthode renvoie un itérateur, qui ignore les comptes inférieurs à `1`[^python-collections-doc]. Passe-le à `list()` pour l'afficher : `list(Counter(mil=2, coco=1).elements())` donne `['mil', 'mil', 'coco']`.
+
+### Combiner et comparer deux comptages
+
+En pratique, Ibrahima compte souvent les ventes par demi-journée, ou il compare les ventes au stock du matin. `Counter` propose deux familles d'outils pour combiner des comptages : les méthodes en place et les opérateurs mathématiques.
+
+Les méthodes `update()` et `subtract()` modifient le `Counter` directement en place, sans créer de nouvel objet. Contrairement à `dict.update()` qui remplace l'ancienne valeur, `Counter.update()` additionne les nouveaux effectifs aux anciens[^python-collections-doc]. Attention au format : si tu passes une liste de paires comme `[("mil", 3)]`, `update()` compte le tuple comme un seul élément[^python-collections-doc]. Pour ajouter des paires `(clé, effectif)`, passe plutôt un dictionnaire. De son côté, `subtract()` soustrait les effectifs et peut produire des valeurs nulles ou négatives[^python-collections-doc]. C'est très utile pour repérer un manque dans un inventaire.
+
+Tu peux aussi traiter deux `Counter` comme des **multisets** (des ensembles avec répétitions) grâce aux opérateurs mathématiques[^python-collections-doc]. L'addition (`c + d`) additionne les effectifs, et la soustraction (`c - d`) les soustrait[^python-collections-doc]. L'intersection (`c & d`) prend le minimum de chaque paire, tandis que l'union (`c | d`) prend le maximum[^python-collections-doc]. Contrairement à `update()` et `subtract()`, ces quatre opérateurs créent un nouveau `Counter`. Ils suppriment aussi tout résultat inférieur ou égal à zéro[^python-collections-doc].
+
+Depuis Python 3.10, tu peux aussi comparer deux `Counter` avec `==`, `!=`, `<`, `<=`, `>` et `>=`[^python-collections-doc]. Ces comparaisons traitent toute clé absente comme un effectif égal à `0`[^python-collections-doc]. Ainsi, `Counter(mil=2)` est égal à `Counter(mil=2, coco=0)`. L'opérateur `<` vérifie l'inclusion : chaque effectif du premier doit être `<=` au second, avec au moins un `<`[^python-collections-doc]. Ainsi, `Counter(mil=2) < Counter(mil=3, coco=1)` vaut `True`, mais `Counter(mil=3) < Counter(bissap=5)` vaut `False`.
+
+<Exemple titre="Cumuler la journée et vérifier les invendus">
+
+```python title="daily_balance.py"
+from collections import Counter
+
+# Ventes du matin et de l'après-midi
+morning = Counter(mil=4, bissap=2, coco=1)
+afternoon = Counter(["mil", "coco", "coco", "banane"])
+
+# L'opérateur + crée un nouveau Counter sans modifier morning
+full_day = morning + afternoon
+print("Journée complète :", full_day)
+
+# update() modifie morning en place
+morning.update(["bissap"])
+print("Matin mis à jour :", morning)
+
+# Stock préparé le matin, comparé aux ventes du jour
+stock = Counter(mil=6, bissap=2, coco=2, banane=1)
+remaining = stock - full_day
+print("Reste positif (avec -) :", remaining)
+
+# subtract() modifie en place et garde les zéros et les négatifs
+stock.subtract(full_day)
+print("Écart réel (subtract) :", stock)
+```
+
+```text
+Journée complète : Counter({'mil': 5, 'coco': 3, 'bissap': 2, 'banane': 1})
+Matin mis à jour : Counter({'mil': 4, 'bissap': 3, 'coco': 1})
+Reste positif (avec -) : Counter({'mil': 1})
+Écart réel (subtract) : Counter({'mil': 1, 'bissap': 0, 'banane': 0, 'coco': -1})
+```
+
+L'opérateur `+` fusionne les ventes sans modifier `morning`, tandis que `update()` ajoute directement `'bissap'` dans `morning`. Ensuite, `stock - full_day` ne garde que `'mil': 1` et masque les autres produits. Avec `subtract()`, on voit au contraire que `'coco'` vaut `-1`. Cela signale une erreur de saisie ou un beignet vendu hors stock.
+
+</Exemple>
+
+### Nettoyer des données et supprimer une entrée
+
+Dans un vrai programme, les données saisies à la main contiennent souvent des majuscules ou des espaces en trop. Avant de passer une liste de mots ou de produits à `Counter`, nettoie-la avec une compréhension de liste. Par exemple, `word.lower()` garantit que `"Bissap"` et `"bissap"` sont comptés sous la même clé. Tu obtiens ainsi un comptage fiable en deux étapes simples.
+
+Il arrive aussi que Fatou arrête de vendre un produit et qu'Ibrahima veuille le retirer du tableau. Si tu écris `counts["coco"] = 0`, la clé `'coco'` reste présente dans le `Counter`[^python-collections-doc]. Elle continue d'apparaître dans `list(counts)` et fausse `len(counts)`. Pour supprimer complètement une entrée, utilise l'instruction `del counts["coco"]`[^python-collections-doc].
+
+<Exemple titre="Compter un carnet de commandes et retirer un produit">
+
+```python title="clean_orders.py"
+from collections import Counter
+
+raw_note = "Mil Bissap mil COCO bissap mil"
+
+# Normalisation en minuscules avant le comptage
+cleaned_items = [item.lower() for item in raw_note.split()]
+orders = Counter(cleaned_items)
+print("Commandes :", orders)
+
+# Mettre à 0 garde la clé ; del la supprime vraiment
+orders["coco"] = 0
+print("Après = 0 :", list(orders), "| taille :", len(orders))
+
+del orders["coco"]
+print("Après del :", list(orders), "| taille :", len(orders))
+```
+
+```text
+Commandes : Counter({'mil': 3, 'bissap': 2, 'coco': 1})
+Après = 0 : ['mil', 'bissap', 'coco'] | taille : 3
+Après del : ['mil', 'bissap'] | taille : 2
+```
+
+La compréhension `[item.lower() for item in raw_note.split()]` découpe la chaîne et met chaque mot en minuscules avant de créer `orders`. On voit ensuite que `orders["coco"] = 0` laisse `'coco'` dans la liste (`taille : 3`). En revanche, `del orders["coco"]` l'efface pour de bon (`taille : 2`).
+
+</Exemple>
+
+<Attention>
+
+Un `Counter` ne remplace pas un dictionnaire ordinaire quand tu veux distinguer une valeur nulle d'une clé absente. Comme `counts["inconnu"]` renvoie `0` sans erreur, teste la présence d'une clé avec `"inconnu" in counts`.
+
+</Attention>
+
+### Erreurs fréquentes avec Counter
+
+Voici deux pièges courants quand on débute avec `Counter`.
+
+<Erreur titre="Passer une liste de paires (clé, valeur) à Counter ou update()">
+
+**Symptôme :** `Counter([("mil", 3)])` produit `Counter({('mil', 3): 1})` au lieu de `Counter({'mil': 3})`.
+
+**Cause :** Quand tu passes une liste à `Counter()` ou à `update()`, Python compte chaque élément de la liste[^python-collections-doc]. Il compte donc le tuple `('mil', 3)` une fois.
+
+**Correction :** Passe un dictionnaire (`Counter({"mil": 3})`), des arguments nommés (`Counter(mil=3)`), ou convertis d'abord ta liste de paires avec `dict()`.
+
+```python title="fix_pairs.py"
+from collections import Counter
+
+pairs = [("mil", 3), ("bissap", 2)]
+
+# Convertir les paires en dictionnaire avant de créer le Counter
+counts = Counter(dict(pairs))
+print(counts)
+```
+
+```text
+Counter({'mil': 3, 'bissap': 2})
+```
+
+</Erreur>
+
+<Erreur titre="Croire que mettre un compte à 0 supprime la clé">
+
+**Symptôme :** Tu mets `counts["banane"] = 0`, mais `"banane"` apparaît encore dans `len(counts)` et dans les boucles `for key in counts`.
+
+**Cause :** Affecter `0` à une clé met simplement sa valeur à `0` sans la retirer du dictionnaire sous-jacent[^python-collections-doc].
+
+**Correction :** Utilise `del counts["banane"]` pour supprimer la clé. Tu peux aussi écrire `+counts` (le `+` unaire) pour obtenir un nouveau `Counter` sans valeur nulle ou négative[^python-collections-doc].
+
+```python title="fix_delete.py"
+from collections import Counter
+
+counts = Counter(mil=4, banane=1)
+del counts["banane"]
+print(counts)
+```
+
+```text
+Counter({'mil': 4})
+```
+
+</Erreur>
+
+### À toi de jouer
+
+<MiniExercice id="counter-1">
+
+Pars de la liste `drinks = ["bissap", "gingembre", "bissap", "bouye", "bissap", "gingembre"]`. Crée un `Counter`, affiche les ventes de `"tamarin"` (absent), puis affiche les deux boissons les plus vendues.
+
+<Solution>
+
+On importe `Counter` depuis `collections` et on le crée avec `drinks`. Ensuite, on lit `"tamarin"` (qui renvoie `0`), puis on appelle `most_common(2)`.
+
+```python title="exo_counter_1.py"
+from collections import Counter
+
+drinks = ["bissap", "gingembre", "bissap", "bouye", "bissap", "gingembre"]
+counts = Counter(drinks)
+
+print("Tamarin :", counts["tamarin"])
+print("Top 2 :", counts.most_common(2))
+```
+
+```text
+Tamarin : 0
+Top 2 : [('bissap', 3), ('gingembre', 2)]
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="counter-2">
+
+Fatou commence la journée avec `stock = Counter(nature=10, coco=6, banane=4)` et vend `sales = Counter(nature=7, coco=6, banane=5)`. Quel résultat donne `stock - sales`, et quelle différence y a-t-il si tu utilises `stock.subtract(sales)` à la place ?
+
+<Solution>
+
+L'opérateur `-` crée un nouveau `Counter` et supprime les effectifs nuls ou négatifs. Ainsi, `stock - sales` renvoie `Counter({'nature': 3})`, sans modifier `stock`. Au contraire, `stock.subtract(sales)` modifie `stock` en place et garde les zéros et les négatifs. On obtient `Counter({'nature': 3, 'coco': 0, 'banane': -1})`, ce qui montre qu'il manque une banane.
+
+```python title="exo_counter_2.py"
+from collections import Counter
+
+stock = Counter(nature=10, coco=6, banane=4)
+sales = Counter(nature=7, coco=6, banane=5)
+
+print("Avec - :", stock - sales)
+
+stock.subtract(sales)
+print("Avec subtract :", stock)
+```
+
+```text
+Avec - : Counter({'nature': 3})
+Avec subtract : Counter({'nature': 3, 'coco': 0, 'banane': -1})
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `Counter(iterable)` (du module `collections`) compte des éléments hachables. Une clé absente renvoie `0` sans lever de `KeyError`.
+- `most_common(n)` renvoie les `n` paires `(element, effectif)` les plus fréquentes. `total()` calcule la somme de tous les effectifs.
+- `update()` et `subtract()` modifient le `Counter` en place en gardant zéros et négatifs.
+- Les opérateurs `+`, `-`, `&` et `|` créent un nouveau `Counter` avec les seuls effectifs strictement positifs.
+- Mettre un compteur à `0` ne supprime pas la clé : utilise `del` pour l'effacer.
+
+</Notion>
+
+[^python-collections-doc]: Python Software Foundation, [« collections — Container datatypes »](https://docs.python.org/3/library/collections.html) (anglais), consultée le 9 décembre 2026.

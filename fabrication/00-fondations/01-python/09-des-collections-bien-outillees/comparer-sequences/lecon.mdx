@@ -1,0 +1,254 @@
+<Notion id="comparer-sequences" titre="Comparer des listes et des tuples">
+
+Au marché de Sandaga, Fatou et son neveu Ibrahima notent chaque vente dans un tuple. Chaque relevé contient la date et la recette du jour. Un soir, Ibrahima veut classer deux journées par ordre chronologique. Il veut aussi vérifier si deux relevés de caisse sont identiques. Comment Python compare-t-il deux listes ou deux tuples quand tu écris `==` ou `<` ?
+
+### Comparer pour l'égalité avec `==` et `!=`
+
+Pour vérifier si deux séquences sont égales avec `==`, Python applique trois règles strictes[^python-doc-expressions-en]. D'abord, les deux séquences doivent avoir exactement le même type. Une liste entre crochets n'est jamais égale à un tuple entre parenthèses, même avec des valeurs identiques.
+
+Ensuite, elles doivent avoir la même longueur. Enfin, Python compare chaque paire d'éléments placés à la même position, de gauche à droite[^python-doc-expressions-en]. Si tous les éléments correspondants sont égaux, le résultat vaut `True`. Sinon, il vaut `False`. L'opérateur `!=` renvoie toujours l'inverse exact de `==`.
+
+Attention toutefois aux nombres entiers et décimaux à l'intérieur d'une même séquence. En Python, `1500 == 1500.0` vaut `True` car leurs valeurs numériques sont égales[^python-doc-datastructures-en]. Ainsi, les listes `[1500, 2000]` et `[1500.0, 2000.0]` sont bien considérées comme égales. En revanche, une chaîne `"1500"` et un entier `1500` ne sont jamais égaux.
+
+### L'ordre lexicographique avec `<`, `<=`, `>` et `>=`
+
+Pour classer deux listes ou deux tuples, Python utilise un **ordre lexicographique** (*lexicographical order*)[^python-doc-datastructures-fr]. C'est le même principe que pour chercher deux mots dans un dictionnaire papier.
+
+Voici comment Python procède étape par étape :
+
+1. Il compare d'abord les deux éléments à l'indice `0`[^python-doc-datastructures-en].
+2. S'ils sont différents, leur comparaison décide immédiatement du résultat final, sans regarder la suite[^python-doc-datastructures-en].
+3. S'ils sont égaux, Python passe à l'indice `1`, puis à l'indice `2`, et ainsi de suite[^python-doc-datastructures-en].
+4. Si une séquence s'épuise avant l'autre, la plus courte est considérée comme la plus petite[^python-doc-datastructures-en].
+
+![Schéma de comparaison lexicographique entre deux tuples montrant l'égalité aux indices 0 et 1, l'arrêt décisif à l'indice 2 où 4 est inférieur à 8, et l'indice 3 ignoré](./assets/comparer-sequences-schema.svg)
+
+L'analogie du dictionnaire aide à comprendre ce mécanisme. Pour ranger « mil » et « miel », tu regardes la première lettre : « m » égale « m ». Tu passes à la deuxième lettre : « i » égale « i ». À la troisième lettre, « l » arrive après « e », donc « miel » passe avant « mil ».
+
+Pour les chaînes de caractères, Python compare chaque caractère selon son numéro Unicode[^python-doc-datastructures-en]. Attention à un piège courant avec la casse. Les majuscules sans accent (`A` à `Z`) ont un numéro plus petit que les minuscules (`a` à `z`). Ainsi, `"Bissap"` est considéré comme plus petit que `"beignet"`. En revanche, les lettres accentuées comme `"É"` ont un numéro plus élevé. Entre « sac » et « sachet », le mot le plus court arrive toujours en premier.
+
+Cette analogie a tout de même une limite importante. Dans un dictionnaire papier, toutes les lettres sont comparables entre elles. En Python, une liste peut mélanger des nombres et du texte. Si Python doit comparer un nombre avec du texte à la position décisive, la comparaison échoue.
+
+### Séquences imbriquées et règles sur les types
+
+Que se passe-t-il si une liste contient d'autres listes ? Et si un tuple contient d'autres tuples ? Python applique la comparaison lexicographique de façon récursive[^python-doc-datastructures-en]. Lorsqu'il rencontre deux sous-séquences du même type à la même position, il entre dedans. Il les compare alors élément par élément selon les mêmes règles.
+
+Par exemple, pour comparer `[("mil", [150, 12])]` et `[("mil", [150, 20])]`, Python vérifie d'abord `"mil" == "mil"`. Il entre ensuite dans la sous-liste `[150, 12]` face à `[150, 20]`. À l'intérieur, `150 == 150`, puis `12 < 20` tranche le résultat. Mais si l'une contenait une sous-liste et l'autre un sous-tuple, `==` renverrait `False` et `<` lèverait une erreur.
+
+En effet, Python reste très strict sur les types des conteneurs comparés[^python-doc-expressions-en]. Tu ne peux pas comparer une liste et un tuple avec `<`, `<=`, `>` ou `>=`. Au lieu d'inventer un ordre arbitraire, Python lève une `TypeError`[^python-doc-datastructures-en]. Tu dois donc convertir l'une des séquences avec `list()` ou `tuple()` avant de les ordonner.
+
+La même règle s'applique aux éléments à l'intérieur des séquences. Tant que les éléments au point de divergence sont comparables, tout fonctionne. C'est le cas entre `int` et `float`[^python-doc-datastructures-en]. Mais si Python doit trancher entre un nombre et une chaîne de caractères, il s'arrête avec une `TypeError`[^python-doc-datastructures-en].
+
+Remarque aussi un détail très utile sur l'arrêt rapide. Si les éléments à l'indice `0` suffisent pour trancher, Python ne lit pas les indices suivants. Par exemple, `[100, "bissap"] < [200, 500]` renvoie `True` sans erreur. En effet, `100 < 200` est déjà décidé à l'indice `0`. À l'inverse, `[100, "bissap"] < [100, 500]` lève une `TypeError` car Python doit comparer `"bissap"` et `500` à l'indice `1`.
+
+<Exemple titre="Comparer des relevés de ventes à Sandaga">
+
+```python title="comparer_ventes.py"
+# Deux relevés : (année, mois, jour, recette_fcfa)
+monday_sales = (2026, 11, 4, 15000)
+friday_sales = (2026, 11, 8, 12000)
+monday_copy = (2026, 11, 4, 15000)
+
+# Égalité et ordre lexicographique
+print(monday_sales == monday_copy)
+print(monday_sales < friday_sales)
+
+# Séquences de longueurs différentes : la plus courte est plus petite
+morning_items = ["mil", "bissap"]
+full_day_items = ["mil", "bissap", "gingembre"]
+print(morning_items < full_day_items)
+```
+
+```text
+True
+True
+True
+```
+
+Même si la recette de lundi (`15000`) dépasse celle de vendredi (`12000`), lundi est plus petit. Python s'arrête dès l'indice `2`, car `4` est inférieur à `8`. Dans le second test, `morning_items` est un préfixe de `full_day_items`. Cette première liste est donc considérée comme plus petite.
+
+</Exemple>
+
+<Exemple titre="Trier des tuples et comparer des séquences imbriquées">
+
+```python title="trier_lots.py"
+# Liste de lots : (produit, (prix_fcfa, quantite))
+lots = [
+    ("mil", (150, 20)),
+    ("bissap", (500, 10)),
+    ("mil", (150, 12)),
+]
+
+# sorted() compare chaque tuple de gauche à droite
+print(sorted(lots))
+
+# Comparaison de int et float dans une même séquence
+print([1500, 2000] == [1500.0, 2000.0])
+
+# Une liste et un tuple ne sont jamais égaux
+print([1, 2] == (1, 2))
+```
+
+```text
+[('bissap', (500, 10)), ('mil', (150, 12)), ('mil', (150, 20))]
+True
+False
+```
+
+Lors du tri avec `sorted()`, `'bissap'` passe avant `'mil'`. Pour les deux lots de `'mil'`, le prix `150` est identique. Python entre alors dans le tuple interne et compare la quantité : `12` passe avant `20`. Enfin, `[1, 2] == (1, 2)` renvoie `False` car une liste et un tuple n'ont pas le même type.
+
+</Exemple>
+
+### Ne pas confondre `==` (valeur) et `is` (identité)
+
+En Python, il existe deux façons très différentes de vérifier si deux variables sont identiques. L'opérateur `==` vérifie si deux séquences ont le même type et les mêmes valeurs[^python-doc-expressions-en]. De son côté, l'opérateur `is` vérifie l'**identité** (*identity*) des objets[^python-doc-expressions-en]. Il renvoie `True` uniquement si les deux variables désignent le même objet en mémoire[^python-doc-datastructures-en].
+
+Cette distinction est capitale pour les listes, car elles sont modifiables. Si `a is b` vaut `True`, modifier `a` change aussi `b`. Quand tu copies une liste avec `.copy()` ou `[:]`, tu crées un nouvel objet en mémoire. Les deux listes ont alors le même contenu (`==` vaut `True`), mais `is` vaut `False`. Elles restent donc indépendantes.
+
+En pratique, utilise toujours `==` ou `!=` pour comparer des listes et des tuples. Garde `is` et `is not` pour tester `None` ou vérifier un partage de mémoire.
+
+| Opération | Ce qu'elle vérifie | `list` vs `tuple` | Exemple vrai |
+| --- | --- | --- | --- |
+| `==` / `!=` | Même type, même taille et mêmes valeurs | Renvoie `False` (ou `True` pour `!=`) | `[1, 2] == [1, 2]` |
+| `<` / `<=` / `>` / `>=` | Ordre lexicographique élément par élément | Lève `TypeError` | `(1, 2) < (1, 3)` |
+| `is` / `is not` | Même objet en mémoire | Renvoie `False` (ou `True` pour `is not`) | `a = [1]; b = a; a is b` |
+
+<Exemple titre="Distinguer l'égalité (==) de l'identité (is)">
+
+```python title="egalite_vs_identite.py"
+# Cahier de Fatou et copie pour Ibrahima
+fatou_prices = [150, 250, 500]
+ibrahima_copy = fatou_prices.copy()
+same_notebook = fatou_prices
+
+print("Même contenu (copie) :", fatou_prices == ibrahima_copy)
+print("Même objet (copie) :", fatou_prices is ibrahima_copy)
+print("Même objet (alias) :", fatou_prices is same_notebook)
+```
+
+```text
+Même contenu (copie) : True
+Même objet (copie) : False
+Même objet (alias) : True
+```
+
+La copie `ibrahima_copy` contient exactement les mêmes prix que `fatou_prices`, donc `==` renvoie `True`. Mais il s'agit de deux listes distinctes en mémoire, donc `is` renvoie `False`. À l'inverse, `same_notebook` pointe vers la même liste que `fatou_prices`, donc `is` renvoie `True`.
+
+</Exemple>
+
+<Erreur titre="TypeError lors de la comparaison de séquences">
+
+**Symptôme :** Python affiche `TypeError: '<' not supported between instances of 'list' and 'tuple'`. Tu peux aussi voir `TypeError: '<' not supported between instances of 'str' and 'int'`.
+
+```python title="erreur_type.py"
+# Comparaison d'ordre entre une liste et un tuple
+print([2026, 11] < (2026, 12))
+```
+
+```text
+TypeError: '<' not supported between instances of 'list' and 'tuple'
+```
+
+**Cause :** Tu compares deux séquences de types différents avec `<`. Cette erreur arrive aussi quand deux éléments à l'indice décisif sont incompatibles.
+
+**Correction :** Convertis une des séquences pour obtenir le même type, ou assure-toi que les éléments à comparer sont compatibles.
+
+```python title="correction_type.py"
+# Conversion explicite en tuple avant de comparer
+print(tuple([2026, 11]) < (2026, 12))
+```
+
+```text
+True
+```
+
+</Erreur>
+
+<Erreur titre="Confondre == et is sur deux listes identiques">
+
+**Symptôme :** Tu as écrit `list_a is list_b` au lieu de `list_a == list_b`. Ton programme pense alors que deux listes identiques sont différentes.
+
+**Cause :** L'opérateur `is` teste si les deux variables pointent vers le même emplacement mémoire, pas si leur contenu est identique.
+
+**Correction :** Remplace `is` par `==` dès que tu veux comparer les valeurs de deux séquences.
+
+```python title="correction_egalite.py"
+# Toujours utiliser == pour comparer le contenu de deux listes
+morning = [150, 200]
+afternoon = [150, 200]
+print(morning == afternoon)
+```
+
+```text
+True
+```
+
+</Erreur>
+
+<MiniExercice id="comparer-sequences-1">
+
+Sans exécuter le code, prédis ce que va afficher chacune des trois comparaisons suivantes, puis vérifie dans ton terminal Python :
+
+1. `(2026, 11, 5, 18000) < (2026, 11, 5, 22000)`
+2. `["mil", "bissap"] < ["mil", "bissap", "gingembre"]`
+3. `[100, "bissap"] < [200, 500]`
+
+<Solution>
+
+Les trois expressions renvoient `True` :
+
+1. Les trois premiers éléments (`2026`, `11`, `5`) sont égaux, donc Python tranche à l'indice `3` avec `18000 < 22000`.
+2. La première liste est un préfixe exact de la seconde, donc la plus courte est considérée comme la plus petite.
+3. À l'indice `0`, `100 < 200` vaut `True`. Python s'arrête aussitôt et n'essaie pas de comparer `"bissap"` avec `500`. Il n'y a donc pas de `TypeError`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="comparer-sequences-2">
+
+Fatou note une vente dans le tuple `("beignet", 150, 20)`. Ibrahima saisit la même vente dans la liste `["beignet", 150, 20]`. Écris un court script Python qui :
+
+1. Vérifie s'ils sont égaux directement avec `==`.
+2. Convertit la liste en tuple pour comparer les deux valeurs avec `==`.
+3. Teste si le tuple converti et le tuple d'origine sont le même objet en mémoire avec `is`.
+
+<Solution>
+
+```python title="verifier_releve.py"
+fatou_sale = ("beignet", 150, 20)
+ibrahima_sale = ["beignet", 150, 20]
+
+# 1. Types différents -> False
+print(fatou_sale == ibrahima_sale)
+
+# 2. Même type et mêmes valeurs -> True
+converted_sale = tuple(ibrahima_sale)
+print(fatou_sale == converted_sale)
+
+# 3. Deux objets distincts en mémoire -> False
+print(fatou_sale is converted_sale)
+```
+
+```text
+False
+True
+False
+```
+
+Avant conversion, `==` renvoie `False` car une liste et un tuple n'ont pas le même type. Une fois la liste convertie avec `tuple()`, le contenu est identique (`True`). En revanche, `is` reste `False` car `tuple()` crée un nouvel objet en mémoire.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Python compare les listes et les tuples de gauche à droite selon l'ordre lexicographique. La première différence décide du résultat.
+- Si une séquence est le début exact d'une autre, la séquence la plus courte est la plus petite.
+- Une liste et un tuple ne sont jamais égaux (`==` vaut `False`). Les comparer avec `<` ou `>` lève une `TypeError`.
+- Utilise `==` pour comparer le contenu de deux séquences, et réserve `is` aux tests d'identité en mémoire ou à `None`.
+
+</Notion>
+
+[^python-doc-datastructures-en]: Python Software Foundation, [« 5. Data Structures »](https://docs.python.org/3/tutorial/datastructures.html) (anglais), consultée le 9 décembre 2026.
+[^python-doc-datastructures-fr]: Python Software Foundation, [« 5. Structures de données »](https://docs.python.org/fr/3/tutorial/datastructures.html) (français), consultée le 9 décembre 2026.
+[^python-doc-expressions-en]: Python Software Foundation, [« 6. Expressions »](https://docs.python.org/3/reference/expressions.html) (anglais), consultée le 9 décembre 2026.

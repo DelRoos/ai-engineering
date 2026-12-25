@@ -1,0 +1,333 @@
+<Notion id="dataclasses" titre="Des classes de données en une ligne : dataclass">
+
+À la gare routière d'Adjamé à Abidjan, Kouassi gère des colis, des trajets et des reçus. Pour chaque nouvelle classe, il réécrit à la main les mêmes méthodes spéciales. Il écrit `__init__` pour ranger les attributs, `__repr__` pour afficher l'objet, puis `__eq__` pour comparer deux objets.
+
+Ce code répétitif prend du temps et cache des oublis fréquents. Si Kouassi ajoute un attribut dans `__init__`, il peut oublier de l'ajouter dans `__repr__` ou `__eq__`. Python propose un outil dans sa bibliothèque standard pour éviter cette corvée : le module `dataclasses`[^python-doc-dataclasses].
+
+Une **dataclass** (en français : classe de données) est une classe décorée avec `@dataclass`. Elle génère automatiquement les méthodes spéciales courantes à partir de ses attributs typés[^python-doc-dataclasses].
+
+### Comment `@dataclass` génère les méthodes
+
+Pour transformer une classe en dataclass, tu importes le décorateur `dataclass` depuis le module `dataclasses`. Tu places ensuite `@dataclass` juste au-dessus de `class`. Un décorateur est une fonction qui reçoit ta classe et l'enrichit sans changer son nom.
+
+Le décorateur `@dataclass` inspecte ta classe pour repérer chaque **champ** (*field*)[^python-doc-dataclasses]. Un champ s'écrit dans le corps de la classe avec un type hint (annotation de type), comme `city: str`. Contrairement à une variable de classe classique, `@dataclass` en fait un attribut d'**instance** propre à chaque objet. Sans annotation de type, `@dataclass` ignore l'attribut.
+
+À partir de ces champs, `@dataclass` génère trois méthodes dans l'ordre où tu écris les champs[^python-doc-dataclasses] :
+
+- `__init__()` reçoit un paramètre par champ et affecte chaque valeur sur `self` ;
+- `__repr__()` renvoie une chaîne claire avec le nom de la classe et la valeur `repr()` de chaque champ ;
+- `__eq__()` compare deux instances champ par champ dans l'ordre.
+
+La méthode `__eq__()` vérifie aussi que les deux objets ont exactement le même type. Un colis et un ticket avec les mêmes valeurs ne seront donc jamais égaux. De plus, si tu écris toi-même `__init__()`, `__repr__()` ou `__eq__()`, `@dataclass` garde ta version et ne la remplace pas[^python-doc-dataclasses].
+
+Une dataclass reste une vraie classe Python. Tu peux donc lui ajouter tes propres méthodes de calcul ou d'affichage, exactement comme dans une classe classique[^python-doc-dataclasses]. Si tu ajoutes un nouveau champ plus tard, les trois méthodes générées se mettent à jour toutes seules. Tu évites ainsi d'oublier un champ dans `__repr__()` ou dans `__eq__()`.
+
+Tu as déjà vu `namedtuple` au chapitre 9. Un `namedtuple` crée un tuple nommé qui reste toujours immuable. Une dataclass offre plus de souplesse : ses champs sont modifiables par défaut, mais tu peux la figer au besoin[^python-doc-dataclasses].
+
+Tu peux voir `@dataclass` comme un formulaire administratif pré-imprimé au guichet d'Adjamé. Tu indiques seulement les cases à remplir (`city: str`, `price: int`). L'imprimerie fabrique aussitôt la fiche de saisie (`__init__`), le résumé imprimé (`__repr__`) et la règle de comparaison (`__eq__`). Cette image a toutefois une limite. Sur papier, tu peux changer l'ordre des cases ou gribouiller une liste partagée. En Python, `@dataclass` impose un ordre strict aux champs et interdit les valeurs par défaut mutables.
+
+![Schéma du fonctionnement de @dataclass : une classe avec des champs typés et éventuellement field(default_factory=...) ou frozen=True génère __init__, __repr__ et __eq__ pour créer des instances, qu'on peut ensuite convertir en dictionnaire avec asdict().](./assets/dataclasses-schema.svg)
+
+<Exemple titre="Exemple 1 : une classe Parcel avec @dataclass">
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Parcel:
+    # Chaque champ porte un type hint obligatoire
+    city: str
+    price: int
+    express: bool = False
+
+
+p1 = Parcel("Bouaké", 2500)
+p2 = Parcel("Bouaké", 2500, express=False)
+p3 = Parcel("Korhogo", 4000, express=True)
+
+print(p1)
+print(p1 == p2)
+print(p1 == p3)
+```
+
+```text
+Parcel(city='Bouaké', price=2500, express=False)
+True
+False
+```
+
+Avec trois lignes de champs, `Parcel` possède un constructeur, un affichage lisible et une comparaison par valeur. Ici, `p1` et `p2` ont les mêmes valeurs pour chaque champ. L'expression `p1 == p2` vaut donc `True`.
+
+</Exemple>
+
+### L'ordre des champs et les valeurs par défaut
+
+Tu peux donner une valeur par défaut à un champ, comme `express: bool = False`. Mais une règle d'ordre s'applique comme pour les fonctions. Les champs sans valeur par défaut doivent toujours précéder ceux qui en ont une[^python-doc-dataclasses].
+
+Sinon, Python ne saurait pas à quel champ associer un argument positionnel lors de l'appel à `__init__()`. Si un champ obligatoire suit un champ avec valeur par défaut, Python lève une `TypeError`[^python-doc-dataclasses].
+
+### Le piège des valeurs par défaut mutables : `field(default_factory=...)`
+
+Imagine maintenant que Kouassi crée une classe `DeliveryBatch` pour regrouper une liste de colis. S'il écrit `parcels: list[str] = []`, Python stocke cette liste vide dans la classe[^python-doc-dataclasses]. Si `@dataclass` l'acceptait, tous les lots créés sans argument partageraient la même liste en mémoire. Ajouter un colis dans le lot de Bouaké le ferait apparaître dans le lot de San-Pédro.
+
+Pour éviter ce bug, `@dataclass` interdit les valeurs par défaut non hachables comme une liste, un dictionnaire ou un ensemble. Il lève aussitôt une `ValueError` dès que tu écris `= []` ou `= {}`[^python-doc-dataclasses].
+
+Pour résoudre ce problème, importe la fonction `field` depuis `dataclasses` et passe-lui l'argument `default_factory`[^python-doc-dataclasses]. Tu donnes à `default_factory` une fonction sans argument, par exemple `list` ou `dict`, sans parenthèses. À chaque nouvelle instance, Python appelle cette fonction pour créer un objet neuf et indépendant.
+
+Fais attention à ne pas mélanger les deux options. Il est interdit de passer à la fois `default` et `default_factory` dans le même appel à `field()`[^python-doc-dataclasses].
+
+### Convertir une dataclass en dictionnaire avec `asdict()`
+
+Quand Kouassi veut exporter un lot au format JSON ou l'afficher en tableau, il a besoin d'un dictionnaire Python. La fonction `asdict()` du module `dataclasses` convertit une instance de dataclass en dictionnaire[^python-doc-dataclasses]. Chaque clé correspond au nom du champ et chaque valeur à son contenu.
+
+Mieux encore : `asdict()` agit de façon récursive[^python-doc-dataclasses]. Chaque dataclass imbriquée dans une liste, un tuple ou un dictionnaire est convertie en dictionnaire. En revanche, si tu passes à `asdict()` un objet qui n'est pas une instance de dataclass, elle lève une `TypeError`.
+
+<Exemple titre="Exemple 2 : listes indépendantes avec field et export avec asdict">
+
+```python
+from dataclasses import asdict, dataclass, field
+
+
+@dataclass
+class Parcel:
+    city: str
+    price: int
+
+
+@dataclass
+class DeliveryBatch:
+    driver: str
+    # list est passée sans parenthèses : une nouvelle liste par lot
+    parcels: list[Parcel] = field(default_factory=list)
+
+
+morning = DeliveryBatch("Awa")
+evening = DeliveryBatch("Moussa")
+
+morning.parcels.append(Parcel("Bouaké", 2500))
+
+print(morning)
+print(evening)
+print(asdict(morning))
+```
+
+```text
+DeliveryBatch(driver='Awa', parcels=[Parcel(city='Bouaké', price=2500)])
+DeliveryBatch(driver='Moussa', parcels=[])
+{'driver': 'Awa', 'parcels': [{'city': 'Bouaké', 'price': 2500}]}
+```
+
+Le lot `evening` garde une liste vide alors que `morning` contient un colis. Ensuite, `asdict(morning)` convertit aussi le `Parcel` imbriqué en dictionnaire Python standard.
+
+</Exemple>
+
+### Protéger une dataclass en lecture seule : `frozen=True`
+
+Une fois un ticket de bus imprimé et payé, son montant et son trajet ne doivent plus changer. En passant `frozen=True` à `@dataclass(frozen=True)`, tu émules une classe immuable en lecture seule[^python-doc-dataclasses].
+
+Concrètement, `@dataclass` ajoute les méthodes `__setattr__()` et `__delattr__()` (qui contrôlent la modification et la suppression d'attributs) à ta classe[^python-doc-dataclasses]. Elles bloquent toute modification ou suppression d'attribut après la création de l'objet. Toute tentative lève l'exception **FrozenInstanceError** (erreur d'instance figée), une sous-classe d'`AttributeError`.
+
+Garde toutefois une nuance en tête. L'option `frozen=True` empêche de réaffecter un champ comme `ticket.price = 0`[^python-doc-dataclasses]. En revanche, elle ne rend pas immuable une liste rangée dans un champ : son contenu reste modifiable. Pour éviter ce cas, utilise des types immuables comme `str`, `int` ou un `tuple` d'immuables.
+
+Ce mode en lecture seule convient très bien aux données qui représentent un fait passé. Par exemple, un reçu ou un billet déjà payé ne doit plus changer. Personne dans le reste du programme ne pourra modifier son montant par inadvertance. Si tu as besoin d'une variante corrigée, tu crées une nouvelle instance de `Ticket` avec les nouvelles valeurs.
+
+De plus, `asdict()` fonctionne aussi sur une dataclass figée avec `frozen=True`. Tu peux donc protéger tes données tout en gardant un export simple vers un dictionnaire.
+
+<Exemple titre="Exemple 3 : ticket figé avec frozen=True">
+
+```python
+from dataclasses import FrozenInstanceError, dataclass
+
+
+@dataclass(frozen=True)
+class Ticket:
+    reference: str
+    route: str
+    price: int
+
+
+ticket = Ticket("ADJ-042", "Abidjan-Bouaké", 5000)
+print(ticket)
+
+try:
+    ticket.price = 0
+except FrozenInstanceError as error:
+    print(f"Modification refusée : {error}")
+```
+
+```text
+Ticket(reference='ADJ-042', route='Abidjan-Bouaké', price=5000)
+Modification refusée : cannot assign to field 'price'
+```
+
+L'affichage fonctionne normalement, mais tenter de changer `ticket.price` lève `FrozenInstanceError`. Le bloc `try`/`except` attrape cette erreur et protège le programme contre un changement accidentel.
+
+</Exemple>
+
+<Erreur titre="ValueError : mutable default for field parcels is not allowed">
+
+Si tu écris directement une liste ou un dictionnaire comme valeur par défaut, `@dataclass` refuse de créer la classe[^python-doc-dataclasses] :
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class DeliveryBatch:
+    driver: str
+    parcels: list[str] = []
+```
+
+```text
+ValueError: mutable default <class 'list'> for field parcels is not allowed: use default_factory
+```
+
+**Cause** : une valeur par défaut écrite avec `= []` serait partagée entre toutes les instances de `DeliveryBatch`[^python-doc-dataclasses].
+
+**Correction** : utilise `field(default_factory=list)` pour créer une nouvelle liste à chaque instance[^python-doc-dataclasses] :
+
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass
+class DeliveryBatch:
+    driver: str
+    parcels: list[str] = field(default_factory=list)
+
+
+batch = DeliveryBatch("Awa")
+print(batch)
+```
+
+```text
+DeliveryBatch(driver='Awa', parcels=[])
+```
+
+</Erreur>
+
+<Erreur titre="TypeError : non-default argument follows default argument">
+
+Si tu places un champ obligatoire après un champ avec valeur par défaut, Python lève une `TypeError`[^python-doc-dataclasses] :
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Parcel:
+    city: str
+    express: bool = False
+    price: int
+```
+
+```text
+TypeError: non-default argument 'price' follows default argument 'express'
+```
+
+**Cause** : dans le `__init__()` généré, un paramètre obligatoire ne peut pas suivre un paramètre avec valeur par défaut[^python-doc-dataclasses].
+
+**Correction** : place tous les champs obligatoires en haut de la classe, puis ceux avec valeur par défaut en bas :
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Parcel:
+    city: str
+    price: int
+    express: bool = False
+
+
+print(Parcel("San-Pédro", 3500))
+```
+
+```text
+Parcel(city='San-Pédro', price=3500, express=False)
+```
+
+</Erreur>
+
+<MiniExercice id="dataclasses-1">
+
+Écris une dataclass `Product` pour un étal du marché de Dantokpa à Cotonou. Elle contient trois champs : `name` (`str`), `price` (`int`) et `tags` (`list[str]`, vide par défaut). Utilise `field(default_factory=list)` pour `tags`. Crée deux produits `p1` et `p2` sans préciser `tags`, ajoute `"bio"` à `p1.tags`, puis affiche `p1` et `p2`.
+
+<Solution>
+
+On importe `dataclass` et `field`. On passe ensuite `list` (sans parenthèses) à `default_factory` pour que chaque produit reçoive sa propre liste.
+
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Product:
+    name: str
+    price: int
+    tags: list[str] = field(default_factory=list)
+
+
+p1 = Product("Mangues", 1500)
+p2 = Product("Ignames", 2000)
+p1.tags.append("bio")
+
+print(p1)
+print(p2)
+```
+
+```text
+Product(name='Mangues', price=1500, tags=['bio'])
+Product(name='Ignames', price=2000, tags=[])
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="dataclasses-2">
+
+Crée une dataclass `Payment` en lecture seule avec `frozen=True`. Elle contient deux champs : `reference` (`str`) et `amount` (`int`). Vérifie avec `try`/`except` ce qui se passe quand tu essaies d'écrire `payment.amount = 0`. Convertis ensuite `payment` en dictionnaire avec `asdict()`.
+
+<Solution>
+
+Avec `frozen=True`, toute réaffectation lève `FrozenInstanceError`. Ensuite, `asdict(payment)` renvoie un dictionnaire avec les clés `'reference'` et `'amount'`.
+
+```python
+from dataclasses import FrozenInstanceError, asdict, dataclass
+
+
+@dataclass(frozen=True)
+class Payment:
+    reference: str
+    amount: int
+
+
+payment = Payment("OM-2026-01", 12500)
+
+try:
+    payment.amount = 0
+except FrozenInstanceError as error:
+    print(f"Erreur capturée : {error}")
+
+print(asdict(payment))
+```
+
+```text
+Erreur capturée : cannot assign to field 'amount'
+{'reference': 'OM-2026-01', 'amount': 12500}
+```
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `@dataclass` lit les champs typés d'une classe et génère `__init__()`, `__repr__()` et `__eq__()` dans leur ordre d'apparition.
+- Les champs sans valeur par défaut doivent toujours précéder ceux qui en ont une.
+- Utilise `field(default_factory=...)` sans parenthèses pour les valeurs par défaut mutables, afin d'éviter le partage entre instances.
+- `@dataclass(frozen=True)` rend les champs en lecture seule (`FrozenInstanceError` à la modification), et `asdict()` convertit une dataclass en dictionnaire.
+
+</Notion>
+
+[^python-doc-dataclasses]: Python Software Foundation, [« dataclasses — Data Classes »](https://docs.python.org/3/library/dataclasses.html) (anglais), consultée le 17 décembre 2026.

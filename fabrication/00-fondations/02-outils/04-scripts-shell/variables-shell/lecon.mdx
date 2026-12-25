@@ -1,0 +1,272 @@
+<Notion id="variables-shell" titre="Variables et arguments dans un script">
+
+À Lomé, Koffi et Aïcha préparent le site de la coopérative de karité de Kara. Ils ont écrit leur premier script bash pour créer les fiches de lots. Mais à chaque nouvelle livraison, ils doivent modifier le nom du produit dans le fichier. Pire encore : dès qu'un nom contient un espace, le script crée deux dossiers au lieu d'un.
+
+Pour rendre un script réutilisable sans modifier son code, stocke des valeurs dans des noms. C'est le rôle des variables, des guillemets et des arguments.
+
+### Affecter une variable sans espace
+
+Une **variable shell** (*shell variable*) associe un nom à une valeur gardée en mémoire[^bash-params]. Pour lui donner une valeur, écris le nom, le signe `=`, puis la valeur[^bash-params].
+
+```bash
+NOM="Kara"
+```
+
+Attention à la règle d'or en bash : ne mets aucun espace autour du signe `=`[^bash-params]. Pourquoi cette rigueur ? Parce que le shell découpe chaque ligne sur les espaces. Si tu écris `NOM = "Kara"`, bash croit que `NOM` est le nom d'une commande à lancer. Il passe ensuite `=` et `"Kara"` comme deux arguments à cette commande. Sans espace autour de `=`, bash reconnaît aussitôt une affectation[^bash-params].
+
+Si tu laisses la droite du signe `=` vide (`NOM=`), la variable reçoit une chaîne vide[^bash-params]. Lors d'une affectation, bash ne découpe pas la valeur sur les espaces et ne développe pas les jokers[^bash-params].
+
+### Lire une variable et éviter le découpage sur espaces
+
+Pour lire la valeur enregistrée dans `NOM`, place le caractère `$` devant son nom[^bash-param-exp]. Le shell remplace alors `$NOM` par son contenu avant d'exécuter la commande[^bash-param-exp]. Ce remplacement s'appelle une expansion de paramètre[^bash-param-exp].
+
+Parfois, tu veux coller un suffixe juste après la variable, comme `_2026`. Si tu écris `$LOT_2026`, bash cherche une variable nommée `LOT_2026`, qui n'existe pas. Entoure alors le nom d'accolades : `${LOT}_2026`[^bash-param-exp]. Les accolades restent optionnelles, mais elles isolent proprement le nom de la variable des caractères qui suivent[^bash-param-exp].
+
+Mais un piège guette dès qu'une valeur contient un espace, par exemple `VILLE="Kara Nord"`. Si tu écris `$VILLE` sans guillemets, bash applique le **word splitting** (en français : découpage en mots)[^bash-word-splitting]. Il parcourt le résultat de l'expansion et le coupe à chaque caractère séparateur défini dans `$IFS`[^bash-word-splitting]. Par défaut, `$IFS` contient l'espace, la tabulation et le saut de ligne[^bash-word-splitting].
+
+Pour `mkdir $VILLE`, la commande `mkdir` reçoit donc deux arguments séparés : `Kara` et `Nord`. Il crée deux dossiers au lieu d'un seul. Pour bloquer ce découpage, entoure toujours tes variables de guillemets doubles : `mkdir "$VILLE"`[^bash-double-quotes].
+
+### Guillemets simples ou guillemets doubles
+
+En bash, les deux types de guillemets n'ont pas le même effet.
+
+- Les guillemets simples (`'...'`) figent tout le texte à l'intérieur[^bash-single-quotes]. Chaque caractère garde sa valeur littérale, même `$`[^bash-single-quotes]. Ainsi, `echo '$VILLE'` affiche littéralement `$VILLE` et jamais `Kara Nord`. Tu ne peux même pas mettre un autre guillemet simple à l'intérieur, même précédé d'un `\`[^bash-single-quotes].
+- Les guillemets doubles (`"..."`) protègent les espaces et la plupart des caractères spéciaux, mais laissent `$` actif[^bash-double-quotes]. Bash remplace donc `"$VILLE"` par sa valeur, tout en gardant le texte entier en un seul bloc[^bash-double-quotes].
+
+Retiens cette règle simple : utilise des guillemets doubles dès que ton texte contient une variable. Garde les guillemets simples quand tu veux afficher un `$` ou un texte brut sans aucune interprétation.
+
+### Capturer la sortie d'une commande avec `$(...)`
+
+Souvent, la valeur d'une variable ne vient pas de toi, mais d'une commande. Par exemple, Koffi veut dater chaque export automatiquement avec `date +%Y-%m-%d`.
+
+La **substitution de commande** (*command substitution*) lance une commande dans un sous-shell. Elle remplace `$(commande)` par sa sortie standard (**stdout**), en retirant les sauts de ligne à la fin[^bash-cmd-sub]. Tu peux ensuite ranger ce texte dans une variable :
+
+```bash
+DATE_JOUR=$(date +%Y-%m-%d)
+```
+
+Là encore, entoure `"$(...)"` de guillemets doubles si tu l'utilises directement dans un argument de commande[^bash-cmd-sub]. Bash ne découpera alors pas la sortie sur les espaces[^bash-cmd-sub]. Tu croiseras parfois d'anciens scripts avec des accents graves (`` `date` ``), mais la forme `$(...)` est la syntaxe standard moderne[^bash-cmd-sub].
+
+### Lire les arguments passés au script
+
+Modifier le script à chaque livraison reste pénible. Il vaut mieux lui passer les informations directement sur la ligne de commande, comme `./fiche_lot.sh "Beurre brut" "Kara Nord"`.
+
+Bash range automatiquement ces valeurs dans des **paramètres positionnels** (*positional parameters*), numérotés à partir de 1[^bash-pos-params].
+
+- `$0` contient le nom du script tel qu'il a été lancé[^bash-special-params].
+- `$1` à `$9` contiennent les neuf premiers arguments[^bash-pos-params]. À partir du dixième argument, les accolades deviennent obligatoires : `${10}`[^bash-pos-params].
+- `$#` donne le nombre total d'arguments reçus par le script[^bash-special-params].
+- `"$@"` développe tous les arguments reçus un par un, chacun protégé par des guillemets doubles (`"$1" "$2" ...`)[^bash-special-params].
+
+L'écriture `"$@"` est précieuse pour garder les espaces intacts[^bash-special-params]. Si un argument vaut `"Beurre brut"`, `"$@"` ne le coupe pas en deux[^bash-special-params]. S'il n'y a aucun argument, `"$@"` disparaît sans laisser d'argument vide[^bash-special-params].
+
+### Demander une saisie avec `read`
+
+Quand le script s'adresse à une personne devant son clavier, les arguments ne suffisent pas toujours. La commande interne (`builtin`) `read` lit une ligne depuis **stdin** (l'entrée standard)[^bash-builtins]. Elle range ensuite cette ligne dans une variable[^bash-builtins].
+
+```bash
+read -r -p "Nom du produit : " PRODUIT
+```
+
+L'option `-p` affiche le message d'invite sans retour à la ligne, uniquement si l'entrée vient d'un terminal[^bash-builtins]. L'option `-r` empêche `\` (le **caractère d'échappement**, *escape character*) d'interpréter le caractère suivant[^bash-builtins]. Prends l'habitude d'écrire `read -r` à chaque fois. Si tu donnes plusieurs variables à `read`, bash découpe la ligne selon `$IFS`[^bash-builtins]. Le reste de la ligne va dans la dernière variable[^bash-builtins].
+
+### L'analogie du bordereau de livraison
+
+Imagine un bordereau de livraison à la coopérative de Kara. Chaque variable est une case nommée sur la feuille : `VILLE`, `PRODUIT`, `DATE_JOUR`. Les guillemets doubles forment une pochette plastique autour de la case. Ils gardent tous les mots ensemble, même avec des espaces. Les arguments `$1` et `$2` sont les informations dictées au portail quand le camion arrive.
+
+Cette image a une limite claire. Sur papier, un mot avec un espace ne se sépare pas tout seul. En bash, sans guillemets doubles, le shell découpe la valeur à chaque espace devant une commande.
+
+![Schéma de l'expansion en bash. Sans guillemets, la variable est découpée en deux mots. Avec guillemets doubles, elle reste un seul mot. Avec guillemets simples, le nom reste littéral. En bas, les entrées du script : substitution de commande, paramètres positionnels et saisie read.](./assets/variables-shell-schema.svg)
+
+<Exemple titre="Exemple 1 : affectation, guillemets et accolades">
+
+Koffi teste deux situations : une variable avec espace, puis l'ajout d'un suffixe de fichier. Il utilise `printf "[%s]\n"` pour afficher chaque argument reçu entre crochets sur sa ligne.
+
+```bash
+VILLE="Kara Nord"
+echo "Sans guillemets :"
+printf "[%s]\n" $VILLE
+echo "Avec guillemets doubles :"
+printf "[%s]\n" "$VILLE"
+echo "Avec guillemets simples :"
+printf '[%s]\n' '$VILLE'
+echo "Accolades :"
+LOT="kar01"
+echo "${LOT}_export.csv"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Sans guillemets :
+[Kara]
+[Nord]
+Avec guillemets doubles :
+[Kara Nord]
+Avec guillemets simples :
+[$VILLE]
+Accolades :
+kar01_export.csv
+```
+
+Sans guillemets, `printf` a reçu deux arguments distincts (`[Kara]` puis `[Nord]`). Entre guillemets doubles, la valeur reste entière (`[Kara Nord]`). Entre guillemets simples, `$VILLE` n'est pas remplacé du tout. Enfin, `${LOT}_export.csv` colle proprement `_export.csv` après la variable `LOT`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : script avec arguments et substitution de commande">
+
+Aïcha crée un script `fiche_lot.sh` qui reçoit le produit en `$1` et l'origine en `$2`. Le script capture aussi la date du jour avec `$(date +%Y-%m-%d)` et liste tous les arguments reçus grâce à `"$@"`.
+
+```bash
+cat << 'EOF' > /tmp/fiche_lot.sh
+#!/bin/bash
+DATE_JOUR=$(date +%Y-%m-%d)
+echo "Script : $0"
+echo "Arguments recus : $#"
+echo "Produit : $1"
+echo "Origine : $2"
+echo "Date : $DATE_JOUR"
+echo "Liste complete :"
+printf " - %s\n" "$@"
+EOF
+bash /tmp/fiche_lot.sh "Beurre brut" "Kara Nord"
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Script : /tmp/fiche_lot.sh
+Arguments recus : 2
+Produit : Beurre brut
+Origine : Kara Nord
+Date : 2026-12-23
+Liste complete :
+ - Beurre brut
+ - Kara Nord
+```
+
+`$0` contient le chemin du script appelé et `$#` compte bien 2 arguments. Grâce à `"$@"`, `"Beurre brut"` et `"Kara Nord"` restent chacun sur une seule ligne malgré leurs espaces. `DATE_JOUR` a capturé la date du jour sans avoir à la taper à la main.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : lire une saisie avec read -r">
+
+Pour un petit outil interactif d'étiquetage, Aïcha lit le nom d'un produit et son prix sur `stdin` avec `read -r`. Ici, `printf` simule les deux lignes saisies au clavier pour vérifier le comportement du script.
+
+```bash
+printf "Huile de karite\n4500\n" | {
+  read -r PRODUIT
+  read -r PRIX
+  echo "Fiche : $PRODUIT ($PRIX FCFA)"
+}
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Fiche : Huile de karite (4500 FCFA)
+```
+
+Chaque appel à `read -r` lit une ligne complète jusqu'au saut de ligne suivant. Dans un script lancé directement au terminal, tu peux ajouter `-p "Produit : "` pour afficher une question devant le curseur.
+
+</Exemple>
+
+<Erreur titre="NOM: command not found lors d'une affectation">
+
+**Symptôme :** Tu écris `NOM = "Kara"` et bash répond `NOM: command not found`.
+
+**Cause :** Bash interprète tout mot suivi d'un espace comme le nom d'une commande à exécuter[^bash-params]. Il cherche un programme appelé `NOM`.
+
+**Correction :** Retire les espaces de chaque côté du signe `=` :
+
+```bash
+NOM="Kara"
+```
+
+</Erreur>
+
+<Erreur titre="Deux dossiers créés au lieu d'un avec mkdir $DOSSIER">
+
+**Symptôme :** Tu exécutes `DOSSIER="Kara Nord"` puis `mkdir $DOSSIER`. Le terminal crée un dossier `Kara` et un dossier `Nord`.
+
+**Cause :** Sans guillemets doubles, bash découpe le résultat de `$DOSSIER` sur l'espace (*word splitting*) et passe deux arguments à `mkdir`[^bash-word-splitting].
+
+**Correction :** Entoure toujours la variable de guillemets doubles :
+
+```bash
+DOSSIER="Kara Nord"
+mkdir "$DOSSIER"
+```
+
+</Erreur>
+
+<MiniExercice id="variables-shell-1">
+
+Koffi exécute les trois commandes suivantes après avoir défini `LOT="beurre brut"`. Qu'affiche exactement chaque ligne, et combien d'arguments reçoit `printf` dans les deux premiers cas ?
+
+1. `printf "<%s>\n" $LOT`
+2. `printf "<%s>\n" "$LOT"`
+3. `echo '$LOT'`
+
+<Solution>
+
+1. `printf "<%s>\n" $LOT` affiche `<beurre>` puis `<brut>` sur deux lignes. Sans guillemets doubles, bash découpe la valeur sur l'espace et passe 2 arguments à `printf`.
+2. `printf "<%s>\n" "$LOT"` affiche `<beurre brut>` sur une seule ligne : les guillemets doubles bloquent le découpage en mots et transmettent 1 seul argument.
+3. `echo '$LOT'` affiche littéralement `$LOT`, car les guillemets simples empêchent toute expansion de variable.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="variables-shell-2">
+
+Écris un court script bash `export_lot.sh` qui reçoit un nom de produit en `$1`. Il capture la date du jour au format `AAAA-MM-JJ` avec `$(...)`. Ensuite, il affiche le nombre total d'arguments reçus, puis la ligne `Export <produit> le <date>`. Protège toutes les variables avec des guillemets doubles.
+
+<Solution>
+
+```bash
+#!/bin/bash
+PRODUIT="$1"
+DATE_JOUR=$(date +%Y-%m-%d)
+echo "Arguments recus : $#"
+echo "Export $PRODUIT le $DATE_JOUR"
+```
+
+Raisonnement : `$1` récupère le premier argument passé au script, même s'il contient des espaces grâce aux guillemets doubles. `DATE_JOUR=$(date +%Y-%m-%d)` exécute `date` et stocke sa sortie standard sans espace autour de `=`. `$#` compte les arguments reçus, et `"Export $PRODUIT le $DATE_JOUR"` insère les deux valeurs dans le message final.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Écris toujours `NOM="valeur"` sans aucun espace autour du signe `=`[^bash-params].
+- Entoure tes variables de guillemets doubles (`"$NOM"`, `"$1"`, `"$@"`) pour éviter le découpage sur espaces[^bash-word-splitting][^bash-double-quotes].
+- Les guillemets simples (`'...'`) laissent tout texte littéral, tandis que `"..."` autorise l'expansion de `$`[^bash-single-quotes][^bash-double-quotes].
+- Utilise `$(commande)` pour capturer la sortie standard d'une commande dans une variable[^bash-cmd-sub].
+- Lis les arguments d'un script avec `$1`, `$2`, `$#`, `"$@"` (`$0` donne le nom du script)[^bash-pos-params][^bash-special-params].
+- Lis une saisie clavier sur `stdin` avec `read -r`[^bash-builtins].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **caractère d'échappement** | *escape character* | Caractère (souvent `\` en bash) qui retire au caractère suivant son sens spécial pour le faire lire littéralement | — |
+| **paramètre positionnel** | *positional parameter* | Variable numérotée (`$1`, `$2`, …) qui reçoit automatiquement un argument passé au script lors de son lancement | — |
+| **stdin** | *standard input*, entrée standard | Flux d'entrée (descripteur 0) où une commande comme `read` lit ses données | « ès-té-dé-inn » |
+| **stdout** | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur 1), capturé par `$(...)` | « ès-té-dé-aout » |
+| **substitution de commande** | *command substitution* | Syntaxe `$(commande)` qui exécute une commande et remplace l'expression par sa sortie standard | — |
+| **variable shell** | *shell variable* | Variable définie dans la session ou le script en cours (`NOM="valeur"`), sans espace autour de `=` | — |
+| **word splitting** | découpage en mots | Opération par laquelle bash découpe le résultat d'une expansion non protégée sur les caractères de `$IFS` (espaces, tabulations, sauts de ligne) | « weurd spli-ting » |
+
+</Vocabulaire>
+
+[^bash-params]: Free Software Foundation, [« Shell Parameters (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Parameters.html) (anglais), consultée le 23 décembre 2026.
+[^bash-param-exp]: Free Software Foundation, [« Shell Parameter Expansion (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Shell-Parameter-Expansion.html) (anglais), consultée le 23 décembre 2026.
+[^bash-word-splitting]: Free Software Foundation, [« Word Splitting (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Word-Splitting.html) (anglais), consultée le 23 décembre 2026.
+[^bash-single-quotes]: Free Software Foundation, [« Single Quotes (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Single-Quotes.html) (anglais), consultée le 23 décembre 2026.
+[^bash-double-quotes]: Free Software Foundation, [« Double Quotes (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Double-Quotes.html) (anglais), consultée le 23 décembre 2026.
+[^bash-cmd-sub]: Free Software Foundation, [« Command Substitution (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Command-Substitution.html) (anglais), consultée le 23 décembre 2026.
+[^bash-pos-params]: Free Software Foundation, [« Positional Parameters (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Positional-Parameters.html) (anglais), consultée le 23 décembre 2026.
+[^bash-special-params]: Free Software Foundation, [« Special Parameters (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Special-Parameters.html) (anglais), consultée le 23 décembre 2026.
+[^bash-builtins]: Free Software Foundation, [« Bash Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bash-Builtins.html) (anglais), consultée le 23 décembre 2026.

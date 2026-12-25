@@ -1,0 +1,184 @@
+<Notion id="pipes" titre="Enchaîner des commandes avec |">
+
+À Lomé, Koffi et Aïcha préparent le site web d'une coopérative de karité basée à Kara. Leur dossier de projet contient déjà des dizaines de pages Markdown, des fiches produits et un petit script Python. Un matin, la présidente de la coopérative demande la liste de tous les tarifs publiés sur le site.
+
+Tu as déjà vu comment chercher des fichiers avec `find` et filtrer du texte avec `grep`. Tu sais aussi enregistrer un résultat dans un fichier avec `>`. Mais si Koffi lance `find . -name "*.md"`, des dizaines de lignes défilent. Il pourrait tout envoyer dans un fichier temporaire avec `>`, puis lancer `grep`, puis supprimer ce fichier. C'est lent et encombrant.
+
+Il existe une solution directe : relier deux commandes entre elles. Le résultat de la première nourrit aussitôt la seconde.
+
+### Comment un flux passe d'une commande à l'autre
+
+Chaque programme lancé dans ton **terminal** communique par trois canaux appelés des **flux** (*streams*). Le premier est l'entrée standard, notée **stdin** (*standard input*, descripteur 0). La commande y lit ses données[^bash-redirections]. Le deuxième est la sortie standard, notée `stdout` (*standard output*, descripteur 1). Elle y écrit son résultat normal[^bash-redirections]. Le troisième est la sortie d'erreur, notée `stderr` (*standard error*, descripteur 2). Il sert principalement aux messages d'erreur et diagnostics[^bash-redirections].
+
+Quand tu tapes `ls pages`, la commande écrit sur `stdout` et ton terminal affiche ce texte à l'écran. Mais quand tu places la barre verticale `|` entre deux commandes, tu crées un **pipe** (en français : tube)[^bash-pipelines]. Une suite de commandes reliées par `|` forme un **pipeline**[^bash-pipelines].
+
+Voici ce que fait le **shell** étape par étape quand tu valides `commande1 | commande2` :
+
+1. Avant d'appliquer d'éventuelles redirections de `commande1`, le shell crée un tube entre les deux commandes[^bash-pipelines].
+2. Il branche `stdout` de `commande1` sur `stdin` de `commande2`. La seconde commande lit ainsi ce que la première produit[^bash-pipelines].
+3. Le shell lance chaque commande du pipeline dans son propre sous-shell, donc dans un processus séparé[^bash-pipelines].
+4. Les deux programmes travaillent au fil de l'eau. Dès que `commande1` écrit une ligne, `commande2` la lit sans attendre de fichier sur le disque.
+5. Si le pipeline tourne au premier plan, le shell attend que toutes les commandes se terminent[^bash-pipelines].
+
+Pourquoi ne pas simplement utiliser un fichier temporaire ? D'abord, tu évites de remplir ton disque ou d'oublier de nettoyer des fichiers inutiles. Ensuite, les commandes travaillent en même temps. Si `find` cherche dans un grand dossier, `grep` commence déjà à filtrer les premiers chemins trouvés. Enfin, tu peux enchaîner trois, quatre ou cinq outils simples pour accomplir une tâche complexe en une seule ligne.
+
+Imagine une table de tri à la coopérative de Kara. Une première personne trie les noix de karité et les pose dans un panier. La deuxième personne attrape aussitôt ce panier pour peser les noix. Personne ne les range dans un sac en réserve entre deux étapes. C'est exactement le rôle du pipe : il évite le fichier intermédiaire.
+
+Cette image a une limite importante. À l'atelier, on peut poser le panier et faire une pause. Dans un pipeline Linux, si la commande de droite s'arrête, toute la chaîne s'interrompt aussitôt. C'est ce qui arrive quand tu appuies sur `q` pour quitter le lecteur `less`.
+
+![Schéma montrant comment le pipe | relie stdout de find au flux stdin de grep, puis vers less, tandis que stderr reste affiché à l'écran.](./assets/pipes-schema.svg)
+
+### Différence entre `|` et `>`, et le rôle de `tee`
+
+Les débutants confondent souvent `|` et `>`, car les deux déplacent `stdout`. Pourtant, leur destination est très différente :
+
+| Opérateur | Destination de `stdout` | Effet sur la suite | Exemple |
+| --- | --- | --- | --- |
+| `\|` | Vers le `stdin` d'une autre commande | Enchaîne un traitement sans créer de fichier[^bash-pipelines] | `ls pages \| grep "karite"` |
+| `>` | Vers un fichier sur le disque | Crée le fichier ou écrase son contenu s'il existe déjà[^bash-redirections] | `ls pages > liste.txt` |
+| `>>` | Vers un fichier sur le disque | Ajoute à la fin du fichier sans effacer l'existant[^bash-redirections] | `ls pages >> liste.txt` |
+
+Tu peux tout à fait combiner les deux sur la même ligne. Tu enchaînes plusieurs commandes avec `|`, puis tu enregistres le résultat final avec `>`. Par exemple, `ls pages | grep "karite" > liste-karite.txt` filtre d'abord les noms, puis écrit le résultat dans un fichier. Attention à l'ordre : la connexion du pipe se fait avant les redirections de `commande1`[^bash-pipelines]. Place donc toujours `>` sur la toute dernière commande de la chaîne.
+
+Et si tu veux sauvegarder un résultat dans un fichier **et** continuer la chaîne ? C'est le rôle de la commande `tee` (nommée d'après le raccord en T des plombiers). Elle lit `stdin` et copie le texte à la fois dans un fichier et sur `stdout`[^man-tee]. Par défaut, `tee` écrase le fichier s'il existe. Avec l'option `-a`, elle ajoute les lignes à la fin sans rien effacer[^man-tee].
+
+### Exemples sur le site de la coopérative
+
+Voici trois enchaînements progressifs dans le dossier du projet de Koffi et Aïcha (`karite-site/`).
+
+<Exemple titre="Exemple 1 : filtrer la liste des pages avec ls et grep">
+
+Aïcha veut voir uniquement les pages dont le nom contient `karite` dans le dossier `pages/`. Sans nom de fichier en mode non récursif, `grep` lit directement `stdin`[^man-grep].
+
+```bash
+ls pages | grep "karite"
+```
+
+```text
+beurre-karite.md
+savon-karite.md
+```
+
+Sortie relevée le 18 décembre 2026. `ls` envoie la liste des quatre fichiers de `pages/` dans le pipe. Ensuite, `grep` n'affiche que les deux lignes qui contiennent le motif[^man-grep].
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : fouiller l'arborescence avec find, filtrer et paginer avec less">
+
+Le projet grandit et compte maintenant des sous-dossiers. Koffi utilise `find` pour parcourir l'arborescence depuis le dossier courant `.`[^man-find]. Il filtre ensuite avec `grep`, puis envoie le résultat vers `less`. Contrairement à un éditeur, `less` démarre sans charger toute l'entrée, ce qui le rend rapide sur les gros flux[^man-less].
+
+```bash
+find . -name "*.md" | grep "karite"
+```
+
+```text
+./pages/beurre-karite.md
+./pages/savon-karite.md
+```
+
+Sortie relevée le 18 décembre 2026. Si la liste dépasse l'écran, ajoute `| less` : `find . -name "*.md" | grep "karite" | less`. Tu peux alors descendre avec `Espace` et quitter avec `q`.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : rassembler des tarifs, sauvegarder avec tee et afficher">
+
+Koffi veut répondre à la présidente de la coopérative. Il lit deux fiches produits avec `cat` et garde les lignes contenant `FCFA` avec `grep`. Il utilise ensuite `tee` pour sauvegarder la liste dans `tarifs.txt` tout en l'affichant à l'écran[^man-tee].
+
+```bash
+cat pages/beurre-karite.md pages/savon-karite.md | grep "FCFA" | tee tarifs.txt
+```
+
+```text
+Pot de 250 g : 2 500 FCFA
+Pot de 500 g : 4 500 FCFA
+Savon 100 g : 1 000 FCFA
+```
+
+Sortie relevée le 18 décembre 2026. Le résultat apparaît dans le terminal et est aussi écrit dans `tarifs.txt` grâce à `tee`. Si Koffi avait utilisé `>` à la place de `tee`, rien ne se serait affiché à l'écran.
+
+</Exemple>
+
+### Deux pièges fréquents avec les pipes
+
+<Erreur titre="Un fichier nommé grep apparaît au lieu de filtrer">
+
+**Symptôme :** Tu tapes `ls pages > grep "karite"`. La commande ne filtre rien, crée un fichier `grep` et affiche une erreur pour `"karite"` s'il n'existe pas.
+
+**Cause :** Tu as écrit `>` au lieu de `|`. Le shell interprète `>` comme une redirection de `stdout` vers un fichier[^bash-redirections]. Il crée (ou écrase) un fichier appelé `grep` pour y écrire la sortie de `ls`[^bash-redirections]. Il ne lance pas le programme `grep`, et passe `"karite"` comme argument à `ls`.
+
+**Correction :** Utilise `|` entre deux commandes : `ls pages | grep "karite"`. Réserve `>` uniquement à la toute fin si tu veux écrire dans un fichier.
+
+</Erreur>
+
+<Erreur titre="Les messages d'erreur traversent le pipe sans être filtrés">
+
+**Symptôme :** Tu tapes `ls dossier_inexistant | grep "karite"`. Le message `ls: cannot access 'dossier_inexistant': No such file or directory` s'affiche quand même à l'écran.
+
+**Cause :** L'opérateur `|` ne relie que `stdout` (flux 1) à `stdin` (flux 0)[^bash-pipelines]. Les erreurs passent par `stderr` (flux 2), qui reste branché sur ton écran. De plus, le code de retour d'un pipeline est celui de sa dernière commande, sauf avec `pipefail`[^bash-pipelines].
+
+**Correction :** Pour envoyer aussi `stderr` dans le pipe, utilise l'opérateur `|&`. C'est un raccourci pour `2>&1 |`[^bash-pipelines] :
+
+```bash
+ls dossier_inexistant |& grep "No such file"
+```
+
+</Erreur>
+
+### À toi de pratiquer
+
+<MiniExercice id="pipes-1">
+
+Tu es dans le dossier `karite-site/`. Tu veux lister tous les fichiers avec `find . -type f` et ne garder que ceux dont le chemin contient `savon`. Tu veux aussi afficher le résultat page par page avec `less`. Quelle commande tapes-tu ?
+
+<Solution>
+
+```bash
+find . -type f | grep "savon" | less
+```
+
+`find . -type f` liste tous les fichiers de l'arborescence sur `stdout`[^man-find]. Le premier `|` envoie cette liste vers `stdin` de `grep "savon"`, qui filtre les chemins[^man-grep]. Le second `|` transmet ces lignes à `less` pour les lire page par page[^man-less].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pipes-2">
+
+Koffi veut chercher toutes les lignes contenant `TODO` dans `pages/beurre-karite.md`. Il veut les ajouter à la fin de `todo.txt` sans l'effacer, tout en les affichant dans `less`. Quelle commande avec `tee` doit-il écrire ?
+
+<Solution>
+
+```bash
+grep "TODO" pages/beurre-karite.md | tee -a todo.txt | less
+```
+
+`grep "TODO" pages/beurre-karite.md` extrait les lignes correspondantes[^man-grep]. Ensuite, `tee -a todo.txt` ajoute ces lignes à la fin de `todo.txt` sans l'écraser, tout en les recopiant sur `stdout`[^man-tee]. Enfin, `|` transmet ce même flux à `less` pour l'affichage page par page[^man-less].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le **pipe** `|` connecte `stdout` (flux 1) d'une commande à `stdin` (flux 0) de la suivante, sans fichier intermédiaire[^bash-pipelines].
+- Chaque commande du pipeline tourne dans son propre sous-shell et lit les données au fil de l'eau[^bash-pipelines].
+- `>` écrit `stdout` dans un fichier (et l'écrase), alors que `|` envoie `stdout` vers une autre commande[^bash-redirections].
+- `tee` copie `stdin` à la fois dans un fichier et sur `stdout` pour continuer la chaîne (`tee -a` ajoute sans écraser)[^man-tee].
+- `|` ne capture pas `stderr` ; utilise `|&` si tu dois aussi traiter les erreurs dans le pipeline[^bash-pipelines].
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **pipe** | tube | Opérateur `\|` qui branche la sortie standard (`stdout`) d'une commande sur l'entrée standard (`stdin`) de la suivante | « païp » |
+| **pipeline** | chaîne de traitement | Suite de commandes reliées par `\|` (ou `\|&`) qui traitent un flux de données étape par étape | « paï-p-laïn » |
+| **stdin** | *standard input*, entrée standard | Flux d'entrée (descripteur 0) où une commande lit ses données quand aucun fichier n'est précisé | « ès-té-dé-inn » |
+
+</Vocabulaire>
+
+[^bash-pipelines]: Free Software Foundation (GNU), [« Pipelines (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Pipelines.html) (anglais), consultée le 18 décembre 2026.
+[^bash-redirections]: Free Software Foundation (GNU), [« Redirections (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Redirections.html) (anglais), consultée le 18 décembre 2026.
+[^man-tee]: Canonical Ltd. / GNU Coreutils, [« Ubuntu Manpage: tee - read from standard input and write to standard output and files »](https://manpages.ubuntu.com/manpages/noble/en/man1/tee.1.html) (anglais), consultée le 18 décembre 2026.
+[^man-grep]: Canonical Ltd. / GNU Grep, [« Ubuntu Manpage: grep, egrep, fgrep, rgrep - print lines that match patterns »](https://manpages.ubuntu.com/manpages/noble/en/man1/grep.1.html) (anglais), consultée le 18 décembre 2026.
+[^man-less]: Canonical Ltd. / Mark Nudelman, [« Ubuntu Manpage: less - opposite of more »](https://manpages.ubuntu.com/manpages/noble/en/man1/less.1.html) (anglais), consultée le 18 décembre 2026.
+[^man-find]: Canonical Ltd. / GNU Findutils, [« Ubuntu Manpage: find - search for files in a directory hierarchy »](https://manpages.ubuntu.com/manpages/noble/en/man1/find.1.html) (anglais), consultée le 18 décembre 2026.

@@ -1,0 +1,71 @@
+# Tableau des faits — a-quoi-sert
+
+Pour chaque phrase sourcée : les deux faits de la source citée les plus proches. Vérifie que la phrase ne dit pas plus que la citation (verbe, condition, pays, version).
+
+| # | Phrase de la leçon | Renvoi | Fait | Citation | Proximité |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Il repère la parenthèse qui va avec une autre et décale les lignes tout seul. | `vscode-why` | f16 | Visual Studio Code combines the simplicity of a source code editor with powerful developer tooling, like IntelliSense code completion and debugging. | 0% |
+| | |  | f17 | With support for hundreds of languages, VS Code helps you be instantly productive with syntax highlighting, bracket-matching, auto-indentation, box-selection, snippets, and more. | 0% |
+| 2 | On peut aussi lui ajouter des modules complémentaires, qu'il appelle des extensions. | `vscode-why` | f19 | Customize every feature to your liking and install any number of third-party extensions. | 22% |
+| | |  | f18 | VS Code has support for Git so you can work with source control without leaving the editor including viewing pending changes diffs. | 11% |
+| 3 | Il est gratuit, pour un usage privé comme professionnel. | `vscode-faq` | f20 | Yes, VS Code is free for private or commercial use. | 60% |
+| | |  | f31 | You can also use VS Code without AI features. To hide the built-in AI features, see Remove AI features from VS Code. | 0% |
+| 4 | On peut l'utiliser sans elles, et même les masquer. | `vscode-faq` | f31 | You can also use VS Code without AI features. To hide the built-in AI features, see Remove AI features from VS Code. | 75% |
+| | |  | f20 | Yes, VS Code is free for private or commercial use. | 0% |
+| 5 | On l'appelle aussi ligne de commande ou console. | `ubuntu-ligne-commande` | f27 | The Linux command line is a text interface to your computer. Often referred to as the shell, terminal, console, prompt or various other names, it can give the appearance of being complex and confusing to use. | 80% |
+| | |  | f28 | Yet the ability to copy and paste commands from a website, combined with the power and flexibility the command line offers, means that using it may be essential when trying to follow instructions online | 40% |
+| 6 | D'abord, le texte consomme très peu de ressources : c'est une des raisons pour lesquelles on l'utilise encore beaucoup. | `ubuntu-ligne-commande` | f29 | This speed and efficiency is one reason why this text interface is still widely used today. | 50% |
+| | |  | f30 | Compared with graphics, text is very light on resources. | 25% |
+| 7 | On peut suivre des instructions trouvées en ligne en collant leurs commandes : c'est pourquoi le terminal peut devenir indispensable. | `ubuntu-ligne-commande` | f28 | Yet the ability to copy and paste commands from a website, combined with the power and flexibility the command line offers, means that using it may be essential when trying to follow instructions online | 31% |
+| | |  | f27 | The Linux command line is a text interface to your computer. Often referred to as the shell, terminal, console, prompt or various other names, it can give the appearance of being complex and confusing to use. | 15% |
+| 8 | VS Code en contient un, intégré, qui sait lancer les mêmes commandes, par exemple. | `vscode-terminal` | f21 | Visual Studio Code includes a full-featured integrated terminal that starts at the root of your workspace. It provides integration with the editor to support features like links and error detection. The integrated termi… | 50% |
+| 9 | Python : exécuter Python est un langage de programmation puissant et facile à apprendre. | `python-tutoriel` | f1 | Python est un langage de programmation puissant et facile à apprendre. | 86% |
+| | |  | f2 | L'interpréteur Python et sa vaste bibliothèque standard sont disponibles librement, sous forme de sources ou de binaires, pour toutes les plateformes majeures depuis le site Internet https://www.python.org/ et peuvent ê… | 14% |
+| 10 | Sans nom de fichier, il attend tes ordres un par un, en mode interactif. | `python-interpreteur` | f6 | lorsqu'il est appelé avec l'entrée standard connectée à un périphérique tty, il lit et exécute les commandes de façon interactive ; lorsqu'il est appelé avec un nom de fichier en argument ou avec un fichier comme entrée… | 33% |
+| 11 | Il n'y a pas de compilation, cette étape qui traduit d'abord tout le programme avant de pouvoir le lancer. | `python-mise-en-bouche` | f4 | Python est un langage interprété, ce qui peut vous faire gagner un temps considérable pendant le développement de vos programmes car aucune compilation ni édition de liens n'est nécessaire. L'interpréteur peut être util… | 10% |
+| | |  | f3 | Lorsqu'on travaille beaucoup sur ordinateur, on finit souvent par vouloir automatiser certaines tâches : par exemple, effectuer une recherche et un remplacement sur un grand nombre de fichiers de texte ; ou renommer et … | 0% |
+| 12 | Python marche sous Windows, sous macOS et sous Unix, la famille de systèmes dont Linux est un lointain descendant. | `python-mise-en-bouche` | f5 | Python est plus facile à utiliser et il vous aidera à terminer plus rapidement votre travail, que ce soit sous Windows, macOS ou Unix. | 50% |
+| | |  | f4 | Python est un langage interprété, ce qui peut vous faire gagner un temps considérable pendant le développement de vos programmes car aucune compilation ni édition de liens n'est nécessaire. L'interpréteur peut être util… | 8% |
+| 13 | Python marche sous Windows, sous macOS et sous Unix, la famille de systèmes dont Linux est un lointain descendant. | `ubuntu-ligne-commande` | f33 | Linux is a sort-of-descendent of Unix. | 25% |
+| | |  | f27 | The Linux command line is a text interface to your computer. Often referred to as the shell, terminal, console, prompt or various other names, it can give the appearance of being complex and confusing to use. | 8% |
+| 14 | Son interpréteur est disponible librement sur python.org, pour toutes les grandes plateformes. | `python-tutoriel` | f2 | L'interpréteur Python et sa vaste bibliothèque standard sont disponibles librement, sous forme de sources ou de binaires, pour toutes les plateformes majeures depuis le site Internet https://www.python.org/ et peuvent ê… | 75% |
+| | |  | f1 | Python est un langage de programmation puissant et facile à apprendre. | 12% |
+| 15 | La documentation cite deux exemples : remplacer un mot dans des centaines de fichiers texte, ou renommer et ranger des photos. | `python-mise-en-bouche` | f3 | Lorsqu'on travaille beaucoup sur ordinateur, on finit souvent par vouloir automatiser certaines tâches : par exemple, effectuer une recherche et un remplacement sur un grand nombre de fichiers de texte ; ou renommer et … | 42% |
+| | |  | f4 | Python est un langage interprété, ce qui peut vous faire gagner un temps considérable pendant le développement de vos programmes car aucune compilation ni édition de liens n'est nécessaire. L'interpréteur peut être util… | 0% |
+| 16 | Sans outil, on recopie souvent ses fichiers dans un autre dossier, au mieux avec la date dans le nom. | `progit-gestion-version` | f11 | La méthode courante pour la gestion de version est généralement de recopier les fichiers dans un autre répertoire (peut-être avec un nom incluant la date dans le meilleur des cas). | 78% |
+| | |  | f8 | Un gestionnaire de version est un système qui enregistre l’évolution d’un fichier ou d’un ensemble de fichiers au cours du temps de manière à ce qu’on puisse rappeler une version antérieure d’un fichier à tout moment. | 11% |
+| 17 | Tu peux ainsi rappeler n'importe quelle version antérieure. | `progit-gestion-version` | f8 | Un gestionnaire de version est un système qui enregistre l’évolution d’un fichier ou d’un ensemble de fichiers au cours du temps de manière à ce qu’on puisse rappeler une version antérieure d’un fichier à tout moment. | 43% |
+| | |  | f10 | Utiliser un VCS signifie aussi généralement que si vous vous trompez ou que vous perdez des fichiers, vous pouvez facilement revenir à un état stable. | 29% |
+| 18 | Il montre aussi ce qui a changé, et quand. | `progit-gestion-version` | f9 | Il vous permet de ramener un fichier à un état précédent, de ramener le projet complet à un état précédent, de visualiser les changements au cours du temps, de voir qui a modifié quelque chose qui pourrait causer un pro… | 25% |
+| | |  | f10 | Utiliser un VCS signifie aussi généralement que si vous vous trompez ou que vous perdez des fichiers, vous pouvez facilement revenir à un état stable. | 25% |
+| 19 | Si tu te trompes ou si tu perds un fichier, tu peux en général revenir facilement à un état stable. | `progit-gestion-version` | f10 | Utiliser un VCS signifie aussi généralement que si vous vous trompez ou que vous perdez des fichiers, vous pouvez facilement revenir à un état stable. | 89% |
+| | |  | f9 | Il vous permet de ramener un fichier à un état précédent, de ramener le projet complet à un état précédent, de visualiser les changements au cours du temps, de voir qui a modifié quelque chose qui pourrait causer un pro… | 22% |
+| 20 | Il est libre et open source : son code est public, et tu peux l'utiliser sans payer. | `git-accueil` | f15 | Git is a free and open source distributed version control system | 38% |
+| 21 | À ce moment, il prend une photo de l'état de ton projet, un instantané. | `progit-rudiments` | f14 | À chaque fois que vous validez ou enregistrez l’état du projet dans Git, il prend effectivement un instantané du contenu de votre espace de travail à ce moment et enregistre une référence à cet instantané. | 83% |
+| | |  | f12 | La plupart des opérations de Git ne nécessitent que des fichiers et ressources locaux — généralement aucune information venant d’un autre ordinateur du réseau n’est nécessaire. | 0% |
+| 22 | La plupart de ses opérations n'ont besoin que des fichiers de ton PC, sans connexion à un autre ordinateur. | `progit-rudiments` | f12 | La plupart des opérations de Git ne nécessitent que des fichiers et ressources locaux — généralement aucune information venant d’un autre ordinateur du réseau n’est nécessaire. | 88% |
+| | |  | f13 | Cela signifie aussi qu’il y a très peu de choses que vous ne puissiez réaliser si vous n’êtes pas connecté ou hors VPN. | 12% |
+| 23 | Hors connexion, il reste très peu de choses que Git ne sait pas faire. | `progit-rudiments` | f13 | Cela signifie aussi qu’il y a très peu de choses que vous ne puissiez réaliser si vous n’êtes pas connecté ou hors VPN. | 67% |
+| | |  | f12 | La plupart des opérations de Git ne nécessitent que des fichiers et ressources locaux — généralement aucune information venant d’un autre ordinateur du réseau n’est nécessaire. | 11% |
+| 24 | Et VS Code sait parler à Git : tu peux voir tes changements sans quitter l'éditeur. | `vscode-why` | f18 | VS Code has support for Git so you can work with source control without leaving the editor including viewing pending changes diffs. | 44% |
+| | |  | f16 | Visual Studio Code combines the simplicity of a source code editor with powerful developer tooling, like IntelliSense code completion and debugging. | 11% |
+| 25 | Tu n'as pas à gérer de machine virtuelle à part, ni à redémarrer sur un autre système. | `wsl-presentation` | f22 | Le sous-système Windows pour Linux (WSL) est une fonctionnalité de Windows qui vous permet d’exécuter un environnement Linux sur votre machine Windows, sans avoir besoin d’une machine virtuelle distincte ou d’un double … | 38% |
+| | |  | f32 | WSL 2 est le type de distribution par défaut lors de l’installation d’une distribution Linux. WSL 2 utilise la technologie de virtualisation pour exécuter un noyau Linux à l’intérieur d’une machine virtuelle utilitaire … | 25% |
+| 26 | En coulisses, WSL 2, le mode par défaut, utilise une petite machine virtuelle légère, que Windows gère pour toi. | `wsl-presentation` | f32 | WSL 2 est le type de distribution par défaut lors de l’installation d’une distribution Linux. WSL 2 utilise la technologie de virtualisation pour exécuter un noyau Linux à l’intérieur d’une machine virtuelle utilitaire … | 50% |
+| | |  | f22 | Le sous-système Windows pour Linux (WSL) est une fonctionnalité de Windows qui vous permet d’exécuter un environnement Linux sur votre machine Windows, sans avoir besoin d’une machine virtuelle distincte ou d’un double … | 33% |
+| 27 | Microsoft l'a conçu pour les développeurs qui veulent utiliser Windows et Linux en même temps. | `wsl-presentation` | f23 | WSL est conçu pour offrir une expérience transparente et productive aux développeurs qui souhaitent utiliser Windows et Linux en même temps. | 80% |
+| | |  | f22 | Le sous-système Windows pour Linux (WSL) est une fonctionnalité de Windows qui vous permet d’exécuter un environnement Linux sur votre machine Windows, sans avoir besoin d’une machine virtuelle distincte ou d’un double … | 20% |
+| 28 | Avec WSL, tu installes une distribution Linux (une variante de Linux), comme Ubuntu. | `wsl-presentation` | f24 | Utilisez WSL pour installer et exécuter différentes distributions Linux, telles que Ubuntu, Debian, Kali, etc. | 57% |
+| | |  | f26 | Installez des logiciels supplémentaires à l’aide de votre propre gestionnaire de package de distribution GNU/Linux. | 43% |
+| 29 | Python y tourne, comme les outils en ligne de commande de Linux. | `wsl-presentation` | f25 | Langages : NodeJS, JavaScript, Python, Ruby, C/C++, C# & F#, Rust, Go, etc. | 71% |
+| | |  | f24 | Utilisez WSL pour installer et exécuter différentes distributions Linux, telles que Ubuntu, Debian, Kali, etc. | 29% |
+| 30 | Il est déjà présent dans Windows et s'ouvre depuis le menu Démarrer. | `ms-powershell-demarrer` | f34 | Ouvrez le menu Démarrer , tapez Windows PowerShell, sélectionnez Windows PowerShell, puis ouvrez. | 71% |
+| 31 | C'est l'interpréteur Python qui exécute un fichier, quand on le lui demande. | `python-interpreteur` | f6 | lorsqu'il est appelé avec l'entrée standard connectée à un périphérique tty, il lit et exécute les commandes de façon interactive ; lorsqu'il est appelé avec un nom de fichier en argument ou avec un fichier comme entrée… | 38% |
+
+## Termes en gras absents du glossaire
+
+- aucun
+
+## Sorties de commande sans date de relevé
+
+- aucune

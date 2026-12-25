@@ -1,0 +1,164 @@
+---
+id: "0.1"
+chapitre: 14
+titre: "Les erreurs"
+parcours: "00-fondations"
+objectifs: [O5]
+prerequis: ["0.0"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-17
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O5** — gérer les erreurs et les cas limites avec des exceptions (après les fichiers au chapitre 13).
+- Lire un traceback Python de bas en haut en exploitant la pile d'appels et les repères `~` et `^`.
+- Attraper une erreur précise avec `try` et `except` sans jamais écrire de `except:` nu.
+- Enchaîner plusieurs clauses `except` du plus spécifique au plus général ou les regrouper entre parenthèses.
+- Séparer la suite du traitement avec `else` et garantir le nettoyage avec `finally`.
+- Signaler une donnée invalide dès l'entrée avec `raise` et relancer une exception active après journalisation.
+- Relier ou masquer l'erreur d'origine avec `raise ... from err` et `raise ... from None`.
+- Créer tes propres exceptions métier en dérivant d'`Exception` et poser des assertions internes avec `assert`.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 13 du module `0.1` (conditions, boucles, collections, fonctions, fichiers et `with`).
+- Aucun téléchargement : tout ce chapitre tourne hors ligne avec Python 3.11+ (moins de 200 Mo de RAM).
+
+</Prerequis>
+
+<Pourquoi>
+
+Jusqu'ici, la moindre erreur de saisie ou de donnée arrêtait ton script d'un coup. À Bobo-Dioulasso, Mariam gère les lots d'une coopérative de karité. À Dakar, Abidjan, Bouaké et Lomé, Fatou, Aminata, Moussa et Koffi tiennent des caisses, des stocks et des livraisons. Dans leurs programmes, un client tape parfois du texte au lieu d'un nombre. Un produit manque dans un dictionnaire, ou un solde Mobile Money ne couvre pas le retrait.
+
+Tu ne peux pas empêcher ces imprévus d'arriver, mais tu peux décider comment ton code y réagit. Ce quatorzième chapitre t'apprend à maîtriser les erreurs en huit leçons :
+
+- leçon 1 : lire un traceback de bas en haut pour trouver la vraie cause ;
+- leçon 2 : attraper une erreur attendue avec `try` et `except` ;
+- leçon 3 : gérer plusieurs exceptions et les ordonner du plus précis au plus général ;
+- leçon 4 : isoler le succès avec `else` et garantir le nettoyage avec `finally` ;
+- leçon 5 : lever une exception tôt avec `raise` ou la relancer après journalisation ;
+- leçon 6 : enchaîner deux erreurs avec `from err` ou masquer l'origine avec `from None` ;
+- leçon 7 : créer tes propres exceptions métier en héritant d'`Exception` ;
+- leçon 8 : vérifier tes invariants internes avec `assert` sans remplacer la validation des entrées.
+
+</Pourquoi>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="Lire le traceback par le haut">
+
+**Symptôme** : tu vois `File "karite_lot.py", line 17, in <module>` tout en haut. Tu cherches alors un bug ligne 17, pourtant juste.
+
+**Cause** : Python affiche `Traceback (most recent call last):` avec l'appel ancien en haut. Le point exact du plantage est tout en bas (leçon 1).
+
+**Correction** : commence toujours par la toute dernière ligne (type et message). Lis ensuite la dernière frame juste au-dessus. Remonte seulement si la fonction a reçu une mauvaise valeur.
+
+</Erreur>
+
+<Erreur titre="Écrire un except: nu qui complique Ctrl+C et cache les bugs">
+
+**Symptôme** : ton programme ignore `Ctrl+C` dans une boucle. Ou bien il affiche « Saisie invalide » malgré une faute de frappe.
+
+**Cause** : une clause `except:` sans type équivaut à `except BaseException:`. Elle attrape tout, y compris `KeyboardInterrupt` et `NameError` (leçon 2).
+
+**Correction** : indique toujours le type précis attendu, comme `except ValueError:`. Garde aussi le bloc `try` le plus court possible.
+
+</Erreur>
+
+<Erreur titre="Une clause except précise ne s'exécute jamais">
+
+**Symptôme** : tu as écrit `except FileNotFoundError:` ou `except KeyError:`. Pourtant, ton bloc de secours ne tourne jamais quand l'erreur survient.
+
+**Cause** : une classe parente (`OSError`, `LookupError` ou `Exception`) est placée plus haut. Elle intercepte donc l'erreur en premier (leçon 3).
+
+**Correction** : classe les clauses `except` du plus spécifique au plus général (`FileNotFoundError` avant `OSError`, `KeyError` avant `LookupError`). Place `Exception` en dernier.
+
+</Erreur>
+
+<Erreur titre="Un return dans finally écrase le résultat et masque les erreurs">
+
+**Symptôme** : ta fonction renvoie toujours la valeur écrite dans `finally`. Cela arrive même quand `try` a réussi ou qu'une erreur devait remonter.
+
+**Cause** : `finally` s'exécute toujours avant de quitter la fonction. Son `return` remplace la valeur précédente et efface toute erreur en attente (leçon 4).
+
+**Correction** : ne mets jamais `return`, `break` ni `continue` dans `finally`. Réserve ce bloc au nettoyage et place `return` dans `try` ou `else`.
+
+</Erreur>
+
+<Erreur titre="assert (condition, message) ne déclenche jamais d'erreur">
+
+**Symptôme** : Python affiche `SyntaxWarning: assertion is always true, perhaps remove parentheses?`. Il laisse ensuite passer un test faux sans lever `AssertionError`.
+
+**Cause** : les parenthèses autour de `(condition, message)` créent un tuple à deux éléments. Tout tuple non vide est vrai en Python (leçon 8).
+
+**Correction** : retire les parenthèses extérieures et écris `assert condition, message`. Pour valider une entrée externe, utilise plutôt `if ...: raise ValueError(...)`.
+
+</Erreur>
+
+<Resume>
+
+- Lis un traceback de bas en haut : d'abord la dernière ligne, puis la dernière frame. Repère enfin les signes `~` et `^`.
+- Protège uniquement la ligne risquée dans `try`. Nomme l'exception précise après `except` et utilise `as err` pour lire le détail.
+- Enchaîne plusieurs `except` du plus précis au plus général (`FileNotFoundError` avant `OSError`), ou regroupe-les entre parenthèses.
+- Place la suite du cas normal dans `else` et le nettoyage dans `finally`, sans jamais mettre `return` dans `finally`.
+- Valide les entrées dès le début avec `raise TypeError(...)` ou `raise ValueError(...)`. Utilise `raise` nu dans `except` pour relancer l'erreur active.
+- Ajoute `from err` pour garder la cause directe dans `__cause__`, ou `from None` pour masquer une erreur interne inutile.
+- Crée des exceptions métier en héritant d'`Exception` (jamais `BaseException`), nommées en `CapWords` avec le suffixe `Error`.
+- Réserve `assert` aux invariants internes (supprimés avec `-O`) et garde `if ...: raise` pour toute donnée externe.
+- Passe maintenant aux exercices `0.1-ex60` à `0.1-ex63`, puis au QCM du chapitre pour valider ces notions.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| `__cause__` | *dunder cause* | Attribut d'une exception contenant la cause directe définie explicitement avec `raise ... from err` | « deun-deur kôz » |
+| `__context__` | *dunder context* | Attribut d'une exception contenant l'erreur précédente qui était en cours de traitement (`except`, `finally`, `with`) lorsqu'une nouvelle exception a été levée | « deun-deur kon-tèkst » |
+| action de nettoyage (l', f.) | *clean-up action* | Opération placée dans `finally` (ou gérée par `with`) pour libérer une ressource ou remettre un état au propre à la fin d'un traitement | — |
+| `assert` | — | Instruction Python qui vérifie une condition interne et lève `AssertionError` si elle est fausse (ignorée avec l'option `-O`) | « a-seurt » |
+| assertion (l', f.) | *assertion* | Condition qu'un programme tient pour vraie à un point précis de son exécution pour détecter un bug interne | — |
+| `AssertionError` (la) | échec d'assertion | Exception levée par Python lorsqu'une instruction `assert` échoue en mode normal | « a-seur-cheune-è-reur » |
+| attribut (l', m.) | *attribute* | Donnée attachée à un objet en Python, lue avec un point (`err.missing`) | — |
+| `BaseException` (la) | — | Classe de base de toutes les exceptions en Python, dont dérivent `Exception` ainsi que des cas spéciaux comme `KeyboardInterrupt` et `SystemExit` | « béïss-èk-sèp-cheune » |
+| `CapWords` | *PascalCase*, *CamelCase* | Convention de nommage PEP 8 qui met une majuscule au début de chaque mot sans tiret bas, utilisée pour les noms de classes et d'exceptions (`InsufficientBalanceError`) | « kap-weurdz » |
+| chaînage d'exceptions (le) | *exception chaining* | Mécanisme par lequel Python relie une nouvelle exception à l'erreur précédente via `__context__` (implicite) ou `__cause__` (`raise ... from err`), ou masque l'affichage du contexte (`raise ... from None`) | — |
+| clause (la) | *clause* | Partie d'une instruction composée formée d'un en-tête (mot-clé + deux-points) et d'un bloc indenté | — |
+| `context manager` (le) | gestionnaire de contexte | Objet qui implémente `__enter__()` et `__exit__()` pour encadrer l'exécution d'un bloc `with` et libérer automatiquement une ressource à la sortie | « kon-tèkst ma-na-djeur » |
+| `except` | — | Mot-clé Python qui introduit un bloc exécuté lorsqu'une exception du type indiqué survient dans le `try` qui précède | « èk-sèpt » |
+| exception (l', f.) | *exception* | Erreur détectée pendant l'exécution d'un programme Python (`TypeError`, `NameError`, `ZeroDivisionError`) | — |
+| `Exception` (la) | — | Classe de base de toutes les exceptions non fatales en Python (dont dérivent `OSError`, `LookupError`, `ValueError`), à distinguer de `BaseException` | « èk-sèp-cheune » |
+| exception active (l', f.) | *active exception* | Exception en cours de traitement dans un bloc `except`, qui peut être relancée telle quelle avec `raise` sans argument | — |
+| exception personnalisée (l', f.) | *user-defined exception*, *custom exception* | Classe d'erreur créée par le programmeur en dérivant d'`Exception` pour signaler et attraper un cas métier précis | — |
+| `finally` | — | Mot-clé Python qui introduit une clause de nettoyage toujours exécutée à la sortie d'un bloc `try`, qu'une exception ou un `return` survienne ou non | « faï-na-li » |
+| `frame` (la) | cadre d'appel | Bloc d'un traceback correspondant à un appel de fonction (ou au module), indiquant le fichier, le numéro de ligne, le nom de la fonction et la ligne exécutée | « frèïm » |
+| gestionnaire d'exception (le) | *exception handler* | Clause `except` et son bloc de code chargés de réagir à un type d'exception précis | — |
+| `IndentationError` (l', f.) | erreur d'indentation | Exception (sous-classe de `SyntaxError`) levée avant l'exécution quand l'indentation d'un script est invalide | — |
+| `IndexError` (la) | erreur d'indice | Exception levée par Python quand on demande un indice hors des limites d'une chaîne ou d'une liste | « in-dèks-è-reur » |
+| `KeyboardInterrupt` (la) | interruption clavier | Exception levée par Python quand l'utilisateur interrompt l'exécution au clavier (en général `Ctrl+C`) | « ki-bord in-teu-reupt » |
+| `KeyError` (la) | erreur de clé | Exception levée par Python quand on tente d'accéder à une clé absente dans un dictionnaire (`d[cle]`) | « ki-è-reur » |
+| `LookupError` (la) | erreur de recherche | Exception de base dont héritent `KeyError` et `IndexError` quand une clé ou un indice est introuvable | « louk-eup-è-reur » |
+| `OSError` (la) | erreur système | Exception levée par Python lorsqu'une opération système ou d'entrée/sortie échoue (fichier introuvable, permission refusée, disque plein) | « o-ès-è-reur » |
+| `PermissionError` (la) | erreur de permission | Exception (sous-classe d'`OSError`) levée lorsqu'une opération échoue faute de droits d'accès suffisants (par exemple sur un fichier ou dossier) | « peur-mi-cheune-è-reur » |
+| pile d'appels (la) | *call stack* | Suite ordonnée des appels de fonctions en cours d'exécution, affichée dans un traceback de l'appel le plus ancien (en haut) au plus récent (en bas) | — |
+| `raise` | — | Mot-clé Python qui interrompt l'exécution en cours pour lever une exception (ou relancer l'exception active dans un bloc `except`) | « rèïz » |
+| `RuntimeError` (la) | erreur d'exécution | Exception levée par Python quand une erreur survient pendant l'exécution d'une opération impossible, par exemple un `raise` nu sans exception active | « reune-taïm-è-reur » |
+| sous-classe (la) | *subclass* | Classe plus précise qui hérite du comportement d'une classe parente (par exemple `DailyLimitError` qui dérive de `MobileMoneyError`) | — |
+| `SyntaxError` (la) | erreur de syntaxe | Erreur que Python lève quand le code ne respecte pas la syntaxe ; rien ne s'exécute | « sin-taks-è-reur » |
+| `SystemExit` (la) | sortie système | Exception (sous-classe de `BaseException`) levée quand un programme demande son arrêt avec `sys.exit()` | « sis-tèm-èg-zit » |
+| traceback (le) | trace d'appels | Liste des appels de fonctions affichée par Python juste avant une erreur, à lire de bas en haut | « trèïss-bak » |
+| `try` | — | Mot-clé Python qui délimite le bloc de code surveillé dont les exceptions peuvent être attrapées par `except` | « traï » |
+| `TypeError` (la) | erreur de type | Exception levée par Python quand une opération ou une fonction reçoit une valeur d'un type incompatible | « taïp-è-reur » |
+| `ValueError` (la) | erreur de valeur | Exception levée quand un argument a le bon type mais une valeur invalide (`int("12.5")`) | « va-liou-è-reur » |
+| `ZeroDivisionError` (la) | division par zéro | Exception levée par Python quand on tente de diviser par zéro (`/`, `//` ou `%`) | « zi-ro di-vi-jeun è-reur » |
+
+</Vocabulaire>

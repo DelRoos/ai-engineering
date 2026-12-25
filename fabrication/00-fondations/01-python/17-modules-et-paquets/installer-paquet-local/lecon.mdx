@@ -1,0 +1,267 @@
+<Notion id="installer-paquet-local" titre="Installer ton propre paquet en mode développement">
+
+À Korhogo, dans le nord de la Côte d'Ivoire, Awa code des outils Python pour sa coopérative d'anacarde. Elle a rangé ses fonctions de calcul et de facturation dans un package propre, avec un fichier `__init__.py`. Tant qu'elle lance ses scripts depuis la racine du projet, tout fonctionne. Mais dès qu'elle exécute un script depuis un autre dossier, Python affiche `ModuleNotFoundError`. Modifier `sys.path` à la main dans chaque fichier devient vite fragile. Un chemin écrit en dur casse dès qu'un collègue clone le projet dans un autre dossier. De plus, tu dois répéter cette astuce dans chaque script et chaque test. Comment rendre son package accessible partout, comme une bibliothèque installée avec `pip`, tout en le modifiant ?
+
+La solution est simple. Tu déclares ton projet dans un fichier `pyproject.toml`, puis tu l'installes avec `pip install -e .`.
+
+### Décrire ton projet avec `pyproject.toml`
+
+Pour que `pip` installe ton dossier, il lui faut une fiche d'identité à la racine du projet. En Python moderne, cette fiche s'appelle un **pyproject.toml** (fichier de configuration standardisé du projet)[^pypa-pyproject]. Les outils de packaging, les linters et les type checkers lisent ce fichier[^pypa-pyproject].
+
+Le fichier `pyproject.toml` utilise le format TOML. C'est un format texte lisible avec des sections entre crochets, appelées tables. Pour un paquet installable, deux tables sont essentielles : `[build-system]` et `[project]`[^pypa-pyproject].
+
+La table `[build-system]` est fortement recommandée[^pypa-pyproject]. Elle indique le moteur qui construit le paquet (`build-backend`) et les dépendances de construction (`requires`)[^pypa-pyproject]. Avec l'outil `setuptools`, tu indiques par exemple `setuptools.build_meta` comme moteur de construction.
+
+La table `[project]` regroupe les métadonnées de base du projet[^pypa-pyproject]. Trois champs sont essentiels dès le début :
+
+- `name` : le nom de distribution du paquet. Ce champ est obligatoire et ne peut pas être dynamique[^pypa-pyproject]. Il accepte lettres ASCII, chiffres, `_`, `-` et `.`, sans séparateur au début ou à la fin[^pypa-pyproject].
+- `version` : le numéro de version du projet, par exemple `"0.1.0"`. Ce champ est obligatoire, sauf s'il est déclaré dynamique[^pypa-pyproject].
+- `requires-python` : la version minimale de Python acceptée, par exemple `">=3.11"`[^pypa-pyproject].
+
+Tu peux aussi lister des bibliothèques externes dans `dependencies`. La table `[project.scripts]` sert enfin à déclarer des commandes terminal[^pypa-pyproject].
+
+### Choisir la structure `src layout`
+
+Une fois `pyproject.toml` prêt, comment organiser tes dossiers ? Deux organisations existent : la structure à plat et le **src layout** (structure avec dossier source séparé)[^pypa-src-layout].
+
+Dans une structure à plat (souvent appelée *flat layout*), ton package Python vit directement à la racine du projet[^pypa-src-layout]. Il côtoie alors `pyproject.toml` et `README.md`[^pypa-src-layout]. Cette disposition semble simple, mais elle cache un piège. Par défaut, Python place le dossier courant (ou celui du script) au début de `sys.path`[^pypa-src-layout]. Il peut donc importer ta copie locale au lieu du paquet installé[^pypa-src-layout]. De plus, en mode développement, des fichiers de la racine comme `README.md` risquent d'être exposés sur le chemin d'import[^pypa-src-layout].
+
+Dans un **src layout**, tu places le code importable dans un sous-dossier nommé `src/`[^pypa-src-layout]. Dans `src/`, tu crées le dossier de ton package Python avec un fichier `__init__.py` (même vide)[^pypa-packaging-projects]. Ce fichier permet à Python de reconnaître le dossier comme un package régulier[^pypa-packaging-projects]. Par convention, le nom du dossier devrait correspondre au nom du projet, avec `_` au lieu de `-`[^pypa-packaging-projects]. Cela simplifie la configuration[^pypa-packaging-projects]. Par exemple, le projet `korhogo-tools` place son code dans `src/korhogo_tools/__init__.py`.
+
+Avec le `src layout`, Python ne peut plus importer ton code par hasard depuis la racine[^pypa-src-layout]. Tu es obligé d'installer le paquet pour l'importer[^pypa-src-layout]. Tu testes donc toujours le paquet réellement installé, et seuls les fichiers de `src/` sont importables[^pypa-src-layout].
+
+### Installation classique ou mode développement (`editable install`)
+
+Tu peux installer un projet local avec `pip` depuis la racine du dossier (où vit `pyproject.toml`)[^pip-local-installs]. Deux méthodes existent[^pip-local-installs].
+
+La première méthode est l'installation classique : `python -m pip install .` (le point `.` désigne le dossier courant)[^pip-local-installs]. Ici, `pip` construit le paquet et copie ses fichiers dans `site-packages`. Si tu modifies ensuite une fonction dans `src/korhogo_tools/`, Python exécute encore l'ancienne copie. Pour voir tes changements, tu dois relancer l'installation. Cette méthode convient aux tests en intégration continue (CI) et au déploiement[^pip-local-installs].
+
+La seconde méthode est l'**editable install** (installation en mode développement) : `python -m pip install -e .`[^pip-local-installs]. L'option `-e` signifie *editable*. Au lieu de copier les fichiers, `pip` relie directement ton dossier `src/` au chemin d'import de Python[^pip-local-installs]. Concrètement, le moteur de construction génère un fichier de configuration de chemin, que `pip` installe dans `site-packages`[^pypa-src-layout]. Quand tu écris `import korhogo_tools`, Python suit ce chemin et charge directement tes fichiers dans `src/korhogo_tools/`.
+
+Imagine ton cahier de recettes à la coopérative. Avec `pip install .`, tu photocopies le cahier et tu ranges la copie dans l'armoire. Si tu corriges le cahier, la photocopie reste figée. Avec `pip install -e .`, tu poses dans l'armoire une fiche qui renvoie vers le cahier ouvert sur la table. Toute rature sur ton cahier est aussitôt visible. Cette image a une limite. Si tu changes la couverture ou ajoutes un onglet (les métadonnées), la fiche ne suit pas seule.
+
+En mode développement, tu ne relances pas `pip install -e .` après chaque modification de code Python[^pip-local-installs]. En revanche, tu dois la relancer si les métadonnées de `pyproject.toml` changent[^pip-local-installs]. C'est le cas pour la version, les dépendances ou les scripts dans `[project.scripts]`[^pip-local-installs]. Note aussi que des écarts peuvent exister entre installation classique et éditable selon le moteur de construction[^pip-local-installs]. Pense donc à tester aussi l'installation classique avant de distribuer un paquet[^pip-local-installs].
+
+![Schéma comparant l'installation classique pip install . (copie figée dans site-packages) et l'installation en mode développement pip install -e . (lien direct vers src/ avec effet immédiat)](./assets/installer-paquet-local-schema.svg)
+
+<Exemple titre="Exemple 1 : créer une structure src/ layout et lire son pyproject.toml">
+
+```python title="create_src_layout.py"
+import tempfile
+import tomllib
+from pathlib import Path
+
+PYPROJECT_CONTENT = """\
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "korhogo-tools"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+"""
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    # Écriture du fichier pyproject.toml à la racine
+    pyproject_path = root / "pyproject.toml"
+    pyproject_path.write_text(PYPROJECT_CONTENT, encoding="utf-8")
+
+    # Création du dossier src/korhogo_tools avec __init__.py
+    pkg_dir = root / "src" / "korhogo_tools"
+    pkg_dir.mkdir(parents=True)
+    (pkg_dir / "__init__.py").write_text("", encoding="utf-8")
+    (pkg_dir / "pricing.py").write_text(
+        "def bag_total(count: int, price: int) -> int:\n"
+        "    return count * price\n",
+        encoding="utf-8",
+    )
+
+    # Lecture et vérification du fichier TOML avec tomllib (Python 3.11+)
+    config = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+    print("Projet :", config["project"]["name"])
+    print("Version :", config["project"]["version"])
+    print("Moteur :", config["build-system"]["build-backend"])
+    print("Init existe :", (pkg_dir / "__init__.py").exists())
+```
+
+```text
+Projet : korhogo-tools
+Version : 0.1.0
+Moteur : setuptools.build_meta
+Init existe : True
+```
+
+Ce script crée l'arborescence dans un dossier temporaire et lit `pyproject.toml` avec `tomllib` (intégré depuis Python 3.11). La fonction `tomllib.loads()` transforme le texte TOML en dictionnaire Python. Tu peux ainsi vérifier les clés `[project]` et `[build-system]`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : installer le paquet local dans un environnement virtuel">
+
+Dans ton terminal Ubuntu (WSL), place-toi d'abord dans un dossier `~/projets/korhogo-tools` contenant `pyproject.toml` et `src/korhogo_tools/__init__.py` (comme à l'Exemple 1). Crée un environnement virtuel avec `python3 -m venv .venv`, active-le, puis lance l'installation en mode développement :
+
+{/* ne pas exécuter : commandes terminal d'installation pip dans un environnement virtuel */}
+
+```bash
+cd ~/projets/korhogo-tools
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+```
+
+```text
+Obtaining file:///.../korhogo-tools
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: korhogo-tools
+  Building editable for korhogo-tools (pyproject.toml): started
+  Building editable for korhogo-tools (pyproject.toml): finished with status 'done'
+  …
+Successfully built korhogo-tools
+Installing collected packages: korhogo-tools
+Successfully installed korhogo-tools-0.1.0
+```
+
+La sortie ci-dessus est un extrait réel (relevé le 17 décembre 2026 avec `pip` 25.1.1). Sur Windows natif sans WSL, active l'environnement avec `.venv\Scripts\Activate.ps1` sous PowerShell (ou `activate.bat` sous Invite de commandes) et lance `py -m pip install -e .`[^pip-local-installs]. L'étape `Installing build dependencies` télécharge `setuptools` dans un environnement de construction temporaire sans l'ajouter à ton `.venv`.
+
+Une fois le paquet installé, teste-le depuis un autre répertoire comme `/tmp`. Si `import korhogo_tools` réussit sans modifier `sys.path`, ton installation fonctionne. Tu peux alors exécuter `pytest` ou tes scripts de facturation depuis n'importe où.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : vérifier la cohérence d'un projet avant l'installation">
+
+```python title="check_package_layout.py"
+import tempfile
+import tomllib
+from pathlib import Path
+
+
+def validate_src_layout(project_root: Path) -> list[str]:
+    """Vérifie la présence de pyproject.toml et du dossier src/ correspondant."""
+    errors: list[str] = []
+    pyproject = project_root / "pyproject.toml"
+    if not pyproject.is_file():
+        return ["Fichier pyproject.toml manquant à la racine."]
+
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    project_name = data.get("project", {}).get("name", "")
+    if not project_name:
+        errors.append("Champ [project].name manquant dans pyproject.toml.")
+        return errors
+
+    # Remplacement des tirets par des tirets bas pour le nom du dossier Python
+    package_name = project_name.replace("-", "_")
+    init_file = project_root / "src" / package_name / "__init__.py"
+    if not init_file.is_file():
+        errors.append(f"Fichier introuvable : src/{package_name}/__init__.py")
+    return errors
+
+
+with tempfile.TemporaryDirectory() as tmp_dir:
+    root = Path(tmp_dir)
+    (root / "pyproject.toml").write_text(
+        '[project]\nname = "bouake-coop"\nversion = "0.1.0"\n',
+        encoding="utf-8",
+    )
+    (root / "src" / "bouake_coop").mkdir(parents=True)
+    (root / "src" / "bouake_coop" / "__init__.py").write_text("", encoding="utf-8")
+    print("Erreurs projet valide :", validate_src_layout(root))
+
+    # Cas d'erreur : fichier __init__.py manquant
+    (root / "src" / "bouake_coop" / "__init__.py").unlink()
+    print("Erreurs __init__.py manquant :", validate_src_layout(root))
+```
+
+```text
+Erreurs projet valide : []
+Erreurs __init__.py manquant : ['Fichier introuvable : src/bouake_coop/__init__.py']
+```
+
+La fonction `validate_src_layout()` contrôle deux règles simples. Elle vérifie la présence de `pyproject.toml` et la correspondance entre `bouake-coop` et `src/bouake_coop/__init__.py`.
+
+</Exemple>
+
+<Erreur titre="ERROR: ... does not appear to be a Python project: neither 'setup.py' nor 'pyproject.toml' found.">
+
+**Symptôme** : quand tu lances `pip install -e .`, `pip` refuse d'installer le projet. Il affiche `neither 'setup.py' nor 'pyproject.toml' found` (ou, sur d'anciennes versions, `File 'setup.py' or 'setup.cfg' not found`).
+
+**Cause** : tu as lancé la commande depuis un mauvais dossier (comme `src/`). Ou bien `pyproject.toml` est absent, ou ton `pip` est trop ancien.
+
+**Correction** : vérifie avec `ls` que `pyproject.toml` est dans ton dossier courant. Mets à jour `pip` avec `python -m pip install --upgrade pip`, puis relance `python -m pip install -e .`.
+
+</Erreur>
+
+<Erreur titre="Les modifications dans le code ne changent rien à l'exécution">
+
+**Symptôme** : tu modifies une fonction dans `src/korhogo_tools/`, mais Python exécute encore l'ancienne version.
+
+**Cause** : tu as installé le paquet avec `pip install .` (sans `-e`), ce qui a figé une copie dans `site-packages`. Ou alors tu as oublié d'activer ton environnement virtuel.
+
+**Correction** : active ton environnement virtuel et lance `python -m pip install -e .` depuis la racine. Cela remplace la copie figée par un lien vers `src/`.
+
+</Erreur>
+
+<MiniExercice id="installer-paquet-local-1">
+
+Tu crées un outil nommé `odienne-stock` dans `pyproject.toml`, avec une structure `src layout`. Quel doit être le chemin exact de son fichier `__init__.py` depuis la racine du projet ?
+
+<Solution>
+
+Le chemin exact doit être `src/odienne_stock/__init__.py`.
+
+Raisonnement : dans un `src layout`, le code importable est placé dans `src/`. Les tirets (`-`) du nom `odienne-stock` deviennent des tirets bas (`_`) pour le dossier du package (`odienne_stock`).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="installer-paquet-local-2">
+
+Complète la fonction `has_valid_metadata(config: dict) -> bool` pour qu'elle renvoie `True` seulement si `config` contient :
+
+1. une table `build-system` avec les clés `requires` et `build-backend` ;
+2. une table `project` avec les clés `name` et `version`.
+
+```python
+def has_valid_metadata(config: dict) -> bool:
+    # À compléter
+    pass
+```
+
+<Solution>
+
+```python
+def has_valid_metadata(config: dict) -> bool:
+    """Vérifie les clés minimales de build-system et project."""
+    build = config.get("build-system", {})
+    project = config.get("project", {})
+    has_build = "requires" in build and "build-backend" in build
+    has_project = "name" in project and "version" in project
+    return has_build and has_project
+```
+
+Raisonnement : `.get(..., {})` évite une `KeyError` si une table manque. L'opérateur `in` vérifie ensuite que les clés obligatoires existent dans chaque table.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le fichier `pyproject.toml` décrit ton paquet avec les tables `[build-system]` et `[project]`.
+- Le `src layout` range ton package dans `src/nom_paquet/` pour éviter d'importer par erreur le dossier courant.
+- `pip install -e .` réalise une *editable install* : il relie `src/` à Python sans copier les fichiers.
+- Tu ne relances `pip install -e .` que si les métadonnées de `pyproject.toml` changent (version, dépendances, scripts).
+
+</Notion>
+
+[^pypa-pyproject]: Python Packaging Authority (PyPA), [« Writing your pyproject.toml - Python Packaging User Guide »](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) (anglais), consultée le 17 décembre 2026.
+[^pypa-src-layout]: Python Packaging Authority (PyPA), [« src layout vs flat layout - Python Packaging User Guide »](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/) (anglais), consultée le 17 décembre 2026.
+[^pypa-packaging-projects]: Python Packaging Authority (PyPA), [« Packaging Python Projects - Python Packaging User Guide »](https://packaging.python.org/en/latest/tutorials/packaging-projects/) (anglais), consultée le 17 décembre 2026.
+[^pip-local-installs]: The pip developers, [« Local project installs - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/topics/local-project-installs/) (anglais), consultée le 17 décembre 2026.

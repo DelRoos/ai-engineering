@@ -1,0 +1,231 @@
+<Notion id="requirements" titre="Noter ses dépendances : requirements.txt">
+
+À Lomé, Kafui termine un script Python qui calcule les marges d'une coopérative de maïs en FCFA. Dans son **environnement virtuel** (*virtual environment*, un Python isolé pour le projet), elle a installé deux bibliothèques utiles. Elle pousse son code sur Git pour son collègue Kodjo, basé à Kara. Quand Kodjo lance le script sur son ordinateur, Python affiche `ModuleNotFoundError`. Comment partager la liste exacte des outils nécessaires pour que le projet tourne chez lui ?
+
+Tu pourrais penser à envoyer tout le dossier `.venv` sur Git. C'est une mauvaise idée pour deux raisons. Ce dossier peut être très lourd, ce qui coûte cher sur un forfait mobile. De plus, il contient des fichiers liés au système et aux chemins du PC de Kafui. À la place, les développeurs partagent une recette en texte : le fichier **requirements.txt**[^pip-req-file-format].
+
+Ce fichier joue le rôle d'une liste de courses précise pour préparer un plat. Au lieu d'expédier les ingrédients déjà cuisinés par colis, tu envoies la fiche avec chaque produit. Ton collègue achète alors exactement les mêmes au marché de Kara. Cette image a deux limites. Le fichier ne garantit pas la disponibilité en ligne, et il ne fixe pas la version de Python.
+
+![Schéma du cycle de reproductibilité : 1 PC de Kafui avec .venv actif, flèche pip freeze vers 2 requirements.txt partagé sur Git, flèche pip install -r vers 3 PC de Kodjo avec un .venv identique](./assets/requirements-schema.svg)
+
+### Qu'est-ce qu'un fichier `requirements.txt` ?
+
+Un fichier `requirements.txt` est un fichier texte ordinaire. Il rassemble les arguments à passer à `pip install`[^pip-req-file-format][^pip-user-guide]. Le nom `requirements.txt` est une convention répandue, même si `pip` accepte un autre nom[^pip-req-file-format]. Par défaut, `pip` lit ce fichier avec l'encodage UTF-8 (le standard qui gère les accents)[^pip-req-file-format].
+
+Chaque ligne de dépendance indique un **package** (code réutilisable installé avec `pip`) à installer, avec ou sans version[^pip-req-file-format]. Tu peux y ajouter des notes pour ton équipe avec le symbole `#`. Toute ligne qui commence par `#` est ignorée par `pip`[^pip-req-file-format]. Un espace suivi de `#` en milieu de ligne transforme aussi la suite en commentaire[^pip-req-file-format].
+
+Un fichier `requirements.txt` peut aussi inclure un autre fichier de dépendances grâce à l'option `-r`[^pip-req-file-format]. Par exemple, une équipe garde parfois un fichier principal et un fichier séparé pour les tests.
+
+### Capturer son environnement avec `pip freeze`
+
+Écrire la liste à la main prend du temps et risque d'oublier un outil. Une fois ton projet testé dans son environnement virtuel, demande à `pip` de dresser l'inventaire. La commande `pip freeze` affiche les packages installés dans l'environnement actif, au format `requirements.txt`[^pip-freeze].
+
+```bash
+python3 -m pip freeze > requirements.txt
+```
+
+Sur Windows natif, tu peux utiliser `py -m pip freeze > requirements.txt`[^pip-freeze]. Sous Ubuntu dans WSL, utilise `python3 -m pip freeze > requirements.txt` une fois l'environnement activé. Le chevron `>` enregistre la sortie du terminal dans `requirements.txt`. Si le fichier existe déjà, son contenu est remplacé.
+
+La commande trie les packages par ordre alphabétique sans tenir compte des majuscules[^pip-freeze]. Surtout, `pip freeze` ne note pas seulement les bibliothèques que tu as installées toi-même. Il fige aussi toutes leurs **dépendances transitives** (*transitive dependencies*, les packages nécessaires à tes bibliothèques)[^pip-repeatable-installs].
+
+Par défaut, `pip freeze` exclut les outils de base qui gèrent les paquets eux-mêmes. Sur Python 3.12 et plus récent, seul `pip` est omis. Sur Python 3.11 et antérieur, `pip`, `setuptools`, `wheel` et `distribute` sont exclus. Pour tout inclure dans ta capture, ajoute l'option `--all`. Retiens enfin que `pip freeze` décrit uniquement l'état installé, sans calculer de résolution de conflits entre versions[^pip-freeze].
+
+<Exemple titre="Exemple 1 : analyser un fichier requirements.txt en Python">
+
+```python title="inspect_requirements.py"
+# Contenu simule d'un fichier requirements.txt
+req_content = """
+# Dependances du projet cooperative
+httpx==0.27.2  # client reseau
+rich>=13.7.0
+python-dotenv~=1.0.1
+"""
+
+parsed = []
+for raw_line in req_content.splitlines():
+    stripped = raw_line.strip()
+    if not stripped or stripped.startswith("#"):
+        continue
+    # Retirer un commentaire en milieu de ligne (espace suivi de #)
+    clean_line = stripped.split(" #", maxsplit=1)[0].strip()
+    parsed.append(clean_line)
+
+print("Paquets detectes :", len(parsed))
+for item in parsed:
+    print("-", item)
+```
+
+```text
+Paquets detectes : 3
+- httpx==0.27.2
+- rich>=13.7.0
+- python-dotenv~=1.0.1
+```
+
+Ce script reproduit la première étape de lecture : ignorer les lignes vides et les commentaires `#`. Sur un vrai fichier lu avec `open()`, tu retrouverais la même liste de lignes actives.
+
+</Exemple>
+
+### Comprendre les spécificateurs de version : `==`, `>=` et `~=`
+
+Sans précision de version, `pip` télécharge la version stable la plus récente disponible[^pip-install]. Six mois plus tard, une nouvelle version majeure peut casser ton script. Pour éviter cette surprise, ajoute un opérateur de version après le nom du package.
+
+- `==` (égalité stricte) : impose exactement la version demandée, par exemple `httpx==0.27.2`[^pypa-version-specifiers]. Cette pratique s'appelle le **pinning** (épinglage de version)[^pip-repeatable-installs]. Elle protège ton application contre les bugs ou incompatibilités d'une mise à jour imprévue[^pip-repeatable-installs].
+- `>=` (version minimale) : accepte la version indiquée ou une version plus récente, comme `rich>=13.7.0`[^pypa-version-specifiers]. C'est utile pour exiger une fonctionnalité récente tout en acceptant les évolutions suivantes.
+- `~=` (version compatible) : autorise les mises à jour sans changer le dernier niveau verrouillé[^pypa-version-specifiers]. Ce niveau est le numéro majeur pour `~=X.Y`, et le numéro mineur pour `~=X.Y.Z`[^pypa-version-specifiers]. Écrire `~=2.2` équivaut à `>=2.2, ==2.*` : `2.5` passe, mais `3.0` est refusée[^pypa-version-specifiers]. Écrire `~=1.4.5` équivaut à `>=1.4.5, ==1.4.*` : `1.4.9` passe, mais `1.5.0` est refusée[^pypa-version-specifiers].
+
+Tu peux combiner plusieurs conditions avec une virgule, par exemple `rich>=13.0, <14.0`. La virgule agit comme un `ET` logique : la version doit respecter toutes les clauses[^pypa-version-specifiers]. Attention : n'utilise jamais `~=` avec un seul chiffre comme `~=1`[^pypa-version-specifiers].
+
+<Exemple titre="Exemple 2 : choisir la bonne version selon le spécificateur">
+
+```python title="version_matcher.py"
+# Versions disponibles simulees (majeur, mineur, correctif)
+available = [(1, 3, 2), (1, 4, 0), (1, 4, 5), (1, 5, 0), (2, 0, 0)]
+
+
+def filter_exact(versions, target):
+    # Simule l'operateur ==
+    return [v for v in versions if v == target]
+
+
+def filter_minimum(versions, minimum):
+    # Simule l'operateur >=
+    return [v for v in versions if v >= minimum]
+
+
+def filter_compatible(versions, base):
+    # Simule ~= X.Y.Z : >= X.Y.Z et meme (X, Y)
+    major, minor, _ = base
+    return [v for v in versions if v >= base and v[0] == major and v[1] == minor]
+
+
+print("== (1, 4, 0) :", filter_exact(available, (1, 4, 0)))
+print(">= (1, 4, 0) :", filter_minimum(available, (1, 4, 0)))
+print("~= (1, 4, 0) :", filter_compatible(available, (1, 4, 0)))
+```
+
+```text
+== (1, 4, 0) : [(1, 4, 0)]
+>= (1, 4, 0) : [(1, 4, 0), (1, 4, 5), (1, 5, 0), (2, 0, 0)]
+~= (1, 4, 0) : [(1, 4, 0), (1, 4, 5)]
+```
+
+Cette comparaison montre pourquoi le choix de l'opérateur compte. Avec `==`, seule `(1, 4, 0)` est retenue. Avec `>=`, la version `(2, 0, 0)` passe aussi, avec un risque d'incompatibilité. Avec `~=`, tu profites du correctif `(1, 4, 5)` sans passer à `(1, 5, 0)`.
+
+</Exemple>
+
+### Réinstaller un environnement sur un autre PC
+
+Revenons à Kodjo à Kara. Pour faire tourner le projet de Kafui, il suit trois étapes dans son terminal.
+
+1. Il récupère le dépôt et crée un environnement virtuel neuf dans le dossier du projet.
+2. Il active cet environnement virtuel.
+3. Il installe toutes les dépendances du fichier en une commande[^pip-user-guide] :
+
+```bash
+python3 -m pip install -r requirements.txt
+```
+
+Sous Windows natif, la commande devient `py -m pip install -r requirements.txt`[^pip-user-guide]. Le drapeau `-r` indique à `pip` de lire les packages dans le fichier donné[^pip-user-guide]. Si le fichier vient de `pip freeze`, Kodjo obtient les mêmes versions exactes que Kafui. Cela inclut toutes les dépendances transitives[^pip-repeatable-installs].
+
+Cette méthode évite le classique « ça marche sur mon PC ». Elle économise aussi du forfait mobile en évitant de réparer un environnement cassé à tâtons. Vérifie toujours que ton environnement virtuel est activé avant de lancer `pip install -r`. Sinon, `pip` risque d'installer les paquets dans le Python global du système.
+
+### `requirements.txt` ou `pyproject.toml` : lequel choisir ?
+
+Tu as déjà rencontré **pyproject.toml** pour configurer un projet Python. Sa table `[project]` permet aussi de lister les dépendances d'un package dans `dependencies`[^pypa-writing-pyproject]. Pourquoi existe-t-il donc deux fichiers ?
+
+Ils ne répondent pas au même besoin. Le fichier `pyproject.toml` décrit les besoins minimaux d'un package réutilisable que d'autres projets vont installer[^pypa-install-requires-vs-req]. On y met des bornes souples comme `>=` pour éviter des conflits de versions[^pypa-install-requires-vs-req]. Quand quelqu'un installe ton package avec `pip`, `pip` lit les métadonnées de `pyproject.toml`, jamais un `requirements.txt` embarqué dans le projet[^pip-user-guide].
+
+À l'inverse, `requirements.txt` décrit souvent un environnement complet prêt à être déployé pour une application[^pypa-install-requires-vs-req]. On y fige toutes les versions avec `==` pour obtenir des installations identiques partout[^pypa-install-requires-vs-req][^pip-repeatable-installs]. Tu peux combiner les deux : `pyproject.toml` pour les besoins directs, et `requirements.txt` pour figer l'environnement.
+
+<Erreur titre="pip freeze liste des dizaines de paquets inconnus">
+
+Symptôme : après `python3 -m pip freeze > requirements.txt`, le fichier contient 60 paquets inconnus.
+
+Cause : ton environnement virtuel n'était pas activé. La commande a capturé tous les paquets installés globalement sur ta machine.
+
+Correction : active d'abord l'environnement virtuel (`source .venv/bin/activate` sous Ubuntu/WSL, `.venv\Scripts\Activate.ps1` sous PowerShell). Vérifie son chemin avec `which python3` (ou `where.exe python`). Relance ensuite `python3 -m pip freeze > requirements.txt` sous Ubuntu/WSL, ou `py -m pip freeze > requirements.txt` sous Windows.
+
+</Erreur>
+
+<Erreur titre="pip install -r échoue avec une erreur sur ~=1">
+
+Symptôme : `pip install -r requirements.txt` s'arrête avec le message `ERROR: Invalid requirement: 'rich~=1'`.
+
+Cause : selon la spécification officielle, l'opérateur `~=` interdit les versions à un seul segment comme `~=1`[^pypa-version-specifiers].
+
+Correction : écris au moins deux segments, par exemple `rich~=13.0` ou `rich~=13.7.0`.
+
+</Erreur>
+
+<MiniExercice id="requirements-1">
+
+Écris une fonction `parse_requirement(line)` qui prend une ligne de `requirements.txt` contenant au plus un spécificateur simple (`==`, `>=` ou `~=`). Elle ignore les espaces autour et les commentaires `#` (en début de ligne ou après un espace). Elle renvoie `None` si la ligne est vide. Sinon, elle renvoie `(name, spec)` où `spec` est la contrainte (ou `""`). Teste-la sur `"httpx==0.27.2 # client"`, `"pytest"` et `"  # commentaire"`.
+
+<Solution>
+
+Ignore d'abord la ligne si elle est vide ou commence par `#`. Retire ensuite un éventuel commentaire ` #` en milieu de ligne, puis cherche l'opérateur parmi `==`, `>=` et `~=`.
+
+```python title="parse_requirement.py"
+def parse_requirement(line):
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#"):
+        return None
+    # Supprimer un commentaire en milieu de ligne (espace suivi de #)
+    clean = stripped.split(" #", maxsplit=1)[0].strip()
+    for op in ("==", ">=", "~="):
+        if op in clean:
+            name, version = clean.split(op, maxsplit=1)
+            return name.strip(), op + version.strip()
+    return clean, ""
+
+
+print(parse_requirement("httpx==0.27.2 # client"))
+print(parse_requirement("pytest"))
+print(parse_requirement("  # commentaire"))
+```
+
+```text
+('httpx', '==0.27.2')
+('pytest', '')
+None
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="requirements-2">
+
+Pour ces trois situations, choisis le bon fichier (`requirements.txt` ou `pyproject.toml`) et le bon opérateur (`==`, `>=` ou `~=`):
+
+1. Tu déploies une application de facturation à Abidjan et tu veux le même comportement qu'en local.
+2. Tu publies une bibliothèque de calcul de dates pour d'autres développeurs qui ont déjà leurs propres outils.
+3. Tu notes une dépendance dans `requirements.txt` en voulant les correctifs de la branche `2.3.x`, sans passer à `2.4.0`.
+
+<Solution>
+
+1. `requirements.txt` avec `==` : pour une application déployée, le pinning fige chaque paquet et ses dépendances transitives.
+2. `pyproject.toml` (`[project].dependencies`) avec `>=` (ou `~=` avec deux segments) : un package réutilisable doit rester souple.
+3. `~=2.3.0` : cette clause équivaut à `>=2.3.0, ==2.3.*`, ce qui accepte `2.3.1` mais bloque `2.4.0`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- On ne partage jamais le dossier `.venv` : on partage le fichier texte **requirements.txt** en UTF-8.
+- `python3 -m pip freeze > requirements.txt` enregistre les paquets installés et leurs **dépendances transitives** avec `==`.
+- `python3 -m pip install -r requirements.txt` recrée l'environnement à l'identique dans un environnement virtuel neuf.
+- `==` fige une version exacte (**pinning**), `>=` fixe un minimum et `~=` autorise les mises à jour compatibles.
+- `requirements.txt` décrit un environnement complet figé, tandis que `pyproject.toml` déclare les dépendances souples d'un package.
+
+</Notion>
+
+[^pip-req-file-format]: The pip developers, [« Requirements File Format - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/reference/requirements-file-format/) (anglais), consultée le 18 décembre 2026.
+[^pip-freeze]: The pip developers, [« pip freeze - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/cli/pip_freeze/) (anglais), consultée le 18 décembre 2026.
+[^pip-user-guide]: The pip developers, [« User Guide - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/user_guide/) (anglais), consultée le 18 décembre 2026.
+[^pip-install]: The pip developers, [« pip install - pip documentation v26.3 »](https://pip.pypa.io/en/stable/cli/pip_install/) (anglais), consultée le 18 décembre 2026.
+[^pip-repeatable-installs]: The pip developers, [« Repeatable Installs - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/topics/repeatable-installs/) (anglais), consultée le 18 décembre 2026.
+[^pypa-version-specifiers]: Python Packaging Authority (PyPA), [« Version specifiers - Python Packaging User Guide »](https://packaging.python.org/en/latest/specifications/version-specifiers/) (anglais), consultée le 18 décembre 2026.
+[^pypa-install-requires-vs-req]: Python Packaging Authority (PyPA), [« install_requires vs requirements files - Python Packaging User Guide »](https://packaging.python.org/en/latest/discussions/install-requires-vs-requirements/) (anglais), consultée le 18 décembre 2026.
+[^pypa-writing-pyproject]: Python Packaging Authority (PyPA), [« Writing your pyproject.toml - Python Packaging User Guide »](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) (anglais), consultée le 18 décembre 2026.

@@ -1,0 +1,242 @@
+<Notion id="config-git" titre="Configurer Git">
+
+À Lomé, Koffi et Aïcha construisent ensemble le site de la coopérative de karité de Kara. La semaine dernière, Aïcha a écrasé par erreur les modifications de Koffi. Ils décident donc d'installer Git sur leurs ordinateurs. Koffi crée un dossier, ajoute un premier fichier et lance sa première sauvegarde. Mais Git s'arrête net et refuse d'enregistrer quoi que ce soit.
+
+Pourquoi ce blocage ? Avant d'enregistrer la moindre modification, Git exige de savoir qui tu es et comment tu travailles.
+
+### Dire à Git qui tu es : `user.name` et `user.email`
+
+Chaque **commit** (enregistrement de modifications dans l'historique) grave le nom et l'adresse e-mail de son auteur[^pro-git-setup][^git-config-doc]. Cette signature est permanente dans l'historique du projet[^pro-git-setup]. Quand plusieurs personnes travaillent sur le même site, chacun sait ainsi qui a modifié quel fichier.
+
+Sans cette identité, Git refuse de créer un commit. Pour la définir une seule fois pour tous tes projets, tu utilises l'outil `git config` avec l'option `--global`[^pro-git-setup] :
+
+```bash
+git config --global user.name "Koffi Mensah"
+git config --global user.email "koffi@karite-kara.tg"
+```
+
+L'option `--global` applique ces valeurs à tout ton compte utilisateur sur cet ordinateur[^pro-git-setup]. Tu n'as donc pas besoin de les retaper à chaque nouveau projet[^pro-git-setup]. Les variables `user.name` et `user.email` alimentent ensuite automatiquement les champs d'auteur de chaque commit[^git-config-doc].
+
+### Choisir sa branche par défaut et son éditeur
+
+Deux autres réglages rendent ton quotidien plus simple dès le premier jour.
+
+D'abord, quand tu crées un **dépôt** (*repository*, dossier suivi par Git), Git crée une **branche** (*branch*, ligne de travail). Historiquement, cette branche s'appelait `master`[^pro-git-setup]. Depuis la version 2.28, Git te laisse choisir le nom initial avec le paramètre `init.defaultBranch`[^pro-git-setup][^git-config-doc]. Pour remplacer `master`, Pro Git propose `main`[^pro-git-setup] :
+
+```bash
+git config --global init.defaultBranch main
+```
+
+Ensuite, certaines commandes comme `git commit` ouvrent parfois un éditeur de texte pour rédiger un message[^git-config-doc]. Si tu ne choisis rien, Git lance l'éditeur configuré sur le système, souvent `Vim` ou `Vi`[^pro-git-setup]. Or `Vim` déroute les débutants : on ne peut pas taper de texte directement et quitter demande une commande spéciale[^pro-git-setup].
+
+Pour éviter ce blocage, définis `core.editor` avec un éditeur que tu connais déjà, comme `nano`[^git-config-doc] :
+
+```bash
+git config --global core.editor "nano"
+```
+
+### Où Git range tes réglages : `~/.gitconfig` et les trois niveaux
+
+Où `git config` écrit-il ces informations ? Git ne les garde pas en mémoire vive : il les enregistre dans des fichiers texte simples[^pro-git-setup]. Le plus utilisé est le **dotfile** (fichier caché commençant par un point) nommé `.gitconfig`, placé dans ton dossier personnel (`~`)[^pro-git-setup].
+
+Dans ce fichier, chaque réglage suit la même logique que dans la commande[^git-config-doc]. La partie avant le point devient un titre de section entre crochets, comme `[user]`[^git-config-doc]. La partie après le point devient une ligne `clé = valeur` sous cette section. Tu peux donc lire ou modifier `~/.gitconfig` avec `nano` si tu préfères.
+
+Sous Windows natif, Git cherche `.gitconfig` dans `%USERPROFILE%`, souvent `C:\Users\$USER`[^pro-git-setup]. Dans Ubuntu (WSL), `~` pointe vers ton dossier personnel Linux. Les deux environnements gardent donc des fichiers séparés.
+
+Mais `~/.gitconfig` n'est pas seul. Git gère en réalité trois niveaux de configuration, du plus large au plus précis[^pro-git-setup][^git-config-doc] :
+
+- `--system` : lit et écrit `/etc/gitconfig` (sous Windows, dans le dossier d'installation de Git), valable pour toute la machine[^pro-git-setup]. Comme ce fichier touche tout l'ordinateur, sa modification exige des droits administrateur[^pro-git-setup].
+- `--global` : lit et écrit `~/.gitconfig`, valable pour ton utilisateur sur tous ses dépôts[^pro-git-setup][^git-config-doc].
+- `--local` : lit et écrit le fichier `.git/config` à l'intérieur du dépôt courant[^pro-git-setup]. C'est le niveau utilisé par défaut si tu ne précises aucune option à `git config`[^pro-git-setup][^git-config-doc]. Il ne fonctionne que si ton terminal se trouve dans un dépôt Git[^pro-git-setup].
+
+La règle de priorité est simple : chaque niveau surcharge le précédent[^pro-git-setup]. Si un même réglage figure dans plusieurs fichiers, le niveau le plus précis l'emporte. Ainsi, `.git/config` (`--local`) écrase `~/.gitconfig` (`--global`), qui écrase lui-même `/etc/gitconfig` (`--system`)[^pro-git-setup]. Tu peux donc garder ton adresse personnelle en `--global` et fixer une adresse professionnelle en `--local` sur un projet précis[^pro-git-setup].
+
+### Vérifier et diagnostiquer sa configuration
+
+Pour voir tous les paramètres que Git trouve pour ton dépôt actuel, lance `git config --list`[^pro-git-setup]. Git parcourt les fichiers dans l'ordre (`--system`, puis `--global`, puis `--local`) et affiche chaque ligne trouvée.
+
+Si une même clé apparaît deux fois dans la liste, ne panique pas. Git retient toujours la dernière valeur affichée pour cette clé[^pro-git-setup]. Pour connaître directement la valeur active d'un seul paramètre, tape `git config <paramètre>`, par exemple `git config user.email`[^pro-git-setup].
+
+Parfois, tu obtiens une valeur inattendue sans savoir quel fichier l'impose. Ajoute alors l'option `--show-origin` à `git config --list` ou à `git config <paramètre>`[^pro-git-setup]. Git affiche alors le chemin exact du fichier qui a eu le dernier mot[^pro-git-setup].
+
+### L'analogie de l'atelier de Kara
+
+Imagine les consignes affichées à la coopérative de karité de Kara. Le règlement général sur le mur de l'entrée s'applique à toute l'équipe : c'est le niveau `--system`. Ton carnet personnel, que tu gardes dans ta poche d'un atelier à l'autre, correspond au niveau `--global`. Enfin, la fiche collée sur un sac précis représente le niveau `--local`. Elle prime sur tout le reste pour ce sac uniquement.
+
+Cette image a une limite importante. Dans un atelier, n'importe qui peut gribouiller sur une affiche murale. Avec Git, modifier le fichier `--system` demande des droits administrateur[^pro-git-setup]. De plus, le niveau `--local` échoue si le dossier courant n'est pas encore un dépôt Git[^pro-git-setup].
+
+![Schéma des trois niveaux de configuration Git : --system (/etc/gitconfig) s'applique à toute la machine, --global (~/.gitconfig) le surcharge pour ton utilisateur, et --local (.git/config) surcharge les deux pour le dépôt courant afin de donner la valeur active.](./assets/config-git-schema.svg)
+
+<Exemple titre="Exemple 1 : configurer son identité globale et lire ~/.gitconfig">
+
+Koffi vient d'installer Git sur son ordinateur à Lomé. Il configure son nom, son e-mail, sa branche par défaut `main` et l'éditeur `nano`. Il affiche ensuite le contenu du fichier `~/.gitconfig` créé par Git.
+
+```bash
+git config --global user.name "Koffi Mensah"
+git config --global user.email "koffi@karite-kara.tg"
+git config --global init.defaultBranch main
+git config --global core.editor "nano"
+cat ~/.gitconfig
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+[user]
+	name = Koffi Mensah
+	email = koffi@karite-kara.tg
+[init]
+	defaultBranch = main
+[core]
+	editor = nano
+```
+
+Git a créé `~/.gitconfig` et rangé chaque réglage sous sa section entre crochets (`[user]`, `[init]`, `[core]`). Ces quatre valeurs s'appliqueront désormais à tous les futurs projets de Koffi.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : tester init.defaultBranch et surcharger en --local">
+
+Koffi crée le dossier `site-karite` et initialise un dépôt Git. Il vérifie le nom de la branche créée, puis définit une adresse e-mail spécifique uniquement pour ce dépôt avec `--local`.
+
+```bash
+mkdir site-karite && cd site-karite
+git init
+git branch --show-current
+git config --local user.email "koffi@coop-kara.org"
+git config user.email
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+Initialized empty Git repository in C:/Users/Public/koffi-demo/site-karite/.git/
+main
+koffi@coop-kara.org
+```
+
+Grâce à `init.defaultBranch main`, le nouveau dépôt démarre directement sur `main`. Ensuite, `git config user.email` renvoie `koffi@coop-kara.org` : la valeur locale écrase l'adresse globale dans ce dépôt.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : voir toutes les valeurs et leur fichier d'origine">
+
+Koffi veut vérifier pourquoi son e-mail a changé dans `site-karite`. Il lance `git config --list --show-origin` pour voir toutes les valeurs et le fichier responsable de chaque ligne.
+
+```bash
+git config --list --show-origin
+```
+
+Sortie relevée le 23 décembre 2026 :
+
+```text
+file:C:/Users/Public/koffi-demo/home/.gitconfig	user.name=Koffi Mensah
+file:C:/Users/Public/koffi-demo/home/.gitconfig	user.email=koffi@karite-kara.tg
+file:C:/Users/Public/koffi-demo/home/.gitconfig	init.defaultbranch=main
+file:C:/Users/Public/koffi-demo/home/.gitconfig	core.editor=nano
+file:.git/config	core.repositoryformatversion=0
+file:.git/config	core.filemode=false
+file:.git/config	core.bare=false
+file:.git/config	core.logallrefupdates=true
+file:.git/config	core.symlinks=false
+file:.git/config	core.ignorecase=true
+file:.git/config	user.email=koffi@coop-kara.org
+```
+
+On voit `user.email` apparaître deux fois. La première ligne vient de `.gitconfig`, la dernière vient de `.git/config`. Comme `.git/config` arrive en dernier, c'est cette valeur qui gagne[^pro-git-setup].
+
+</Exemple>
+
+<Erreur titre="Author identity unknown : Git refuse de créer le commit">
+
+**Symptôme :** Tu lances `git commit -m "Premier commit"` et Git échoue (extrait relevé le 23 décembre 2026) :
+
+```text
+Author identity unknown
+
+*** Please tell me who you are.
+
+Run
+
+  git config --global user.email "you@example.com"
+  git config --global user.name "Your Name"
+
+to set your account's default identity.
+Omit --global to set the identity only in this repository.
+
+…
+```
+
+**Cause :** Ni `user.name` ni `user.email` n'ont été configurés pour ton utilisateur ni pour ce dépôt. Git ne peut pas fabriquer un commit anonyme[^pro-git-setup].
+
+**Correction :** Configure ton nom et ton e-mail avec `--global`, puis relance ton `git commit` :
+
+```bash
+git config --global user.name "Aïcha Diallo"
+git config --global user.email "aicha@karite-kara.tg"
+git commit -m "Premier commit"
+```
+
+</Erreur>
+
+<Erreur titre="Un éditeur inconnu (Vim) bloque le terminal">
+
+**Symptôme :** Tu tapes `git commit` sans `-m`. Le terminal se remplit de signes `~` à gauche et ignore tes frappes normales.
+
+**Cause :** `core.editor` n'est pas configuré, donc Git a lancé `Vim` (l'éditeur système par défaut) pour te demander un message[^pro-git-setup].
+
+**Correction :** Quitte `Vim` sans enregistrer en appuyant sur `Echap`, puis en tapant `:q!` suivi d'Entrée. Configure ensuite `core.editor` avec `nano` pour ne plus être bloqué :
+
+```bash
+git config --global core.editor "nano"
+```
+
+</Erreur>
+
+<MiniExercice id="config-git-1">
+
+Aïcha vient d'installer Git sur son portable à Lomé. Écris quatre commandes pour configurer son nom (`Aïcha Diallo`), son e-mail (`aicha@karite-kara.tg`), `main` et `nano` globalement. Ajoute ensuite la commande qui vérifie uniquement son nom actif.
+
+<Solution>
+
+```bash
+git config --global user.name "Aïcha Diallo"
+git config --global user.email "aicha@karite-kara.tg"
+git config --global init.defaultBranch main
+git config --global core.editor "nano"
+git config user.name
+```
+
+Raisonnement : L'option `--global` écrit ces quatre réglages dans `~/.gitconfig` pour qu'ils s'appliquent à tous les dépôts d'Aïcha. Enfin, `git config user.name` lit et affiche uniquement la valeur active de `user.name`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="config-git-2">
+
+Koffi a déjà configuré son e-mail personnel en `--global`. Il travaille maintenant dans le dépôt Git `site-karite/`. Il veut y utiliser `koffi@coop-kara.org` sans changer son réglage global. Quelle commande doit-il taper dans `site-karite/`, et que montrera `git config --list` pour `user.email` ?
+
+<Solution>
+
+```bash
+git config --local user.email "koffi@coop-kara.org"
+```
+
+(Il peut aussi omettre `--local`, car c'est le niveau par défaut dans un dépôt.)
+
+Raisonnement : Cette commande écrit dans `.git/config` uniquement pour `site-karite/`. Dans `git config --list`, `user.email` apparaîtra deux fois : l'adresse globale en premier, puis `user.email=koffi@coop-kara.org` plus bas. Comme Git garde la dernière valeur lue, c'est l'adresse locale qui s'applique dans ce dépôt.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Configure `user.name`, `user.email`, `init.defaultBranch main` et `core.editor` avec `--global` avant ton premier commit[^pro-git-setup].
+- Git range ta configuration personnelle dans `~/.gitconfig`, et la configuration propre à un dépôt dans `.git/config`[^pro-git-setup][^git-config-doc].
+- Trois niveaux s'empilent par priorité croissante : `--system`, puis `--global`, puis `--local` (niveau par défaut)[^pro-git-setup][^git-config-doc].
+- `git config --list` liste tout, `git config <clé>` donne la valeur active, et `--show-origin` montre le fichier source[^pro-git-setup].
+
+</Notion>
+
+[^pro-git-setup]: Scott Chacon et Ben Straub (Pro Git), [« Git - Paramétrage à la première utilisation de Git »](https://git-scm.com/book/fr/v2/D%C3%A9marrage-rapide-Param%C3%A9trage-%C3%A0-la-premi%C3%A8re-utilisation-de-Git) (français), consultée le 23 décembre 2026.
+[^git-config-doc]: The Git Project, [« Git - git-config Documentation »](https://git-scm.com/docs/git-config) (anglais), consultée le 23 décembre 2026.
