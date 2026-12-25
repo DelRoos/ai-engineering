@@ -532,7 +532,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | Markdown (le) | A | — | Langage léger qui met en forme du texte brut avec des symboles simples (`#`, `*`, `-`, `>`) avant de le convertir en HTML | « mark-daoun » | 0.2 |
 | Quick Open (le) | A | ouverture rapide | Barre ouverte avec `Ctrl+P` (`Cmd+P`) pour ouvrir rapidement un fichier ou un symbole du projet par son nom | « kouik o-peune » | 0.2 |
 | réglages (les, m.) | B | *settings* | Options de configuration de VS Code enregistrées au format JSON au niveau utilisateur ou espace de travail | — | 0.2 |
-| Source Control (le) | A | contrôle de source | Panneau de VS Code (`Ctrl+Shift+G`) qui pilote Git visuellement pour trier, relire et commiter les changements | « sours kon-trôl » | 0.2 |
+| Source Control (le) | A | contrôle de source | Panneau de VS Code (`Ctrl+Shift+G`) qui pilote Git visuellement pour trier, relire et enregistrer les changements dans des commits | « sours kon-trôl » | 0.2 |
 | staging area (la) | A | zone d'attente, *index* | Zone intermédiaire (`Staged Changes`) où l'on place les modifications sélectionnées pour le prochain commit | « sté-djing é-ri-a » | 0.2 |
 | terminal intégré (le) | B | *integrated terminal* | Terminal intégré dans le panneau du bas de VS Code (``Ctrl+` ``) qui démarre directement à la racine du projet | — | 0.2 |
 | texte alternatif (le) | B | *alt text* | Courte description écrite entre crochets pour décrire une image aux lecteurs d'écran ou quand l'image ne charge pas | — | 0.2 |

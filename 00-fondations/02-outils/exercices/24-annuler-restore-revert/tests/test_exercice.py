@@ -111,7 +111,7 @@ def test_revert_commit_safely(tmp_path):
     _setup_kara_repo(repo_dir)
 
     # Si le working tree est sale, revert doit refuser
-    (repo_dir / "tarifs.md").write_text("Edit non commité\n", encoding="utf-8")
+    (repo_dir / "tarifs.md").write_text("Modification non enregistrée\n", encoding="utf-8")
     with pytest.raises(ValueError):
         revert_commit_safely(repo_dir, "HEAD")
 

@@ -35,7 +35,7 @@ Ouvre `starter/exercice.py` et complète les trois fonctions suivantes :
 
 ### 3. `revert_commit_safely(repo_dir, commit_ref="HEAD")`
 
-- Valide que `repo_dir` est un dépôt Git, `commit_ref` est non vide, et que le working tree ne contient aucune modification non commitée de fichier suivi (`git status --porcelain --untracked-files=no` vide, sinon `ValueError`).
+- Valide que `repo_dir` est un dépôt Git, `commit_ref` est non vide, et que le working tree ne contient aucune modification non enregistrée dans un commit de fichier suivi (`git status --porcelain --untracked-files=no` vide, sinon `ValueError`).
 - Compte les commits avant (`git rev-list --count HEAD`), exécute `git revert --no-edit <commit_ref>`, recompte après, et renvoie `{"reverted_ref": ..., "new_commit_hash": ..., "new_commit_subject": ..., "commit_count_before": int, "commit_count_after": int}`.
 
 ## Exemples

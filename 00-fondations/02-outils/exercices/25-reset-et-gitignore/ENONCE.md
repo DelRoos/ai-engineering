@@ -16,7 +16,7 @@ mise_a_jour: 2026-12-24
 
 ## Contexte
 
-Dans le dépôt de la coopérative de Kara, Koffi veut annuler un commit local selon trois modes (`--soft`, `--mixed`, `--hard`), puis Aïcha doit empêcher `.venv/`, `__pycache__/`, `*.log` et `.env` d'entrer dans Git — y compris quand `.env` a déjà été commité par erreur.
+Dans le dépôt de la coopérative de Kara, Koffi veut annuler un commit local selon trois modes (`--soft`, `--mixed`, `--hard`), puis Aïcha doit empêcher `.venv/`, `__pycache__/`, `*.log` et `.env` d'entrer dans Git — y compris quand `.env` a déjà été enregistré dans un commit par erreur.
 
 ## Ce que tu dois faire
 

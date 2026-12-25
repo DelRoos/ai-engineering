@@ -100,7 +100,7 @@ def test_stage_and_commit_et_zones(tmp_path):
         f"Message de commit inattendu : {commit_info}"
     )
     assert commit_info["committed_files"] == ["index.md", "tarifs.py"], (
-        f"Seuls index.md et tarifs.py doivent être commités : {commit_info}"
+        f"Seuls index.md et tarifs.py doivent entrer dans le commit : {commit_info}"
     )
 
     # Modifie tarifs.py après le commit et ajoute un fichier stagé.

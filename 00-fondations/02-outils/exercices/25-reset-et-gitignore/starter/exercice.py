@@ -37,5 +37,5 @@ def untrack_secret_file(
 ) -> dict[str, object]:
     """Retire un fichier sensible déjà suivi via `git rm --cached` et l'ignore."""
     raise NotImplementedError(
-        "À toi de jouer : ajoute secret_path dans .gitignore, lance git rm --cached puis commite."
+        "À toi de jouer : ajoute secret_path dans .gitignore, lance git rm --cached puis fais un commit."
     )
