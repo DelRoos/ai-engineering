@@ -1,7 +1,7 @@
 # Reprise du travail (pour une nouvelle discussion avec Claude Code)
 
-Dis simplement à Claude : « Lis `../ai-engineer-fabrication/REPRISE.md` et continue. »
-Mis à jour le 18 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa).
+Dis simplement à Claude : « Lis `fabrication/REPRISE.md` et continue. »
+Mis à jour le 25 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : chapitres 1 à 6 sur 10 — 39 leçons, 26 exercices, 6 QCM).
 
 ## Règles en vigueur
 
@@ -10,7 +10,7 @@ Mis à jour le 18 décembre 2026 (module 0.0 complet ; module 0.1 complet — ch
 - **Circuit d'une leçon** : sources lues (`lire_page.py`) → `sources.yaml` avec citations exactes → `plan.yaml` → `lecon.mdx` et schéma → relire contre la liste des défauts de `outils/production/consignes/redaction.md` → `contenu.py --lecon … --executer` et `sources.py` à 0 bloquant → `tableau_faits.py` → relecture expert (sous-agent) → corrections → contrôles.
 - **Relecture élève (Awa, modèle Sonnet)** : sur le chapitre assemblé, lu dans l'ordre. L'expert reste sur le modèle le plus fort, leçon par leçon.
 - **Une session par chapitre** : mettre ce fichier à jour à la fin de chaque chapitre, puis repartir dans une conversation neuve.
-- Le dépôt de fabrication n'a pas de dépôt distant : on commite, on ne pousse pas. Ne jamais le pousser dans `ai-engineering`.
+- **Traces de fabrication** : depuis le 25 décembre 2026 (commit `96afee1`), elles vivent dans le dossier `fabrication/` du dépôt `ai-engineering` (plus de dépôt séparé `ai-engineer-fabrication`). Les outils y écrivent par défaut (`dossier_fabrication()` dans `outils/_commun.py`). Les fichiers lourds ou bruts (`visuel/`, `traces/`, `logs/`, `*.jsonl`, `*.log`, `*.db`) sont ignorés par `.gitignore`.
 
 ## Où en est la production
 
@@ -60,7 +60,7 @@ Décision du mainteneur (30 novembre) : sous Windows, le chapitre 2 se pratique 
 | 4 | `naviguer` | `pwd`, `ls`, `cd`, `cd ..`, `~`, chemins absolus et relatifs | ≈ 1 600 mots | 0 bloquant | 0 / 5 / 9 | oui (1 TODO : noms traduits) |
 | 5 | `terminal-bases` | copier-coller, historique (flèche haut), Tab, `Ctrl+C`, `clear` | ≈ 1 600 mots | 0 bloquant | 2 / 5 / 11 | oui (2 TODO : option Ctrl de la console ; Mac) |
 
-- Cadre écrit (`cadre.mdx`), chapitre assemblé dans `ai-engineer/00-fondations/00-preparer-son-pc/cours/02-te-reperer-dans-ton-pc-et-ton-terminal.mdx` par `scripts/assembler.py` du dépôt de fabrication (à lancer depuis `ai-engineer` : `produire.assembler` + copie des SVG dans `assets/`). `contenu.py` : 0 bloquant ; `visuel.py` : 0 bloquant, 0 alerte (après passage des longs paths en blocs de code).
+- Cadre écrit (`cadre.mdx`), chapitre assemblé dans `ai-engineer/00-fondations/00-preparer-son-pc/cours/02-te-reperer-dans-ton-pc-et-ton-terminal.mdx` par `fabrication/scripts/assembler.py` (à lancer depuis `ai-engineer` : `produire.assembler` + copie des SVG dans `assets/`). `contenu.py` : 0 bloquant ; `visuel.py` : 0 bloquant, 0 alerte (après passage des longs paths en blocs de code).
 - Relecture Awa (Sonnet) du chapitre : 0 bloquant franc, 1 bloquant conditionnel (OneDrive), 9 gênants ; appliquée. Suite donnée et 6 points ouverts : `relecture-eleve-chapitre-2.md`.
 - Fichiers produits dans `ai-engineer` (non commités) : `00-fondations/00-preparer-son-pc/cours/02-te-reperer-dans-ton-pc-et-ton-terminal.mdx`, `assets/*.svg` (5), `docs/glossaire.md` (≈ 20 termes ajoutés ou revus : fichier, dossier, extension, path, shell, invite, commande, alias, Git, VS Code…), une ligne au journal des relectures de la fiche.
 - Coût : expert 69 000 à 117 000 tokens par leçon ; Awa 115 000 pour le chapitre.
@@ -323,10 +323,21 @@ Dossier : `00-fondations/00-preparer-son-pc/05-sauvegarder-et-verifier/`.
 - **QCM** : `ai-engineer/00-fondations/02-outils/qcm/05-vscode-et-markdown.yaml` (15 questions `0.2-q055` à `0.2-q069`, tirage 5, seuil 0.8), `qcm.py --valider` **0 bloquant, 0 alerte**.
 - **Glossaire** : 15 entrées ajoutées dans `docs/glossaire.md` (`backtick`, `badge`, `Command Palette`, `espace de travail`, `Explorer`, `GFM`, `HTML`, `Markdown`, `Quick Open`, `réglages`, `Source Control`, `staging area`, `terminal intégré`, `texte alternatif`, `untracked`).
 
+## Module 0.2, chapitre 6 (« Git sur ton PC ») : complet (24 décembre 2026, commit `9fed77d`)
+
+Section reconstituée le 25 décembre 2026 à partir des traces (`fabrication/00-fondations/02-outils/06-git-sur-ton-pc/`) et du commit, la session du 24 décembre ne l'ayant pas écrite.
+
+- **8 leçons** dans `00-fondations/02-outils/06-git-sur-ton-pc/` : `pourquoi-git`, `config-git`, `premier-commit`, `historique`, `annuler`, `reset`, `gitignore`, `tags` — chacune relue par un expert indépendant (`audits/relecture-1-expert.md`) ; bloquant de `config-git` (nom d'utilisateur et nom de machine réels dans les sorties) corrigé (`C:/Users/Public`). `premier-commit` n'a pas de `journal.md`.
+- **Assemblage et relecture Awa** : `ai-engineer/00-fondations/02-outils/cours/06-git-sur-ton-pc.mdx` (≈ 17 200 mots, 8 SVG copiés dans `assets/`), relecture Awa du 24 décembre (`relecture-eleve-chapitre-6.md` : 0 bloquant, 1 gênant et 4 confort corrigés, 1 confort signalé — chemins Windows dans `config-git` —, 16/16 mini-exercices réussis).
+- **5 exercices (`0.2-ex22` à `0.2-ex26`)** dans `ai-engineer/00-fondations/02-outils/exercices/` (`22-init-config-premier-commit` à `26-tags-de-version`). Aucun résultat de `check.py --production` n'est consigné dans les traces : à relancer.
+- **QCM** : `ai-engineer/00-fondations/02-outils/qcm/06-git-sur-ton-pc.yaml` (16 questions `0.2-q070` à `0.2-q085`, tirage 5, seuil 0.8). Résultat de `qcm.py --valider` non consigné : à relancer.
+- **Glossaire** : 13 termes ajoutés dans `docs/glossaire.md` (`DVCS`, `fichier suivi`, `hash`, `HEAD`, `instantané`, `release`, `revert`, `secret`, `somme de contrôle`, `tag`, `tag annoté`, `tag léger`, `working tree`).
+
 ## Tâche suivante
 
 1. Validation complète du **module 0.0** et du **module 0.1 (chapitres 1–19)** par le mainteneur (lecture sur la plateforme, et relance de `python outils/production/visuel.py 0.1 --chapitre 19` avec accès à Google Fonts).
-2. Continuer le **module 0.2** (« Outils du développeur ») au **chapitre 6 (« Git sur ton PC »)** : 8 leçons (`pourquoi-git`, `config-git`, `premier-commit`, `historique`, `annuler`, `reset`, `gitignore`, `tags`).
+2. Relancer les contrôles du **chapitre 6 de 0.2** (`contenu.py --executer`, `check.py --production --details` sur `ex22` à `ex26`, `qcm.py --valider`) et consigner leurs résultats ici et dans le journal de la fiche.
+3. Continuer le **module 0.2** (« Outils du développeur ») au **chapitre 7 (« Les branches »)** : 8 leçons (`branches`, `fusionner`, `conflits`, `rebase`, `cherry-pick`, `stash`, `messages-commit`, `workflows-branches`) ; exercices `0.2-ex27` à `ex31` ; QCM à partir de `0.2-q086`.
 
 ## Aperçu sur la plateforme
 
@@ -337,4 +348,8 @@ Dossier : `00-fondations/00-preparer-son-pc/05-sauvegarder-et-verifier/`.
 ## Points ouverts pour le mainteneur
 
 - Glossaire : catégories de « modèle » (B) et « injection de prompt » (B) à confirmer.
+- Fiche 0.2 : la case « 1. Fiche validée par le mainteneur » n'est pas cochée, alors que les chapitres 1 à 6 sont produits ; le journal des relectures de la fiche est vide. À valider et à remplir.
+- Fiches 0.1 et 0.2 : les cases 2 à 8 du circuit ne sont pas cochées, bien que le journal (0.1) et ce fichier (0.2) montrent les étapes faites ; toutes les leçons restent en `statut: brouillon` au lieu de `relu`.
+- Verbe « commiter » (et « commité(e)s ») : interdit par `docs/guide-pedagogique.md` § 3.1 et signalé par l'expert sur `gitignore`, il reste dans `cours/05-vscode-et-markdown.mdx`, `cours/06-git-sur-ton-pc.mdx` (leçon `reset` et cadre), `qcm/05-…` et `qcm/06-…`, et dans la définition de `Source Control` du glossaire. Correction proposée : « faire un commit », « non enregistré dans un commit ».
+- Longueur : les chapitres 3 (≈ 16 600 mots) et 6 (≈ 17 200 mots) de 0.2 dépassent la limite de 16 000 mots par chapitre.
 - Fiche 0.0 : 7 `TODO(vérifier)` restent dans le chapitre 1 (voir le tableau ci-dessus) ; 5 dans la fiche.
