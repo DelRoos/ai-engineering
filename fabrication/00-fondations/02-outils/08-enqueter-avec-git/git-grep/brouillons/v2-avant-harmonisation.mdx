@@ -1,0 +1,346 @@
+<Notion id="git-grep" titre="Chercher dans tout un dépôt : git grep">
+
+À Lomé, Aïcha reçoit un message de la présidente de la coopérative de Kara. Le savon au karité passe de 800 à 900 FCFA. Aïcha corrige `catalogue.md` et fait un commit. Une heure plus tard, la présidente rappelle : la page d'accueil du site affiche toujours 800 FCFA. Où d'autre traîne l'ancien prix ? (Les prix de cette leçon sont inventés pour l'exemple.)
+
+Aïcha connaît `grep -rn`, vu dans la leçon « Lire un fichier et chercher dedans avec grep ». Elle l'essaie. La réponse arrive, mais noyée dans des brouillons, un journal de ventes et des lignes étranges venues du dossier `.git`. Git a son propre outil pour ce travail : `git grep`.
+
+### Prépare ton dépôt d'essai
+
+Pour suivre les exemples, crée un dépôt neuf, `kara-git-grep`, dans ton dossier personnel. Il reproduit la situation d'Aïcha. Un premier commit porte le tag `v1.0`. Un second change le prix dans le catalogue. Il y a aussi deux fichiers hors de Git : `ventes.log`, ignoré par `.gitignore`, et `notes.md`, jamais ajouté. Si le dossier `kara-git-grep` existe déjà, choisis un autre nom, par exemple `kara-git-grep-2`, et garde-le dans toute la suite.
+
+```bash
+cd ~
+git init -b main kara-git-grep
+cd kara-git-grep
+mkdir pages
+echo "# Coopérative de karité de Kara" > README.md
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+echo "Savon au karité : 800 FCFA" >> catalogue.md
+echo "Nos savons sont faits à la main à Kara." > pages/accueil.md
+echo "Promotion : le savon à 800 FCFA ce mois-ci." >> pages/accueil.md
+echo "La savonnerie de Kara emploie douze femmes." > pages/savonnerie.md
+echo "SOAP_PRICE = 800  # prix du savon en FCFA" > prix.py
+echo "OIL_PRICE = 2800  # prix de l'huile en FCFA" >> prix.py
+echo "*.log" > .gitignore
+git add .
+git commit -m "Premières pages du site"
+git tag v1.0
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+echo "Savon au karité : 900 FCFA" >> catalogue.md
+git add catalogue.md
+git commit -m "Prix du savon : 900 FCFA au lieu de 800"
+echo "Savon : 800 FCFA, 12 ventes" > ventes.log
+echo "Idée : savon à 800 FCFA pour les écoles ?" > notes.md
+git log --oneline
+git status -s
+```
+
+Git affiche quelques lignes à chaque commit. Voici la fin, avec `git log --oneline` puis `git status -s` (sortie relevée le 26 décembre 2026) :
+
+```text
+a13699a (HEAD -> main) Prix du savon : 900 FCFA au lieu de 800
+d590f11 (tag: v1.0) Premières pages du site
+?? notes.md
+```
+
+Chez toi, les identifiants des commits seront différents, et les commits porteront ton nom, ton adresse et ta date. `ventes.log` n'apparaît pas dans `git status -s` : il est ignoré.
+
+### Ce que grep -r regarde dans un dépôt
+
+Rappel : avec `-r`, `grep` lit tous les fichiers du dossier donné, puis ceux de chaque sous-dossier[^gnu-grep-files]. Il ne sait rien de Git. Dans un dépôt, « tous les fichiers » veut dire trois choses en plus de tes pages.
+
+D'abord, le dossier caché `.git/`, où Git range l'historique (leçon « Ton premier dépôt »). Certains de ses fichiers sont du texte lisible : ils gardent par exemple les messages de commit. Ensuite, les fichiers ignorés par `.gitignore`, comme un journal de ventes. Enfin, tes brouillons que Git ne suit pas.
+
+Chacun de ces fichiers peut contenir le texte cherché. Ta réponse utile se perd alors au milieu du bruit.
+
+### git grep part de la liste de Git
+
+`git grep` affiche, lui aussi, les lignes qui contiennent un **motif** (*pattern*), c'est-à-dire le texte ou la forme de texte cherché. La différence tient à la liste des fichiers qu'il ouvre. Le **working tree**, c'est le dossier du dépôt tel qu'il est sur ton disque. `git grep` cherche dans chaque **fichier suivi** (*tracked file*) du working tree[^doc-git-grep]. Un fichier suivi est un fichier que Git connaît : déjà ajouté avec `git add`, ou présent dans le dernier commit.
+
+Pourquoi est-ce plus juste ? Les fichiers suivis forment ton projet, celui que tu publies. Le dossier `.git/` n'en fait pas partie : c'est la mémoire de Git. Un fichier ignoré ou jamais ajouté n'en fait pas partie non plus. En partant de la liste de Git, `git grep` répond à la vraie question : « où mon projet contient-il ce texte ? ».
+
+Retiens un détail important. Par défaut, `git grep` lit le contenu actuel de ces fichiers sur le disque[^pro-git-recherche]. Une modification enregistrée avec Ctrl+S compte donc, même sans `git add` ni commit (constaté le 26 décembre 2026).
+
+Le livre Pro Git lui reconnaît aussi un avantage sur `grep` : il est vraiment rapide[^pro-git-recherche].
+
+Pense au bureau de la coopérative. `grep -r` fouille tout le bureau : les classeurs, mais aussi la corbeille, les brouillons et les archives. `git grep` ne lit que le classeur des pages validées. Et il peut aussi ouvrir le classeur d'un mois passé, comme tu le verras plus bas. L'image a une limite : ce classeur n'est pas une copie figée. Sans version donnée, `git grep` lit les fichiers suivis tels qu'ils sont maintenant. Et un nouveau fichier n'entre dans le classeur qu'après `git add`.
+
+![Schéma du dossier kara-git-grep, de haut en bas. Le dossier contient quatre groupes numérotés : 1, les fichiers suivis (catalogue.md, pages/accueil.md, prix.py) ; 2, notes.md, non suivi ; 3, ventes.log, ignoré par .gitignore ; 4, le dossier .git, qui garde l'historique et la version v1.0. Dessous, trois commandes. grep -rn 800 point lit les groupes 1, 2, 3 et 4, tout le dossier. git grep 800 lit le groupe 1, et le groupe 2 avec l'option --untracked. git grep 800 v1.0 lit les fichiers de la version v1.0, rangés dans le groupe 4.](./assets/git-grep-schema.svg)
+
+### Les options que tu connais, et deux nouvelles
+
+Tu retrouves les réflexes de `grep`. Mets le motif entre guillemets, surtout s'il contient une espace. Le motif se lit comme une regex de base, avec `^`, `$`, `.` et `*`, comme dans `grep`. Chaque ligne trouvée commence par le nom de son fichier[^doc-git-grep].
+
+| Option | Ce qu'elle change |
+| --- | --- |
+| `-n` | Ajoute le numéro de ligne |
+| `-i` | Ignore la différence entre majuscules et minuscules |
+| `-c` | Affiche, pour chaque fichier, le nombre de lignes trouvées |
+| `-l` | Affiche seulement le nom des fichiers qui contiennent le motif |
+| `-w` | Ne garde le motif que s'il forme un mot entier |
+
+Toutes viennent de la documentation de `git grep`[^doc-git-grep]. Tu connais déjà `-n`, `-i` et `-c`. `-l` est utile quand tu veux seulement savoir quels fichiers ouvrir.
+
+`-w` demande un peu plus d'explication. Le motif doit commencer en début de ligne, ou après un caractère qui ne fait pas partie d'un mot. Une espace ou un signe `=` conviennent. Il doit finir de la même façon[^doc-git-grep]. Ainsi, `800` trouve « = 800 » ou « 800 FCFA ». Mais il ne trouve plus « 2800 », car le `2` colle au motif. Attention : pour Git, une lettre accentuée compte comme un séparateur. `git grep -w karit` trouve donc « karité » (constaté le 26 décembre 2026).
+
+Comme `git log`, `git grep` passe sa sortie à un outil de pagination, souvent `less` (constaté le 26 décembre 2026). Si tu n'as rien réglé, Git demande à `less` de quitter seul quand tout tient sur un écran[^doc-git-config]. Sinon, tape `q` pour sortir.
+
+### Viser certains fichiers : le pathspec
+
+Tu veux chercher seulement dans les fichiers Markdown ? Ajoute `--`, puis un motif de chemin. Le `--` marque la fin des options : ce qui suit est un **pathspec**. C'est un motif qui limite les chemins traités par une commande Git, comme `git add` ou `git grep`[^doc-gitglossary]. Il peut être un dossier, comme `pages/`, ou un motif avec jokers, comme `'*.md'`[^doc-git-grep].
+
+Attention à une différence avec le shell. Dans un pathspec, c'est Git qui compare les chemins au motif. Et pour Git, `*` peut traverser les dossiers[^doc-gitglossary]. Donc `'*.md'` trouve `README.md`, mais aussi `pages/accueil.md`. La documentation donne le même usage pour chercher dans tous les fichiers `.c` et `.h` suivis, sous-dossiers compris[^doc-git-grep].
+
+C'est pour cela que tu mets les guillemets. Sans eux, le shell développe `*.md` lui-même, avant Git, comme dans la leçon sur les jokers. Il ne regarde que le dossier courant. Tu le verras dans la deuxième erreur fréquente.
+
+### Chercher dans une version passée
+
+Voici le second pouvoir de `git grep`. Il peut chercher dans n'importe quelle version enregistrée, pas seulement dans tes fichiers actuels[^pro-git-recherche]. Donne un tag ou le hash d'un commit après le motif : `git grep -n 800 v1.0`. Git lit alors les fichiers tels qu'ils étaient dans cette version, à la place de ceux du disque[^doc-git-grep]. Git sait en effet passer d'un commit à l'état du dossier racine du projet dans cette version[^doc-gitglossary].
+
+Rien ne change sur ton disque : Git lit la version passée dans `.git/`, sans toucher à tes fichiers. Chaque ligne trouvée commence alors par le nom de la version, puis par celui du fichier : `v1.0:catalogue.md`. Tu sais ainsi d'où vient chaque ligne.
+
+C'est utile pour comparer. Par exemple : quels fichiers disaient 800 FCFA dans la version publiée ? Le tag `v1.0`, vu dans la leçon sur les tags, te répond. Tu n'as pas besoin de changer de version.
+
+### Les fichiers que git grep ne voit pas
+
+Un fichier non suivi, dit **untracked**, n'est pas dans la liste de Git : `git grep` ne l'ouvre pas. L'option `--untracked` l'ajoute à la recherche, en plus des fichiers suivis. En revanche, les fichiers ignorés par `.gitignore` restent de côté : il faudrait une autre option pour les inclure[^doc-git-grep].
+
+Enfin, `git grep` a besoin d'un dépôt. Hors d'un dépôt, Git répond `fatal: not a git repository (or any of the parent directories): .git` (sortie relevée le 26 décembre 2026). Il est en français si ton Ubuntu est réglé en français. Dans ce cas, garde `grep -r`. L'option `--no-index` de Git fait à peu près le même travail[^doc-git-grep], mais `grep -r` te suffit.
+
+<Exemple titre="Exemple 1 : où traîne l'ancien prix ?">
+
+Aïcha cherche d'abord le texte exact, puis ajoute les numéros de ligne, puis cherche le nombre seul.
+
+```bash
+cd ~/kara-git-grep
+git grep "800 FCFA"
+git grep -n "800 FCFA"
+git grep -n 800
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
+pages/accueil.md:Promotion : le savon à 800 FCFA ce mois-ci.
+pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+prix.py:1:SOAP_PRICE = 800  # prix du savon en FCFA
+prix.py:2:OIL_PRICE = 2800  # prix de l'huile en FCFA
+```
+
+La page d'accueil a gardé l'ancien prix, à la ligne 2. `catalogue.md` n'apparaît pas : Aïcha l'a déjà corrigé, il dit 900 FCFA. En cherchant `800` seul, Aïcha découvre aussi `prix.py`. Mais la ligne 2 parle de l'huile à 2800 : c'est du bruit. Compare avec `grep -rn` :
+
+```bash
+grep -rn 800 .
+```
+
+Sortie relevée le même jour (l'ordre des lignes peut changer chez toi) :
+
+```text
+./ventes.log:1:Savon : 800 FCFA, 12 ventes
+./notes.md:1:Idée : savon à 800 FCFA pour les écoles ?
+./.git/logs/HEAD:2:d590f113e0898d2cd68f8ba739ba8cf9c74c8d72 a13699ab9e157d579da7da7a9e5373d58fcb7fcf Aïcha Diallo <aicha@example.com> 1797330600 +0000	commit: Prix du savon : 900 FCFA au lieu de 800
+./.git/logs/refs/heads/main:2:d590f113e0898d2cd68f8ba739ba8cf9c74c8d72 a13699ab9e157d579da7da7a9e5373d58fcb7fcf Aïcha Diallo <aicha@example.com> 1797330600 +0000	commit: Prix du savon : 900 FCFA au lieu de 800
+./.git/COMMIT_EDITMSG:1:Prix du savon : 900 FCFA au lieu de 800
+./pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+./prix.py:1:SOAP_PRICE = 800  # prix du savon en FCFA
+./prix.py:2:OIL_PRICE = 2800  # prix de l'huile en FCFA
+```
+
+Au moins cinq lignes de plus. `ventes.log` est ignoré, `notes.md` est un brouillon non suivi. Les trois lignes de `.git/` contiennent le message du dernier commit. Chez toi, elles porteront ton nom et d'autres identifiants. Une ligne de plus peut sortir de `.git/` si un identifiant ou une date contient 800 par hasard.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : régler l'affichage et viser les pages">
+
+Aïcha veut maintenant voir toutes les lignes qui parlent du savon, puis cibler le prix sans le bruit de l'huile.
+
+```bash
+git grep -i savon
+git grep -n -i -w savon
+git grep -w 800
+git grep -c 800
+git grep -l 800
+git grep -n 800 -- '*.md'
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+catalogue.md:Savon au karité : 900 FCFA
+pages/accueil.md:Nos savons sont faits à la main à Kara.
+pages/accueil.md:Promotion : le savon à 800 FCFA ce mois-ci.
+pages/savonnerie.md:La savonnerie de Kara emploie douze femmes.
+prix.py:SOAP_PRICE = 800  # prix du savon en FCFA
+catalogue.md:2:Savon au karité : 900 FCFA
+pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+prix.py:1:SOAP_PRICE = 800  # prix du savon en FCFA
+pages/accueil.md:Promotion : le savon à 800 FCFA ce mois-ci.
+prix.py:SOAP_PRICE = 800  # prix du savon en FCFA
+pages/accueil.md:1
+prix.py:2
+pages/accueil.md
+prix.py
+pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+```
+
+Avec `-i`, « Savon » et « savon » sortent tous les deux, mais aussi « savons » et « savonnerie ». Avec `-w`, ces deux mots disparaissent : il ne reste que le mot entier. `-w 800` écarte la ligne de l'huile à 2800. `-c` compte deux lignes dans `prix.py` : sans `-w`, la ligne de l'huile compte aussi. `-l` donne juste les noms. Enfin, `-- '*.md'` garde la page d'accueil, rangée dans `pages/`, et laisse `prix.py` de côté.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : que disait la version v1.0 ?">
+
+Koffi veut savoir où le prix de 800 FCFA apparaissait dans la version marquée `v1.0`.
+
+```bash
+git grep -n 800 v1.0 -- '*.md'
+git grep -c 800 v1.0
+git grep -n 800 d590f11 -- '*.md'
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+v1.0:catalogue.md:2:Savon au karité : 800 FCFA
+v1.0:pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+v1.0:catalogue.md:1
+v1.0:pages/accueil.md:1
+v1.0:prix.py:2
+d590f11:catalogue.md:2:Savon au karité : 800 FCFA
+d590f11:pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+```
+
+Cette fois, `catalogue.md` apparaît : dans `v1.0`, il disait encore 800 FCFA. Ton fichier actuel, lui, n'a pas bougé. Le hash `d590f11` donne les mêmes lignes, car le tag `v1.0` pointe sur ce commit. Chez toi, prends le hash affiché par ton `git log --oneline`. Le préfixe de chaque ligne rappelle la version lue.
+
+</Exemple>
+
+<Erreur titre="git grep ne trouve pas le texte que tu viens d'écrire">
+
+**Symptôme :** Aïcha vient d'écrire « écoles » dans `notes.md`. Elle tape `git grep -n "écoles"`, et rien ne s'affiche (relevé du 26 décembre 2026).
+
+**Cause :** `notes.md` est non suivi : il n'a jamais été ajouté avec `git add`. `git grep` ne cherche que dans les fichiers suivis[^doc-git-grep].
+
+**Correction :** Relance la même recherche avec `--untracked`, qui inclut les fichiers non suivis[^doc-git-grep] :
+
+```bash
+git grep --untracked -n "écoles"
+```
+
+```text
+notes.md:1:Idée : savon à 800 FCFA pour les écoles ?
+```
+
+Avec `git grep --untracked -n 800`, `notes.md` sort aussi, mais pas `ventes.log` : un fichier ignoré reste de côté (relevé du même jour). Si `notes.md` doit faire partie du site, fais plutôt `git add notes.md` : il deviendra suivi.
+
+</Erreur>
+
+<Erreur titre="Le pathspec sans guillemets ne trouve rien">
+
+**Symptôme :** Aïcha tape `git grep -n 800 -- *.md`. Rien ne s'affiche, alors que `pages/accueil.md` contient 800 (relevé du 26 décembre 2026).
+
+**Cause :** Sans guillemets, le shell remplace `*.md` avant de lancer Git. Il ne regarde que le dossier courant. Mets `echo` devant la commande pour voir ce que Git reçoit vraiment :
+
+```bash
+echo git grep -n 800 -- *.md
+```
+
+```text
+git grep -n 800 -- README.md catalogue.md notes.md
+```
+
+`pages/accueil.md` n'est plus dans la liste. `catalogue.md` dit 900, et `notes.md` n'est pas suivi : il ne reste rien à trouver.
+
+**Correction :** Protège le pathspec avec des guillemets. Git reçoit alors `*.md` tel quel, et son `*` traverse les dossiers[^doc-gitglossary] :
+
+```bash
+git grep -n 800 -- '*.md'
+```
+
+</Erreur>
+
+<Erreur titre="prix.py manque, et les chemins ont perdu pages/">
+
+**Symptôme :** Koffi vient de travailler dans le dossier `pages/`. Il tape `git grep -n 800` et obtient une seule ligne, `accueil.md:2:…`. `prix.py` manque (relevé du 26 décembre 2026).
+
+**Cause :** Lancé depuis un sous-dossier, `git grep` ne cherche que dans ce sous-dossier. Il affiche aussi les chemins à partir de là, d'où `accueil.md` sans `pages/` (constaté le même jour).
+
+**Correction :** Remonte dans le dossier principal du dépôt, puis relance la recherche :
+
+```bash
+cd ~/kara-git-grep
+git grep -n 800
+```
+
+Les trois lignes de l'exemple 1 reviennent, avec `pages/accueil.md` et `prix.py`.
+
+</Erreur>
+
+<MiniExercice id="git-grep-1">
+
+Dans `kara-git-grep`, Aïcha corrige `pages/accueil.md` : la ligne 2 dit maintenant 900 FCFA. Elle enregistre le fichier, sans faire de commit. Sans taper les commandes, prévois ce qu'affichent `git grep -n 800`, puis `git grep -n 800 v1.0`. Explique pourquoi les deux réponses diffèrent.
+
+<Solution>
+
+`git grep -n 800` affiche seulement les deux lignes de `prix.py`. Sans version donnée, `git grep` lit les fichiers suivis tels qu'ils sont sur le disque. La correction de la page d'accueil compte donc, même sans commit. `notes.md` n'apparaît pas : il n'est pas suivi.
+
+`git grep -n 800 v1.0` affiche quatre lignes : `catalogue.md` ligne 2, `pages/accueil.md` ligne 2, et les deux lignes de `prix.py`. Chacune commence par `v1.0:`. Git lit la version marquée, qui n'a pas changé. Relevé du 26 décembre 2026, sur une copie du dépôt :
+
+```text
+prix.py:1:SOAP_PRICE = 800  # prix du savon en FCFA
+prix.py:2:OIL_PRICE = 2800  # prix de l'huile en FCFA
+v1.0:catalogue.md:2:Savon au karité : 800 FCFA
+v1.0:pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+v1.0:prix.py:1:SOAP_PRICE = 800  # prix du savon en FCFA
+v1.0:prix.py:2:OIL_PRICE = 2800  # prix de l'huile en FCFA
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="git-grep-2">
+
+Koffi prépare une affiche. Il veut la liste des fichiers Markdown (`.md`) de tout le dépôt, dans la version `v1.0`. Ces fichiers doivent contenir le mot « savon ». Une majuscule est permise, mais « savons » et « savonnerie » ne comptent pas. Il ne veut que les noms des fichiers. Écris la commande, puis essaie-la dans ton dépôt `kara-git-grep`.
+
+<Solution>
+
+```bash
+git grep -l -i -w savon v1.0 -- '*.md'
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+v1.0:catalogue.md
+v1.0:pages/accueil.md
+```
+
+Raisonnement : `-l` ne garde que les noms, `-i` accepte « Savon », et `-w` écarte « savons » et « savonnerie ». `v1.0` fait chercher dans la version marquée. Enfin, `-- '*.md'` limite aux fichiers Markdown, `pages/` compris, grâce aux guillemets. `pages/savonnerie.md` n'apparaît pas : il ne contient que « savonnerie ».
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git grep "motif"` cherche dans les fichiers suivis, dans leur état actuel. Il laisse de côté `.git/`, les fichiers non suivis et les fichiers ignorés.
+- `-n` ajoute le numéro de ligne, `-i` ignore la casse, `-w` exige un mot entier. `-c` compte, `-l` liste les fichiers.
+- Après `--`, un pathspec entre guillemets limite la recherche : `-- '*.md'` vise tous les fichiers `.md`, sous-dossiers compris.
+- `git grep "motif" v1.0` cherche dans une version passée (tag ou hash), sans toucher à tes fichiers.
+- `--untracked` ajoute les fichiers non suivis ; hors d'un dépôt, garde `grep -r`.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **pathspec** | motif de chemin | Motif qui limite les chemins traités par une commande Git, souvent placé après `--` (`git grep 800 -- '*.md'`) ; son `*` traverse les dossiers | « pass-spèk » |
+| **fichier suivi** | *tracked file* | Fichier déjà enregistré dans la staging area (avec `git add`) ou dans un commit de Git ; `git grep` cherche dans ces fichiers | — |
+| **untracked** | non suivi | Se dit d'un fichier du dossier du dépôt que Git ne suit pas encore : jamais ajouté avec `git add` (`??` dans `git status -s`) | « eun-trakt » |
+
+</Vocabulaire>
+
+[^gnu-grep-files]: Free Software Foundation, [« File and Directory Selection (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/File-and-Directory-Selection.html) (anglais), consultée le 18 décembre 2026.
+[^doc-git-grep]: Git / Software Freedom Conservancy, [« Git - git-grep Documentation »](https://git-scm.com/docs/git-grep) (anglais), consultée le 26 décembre 2026.
+[^pro-git-recherche]: Scott Chacon et Ben Straub (Pro Git), [« Git - Recherche »](https://git-scm.com/book/fr/v2/Utilitaires-Git-Recherche) (français), consultée le 26 décembre 2026.
+[^doc-gitglossary]: Git / Software Freedom Conservancy, [« Git - gitglossary Documentation »](https://git-scm.com/docs/gitglossary) (anglais), consultée le 25 décembre 2026.
+[^doc-git-config]: Git / Software Freedom Conservancy, [« Git - git-config Documentation (Git 2.53.0) »](https://git-scm.com/docs/git-config/2.53.0) (anglais), consultée le 26 décembre 2026.

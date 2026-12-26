@@ -1,0 +1,66 @@
+lecon: "0.2/blame"
+objectif: "Lancer git blame sur un fichier, lire chaque colonne de sa sortie (hash, auteur, date, numéro de ligne, ^ du commit de départ), limiter l'enquête à une plage avec -L, ouvrir le commit trouvé avec git show, et repérer avec -w un commit qui n'a changé que des espaces."
+probleme_de_depart: "Le 20 décembre, la présidente de la coopérative appelle Koffi et Aïcha : sur le site, le savon au karité coûte 9 000 FCFA au lieu de 900. Avant de corriger, ils veulent comprendre d'où vient ce prix, et git log liste les commits sans dire lequel a touché cette ligne."
+idee_cle: "git blame annote chaque ligne d'un fichier avec le commit qui l'a modifiée en dernier, son auteur et sa date ; on ouvre ensuite ce commit avec git show pour lire le pourquoi."
+mecanisme:
+  - "git log répond à « quels commits ? », pas à « quel commit a écrit cette ligne ? ». git blame part de la version actuelle du fichier et remonte l'historique pour attribuer chaque ligne au dernier commit qui l'a changée (f1, f2, f3) ; une ligne jamais modifiée garde le commit qui l'a ajoutée."
+  - "Une ligne de sortie : hash abrégé du commit, puis entre parenthèses auteur, date (format iso : date, heure, fuseau), numéro de ligne, puis le contenu (f5, f6, f8, f9, f26). Jusqu'à Git 2.55 (donc chez Awa, Git 2.53), le hash fait toujours 8 caractères (7+1), une colonne restant réservée au ^ (f30) ; depuis Git 2.56, le caractère en plus n'apparaît que si une ligne porte un ^ (f7, f31)."
+  - "Le ^ : la ligne vient du commit de départ du dépôt et n'a pas changé depuis ; par défaut Git traite ce commit racine comme une limite (f10, f11)."
+  - "-L début,fin limite l'annotation à une plage ; début,+n compte n lignes ; bornes facultatives ; lignes comptées à partir de 1 (f12 à f17)."
+  - "git blame donne le qui et le quand ; le pourquoi est dans le message et le diff du commit, qu'on ouvre avec git show <hash> (f18)."
+  - "git blame montre le dernier changement, pas le premier ajout : un commit qui n'a changé que des espaces prend la ligne (f20, f21). -w ignore les espaces lors de la comparaison et remonte au commit d'avant (f19)."
+  - "Limites : rien sur les lignes supprimées (f22) ; un seul fichier à la fois (f23) ; dans la leçon 8.4 et 8.5 on verra d'autres outils."
+  - "Enquêter sans accuser : blame sert à savoir à qui demander des informations (f4), pas à trouver un coupable."
+analogie:
+  image: "Le cahier de caisse de la coopérative où, à chaque correction d'une ligne de prix, la personne qui corrige écrit dans la marge son nom, la date et le numéro du bon (le commit) : il suffit de lire la marge pour savoir qui a écrit la ligne en dernier, et le bon dit pourquoi."
+  limite: "La marge ne garde que la dernière signature : celui qui a seulement recopié la ligne proprement (des espaces) efface la trace du précédent, sauf avec -w. Et une ligne rayée disparaît du cahier : blame ne montre pas les lignes supprimées."
+schema:
+  montre: "Une ligne de sortie de git blame découpée en ses colonnes, de haut en bas, avec ce que dit chacune, et le cas du ^."
+  elements:
+    - "Ligne complète d'exemple (324ba5a3 … 3) - Savon au karité : 9 000 FCFA)"
+    - "1. 324ba5a3 : hash du commit qui a modifié la ligne en dernier"
+    - "2. Koffi Mensah : auteur du commit"
+    - "3. 2026-12-12 15:30:00 +0000 : date, heure, fuseau horaire"
+    - "4. 3 : numéro de la ligne dans le fichier"
+    - "5. - Savon au karité : 9 000 FCFA : contenu de la ligne"
+    - "^298a33b : ^ = ligne du commit de départ, jamais modifiée depuis"
+exemples:
+  - description: "Exemple 1 : git blame catalogue.md sur le dépôt de Koffi et Aïcha (dates fixées du 1er au 12 décembre) : lire les colonnes, repérer le ^, les deux auteurs, les trois commits."
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : git blame -L 3,4 catalogue.md puis git show 324ba5a : le message dit 900, le diff montre 9 000 : une faute de frappe, qu'on corrige."
+    langage: bash
+    executable: false
+  - description: "Exemple 3 (piège) : la ligne de l'huile est attribuée à Aïcha, qui ne l'a pas écrite ; git show montre que son commit n'a ajouté qu'une espace avant les deux-points ; git blame -w -L 5,5 remonte au commit de Koffi."
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "fatal: no such path 'catalog.md' in HEAD"
+    cause: "Nom de fichier mal tapé, ou fichier jamais enregistré dans un commit (non suivi) : git blame cherche le fichier dans HEAD."
+    correction: "Vérifie le nom avec ls et l'état avec git status -s ; fais d'abord un commit du nouveau fichier."
+  - symptome: "00000000 (Not Committed Yet …) devant une ligne"
+    cause: "La ligne est modifiée sur le disque, non enregistrée dans un commit : blame montre le fichier tel qu'il est sur le disque."
+    correction: "C'est ta modification : lis-la avec git diff ; fais un commit, ou annule avec git restore (après git status)."
+mini_exercices:
+  - consigne: "Lire une sortie de git blame donnée (4 lignes) : quelles lignes n'ont pas changé depuis le commit de départ ? Qui a modifié la ligne 3 et quand ? Quelle commande pour lire le pourquoi ?"
+    reponse: "Les lignes avec ^ ; l'auteur et la date entre parenthèses ; git show avec le hash (sans le ^)."
+  - consigne: "Dans kara-blame, corriger le prix du savon (sed), faire un commit, puis écrire la commande qui n'affiche que les lignes 3 et 4, et prédire les colonnes."
+    reponse: "sed -i 's/9 000 FCFA/900 FCFA/' catalogue.md ; git add ; git commit -m ; git blame -L 3,4 catalogue.md (ou -L 3,+2) : ligne 3 = nouveau hash, ton nom, date du jour ; ligne 4 inchangée (Koffi)."
+a_retenir:
+  - "git blame <fichier> attribue chaque ligne au dernier commit qui l'a modifiée : hash, auteur, date, numéro de ligne."
+  - "Un ^ devant le hash : la ligne vient du commit de départ et n'a jamais changé."
+  - "-L 3,4 (ou -L 3,+2) limite l'enquête à quelques lignes."
+  - "git show <hash> ouvre le commit trouvé : son message et son diff disent pourquoi."
+  - "blame montre le dernier changement, même s'il ne touche que des espaces : -w remonte au vrai changement."
+notions_prealables:
+  - "premier-commit"
+  - "historique"
+  - "annuler"
+  - "sed"
+  - "config-git"
+  - "messages-commit"
+termes_nouveaux:
+  - terme: "blame"
+    categorie: A
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f12, f13, f14, f15, f16, f18, f19, f20, f21, f22, f23, f24, f26, f27, f28, f29, f30, f31]
+resume: "git blame <fichier> attribue chaque ligne au dernier commit qui l'a modifiée (hash abrégé, auteur, date iso, numéro de ligne, ^ pour une ligne du commit de départ jamais modifiée) ; -L début,fin ou début,+n limite l'enquête à une plage, git show <hash> ouvre le commit pour lire le pourquoi, et -w ignore un commit qui n'a changé que des espaces ; on enquête pour comprendre, pas pour accuser."

@@ -1,0 +1,135 @@
+---
+id: "0.2"
+chapitre: 8
+titre: "Enquêter avec Git"
+parcours: "00-fondations"
+objectifs: [O4]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-26
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O4** — Enregistrer l'historique d'un projet avec Git et revenir en arrière. Ici, tu fouilles cet historique pour comprendre un problème. Tu trouves qui a changé une ligne, et quel commit a cassé un calcul. Tu cherches un texte dans tout le dépôt, et tu retrouves un commit effacé.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 6 (« Git sur ton PC ») : tu sais faire des commits et lire l'historique avec `git log` et `git show`. Tu sais aussi utiliser `git reset` et poser un tag.
+- Le chapitre 7 (« Les branches ») : tu sais créer, fusionner et supprimer une branche. Tu sais aussi utiliser `git stash`.
+- Les chapitres 1 à 4 : tu sais chercher avec `grep` et modifier un fichier avec `sed`. Tu connais les jokers et les scripts shell.
+- Aucun compte externe ni dépense : tout se passe en local sur ton PC, sans connexion Internet requise.
+
+</Prerequis>
+
+<Pourquoi>
+
+Le 20 décembre, la présidente de la coopérative de karité de Kara appelle Koffi, à Lomé. Sur le site, le savon coûte 9 000 FCFA. Le bon prix est 900 FCFA. Ce mois-ci, d'autres surprises arrivent. Le script des commandes donne un total faux. Koffi efface un commit trop vite, puis s'aperçoit qu'il était juste.
+
+Corriger au hasard ne suffit pas. Koffi et Aïcha veulent d'abord comprendre. Qui a écrit ce prix, quand, et dans quel commit ? Depuis quand le total est-il faux ? Où traîne encore l'ancien prix ? Et comment retrouver le travail effacé ? Git garde toute l'histoire du projet : il suffit de savoir la fouiller. On y cherche à comprendre et à réparer, jamais un coupable.
+
+Ce chapitre t'apprend à enquêter dans un dépôt, en cinq étapes :
+
+- leçon 1 : trouver le dernier commit qui a modifié chaque ligne d'un fichier, avec `git blame` ;
+- leçon 2 : trouver le commit qui a cassé un calcul, en coupant l'historique en deux avec `git bisect` ;
+- leçon 3 : retrouver un commit effacé ou une branche supprimée, avec `git reflog` ;
+- leçon 4 : trier les commits par auteur, date, message, texte changé ou fichier, avec les filtres de `git log` ;
+- leçon 5 : chercher un texte dans les fichiers suivis du dépôt, même dans une version passée, avec `git grep`.
+
+</Pourquoi>
+
+<Note>
+
+Les sorties de ce chapitre ont été relevées le 26 décembre 2026 avec Git 2.54. La formation installe Ubuntu 26.04 dans WSL. Au module 0.0, `git --version` y affichait `git version 2.53.0`. Avec ta version, certaines lignes `hint:` peuvent manquer ou changer. Si ton Ubuntu est réglé en français, Git peut afficher ses messages en français.
+
+Les sorties viennent souvent du dépôt de Koffi et Aïcha, daté du 1er au 20 décembre 2026. Chez toi, les dates seront celles du jour, et les hash seront différents. Les commits faits sans `--author` porteront ton nom et ton adresse.
+
+</Note>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="fatal: not a git repository">
+
+**Symptôme :** Git répond `fatal: not a git repository (or any of the parent directories): .git` (relevé le 26 décembre 2026).
+
+**Correction :** Entre d'abord dans le dépôt de la leçon, par exemple `cd ~/kara-bisect`. Chaque leçon a le sien, avec le nom que tu as choisi.
+
+**À relire :** la leçon 8.5 (git grep).
+
+</Erreur>
+
+<Erreur titre="Un hash recopié de la leçon ne marche pas">
+
+**Symptôme :** Git ne connaît pas le commit `324ba5a` de la leçon, ou `git show ^298a33b` n'affiche rien.
+
+**Correction :** Prends le hash affiché chez toi par `git log --oneline`, `git blame` ou `git reflog`. Recopie-le sans le ^ de `git blame`.
+
+**À relire :** la leçon 8.1 (le ^ du commit de départ).
+
+</Erreur>
+
+<Erreur titre="fatal: ambiguous argument 'produits.md'">
+
+**Symptôme :** Git affiche ce message pour un fichier absent du disque, ou une branche supprimée (relevé le 26 décembre 2026).
+
+**Correction :** Pour un fichier, écris `--` avant son nom, et `--follow` s'il a été renommé. Pour une branche, cherche son dernier commit avec `git reflog`.
+
+**À relire :** la leçon 8.3 (exemple 2) et la leçon 8.4 (« Filtrer par fichier »).
+
+</Erreur>
+
+<Erreur titre="La recherche ne trouve rien, alors que le texte est là">
+
+**Symptôme :** `git grep` ou `git log` n'affiche rien, ou oublie un fichier.
+
+**Correction :** Ajoute `--untracked` pour un fichier non suivi[^doc-git-grep], des guillemets au pathspec (`'*.md'`), ou `-i` pour les majuscules. Avec `-S`, essaie `-G`.
+
+**À relire :** la leçon 8.4 (-S et -G) et la leçon 8.5 (git grep).
+
+</Erreur>
+
+<Resume>
+
+- `git blame <fichier>` donne le dernier commit de chaque ligne. `-L 3,4` vise quelques lignes, `-w` ignore les espaces, et `git show <hash>` ouvre le commit.
+- `git bisect start`, `git bisect bad`, puis `git bisect good <commit>` ouvrent une recherche par moitiés. Tu testes, puis tu réponds `good` ou `bad`.
+- `git bisect run <script>` automatise : code 0 pour bon, 1 pour mauvais, 125 pour sauter. Termine toujours par `git bisect reset`.
+- `git reflog` liste les mises à jour de `HEAD`, la plus récente en haut. `HEAD@{n}` est la n-ième position précédente.
+- Après un `reset --hard` ou un `branch -D`, `git branch <nom> <hash>` redonne un nom au commit. Récupère vite : le reflog est local et ses entrées expirent.
+- `git log --author`, `--since`, `--until` et `--grep` filtrent les commits sur leur auteur, leur date et leur message.
+- `git log -S "texte"` trouve les commits qui ajoutent ou retirent un texte ; `-G` trouve ceux dont une ligne changée contient le motif.
+- `git log -- <fichier>` limite la liste à un fichier, et `--follow` le suit après un renommage. `--stat`, `-p` et `--format` règlent l'affichage.
+- `git show <commit>:<fichier>` affiche un fichier tel qu'il était dans ce commit, sans toucher à tes fichiers.
+- `git grep -n "motif"` cherche dans les fichiers suivis seulement. Ajoute `v1.0` pour une version passée, et `-- '*.md'` pour viser des fichiers.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **bisect** | bissection (traduction française de la documentation de Git) ; `git bisect` | Session de recherche du premier commit qui a changé un comportement, en coupant l'historique en deux à chaque test (`git bisect start`, `good`, `bad`, `run`, `reset`) | « baï-sèkt » |
+| **blame** | fichier annoté (Pro Git en français) | Commande Git (`git blame <fichier>`) qui affiche, pour chaque ligne d'un fichier, le dernier commit qui l'a modifiée, son auteur et sa date ; un `^` devant le hash marque une ligne du premier commit du dépôt, jamais modifiée depuis | « bléïm » |
+| **code de sortie** | *exit code*, *exit status* | Entier qu'un programme renvoie au shell en se terminant : `0` pour un succès, une autre valeur pour un échec ; il se fixe avec `sys.exit()` en Python, avec `exit` dans un script shell, et `$?` l'affiche | — |
+| **committer** | validateur (Pro Git en français) | Personne qui a enregistré un commit dans Git ; elle peut différer de l'auteur, qui a fait le travail (`git commit --author`) | « ko-mi-teur » |
+| **detached HEAD** | HEAD détaché | État où `HEAD` désigne directement un commit, et non le nom d'une branche (pendant un bisect ou un rebase, par exemple) ; un commit fait dans cet état n'avance aucune branche | « di-tatcht hèd » |
+| **fichier suivi** | *tracked file* | Fichier que Git connaît : présent dans le dernier commit ou ajouté depuis avec `git add` ; `.gitignore` n'a plus d'effet sur lui | — |
+| **motif** | *pattern* (« pa-teurne ») | Texte que l'on cherche avec `grep`, `git grep` ou une regex : un mot simple (`karité`) ou une forme plus générale (`r"\d{4}"`, quatre chiffres) | — |
+| **pathspec** | motif de chemin | Motif qui limite les chemins traités par une commande Git (`git add`, `git grep`, `git diff`), souvent placé après `--` : un dossier (`pages/`) ou un motif avec jokers (`'*.md'`), dont le `*` traverse les dossiers | « pass-spèk » |
+| **pickaxe** | la pioche, l'option `-S` | Surnom de l'option `-S` de `git log`, qui trouve les commits qui ajoutent ou retirent un texte donné ; la doc de Git emploie aussi le mot pour `-G` | « pik-aks » |
+| **premier mauvais commit** | *first bad commit* | Commit qui introduit le comportement cherché : il l'a, et le commit juste avant lui ne l'a pas ; c'est celui que `git bisect` désigne à la fin (il peut y en avoir plusieurs dans un historique) | — |
+| **recherche dichotomique** | *binary search*, recherche binaire, recherche par dichotomie | Méthode de recherche qui divise par deux, à chaque étape, l'ensemble où l'on cherche | — |
+| **reflog** | journal des références (Pro Git en français), *reference log* | Journal local où Git note chaque mise à jour de `HEAD` et des branches ; `git reflog` l'affiche et `HEAD@{n}` désigne la n-ième position précédente. Ses entrées expirent | « ref-log » |
+| **untracked** | non suivi | Se dit d'un fichier présent dans le dossier du dépôt que Git ne suit pas encore : absent du dernier commit et jamais ajouté avec `git add` (`??` dans `git status -s`, `U` dans VS Code) | « eun-trakt » |
+| **working tree** | répertoire de travail, *working directory* | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » |
+
+</Vocabulaire>
+
+[^doc-git-grep]: Git / Software Freedom Conservancy, [« Git - git-grep Documentation », version 2.45.0, valable jusqu'à 2.54.1](https://git-scm.com/docs/git-grep/2.45.0) (anglais), consultée le 26 décembre 2026.

@@ -1,0 +1,65 @@
+lecon: "0.2/git-grep"
+objectif: "Retrouver toutes les lignes d'un dépôt qui contiennent un texte avec git grep, régler l'affichage (-n, -i, -w, -c, -l), limiter la recherche à des fichiers (-- '*.md') et chercher dans une version passée (tag ou commit), en expliquant pourquoi le résultat diffère de grep -r."
+probleme_de_depart: "La présidente a fixé le savon à 900 FCFA. Aïcha a corrigé le catalogue et fait un commit, mais la page d'accueil du site affiche encore 800 FCFA. Où d'autre traîne l'ancien prix ? grep -rn du chapitre 1 répond, mais noie la réponse dans les brouillons, le journal des ventes et le dossier .git."
+idee_cle: "git grep cherche un motif seulement dans les fichiers suivis par Git (dans leur état actuel sur le disque), ou dans les fichiers d'une version enregistrée (tag, commit) ; il ignore le dossier .git, les fichiers non suivis et les fichiers ignorés."
+mecanisme:
+  - "Ce que grep -rn fait (rappel) : il lit tous les fichiers du dossier, récursivement (f24). Dans un dépôt, cela inclut .git/ (où Git range l'historique, leçon premier-commit), les fichiers non suivis et ceux ignorés par .gitignore."
+  - "git grep part de la liste de Git : il cherche dans les fichiers suivis du working tree (f1, f2, f4). Il lit leur contenu actuel sur le disque, modifications non enregistrées dans un commit comprises (déduction de f2 + relevé du mini-exercice 1). Chaque ligne commence par le nom du fichier (f5)."
+  - "Mêmes réflexes que grep : motif entre guillemets, regex de base par défaut (f26) ; -n numéro de ligne (f6), -i casse (f7), -c compte par fichier (f9, f11), -l noms de fichiers (f10)."
+  - "-w : le motif doit être un mot entier, entouré de début/fin de ligne ou de caractères qui ne sont ni lettre ni chiffre (f8) : 800 trouve « = 800 » mais pas « 2800 »."
+  - "Limiter à des fichiers : après --, un pathspec (f12, f13, f14). Git compare lui-même les chemins avec le motif ; * y traverse les dossiers (f15, f16). D'où les guillemets : sans eux, le shell développe *.md dans le dossier courant seulement (leçon jokers)."
+  - "Chercher dans une version passée : on ajoute un tag ou un hash après le motif (f17, f18, f19). Git lit les fichiers tels qu'ils étaient dans cette version, sans toucher au working tree ; chaque ligne commence par le nom de la version."
+  - "Fichiers non suivis : --untracked les ajoute (f21) ; les fichiers ignorés restent de côté (f22). Hors d'un dépôt, git grep refuse (fatal: not a git repository, relevé) ; --no-index existe pour ce cas (f23), en une phrase."
+analogie:
+  image: "Chercher un prix dans le registre officiel de la coopérative (les pages que la présidente a validées et rangées) plutôt que dans tout le bureau, corbeille et brouillons compris ; et pouvoir ouvrir aussi l'archive d'un mois passé."
+  limite: "Le registre de Git n'est pas une copie figée : sans version donnée, git grep lit les fichiers suivis tels qu'ils sont sur le disque maintenant, même modifiés sans commit. Et un nouveau fichier n'entre dans la liste qu'après git add."
+schema:
+  montre: "Ce que voient grep -rn et git grep dans le dossier kara-git-grep, et ce que lit git grep 800 v1.0."
+  elements:
+    - "Fichiers suivis : catalogue.md, pages/accueil.md, prix.py…"
+    - "notes.md : non suivi"
+    - "ventes.log : ignoré (.gitignore)"
+    - ".git/ : l'historique"
+    - "grep -rn 800 . : lit tout"
+    - "git grep 800 : fichiers suivis seulement (+ notes.md avec --untracked)"
+    - "git grep 800 v1.0 : les fichiers de la version v1.0, lus dans .git"
+exemples:
+  - description: "Exemple 1 : git grep \"800 FCFA\", puis -n, puis 800 seul (trouve prix.py, y compris 2800) ; comparaison avec grep -rn 800 . (notes.md, ventes.log, trois lignes de .git)."
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : régler l'affichage et viser des fichiers : -i savon, -n -i -w savon, -w 800, -c 800, -l 800, -n 800 -- '*.md'."
+    langage: bash
+    executable: false
+  - description: "Exemple 3 : chercher dans le passé : git grep -n 800 v1.0 (préfixe v1.0:), puis avec -- '*.md', et avec le hash d590f11."
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "Aïcha cherche « écoles », qu'elle vient d'écrire dans notes.md : git grep ne répond rien."
+    cause: "notes.md est non suivi : git grep ne cherche que dans les fichiers suivis."
+    correction: "git grep --untracked -n 800, ou git add notes.md si le fichier doit entrer dans le dépôt ; ventes.log, ignoré, reste exclu."
+  - symptome: "git grep -n 800 -- *.md ne répond rien, alors que pages/accueil.md contient 800."
+    cause: "Sans guillemets, le shell remplace *.md par les fichiers .md du dossier courant (README.md catalogue.md notes.md) avant de lancer Git : pages/accueil.md n'est plus dans la liste."
+    correction: "Mettre le motif de chemin entre guillemets simples : git grep -n 800 -- '*.md'."
+mini_exercices:
+  - consigne: "Aïcha corrige pages/accueil.md (900 FCFA) et enregistre le fichier, sans faire de commit. Prévoir ce qu'affichent git grep -n 800, puis git grep -n 800 v1.0, et dire pourquoi."
+    reponse: "Sans version : seulement les deux lignes de prix.py, car git grep lit les fichiers suivis tels qu'ils sont sur le disque. Avec v1.0 : catalogue.md, pages/accueil.md et prix.py, car Git lit la version marquée, qui n'a pas changé."
+  - consigne: "Koffi veut la liste des pages Markdown de la version v1.0 qui contiennent le mot savon, avec ou sans majuscule, mais pas savons ni savonnerie. Écrire la commande et la sortie attendue."
+    reponse: "git grep -l -i -w savon v1.0 -- '*.md' ; sortie v1.0:catalogue.md et v1.0:pages/accueil.md (relevé)."
+a_retenir:
+  - "git grep \"motif\" cherche dans les fichiers suivis du dépôt, dans leur état actuel : ni .git, ni fichiers non suivis, ni fichiers ignorés."
+  - "-n numéro de ligne, -i sans casse, -w mot entier, -c compte par fichier, -l noms de fichiers seulement."
+  - "Après --, un pathspec entre guillemets limite la recherche : -- '*.md' vise tous les .md, sous-dossiers compris."
+  - "git grep \"motif\" v1.0 cherche dans une version passée (tag ou hash), sans toucher à tes fichiers."
+  - "--untracked ajoute les fichiers non suivis ; grep -r reste l'outil hors d'un dépôt."
+notions_prealables:
+  - "jokers"
+  - "lire-chercher"
+  - "premier-commit"
+  - "historique"
+  - "gitignore"
+  - "tags"
+termes_nouveaux:
+  - terme: "pathspec"
+    categorie: A
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f23, f24, f26]
+resume: "git grep \"motif\" cherche seulement dans les fichiers suivis du dépôt (ni .git, ni fichiers non suivis ou ignorés, contrairement à grep -r), avec -n, -i, -w, -c et -l, un pathspec entre guillemets après -- ('*.md') pour viser des fichiers, un tag ou un hash après le motif pour chercher dans une version passée, et --untracked pour inclure les fichiers non suivis."

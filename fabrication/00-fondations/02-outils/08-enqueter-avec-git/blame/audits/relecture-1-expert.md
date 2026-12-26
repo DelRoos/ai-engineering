@@ -1,0 +1,65 @@
+# Relecture expert (étape 8) — `0.2/blame` — 26 décembre 2026
+
+Relecteur : sous-agent `relecteur-expert`, sans le contexte de la rédaction.
+Pages ouvertes : c0719f88849e8d0d.txt (git-blame, version en ligne), `audits/tableau-faits.md`, `sources.yaml` (f1 à f29), relevés de `audits/releves/`. Pages consultées en plus le 26 décembre 2026 : https://git-scm.com/docs/git-blame/2.53.0 (doc de Git 2.53), `Documentation/git-blame.adoc` aux tags v2.53.0 à v2.56.0 et le commit c3df27f (dépôt officiel, miroir code.googlesource.com), page de manuel locale de Git 2.54.0 (`man git-blame`).
+
+## Contrôles relancés par le relecteur
+
+- `contenu.py --lecon 0.2 blame` : 0 bloquant, 0 alerte (longueur sous 2 000 mots).
+- `sources.py` : 0 bloquant, 17 alertes (prix inventés du fil rouge, dates de relevé) : rien à corriger.
+- Rejoué avec Git 2.54.0, `LANG=C`, `TZ=Africa/Lome` (dépôts jetables du scratchpad) : `^` sur les lignes du commit racine, `-L 3, 4` → `fatal: bad revision '4'`, `no such path … in HEAD`, `Not Committed Yet` (la date affichée est bien l'heure du moment, pas la date du fichier : constaté avec `touch -t`), `-w` qui ignore l'ajout d'une espace et aussi une tabulation remplacée par des espaces.
+- Schéma rendu à 360 px avec `rsvg-convert` : juste, lisible, texte à 14 px.
+- Typographie de la plateforme (`plateforme/src/lib/typo.ts`) : le code n'est pas modifié, donc le bloc du dépôt d'essai copié depuis la plateforme garde ses espaces simples (le piège `-w` reste reproductible).
+
+## Points tranchés (demandés par le rédacteur)
+
+1. **`git commit --author`** : acceptable tel qu'expliqué. C'est le seul moyen simple d'avoir deux auteurs sur un PC, la phrase de la ligne 35 dit à quoi il sert et il est sourcé (f24). Ne pas le remplacer. Deux retouches mineures plus bas (ligne 35, et facultatif : dire que ce nom est déclaré, pas vérifié).
+2. **Longueur** : chaque correction qui ajoute des mots propose une coupe. Bilan proposé : environ +25 mots, −17 mots de coupes indiquées, la notion reste sous 2 000.
+3. **Sens du `^`** : la leçon a raison, Pro Git en (« repository's initial commit ») et la doc (`--root` : « Do not treat root commits as boundaries ») contre Pro Git fr (« premier commit de ce fichier »). Relevé du 26 décembre 2026, Git 2.54.0 : dépôt de deux commits, `index.md` créé dans le commit racine, `prix.md` créé dans le second.
+
+   ```text
+   $ git --no-pager log --oneline
+   97b03c0 (HEAD -> main) Page des prix
+   7880187 Accueil
+   $ git --no-pager blame index.md
+   ^7880187 (Aïcha Diallo 2026-12-26 05:23:27 +0000 1) # Kara
+   $ git --no-pager blame prix.md
+   97b03c07 (Koffi Mensah 2026-12-26 05:23:28 +0000 1) - Savon : 800 FCFA
+   97b03c07 (Koffi Mensah 2026-12-26 05:23:28 +0000 2) - Pommade : 1 500 FCFA
+   $ git --no-pager show ^7880187
+   ```
+
+   Les lignes du premier commit de `prix.md` n'ont pas de `^` : seul le commit racine du dépôt est une limite par défaut. Ce même relevé montre aussi le défaut bloquant ci-dessous (8 caractères sans aucun `^` affiché) et que `git show ^7880187` n'affiche rien.
+4. **Glossaire, `blame`** : à ajouter, catégorie A, « blame (le) », prononciation « bléïm » (f28). Retouche mineure de « Se dit aussi » plus bas.
+
+## Bloquant
+
+- [bloquant] lecon.mdx:88 — Texte actuel : « Par défaut, il fait 7 caractères. Mais quand une ligne porte un ^, Git allonge les autres hash pour garder les colonnes alignées[^doc-git-blame]. Voilà pourquoi tu lis `324ba5a3`, avec 8 caractères, sous `^298a33b`. » C'est faux pour la version d'Awa (Git 2.53) et pour celle des relevés (2.54). La règle citée (f7) est celle de Git 2.56 et suivantes : la page en ligne `git-scm.com/docs/git-blame` décrit la dernière version. Jusqu'à Git 2.55, `git blame` affiche toujours 8 caractères (7+1), une colonne étant gardée pour le `^`, qu'un `^` soit affiché ou non.
+  Preuves : (a) doc de Git 2.53, https://git-scm.com/docs/git-blame/2.53.0 (consultée le 26 décembre 2026) : « Instead of using the default 7+1 hexadecimal digits as the abbreviated object name, use <m>+1 digits […] Note that 1 column is used for a caret to mark the boundary commit. » ; même texte dans `man git-blame` de Git 2.54.0 et dans `git-blame.adoc` aux tags v2.53.0, v2.54.0 et v2.55.0 ; le tag v2.56.0 porte le texte de f7, introduit par le commit c3df27f « blame: reserve mark column only if necessary » (René Scharfe, 6 juillet 2026), dont le message dit : « Reserve it only as needed, i.e. if any of those cases are actually shown. » (b) Les sorties de la leçon elle-même contredisent l'explication : lignes 129-130 (`-L 3,4`), 174, 196 et 276-277 montrent 8 caractères sans aucun `^` dans la sortie. Awa verra la même chose dans le mini-exercice 2. (c) Relevé ci-dessus : `97b03c07` sur 8 caractères, aucune ligne `^`.
+  Correction proposée (même longueur, à peu près) : « Le hash est la forme courte de l'empreinte du commit, comme dans `git log --oneline`. Mais `git blame` lui donne un caractère de plus, 8 en tout : il garde une colonne pour le signe ^[^doc-git-blame-2-53]. Une ligne marquée ^ affiche donc le ^ puis 7 caractères, comme `^298a33b`. `324ba5a3` ici et `324ba5a` dans `git log` désignent le même commit. Depuis Git 2.56, ce caractère en plus n'apparaît que si une ligne porte un ^. » Lire la page https://git-scm.com/docs/git-blame/2.53.0 avec `lire_page.py`, en tirer un fait (citation « 7+1 … 1 column is used for a caret »), ajouter la source `doc-git-blame-2-53`, et noter au journal que f7 décrit Git 2.56 et plus. Le plan (mécanisme, 2e point) et le journal (« La sortie de `git blame` affiche 8 caractères quand des lignes `^` sont présentes ») sont à corriger de même.
+  Coupe proposée : ligne 207, « Cette aide commence par `usage: git blame` (relevé le 26 décembre 2026). » (11 mots, n'apporte rien à l'enquête).
+  Note pour l'intégrateur : la définition de **hash** dans `docs/glossaire.md:262` dit « affiché en version courte sur 7 caractères » ; ajouter « (8 dans `git blame`) » si utile.
+
+## Majeur
+
+- [majeur] lecon.mdx:52 — Texte actuel : « Le commit où une ligne apparaît ou change « prend » cette ligne. Les lignes jamais touchées remontent jusqu'au premier commit. » La seconde phrase est fausse dans le cas général : une ligne ajoutée plus tard et jamais modifiée garde le commit qui l'a ajoutée, pas le premier commit. Preuve : la leçon elle-même (exemple 3 et mini-exercice 1 : avec `-w`, la ligne de l'huile reste au commit `7d1b34f`, pas au premier commit) ; relevé ci-dessus (`prix.md` : lignes jamais modifiées, attribuées à `97b03c0`, pas à `7880187`). C'est le paragraphe du mécanisme : Awa le réexpliquera tel quel, et la page Pro Git fr citée en bas de page dit justement « premier commit de ce fichier », ce qui ajoute à la confusion. Correction : « Une ligne jamais modifiée garde le commit qui l'a ajoutée : le premier commit du dépôt, ou le commit qui a créé le fichier plus tard. » (+8 mots ; coupe : ligne 157, « Avec `git blame` seul, c'est parfois fastidieux. », 6 mots, la phrase suivante dit déjà le problème).
+
+## Mineur
+
+- [mineur] lecon.mdx:213 — Texte actuel : « Le même message apparaît pour un fichier jamais enregistré dans un commit. » Trop large : un nouveau fichier ajouté avec `git add` mais pas encore dans un commit ne donne pas ce message ; `git blame` l'annote avec `00000000 (Not Committed Yet …)` sur chaque ligne. Preuve : constaté le 26 décembre 2026, Git 2.54.0 (`echo n > n.md; git add n.md; git blame n.md` → `00000000 (Not Committed Yet 2026-12-26 06:19:15 +0100 1) n`, code 0). Correction : « Le même message apparaît pour un fichier que Git ne suit pas encore. » et, phrase suivante, « Git cherche le fichier dans `HEAD`, le dernier commit, et dans la staging area ». La phrase sur `??` reste juste.
+- [mineur] lecon.mdx:159 (et 157, 254, 291) — « Elle demande à Git d'ignorer les espaces » : la doc dit *whitespace*, qui comprend les tabulations (Atlassian, f20, cite justement le passage des tabulations aux espaces). Constaté le 26 décembre 2026 : une tabulation remplacée par quatre espaces est ignorée par `-w`. Correction à la première occurrence : « d'ignorer les espaces et les tabulations (*whitespace*) quand il compare… » ; ensuite « espaces » suffit.
+- [mineur] lecon.mdx:199 — « Avec `-w`, Git ignore ce commit et remonte au commit `7d1b34f` » : Git n'ignore pas le commit, il ignore la différence d'espaces, et ce commit ne prend plus la ligne (la ligne 159 le dit bien). Correction, même longueur : « Avec `-w`, ce commit ne prend plus la ligne : Git remonte au commit `7d1b34f` de Koffi, du 5 décembre. »
+- [mineur] lecon.mdx:46 — L'avertissement « Si le dossier `kara-blame` existe déjà, choisis un autre nom » vient après le bloc : Awa l'a déjà tapé. Sur un dossier existant, `git init -b main kara-blame` ne s'arrête pas, il répond `warning: re-init: ignored --initial-branch=main` puis `Reinitialized existing Git repository in /home/awa/kara-blame/.git/` (constaté le 26 décembre 2026, Git 2.54.0), et les quatre commits s'ajoutent à l'ancien historique : `git log --oneline` montre huit commits au lieu de quatre, et les lignes 1 et 2 de `git blame` pointent vers le premier commit de l'ancien essai (constaté en lançant le bloc deux fois de suite). Correction : déplacer la phrase à la ligne 11, avant le bloc, comme dans `cherry-pick` et `messages-commit` (0 mot en plus) ; facultatif : « Si Git répond `Reinitialized existing Git repository`, le dossier existait déjà. »
+- [mineur] lecon.mdx:35 — « Git affiche alors une ligne `Author:` sous chaque commit » : flou (sous quoi ?). La ligne ` Author: Aïcha Diallo <aicha@example.com>` apparaît dans la réponse de `git commit` (relevé `awa.txt`), parce que l'auteur donné n'est pas toi. Correction : « `git commit` affiche alors une ligne `Author:` dans sa réponse (relevé le 26 décembre 2026). » Facultatif, lié à la règle 16 : « Le nom affiché par `git blame` est donc celui déclaré dans le commit : Git ne le vérifie pas. » (14 mots ; coupe possible : ligne 46, « Les noms Koffi et Aïcha viennent de `--author`. », redite de la ligne 35).
+- [mineur] lecon.mdx:96 — « Ailleurs dans Git, ce signe a d'autres sens : ne le recopie pas » : cas sans verdict (défaut 5) ; Awa qui recopie `^298a33b` ne voit rien et ne sait pas pourquoi. Constaté le 26 décembre 2026 : `git show ^7880187` n'affiche rien, code 0. Correction : « Avec le ^, `git show` n'affiche rien : ailleurs dans Git, ce signe a un autre sens[^pro-git-deboguer]. » (+3 mots).
+- [mineur] lecon.mdx:299 (et « Glossaire proposé » du journal) — « Se dit aussi : … *annotate* » : `git annotate` est une commande voisine, au format de sortie différent, pas un autre nom de `blame` ; non sourcé. Correction : « fichier annoté (Pro Git en français) ; commande voisine : `git annotate` », ou retirer *annotate*. Dans la définition du glossaire proposé, « un `^` devant le hash marque une ligne du commit de départ » → « … une ligne du premier commit du dépôt, jamais modifiée depuis ».
+
+## Points vérifiés et justes
+
+Tableau des faits : les 20 renvois disent ce que disent leurs citations, sauf la ligne 8 du tableau (proximité 18 %), traitée en bloquant. Sens de `-L` (quatre formes du tableau, relevées ; `+2` compte la ligne de début, f15 et f16) ; `-L 3, 4` → `fatal: bad revision '4'` ; lignes supprimées invisibles (f22) ; un seul fichier, aide sans fichier (f23) ; format iso et fuseau d'origine (f8, f26, f9 ; confirmé par le constat en `+0100`) ; `git show` message et diff (f18) ; jours de la semaine des dates (1er, 8 et 12 décembre 2026 : mardi, mardi, samedi) ; sorties des exemples 1 à 3, des deux `<Erreur>` et des mini-exercices conformes aux relevés de `audits/releves/` ; mini-exercice 1 sans deuxième réponse défendable ; solution du 2 juste et raisonnée (alignement du nom « Awa » par des espaces relevé) ; règles communes 3, 4, 11, 12 (`git status` avant `git restore`, ce qui est effacé est dit), 13 (aucun chemin réel dans les fichiers gardés), 14 (historique daté présenté comme celui de Koffi et Aïcha, mini-exercices faisables chez Awa), 15 (hash courts dans la prose), 16 (lignes 54 et 151) ; périmètre : rien de 8.4 ni de 8.5, renvois en une phrase (lignes 205 et 207) ; « non enregistrée dans un commit » partout ; sécurité (aucune commande destructive sans prévenir, adresses `example.com`) ; licences (Pro Git CC BY-NC-SA et Atlassian tous droits réservés : paraphrases courtes seulement, aucune phrase recopiée) ; schéma juste et accordé au texte alternatif ; profondeur (mécanisme, analogie avec ses deux limites reprises plus bas, trois exemples qui montent, deux erreurs, deux mini-exercices).
+
+## Faits non vérifiés
+
+- Sorties avec Git 2.53 (Ubuntu 26.04 sous WSL) : non exécutées ; la doc de 2.53 confirme les 8 caractères.
+- Comportement de `git blame` dans un clone superficiel (`--depth`), où le commit le plus ancien reçu est aussi une limite marquée `^` : non relevé, hors du niveau, à garder pour le chapitre 9 si un clone superficiel y apparaît.
+- Mention « last updated in 2.98.0 » de la page git-blame en ligne (numérotation étrange, déjà notée pour `stash`).

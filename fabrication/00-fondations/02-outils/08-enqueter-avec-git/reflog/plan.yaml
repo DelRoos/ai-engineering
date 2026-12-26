@@ -1,0 +1,54 @@
+lecon: "0.2/reflog"
+objectif: "Retrouver avec git reflog un commit qui n'est plus accessible par un nom de branche, après git reset --hard ou git branch -D, puis lui redonner un nom avec git branch <nom> <hash>, en expliquant les limites du reflog (local, entrées qui expirent, rien pour le travail non enregistré dans un commit)."
+probleme_de_depart: "Koffi croit que le commit « Horaires du marché » est faux et l'efface avec git reset --hard HEAD~1. Le lendemain, la présidente de la coopérative confirme que les horaires étaient bons : git log ne montre plus le commit, et horaires.md a disparu."
+idee_cle: "Git note dans le reflog chaque position prise par HEAD et par les branches ; un commit qui n'est plus accessible par un nom de branche y garde une ligne avec son hash, et git branch <nom> <hash> lui redonne un nom."
+mecanisme:
+  - "Pourquoi le commit semble perdu : git log part du bout de la branche ; après le reset, main pointe sur le commit d'avant, et plus aucune branche ne mène au commit des horaires (f10). Il existe encore dans la base de Git."
+  - "Ce que note le reflog : à chaque commit, reset, changement de branche ou fusion, Git ajoute une ligne au journal de HEAD et de la branche concernée (f1, f2, f3, f4) ; il est activé par défaut et rangé dans .git/logs/ (f17, f18)."
+  - "Lire git reflog : une ligne par déplacement, la plus récente en haut : hash court, HEAD@{n}, action (commit, reset: moving to, checkout: moving from…), message. HEAD@{n} est la n-ième position précédente (f5, f6, f7) ; les numéros glissent à chaque nouveau déplacement (déduction, relevé)."
+  - "Utiliser une position : HEAD@{1} ou le hash s'emploient partout où Git attend un commit (git log --oneline -1, git show) (f7) ; git reflog accepte les options de git log, comme -3 (f8). Sous PowerShell, guillemets autour de HEAD@{1} (f29)."
+  - "Redonner un nom : git branch <nom> <hash> crée une branche sur ce commit sans y basculer (f12, f13, f14, f15) ; pour remettre main dessus, une fusion fast-forward (leçon fusionner), puis git branch -d de la branche temporaire."
+  - "Après git branch -D : le reflog de la branche part avec elle (f16), mais celui de HEAD garde le commit fait pendant que tu étais sur la branche (f3, f4) ; git branch <nom> <hash> recrée la branche."
+  - "Limites : le travail non enregistré dans un commit n'est jamais dans le reflog (f19, f20) ; le reflog est local (f21) ; ses entrées expirent (90 jours, 30 jours pour celles qu'aucune branche n'atteint) via git gc, parfois lancé automatiquement (f22 à f28). Donc récupérer tout de suite."
+analogie:
+  image: "Le journal des appels du téléphone : même si tu as supprimé un contact, son numéro reste dans la liste des appels pendant un temps, et tu peux l'enregistrer de nouveau sous un nom."
+  limite: "Le journal d'appels reste sur ton téléphone (le reflog est local), il s'efface au bout d'un temps (les entrées expirent), et une conversation qui n'a jamais eu lieu n'y figure pas (le travail non enregistré dans un commit n'a jamais eu de hash)."
+schema:
+  montre: "Après git reset --hard HEAD~1, main recule ; le commit des horaires n'a plus de branche, mais le reflog de HEAD garde une ligne vers lui, et git branch lui redonne un nom."
+  elements:
+    - "Commits 45e2965, cc4c15d, e915b2c (Horaires du marché)"
+    - "Étiquette main (HEAD) sur cc4c15d après le reset"
+    - "e915b2c en pointillés : aucune branche"
+    - "Reflog de HEAD : HEAD@{0} reset, HEAD@{1} commit Horaires, HEAD@{2}, HEAD@{3}"
+    - "Flèche de HEAD@{1} vers e915b2c"
+    - "git branch recup-horaires e915b2c : nouvelle étiquette"
+exemples:
+  - description: "Exemple 1 : après git reset --hard HEAD~1, git reflog montre HEAD@{1} commit: Horaires du marché ; git log --oneline -1 HEAD@{1} vérifie ; git branch recup-horaires <hash> ; git merge recup-horaires (fast-forward) ; git branch -d recup-horaires ; cat horaires.md."
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : Aïcha supprime page-galerie avec -D après le refus de -d ; git reflog -3 garde le commit ; git reflog show page-galerie échoue (reflog supprimé avec la branche) ; git branch page-galerie <hash> la recrée."
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "Après git reset --hard HEAD, la modification du prix du beurre (sans commit) a disparu, et git reflog ne montre qu'une ligne reset: moving to HEAD."
+    cause: "Le reflog ne note que des positions de commits ; un travail jamais enregistré dans un commit n'a pas de hash, et --hard l'a écrasé (f19, f20)."
+    correction: "Il n'y a rien à récupérer par le reflog. Prévention : git status avant --hard, puis un commit ou un git stash du travail à garder."
+  - symptome: "git branch recup HEAD@{1} crée une branche sur le mauvais commit (Horaires du marché au lieu de la pommade)."
+    cause: "Un commit fait entre-temps a décalé les numéros : la pommade est passée en HEAD@{2}."
+    correction: "Relis git reflog juste avant ; utilise le hash plutôt que HEAD@{n} ; supprime la mauvaise branche avec git branch -d (elle pointe sur un commit déjà dans main) et recrée-la avec le bon hash."
+mini_exercices:
+  - consigne: "À partir du reflog final de l'exemple 1 (cinq lignes), dire quelle ligne montre le moment où le commit a disparu, ce que désigne HEAD@{1}, et vers quel commit pointerait git branch test HEAD@{2}."
+    reponse: "La ligne HEAD@{1} (reset: moving to HEAD~1), à la position cc4c15d ; git branch test HEAD@{2} pointerait sur e915b2c, Horaires du marché."
+  - consigne: "Dans kara-reflog : créer page-equipe avec un commit equipe.md, revenir sur main, git status, la supprimer avec -D, puis la retrouver avec git reflog et la recréer sous le même nom ; vérifier avec git log --oneline -2 page-equipe."
+    reponse: "git switch -c page-equipe ; echo … > equipe.md ; git add ; git commit ; git switch main ; git status ; git branch -D page-equipe ; git reflog -3 (HEAD@{1}: commit: Page de l’équipe) ; git branch page-equipe <hash> ; git log --oneline -2 page-equipe."
+a_retenir:
+  - "Le reflog note chaque position prise par HEAD et par tes branches ; git reflog le montre, la plus récente en haut."
+  - "HEAD@{n} est la n-ième position précédente ; les numéros glissent, alors préfère le hash."
+  - "Pour retrouver un commit après reset --hard ou branch -D : git reflog, puis git branch <nom> <hash>."
+  - "Le reflog ne garde rien du travail non enregistré dans un commit, il reste sur ton PC et ses entrées expirent : récupère tout de suite."
+notions_prealables: [historique, reset, branches, fusionner, cherry-pick, stash]
+termes_nouveaux:
+  - terme: "reflog"
+    categorie: A
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f10, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f23, f24, f25, f26, f27, f28, f29]
+resume: "git reflog liste les positions récentes de HEAD (HEAD@{0} en haut, HEAD@{n} pour la n-ième précédente) ; il permet de retrouver le hash d'un commit qui n'est plus accessible par un nom de branche après git reset --hard ou git branch -D, puis de lui redonner un nom avec git branch <nom> <hash> ; il est local, ses entrées expirent (90 jours, 30 pour les commits sans branche) et il ne garde rien du travail non enregistré dans un commit."

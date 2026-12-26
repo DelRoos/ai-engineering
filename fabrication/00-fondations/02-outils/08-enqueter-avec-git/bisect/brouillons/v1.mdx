@@ -1,0 +1,346 @@
+<Notion id="bisect" titre="Trouver le commit qui a tout cassé : git bisect">
+
+Le 18 décembre, la présidente de la coopérative de Kara prépare une commande. Elle veut 3 kg de beurre de karité et 2 savons. Le petit script `commande.py` de Koffi et Aïcha affiche 7 660 FCFA. Elle sait que le bon total est 9 100 FCFA. Le 1er décembre, quand Koffi a posé le tag `v1.0`, le calcul était juste. Depuis, six commits ont suivi, de Koffi et d'Aïcha. Lequel a cassé le total ? (Les prix de cette leçon sont inventés pour l'exemple.)
+
+Koffi et Aïcha ne cherchent pas un coupable. Ils veulent trouver le changement fautif, le comprendre et le réparer. Git a une commande pour cette enquête : `git bisect`.
+
+### Prépare ton dépôt d'essai
+
+Crée un dépôt neuf, `kara-bisect`, dans ton dossier personnel. Il reproduit l'historique de Koffi et Aïcha : sept commits, dont un qui casse le calcul. Le fichier `prix.py` garde les prix, et `commande.py` calcule le total. Le fichier `.gitignore` cache le dossier `__pycache__/` que Python crée en lançant le script.
+
+```bash
+cd ~
+git init -b main kara-bisect
+cd kara-bisect
+echo "# Coopérative de karité de Kara" > README.md
+echo "__pycache__/" > .gitignore
+echo "beurre = 2500" > prix.py
+echo "savon = 800" >> prix.py
+echo "from prix import beurre, savon" > commande.py
+echo "total = 3 * beurre + 2 * savon" >> commande.py
+echo 'print(f"Total : {total} FCFA")' >> commande.py
+git add README.md .gitignore prix.py commande.py
+git commit -m "Calcul du total des commandes"
+git tag v1.0
+echo "Contact : bureau de la coopérative, Kara" > contact.md
+git add contact.md
+git commit -m "Page de contact"
+echo 'print("Merci pour votre commande !")' >> commande.py
+git add commande.py
+git commit -m "Message de remerciement"
+echo "Marché de Kara : le samedi matin" > horaires.md
+git add horaires.md
+git commit -m "Horaires du marché"
+echo "huile = 3000" >> prix.py
+sed -i 's/800/80/' prix.py
+git add prix.py
+git commit -m "Ajout du prix de l'huile"
+echo "Photos du marché de Kara" > galerie.md
+git add galerie.md
+git commit -m "Page galerie"
+echo "Produits : beurre, savon, huile" >> README.md
+git add README.md
+git commit -m "Liste des produits dans le README"
+```
+
+La commande `sed` imite une faute de frappe : en ajoutant l'huile, un zéro du prix du savon disparaît. Tu la vois passer ici ; Koffi et Aïcha, eux, ne l'ont pas remarquée. Vérifie l'historique avec `git log --oneline`, puis lance le script. Sortie relevée le 26 décembre 2026 :
+
+```text
+f8cb2a6 (HEAD -> main) Liste des produits dans le README
+39496e9 Page galerie
+2198cd0 Ajout du prix de l'huile
+f783b6d Horaires du marché
+e2f8e15 Message de remerciement
+a88a3e1 Page de contact
+f902774 (tag: v1.0) Calcul du total des commandes
+Total : 7660 FCFA
+Merci pour votre commande !
+```
+
+Chez toi, les identifiants seront différents, et les commits porteront ton nom, ton adresse et la date du jour. Le dossier `kara-bisect` existe déjà après un essai précédent ? Choisis un autre nom, par exemple `kara-bisect-2`, et garde-le dans toute la leçon.
+
+### Couper l'historique en deux
+
+Ici, sept commits se lisent à la main. Sur un vrai projet, il peut y en avoir des dizaines, voire des centaines, depuis le dernier état qui marchait. La leçon sur `git blame` t'aide quand tu sais déjà où se situe le problème[^pro-git-deboguer]. Ici, Koffi ne sait même pas quel fichier soupçonner.
+
+L'idée est de couper l'historique en deux. Tu connais un commit bon (*good*), où le total est juste : `v1.0`. Tu connais un commit mauvais (*bad*), où il est faux : `HEAD`. Git sort le commit du milieu dans ton working tree, et tu le testes. Si le bug y est déjà, il est né avant ce commit, ou dans ce commit lui-même. Sinon, il est né après[^pro-git-deboguer]. Dans les deux cas, une moitié des suspects disparaît.
+
+Git recommence sur la moitié qui reste, jusqu'à ce qu'il n'y ait plus qu'un commit[^doc-git-bisect]. Ce commit est le **premier mauvais commit** (*first bad commit*) : c'est lui qui a introduit le changement. Cette méthode, qui coupe en deux à chaque étape, est la **recherche dichotomique** (*binary search*). Pro Git en français parle de « recherche par dichotomie »[^pro-git-deboguer]. La commande `git bisect` l'applique à ton historique. On appelle **bisect** la session de recherche ; la traduction française de la documentation dit « session de bissection »[^doc-git-bisect-fr].
+
+Pourquoi est-ce si rapide ? Chaque réponse divise le reste par deux. Après 10 réponses, tu as divisé par 2 dix fois, soit par 1 024. Environ 10 tests suffisent donc pour 1 000 commits. La documentation de Git montre ce rythme : 675 révisions à tester, « environ 10 étapes », puis 337 après une réponse[^doc-git-bisect]. Une révision (*revision*) est ici une version du projet, c'est-à-dire un commit.
+
+Il y a une deuxième raison d'aimer `git bisect`. Un commit contient, en principe, peu de changements. Il est bien plus facile de comprendre un bug quand on n'a que ces quelques lignes à lire[^git-bisect-lk2009].
+
+Pense à un tuyau d'arrosage de 60 mètres dans un champ près de Kara. L'eau entre au robinet, mais rien ne sort au bout : le tuyau est bouché quelque part. Tu ouvres un raccord au milieu. Si l'eau sort là, le bouchon est après ; sinon, il est avant. Tu recommences sur la moitié suspecte.
+
+L'image a deux limites. Le tuyau n'a qu'un bouchon. Un historique peut contenir plusieurs commits qui cassent, réparent puis recassent : il peut y avoir plus d'un premier mauvais commit[^git-bisect-lk2009]. Ensuite, au raccord, tu vois l'eau. Git, lui, ne voit rien : c'est toi, ou ton script, qui réponds « bon » ou « mauvais ». Une réponse fausse l'envoie du mauvais côté.
+
+![Schéma de la recherche. Sept commits sur une ligne, du plus ancien à gauche au plus récent à droite. À gauche, v1.0 est marqué bon. À droite, HEAD est marqué mauvais. Les deux commits gris n'ont pas été testés. Au-dessus des commits testés, un numéro donne l'ordre des tests. Le test 1 porte sur f783b6d, au milieu : bon, le bug est donc à droite. Le test 2 porte sur 39496e9 : mauvais. Le test 3 porte sur 2198cd0 : mauvais. Résultat : 2198cd0 est le premier mauvais commit.](./assets/bisect-schema.svg)
+
+### Une session à la main
+
+Avant de commencer, vérifie que `git status -s` n'affiche rien. Git va changer les fichiers de ton working tree à chaque étape. Avec un fichier modifié, non enregistré dans un commit, il peut refuser, comme `git switch`. Il affiche alors `Your local changes to the following files would be overwritten by checkout` et ne démarre pas la session (relevé le 26 décembre 2026). Fais d'abord un commit, ou range ton travail avec `git stash`.
+
+Une session suit quatre commandes. `git bisect start` ouvre la session. `git bisect bad` dit que le commit actuel est mauvais. `git bisect good v1.0` donne un commit bon, ici par son tag. Dès qu'il connaît les deux, Git sort un commit du milieu et affiche une ligne `Bisecting`[^doc-git-bisect].
+
+Tu testes alors ce commit, par exemple avec `python3 commande.py`. Il marche ? Tape `git bisect good`. Il est cassé ? Tape `git bisect bad`. Git sort aussitôt le commit suivant. Quand il ne reste plus rien à tester, il décrit le premier mauvais commit[^doc-git-bisect]. Tu vois son identifiant, son auteur, sa date, son message et les fichiers qu'il a modifiés[^pro-git-deboguer].
+
+<Exemple titre="Exemple 1 : l'enquête à la main">
+
+Koffi ouvre la session dans `kara-bisect`, sur `main`.
+
+```bash
+git status -s
+git bisect start
+git bisect bad
+git bisect good v1.0
+python3 commande.py
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 (elle peut varier un peu selon ta version) :
+
+```text
+status: waiting for both good and bad commits
+status: waiting for good commit(s), bad commit known
+Bisecting: 2 revisions left to test after this (roughly 2 steps)
+[f783b6d96cc4a9299a6fd9d51cd59d5177229a82] Horaires du marché
+Total : 9100 FCFA
+Merci pour votre commande !
+```
+
+`git status -s` n'affiche rien : le working tree est propre. Les deux lignes `status:` disent ce que Git attend encore. Puis il sort `f783b6d`, « Horaires du marché ». Il reste deux révisions à tester après celle-ci, en deux étapes environ. Ici, le total est juste : ce commit est bon. Koffi continue.
+
+```bash
+git bisect good
+python3 commande.py
+git bisect bad
+python3 commande.py
+git bisect bad
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Bisecting: 0 revisions left to test after this (roughly 1 step)
+[39496e9342e2437b8fafac8244e160fd7662d4e8] Page galerie
+Total : 7660 FCFA
+Merci pour votre commande !
+Bisecting: 0 revisions left to test after this (roughly 0 steps)
+[2198cd0bc360364708e18537f2765f987cc50f73] Ajout du prix de l'huile
+Total : 7660 FCFA
+Merci pour votre commande !
+2198cd0bc360364708e18537f2765f987cc50f73 is the first bad commit
+commit 2198cd0bc360364708e18537f2765f987cc50f73 (HEAD)
+Author: Aïcha Diallo <aicha@example.com>
+Date:   Sat Dec 12 11:20:00 2026 +0000
+
+    Ajout du prix de l'huile
+
+ prix.py | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+```
+
+Trois tests ont suffi pour six commits suspects. « Page galerie » est mauvais : le bug est né avant, ou dans ce commit. « Ajout du prix de l'huile » est mauvais aussi. Comme « Horaires du marché » était bon, Git conclut : `2198cd0` est le premier mauvais commit. Il n'a touché que `prix.py`. Chez toi, l'auteur et la date seront les tiens.
+
+</Exemple>
+
+### Vérifier, puis terminer avec git bisect reset
+
+Le commit trouvé est un suspect, pas une preuve. Ouvre-le avec `git show 2198cd0` (remplace par ton identifiant). Le diff montre la ligne `-savon = 800` remplacée par `+savon = 80` (relevé le 26 décembre 2026). Tout s'explique : 3 × 2 500 + 2 × 80 = 7 660 FCFA. Aïcha a voulu ajouter l'huile ; une faute de frappe a touché la ligne voisine. Cela arrive à tout le monde.
+
+Pendant la session, tu n'es sur aucune branche. Tape `git status` au milieu d'une session, et tu verras ceci (relevé le 26 décembre 2026) :
+
+```text
+HEAD detached at f783b6d
+You are currently bisecting, started from branch 'main'.
+  (use "git bisect reset" to get back to the original branch)
+```
+
+D'habitude, `HEAD` contient le nom d'une branche. Quand Git sort un commit qui n'est pas forcément le bout d'une branche, on dit que `HEAD` est « détaché » (*detached*)[^doc-gitglossary]. C'est normal pendant un bisect, mais ne travaille pas dans cet état. Un commit fait là ne serait sur aucune branche ; la leçon sur le reflog montre comment le retrouver.
+
+Quand l'enquête est finie, tape `git bisect reset`. Git nettoie l'état de la recherche et revient sur le commit où tu étais avant `git bisect start`[^doc-git-bisect]. Si tu l'oublies, tu restes dans un état mal défini[^pro-git-deboguer]. Ici, Git répond `Switched to branch 'main'`. Koffi peut alors corriger `prix.py` sur `main`, dans un nouveau commit. Un `git revert` ne convient pas ici : il retirerait aussi le prix de l'huile.
+
+### Automatiser : git bisect run
+
+Répondre à la main demande de l'attention à chaque étape. Si un script sait dire « bon » ou « mauvais », Git peut le lancer lui-même : `git bisect run` suivi de la commande[^doc-git-bisect]. Le script répond par son **code de sortie** (*exit code*). C'est le nombre qu'il renvoie au shell en finissant (leçon « Ton premier script shell ») :
+
+| Code de sortie | Ce que Git en conclut |
+| --- | --- |
+| `0` | Le commit est bon |
+| `1` à `127`, sauf `125` | Le commit est mauvais |
+| `125` | Le commit ne peut pas être testé : Git le saute |
+| `128` à `255` | Git arrête tout de suite la recherche |
+
+Les trois premières lignes viennent de la documentation de `git bisect`. La dernière vient d'un article de la documentation de Git sur la commande[^git-bisect-lk2009]. Attention aux codes `126` et `127`. Le shell les renvoie quand le script n'est pas exécutable, ou quand une commande est introuvable[^doc-git-bisect]. Pour Git, ils voudraient donc dire « mauvais ».
+
+À la main, tu peux aussi sauter un commit qu'on ne peut pas tester avec `git bisect skip`. Si tu sautes un voisin du coupable, Git ne pourra plus dire lequel est le premier mauvais[^doc-git-bisect].
+
+Place le script hors du dépôt, par exemple dans ton dossier personnel. La documentation le conseille, pour que la recherche et le script ne se gênent pas[^doc-git-bisect]. Par exemple, un script ajouté au dépôt dans un commit récent manquerait dans les commits plus anciens. Tu peux enfin donner le mauvais commit puis le bon directement à `git bisect start`, dans cet ordre[^pro-git-deboguer].
+
+<Exemple titre="Exemple 2 : la même enquête, automatisée">
+
+Aïcha écrit `~/verifier-total.sh` dans son dossier personnel, avec nano ou VS Code :
+
+```bash title="verifier-total.sh"
+#!/usr/bin/env bash
+# Teste une commande de 3 kg de beurre et 2 savons.
+# Code de sortie : 0 si le total est bon, 1 sinon.
+total=$(python3 commande.py | head -n 1)
+echo "Total lu : $total"
+if [[ "$total" == "Total : 9100 FCFA" ]]; then
+  exit 0
+fi
+exit 1
+```
+
+Le script lance `commande.py`, garde la première ligne et la compare au bon total. Tout autre résultat donne le code 1, même un plantage de Python. Avant de confier le script à Git, Aïcha le rend exécutable et l'essaie sur `main`, où le total est faux. Le script lit `commande.py` dans le dossier courant : lance-le depuis `kara-bisect`.
+
+```bash
+chmod +x ~/verifier-total.sh
+~/verifier-total.sh
+echo $?
+git bisect start HEAD v1.0
+git bisect run ~/verifier-total.sh
+git bisect reset
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Total lu : Total : 7660 FCFA
+1
+Bisecting: 2 revisions left to test after this (roughly 2 steps)
+[f783b6d96cc4a9299a6fd9d51cd59d5177229a82] Horaires du marché
+running '/home/awa/verifier-total.sh'
+Total lu : Total : 9100 FCFA
+Bisecting: 0 revisions left to test after this (roughly 1 step)
+[39496e9342e2437b8fafac8244e160fd7662d4e8] Page galerie
+running '/home/awa/verifier-total.sh'
+Total lu : Total : 7660 FCFA
+Bisecting: 0 revisions left to test after this (roughly 0 steps)
+[2198cd0bc360364708e18537f2765f987cc50f73] Ajout du prix de l'huile
+running '/home/awa/verifier-total.sh'
+Total lu : Total : 7660 FCFA
+2198cd0bc360364708e18537f2765f987cc50f73 is the first bad commit
+commit 2198cd0bc360364708e18537f2765f987cc50f73
+Author: Aïcha Diallo <aicha@example.com>
+Date:   Sat Dec 12 11:20:00 2026 +0000
+
+    Ajout du prix de l'huile
+
+ prix.py | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+bisect found first bad commit
+Previous HEAD position was 2198cd0 Ajout du prix de l'huile
+Switched to branch 'main'
+```
+
+L'essai à la main affiche le total faux et le code `1` : le script marche. Ensuite, Git lance le script trois fois, une ligne `running` par commit. Il trouve le même commit qu'à la main, sans question. La ligne `running` montre le chemin complet du script : chez toi, `/home/` suivi de ton nom d'utilisateur. Le `git bisect reset` final ramène Aïcha sur `main`.
+
+</Exemple>
+
+<Erreur titre="Git accuse un commit qui ne touche pas aux prix">
+
+**Symptôme :** Koffi refait l'enquête à la main. Au premier test, sur « Horaires du marché », il tape `git bisect bad` trop vite. Git conclut : `f783b6d… is the first bad commit`, « Horaires du marché » (relevé le 26 décembre 2026). Or ce commit n'a créé que `horaires.md`.
+
+**Cause :** Git croit chaque réponse. Une seule réponse fausse l'envoie dans la mauvaise moitié, et le résultat est faux.
+
+**Correction :** Vérifie toujours le commit trouvé avec `git show`. Son diff doit expliquer le bug. Si ce n'est pas le cas, ne conclus rien sur son auteur. Tape `git bisect reset`, puis recommence en relisant chaque sortie avant de répondre. Mieux : confie les réponses à un script, comme dans l'exemple 2.
+
+</Erreur>
+
+<Erreur titre="Permission denied, puis bogus exit code 126">
+
+**Symptôme :** Aïcha lance `git bisect run ~/verifier-total.sh` et voit ceci (extrait, relevé le 26 décembre 2026) :
+
+```text
+running '/home/awa/verifier-total.sh'
+'/home/awa/verifier-total.sh': /home/awa/verifier-total.sh: Permission denied
+…
+error: bogus exit code 126 for good revision
+```
+
+**Cause :** Le script n'est pas exécutable : elle a oublié `chmod +x`. Le shell renvoie alors le code 126[^doc-git-bisect]. Git 2.54 s'en aperçoit : il relance le script sur le bon commit et obtient encore 126. Il s'arrête alors (constaté le 26 décembre 2026).
+
+**Correction :** La session reste ouverte : `git status` affiche toujours `You are currently bisecting`. Ferme-la, répare le script, essaie-le, puis relance :
+
+```bash
+git bisect reset
+chmod +x ~/verifier-total.sh
+~/verifier-total.sh
+echo $?
+git bisect start HEAD v1.0
+git bisect run ~/verifier-total.sh
+```
+
+Sur `main`, l'essai doit afficher `Total lu : Total : 7660 FCFA` puis `1`. Un autre message veut dire que le script lui-même a un problème.
+
+</Erreur>
+
+<MiniExercice id="bisect-1">
+
+Entre le bon et le mauvais commit, Mariam a 100 commits suspects. Chaque réponse garde la moitié du reste, arrondie au nombre supérieur. Combien de réponses lui faut-il pour qu'il ne reste qu'un commit ? Et pour 1 000 commits, environ combien ?
+
+<Solution>
+
+On divise par deux à chaque réponse, en arrondissant au-dessus : 100, puis 50, 25, 13, 7, 4, 2 et 1. Il faut donc 7 réponses.
+
+Pour 1 000 commits, il en faut environ 10, car 2 multiplié dix fois par lui-même donne 1 024. Doubler le nombre de commits n'ajoute qu'environ une réponse.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="bisect-2">
+
+Dans `kara-bisect`, trouve avec `git bisect run` le commit qui a ajouté `horaires.md`. Écris `~/verifier-horaires.sh` : il renvoie `1` (« mauvais ») si `horaires.md` existe, et `0` sinon. Donne ensuite les commandes de la session, de l'ouverture à la fermeture, à lancer depuis `kara-bisect`.
+
+<Solution>
+
+Le test `[[ -f horaires.md ]]` est vrai si le fichier existe (leçon « Conditions et boucles en shell ») :
+
+```bash title="verifier-horaires.sh"
+#!/usr/bin/env bash
+# Code 1 (« mauvais ») si horaires.md existe, 0 sinon.
+if [[ -f horaires.md ]]; then
+  exit 1
+fi
+exit 0
+```
+
+```bash
+chmod +x ~/verifier-horaires.sh
+git bisect start HEAD v1.0
+git bisect run ~/verifier-horaires.sh
+git bisect reset
+```
+
+Git annonce `… is the first bad commit`, suivi du message « Horaires du marché » (relevé le 26 décembre 2026). Ici, « mauvais » ne veut pas dire « cassé ». Il veut dire « a déjà la propriété cherchée ». `git bisect` sait trouver le commit qui a changé n'importe quelle propriété du projet[^doc-git-bisect].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git bisect` coupe l'historique en deux à chaque réponse : environ 10 tests suffisent pour 1 000 commits.
+- À la main : `git bisect start`, `git bisect bad`, `git bisect good <commit>`, puis tester et répondre `good` ou `bad`.
+- `git bisect run <script>` automatise : code 0 pour bon, 1 pour mauvais, 125 pour un commit à sauter.
+- Le commit trouvé est un suspect : vérifie son diff avec `git show` avant de corriger.
+- Termine toujours par `git bisect reset`, qui te ramène sur ta branche.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **bisect** | bissection (traduction française de la documentation) | Session de recherche du premier commit qui a changé un comportement, en coupant l'historique en deux à chaque test (`git bisect start`, `good`, `bad`, `run`, `reset`) | « baï-sèkt » |
+| **recherche dichotomique** | *binary search*, recherche binaire | Méthode qui divise par deux, à chaque étape, l'ensemble où l'on cherche | — |
+| **premier mauvais commit** | *first bad commit* | Le plus ancien commit où le comportement cherché apparaît, celui que `git bisect` désigne à la fin | — |
+
+</Vocabulaire>
+
+[^pro-git-deboguer]: Scott Chacon et Ben Straub (Pro Git), [« Git - Déboguer avec Git »](https://git-scm.com/book/fr/v2/Utilitaires-Git-D%C3%A9boguer-avec-Git) (français), consultée le 26 décembre 2026.
+[^doc-git-bisect]: Git Project, [« Git - git-bisect Documentation »](https://git-scm.com/docs/git-bisect) (anglais), consultée le 26 décembre 2026.
+[^git-bisect-lk2009]: Christian Couder (Git Project), [« Git - git-bisect-lk2009 Documentation »](https://git-scm.com/docs/git-bisect-lk2009) (anglais), consultée le 26 décembre 2026.
+[^doc-git-bisect-fr]: Git Project (traduction française), [« Git - git-bisect Documentation »](https://git-scm.com/docs/git-bisect/fr) (français), consultée le 26 décembre 2026.
+[^doc-gitglossary]: Git Project, [« Git - gitglossary Documentation »](https://git-scm.com/docs/gitglossary) (anglais), consultée le 25 décembre 2026.

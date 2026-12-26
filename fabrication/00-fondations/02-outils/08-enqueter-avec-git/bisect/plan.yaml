@@ -1,0 +1,66 @@
+lecon: "0.2/bisect"
+objectif: "Trouver le premier commit qui a cassé un comportement avec git bisect : mener une session à la main (start, bad, good, tester, répondre, reset), puis l'automatiser avec git bisect run et un petit script shell qui renvoie 0 ou 1, et vérifier le commit trouvé avant de corriger."
+probleme_de_depart: "Le 18 décembre, la présidente de la coopérative remarque que le petit script commande.py affiche 7 660 FCFA pour 3 kg de beurre et 2 savons, au lieu de 9 100 FCFA. Le 1er décembre (tag v1.0), le total était juste ; six commits de Koffi et Aïcha ont suivi, et personne ne sait lequel a cassé le calcul."
+idee_cle: "git bisect coupe l'intervalle entre un commit bon et un commit mauvais en deux à chaque réponse ; en quelques tests, il désigne le premier mauvais commit, qu'on vérifie avec git show avant de corriger."
+mecanisme:
+  - "Le besoin : entre le dernier état qui marchait et aujourd'hui, il peut y avoir des dizaines de commits (f30) ; un commit est un petit ensemble de changements, plus facile à comprendre et corriger (f40). blame aide quand on sait déjà où chercher (f37), bisect quand on ne le sait pas."
+  - "Le principe : on donne un commit mauvais et un commit bon ; Git sort le commit du milieu et demande good ou bad (f2, f5, f31). Si le bug est là, il est né avant ou dans ce commit ; sinon, après (f32). Chaque réponse garde une moitié (f3, f6, f7)."
+  - "Le calcul : 7 commits, 3 tests ; 1 000 commits, environ 10 tests, car 2 puissance 10 = 1 024 (déduction, cohérente avec 675 révisions → environ 10 étapes, f6)."
+  - "À la main : git status -s vide d'abord ; git bisect start, git bisect bad, git bisect good v1.0 (f4) ; tester (python3 commande.py), répondre good ou bad (f8) ; à la fin, Git décrit le premier mauvais commit (f9, f36)."
+  - "Pendant la session, HEAD est détaché : il désigne un commit, pas une branche (f50) ; git status le rappelle. git bisect reset revient à la branche de départ (f10, f11, f33)."
+  - "Automatiser : un script qui renvoie 0 si bon, 1 à 127 sauf 125 si mauvais (f14, f15, f22, f34) ; 125 saute le commit (f17, f43), comme git bisect skip (f12, f13) ; les autres codes arrêtent (f16, f42) ; 126 et 127 sont des erreurs du shell (f18). Script hors du dépôt (f19). git bisect start HEAD v1.0, le mauvais d'abord (f20, f35), puis git bisect run."
+  - "Vérifier avant de corriger : git show sur le commit trouvé ; une réponse fausse donne un faux coupable ; il peut y avoir plusieurs premiers mauvais commits (f41). On cherche un changement à réparer, pas une personne."
+analogie:
+  image: "Un tuyau d'arrosage de 60 mètres dans un champ de Kara : l'eau sort au robinet mais pas au bout. On coupe l'eau au milieu pour regarder : s'il y a de l'eau à ce point, la fuite est après ; sinon, elle est avant. On recommence sur la moitié qui reste."
+  limite: "Un tuyau n'a qu'une fuite qu'on voit ; un historique peut contenir plusieurs changements qui cassent puis réparent (f41), et Git ne voit rien : c'est toi, ou ton script, qui réponds, et une réponse fausse le trompe."
+schema:
+  montre: "Les sept commits de l'exemple sur une ligne, du bon (v1.0) au mauvais (HEAD), et les trois tests qui coupent l'intervalle jusqu'au premier mauvais commit."
+  elements:
+    - "Ligne des 7 commits, du plus ancien au plus récent"
+    - "v1.0 : bon (connu)"
+    - "HEAD : mauvais (connu)"
+    - "Test 1 sur f783b6d : bon"
+    - "Test 2 sur 39496e9 : mauvais"
+    - "Test 3 sur 2198cd0 : mauvais"
+    - "Résultat : 2198cd0, premier mauvais commit"
+exemples:
+  - description: "Exemple 1 : une session à la main dans kara-bisect. start, bad, good v1.0, python3 commande.py à chaque étape, trois réponses, puis git status pendant la session, le premier mauvais commit, git show 2198cd0 et git bisect reset."
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : la même enquête automatisée. Le script ~/verifier-total.sh (hors du dépôt), chmod +x, essai à la main sur HEAD (code 1), git bisect start HEAD v1.0, git bisect run, git bisect reset."
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "Git désigne « Horaires du marché », un commit qui ne touche pas aux prix."
+    cause: "Une réponse fausse (bad au lieu de good au premier test) a envoyé la recherche du mauvais côté."
+    correction: "Vérifier le commit trouvé avec git show ; s'il n'explique pas le bug, git bisect reset puis recommencer en relisant chaque sortie, ou automatiser avec un script."
+  - symptome: "git bisect run affiche Permission denied, puis error: bogus exit code 126 for good revision."
+    cause: "Le script n'est pas exécutable : le shell renvoie 126 (f18) ; Git 2.54 s'en aperçoit en relançant le script sur le bon commit (constaté)."
+    correction: "La session reste ouverte : git bisect reset, chmod +x, essai à la main sur HEAD, puis nouvelle session."
+mini_exercices:
+  - consigne: "Entre le bon et le mauvais commit, 100 commits sont suspects. Chaque réponse garde la moitié du reste (arrondie au-dessus). Combien de réponses faut-il pour qu'il n'en reste qu'un ?"
+    reponse: "100, 50, 25, 13, 7, 4, 2, 1 : 7 réponses. Pour 1 000 commits, environ 10."
+  - consigne: "Dans kara-bisect, trouve avec git bisect run le commit qui a ajouté horaires.md. Écris ~/verifier-horaires.sh, qui renvoie 1 (« mauvais ») si horaires.md existe et 0 sinon."
+    reponse: "Script avec [[ -f horaires.md ]] ; chmod +x ; git bisect start HEAD v1.0 ; git bisect run ~/verifier-horaires.sh ; résultat f783b6d « Horaires du marché » ; git bisect reset. Ici « mauvais » veut dire « a la propriété cherchée » (f21)."
+a_retenir:
+  - "git bisect coupe l'historique en deux à chaque réponse : environ 10 tests pour 1 000 commits."
+  - "À la main : git bisect start, git bisect bad, git bisect good <commit>, puis tester et répondre good ou bad."
+  - "git bisect run <script> automatise : code 0 pour bon, 1 pour mauvais, 125 pour un commit à sauter."
+  - "Termine toujours par git bisect reset, et vérifie le commit trouvé avec git show avant de corriger."
+notions_prealables:
+  - "script-shell"
+  - "variables-shell"
+  - "conditions-shell"
+  - "droits"
+  - "historique"
+  - "annuler"
+  - "tags"
+  - "branches"
+  - "stash"
+termes_nouveaux:
+  - terme: "bisect"
+    categorie: A
+  - terme: "recherche dichotomique"
+    categorie: B
+faits_utilises: [f2, f3, f4, f5, f6, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f30, f31, f32, f33, f35, f36, f37, f40, f41, f42, f43, f50]
+resume: "git bisect trouve le premier mauvais commit par recherche dichotomique : git bisect start, bad, good <commit>, puis on teste et on répond good ou bad à chaque commit proposé (environ 10 tests pour 1 000 commits), ou git bisect run <script> automatise avec un code de sortie 0 (bon), 1 à 127 sauf 125 (mauvais) ou 125 (sauter, comme git bisect skip) ; on vérifie le commit trouvé avec git show et on termine par git bisect reset."

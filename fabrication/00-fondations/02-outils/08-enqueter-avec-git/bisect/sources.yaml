@@ -1,0 +1,277 @@
+lecon: "0.2/bisect"
+date_recherche: 2026-12-26
+questions:
+  - "Quel problème résout git bisect, et pourquoi la recherche par moitiés va-t-elle vite ?"
+  - "Comment mener une session à la main : git bisect start, bad, good <commit>, tester, répondre ?"
+  - "Que montre Git pendant la session (commit sorti, HEAD détaché) et à la fin (premier mauvais commit) ?"
+  - "Pourquoi et comment terminer avec git bisect reset ?"
+  - "Comment automatiser avec git bisect run : quels codes de sortie, où placer le script ?"
+  - "Que faire d'un commit qu'on ne peut pas tester (git bisect skip, code 125) ?"
+  - "Quelles sont les limites : réponse fausse, plusieurs premiers mauvais commits ?"
+sources:
+  - id: doc-git-bisect
+    url: https://git-scm.com/docs/git-bisect/2.52.0
+    titre: "Git - git-bisect Documentation (version 2.52.0, valable de 2.52.0 à 2.54.1)"
+    editeur: "Git Project"
+    type: documentation-officielle
+    langue: anglais
+    date_publication: "2025-11-17"
+    date_consultation: 2026-12-26
+    licence: GPL-2.0-only
+  - id: pro-git-deboguer
+    url: https://git-scm.com/book/fr/v2/Utilitaires-Git-D%C3%A9boguer-avec-Git
+    titre: "Git - Déboguer avec Git"
+    editeur: "Scott Chacon et Ben Straub (Pro Git)"
+    type: livre
+    langue: français
+    date_publication: "inconnue"
+    date_consultation: 2026-12-26
+    licence: CC-BY-NC-SA-3.0
+  - id: git-bisect-lk2009
+    url: https://git-scm.com/docs/git-bisect-lk2009
+    titre: "Git - git-bisect-lk2009 Documentation"
+    editeur: "Git Project (article de Christian Couder)"
+    type: documentation-officielle
+    langue: anglais
+    date_publication: "inconnue"
+    date_consultation: 2026-12-26
+    licence: GPL-2.0-only
+  - id: doc-gitglossary
+    url: https://git-scm.com/docs/gitglossary/2.53.0
+    titre: "Git - gitglossary Documentation (version 2.53.0)"
+    editeur: "Git Project"
+    type: documentation-officielle
+    langue: anglais
+    date_publication: "inconnue"
+    date_consultation: 2026-12-26
+    licence: GPL-2.0-only
+  - id: git-notes-2-36
+    url: https://github.com/git/git/blob/master/Documentation/RelNotes/2.36.0.adoc
+    titre: "git/Documentation/RelNotes/2.36.0.adoc at master · git/git · GitHub"
+    editeur: "Git Project"
+    type: documentation-officielle
+    langue: anglais
+    date_publication: "inconnue"
+    date_consultation: 2026-12-26
+    licence: GPL-2.0-only
+  - id: doc-git-bisect-fr
+    url: https://git-scm.com/docs/git-bisect/fr
+    titre: "Git - git-bisect Documentation"
+    editeur: "Git Project (traduction française)"
+    type: documentation-officielle
+    langue: français
+    date_publication: "inconnue"
+    date_consultation: 2026-12-26
+    licence: GPL-2.0-only
+faits:
+  - id: f1
+    affirmation: "git bisect utilise une recherche par moitiés (recherche binaire) pour trouver le commit qui a introduit un bug."
+    source: doc-git-bisect
+    repond_a: [1]
+    citation: "git-bisect - Use binary search to find the commit that introduced a bug"
+  - id: f2
+    affirmation: "On donne à git bisect un commit « mauvais », qui contient le bug, et un commit « bon », d'avant le bug ; il choisit un commit entre les deux et demande s'il est bon ou mauvais."
+    source: doc-git-bisect
+    repond_a: [1, 2]
+    citation: "You use it by first telling it a \"bad\" commit that is known to contain the bug, and a \"good\" commit that is known to be before the bug was introduced. Then git bisect picks a commit between those two endpoints and asks you whether the selected commit is \"good\" or \"bad\"."
+  - id: f3
+    affirmation: "git bisect continue de réduire l'intervalle jusqu'à trouver le commit exact qui a introduit le changement."
+    source: doc-git-bisect
+    repond_a: [1]
+    citation: "It continues narrowing down the range until it finds the exact commit that introduced the change."
+  - id: f4
+    affirmation: "Une session commence par git bisect start, puis git bisect bad (la version courante est mauvaise) et git bisect good suivi d'un commit ou d'un tag connu comme bon."
+    source: doc-git-bisect
+    repond_a: [2]
+    citation: "$ git bisect start $ git bisect bad # Current version is bad $ git bisect good v2.6.13-rc2 # v2.6.13-rc2 is known to be good"
+  - id: f5
+    affirmation: "Dès qu'il connaît au moins un mauvais et un bon commit, git bisect choisit un commit au milieu de l'intervalle, le sort dans le working tree et affiche une ligne Bisecting."
+    source: doc-git-bisect
+    repond_a: [2, 3]
+    citation: "Once you have specified at least one bad and one good commit, git bisect selects a commit in the middle of that range of history, checks it out, and outputs something similar to the following:"
+  - id: f6
+    affirmation: "La ligne Bisecting donne le nombre de révisions qui restent à tester et le nombre approximatif d'étapes ; d'une étape à la suivante, le reste est à peu près divisé par deux (675 puis 337)."
+    source: doc-git-bisect
+    repond_a: [1, 3]
+    citation: "Bisecting: 675 revisions left to test after this (roughly 10 steps)"
+  - id: f7
+    affirmation: "Après une réponse, il reste environ la moitié des révisions : 337 révisions, environ 9 étapes."
+    source: doc-git-bisect
+    repond_a: [1, 3]
+    citation: "Bisecting: 337 revisions left to test after this (roughly 9 steps)"
+  - id: f8
+    affirmation: "On teste la version sortie ; si elle marche, on tape git bisect good ; si elle est cassée, git bisect bad."
+    source: doc-git-bisect
+    repond_a: [2]
+    citation: "You should now compile the checked-out version and test it. If that version works correctly, type $ git bisect good If that version is broken, type $ git bisect bad"
+  - id: f9
+    affirmation: "Quand il ne reste plus de révision à examiner, la commande affiche une description du premier mauvais commit."
+    source: doc-git-bisect
+    repond_a: [3]
+    citation: "Eventually there will be no more revisions left to inspect, and the command will print out a description of the first bad commit."
+  - id: f10
+    affirmation: "Après une session, git bisect reset nettoie l'état de la recherche et revient au HEAD d'origine."
+    source: doc-git-bisect
+    repond_a: [4]
+    citation: "After a bisect session, to clean up the bisection state and return to the original HEAD, issue the following command:"
+  - id: f11
+    affirmation: "Par défaut, git bisect reset remet le working tree sur le commit qui était sorti avant git bisect start."
+    source: doc-git-bisect
+    repond_a: [4]
+    citation: "By default, this will return your tree to the commit that was checked out before git bisect start."
+  - id: f12
+    affirmation: "git bisect skip indique que la version courante ne peut pas être testée ; Git en choisit une voisine."
+    source: doc-git-bisect
+    repond_a: [6]
+    citation: "Instead of choosing a nearby commit by yourself, you can ask Git to do it for you by issuing the command: $ git bisect skip # Current version cannot be tested"
+  - id: f13
+    affirmation: "Si on saute un commit voisin de celui qu'on cherche, Git ne peut pas dire exactement lequel est le premier mauvais."
+    source: doc-git-bisect
+    repond_a: [6, 7]
+    citation: "However, if you skip a commit adjacent to the one you are looking for, Git will be unable to tell exactly which of those commits was the first bad one."
+  - id: f14
+    affirmation: "Avec un script qui sait dire si le code courant est bon ou mauvais, on lance git bisect run suivi de la commande."
+    source: doc-git-bisect
+    repond_a: [5]
+    citation: "If you have a script that can tell if the current source code is good or bad, you can bisect by issuing the command:"
+  - id: f15
+    affirmation: "La commande lancée par git bisect run doit sortir avec le code 0 si le code est bon, et avec un code de 1 à 127 (sauf 125) s'il est mauvais."
+    source: doc-git-bisect
+    repond_a: [5]
+    citation: "should exit with code 0 if the current source code is good/old, and exit with a code between 1 and 127 (inclusive), except 125, if the current source code is bad/new."
+  - id: f16
+    affirmation: "Tout autre code de sortie arrête la recherche."
+    source: doc-git-bisect
+    repond_a: [5]
+    citation: "Any other exit code will abort the bisect process."
+  - id: f17
+    affirmation: "Le code spécial 125 sert quand le code courant ne peut pas être testé : la révision est alors sautée."
+    source: doc-git-bisect
+    repond_a: [5, 6]
+    citation: "The special exit code 125 should be used when the current source code cannot be tested. If the script exits with this code, the current revision will be skipped"
+  - id: f18
+    affirmation: "Les shells utilisent les codes 126 (commande trouvée mais pas exécutable) et 127 (commande introuvable)."
+    source: doc-git-bisect
+    repond_a: [5]
+    citation: "126 and 127 are used by POSIX shells to signal specific error status (127 is for command not found, 126 is for command found but not executable"
+  - id: f19
+    affirmation: "Il est plus sûr de placer les scripts de test hors du dépôt, pour éviter les interactions avec la recherche."
+    source: doc-git-bisect
+    repond_a: [5]
+    citation: "It is safer if both test.sh and check_test_case.sh are outside the repository to prevent interactions between the bisect, make and test processes and the scripts."
+  - id: f20
+    affirmation: "On peut donner le mauvais puis le bon commit directement à git bisect start (HEAD est mauvais, v1.2 est bon)."
+    source: doc-git-bisect
+    repond_a: [5]
+    citation: "$ git bisect start HEAD v1.2 -- # HEAD is bad, v1.2 is good"
+  - id: f21
+    affirmation: "git bisect peut servir à trouver le commit qui a changé n'importe quelle propriété du projet, par exemple celui qui a corrigé un bug."
+    source: doc-git-bisect
+    repond_a: [1]
+    citation: "In fact, git bisect can be used to find the commit that changed any property of your project; e.g., the commit that fixed a bug"
+  - id: f22
+    affirmation: "Dans l'exemple de la documentation, le script de test sort avec 0 si le cas de test passe, et 1 sinon."
+    source: doc-git-bisect
+    repond_a: [5]
+    citation: "check_test_case.sh should exit 0 if the test case passes, and exit 1 otherwise."
+  - id: f30
+    affirmation: "Quand on ne sait pas ce qui a cassé le code, il peut y avoir des dizaines, voire des centaines de commits depuis le dernier état qui marchait."
+    source: pro-git-deboguer
+    repond_a: [1]
+    citation: "Si vous ne savez pas ce qui a cassé le code, il peut y avoir des dizaines, voire des centaines de commits depuis le dernier état où votre code fonctionnait"
+  - id: f31
+    affirmation: "La commande bisect fait une recherche par dichotomie dans l'historique pour identifier aussi vite que possible le commit où le bug est né."
+    source: pro-git-deboguer
+    repond_a: [1]
+    citation: "La commande bisect effectue une recherche par dichotomie dans votre historique pour vous aider à identifier aussi vite que possible quel commit a vu le bogue naître."
+  - id: f32
+    affirmation: "Si le bug existe dans le commit du milieu, il a été introduit avant ou dans ce commit ; sinon, après."
+    source: pro-git-deboguer
+    repond_a: [1]
+    citation: "Si c’est le cas, il a été introduit quelque part avant ce commit médian, sinon, il l’a été évidemment après."
+  - id: f33
+    affirmation: "À la fin, il faut lancer git bisect reset pour remettre HEAD où il était avant de commencer ; sinon on travaille dans un état mal défini."
+    source: pro-git-deboguer
+    repond_a: [4]
+    citation: "Lorsque vous avez fini, vous devez exécuter git bisect reset pour réinitialiser votre HEAD où vous étiez avant de commencer, ou vous travaillerez dans un répertoire de travail non clairement défini"
+  - id: f34
+    affirmation: "Avec un script qui sort avec 0 si le code est bon et autre chose sinon, on peut automatiser git bisect."
+    source: pro-git-deboguer
+    repond_a: [5]
+    citation: "En plus, si vous avez un script qui sort avec une valeur 0 s’il est bon et autre chose sinon, vous pouvez même automatiser git bisect."
+  - id: f35
+    affirmation: "On peut donner les deux commits connus à la suite de git bisect start, le mauvais d'abord."
+    source: pro-git-deboguer
+    repond_a: [5]
+    citation: "Vous pouvez faire cela en une ligne en les entrant à la suite de la commande bisect start, le mauvais commit d’abord"
+  - id: f36
+    affirmation: "À la fin, Git affiche le SHA-1 du premier commit bogué, quelques informations sur ce commit et les fichiers qu'il a modifiés."
+    source: pro-git-deboguer
+    repond_a: [3]
+    citation: "Il vous affiche le SHA-1 du premier commit bogué, quelques informations du commit et quels fichiers ont été modifiés dans celui-ci"
+  - id: f37
+    affirmation: "Annoter un fichier (git blame) aide si on sait déjà où se situe le problème."
+    source: pro-git-deboguer
+    repond_a: [1]
+    citation: "Annoter un fichier peut aider si vous savez déjà où le problème se situe."
+  - id: f40
+    affirmation: "Un commit contient en général un petit ensemble de changements, et il est bien plus facile de comprendre et corriger un problème quand on n'a que ce petit ensemble à vérifier."
+    source: git-bisect-lk2009
+    repond_a: [1]
+    citation: "a commit (hopefully) contains a very small set of source code changes. And it’s much easier to understand and properly fix a problem when you only need to check a very small set of changes"
+  - id: f41
+    affirmation: "Il peut y avoir plus d'un « premier mauvais commit » dans l'intervalle cherché."
+    source: git-bisect-lk2009
+    repond_a: [7]
+    citation: "Note that there could be more than one \"first bad commit\" in the commit space we are searching."
+  - id: f42
+    affirmation: "Les codes de sortie de 128 à 255 arrêtent tout de suite la recherche de git bisect run."
+    source: git-bisect-lk2009
+    repond_a: [5]
+    citation: "Exit code between 128 and 255 are special to \"git bisect run\". They make it stop immediately the bisection process."
+  - id: f43
+    affirmation: "Le code 125 fait utiliser git bisect skip par git bisect run, en arrière-plan."
+    source: git-bisect-lk2009
+    repond_a: [6]
+    citation: "(In fact the special exit code 125 makes \"git bisect run\" use \"git bisect skip\" in the background.)"
+  - id: f50
+    affirmation: "D'habitude, HEAD contient le nom d'une branche ; quand Git sort un commit qui n'est pas forcément le bout d'une branche, HEAD est dit « détaché »."
+    source: doc-gitglossary
+    repond_a: [3]
+    citation: "However, Git also allows you to check out an arbitrary commit that isn’t necessarily the tip of any particular branch. The HEAD in such a state is called \"detached\"."
+  - id: f60
+    affirmation: "La traduction française de la documentation dit « recherche binaire »."
+    source: doc-git-bisect-fr
+    repond_a: [1]
+    citation: "git-bisect - Trouver par recherche binaire la modification qui a introduit un bogue"
+  - id: f61
+    affirmation: "La traduction française de la documentation parle de « session de bissection »."
+    source: doc-git-bisect-fr
+    repond_a: [1]
+    citation: "Vous démarrez une session de bissection comme suit"
+  - id: f62
+    affirmation: "Pro Git en français parle de « recherche dichotomique »."
+    source: pro-git-deboguer
+    repond_a: [1]
+    citation: "Recherche dichotomique Annoter un fichier peut aider si vous savez déjà où le problème se situe."
+  - id: f44
+    affirmation: "Avec git bisect skip ou le code 125, Git peut finir par donner une liste de commits dont chacun pourrait être le premier mauvais."
+    source: git-bisect-lk2009
+    repond_a: [6]
+    citation: "There are only 'skip'ped commits left to test. The first bad commit could be any of:"
+  - id: f51
+    affirmation: "Les commandes comme git commit marchent encore quand HEAD est détaché : elles avancent HEAD sans toucher à aucune branche."
+    source: doc-gitglossary
+    repond_a: [3, 4]
+    citation: "They update the HEAD to point at the tip of the updated history without affecting any branch."
+  - id: f70
+    affirmation: "Depuis Git 2.36, si on oublie de rendre le script exécutable, tous les tests sortent avec 126 ou 127, même sur les bons commits ; Git essaie de reconnaître ce cas et d'arrêter tôt."
+    source: git-notes-2-36
+    repond_a: [5]
+    citation: "A user can forget to make a script file executable before giving it to \"git bisect run\". In such a case, all tests will exit with 126 or 127 error codes, even on revisions that are marked as good. Try to recognize this situation and stop iteration early."
+  - id: f71
+    affirmation: "Pour git bisect run, les codes 126 et 127 sont des erreurs normales du script (donc « mauvais »)."
+    source: doc-git-bisect
+    repond_a: [5]
+    citation: "these details do not matter, as they are normal errors in the script, as far as bisect run is concerned"
+questions_sans_source: []

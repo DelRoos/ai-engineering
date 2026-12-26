@@ -1,0 +1,68 @@
+lecon: "0.2/git-log-avance"
+objectif: "Retrouver dans l'historique les commits utiles avec les filtres de git log (--author, --since/--until, --grep, -S, -G, -- chemin, --follow), les afficher avec --stat, -p ou --format, et lire un fichier tel qu'il était avec git show <commit>:<fichier>."
+probleme_de_depart: "Une cliente de Sokodé affirme avoir payé le savon 800 FCFA début décembre ; le site de la coopérative affiche 900 FCFA. La présidente demande à Koffi quand le prix a changé et ce que disait le catalogue avant. git log --oneline liste tout ; dans un vrai projet de plusieurs centaines de commits, lire la liste ne suffit plus."
+idee_cle: "git log parcourt les commits du plus récent au plus ancien et ne garde que ceux qui passent tous les filtres demandés : filtres sur la fiche du commit (auteur, date, message) ou sur ce qu'il a changé (texte, fichier). git show <commit>:<fichier> relit ensuite un fichier tel qu'il était."
+mecanisme:
+  - "git log part du dernier commit et remonte (f1). Chaque option de filtre pose une question à chaque commit ; options différentes : toutes doivent répondre oui (f2, relevé) ; plusieurs --author ou plusieurs --grep : un seul suffit (f3, f4). Pro Git fr dit le contraire pour --author avec --grep (f10) : relevé à l'appui, la leçon suit la doc officielle."
+  - "Filtres sur la fiche du commit : --author (motif sur la ligne d'auteur, nom et adresse, f3, f9), --since/--until (dates précises ou relatives, f6, f7, f8), --grep (message, sensible à la casse sauf -i, f4, f5)."
+  - "Filtres sur le contenu des changements (f11) : -S compte les occurrences d'un texte avant et après chaque commit (f12, f13, f16 pickaxe) ; -G cherche un motif dans les lignes ajoutées ou retirées (f14, f15)."
+  - "Filtre sur un fichier : -- chemin (f17, f18, f19) ; sans --, Git refuse un fichier qui n'existe plus (relevé). L'historique s'arrête au renommage ; --follow le continue, pour un seul fichier (f20)."
+  - "Afficher ce qui a changé : --stat (fichiers et lignes, f22), -p (le diff, f21) ; sortie longue dans un outil de pagination, q pour quitter (f23)."
+  - "Choisir l'affichage : --format avec des codes %h, %as, %an, %s, %ar (f24, f26 à f31) ; un format écrit en entier reste stable (f25)."
+  - "Lire un fichier passé : git show <commit>:<fichier> (f33, f34, f35) ; à distinguer de git show <commit> <fichier> (diff du commit limité au fichier, relevé)."
+analogie:
+  image: "Le cahier de caisse de la coopérative : une page par jour, avec la date, la vendeuse, une note et les lignes du stock qui ont changé. Pour répondre à la présidente, on feuillette de la dernière page à la première avec une liste de questions, et on ne garde que les pages qui répondent oui à toutes."
+  limite: "-S ne regarde pas si le mot est écrit sur la page : il compare le stock avant et après. Un commit qui change le prix sans ajouter ni retirer le mot cherché passe donc inaperçu (d'où -G). Et le cahier ne change pas de nom ; un fichier, si (--follow)."
+schema:
+  montre: "Le trajet d'une commande git log : les commits parcourus depuis HEAD, les deux familles de filtres, puis l'affichage des commits gardés."
+  elements:
+    - "1. Les commits, du plus récent (HEAD) au plus ancien"
+    - "2a. Filtres sur la fiche : --author, --since, --until, --grep"
+    - "2b. Filtres sur le contenu : -S, -G, -- chemin"
+    - "Un commit gardé doit passer tous les filtres"
+    - "3. Affichage : --format, --stat, -p"
+    - "git show commit:fichier : relire un fichier passé"
+exemples:
+  - description: "Exemple 1 : qui a fait quoi, et quand ? git log --format=\"%h %as %an : %s\", puis --since/--until et --author sur le dépôt daté de Koffi et Aïcha ; chez Awa, les dates sont celles du jour."
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : l'enquête du savon. git log --oneline -S \"800 FCFA\" trouve l'ajout et le retrait du prix ; git show ecd5a8d:catalogue.md montre le catalogue avant la correction."
+    langage: bash
+    executable: false
+  - description: "Exemple 3 : un fichier renommé. git log --oneline -- catalogue.md s'arrête au renommage ; --follow --stat continue et montre l'ancien nom produits.md."
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "git log -S \"Savon\" ne montre pas la correction du prix du savon."
+    cause: "-S ne garde que les commits qui changent le nombre d'occurrences du texte ; la ligne du savon a changé, mais le mot Savon y est toujours une fois."
+    correction: "git log -G \"Savon\" -p : -G regarde les lignes ajoutées ou retirées, et -p montre la ligne changée."
+  - symptome: "fatal: path 'catalogue.md' exists on disk, but not in '94c0b44'"
+    cause: "Dans ce commit ancien, le fichier portait un autre nom (produits.md)."
+    correction: "Retrouver l'ancien nom avec git log --oneline --stat --follow -- catalogue.md, puis git show 94c0b44:produits.md."
+mini_exercices:
+  - consigne: "Dans kara-git-log-avance, prévois ce qu'affiche git log --oneline --author=\"Koffi\" --grep=\"prix\", puis vérifie."
+    reponse: "Un seul commit, Hausse du prix de la pommade : options différentes, il faut passer les deux filtres. Correction du prix du savon contient prix mais est d'Aïcha ; les autres commits de Koffi ne contiennent pas prix."
+  - consigne: "Écris une commande qui affiche, sur une ligne par commit (hash, date, auteur, titre), les commits de la dernière heure qui ont modifié contact.md. Puis affiche contact.md tel qu'il était avant l'ajout des horaires."
+    reponse: "git log --since=\"1 hour ago\" --format=\"%h %as %an : %s\" -- contact.md, puis git show <hash de Ajout de la page contact>:contact.md, qui affiche Kara, Togo."
+a_retenir:
+  - "git log remonte les commits depuis HEAD ; chaque filtre ajouté réduit la liste (plusieurs --author ou --grep : un seul suffit)."
+  - "--author, --since/--until et --grep filtrent sur l'auteur, la date et le message ; -i ignore la casse."
+  - "-S trouve les commits qui ajoutent ou retirent un texte ; -G ceux dont une ligne changée contient un motif."
+  - "-- fichier limite à un fichier ; --follow suit un seul fichier au-delà d'un renommage."
+  - "--stat, -p et --format règlent l'affichage ; git show commit:fichier relit un fichier tel qu'il était."
+notions_prealables:
+  - "lire-chercher"
+  - "redirections"
+  - "variables-shell"
+  - "sed"
+  - "premier-commit"
+  - "historique"
+  - "branches"
+  - "blame"
+termes_nouveaux:
+  - terme: "pickaxe"
+    categorie: A
+  - terme: "committer"
+    categorie: A
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f23, f24, f25, f26, f27, f28, f29, f30, f31, f32, f33, f34, f35, f37]
+resume: "git log ne garde que les commits qui passent tous ses filtres (--author, --since/--until, --grep, -S pour un texte ajouté ou retiré, -G pour un motif dans les lignes changées, -- fichier et --follow après un renommage), les affiche avec --stat, -p ou --format=\"%h %as %an : %s\", et git show <commit>:<fichier> relit un fichier tel qu'il était dans ce commit."

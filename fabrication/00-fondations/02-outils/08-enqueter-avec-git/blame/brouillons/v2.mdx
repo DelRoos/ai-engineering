@@ -1,0 +1,312 @@
+<Notion id="blame" titre="Qui a écrit cette ligne ? git blame">
+
+Le 20 décembre, la présidente de la coopérative de karité de Kara appelle Koffi, à Lomé. Sur le site, le savon au karité coûte 9 000 FCFA. Le bon prix est 900 FCFA. (Les prix de cette leçon sont inventés pour l'exemple.)
+
+Koffi pourrait corriger le chiffre tout de suite. Il veut d'abord comprendre : qui a écrit ce prix, quand, et pourquoi ? Si c'est une faute de frappe, une correction suffit. Si quelqu'un l'a voulu, il faut en parler avant de toucher au fichier.
+
+`git log` liste les commits du dépôt, mais il ne dit pas lequel a écrit la ligne du savon. Git a une commande qui fait ce travail pour lui, ligne par ligne.
+
+### Prépare ton dépôt d'essai
+
+Crée un dépôt neuf, `kara-blame`, dans ton dossier personnel. Il reproduit l'historique de Koffi et Aïcha : quatre commits sur le fichier `catalogue.md`. Si le dossier `kara-blame` existe déjà, choisis un autre nom, par exemple `kara-blame-2`, et garde-le dans toute la suite. Si Git répond `Reinitialized existing Git repository`, le dossier existait déjà : recommence avec un autre nom.
+
+```bash
+cd ~
+git init -b main kara-blame
+cd kara-blame
+echo "# Catalogue de la coopérative de Kara" > catalogue.md
+echo "- Beurre brut : 2 500 FCFA/kg" >> catalogue.md
+echo "- Savon au karité : 800 FCFA" >> catalogue.md
+echo "- Pommade : 1 500 FCFA" >> catalogue.md
+git add catalogue.md
+git commit --author="Aïcha Diallo <aicha@example.com>" -m "Catalogue de la coopérative"
+echo "- Huile de karité: 3 000 FCFA/litre" >> catalogue.md
+git add catalogue.md
+git commit --author="Koffi Mensah <koffi@example.com>" -m "Ajout de l'huile de karité"
+sed -i 's/karité:/karité :/' catalogue.md
+git add catalogue.md
+git commit --author="Aïcha Diallo <aicha@example.com>" -m "Espace avant les deux-points"
+sed -i 's/800 FCFA/9 000 FCFA/' catalogue.md
+sed -i 's/1 500 FCFA/1 600 FCFA/' catalogue.md
+git add catalogue.md
+git commit --author="Koffi Mensah <koffi@example.com>" -m "Prix de décembre : savon à 900, pommade à 1 600"
+```
+
+L'option `--author` de `git commit` remplace l'auteur du commit par le nom et l'adresse donnés[^doc-git-commit]. Ici, elle sert seulement à simuler deux personnes sur un seul PC. `git commit` affiche alors une ligne `Author:` dans sa réponse (relevé le 26 décembre 2026). Le nom affiché par `git blame` est donc celui déclaré dans le commit, que chacun peut choisir. Les commandes `sed -i` modifient le fichier, comme dans la leçon sur `sed`.
+
+Vérifie ensuite l'historique avec `git log --oneline`. Voici celui du dépôt de Koffi et Aïcha, relevé le 26 décembre 2026 :
+
+```text
+324ba5a (HEAD -> main) Prix de décembre : savon à 900, pommade à 1 600
+af8e0d8 Espace avant les deux-points
+7d1b34f Ajout de l'huile de karité
+298a33b Catalogue de la coopérative
+```
+
+Leurs commits s'étalent du 1er au 12 décembre 2026. Chez toi, les identifiants seront différents, et toutes les dates seront celles du jour, à quelques secondes près.
+
+### Ce que fait git blame
+
+La commande s'appelle **blame** (prononcé « bléïm »). Elle prend un fichier et annote chacune de ses lignes. Pour chaque ligne, elle indique le commit qui l'a modifiée en dernier[^doc-git-blame-2-53]. Pour savoir quand un problème est apparu et pourquoi, le livre Pro Git la juge souvent le meilleur moyen[^pro-git-deboguer].
+
+Comment Git trouve-t-il la réponse ? Il part du fichier actuel et remonte l'historique, commit par commit. À chaque pas, il compare la version d'un commit avec celle de son parent, le commit d'avant. Ainsi, il trouve d'où vient chaque ligne[^doc-git-blame-2-53]. Le commit où une ligne apparaît ou change « prend » cette ligne. Une ligne jamais modifiée depuis son ajout garde le commit qui l'a ajoutée, même si ce n'est pas le premier.
+
+En anglais, *to blame* veut dire reprocher, désigner un coupable[^wiktionnaire-blame]. Ne te fie pas à ce nom. Le livre Pro Git présente plutôt la commande comme un moyen de trouver la personne à qui demander plus d'informations[^pro-git-commandes-debogage]. C'est l'esprit de cette leçon : on cherche à comprendre et à réparer, pas un coupable. Tout le monde fait des fautes de frappe.
+
+Pense au cahier des prix de la coopérative. Chaque fois que quelqu'un corrige une ligne, il signe dans la marge. Il note son nom, la date et le numéro d'un bon. Le bon explique la correction. Pour savoir qui a touché le prix du savon, tu lis la marge. Pour savoir pourquoi, tu ouvres le bon.
+
+L'image a deux limites. D'abord, la marge ne garde que la dernière signature. Si quelqu'un recopie une ligne au propre, sa signature remplace celle de l'auteur du prix. Ensuite, une ligne rayée disparaît du cahier recopié : tu ne la vois plus du tout. Git a les mêmes, tu les verras plus bas.
+
+<Exemple titre="Exemple 1 : annoter tout le catalogue">
+
+Koffi lance la commande sur le fichier entier.
+
+```bash
+git blame catalogue.md
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 (elle peut varier un peu selon ta version) :
+
+```text
+^298a33b (Aïcha Diallo 2026-12-01 09:14:00 +0000 1) # Catalogue de la coopérative de Kara
+^298a33b (Aïcha Diallo 2026-12-01 09:14:00 +0000 2) - Beurre brut : 2 500 FCFA/kg
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 3) - Savon au karité : 9 000 FCFA
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 4) - Pommade : 1 600 FCFA
+af8e0d82 (Aïcha Diallo 2026-12-08 11:05:00 +0000 5) - Huile de karité : 3 000 FCFA/litre
+```
+
+Les lignes 1 et 2 viennent du premier commit d'Aïcha. Les lignes 3 et 4 viennent du commit de Koffi du 12 décembre. La ligne 5 vient d'un commit d'Aïcha du 8 décembre. La ligne du savon mène donc au commit `324ba5a`.
+
+</Exemple>
+
+### Lire une ligne de git blame
+
+Chaque ligne de sortie suit le même ordre. D'abord, le hash abrégé du commit d'où vient la ligne. Ensuite, entre parenthèses, l'auteur, la date et le numéro de la ligne. Enfin, le contenu de la ligne[^doc-git-blame-2-53].
+
+![Schéma : une ligne de git blame découpée en colonnes, de haut en bas. 1 : 324ba5a3, le hash du dernier commit qui a modifié cette ligne. 2 : Koffi Mensah, l'auteur de ce commit. 3 : 2026-12-12 15:30:00 +0000, la date, l'heure et le fuseau horaire. 4 : 3, le numéro de la ligne dans le fichier. 5 : - Savon au karité : 9 000 FCFA, le contenu de la ligne. En bas, dans un cadre en pointillés : ^298a33b, le signe ^ veut dire que la ligne vient du commit de départ et n'a jamais changé depuis.](./assets/blame-schema.svg)
+
+Le hash est la forme courte de l'empreinte du commit, comme dans `git log --oneline`. Mais `git blame` lui donne un caractère de plus, 8 en tout : il garde une colonne pour le signe ^[^doc-git-blame-2-53]. Une ligne marquée ^ affiche donc le ^ puis 7 caractères, comme `^298a33b`. `324ba5a3` ici et `324ba5a` dans `git log` désignent le même commit. Depuis Git 2.56, ce caractère en plus n'apparaît que si une ligne porte un ^[^doc-git-blame-2-56].
+
+C'est l'auteur du commit qui est affiché : par défaut, `git blame` montre son nom et sa date[^doc-git-blame-2-53]. La date suit le format iso : la date, une espace, l'heure, une espace, puis le fuseau horaire. Par défaut, Git garde le fuseau horaire d'origine, celui de l'auteur[^doc-git-log].
+
+### Le ^ du commit de départ
+
+Dans l'exemple 1, les lignes 1 et 2 commencent par un ^. Ce signe marque une ligne arrivée dans le tout premier commit du dépôt, et jamais modifiée depuis[^pro-git-debugging-en]. Le titre et le prix du beurre n'ont donc pas bougé depuis le 1er décembre.
+
+La documentation parle de commit « limite » (*boundary*) : par défaut, Git traite le premier commit comme une limite[^doc-git-blame-2-53]. Le ^ ne fait pas partie du hash. Pour ouvrir ce commit, tape `git show 298a33b`, sans le ^. Avec le ^, `git show` n'affiche rien : ailleurs dans Git, ce signe a un autre sens[^pro-git-deboguer].
+
+### Viser quelques lignes : l'option -L
+
+Sur un fichier de 300 lignes, la sortie complète est longue. L'option `-L` limite l'annotation aux lignes demandées[^doc-git-blame-2-53]. Les lignes sont comptées à partir de 1. Pour trouver le numéro d'une ligne, utilise `grep -n`, vu dans la leçon sur `grep` : `grep -n "Savon" catalogue.md` affiche `3:- Savon au karité : 9 000 FCFA`.
+
+| Tu tapes | Lignes annotées |
+| --- | --- |
+| `-L 3,4` | de la ligne 3 à la ligne 4 |
+| `-L 3,+2` | 2 lignes à partir de la ligne 3, donc 3 et 4 |
+| `-L 4` | de la ligne 4 à la fin du fichier |
+| `-L ,2` | du début du fichier à la ligne 2 |
+
+Le début et la fin sont facultatifs, d'où les deux dernières formes. La forme `+2` ne sert que pour la fin : elle compte les lignes à partir du début, celui-ci compris[^doc-git-blame-2-53].
+
+N'ajoute pas d'espace après la virgule. Avec `-L 3, 4`, Git prend `4` pour un nom de commit et répond `fatal: bad revision '4'` (relevé le 26 décembre 2026).
+
+### Du qui au pourquoi : git show
+
+`git blame` te donne le qui et le quand. Le pourquoi se trouve dans le commit lui-même. Tu l'ouvres avec `git show` suivi du hash : pour un commit, il affiche le message et le diff[^doc-git-show]. Le message dit ce que l'auteur voulait faire. Le diff montre ce qu'il a vraiment changé.
+
+<Exemple titre="Exemple 2 : de la ligne du savon jusqu'au commit">
+
+Koffi vise les lignes 3 et 4, puis ouvre le commit trouvé.
+
+```bash
+git blame -L 3,4 catalogue.md
+git show 324ba5a
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 3) - Savon au karité : 9 000 FCFA
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 4) - Pommade : 1 600 FCFA
+commit 324ba5a3624e9a092cc24692c4d974bbb8c0e7f8 (HEAD -> main)
+Author: Koffi Mensah <koffi@example.com>
+Date:   Sat Dec 12 15:30:00 2026 +0000
+
+    Prix de décembre : savon à 900, pommade à 1 600
+
+diff --git a/catalogue.md b/catalogue.md
+index 11782bc..c23f518 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -1,5 +1,5 @@
+ # Catalogue de la coopérative de Kara
+ - Beurre brut : 2 500 FCFA/kg
+-- Savon au karité : 800 FCFA
+-- Pommade : 1 500 FCFA
++- Savon au karité : 9 000 FCFA
++- Pommade : 1 600 FCFA
+ - Huile de karité : 3 000 FCFA/litre
+```
+
+Le message annonce « savon à 900 ». Le diff montre pourtant 9 000 : un zéro de trop. C'est une faute de frappe, pas un choix. Koffi sait maintenant quoi faire : corriger le prix, sans toucher à celui de la pommade, qui est voulu. Un bon message de commit a rendu l'enquête rapide.
+
+</Exemple>
+
+### Le dernier changement, pas forcément le premier auteur
+
+`git blame` affiche le dernier auteur qui a modifié une ligne. Or, tu veux souvent savoir quand elle a été ajoutée au départ. Pour Git, ajouter ou retirer une espace change la ligne. Quand quelqu'un modifie l'espacement d'un fichier, ces changements cachent l'histoire réelle dans la sortie[^atlassian-git-blame-fr].
+
+L'option `-w` règle ce cas. Elle demande à Git d'ignorer les espaces et les tabulations (*whitespace*) quand il compare une version avec celle du parent[^doc-git-blame-2-53]. Un commit qui n'a changé que des espaces ne prend alors plus la ligne. Attention, `-w` n'ignore que les espaces. Un commit qui change aussi une lettre garde la ligne (constaté le 26 décembre 2026).
+
+<Exemple titre="Exemple 3 : le piège de l'espace">
+
+Aïcha est surprise. D'après l'exemple 1, elle a écrit la ligne de l'huile le 8 décembre. Or, c'est Koffi qui a ajouté l'huile au catalogue. Elle enquête sur la ligne 5.
+
+```bash
+git blame -L 5,5 catalogue.md
+git show af8e0d8
+git blame -w -L 5,5 catalogue.md
+```
+
+Sortie des deux premières commandes, relevée le 26 décembre 2026 :
+
+```text
+af8e0d82 (Aïcha Diallo 2026-12-08 11:05:00 +0000 5) - Huile de karité : 3 000 FCFA/litre
+commit af8e0d82f8dd2a1108d129158b9b6664e8b7f772
+Author: Aïcha Diallo <aicha@example.com>
+Date:   Tue Dec 8 11:05:00 2026 +0000
+
+    Espace avant les deux-points
+
+diff --git a/catalogue.md b/catalogue.md
+index 61e1184..11782bc 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -2,4 +2,4 @@
+ - Beurre brut : 2 500 FCFA/kg
+ - Savon au karité : 800 FCFA
+ - Pommade : 1 500 FCFA
+-- Huile de karité: 3 000 FCFA/litre
++- Huile de karité : 3 000 FCFA/litre
+```
+
+Puis la sortie de la troisième, avec `-w` :
+
+```text
+7d1b34f1 (Koffi Mensah 2026-12-05 16:40:00 +0000 5) - Huile de karité : 3 000 FCFA/litre
+```
+
+Le diff de `af8e0d8` ne change qu'une chose : une espace avant les deux-points, comme sur les autres lignes. Aïcha a donc seulement remis la ligne au propre. Avec `-w`, ce commit ne prend plus la ligne : Git remonte au commit `7d1b34f` de Koffi, du 5 décembre. C'est lui qui a vraiment ajouté l'huile.
+
+</Exemple>
+
+### Ce que git blame ne montre pas
+
+Une ligne supprimée ou remplacée n'apparaît pas dans la sortie : `git blame` n'en dit rien. Il faut un autre outil, comme `git diff`[^doc-git-blame-2-53]. Tu verras dans la leçon « Fouiller l'historique » comment retrouver un texte disparu.
+
+`git blame` travaille aussi sur un seul fichier à la fois : il lui faut un chemin. Sans fichier, la commande affiche seulement son aide[^atlassian-git-blame-fr]. Pour chercher un mot dans tout le dépôt, tu verras `git grep` dans la leçon « Chercher dans tout un dépôt ».
+
+<Erreur titre="fatal: no such path 'catalog.md' in HEAD">
+
+**Symptôme :** Koffi tape `git blame catalog.md`. Git répond `fatal: no such path 'catalog.md' in HEAD` (relevé le 26 décembre 2026).
+
+**Cause :** Le nom est mal tapé : le fichier s'appelle `catalogue.md`. Le même message apparaît pour un fichier que Git ne suit pas encore. Par exemple, `git blame galerie.md` le donne pour un fichier que `git status -s` marque `??`. Git cherche le fichier dans `HEAD`, le dernier commit, et dans la staging area, et ne l'y trouve pas.
+
+**Correction :** Vérifie le nom avec `ls`, puis l'état avec `git status -s`. Pour un nouveau fichier, fais d'abord un commit avec `git add` et `git commit`. Si Git répond `fatal: not a git repository`, tu n'es pas dans le dépôt : entre d'abord avec `cd ~/kara-blame`.
+
+</Erreur>
+
+<Erreur titre="Des zéros et « Not Committed Yet » devant une ligne">
+
+**Symptôme :** Aïcha a corrigé le prix du savon dans VS Code et enregistré le fichier, sans faire de commit. Elle lance `git blame -L 3,3 catalogue.md` et lit ceci (relevé le 26 décembre 2026) :
+
+```text
+00000000 (Not Committed Yet 2026-12-26 05:03:24 +0000 3) - Savon au karité : 900 FCFA
+```
+
+**Cause :** La ligne est modifiée sur le disque, mais pas encore enregistrée dans un commit. `git blame` annote le fichier tel qu'il est sur ton disque. Cette ligne n'a pas encore de commit, d'où les zéros, et la date est celle du moment.
+
+**Correction :** Rien n'est cassé : c'est ta propre modification. Lis-la avec `git diff`. Si elle est bonne, fais un commit avec `git add` et `git commit`. Si tu veux l'annuler, lance d'abord `git status`. Puis `git restore catalogue.md` efface du disque cette modification non enregistrée dans un commit.
+
+</Erreur>
+
+<MiniExercice id="blame-1">
+
+Voici la sortie de `git blame -w catalogue.md` dans le dépôt de Koffi et Aïcha (relevée le 26 décembre 2026) :
+
+```text
+^298a33b (Aïcha Diallo 2026-12-01 09:14:00 +0000 1) # Catalogue de la coopérative de Kara
+^298a33b (Aïcha Diallo 2026-12-01 09:14:00 +0000 2) - Beurre brut : 2 500 FCFA/kg
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 3) - Savon au karité : 9 000 FCFA
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 4) - Pommade : 1 600 FCFA
+7d1b34f1 (Koffi Mensah 2026-12-05 16:40:00 +0000 5) - Huile de karité : 3 000 FCFA/litre
+```
+
+1. Quelles lignes n'ont jamais changé depuis le premier commit ?
+2. À qui cette sortie attribue-t-elle la ligne 5, et quel jour ?
+3. Pourquoi la ligne 5 n'a-t-elle pas le même auteur que dans l'exemple 1 ?
+4. Quelle commande tapes-tu pour savoir pourquoi la pommade coûte 1 600 FCFA ?
+
+<Solution>
+
+1. Les lignes 1 et 2 : leur hash commence par ^, la marque du premier commit du dépôt.
+2. Koffi Mensah, le 5 décembre 2026 : l'auteur et la date sont entre parenthèses.
+3. L'option `-w` ignore les espaces. Le commit d'Aïcha du 8 décembre n'a ajouté qu'une espace. Il ne prend plus la ligne, et Git remonte au commit de Koffi.
+4. `git show 324ba5a`, le commit de la ligne 4. Son message dit « pommade à 1 600 », et son diff montre le changement de prix. Les 7 premiers caractères suffisent ; `324ba5a3` marche aussi.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="blame-2">
+
+Dans ton dépôt `kara-blame`, corrige le prix du savon : 900 FCFA au lieu de 9 000. Utilise `sed -i`, puis fais un commit avec le message « Correction du prix du savon ». Écris ensuite la commande qui annote seulement les lignes 3 et 4. Avant de la lancer, prédis ce qui change dans les colonnes de la ligne 3. Que devient la ligne 4 ?
+
+<Solution>
+
+```bash
+sed -i 's/9 000 FCFA/900 FCFA/' catalogue.md
+git add catalogue.md
+git commit -m "Correction du prix du savon"
+git blame -L 3,4 catalogue.md
+```
+
+`-L 3,+2` donne le même résultat. Voici la sortie relevée le 26 décembre 2026, dans un dépôt où l'utilisatrice s'appelle Awa :
+
+```text
+0975dcbb (Awa          2026-12-26 05:04:57 +0000 3) - Savon au karité : 900 FCFA
+7146653e (Koffi Mensah 2026-12-26 05:04:54 +0000 4) - Pommade : 1 600 FCFA
+```
+
+Raisonnement : la ligne 3 a changé dans ton nouveau commit. Elle prend donc son hash, ton nom (tu n'as pas mis `--author`) et l'heure du commit. La ligne 4 n'a pas bougé : elle garde le commit « Prix de décembre » de Koffi. Git ajoute des espaces après le nom le plus court pour aligner les colonnes. Chez toi, les hash, le nom et les heures seront les tiens.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git blame <fichier>` attribue chaque ligne au dernier commit qui l'a modifiée : hash, auteur, date, numéro de ligne.
+- Un ^ devant le hash marque une ligne du premier commit, jamais modifiée depuis.
+- `-L 3,4` ou `-L 3,+2` limite l'annotation à quelques lignes.
+- `git show <hash>` ouvre le commit trouvé : son message et son diff disent pourquoi.
+- Un commit qui n'a changé que des espaces prend aussi la ligne : `-w` remonte au vrai changement.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **blame** | fichier annoté (Pro Git en français) | Commande Git (`git blame <fichier>`) qui affiche, pour chaque ligne d'un fichier, le dernier commit qui l'a modifiée, son auteur et sa date | « bléïm » |
+
+</Vocabulaire>
+
+[^doc-git-commit]: Git / Software Freedom Conservancy, [« Git - git-commit Documentation », version 2.53.0](https://git-scm.com/docs/git-commit/2.53.0) (anglais), consultée le 26 décembre 2026.
+[^doc-git-blame-2-53]: Git / Software Freedom Conservancy, [« Git - git-blame Documentation », version 2.53.0](https://git-scm.com/docs/git-blame/2.53.0) (anglais), consultée le 26 décembre 2026.
+[^doc-git-blame-2-56]: Git / Software Freedom Conservancy, [« Git - git-blame Documentation », version 2.56.0](https://git-scm.com/docs/git-blame/2.56.0) (anglais), consultée le 26 décembre 2026.
+[^pro-git-deboguer]: Scott Chacon et Ben Straub (Pro Git), [« Git - Déboguer avec Git »](https://git-scm.com/book/fr/v2/Utilitaires-Git-D%C3%A9boguer-avec-Git) (français), consultée le 26 décembre 2026.
+[^wiktionnaire-blame]: Wiktionnaire, [« blame — Wiktionnaire, le dictionnaire libre »](https://fr.wiktionary.org/wiki/blame) (français), consultée le 26 décembre 2026.
+[^pro-git-commandes-debogage]: Scott Chacon et Ben Straub (Pro Git), [« Git - Débogage »](https://git-scm.com/book/fr/v2/Commandes-Git-D%C3%A9bogage) (français), consultée le 26 décembre 2026.
+[^doc-git-log]: Git / Software Freedom Conservancy, [« Git - git-log Documentation », version 2.53.0](https://git-scm.com/docs/git-log/2.53.0) (anglais), consultée le 26 décembre 2026.
+[^pro-git-debugging-en]: Scott Chacon et Ben Straub (Pro Git), [« Git - Debugging with Git »](https://git-scm.com/book/en/v2/Git-Tools-Debugging-with-Git) (anglais), consultée le 26 décembre 2026.
+[^doc-git-show]: Git / Software Freedom Conservancy, [« Git - git-show Documentation », version 2.53.0](https://git-scm.com/docs/git-show/2.53.0) (anglais), consultée le 26 décembre 2026.
+[^atlassian-git-blame-fr]: Atlassian, [« Git blame | Tutoriel Git d’Atlassian »](https://www.atlassian.com/fr/git/tutorials/inspecting-a-repository/git-blame) (français), consultée le 26 décembre 2026.

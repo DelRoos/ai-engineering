@@ -1,0 +1,359 @@
+<Notion id="git-log-avance" titre="Fouiller l'historique : log, show et les filtres">
+
+La présidente de la coopérative de karité de Kara appelle Koffi. Une cliente de Sokodé dit avoir payé le savon 800 FCFA début décembre. Aujourd'hui, le site affiche 900 FCFA. La présidente veut savoir quand le prix a changé, et ce que disait le catalogue avant. Les prix de cette leçon sont inventés pour l'exemple.
+
+Tu connais déjà `git log --oneline`, `-n` et `git show <hash>` (chapitre 6), puis `--graph --all --decorate` (chapitre 7). Avec sept commits, tu lis la liste et tu trouves. Après un an de travail, le dépôt en comptera des centaines. Il te faut des options qui trient les commits à ta place : les filtres de `git log`.
+
+### Prépare ton dépôt d'essai
+
+Crée un dépôt neuf, `kara-git-log-avance`, dans ton dossier personnel. Il reprend l'histoire du site : sept commits, deux auteurs et un fichier renommé.
+
+```bash
+cd ~
+git init -b main kara-git-log-avance
+cd kara-git-log-avance
+K="Koffi Mensah <koffi@example.com>"
+A="Aïcha Diallo <aicha@example.com>"
+echo "# Coopérative de karité de Kara" > README.md
+echo "Savon au karité : 800 FCFA" > produits.md
+git add .
+git commit --author="$K" -m "Création du site de la coopérative"
+echo "Kara, Togo" > contact.md
+git add .
+git commit --author="$A" -m "Ajout de la page contact"
+echo "Pommade : 1 500 FCFA" >> produits.md
+git add .
+git commit --author="$K" -m "Ajout de la pommade au catalogue"
+mv produits.md catalogue.md
+git add .
+git commit --author="$A" -m "Renommage de produits.md en catalogue.md"
+sed -i 's/800 FCFA/900 FCFA/' catalogue.md
+git add .
+git commit --author="$A" -m "Correction du prix du savon"
+echo "Ouvert du lundi au samedi" >> contact.md
+git add .
+git commit --author="$K" -m "Ajout des horaires d'ouverture"
+sed -i 's/1 500 FCFA/1 600 FCFA/' catalogue.md
+git add .
+git commit --author="$K" -m "Hausse du prix de la pommade"
+```
+
+Les variables `K` et `A` évitent de retaper les deux identités (leçon « Variables et arguments dans un script »). Tape tout le bloc dans le même terminal : une variable disparaît quand tu le fermes. L'option `--author` de `git commit` fixe l'auteur du commit, au format `Nom <adresse>`[^doc-git-commit]. Toi, tu restes le **committer** : la personne qui a enregistré le commit dans Git. Pro Git en français l'appelle « validateur », et réserve « auteur » à la personne qui a fait le travail[^pro-git-historique].
+
+Comme l'auteur n'est pas toi, chaque `git commit` répond avec une ligne `Author:` (constaté le 26 décembre 2026). Au quatrième commit, `mv` renomme `produits.md` en `catalogue.md`, et `git add .` prépare ce changement. Git le reconnaît et l'annonce : `rename produits.md => catalogue.md (100%)`.
+
+Les sorties de cette leçon viennent du dépôt de Koffi et Aïcha. Ses commits vont du 1er au 20 décembre 2026. Chez toi, les messages, les auteurs et les fichiers seront les mêmes. Les hash seront différents, et tes commits dateront tous d'aujourd'hui, à quelques minutes d'écart.
+
+Vérifie ensuite avec `git log --oneline`. Sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
+d24c0fa (HEAD -> main) Hausse du prix de la pommade
+5710bae Ajout des horaires d'ouverture
+7a7b783 Correction du prix du savon
+ecd5a8d Renommage de produits.md en catalogue.md
+94c0b44 Ajout de la pommade au catalogue
+3163e8a Ajout de la page contact
+b529f84 Création du site de la coopérative
+```
+
+Si le dossier `kara-git-log-avance` existe déjà, choisis un autre nom, par exemple `kara-git-log-avance-2`. Garde ce nom pour toute la leçon.
+
+### Comment git log trie les commits
+
+Sans option, `git log` part du dernier commit et remonte vers le plus ancien[^pro-git-historique]. Un filtre est une question posée à chaque commit sur ce chemin. Si le commit répond non, Git ne l'affiche pas. Chaque option ajoutée réduit donc en général la liste : avec `--since` et `--grep`, un commit doit passer les deux tests[^doc-git-log].
+
+Il existe deux sortes de questions. Les premières portent sur la fiche du commit : son auteur, sa date, son message. Les secondes portent sur ce que le commit a changé : un texte, un fichier[^pro-git-recherche][^pro-git-historique].
+
+Pense au cahier de caisse de la coopérative. Chaque page porte une date, le nom de la vendeuse, une note, et les lignes du stock qui ont bougé. Pour répondre à la présidente, Koffi feuillette le cahier depuis la dernière page. Il garde seulement les pages qui répondent oui à toutes ses questions.
+
+L'image a deux limites. Un cahier ne change jamais de nom, alors qu'un fichier peut être renommé : c'est le rôle de `--follow`. Surtout, la recherche d'un texte ne regarde pas si le mot est écrit sur la page. Elle compare le stock avant et après la page : la section sur `-S` explique ce piège.
+
+![Schéma vertical en trois étapes. Étape 1 : git log parcourt les commits du plus récent, HEAD, au plus ancien. Étape 2 : chaque filtre pose une question ; un cadre plein regroupe les filtres sur la fiche du commit (--author, --since, --until, --grep), un cadre en pointillés les filtres sur ce qu'il a changé (-S, -G, -- fichier, --follow) ; un commit est gardé s'il dit oui à chaque filtre. Étape 3 : affichage des commits gardés avec --oneline, --format, --stat ou -p. En bas, à part, dans un cadre en pointillés : git show commit:fichier relit un fichier passé.](./assets/git-log-avance-schema.svg)
+
+### Filtrer par auteur, par date et par message
+
+`--author="Aïcha"` garde les commits dont la ligne d'auteur correspond à ce motif, une regex. Attention : sans l'option `-E`, des symboles du module 0.1 comme `|` ou `+` y comptent comme de simples caractères[^doc-git-log]. Cette ligne contient le nom et l'adresse. Un morceau suffit : `--author=aicha` trouve aussi Aïcha, par son adresse, sans taper le ï (constaté le 26 décembre 2026).
+
+`--since` garde les commits plus récents qu'une date, et `--until` les plus anciens[^doc-git-log]. Tu peux donner une date précise, comme `2026-12-05`, ou relative, comme `"1 hour ago"`[^pro-git-historique]. Ensemble, les deux options encadrent une période.
+
+`--grep="prix"` garde les commits dont le message correspond au motif. Attention aux majuscules : ici, `--grep="Prix"` ne trouve rien, car les messages écrivent « prix ». Ajoute `-i` pour que Git ignore la différence entre majuscules et minuscules[^doc-git-log].
+
+En général, deux options différentes se combinent : un commit doit passer les deux. Avec `--author="Koffi" --grep="prix"`, un commit doit être de Koffi et parler de prix[^doc-git-log].
+
+En revanche, deux `--author`, ou deux `--grep`, forment un seul filtre à deux motifs : un motif suffit[^doc-git-log].
+
+### Chercher un texte changé : -S et -G
+
+`-S "800 FCFA"` garde les commits qui changent le nombre de fois où ce texte apparaît dans un fichier[^doc-git-log]. Ce sont donc les commits qui ajoutent ce texte, ou qui le retirent[^pro-git-historique]. Les développeurs surnomment cette option la **pickaxe**, « la pioche » : elle creuse dans les changements[^pro-git-searching]. Mets le texte entre guillemets s'il contient une espace.
+
+`-G "Savon"` pose une autre question : une ligne ajoutée ou retirée par le commit contient-elle ce motif[^doc-git-log] ? Comme `--grep`, `-G` accepte une regex, pour une recherche plus précise[^pro-git-recherche]. La différence compte quand une ligne change sans que le texte cherché disparaisse : la première erreur plus bas le montre.
+
+`-S` et `-G` fouillent les changements de l'historique. Pour chercher un mot dans le contenu des fichiers, tu verras `git grep` dans la leçon « Chercher dans tout un dépôt ».
+
+### Filtrer par fichier : -- et --follow
+
+Ajoute un chemin à la fin : `git log -- catalogue.md` ne garde que les commits qui ont modifié ce fichier[^pro-git-historique]. Les deux tirets `--` séparent les chemins des options. Ils deviennent nécessaires quand Git risque de confondre[^doc-git-log]. Par exemple, sans eux, Git refuse un fichier qui n'existe plus dans ton dossier. Sortie de `git log --oneline produits.md`, relevée le 26 décembre 2026 :
+
+```text
+fatal: ambiguous argument 'produits.md': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+```
+
+Prends l'habitude d'écrire `--` avant un nom de fichier : tu évites ce message.
+
+Un renommage coupe l'historique d'un fichier, car avant, il portait un autre nom. `--follow` continue la liste au-delà des renommages, pour un seul fichier à la fois[^doc-git-log]. Avec deux fichiers, Git répond `fatal: --follow requires exactly one pathspec` (relevé du 26 décembre 2026).
+
+### Voir ce que chaque commit a changé : --stat et -p
+
+`--stat` ajoute sous chaque commit la liste des fichiers modifiés, avec le nombre de lignes ajoutées et retirées[^pro-git-historique]. `-p` va plus loin : il montre le diff de chaque commit, c'est-à-dire ses lignes changées. Tu le lis comme avec `git show` : `-` devant une ligne retirée, `+` devant une ligne ajoutée. Sortie de `git log -p -1 -- catalogue.md`, relevée le 26 décembre 2026 :
+
+```text
+commit d24c0fa8bc5d3ae939b1b535d6c06f5c033372bb (HEAD -> main)
+Author: Koffi Mensah <koffi@example.com>
+Date:   Sun Dec 20 14:10:00 2026 +0000
+
+    Hausse du prix de la pommade
+
+diff --git a/catalogue.md b/catalogue.md
+index fc4e6b1..27bc0b2 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -1,2 +1,2 @@
+ Savon au karité : 900 FCFA
+-Pommade : 1 500 FCFA
++Pommade : 1 600 FCFA
+```
+
+Par défaut, Git envoie sa sortie dans un outil qui l'affiche page par page[^pro-git-historique], en général `less`[^doc-git-config]. Avec `-p`, la sortie dépasse vite l'écran. Descends avec les flèches, puis tape `q` pour revenir à l'invite.
+
+### Choisir l'affichage : --format
+
+`--oneline` montre peu de choses, et l'affichage complet en montre beaucoup. Avec `--format`, tu décris toi-même chaque ligne[^pro-git-historique]. Tu écris un modèle, et Git remplace chaque code qui commence par `%`. Voici les plus utiles[^doc-git-log] :
+
+| Code | Ce que Git écrit à sa place |
+| --- | --- |
+| `%h` | Le hash abrégé du commit |
+| `%as` | La date de l'auteur, au format AAAA-MM-JJ |
+| `%ar` | La date relative, en anglais (`6 days ago`) |
+| `%an` | Le nom de l'auteur |
+| `%s` | Le titre du message |
+
+Un format écrit en entier a un avantage : il ne change pas avec les mises à jour de Git[^pro-git-historique]. Un script peut donc lire sa sortie sans surprise. Dans des tutoriels, et dans Pro Git, tu verras aussi `--pretty=format:"…"`. Il marche de la même façon, mais la dernière ligne ne finit pas par un retour à la ligne[^doc-git-log].
+
+### Lire un fichier tel qu'il était : git show commit:fichier
+
+`git show <hash>` affiche un commit et son diff (chapitre 6). Ajoute deux-points et le chemin du fichier depuis la racine du dépôt, sans espace : `git show ecd5a8d:catalogue.md`. Ce `:` suivi d'un chemin désigne le fichier tel qu'il est rangé dans ce commit[^doc-gitrevisions]. Pour un fichier, `git show` affiche alors son contenu brut[^doc-git-show].
+
+Cette commande ne touche pas à tes fichiers : elle affiche seulement. Après elle, `git status -s` n'affiche rien (relevé du 26 décembre 2026). Pour garder l'ancienne version, redirige la sortie vers un nouveau fichier : `git show ecd5a8d:catalogue.md > catalogue-avant.md`. Choisis un nom qui n'existe pas encore, car `>` écrase le fichier visé. Git verra ce nouveau fichier comme non suivi.
+
+L'espace change tout. `git show 7a7b783 catalogue.md`, avec une espace, affiche le commit et son diff, limité à ce fichier (relevé du 26 décembre 2026). Avec les deux-points, tu obtiens le fichier entier.
+
+<Exemple titre="Exemple 1 : qui a fait quoi, et quand ?">
+
+Koffi veut une vue d'ensemble. Il veut ensuite les commits du 5 au 16 décembre, puis le seul travail d'Aïcha.
+
+```bash
+git log --format="%h %as %an : %s"
+git log --format="%h %as %an : %s" --since="2026-12-05" --until="2026-12-16"
+git log --oneline --author="Aïcha"
+```
+
+Sortie relevée le 26 décembre 2026, dans le dépôt de Koffi et Aïcha :
+
+```text
+d24c0fa 2026-12-20 Koffi Mensah : Hausse du prix de la pommade
+5710bae 2026-12-18 Koffi Mensah : Ajout des horaires d'ouverture
+7a7b783 2026-12-15 Aïcha Diallo : Correction du prix du savon
+ecd5a8d 2026-12-11 Aïcha Diallo : Renommage de produits.md en catalogue.md
+94c0b44 2026-12-08 Koffi Mensah : Ajout de la pommade au catalogue
+3163e8a 2026-12-03 Aïcha Diallo : Ajout de la page contact
+b529f84 2026-12-01 Koffi Mensah : Création du site de la coopérative
+7a7b783 2026-12-15 Aïcha Diallo : Correction du prix du savon
+ecd5a8d 2026-12-11 Aïcha Diallo : Renommage de produits.md en catalogue.md
+94c0b44 2026-12-08 Koffi Mensah : Ajout de la pommade au catalogue
+7a7b783 Correction du prix du savon
+ecd5a8d Renommage de produits.md en catalogue.md
+3163e8a Ajout de la page contact
+```
+
+La première commande donne une ligne lisible par commit : hash, date, auteur, titre. La deuxième garde les trois commits faits entre le 5 et le 16 décembre. La troisième garde les trois commits d'Aïcha.
+
+Chez toi, la deuxième commande n'affiche rien : tes commits datent tous d'aujourd'hui, donc d'après le 16 décembre. Remplace ses dates par `--since="1 hour ago"` pour voir tes commits de la dernière heure.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : l'enquête sur le prix du savon">
+
+Koffi cherche les commits qui ont ajouté ou retiré « 800 FCFA ». Il relit ensuite le catalogue d'avant la correction.
+
+```bash
+git log --oneline -S "800 FCFA"
+git show ecd5a8d:catalogue.md
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+7a7b783 Correction du prix du savon
+b529f84 Création du site de la coopérative
+Savon au karité : 800 FCFA
+Pommade : 1 500 FCFA
+```
+
+`-S` trouve deux commits : `b529f84` a ajouté le texte, et `7a7b783` l'a retiré. L'exemple 1 date `7a7b783` du 15 décembre. Dans `git log --oneline`, le commit juste en dessous de `7a7b783` est `ecd5a8d` : l'état du site avant la correction. `git show` y lit le catalogue : le savon coûtait bien 800 FCFA.
+
+Koffi peut répondre à la présidente : la cliente a payé l'ancien prix, valable jusqu'au 15 décembre. On cherche ici à expliquer un prix, pas un coupable : Aïcha a corrigé le prix, et son message le dit.
+
+Le commit de renommage `ecd5a8d` n'apparaît pas. Git y a reconnu un renommage (constaté le 26 décembre 2026). Le texte a changé de fichier, sans être ajouté ni retiré.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : l'historique d'un fichier renommé">
+
+Koffi veut tout l'historique de `catalogue.md`, avec les fichiers touchés par chaque commit.
+
+```bash
+git log --oneline -- catalogue.md
+git log --oneline --stat --follow -- catalogue.md
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+d24c0fa (HEAD -> main) Hausse du prix de la pommade
+7a7b783 Correction du prix du savon
+ecd5a8d Renommage de produits.md en catalogue.md
+d24c0fa (HEAD -> main) Hausse du prix de la pommade
+ catalogue.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+7a7b783 Correction du prix du savon
+ catalogue.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+ecd5a8d Renommage de produits.md en catalogue.md
+ produits.md => catalogue.md | 0
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+94c0b44 Ajout de la pommade au catalogue
+ produits.md | 1 +
+ 1 file changed, 1 insertion(+)
+b529f84 Création du site de la coopérative
+ produits.md | 1 +
+ 1 file changed, 1 insertion(+)
+```
+
+La première liste s'arrête au renommage : avant `ecd5a8d`, le fichier portait un autre nom. Avec `--follow`, Git remonte jusqu'à la création du site. `--stat` donne l'ancien nom : la ligne `produits.md => catalogue.md` marque le renommage. Les deux commits plus anciens touchent `produits.md`.
+
+</Exemple>
+
+<Erreur titre="git log -S ne trouve pas la correction du prix">
+
+**Symptôme :** Aïcha cherche les commits qui ont touché la ligne du savon. `git log --oneline -S "Savon"` ne montre que `b529f84 Création du site de la coopérative` (relevé du 26 décembre 2026). La correction `7a7b783` manque.
+
+**Cause :** `-S` compte les apparitions de « Savon » avant et après chaque commit[^doc-git-log]. La correction a remplacé 800 par 900 sur la même ligne. « Savon » y est toujours, une seule fois : le compte n'a pas bougé, donc `-S` ignore ce commit.
+
+**Correction :** Prends `-G`, qui regarde les lignes ajoutées ou retirées[^doc-git-log] :
+
+```bash
+git log --oneline -G "Savon"
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+7a7b783 Correction du prix du savon
+b529f84 Création du site de la coopérative
+```
+
+Ajoute `-p` à la même commande pour voir l'ancienne et la nouvelle ligne. Retiens la règle. `-S` dit quand un texte est apparu ou a disparu. `-G` trouve toute ligne changée qui le contient.
+
+</Erreur>
+
+<Erreur titre="fatal: path 'catalogue.md' exists on disk, but not in '94c0b44'">
+
+**Symptôme :** Koffi veut lire le catalogue du 8 décembre. Il tape `git show 94c0b44:catalogue.md`, et Git répond par le message du titre (relevé du 26 décembre 2026).
+
+**Cause :** Le 8 décembre, le fichier s'appelait encore `produits.md` : le renommage date du 11. Dans le commit `94c0b44`, aucun fichier ne porte le nom `catalogue.md`. Le message le dit : le fichier existe sur ton disque, mais pas dans ce commit.
+
+**Correction :** Retrouve l'ancien nom avec `git log --oneline --stat --follow -- catalogue.md`, comme dans l'exemple 3. Donne ensuite ce nom à `git show` :
+
+```bash
+git show 94c0b44:produits.md
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Savon au karité : 800 FCFA
+Pommade : 1 500 FCFA
+```
+
+</Erreur>
+
+<MiniExercice id="git-log-avance-1">
+
+Dans `kara-git-log-avance`, prévois ce qu'affiche `git log --oneline --author="Koffi" --grep="prix"`. Combien de commits, et lesquels ? Lance ensuite la commande pour vérifier.
+
+<Solution>
+
+Un seul commit : `Hausse du prix de la pommade` (avec ton hash à toi).
+
+Raisonnement : `--author` et `--grep` sont deux options différentes, donc un commit doit passer les deux. `Correction du prix du savon` contient « prix », mais son auteur est Aïcha. Les trois autres commits de Koffi n'ont pas « prix » dans leur message.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="git-log-avance-2">
+
+Toujours dans `kara-git-log-avance`, écris une commande qui affiche les commits de la dernière heure qui ont modifié `contact.md`. Chaque ligne doit donner le hash, la date, l'auteur et le titre. Si tu as créé ton dépôt il y a plus d'une heure, prends plutôt le dernier jour. Avec le résultat, affiche ensuite `contact.md` tel qu'il était avant l'ajout des horaires.
+
+<Solution>
+
+```bash
+git log --since="1 hour ago" --format="%h %as %an : %s" -- contact.md
+```
+
+Chez toi, la sortie a deux lignes, avec tes hash et la date du jour. Relevé du 26 décembre 2026, sur un dépôt créé le jour même :
+
+```text
+28f2171 2026-12-26 Koffi Mensah : Ajout des horaires d'ouverture
+8e050e1 2026-12-26 Aïcha Diallo : Ajout de la page contact
+```
+
+Pour le dernier jour, écris `--since="1 day ago"`. Les horaires arrivent dans le commit du haut. Le commit du bas, `Ajout de la page contact`, contient donc le fichier d'avant. Remplace `8e050e1` par ton hash :
+
+```bash
+git show 8e050e1:contact.md
+```
+
+Git affiche `Kara, Togo`, sans la ligne des horaires. Un commit placé entre les deux, comme `Correction du prix du savon`, donnerait le même fichier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git log` remonte les commits depuis `HEAD` ; chaque option de filtre ajoutée réduit la liste.
+- `--author`, `--since`, `--until` et `--grep` filtrent sur l'auteur, la date et le message ; `-i` ignore les majuscules.
+- `-S` trouve les commits qui ajoutent ou retirent un texte ; `-G`, ceux dont une ligne changée contient un motif.
+- `-- fichier` limite la liste à un fichier ; `--follow` le suit au-delà d'un renommage.
+- `--stat`, `-p` et `--format` règlent l'affichage ; `git show commit:fichier` relit un fichier tel qu'il était.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **committer** | validateur (Pro Git en français) | Personne qui a enregistré un commit dans Git ; elle peut différer de l'auteur, qui a fait le travail | « ko-mi-teur » |
+| **pickaxe** | la pioche, l'option `-S` | Surnom de l'option `-S` de `git log`, qui trouve les commits qui ajoutent ou retirent un texte ; la doc de Git emploie aussi le mot pour `-G` | « pik-aks » |
+
+</Vocabulaire>
+
+[^doc-git-commit]: Git / Software Freedom Conservancy, [« Git - git-commit Documentation », version 2.53.0](https://git-scm.com/docs/git-commit/2.53.0) (anglais), consultée le 26 décembre 2026.
+[^pro-git-historique]: Scott Chacon et Ben Straub (Pro Git), [« Git - Visualiser l'historique des validations »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Visualiser-l%E2%80%99historique-des-validations) (français), consultée le 23 décembre 2026.
+[^doc-git-log]: Git / Software Freedom Conservancy, [« Git - git-log Documentation », version 2.53.0](https://git-scm.com/docs/git-log/2.53.0) (anglais), consultée le 26 décembre 2026.
+[^pro-git-recherche]: Scott Chacon et Ben Straub (Pro Git), [« Git - Recherche »](https://git-scm.com/book/fr/v2/Utilitaires-Git-Recherche) (français), consultée le 26 décembre 2026.
+[^pro-git-searching]: Scott Chacon et Ben Straub (Pro Git), [« Git - Searching »](https://git-scm.com/book/en/v2/Git-Tools-Searching) (anglais), consultée le 26 décembre 2026.
+[^doc-git-config]: Git / Software Freedom Conservancy, [« Git - git-config Documentation », version 2.53.0](https://git-scm.com/docs/git-config/2.53.0) (anglais), consultée le 26 décembre 2026.
+[^doc-gitrevisions]: Git / Software Freedom Conservancy, [« Git - gitrevisions Documentation », version 2.42.0](https://git-scm.com/docs/gitrevisions/2.42.0) (anglais), consultée le 26 décembre 2026.
+[^doc-git-show]: Git / Software Freedom Conservancy, [« Git - git-show Documentation », version 2.53.0](https://git-scm.com/docs/git-show/2.53.0) (anglais), consultée le 26 décembre 2026.

@@ -1,7 +1,7 @@
 # Reprise du travail (pour une nouvelle discussion avec Claude Code)
 
 Dis simplement à Claude : « Lis `fabrication/REPRISE.md` et continue. »
-Mis à jour le 26 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : chapitres 1 à 7 sur 10 — 47 leçons, 31 exercices, 7 QCM).
+Mis à jour le 26 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : chapitres 1 à 8 sur 10 — 52 leçons, 34 exercices, 8 QCM).
 
 ## Règles en vigueur
 
@@ -335,7 +335,7 @@ Section reconstituée le 25 décembre 2026 à partir des traces (`fabrication/00
 - **Verbe « commiter »** remplacé le 25 décembre 2026 dans les chapitres 5 et 6 (cours, QCM, exercices 22, 24 et 25, glossaire, leçons sources de `fabrication/`) : 44 remplacements, contrôles relancés à 0 bloquant.
 - **Glossaire** : 13 termes ajoutés dans `docs/glossaire.md` (`DVCS`, `fichier suivi`, `hash`, `HEAD`, `instantané`, `release`, `revert`, `secret`, `somme de contrôle`, `tag`, `tag annoté`, `tag léger`, `working tree`).
 
-## Module 0.2, chapitre 7 (« Les branches ») : complet (26 décembre 2026), non commité
+## Module 0.2, chapitre 7 (« Les branches ») : complet (26 décembre 2026, commits `31e31a1`, `3454f23`, `e0fc82d`)
 
 Premier chapitre produit **en parallèle** (8 rédacteurs, puis 8 experts, puis 5 rédacteurs d'exercices). Traces : `fabrication/00-fondations/02-outils/07-les-branches/` (`journal.md` du chapitre, `regles-communes.md`, `consignes-exercices.md`, `journal-ex27.md` à `journal-ex31.md`, `relecture-eleve-chapitre-7.md`, `audits/relecture-qcm-expert.md`).
 
@@ -353,10 +353,24 @@ Premier chapitre produit **en parallèle** (8 rédacteurs, puis 8 experts, puis 
 - **Chapitre 6 retouché** : la leçon 6.1 débordait en largeur sur téléphone (empreinte de 40 caractères en code dans une phrase). Phrase corrigée, `visuel.py 0.2 --chapitre 6` 0/0.
 - **Coût du pilote** : rédacteurs ≈ 200 à 320 k tokens chacun (reprises comprises), experts ≈ 90 à 125 k ; ≈ 25 minutes par vague. Une limite d'usage a coupé les 5 agents d'exercices une fois : reprise par SendMessage sans perte.
 
+## Module 0.2, chapitre 8 (« Enquêter avec Git ») : complet (26 décembre 2026), non commité
+
+Produit en parallèle comme le chapitre 7 (5 rédacteurs, 5 experts, puis 3 rédacteurs d'exercices et un rédacteur de QCM). Traces : `fabrication/00-fondations/02-outils/08-enqueter-avec-git/` (`journal.md` du chapitre, `regles-communes.md`, `consignes-exercices.md`, `journal-ex32.md` à `journal-ex34.md`, `relecture-eleve-chapitre-8.md`, `audits/relecture-qcm-expert.md`).
+
+- **5 leçons** : `blame`, `bisect`, `reflog`, `git-log-avance`, `git-grep` (≈ 1 895 à 1 990 mots chacune). Chacune est relue par un expert indépendant, corrigée, et passe `contenu.py --lecon … --executer` à 0/0 et `sources.py` à 0 bloquant. Historique daté du fil rouge (Koffi Mensah, Aïcha Diallo, coopérative de karité de Kara) avec `GIT_AUTHOR_DATE` et `GIT_COMMITTER_DATE`, du 1er au 20 décembre 2026.
+- **Relectures expert** : 1 bloquant (blame : hash de 8 caractères pris dans la doc de Git 2.98, la dernière version) et 17 importants. D'où la **règle 17** (`regles-communes.md`) : les pages générales de git-scm.com décrivent la dernière version de Git ; il faut citer les pages versionnées (`/docs/<cmd>/2.53.0`, ou la plus proche, par exemple `git-grep/2.45.0`, valable de 2.45.1 à 2.54.1). Les 5 leçons sont harmonisées sur ces pages, et chaque citation est revérifiée mot à mot.
+- **Cadre et assemblage** : `cadre.mdx` (4 encadrés `Erreur`, Résumé de 10 points, un seul `Vocabulaire` de 14 termes) ; `00-fondations/02-outils/cours/08-enqueter-avec-git.mdx` (≈ 12 800 mots hors code), 5 SVG dans `assets/`. `contenu.py --executer` 0/0 ; `visuel.py 0.2 --chapitre 8` 0/0.
+- **Relecture Awa** : 0 bloquant, 1 gênant (hash du cours dans des blocs à taper), 11 mineurs, 10/10 mini-exercices ; tout appliqué.
+- **3 exercices** : `0.2-ex32` (`32-enqueter-dans-l-historique` : blame, `log -S`, `show commit:chemin`), `ex33` (`33-trouver-le-commit-fautif` : `bisect run`, toujours suivi de `reset`), `ex34` (`34-retrouver-et-chercher` : reflog et `git grep` dans une version passée). `check.py --production`, lancé un par un, charge de 2 à 3,4 : 0 bloquant ; solutions 5,3 / 12,7 / 8,3 s, 39 à 40 Mo ; mutants détectés 97 %, **76 %** (alerte `tests-faibles` sur ex33), 93 %. Tous les survivants sont équivalents (`text=True` avec `encoding=`, `raise` doublés par un refus de Git) et notés dans les journaux. Les scènes de test sont construites une fois par session (`git fast-import` pour ex33), puis copiées.
+- **QCM** `00-fondations/02-outils/qcm/08-enqueter-avec-git.yaml` : 18 questions `0.2-q106` à `0.2-q123`, tirage 5, seuil 0.8. Il est relu par un expert (4 importants, dont 5 scénarios trop proches des leçons, réécrits, et 5 mineurs), et tout est appliqué. `qcm.py --valider` 0/0.
+- **Glossaire** : 9 termes ajoutés (`bisect`, `blame`, `committer`, `detached HEAD`, `pathspec`, `pickaxe`, `premier mauvais commit`, `recherche dichotomique`, `reflog`). Définitions revues : `code de sortie`, `fichier suivi`, `hash` (8 caractères dans `git blame` jusqu'à Git 2.55), `motif`.
+- **Chapitre 6 retouché** (signalé par l'expert du QCM) : la leçon 6.3 `premier-commit` dit maintenant que le hash d'un commit dépend aussi de l'auteur, de la date et du message, donc qu'il sera différent chez l'apprenante (Pro Git, « Les objets de Git », fait f19). Modifiés : `premier-commit/lecon.mdx`, `sources.yaml` et `cours/06-git-sur-ton-pc.mdx`. Comme `premier-commit` n'a pas de `journal.md`, la trace est dans le journal du chapitre 8.
+- **Pièges notés** : Pro Git en français traduit mal la combinaison `--author` + `--grep` (l'original anglais dit « and ») ; `--follow=merges`, `--since today`, `--max-count-oldest` et `--reset-when-found` n'existent pas dans Git 2.53. Sur ce Mac, chaque appel à Git coûte environ 0,1 s : on compte les appels dans les tests.
+
 ## Tâche suivante
 
-1. **Mainteneur** : relire le chapitre 7 sur la plateforme ; décider du commit (voir « Non commité » ci-dessous).
-2. Continuer le **module 0.2** au **chapitre 8 (« Enquêter avec Git » : `blame`, `bisect`, `reflog`, `git-log-avance`)** dans une conversation neuve, avec la même méthode en parallèle. Les notions, exercices et identifiants sont dans `00-fondations/02-outils/fiche.md`, et le QCM reprend à `0.2-q106`.
+1. **Mainteneur** : relire les chapitres 7 et 8 sur la plateforme ; décider du commit du chapitre 8 (voir « Non commité » ci-dessous).
+2. Continuer le **module 0.2** au **chapitre 9 (« GitHub », objectif O6, exercices `0.2-ex35` à `ex39`)** dans une conversation neuve, avec la même méthode en parallèle. Notions et identifiants : `00-fondations/02-outils/fiche.md`. Le QCM reprend à `0.2-q124`. Reprendre la règle 17 (pages versionnées) pour les docs de Git ; pour les pages de GitHub, noter la date du relevé.
 3. Renforcer les tests de `0.2-ex24` et `0.2-ex26` (75 % et 78 % de mutants détectés).
 4. Validation des modules 0.0 et 0.1 par le mainteneur (inchangé).
 
@@ -369,13 +383,14 @@ Premier chapitre produit **en parallèle** (8 rédacteurs, puis 8 experts, puis 
 ## Points ouverts pour le mainteneur
 
 - Glossaire : catégories de « modèle » (B) et « injection de prompt » (B) à confirmer.
-- Fiche 0.2 : validée le 25 décembre 2026 ; le journal des relectures ne contient que le chapitre 7 (chapitres 1 à 6 à y consigner).
+- Fiche 0.2 : validée le 25 décembre 2026 ; le journal des relectures ne contient que les chapitres 7 et 8 (chapitres 1 à 6 à y consigner).
 - Fiches 0.1 et 0.2 : les cases 2 à 8 du circuit ne sont pas cochées, bien que le journal (0.1) et ce fichier (0.2) montrent les étapes faites ; toutes les leçons restent en `statut: brouillon` au lieu de `relu`.
-- Longueur : les chapitres 3 (≈ 16 600 mots), 6 (≈ 17 200 mots) et 7 (≈ 19 400 mots) de 0.2 dépassent la limite de 16 000 mots par chapitre. À trancher : accepter, ou limiter à 6–7 notions par chapitre.
+- Longueur : les chapitres 3 (≈ 16 600 mots), 6 (≈ 17 200 mots) et 7 (≈ 19 400 mots) de 0.2 (le chapitre 8 est à ≈ 12 800) dépassent la limite de 16 000 mots par chapitre. À trancher : accepter, ou limiter à 6–7 notions par chapitre.
 - Licence des textes complets des pages lues dans `fabrication/pages/` : à décider avant de commiter les nouvelles pages (notamment `a39ff069eb51af11.*`, blog GitHub, tous droits réservés, et `c14759effe5f70c9.*`, page d'interface GitHub inutile).
 - Langue des messages de commit écrits par l'apprenant : ajouter une règle à AGENTS.md § 7 ?
 - Glossaire : la phrase ajoutée à la définition de `workflow` (module passé de 4.6 à 0.2) est gardée par défaut.
+- Chapitre 8 de 0.2 : sur téléphone, le titre « l'option -L » se coupe entre « - » et « L » (cosmétique, non corrigé).
 - Chapitre 6 de 0.2 : décorations `(HEAD -> main)` absentes de certaines sorties, domaine d'apparence réelle `kara-karite.tg` dans les exemples et dans l'e-mail de `ex26` (les chapitres suivants utilisent `@example.com`).
 - Module 0.1 : `contenu.py 0.1` signale 9 bloquants sous Python 3.15 (cible 3.14), non traités.
-- **Non commité** (26 décembre 2026) : chapitre 7 complet (leçons et traces dans `fabrication/`, `cours/07-les-branches.mdx`, 8 SVG, exercices 27 à 31, QCM), `fiche.md` 0.2, `docs/glossaire.md`, chapitre 6 (phrase de la leçon 6.1), `produire.py`, `visuel.py`, fichiers de la plateforme, `.claude/agents/redacteur-lecon.md`.
+- **Non commité** (26 décembre 2026) : chapitre 8 complet (leçons et traces dans `fabrication/00-fondations/02-outils/08-enqueter-avec-git/`, `cours/08-enqueter-avec-git.mdx`, 5 SVG, exercices 32 à 34, QCM), `fiche.md` 0.2, `docs/glossaire.md`, chapitre 6 (leçon `premier-commit`, son `sources.yaml` et `cours/06`), ce fichier. Les nouvelles pages de `fabrication/pages/` attendent la décision de licence.
 - Fiche 0.0 : 7 `TODO(vérifier)` restent dans le chapitre 1 (voir le tableau ci-dessus) ; 5 dans la fiche.

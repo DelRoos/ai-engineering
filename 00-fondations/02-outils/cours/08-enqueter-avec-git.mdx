@@ -1,0 +1,1830 @@
+---
+id: "0.2"
+chapitre: 8
+titre: "Enquêter avec Git"
+parcours: "00-fondations"
+objectifs: [O4]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-26
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O4** — Enregistrer l'historique d'un projet avec Git et revenir en arrière. Ici, tu fouilles cet historique pour comprendre un problème. Tu trouves qui a changé une ligne, et quel commit a cassé un calcul. Tu cherches un texte dans tout le dépôt, et tu retrouves un commit effacé.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 6 (« Git sur ton PC ») : tu sais faire des commits et lire l'historique avec `git log` et `git show`. Tu sais aussi utiliser `git reset` et poser un tag.
+- Le chapitre 7 (« Les branches ») : tu sais créer, fusionner et supprimer une branche. Tu sais aussi utiliser `git stash`.
+- Les chapitres 1 à 4 : tu sais chercher avec `grep` et modifier un fichier avec `sed`. Tu connais les jokers et les scripts shell.
+- Aucun compte externe ni dépense : tout se passe en local sur ton PC, sans connexion Internet requise.
+
+</Prerequis>
+
+<Pourquoi>
+
+Le 20 décembre, la présidente de la coopérative de karité de Kara appelle Koffi, à Lomé. Sur le site, le savon coûte 9 000 FCFA. Le bon prix est 900 FCFA. Ce mois-ci, d'autres surprises arrivent. Le script des commandes donne un total faux. Koffi efface un commit trop vite, puis s'aperçoit qu'il était juste.
+
+Corriger au hasard ne suffit pas. Koffi et Aïcha veulent d'abord comprendre. Qui a écrit ce prix, quand, et dans quel commit ? Depuis quand le total est-il faux ? Où traîne encore l'ancien prix ? Et comment retrouver le travail effacé ? Git garde toute l'histoire du projet : il suffit de savoir la fouiller. On y cherche à comprendre et à réparer, jamais un coupable.
+
+Ce chapitre t'apprend à enquêter dans un dépôt, en cinq étapes :
+
+- leçon 1 : trouver le dernier commit qui a modifié chaque ligne d'un fichier, avec `git blame` ;
+- leçon 2 : trouver le commit qui a cassé un calcul, en coupant l'historique en deux avec `git bisect` ;
+- leçon 3 : retrouver un commit effacé ou une branche supprimée, avec `git reflog` ;
+- leçon 4 : trier les commits par auteur, date, message, texte changé ou fichier, avec les filtres de `git log` ;
+- leçon 5 : chercher un texte dans les fichiers suivis du dépôt, même dans une version passée, avec `git grep`.
+
+</Pourquoi>
+
+<Note>
+
+Les sorties de ce chapitre ont été relevées le 26 décembre 2026 avec Git 2.54. La formation installe Ubuntu 26.04 dans WSL. Au module 0.0, `git --version` y affichait `git version 2.53.0`. Avec ta version, certaines lignes `hint:` peuvent manquer ou changer. Si ton Ubuntu est réglé en français, Git peut afficher ses messages en français.
+
+Les sorties viennent souvent du dépôt de Koffi et Aïcha, daté du 1er au 20 décembre 2026. Chez toi, les dates seront celles du jour, et les hash seront différents. Les commits faits sans `--author` porteront ton nom et ton adresse.
+
+</Note>
+
+<Notion id="blame" titre="Qui a écrit cette ligne ? git blame">
+
+Le 20 décembre, la présidente de la coopérative de karité de Kara appelle Koffi, à Lomé. Sur le site, le savon au karité coûte 9 000 FCFA. Le bon prix est 900 FCFA. (Les prix de cette leçon sont inventés pour l'exemple.)
+
+Koffi pourrait corriger le chiffre tout de suite. Il veut d'abord comprendre : qui a écrit ce prix, quand, et pourquoi ? Si c'est une faute de frappe, une correction suffit. Si quelqu'un l'a voulu, il faut en parler avant de toucher au fichier.
+
+`git log` liste les commits du dépôt, mais il ne dit pas lequel a écrit la ligne du savon. Git a une commande qui fait ce travail pour lui, ligne par ligne.
+
+### Prépare ton dépôt d'essai
+
+Crée un dépôt neuf, `kara-blame`, dans ton dossier personnel. Il reproduit l'historique de Koffi et Aïcha : quatre commits sur le fichier `catalogue.md`. Si le dossier `kara-blame` existe déjà, choisis un autre nom, par exemple `kara-blame-2`, et garde-le dans toute la suite. Si Git répond `Reinitialized existing Git repository`, le dossier existait déjà : recommence avec un autre nom.
+
+```bash
+cd ~
+git init -b main kara-blame
+cd kara-blame
+echo "# Catalogue de la coopérative de Kara" > catalogue.md
+echo "- Beurre brut : 2 500 FCFA/kg" >> catalogue.md
+echo "- Savon au karité : 800 FCFA" >> catalogue.md
+echo "- Pommade : 1 500 FCFA" >> catalogue.md
+git add catalogue.md
+git commit --author="Aïcha Diallo <aicha@example.com>" -m "Catalogue de la coopérative"
+echo "- Huile de karité: 3 000 FCFA/litre" >> catalogue.md
+git add catalogue.md
+git commit --author="Koffi Mensah <koffi@example.com>" -m "Ajout de l'huile de karité"
+sed -i 's/karité:/karité :/' catalogue.md
+git add catalogue.md
+git commit --author="Aïcha Diallo <aicha@example.com>" -m "Espace avant les deux-points"
+sed -i 's/800 FCFA/9 000 FCFA/' catalogue.md
+sed -i 's/1 500 FCFA/1 600 FCFA/' catalogue.md
+git add catalogue.md
+git commit --author="Koffi Mensah <koffi@example.com>" -m "Prix de décembre : savon à 900, pommade à 1 600"
+```
+
+L'option `--author` de `git commit` remplace l'auteur du commit par le nom et l'adresse donnés[^doc-git-commit]. Ici, elle sert seulement à simuler deux personnes sur un seul PC. `git commit` affiche alors une ligne `Author:` dans sa réponse (relevé le 26 décembre 2026). Le nom affiché par `git blame` est donc celui déclaré dans le commit, que chacun peut choisir. Les commandes `sed -i` modifient le fichier, comme dans la leçon sur `sed`.
+
+Vérifie ensuite l'historique avec `git log --oneline`. Voici celui du dépôt de Koffi et Aïcha, relevé le 26 décembre 2026 :
+
+```text
+324ba5a (HEAD -> main) Prix de décembre : savon à 900, pommade à 1 600
+af8e0d8 Espace avant les deux-points
+7d1b34f Ajout de l'huile de karité
+298a33b Catalogue de la coopérative
+```
+
+Leurs commits s'étalent du 1er au 12 décembre 2026. Chez toi, les identifiants seront différents, et toutes les dates seront celles du jour, à quelques secondes près.
+
+### Ce que fait git blame
+
+La commande s'appelle **blame** (prononcé « bléïm »). Elle prend un fichier et annote chacune de ses lignes. Pour chaque ligne, elle indique le commit qui l'a modifiée en dernier[^doc-git-blame-2-53]. Le livre Pro Git dit que c'est souvent le meilleur moyen de savoir quand et pourquoi un problème est apparu[^pro-git-deboguer].
+
+Comment Git trouve-t-il la réponse ? Il part du fichier actuel et remonte l'historique, commit par commit. À chaque pas, il compare la version d'un commit avec celle de son parent, le commit d'avant. Ainsi, il trouve d'où vient chaque ligne[^doc-git-blame-2-53]. Le commit où une ligne apparaît ou change « prend » cette ligne. Une ligne jamais modifiée depuis son ajout garde le commit qui l'a ajoutée, même si ce n'est pas le premier.
+
+En anglais, *to blame* veut dire reprocher, désigner un coupable[^wiktionnaire-blame]. Ne te fie pas à ce nom. Le livre Pro Git présente plutôt la commande comme un moyen de trouver la personne à qui demander plus d'informations[^pro-git-commandes-debogage]. C'est l'esprit de cette leçon : on cherche à comprendre et à réparer, pas un coupable. Tout le monde fait des fautes de frappe.
+
+Pense au cahier des prix de la coopérative. Chaque fois que quelqu'un corrige une ligne, il signe dans la marge. Il note son nom, la date et le numéro d'un bon. Le bon explique la correction. Pour savoir qui a touché le prix du savon, tu lis la marge. Pour savoir pourquoi, tu ouvres le bon.
+
+L'image a deux limites. D'abord, la marge ne garde que la dernière signature. Si quelqu'un recopie une ligne au propre, sa signature remplace celle de l'auteur du prix. Ensuite, une ligne rayée disparaît du cahier recopié : tu ne la vois plus du tout. Git a les mêmes, tu les verras plus bas.
+
+<Exemple titre="Exemple 1 : annoter tout le catalogue">
+
+Koffi lance la commande sur le fichier entier.
+
+```bash
+git blame catalogue.md
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 (elle peut varier un peu selon ta version) :
+
+```text
+^298a33b (Aïcha Diallo 2026-12-01 09:14:00 +0000 1) # Catalogue de la coopérative de Kara
+^298a33b (Aïcha Diallo 2026-12-01 09:14:00 +0000 2) - Beurre brut : 2 500 FCFA/kg
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 3) - Savon au karité : 9 000 FCFA
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 4) - Pommade : 1 600 FCFA
+af8e0d82 (Aïcha Diallo 2026-12-08 11:05:00 +0000 5) - Huile de karité : 3 000 FCFA/litre
+```
+
+Les lignes 1 et 2 viennent du premier commit d'Aïcha. Les lignes 3 et 4 viennent du commit de Koffi du 12 décembre. La ligne 5 vient d'un commit d'Aïcha du 8 décembre. La ligne du savon mène donc au commit `324ba5a`.
+
+</Exemple>
+
+### Lire une ligne de git blame
+
+Chaque ligne de sortie suit le même ordre. D'abord, le hash abrégé du commit d'où vient la ligne. Ensuite, entre parenthèses, l'auteur, la date et le numéro de la ligne. Enfin, le contenu de la ligne[^doc-git-blame-2-53].
+
+![Schéma : une ligne de git blame découpée en colonnes, de haut en bas. 1 : 324ba5a3, le hash du dernier commit qui a modifié cette ligne. 2 : Koffi Mensah, l'auteur de ce commit. 3 : 2026-12-12 15:30:00 +0000, la date, l'heure et le fuseau horaire. 4 : 3, le numéro de la ligne dans le fichier. 5 : - Savon au karité : 9 000 FCFA, le contenu de la ligne. En bas, dans un cadre en pointillés : ^298a33b, le signe ^ veut dire que la ligne vient du commit de départ et n'a jamais changé depuis.](./assets/blame-schema.svg)
+
+Le hash est la forme courte de l'empreinte du commit, comme dans `git log --oneline`. Mais `git blame` lui donne un caractère de plus, 8 en tout : il garde une colonne pour le signe ^[^doc-git-blame-2-53]. Une ligne marquée ^ affiche donc le ^ puis 7 caractères, comme `^298a33b`. `324ba5a3` ici et `324ba5a` dans `git log` désignent le même commit. (Depuis Git 2.56, ce 8e caractère n'apparaît qu'avec un ^[^doc-git-blame-2-56].)
+
+C'est l'auteur du commit qui est affiché : par défaut, `git blame` montre son nom et sa date[^doc-git-blame-2-53]. La date suit le format iso : la date, une espace, l'heure, une espace, puis le fuseau horaire. Par défaut, Git garde le fuseau horaire d'origine, celui de l'auteur[^doc-git-log].
+
+### Le ^ du commit de départ
+
+Dans l'exemple 1, les lignes 1 et 2 commencent par un ^. Ce signe marque une ligne arrivée dans le tout premier commit du dépôt, et jamais modifiée depuis[^pro-git-debugging-en]. Le titre et le prix du beurre n'ont donc pas bougé depuis le 1er décembre.
+
+Le ^ ne fait pas partie du hash. Pour ouvrir ce commit, tape `git show 298a33b`, sans le ^ ; chez toi, prends le hash de ta ligne 1. Avec le ^, `git show` n'affiche rien : ailleurs dans Git, ce signe a un autre sens[^pro-git-deboguer].
+
+### Viser quelques lignes : l'option -L
+
+Sur un fichier de 300 lignes, la sortie complète est longue. L'option `-L` limite l'annotation aux lignes demandées[^doc-git-blame-2-53]. Les lignes sont comptées à partir de 1. Pour trouver le numéro d'une ligne, utilise `grep -n`, vu dans la leçon sur `grep` : `grep -n "Savon" catalogue.md` affiche `3:- Savon au karité : 9 000 FCFA`.
+
+| Tu tapes | Lignes annotées |
+| --- | --- |
+| `-L 3,4` | de la ligne 3 à la ligne 4 |
+| `-L 3,+2` | 2 lignes à partir de la ligne 3, donc 3 et 4 |
+| `-L 4` | de la ligne 4 à la fin du fichier |
+| `-L ,2` | du début du fichier à la ligne 2 |
+
+Le début et la fin sont facultatifs, d'où les deux dernières formes. La forme `+2` ne sert que pour la fin : elle compte les lignes à partir du début, celui-ci compris[^doc-git-blame-2-53].
+
+N'ajoute pas d'espace après la virgule. Avec `-L 3, 4`, Git prend `4` pour un nom de commit et répond `fatal: bad revision '4'` (relevé le 26 décembre 2026).
+
+### Du qui au pourquoi : git show
+
+`git blame` te donne le qui et le quand. Le pourquoi se trouve dans le commit lui-même. Tu l'ouvres avec `git show` suivi du hash : pour un commit, il affiche le message et le diff[^doc-git-show]. Le message dit ce que l'auteur voulait faire. Le diff montre ce qu'il a vraiment changé.
+
+<Exemple titre="Exemple 2 : de la ligne du savon jusqu'au commit">
+
+Koffi vise les lignes 3 et 4, puis ouvre le commit trouvé. Chez toi, remplace `324ba5a` par le hash de ta ligne 3.
+
+```bash
+git blame -L 3,4 catalogue.md
+git show 324ba5a
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 3) - Savon au karité : 9 000 FCFA
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 4) - Pommade : 1 600 FCFA
+commit 324ba5a3624e9a092cc24692c4d974bbb8c0e7f8 (HEAD -> main)
+Author: Koffi Mensah <koffi@example.com>
+Date:   Sat Dec 12 15:30:00 2026 +0000
+
+    Prix de décembre : savon à 900, pommade à 1 600
+
+diff --git a/catalogue.md b/catalogue.md
+index 11782bc..c23f518 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -1,5 +1,5 @@
+ # Catalogue de la coopérative de Kara
+ - Beurre brut : 2 500 FCFA/kg
+-- Savon au karité : 800 FCFA
+-- Pommade : 1 500 FCFA
++- Savon au karité : 9 000 FCFA
++- Pommade : 1 600 FCFA
+ - Huile de karité : 3 000 FCFA/litre
+```
+
+Le message annonce « savon à 900 ». Le diff montre pourtant 9 000 : un zéro de trop. C'est une faute de frappe, pas un choix. Koffi sait maintenant quoi faire : corriger le prix, sans toucher à celui de la pommade, qui est voulu. Un bon message de commit a rendu l'enquête rapide.
+
+</Exemple>
+
+### Le dernier changement, pas forcément le premier auteur
+
+`git blame` affiche le dernier auteur qui a modifié une ligne. Or, tu veux souvent savoir quand elle a été ajoutée au départ. Pour Git, ajouter ou retirer une espace change la ligne. Quand quelqu'un modifie l'espacement d'un fichier, ces changements cachent l'histoire réelle dans la sortie[^atlassian-git-blame-fr].
+
+L'option `-w` règle ce cas. Elle demande à Git d'ignorer les espaces et les tabulations (*whitespace*) quand il compare une version avec celle du parent[^doc-git-blame-2-53]. Un commit qui n'a changé que des espaces ne prend alors plus la ligne. Attention, `-w` n'ignore que les espaces. Un commit qui change aussi une lettre garde la ligne (constaté le 26 décembre 2026).
+
+<Exemple titre="Exemple 3 : le piège de l'espace">
+
+Aïcha est surprise. D'après l'exemple 1, elle a écrit la ligne de l'huile le 8 décembre. Or, c'est Koffi qui a ajouté l'huile au catalogue. Elle enquête sur la ligne 5. Chez toi, remplace `af8e0d8` par le hash de ta ligne 5, lu avec la première commande.
+
+```bash
+git blame -L 5,5 catalogue.md
+git show af8e0d8
+git blame -w -L 5,5 catalogue.md
+```
+
+Sortie des deux premières commandes, relevée le 26 décembre 2026 :
+
+```text
+af8e0d82 (Aïcha Diallo 2026-12-08 11:05:00 +0000 5) - Huile de karité : 3 000 FCFA/litre
+commit af8e0d82f8dd2a1108d129158b9b6664e8b7f772
+Author: Aïcha Diallo <aicha@example.com>
+Date:   Tue Dec 8 11:05:00 2026 +0000
+
+    Espace avant les deux-points
+
+diff --git a/catalogue.md b/catalogue.md
+index 61e1184..11782bc 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -2,4 +2,4 @@
+ - Beurre brut : 2 500 FCFA/kg
+ - Savon au karité : 800 FCFA
+ - Pommade : 1 500 FCFA
+-- Huile de karité: 3 000 FCFA/litre
++- Huile de karité : 3 000 FCFA/litre
+```
+
+Puis la sortie de la troisième, avec `-w` :
+
+```text
+7d1b34f1 (Koffi Mensah 2026-12-05 16:40:00 +0000 5) - Huile de karité : 3 000 FCFA/litre
+```
+
+Le diff de `af8e0d8` ne change qu'une chose : une espace avant les deux-points, comme sur les autres lignes. Aïcha a donc seulement remis la ligne au propre. Avec `-w`, ce commit ne prend plus la ligne : Git remonte au commit `7d1b34f` de Koffi, du 5 décembre. C'est lui qui a vraiment ajouté l'huile.
+
+</Exemple>
+
+### Ce que git blame ne montre pas
+
+Une ligne supprimée ou remplacée n'apparaît pas dans la sortie : `git blame` n'en dit rien. Il faut un autre outil, comme `git diff`[^doc-git-blame-2-53]. Tu verras dans la leçon « Fouiller l'historique » comment retrouver un texte disparu.
+
+`git blame` travaille aussi sur un seul fichier à la fois : il lui faut un chemin. Sans fichier, la commande affiche seulement son aide[^atlassian-git-blame-fr]. Pour chercher un mot dans tout le dépôt, tu verras `git grep` dans la leçon « Chercher dans tout un dépôt ».
+
+<Erreur titre="fatal: no such path 'catalog.md' in HEAD">
+
+**Symptôme :** Koffi tape `git blame catalog.md`. Git répond `fatal: no such path 'catalog.md' in HEAD` (relevé le 26 décembre 2026).
+
+**Cause :** Le nom est mal tapé : le fichier s'appelle `catalogue.md`. Le même message apparaît pour un fichier que Git ne suit pas encore. Par exemple, `git blame galerie.md` le donne pour un fichier que `git status -s` marque `??`. Git cherche le fichier dans `HEAD`, le dernier commit, et dans la staging area, et ne l'y trouve pas.
+
+**Correction :** Vérifie le nom avec `ls`, puis l'état avec `git status -s`. Pour un nouveau fichier, fais d'abord un commit avec `git add` et `git commit`. Si Git répond `fatal: not a git repository`, tu n'es pas dans le dépôt : entre d'abord avec `cd ~/kara-blame`.
+
+</Erreur>
+
+<Erreur titre="Des zéros et « Not Committed Yet » devant une ligne">
+
+**Symptôme :** Aïcha a corrigé le prix du savon dans VS Code et enregistré le fichier, sans faire de commit. Elle lance `git blame -L 3,3 catalogue.md` et lit ceci (relevé le 26 décembre 2026) :
+
+```text
+00000000 (Not Committed Yet 2026-12-26 05:03:24 +0000 3) - Savon au karité : 900 FCFA
+```
+
+**Cause :** La ligne est modifiée sur le disque, mais pas encore enregistrée dans un commit. `git blame` annote le fichier tel qu'il est sur ton disque. Cette ligne n'a pas encore de commit, d'où les zéros, et la date est celle du moment.
+
+**Correction :** Rien n'est cassé : c'est ta propre modification. Lis-la avec `git diff`. Si elle est bonne, fais un commit avec `git add` et `git commit`. Si tu veux l'annuler, lance d'abord `git status`. Puis `git restore catalogue.md` efface du disque cette modification non enregistrée dans un commit.
+
+</Erreur>
+
+<MiniExercice id="blame-1">
+
+Voici la sortie de `git blame -w catalogue.md` dans le dépôt de Koffi et Aïcha (relevée le 26 décembre 2026) :
+
+```text
+^298a33b (Aïcha Diallo 2026-12-01 09:14:00 +0000 1) # Catalogue de la coopérative de Kara
+^298a33b (Aïcha Diallo 2026-12-01 09:14:00 +0000 2) - Beurre brut : 2 500 FCFA/kg
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 3) - Savon au karité : 9 000 FCFA
+324ba5a3 (Koffi Mensah 2026-12-12 15:30:00 +0000 4) - Pommade : 1 600 FCFA
+7d1b34f1 (Koffi Mensah 2026-12-05 16:40:00 +0000 5) - Huile de karité : 3 000 FCFA/litre
+```
+
+1. Quelles lignes n'ont jamais changé depuis le premier commit ?
+2. À qui cette sortie attribue-t-elle la ligne 5, et quel jour ?
+3. Pourquoi la ligne 5 n'a-t-elle pas le même auteur que dans l'exemple 1 ?
+4. Quelle commande tapes-tu pour savoir pourquoi la pommade coûte 1 600 FCFA ?
+
+<Solution>
+
+1. Les lignes 1 et 2 : leur hash commence par ^, la marque du premier commit du dépôt.
+2. Koffi Mensah, le 5 décembre 2026 : l'auteur et la date sont entre parenthèses.
+3. L'option `-w` ignore les espaces. Le commit d'Aïcha du 8 décembre n'a ajouté qu'une espace. Il ne prend plus la ligne, et Git remonte au commit de Koffi.
+4. `git show 324ba5a`, le commit de la ligne 4. Son message dit « pommade à 1 600 », et son diff montre le changement de prix. Les 7 premiers caractères suffisent ; `324ba5a3` marche aussi.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="blame-2">
+
+Dans ton dépôt `kara-blame`, corrige le prix du savon : 900 FCFA au lieu de 9 000. Utilise `sed -i`, puis fais un commit avec le message « Correction du prix du savon ». Écris ensuite la commande qui annote seulement les lignes 3 et 4. Avant de la lancer, prédis ce qui change dans les colonnes de la ligne 3. Que devient la ligne 4 ?
+
+<Solution>
+
+```bash
+sed -i 's/9 000 FCFA/900 FCFA/' catalogue.md
+git add catalogue.md
+git commit -m "Correction du prix du savon"
+git blame -L 3,4 catalogue.md
+```
+
+`-L 3,+2` donne le même résultat. Voici la sortie relevée le 26 décembre 2026, dans un dépôt où l'utilisatrice s'appelle Awa :
+
+```text
+0975dcbb (Awa          2026-12-26 05:04:57 +0000 3) - Savon au karité : 900 FCFA
+7146653e (Koffi Mensah 2026-12-26 05:04:54 +0000 4) - Pommade : 1 600 FCFA
+```
+
+Raisonnement : la ligne 3 a changé dans ton nouveau commit. Elle prend donc son hash, ton nom (tu n'as pas mis `--author`) et l'heure du commit. La ligne 4 n'a pas bougé : elle garde le commit « Prix de décembre » de Koffi. Git ajoute des espaces après le nom le plus court pour aligner les colonnes. Chez toi, les hash, le nom et les heures seront les tiens.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git blame <fichier>` attribue chaque ligne au dernier commit qui l'a modifiée : hash, auteur, date, numéro de ligne.
+- Un ^ devant le hash marque une ligne du premier commit, jamais modifiée depuis.
+- `-L 3,4` ou `-L 3,+2` limite l'annotation à quelques lignes.
+- `git show <hash>` ouvre le commit trouvé : son message et son diff disent pourquoi.
+- Un commit qui n'a changé que des espaces prend aussi la ligne : `-w` remonte au vrai changement.
+
+</Notion>
+
+<Notion id="bisect" titre="Trouver le commit qui a tout cassé : git bisect">
+
+Le 18 décembre, la présidente de la coopérative de Kara prépare une commande. Elle veut 3 kg de beurre de karité et 2 savons. Le petit script `commande.py` de Koffi et Aïcha affiche 7 660 FCFA. Elle sait que le bon total est 9 100 FCFA. Le 1er décembre, quand Koffi a posé le tag `v1.0`, le calcul était juste. Depuis, six commits ont suivi, de Koffi et d'Aïcha. Lequel a cassé le total ? (Les prix de cette leçon sont inventés pour l'exemple.)
+
+Koffi et Aïcha ne cherchent pas un coupable. Ils veulent trouver le changement fautif, le comprendre et le réparer. Git a une commande pour cette enquête : `git bisect`.
+
+### Prépare ton dépôt d'essai
+
+Crée un dépôt neuf, `kara-bisect`, dans ton dossier personnel. Il reproduit l'historique de Koffi et Aïcha : sept commits, dont un qui casse le calcul. Le fichier `prix.py` garde les prix, et `commande.py` calcule le total. Le fichier `.gitignore` cache le dossier `__pycache__/` que Python crée en lançant le script.
+
+```bash
+cd ~
+git init -b main kara-bisect
+cd kara-bisect
+echo "# Coopérative de karité de Kara" > README.md
+echo "__pycache__/" > .gitignore
+echo "beurre = 2500" > prix.py
+echo "savon = 800" >> prix.py
+echo "from prix import beurre, savon" > commande.py
+echo "total = 3 * beurre + 2 * savon" >> commande.py
+echo 'print(f"Total : {total} FCFA")' >> commande.py
+git add README.md .gitignore prix.py commande.py
+git commit -m "Calcul du total des commandes"
+git tag v1.0
+echo "Contact : bureau de la coopérative, Kara" > contact.md
+git add contact.md
+git commit -m "Page de contact"
+echo 'print("Merci pour votre commande !")' >> commande.py
+git add commande.py
+git commit -m "Message de remerciement"
+echo "Marché de Kara : le samedi matin" > horaires.md
+git add horaires.md
+git commit -m "Horaires du marché"
+echo "huile = 3000" >> prix.py
+sed -i 's/800/80/' prix.py
+git add prix.py
+git commit -m "Ajout du prix de l'huile"
+echo "Photos du marché de Kara" > galerie.md
+git add galerie.md
+git commit -m "Page galerie"
+echo "Produits : beurre, savon, huile" >> README.md
+git add README.md
+git commit -m "Liste des produits dans le README"
+```
+
+La commande `sed` imite une faute de frappe : en ajoutant l'huile, un zéro du prix du savon disparaît. Sur macOS, écris `sed -i '' 's/800/80/' prix.py`. Tu la vois passer ici ; Koffi et Aïcha, eux, ne l'ont pas remarquée. Vérifie ensuite l'historique, puis lance le script :
+
+```bash
+git log --oneline
+python3 commande.py
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+f8cb2a6 (HEAD -> main) Liste des produits dans le README
+39496e9 Page galerie
+2198cd0 Ajout du prix de l'huile
+f783b6d Horaires du marché
+e2f8e15 Message de remerciement
+a88a3e1 Page de contact
+f902774 (tag: v1.0) Calcul du total des commandes
+Total : 7660 FCFA
+Merci pour votre commande !
+```
+
+Chez toi, les identifiants seront différents, et les commits porteront ton nom, ton adresse et la date du jour. Le dossier `kara-bisect` existe déjà après un essai précédent ? Choisis un autre nom, par exemple `kara-bisect-2`, et garde-le dans toute la leçon.
+
+### Couper l'historique en deux
+
+Ici, sept commits se lisent à la main. Sur un vrai projet, il peut y en avoir des dizaines, voire des centaines, depuis le dernier état qui marchait. La leçon sur `git blame` peut t'aider quand tu sais déjà où se situe le problème[^pro-git-deboguer]. Ici, Koffi ne sait même pas quel fichier soupçonner.
+
+L'idée est de couper l'historique en deux. Tu connais un commit bon (*good*), où le total est juste : `v1.0`. Tu connais un commit mauvais (*bad*), où il est faux : `HEAD`. Git sort le commit du milieu dans ton working tree, et tu le testes. Si le bug y est déjà, il est né avant ce commit, ou dans ce commit lui-même. Sinon, il est né après[^pro-git-deboguer]. Dans les deux cas, une moitié des suspects disparaît.
+
+Git recommence sur la moitié qui reste, jusqu'à ce qu'il n'y ait plus qu'un commit[^doc-git-bisect]. Ce commit est le **premier mauvais commit** (*first bad commit*) : c'est lui qui a introduit le changement. Cette méthode, qui coupe en deux à chaque étape, est la **recherche dichotomique** (*binary search*). La commande `git bisect` l'applique à ton historique. On appelle **bisect** la session de recherche ; la traduction française de la documentation dit « session de bissection »[^doc-git-bisect-fr].
+
+Pourquoi est-ce si rapide ? Chaque réponse divise le reste par deux. Après 10 réponses, tu as divisé par 2 dix fois, soit par 1 024. Environ 10 tests suffisent donc pour 1 000 commits. Une révision (*revision*) est ici une version du projet, c'est-à-dire un commit. La documentation de Git montre ce rythme : 675 révisions à tester, « environ 10 étapes », puis 337 après une réponse[^doc-git-bisect].
+
+Pense à un tuyau d'arrosage de 60 mètres dans un champ près de Kara. L'eau entre au robinet, mais rien ne sort au bout : le tuyau est bouché quelque part. Tu ouvres un raccord au milieu. Si l'eau sort là, le bouchon est après ; sinon, il est avant. Tu recommences sur la moitié suspecte.
+
+L'image a deux limites. Le tuyau n'a qu'un bouchon. Un historique peut contenir plusieurs commits qui cassent, réparent puis recassent : il peut y avoir plus d'un premier mauvais commit[^git-bisect-lk2009]. Ensuite, au raccord, tu vois l'eau. Git, lui, ne voit rien : c'est toi, ou ton script, qui réponds « bon » ou « mauvais ». Une réponse fausse l'envoie du mauvais côté.
+
+![Schéma de la recherche. Sept commits sur une ligne, du plus ancien à gauche au plus récent à droite. À gauche, v1.0 est marqué bon. À droite, HEAD est marqué mauvais. Les deux commits gris n'ont pas été testés. Au-dessus des commits testés, un numéro donne l'ordre des tests. Le test 1 porte sur f783b6d, au milieu : bon, le bug est donc à droite. Le test 2 porte sur 39496e9 : mauvais. Le test 3 porte sur 2198cd0 : mauvais. Résultat : 2198cd0 est le premier mauvais commit, entouré en pointillés sur la ligne.](./assets/bisect-schema.svg)
+
+### Une session à la main
+
+Avant de commencer, vérifie que `git status -s` n'affiche rien. Git va changer les fichiers de ton working tree à chaque étape. Une modification non enregistrée dans un commit le gêne. Soit elle le bloque, soit elle le suit dans chaque commit testé et fausse les tests. Avec `prix.py` modifié, `git bisect good v1.0` refuse de sortir le commit : `… would be overwritten by checkout`. La session est pourtant ouverte. Tape `git bisect reset` : ta modification reste sur `main` (relevé le 26 décembre 2026). Fais un commit ou un `git stash`, puis recommence.
+
+Une session commence par trois commandes. `git bisect start` ouvre la session. `git bisect bad` dit que le commit actuel est mauvais. `git bisect good v1.0` donne un commit bon, ici par son tag. Dès qu'il connaît les deux, Git sort un commit du milieu et affiche une ligne `Bisecting`[^doc-git-bisect].
+
+Tu testes alors ce commit, par exemple avec `python3 commande.py`. Il marche ? Tape `git bisect good`. Il est cassé ? Tape `git bisect bad`. Git sort aussitôt le commit suivant. Quand il ne reste plus rien à tester, il décrit le premier mauvais commit[^doc-git-bisect]. Tu vois son identifiant, son auteur, sa date, son message et les fichiers qu'il a modifiés[^pro-git-deboguer].
+
+<Exemple titre="Exemple 1 : l'enquête à la main">
+
+Koffi ouvre la session dans `kara-bisect`, sur `main`.
+
+```bash
+git status -s
+git bisect start
+git bisect bad
+git bisect good v1.0
+python3 commande.py
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 (elle peut varier un peu selon ta version) :
+
+```text
+status: waiting for both good and bad commits
+status: waiting for good commit(s), bad commit known
+Bisecting: 2 revisions left to test after this (roughly 2 steps)
+[f783b6d96cc4a9299a6fd9d51cd59d5177229a82] Horaires du marché
+Total : 9100 FCFA
+Merci pour votre commande !
+```
+
+`git status -s` n'affiche rien : le working tree est propre. Les deux lignes `status:` disent ce que Git attend encore. Puis il sort `f783b6d`, « Horaires du marché ». Il reste deux révisions à tester après celle-ci, en deux étapes environ. Ici, le total est juste : ce commit est bon. Koffi continue.
+
+```bash
+git bisect good
+python3 commande.py
+git bisect bad
+python3 commande.py
+git bisect bad
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Bisecting: 0 revisions left to test after this (roughly 1 step)
+[39496e9342e2437b8fafac8244e160fd7662d4e8] Page galerie
+Total : 7660 FCFA
+Merci pour votre commande !
+Bisecting: 0 revisions left to test after this (roughly 0 steps)
+[2198cd0bc360364708e18537f2765f987cc50f73] Ajout du prix de l'huile
+Total : 7660 FCFA
+Merci pour votre commande !
+2198cd0bc360364708e18537f2765f987cc50f73 is the first bad commit
+commit 2198cd0bc360364708e18537f2765f987cc50f73 (HEAD)
+Author: Aïcha Diallo <aicha@example.com>
+Date:   Sat Dec 12 11:20:00 2026 +0000
+
+    Ajout du prix de l'huile
+
+ prix.py | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+```
+
+Trois tests ont suffi pour six commits suspects. « Ajout du prix de l'huile » est mauvais aussi. Comme « Horaires du marché » était bon, Git conclut : `2198cd0` est le premier mauvais commit. Il n'a touché que `prix.py`. Chez toi, l'auteur et la date seront les tiens.
+
+</Exemple>
+
+### Vérifier, puis terminer avec git bisect reset
+
+Le commit trouvé est un suspect, pas une preuve. Ouvre-le avec `git show`, suivi de l'identifiant donné à la fin de ta session. Ici, c'est `2198cd0` ; chez toi, ce sera un autre. Le diff montre la ligne `-savon = 800` remplacée par `+savon = 80` (relevé le 26 décembre 2026). Tout s'explique : 3 × 2 500 + 2 × 80 = 7 660 FCFA. Aïcha a voulu ajouter l'huile ; une faute de frappe a touché la ligne voisine. Cela arrive à tout le monde.
+
+Pendant la session, tu n'es sur aucune branche. Tape `git status` au milieu d'une session, et tu verras ceci (relevé le 26 décembre 2026) :
+
+```text
+HEAD detached at f783b6d
+You are currently bisecting, started from branch 'main'.
+  (use "git bisect reset" to get back to the original branch)
+
+nothing to commit, working tree clean
+```
+
+D'habitude, `HEAD` contient le nom d'une branche. Quand Git sort un commit qui n'est pas forcément le bout d'une branche, on parle de **detached HEAD** (HEAD détaché). Un commit fait dans cet état avance `HEAD` sans toucher à aucune branche[^doc-gitglossary]. C'est normal pendant un bisect, mais n'y travaille pas. Tu en as fait un par erreur ? Avant `git bisect reset`, `git branch note-bisect` crée une branche sur ce commit (relevé le 26 décembre 2026).
+
+Quand l'enquête est finie, tape `git bisect reset`. Git nettoie l'état de la recherche et revient sur le commit où tu étais avant `git bisect start`[^doc-git-bisect]. Si tu l'oublies, tu restes dans un état mal défini[^pro-git-deboguer] : en detached HEAD, sur un ancien commit. Tes fichiers montrent cette ancienne version. `git status` te le rappelle. Après le `reset`, Koffi corrige `prix.py` sur `main`, dans un nouveau commit. Un `git revert` ne convient pas ici : il retirerait aussi le prix de l'huile.
+
+### Automatiser : git bisect run
+
+Si un script sait dire « bon » ou « mauvais », Git peut le lancer lui-même : `git bisect run` suivi de la commande[^doc-git-bisect]. Le script répond par son **code de sortie** (*exit code*). C'est le nombre qu'il renvoie au shell en finissant (leçon « Ton premier script shell ») :
+
+| Code de sortie | Ce que Git en conclut |
+| --- | --- |
+| `0` | Le commit est bon |
+| `1` à `127`, sauf `125` | Le commit est mauvais |
+| `125` | Le commit ne peut pas être testé : Git le saute |
+| `128` à `255` | Git arrête `git bisect run`, mais la session reste ouverte |
+
+Tout code hors des trois premières lignes arrête la recherche[^git-bisect-lk2009] ; termine alors avec `git bisect reset` (relevé le 26 décembre 2026).
+
+Les codes `126` (script non exécutable) et `127` (commande introuvable) comptent en principe comme « mauvais »[^doc-git-bisect]. Depuis Git 2.36, Git sait pourtant repérer un script cassé et s'arrêter[^git-notes-2-36]. L'erreur « Permission denied » ci-dessous montre ce cas.
+
+À la main, tu peux aussi sauter un commit qu'on ne peut pas tester avec `git bisect skip`. Si tu sautes un voisin du coupable, Git ne pourra plus dire exactement lequel est le premier mauvais[^doc-git-bisect]. Il te donnera une liste de candidats à examiner[^git-bisect-lk2009].
+
+Place le script hors du dépôt, par exemple dans ton dossier personnel. La documentation le conseille, pour que la recherche et le script ne se gênent pas[^doc-git-bisect]. Par exemple, un script ajouté au dépôt dans un commit récent manquerait dans les commits plus anciens. Tu peux enfin donner le mauvais commit puis le bon directement à `git bisect start`, dans cet ordre[^pro-git-deboguer].
+
+<Exemple titre="Exemple 2 : la même enquête, automatisée">
+
+Aïcha écrit `~/verifier-total.sh` dans son dossier personnel, avec nano ou VS Code :
+
+```bash title="verifier-total.sh"
+#!/usr/bin/env bash
+# Teste une commande de 3 kg de beurre et 2 savons.
+# Code de sortie : 0 si le total est bon, 1 sinon.
+total=$(python3 commande.py | head -n 1)
+echo "Total lu : $total"
+if [[ "$total" == "Total : 9100 FCFA" ]]; then
+  exit 0
+fi
+exit 1
+```
+
+Le script lance `commande.py`, garde la première ligne et la compare au bon total. Tout autre résultat donne le code 1, même un plantage de Python. Avant de confier le script à Git, Aïcha le rend exécutable et l'essaie sur `main`, où le total est faux. Le script lit `commande.py` dans le dossier courant : lance-le depuis `kara-bisect`.
+
+```bash
+chmod +x ~/verifier-total.sh
+~/verifier-total.sh
+echo $?
+git bisect start HEAD v1.0
+git bisect run ~/verifier-total.sh
+git bisect reset
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Total lu : Total : 7660 FCFA
+1
+Bisecting: 2 revisions left to test after this (roughly 2 steps)
+[f783b6d96cc4a9299a6fd9d51cd59d5177229a82] Horaires du marché
+running '/home/awa/verifier-total.sh'
+Total lu : Total : 9100 FCFA
+Bisecting: 0 revisions left to test after this (roughly 1 step)
+[39496e9342e2437b8fafac8244e160fd7662d4e8] Page galerie
+running '/home/awa/verifier-total.sh'
+Total lu : Total : 7660 FCFA
+Bisecting: 0 revisions left to test after this (roughly 0 steps)
+[2198cd0bc360364708e18537f2765f987cc50f73] Ajout du prix de l'huile
+running '/home/awa/verifier-total.sh'
+Total lu : Total : 7660 FCFA
+2198cd0bc360364708e18537f2765f987cc50f73 is the first bad commit
+commit 2198cd0bc360364708e18537f2765f987cc50f73
+Author: Aïcha Diallo <aicha@example.com>
+Date:   Sat Dec 12 11:20:00 2026 +0000
+
+    Ajout du prix de l'huile
+
+ prix.py | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+bisect found first bad commit
+Previous HEAD position was 2198cd0 Ajout du prix de l'huile
+Switched to branch 'main'
+```
+
+L'essai à la main affiche le total faux et le code `1` : le script marche. Ensuite, Git lance le script trois fois, une ligne `running` par commit. Il trouve le même commit qu'à la main, sans question. La ligne `running` montre le chemin complet du script : chez toi, `/home/` suivi de ton nom d'utilisateur.
+
+</Exemple>
+
+<Erreur titre="Git accuse un commit qui ne touche pas aux prix">
+
+**Symptôme :** Koffi refait l'enquête à la main. Au premier test, sur « Horaires du marché », il tape `git bisect bad` trop vite. Au test suivant, sur « Message de remerciement », il répond `good`. Git conclut : `f783b6d… is the first bad commit`, « Horaires du marché » (relevé le 26 décembre 2026). Or ce commit n'a créé que `horaires.md`.
+
+**Cause :** Git croit chaque réponse. Une seule réponse fausse l'envoie dans la mauvaise moitié, et le résultat est faux.
+
+**Correction :** Vérifie toujours le commit trouvé avec `git show`. Son diff doit expliquer le bug. Si ce n'est pas le cas, ne conclus rien sur son auteur. Tape `git bisect reset`, puis recommence en relisant chaque sortie avant de répondre.
+
+</Erreur>
+
+<Erreur titre="Permission denied, puis bogus exit code 126">
+
+**Symptôme :** Aïcha lance `git bisect run ~/verifier-total.sh` et voit ceci (extrait, relevé le 26 décembre 2026) :
+
+```text
+running '/home/awa/verifier-total.sh'
+'/home/awa/verifier-total.sh': /home/awa/verifier-total.sh: Permission denied
+…
+error: bogus exit code 126 for good revision
+```
+
+Sous Ubuntu, la ligne `Permission denied` peut aussi contenir un `1:`.
+
+**Cause :** Le script n'est pas exécutable : elle a oublié `chmod +x`. Le shell renvoie alors le code 126[^doc-git-bisect]. Git, depuis la version 2.36, le relance sur le bon commit, obtient encore 126 et s'arrête[^git-notes-2-36]. S'il y avait obtenu 0, il aurait compté le commit testé comme mauvais (constaté le 26 décembre 2026). Avec `127`, la commande est introuvable : vérifie le chemin du script.
+
+**Correction :** La session reste ouverte : `git status` affiche toujours `You are currently bisecting`. Ferme-la, répare le script, essaie-le, puis relance :
+
+```bash
+git bisect reset
+chmod +x ~/verifier-total.sh
+~/verifier-total.sh
+echo $?
+git bisect start HEAD v1.0
+git bisect run ~/verifier-total.sh
+```
+
+Sur `main`, l'essai doit afficher `Total lu : Total : 7660 FCFA` puis `1`. Un autre message veut dire que le script lui-même a un problème.
+
+</Erreur>
+
+<MiniExercice id="bisect-1">
+
+Entre le bon et le mauvais commit, Mariam a 100 commits suspects. Chaque réponse garde la moitié du reste, arrondie au nombre supérieur. Combien de réponses lui faut-il pour qu'il ne reste qu'un commit ? Et pour 1 000 commits, environ combien ?
+
+<Solution>
+
+On divise par deux à chaque réponse, en arrondissant au-dessus : 100, puis 50, 25, 13, 7, 4, 2 et 1. Il faut donc 7 réponses.
+
+Pour 1 000 commits, il en faut environ 10. En effet, dix 2 multipliés entre eux (2 × 2 × … × 2) donnent 1 024.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="bisect-2">
+
+Dans `kara-bisect`, trouve avec `git bisect run` le commit qui a ajouté `horaires.md`. Écris `~/verifier-horaires.sh` : il renvoie `1` (« mauvais ») si `horaires.md` existe, et `0` sinon. Donne ensuite les commandes de la session, de l'ouverture à la fermeture, à lancer depuis `kara-bisect`.
+
+<Solution>
+
+Le test `[[ -f horaires.md ]]` est vrai si le fichier existe (leçon « Conditions et boucles en shell ») :
+
+```bash title="verifier-horaires.sh"
+#!/usr/bin/env bash
+# Code 1 (« mauvais ») si horaires.md existe, 0 sinon.
+if [[ -f horaires.md ]]; then
+  exit 1
+fi
+exit 0
+```
+
+```bash
+chmod +x ~/verifier-horaires.sh
+git bisect start HEAD v1.0
+git bisect run ~/verifier-horaires.sh
+git bisect reset
+```
+
+Git annonce `… is the first bad commit`, suivi du message « Horaires du marché » (relevé le 26 décembre 2026). Ici, « mauvais » ne veut pas dire « cassé ». Il veut dire « a déjà la propriété cherchée ». `git bisect` sait trouver le commit qui a changé n'importe quelle propriété du projet[^doc-git-bisect].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git bisect` coupe l'historique en deux à chaque réponse : environ 10 tests suffisent pour 1 000 commits.
+- À la main : `git bisect start`, `git bisect bad`, `git bisect good <commit>`, puis tester et répondre `good` ou `bad`.
+- `git bisect run <script>` automatise : code 0 pour bon, 1 pour mauvais, 125 pour un commit à sauter.
+- Le commit trouvé est un suspect : vérifie son diff avec `git show` avant de corriger.
+- Termine toujours par `git bisect reset`, qui te ramène sur ta branche.
+
+</Notion>
+
+<Notion id="reflog" titre="Récupérer un travail perdu : reflog">
+
+À Lomé, Koffi relit le site de la coopérative de karité de Kara. Il croit que les horaires du marché sont faux. Il efface donc son dernier commit avec `git reset --hard HEAD~1`. Le lendemain, la présidente de la coopérative l'appelle : les horaires étaient justes. Koffi tape `git log --oneline`, et le commit n'y est plus. Le fichier `horaires.md` a disparu du disque.
+
+Le travail est-il perdu ? Pas encore. Git garde une trace de chaque endroit où tu es passé. Cette leçon t'apprend à la lire.
+
+### Prépare ton dépôt d'essai
+
+Crée un dépôt neuf, `kara-reflog`, dans ton dossier personnel. Il contient trois commits, comme celui de Koffi.
+
+```bash
+cd ~
+git init -b main kara-reflog
+cd kara-reflog
+echo "# Coopérative de karité de Kara" > README.md
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+git add README.md catalogue.md
+git commit -m "Site de la coopérative de Kara"
+echo "Savon au karité : 800 FCFA" >> catalogue.md
+git add catalogue.md
+git commit -m "Ajout du savon au catalogue"
+echo "Marché de Kara : samedi, de 7 h à 13 h" > horaires.md
+git add horaires.md
+git commit -m "Horaires du marché"
+git log --oneline
+```
+
+Git affiche quelques lignes à chaque commit. La dernière commande montre l'historique. Sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
+91615ff (HEAD -> main) Horaires du marché
+4583ee9 Ajout du savon au catalogue
+5ae7fa5 Site de la coopérative de Kara
+```
+
+Chez toi, les hash seront différents, et les commits porteront ton nom, ton adresse et ta date. Les prix et les horaires sont inventés pour l'exemple. Si le dossier `kara-reflog` existe déjà, choisis un autre nom, comme `kara-reflog-2`, et garde-le pour toute la leçon.
+
+### Pourquoi le commit semble perdu
+
+Tu sais qu'une branche est une simple étiquette posée sur un commit. `git log` part de cette étiquette et remonte de parent en parent. Après le reset, `main` est posée sur `4583ee9`, le commit d'avant. Plus aucune branche ne mène au commit des horaires. `git log` ne peut donc plus le trouver[^pro-git-recuperation].
+
+Pourtant, le commit existe encore dans la base de Git. Il n'est plus accessible par un nom de branche, c'est tout. Pour le retrouver, il te faut son hash. Et tu ne l'as sans doute pas noté.
+
+### Le journal des déplacements
+
+Git tient un journal à part, que tu n'as encore jamais regardé. Chaque fois que Git met `HEAD` à jour, il y ajoute une ligne. Il le fait même si `HEAD` reste sur le même commit. C'est le cas à chaque commit et à chaque changement de branche[^pro-git-recuperation]. Un reset ou une fusion y laissent aussi leur ligne, comme tu le verras dans les sorties. Chaque branche a aussi son propre journal : il note quand son bout a bougé, dans ton dépôt local[^doc-git-reflog].
+
+Ce journal s'appelle le **reflog** (prononcé « ref-log »), de l'anglais *reference log*. Pro Git en français dit « journal des références ». Git le garde pour les derniers mois, en arrière-plan[^pro-git-selection]. Dans un dépôt normal, il est en général activé par défaut : tu n'as rien à régler[^doc-git-branch]. Il est rangé dans le dossier caché `.git/logs/`[^pro-git-recuperation].
+
+Pense au journal des appels de ton téléphone. Tu as supprimé un contact par erreur. Son numéro reste pourtant dans la liste des appels récents. Tu peux l'enregistrer de nouveau sous un nom. Le reflog joue ce rôle : le commit n'a plus de nom de branche, mais son hash reste dans le journal.
+
+L'image a trois limites, que tu retrouveras plus bas. Le journal d'appels reste sur ton téléphone. Il s'efface au bout d'un temps. Et un appel qui n'a jamais eu lieu n'y figure pas.
+
+### Lire git reflog
+
+`git reflog`, sans rien d'autre, montre le journal de `HEAD`[^doc-git-reflog]. La ligne la plus récente est en haut. Chaque ligne a quatre parties :
+
+| Partie | Exemple | Sens |
+| --- | --- | --- |
+| Hash court | `91615ff` | Le commit où était `HEAD` à ce moment |
+| Position | `HEAD@{1}` | Le nombre de mises à jour de `HEAD` depuis ce moment |
+| Action | `commit:`, `reset:` | Ce qui a mis `HEAD` à jour |
+| Détail | `Horaires du marché`, `moving to HEAD~1` | Le message du commit, ou le détail de l'action |
+
+Sur certaines lignes, tu verras aussi `(HEAD -> main)`, comme dans `git log`. Cette mention marque le commit où se trouve `main` aujourd'hui. Elle s'affiche sur chaque ligne qui porte ce hash : `HEAD` n'est pas à deux endroits.
+
+`HEAD@{0}` est la position actuelle. `HEAD@{2}` veut dire « là où était `HEAD` il y a deux déplacements »[^doc-git-reflog]. Le nombre entre accolades compte donc les positions précédentes[^doc-gitrevisions].
+
+Tu peux écrire `HEAD@{1}` partout où Git attend un commit. Par exemple, `git show HEAD@{1}` affiche ce commit[^pro-git-selection]. `git reflog` accepte aussi les options de `git log`[^doc-git-reflog]. Ainsi, `git reflog -3` montre seulement les trois lignes les plus récentes.
+
+Attention, les numéros glissent, comme ceux du stash. Chaque nouveau déplacement devient `HEAD@{0}` et repousse les autres d'un cran. Pour nommer un commit, préfère donc son hash : lui ne bouge pas.
+
+Un détail de lecture : quand tu changes de branche, la ligne dit `checkout: moving from main to page-galerie`. Git écrit `checkout` même si tu as tapé `git switch` (constaté le 26 décembre 2026). Dans le terminal Ubuntu, tape `HEAD@{1}` tel quel. Sous PowerShell de Windows, les accolades sont spéciales : écris `"HEAD@{1}"` entre guillemets[^pro-git-selection].
+
+### Redonner un nom au commit
+
+Une fois le hash trouvé, il suffit de reposer une étiquette dessus. `git branch recup-horaires 91615ff` crée une branche `recup-horaires` sur ce commit. Le commit est de nouveau accessible par un nom de branche[^pro-git-recuperation]. Cette commande ne te fait pas changer de branche : tu restes sur `main`[^doc-git-branch].
+
+Il reste à remettre `main` sur ce commit. Ici, `main` est juste derrière `recup-horaires`. Un `git merge recup-horaires` fait donc un fast-forward, comme dans la leçon « Fusionner deux branches ». Ensuite, `git branch -d recup-horaires` retire l'étiquette devenue inutile.
+
+![Schéma de la situation après git reset --hard HEAD~1. En haut, trois commits en ligne : 5ae7fa5, 4583ee9 et 91615ff. L'étiquette main avec HEAD est sur 4583ee9. Le commit 91615ff est dessiné en pointillés, avec la mention « aucune branche ». Au milieu, le reflog de HEAD, ligne la plus récente en haut : position 0, reset vers 4583ee9 ; position 1, commit Horaires vers 91615ff ; position 2, commit Savon vers 4583ee9 ; position 3, premier commit vers 5ae7fa5. Une flèche part de la ligne de la position 1, encadrée, vers le commit 91615ff. En bas, la commande git branch recup-horaires 91615ff redonne un nom à ce commit.](./assets/reflog-schema.svg)
+
+<Exemple titre="Exemple 1 : retrouver un commit après git reset --hard">
+
+Fais comme Koffi. Va d'abord dans ton dépôt d'essai, ou dans le dossier au nom que tu as choisi. `git status` doit afficher `nothing to commit, working tree clean`. Sinon, arrête-toi : fais d'abord un commit, ou un `git stash`, car `--hard` effacerait ces modifications. Puis le reset efface le commit des horaires de `main`.
+
+```bash
+cd ~/kara-reflog
+git status
+git reset --hard HEAD~1
+git log --oneline
+cat horaires.md
+git reflog
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+On branch main
+nothing to commit, working tree clean
+HEAD is now at 4583ee9 Ajout du savon au catalogue
+4583ee9 (HEAD -> main) Ajout du savon au catalogue
+5ae7fa5 Site de la coopérative de Kara
+cat: horaires.md: No such file or directory
+4583ee9 (HEAD -> main) HEAD@{0}: reset: moving to HEAD~1
+91615ff HEAD@{1}: commit: Horaires du marché
+4583ee9 (HEAD -> main) HEAD@{2}: commit: Ajout du savon au catalogue
+5ae7fa5 HEAD@{3}: commit (initial): Site de la coopérative de Kara
+```
+
+`git log` ne voit plus que deux commits, et le fichier a disparu. Le reflog, lui, raconte toute l'histoire, de bas en haut. Il montre le premier commit, le savon, les horaires, puis le reset. La ligne `HEAD@{1}` donne le hash cherché : `91615ff`. Chez toi, prends le hash de ta ligne `HEAD@{1}`.
+
+Vérifie le commit, puis redonne-lui un nom et ramène `main` dessus :
+
+```bash
+git log --oneline -1 HEAD@{1}
+git branch recup-horaires 91615ff
+git merge recup-horaires
+git branch -d recup-horaires
+cat horaires.md
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+91615ff Horaires du marché
+Updating 4583ee9..91615ff
+Fast-forward
+ horaires.md | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 horaires.md
+Deleted branch recup-horaires (was 91615ff).
+Marché de Kara : samedi, de 7 h à 13 h
+```
+
+La fusion annonce `Fast-forward` : `main` avance jusqu'à `91615ff`, sans nouveau commit. Le fichier `horaires.md` est revenu avec son contenu. Un nouveau `git reflog` aurait maintenant cinq lignes, avec `merge recup-horaires: Fast-forward` en haut.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : retrouver une branche supprimée avec git branch -D">
+
+Aïcha crée la branche `page-galerie` et y fait un commit. De retour sur `main`, elle croit que c'est un vieil essai et veut la supprimer.
+
+```bash
+cd ~/kara-reflog
+git switch -c page-galerie
+echo "Photos du marché de Kara" > galerie.md
+git add galerie.md
+git commit -m "Galerie photos du marché"
+git switch main
+git branch -d page-galerie
+git status
+git branch -D page-galerie
+```
+
+Sortie relevée le 26 décembre 2026 (extrait, sans les lignes du commit) :
+
+```text
+Switched to a new branch 'page-galerie'
+…
+Switched to branch 'main'
+error: the branch 'page-galerie' is not fully merged
+hint: If you are sure you want to delete it, run 'git branch -D page-galerie'
+hint: Disable this message with "git config set advice.forceDeleteBranch false"
+On branch main
+nothing to commit, working tree clean
+Deleted branch page-galerie (was 7a1c10d).
+```
+
+`-d` refuse, car le commit de la galerie n'est pas dans `main`, la branche où elle se trouve. `-D` force la suppression : l'étiquette `page-galerie` disparaît. Son propre reflog part avec elle[^doc-git-branch]. La dernière ligne donne déjà le hash, entre parenthèses. Mais Aïcha ne l'a pas noté. Elle cherche dans le reflog de `HEAD` :
+
+```bash
+git reflog -3
+git reflog show page-galerie
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+91615ff (HEAD -> main) HEAD@{0}: checkout: moving from page-galerie to main
+7a1c10d HEAD@{1}: commit: Galerie photos du marché
+91615ff (HEAD -> main) HEAD@{2}: checkout: moving from main to page-galerie
+fatal: ambiguous argument 'page-galerie': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+```
+
+Le reflog de la branche n'existe plus : `git reflog show page-galerie` échoue. Mais Aïcha était sur `page-galerie` quand elle a fait son commit. Le reflog de `HEAD` l'a donc noté, en `HEAD@{1}`.
+
+Elle recrée la branche sous son ancien nom. Chez toi, remplace `7a1c10d` par le hash de ta ligne `commit: Galerie photos du marché`, sinon Git répond `fatal: not a valid object name: '7a1c10d'` (relevé le 26 décembre 2026).
+
+```bash
+git branch page-galerie 7a1c10d
+git log --oneline -2 page-galerie
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+7a1c10d (page-galerie) Galerie photos du marché
+91615ff (HEAD -> main) Horaires du marché
+```
+
+La branche est revenue, avec son commit.
+
+La prochaine fois, avant un `-D`, Aïcha lancera `git log --oneline main..page-galerie`, vu dans la leçon sur les branches. Il liste ce que la suppression rendrait inaccessible.
+
+</Exemple>
+
+### Les limites du reflog
+
+D'abord, le travail non enregistré dans un commit n'y est pas. Le reflog note des positions de commits. Une modification jamais enregistrée dans un commit n'a pas de ligne dans le reflog. Si `--hard` l'écrase, le reflog ne peut pas te la rendre. C'est l'un des très rares cas où Git détruit vraiment des données[^pro-git-reset].
+
+Ensuite, le reflog reste sur ton PC. Le reflog ne garde que ce que tu as fait dans ton dépôt. Une copie du dépôt sur un autre PC a son propre reflog[^pro-git-selection]. Au départ, il ne contient qu'une ligne, `clone: from …` (constaté le 26 décembre 2026). Rien de ce que tu as fait sur ton PC n'y figure. Celui de Koffi ne peut pas sauver un commit qu'Aïcha a effacé chez elle.
+
+Enfin, ses entrées expirent. Par défaut, Git retire les entrées de plus de 90 jours. Les entrées vers un commit sorti de sa branche partent plus tôt, après 30 jours[^doc-git-reflog]. C'est justement le cas d'un commit effacé par un reset. Ces jours se comptent depuis la date de la ligne, pas depuis le reset. Pour un vieux commit, il reste peut-être peu de temps.
+
+Ce ménage est fait par `git gc`, que Git lance tout seul quand le dépôt a beaucoup grossi. `git gc` fait très attention à garder les commits que le reflog cite encore. Une fois l'entrée partie, un commit sans branche n'est plus protégé : `git gc` peut alors le supprimer[^doc-git-gc].
+
+La conclusion est simple : récupère tout de suite, et pas dans trois semaines. Le reflog est un filet de secours, pas une sauvegarde.
+
+<Erreur titre="Le reflog ne montre pas ma modification">
+
+**Symptôme :** Koffi a changé le prix du beurre dans `catalogue.md`, sans faire de commit. Il tape `git reset --hard HEAD` pour annuler autre chose. Le prix revient à 2 500 FCFA. Dans `git reflog -2`, il ne trouve que ceci (sortie relevée le 26 décembre 2026) :
+
+```text
+91615ff (HEAD -> main) HEAD@{0}: reset: moving to HEAD
+91615ff (HEAD -> main) HEAD@{1}: checkout: moving from page-equipe to main
+```
+
+La seconde ligne dépend de ce que Koffi a fait juste avant : il revenait d'une autre branche, `page-equipe`. Chez toi, elle sera différente.
+
+**Cause :** Sa modification n'a jamais été dans un commit, ni même passée par `git add`. Elle n'a donc aucune ligne dans le reflog. `--hard` a écrasé le fichier, et rien n'a pu être récupéré[^pro-git-reset].
+
+**Correction :** Il n'y a rien à récupérer par le reflog : Koffi retape le prix. La prochaine fois, il lancera `git status` avant tout `--hard`. S'il voit un fichier modifié qu'il veut garder, il fera d'abord un commit, ou un `git stash`.
+
+</Erreur>
+
+<Erreur titre="La branche récupérée pointe sur le mauvais commit">
+
+**Symptôme :** Koffi efface par erreur son commit « Ajout de la pommade » avec un reset. `git reflog -2` le montre en `HEAD@{1}`. Il fait d'abord un autre commit, « Page contact ». Puis il tape `git branch recup HEAD@{1}`. Mais `git log --oneline -1 recup` affiche `91615ff (recup) Horaires du marché`, pas la pommade (relevé le 26 décembre 2026).
+
+**Cause :** Le commit « Page contact » est devenu `HEAD@{0}` et a repoussé les autres d'un cran. `HEAD@{1}` désigne maintenant la position juste après le reset. La pommade est passée en `HEAD@{2}`.
+
+**Correction :** Relis le reflog juste avant d'agir, et donne le hash plutôt que `HEAD@{n}`. Koffi relance `git reflog -3` (sortie relevée le 26 décembre 2026) :
+
+```text
+fa933ee (HEAD -> main) HEAD@{0}: commit: Page contact
+91615ff (recup) HEAD@{1}: reset: moving to HEAD~1
+595c853 HEAD@{2}: commit: Ajout de la pommade
+```
+
+La pommade est en `595c853`. La branche `recup` pointe sur `91615ff`, un commit déjà dans `main` : `-d` la supprime sans rien perdre.
+
+```bash
+git branch -d recup
+git branch recup 595c853
+```
+
+Dans un cas réel, prends le hash de ta ligne `commit:` du commit perdu. Pour remettre la pommade dans `main`, fusionne ensuite `recup`, comme dans la leçon « Fusionner deux branches ». Cette fois, Git crée un merge commit, car `main` a avancé. Il ouvre ton éditeur pour le message de fusion : garde-le, enregistre et quitte.
+
+</Erreur>
+
+<MiniExercice id="reflog-1">
+
+Voici le reflog de Koffi à la fin de l'exemple 1 (relevé le 26 décembre 2026) :
+
+```text
+91615ff (HEAD -> main) HEAD@{0}: merge recup-horaires: Fast-forward
+4583ee9 HEAD@{1}: reset: moving to HEAD~1
+91615ff (HEAD -> main) HEAD@{2}: commit: Horaires du marché
+4583ee9 HEAD@{3}: commit: Ajout du savon au catalogue
+5ae7fa5 HEAD@{4}: commit (initial): Site de la coopérative de Kara
+```
+
+1. Quelle ligne montre le moment où le commit des horaires est sorti de `main` ?
+2. Sur quel commit était `HEAD` à la position `HEAD@{1}` ?
+3. Sans rien faire d'autre, vers quel commit pointerait `git branch test HEAD@{2}` ?
+
+<Solution>
+
+1. La ligne `HEAD@{1}`, `reset: moving to HEAD~1` : c'est le reset de Koffi.
+2. Sur `4583ee9`, le commit du savon. Le hash d'une ligne est la position de `HEAD` juste après l'action.
+3. Vers `91615ff`, « Horaires du marché ». Depuis l'exemple, la fusion a ajouté une ligne en haut. La ligne des horaires est donc passée de `HEAD@{1}` à `HEAD@{2}`. C'est pour cela qu'on préfère le hash.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="reflog-2">
+
+Dans ton dépôt `kara-reflog` (ou le nom que tu as choisi), sur `main`, fais l'expérience d'Aïcha avec une nouvelle branche. Crée `page-equipe`, avec un commit qui ajoute `equipe.md`. Reviens sur `main`, lance `git status`, puis supprime `page-equipe` avec `-D`. Enfin, retrouve-la avec le reflog et recrée-la sous le même nom. Écris toutes les commandes, dans l'ordre.
+
+<Solution>
+
+Le hash `862a2de` est celui du relevé : chez toi, mets celui de ta ligne `commit: Page de l’équipe`.
+
+```bash
+cd ~/kara-reflog
+git switch -c page-equipe
+echo "L’équipe de la coopérative de Kara" > equipe.md
+git add equipe.md
+git commit -m "Page de l’équipe"
+git switch main
+git status
+git branch -D page-equipe
+git reflog -3
+git branch page-equipe 862a2de
+git log --oneline -2 page-equipe
+```
+
+`git reflog -3` affichait ceci (relevé le 26 décembre 2026) :
+
+```text
+91615ff (HEAD -> main) HEAD@{0}: checkout: moving from page-equipe to main
+862a2de HEAD@{1}: commit: Page de l’équipe
+91615ff (HEAD -> main) HEAD@{2}: checkout: moving from main to page-equipe
+```
+
+Raisonnement : le commit a été fait pendant que `HEAD` était sur `page-equipe`. Le reflog de `HEAD` le garde donc en `HEAD@{1}`, même après le `-D`. La dernière commande doit montrer ce commit en haut, avec `(page-equipe)`, puis `Horaires du marché` avec `(HEAD -> main)`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le reflog note chaque mise à jour de `HEAD` et de tes branches. `git reflog` l'affiche, la plus récente en haut.
+- `HEAD@{n}` est la n-ième position précédente ; les numéros glissent, alors préfère le hash.
+- Après un `reset --hard` ou un `branch -D` : `git reflog`, puis `git branch <nom> <hash>` pour redonner un nom au commit.
+- Le reflog ne garde rien du travail non enregistré dans un commit. Il reste sur ton PC et ses entrées expirent : récupère tout de suite.
+
+</Notion>
+
+<Notion id="git-log-avance" titre="Fouiller l'historique : log, show et les filtres">
+
+La présidente de la coopérative de karité de Kara appelle Koffi. Une cliente de Sokodé dit avoir payé le savon 800 FCFA début décembre. Aujourd'hui, le site affiche 900 FCFA. La présidente veut savoir quand le prix a changé, et ce que disait le catalogue avant. Les prix de cette leçon sont inventés pour l'exemple.
+
+Tu connais déjà `git log --oneline`, `-n` et `git show <hash>` (chapitre 6), puis `--graph --all --decorate` (chapitre 7). Avec sept commits, tu lis la liste et tu trouves. Après un an de travail, le dépôt en comptera des centaines. Il te faut des options qui trient les commits à ta place : les filtres de `git log`.
+
+### Prépare ton dépôt d'essai
+
+Crée un dépôt neuf, `kara-git-log-avance`, dans ton dossier personnel. Il reprend l'histoire du site : sept commits, deux auteurs et un fichier renommé.
+
+```bash
+cd ~
+git init -b main kara-git-log-avance
+cd kara-git-log-avance
+K="Koffi Mensah <koffi@example.com>"
+A="Aïcha Diallo <aicha@example.com>"
+echo "# Coopérative de karité de Kara" > README.md
+echo "Savon au karité : 800 FCFA" > produits.md
+git add .
+git commit --author="$K" -m "Création du site de la coopérative"
+echo "Kara, Togo" > contact.md
+git add .
+git commit --author="$A" -m "Ajout de la page contact"
+echo "Pommade : 1 500 FCFA" >> produits.md
+git add .
+git commit --author="$K" -m "Ajout de la pommade au catalogue"
+mv produits.md catalogue.md
+git add .
+git commit --author="$A" -m "Renommage de produits.md en catalogue.md"
+sed -i 's/800 FCFA/900 FCFA/' catalogue.md
+git add .
+git commit --author="$A" -m "Correction du prix du savon"
+echo "Ouvert du lundi au samedi" >> contact.md
+git add .
+git commit --author="$K" -m "Ajout des horaires d'ouverture"
+sed -i 's/1 500 FCFA/1 600 FCFA/' catalogue.md
+git add .
+git commit --author="$K" -m "Hausse du prix de la pommade"
+```
+
+Les variables `K` et `A` évitent de retaper les deux identités (leçon « Variables et arguments dans un script »). Tape tout le bloc dans le même terminal : une variable disparaît quand tu le fermes. L'option `--author` de `git commit` fixe l'auteur du commit, au format `Nom <adresse>`[^doc-git-commit]. Toi, tu restes le **committer** : la personne qui a enregistré le commit dans Git. Pro Git en français l'appelle « validateur », et réserve « auteur » à la personne qui a fait le travail[^pro-git-historique].
+
+Comme l'auteur n'est pas toi, chaque `git commit` répond avec une ligne `Author:` (constaté le 26 décembre 2026). Au quatrième commit, `mv` renomme `produits.md` en `catalogue.md`, et `git add .` prépare ce changement. Git le reconnaît et l'annonce : `rename produits.md => catalogue.md (100%)`.
+
+Les sorties de cette leçon viennent du dépôt de Koffi et Aïcha. Ses commits vont du 1er au 20 décembre 2026. Chez toi, les messages, les auteurs et les fichiers seront les mêmes. Les hash seront différents, et tes commits dateront tous d'aujourd'hui, à quelques minutes d'écart.
+
+Vérifie ensuite avec `git log --oneline`. Sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
+d24c0fa (HEAD -> main) Hausse du prix de la pommade
+5710bae Ajout des horaires d'ouverture
+7a7b783 Correction du prix du savon
+ecd5a8d Renommage de produits.md en catalogue.md
+94c0b44 Ajout de la pommade au catalogue
+3163e8a Ajout de la page contact
+b529f84 Création du site de la coopérative
+```
+
+Si le dossier `kara-git-log-avance` existe déjà, choisis un autre nom, par exemple `kara-git-log-avance-2`. Garde ce nom pour toute la leçon.
+
+### Comment git log trie les commits
+
+Sans option, `git log` part du dernier commit et remonte vers le plus ancien[^pro-git-historique]. Un filtre est une question posée à chaque commit sur ce chemin. Si le commit répond non, Git ne l'affiche pas. Chaque option ajoutée réduit donc en général la liste : avec `--since` et `--grep`, un commit doit passer les deux tests[^doc-git-log].
+
+Il existe deux sortes de questions. Les premières portent sur la fiche du commit : son auteur, sa date, son message. Les secondes portent sur ce que le commit a changé : un texte, un fichier[^pro-git-recherche][^pro-git-historique].
+
+Pense au cahier de caisse de la coopérative. Chaque page porte une date, le nom de la vendeuse, une note, et les lignes du stock qui ont bougé. Pour répondre à la présidente, Koffi feuillette le cahier depuis la dernière page. Il garde seulement les pages qui répondent oui à toutes ses questions.
+
+L'image a deux limites. Un cahier ne change jamais de nom, alors qu'un fichier peut être renommé : c'est le rôle de `--follow`. Surtout, la recherche d'un texte ne regarde pas si le mot est écrit sur la page. Elle compare le stock avant et après la page : la section sur `-S` explique ce piège.
+
+![Schéma vertical en trois étapes. Étape 1 : git log parcourt les commits du plus récent, HEAD, au plus ancien. Étape 2 : chaque filtre pose une question ; un cadre plein regroupe les filtres sur la fiche du commit (--author, --since, --until, --grep), un cadre en pointillés les filtres sur ce qu'il a changé (-S, -G, -- fichier, --follow) ; un commit est gardé s'il dit oui à chaque filtre. Étape 3 : affichage des commits gardés avec --oneline, --format, --stat ou -p. En bas, à part, dans un cadre en pointillés : git show commit:fichier relit un fichier passé.](./assets/git-log-avance-schema.svg)
+
+### Filtrer par auteur, par date et par message
+
+`--author="Aïcha"` garde les commits dont la ligne d'auteur correspond à ce motif, une regex. Cette ligne contient le nom et l'adresse. Un morceau suffit : `--author=aicha` trouve aussi Aïcha, par son adresse, sans taper le ï (constaté le 26 décembre 2026).
+
+Par défaut, un `|` ou un `+` du module 0.1 compte comme un simple caractère. L'option `-E` leur rend leur sens de regex[^doc-git-log]. Ainsi, `git log --oneline -E --author="Koffi|Aïcha"` affiche les commits des deux ; sans `-E`, la liste est vide (relevé du 26 décembre 2026).
+
+`--since` garde les commits plus récents qu'une date, et `--until` les plus anciens[^doc-git-log]. Tu peux donner une date précise, comme `2026-12-05`, ou relative, comme `"1 hour ago"`[^pro-git-historique]. Ensemble, les deux options encadrent une période.
+
+`--grep="prix"` garde les commits dont le message correspond au motif. Attention aux majuscules : ici, `--grep="Prix"` ne trouve rien, car les messages écrivent « prix ». Ajoute `-i` pour que Git ignore la différence entre majuscules et minuscules[^doc-git-log].
+
+En général, deux options différentes se combinent : un commit doit passer les deux. Avec `--author="Koffi" --grep="prix"`, un commit doit être de Koffi et parler de prix[^doc-git-log].
+
+En revanche, deux `--author`, ou deux `--grep`, forment un seul filtre à deux motifs : un motif suffit[^doc-git-log].
+
+### Chercher un texte changé : -S et -G
+
+`-S "800 FCFA"` garde les commits qui changent le nombre de fois où ce texte apparaît dans un fichier[^doc-git-log]. Ce sont donc les commits qui ajoutent ce texte, ou qui le retirent[^pro-git-historique]. Les développeurs surnomment cette option la **pickaxe**, « la pioche » : elle creuse dans les changements[^pro-git-searching]. Mets le texte entre guillemets s'il contient une espace.
+
+`-G "Savon"` pose une autre question : une ligne ajoutée ou retirée par le commit contient-elle ce motif[^doc-git-log] ? Comme `--grep`, `-G` accepte une regex, pour une recherche plus précise[^pro-git-recherche]. La différence compte quand une ligne change sans que le texte cherché disparaisse : la première erreur plus bas le montre.
+
+`-S` et `-G` fouillent les changements de l'historique. Pour chercher un mot dans le contenu des fichiers, tu verras `git grep` dans la leçon « Chercher dans tout un dépôt ».
+
+### Filtrer par fichier : -- et --follow
+
+Ajoute un chemin à la fin : `git log -- catalogue.md` ne garde que les commits qui ont modifié ce fichier[^pro-git-historique]. Les deux tirets `--` séparent les chemins des options. Ils deviennent nécessaires quand Git risque de confondre[^doc-git-log]. Par exemple, sans eux, Git refuse un fichier qui n'existe plus dans ton dossier. Sortie de `git log --oneline produits.md`, relevée le 26 décembre 2026 :
+
+```text
+fatal: ambiguous argument 'produits.md': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+```
+
+Prends l'habitude d'écrire `--` avant un nom de fichier : tu évites ce message.
+
+Un renommage coupe l'historique d'un fichier, car avant, il portait un autre nom. `--follow` continue la liste au-delà des renommages, pour un seul fichier à la fois[^doc-git-log]. Avec deux fichiers, Git répond `fatal: --follow requires exactly one pathspec`, c'est-à-dire un seul chemin de fichier (relevé du 26 décembre 2026).
+
+### Voir ce que chaque commit a changé : --stat et -p
+
+`--stat` ajoute sous chaque commit la liste des fichiers modifiés, avec le nombre de lignes ajoutées et retirées[^pro-git-historique]. `-p` va plus loin : il montre le diff de chaque commit, c'est-à-dire ses lignes changées. Tu le lis comme avec `git show` : `-` devant une ligne retirée, `+` devant une ligne ajoutée. Sortie de `git log -p -1 -- catalogue.md`, relevée le 26 décembre 2026 :
+
+```text
+commit d24c0fa8bc5d3ae939b1b535d6c06f5c033372bb (HEAD -> main)
+Author: Koffi Mensah <koffi@example.com>
+Date:   Sun Dec 20 14:10:00 2026 +0000
+
+    Hausse du prix de la pommade
+
+diff --git a/catalogue.md b/catalogue.md
+index fc4e6b1..27bc0b2 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -1,2 +1,2 @@
+ Savon au karité : 900 FCFA
+-Pommade : 1 500 FCFA
++Pommade : 1 600 FCFA
+```
+
+Par défaut, Git envoie sa sortie dans un outil qui l'affiche page par page[^pro-git-historique], en général `less`[^doc-git-config]. Avec `-p`, la sortie dépasse vite l'écran. Descends avec les flèches, puis tape `q` pour revenir à l'invite.
+
+### Choisir l'affichage : --format
+
+`--oneline` montre peu de choses, et l'affichage complet en montre beaucoup. Avec `--format`, tu décris toi-même chaque ligne[^pro-git-historique]. Tu écris un modèle, et Git remplace chaque code qui commence par `%`. Voici les plus utiles[^doc-git-log] :
+
+| Code | Ce que Git écrit à sa place |
+| --- | --- |
+| `%h` | Le hash abrégé du commit |
+| `%as` | La date de l'auteur, au format AAAA-MM-JJ |
+| `%ar` | La date relative, en anglais (`6 days ago`) |
+| `%an` | Le nom de l'auteur |
+| `%s` | Le titre du message |
+
+Un format écrit en entier a un avantage : il ne change pas avec les mises à jour de Git[^pro-git-historique]. Dans des tutoriels, et dans Pro Git, tu verras aussi `--pretty=format:"…"`. Il marche de la même façon, mais la dernière ligne ne finit pas par un retour à la ligne[^doc-git-log].
+
+### Lire un fichier tel qu'il était : git show commit:fichier
+
+`git show <hash>` affiche un commit et son diff (chapitre 6). Ajoute deux-points et le chemin du fichier depuis la racine du dépôt, sans espace : `git show ecd5a8d:catalogue.md`. Chez toi, remplace `ecd5a8d` par ton hash du commit « Renommage de produits.md en catalogue.md », lu dans `git log --oneline`. Ce `:` suivi d'un chemin désigne le fichier tel qu'il est rangé dans ce commit[^doc-gitrevisions]. Pour un fichier, `git show` affiche alors son contenu brut[^doc-git-show].
+
+Cette commande ne touche pas à tes fichiers : elle affiche seulement. Après elle, `git status -s` n'affiche rien (relevé du 26 décembre 2026).
+
+L'espace change tout. `git show 7a7b783 catalogue.md`, avec une espace, affiche le commit et son diff, limité à ce fichier (relevé du 26 décembre 2026). Avec les deux-points, tu obtiens le fichier entier.
+
+<Exemple titre="Exemple 1 : qui a fait quoi, et quand ?">
+
+Koffi veut une vue d'ensemble. Il veut ensuite les commits du 5 au 16 décembre, puis le seul travail d'Aïcha.
+
+```bash
+git log --format="%h %as %an : %s"
+git log --format="%h %as %an : %s" --since="2026-12-05" --until="2026-12-16"
+git log --oneline --author="Aïcha"
+```
+
+Sortie relevée le 26 décembre 2026, dans le dépôt de Koffi et Aïcha :
+
+```text
+d24c0fa 2026-12-20 Koffi Mensah : Hausse du prix de la pommade
+5710bae 2026-12-18 Koffi Mensah : Ajout des horaires d'ouverture
+7a7b783 2026-12-15 Aïcha Diallo : Correction du prix du savon
+ecd5a8d 2026-12-11 Aïcha Diallo : Renommage de produits.md en catalogue.md
+94c0b44 2026-12-08 Koffi Mensah : Ajout de la pommade au catalogue
+3163e8a 2026-12-03 Aïcha Diallo : Ajout de la page contact
+b529f84 2026-12-01 Koffi Mensah : Création du site de la coopérative
+7a7b783 2026-12-15 Aïcha Diallo : Correction du prix du savon
+ecd5a8d 2026-12-11 Aïcha Diallo : Renommage de produits.md en catalogue.md
+94c0b44 2026-12-08 Koffi Mensah : Ajout de la pommade au catalogue
+7a7b783 Correction du prix du savon
+ecd5a8d Renommage de produits.md en catalogue.md
+3163e8a Ajout de la page contact
+```
+
+La première commande donne une ligne lisible par commit : hash, date, auteur, titre. La deuxième garde les trois commits faits entre le 5 et le 16 décembre. La troisième garde les trois commits d'Aïcha.
+
+Chez toi, la deuxième commande n'affiche rien : tes commits datent tous d'aujourd'hui, donc d'après le 16 décembre. Remplace ses dates par `--since="1 hour ago"` pour voir tes commits de la dernière heure.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : l'enquête sur le prix du savon">
+
+Koffi cherche les commits qui ont ajouté ou retiré « 800 FCFA ». Il relit ensuite le catalogue d'avant la correction. Dans la deuxième commande, remplace `ecd5a8d` par ton hash du commit « Renommage ».
+
+```bash
+git log --oneline -S "800 FCFA"
+git show ecd5a8d:catalogue.md
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+7a7b783 Correction du prix du savon
+b529f84 Création du site de la coopérative
+Savon au karité : 800 FCFA
+Pommade : 1 500 FCFA
+```
+
+`-S` trouve deux commits : `b529f84` a ajouté le texte, et `7a7b783` l'a retiré. L'exemple 1 date `7a7b783` du 15 décembre. Dans `git log --oneline`, le commit juste en dessous de `7a7b783` est `ecd5a8d` : l'état du site avant la correction. `git show` y lit le catalogue : le savon coûtait bien 800 FCFA.
+
+Koffi peut répondre à la présidente : la cliente a payé l'ancien prix, valable jusqu'au 15 décembre. On cherche ici à expliquer un prix, pas un coupable : Aïcha a corrigé le prix, et son message le dit.
+
+Le commit de renommage `ecd5a8d` n'apparaît pas. Git y a reconnu un renommage (constaté le 26 décembre 2026). Le texte a changé de fichier, sans être ajouté ni retiré.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : l'historique d'un fichier renommé">
+
+Koffi veut tout l'historique de `catalogue.md`, avec les fichiers touchés par chaque commit.
+
+```bash
+git log --oneline -- catalogue.md
+git log --oneline --stat --follow -- catalogue.md
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+d24c0fa (HEAD -> main) Hausse du prix de la pommade
+7a7b783 Correction du prix du savon
+ecd5a8d Renommage de produits.md en catalogue.md
+d24c0fa (HEAD -> main) Hausse du prix de la pommade
+ catalogue.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+7a7b783 Correction du prix du savon
+ catalogue.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+ecd5a8d Renommage de produits.md en catalogue.md
+ produits.md => catalogue.md | 0
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+94c0b44 Ajout de la pommade au catalogue
+ produits.md | 1 +
+ 1 file changed, 1 insertion(+)
+b529f84 Création du site de la coopérative
+ produits.md | 1 +
+ 1 file changed, 1 insertion(+)
+```
+
+La première liste s'arrête au renommage : avant `ecd5a8d`, le fichier portait un autre nom. Avec `--follow`, Git remonte jusqu'à la création du site. `--stat` donne l'ancien nom : la ligne `produits.md => catalogue.md` marque le renommage. Les deux commits plus anciens touchent `produits.md`.
+
+</Exemple>
+
+<Erreur titre="git log -S ne trouve pas la correction du prix">
+
+**Symptôme :** Aïcha cherche les commits qui ont touché la ligne du savon. `git log --oneline -S "Savon"` ne montre que `b529f84 Création du site de la coopérative` (relevé du 26 décembre 2026). La correction `7a7b783` manque.
+
+**Cause :** `-S` compte les apparitions de « Savon » avant et après chaque commit[^doc-git-log]. La correction a remplacé 800 par 900 sur la même ligne. « Savon » y est toujours, une seule fois : le compte n'a pas bougé, donc `-S` ignore ce commit.
+
+**Correction :** Prends `-G`, qui regarde les lignes ajoutées ou retirées[^doc-git-log] :
+
+```bash
+git log --oneline -G "Savon"
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+7a7b783 Correction du prix du savon
+b529f84 Création du site de la coopérative
+```
+
+Ajoute `-p` à la même commande pour voir l'ancienne et la nouvelle ligne. Retiens la règle. `-S` dit quand un texte est apparu ou a disparu. `-G` trouve toute ligne changée qui le contient.
+
+</Erreur>
+
+<Erreur titre="fatal: path 'catalogue.md' exists on disk, but not in '94c0b44'">
+
+**Symptôme :** Koffi veut lire le catalogue du 8 décembre. Il tape `git show 94c0b44:catalogue.md`, et Git répond par le message du titre (relevé du 26 décembre 2026).
+
+**Cause :** Le 8 décembre, le fichier s'appelait encore `produits.md` : le renommage date du 11. Dans le commit `94c0b44`, aucun fichier ne porte le nom `catalogue.md`. Le message le dit : le fichier existe sur ton disque, mais pas dans ce commit.
+
+**Correction :** Retrouve l'ancien nom avec `git log --oneline --stat --follow -- catalogue.md`, comme dans l'exemple 3. Donne ensuite ce nom à `git show`, avec ton hash du commit « Ajout de la pommade au catalogue » :
+
+```bash
+git show 94c0b44:produits.md
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Savon au karité : 800 FCFA
+Pommade : 1 500 FCFA
+```
+
+</Erreur>
+
+<MiniExercice id="git-log-avance-1">
+
+Dans `kara-git-log-avance`, prévois ce qu'affiche `git log --oneline --author="Koffi" --grep="prix"`. Combien de commits, et lesquels ? Lance ensuite la commande pour vérifier.
+
+<Solution>
+
+Un seul commit : `Hausse du prix de la pommade` (avec ton hash à toi).
+
+Raisonnement : `--author` et `--grep` sont deux options différentes, donc un commit doit passer les deux. `Correction du prix du savon` contient « prix », mais son auteur est Aïcha. Les trois autres commits de Koffi n'ont pas « prix » dans leur message.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="git-log-avance-2">
+
+Toujours dans `kara-git-log-avance`, écris une commande qui affiche les commits de la dernière heure qui ont modifié `contact.md`. Chaque ligne doit donner le hash, la date, l'auteur et le titre. Si tu as créé ton dépôt il y a plus d'une heure, prends plutôt le dernier jour. Avec le résultat, affiche ensuite `contact.md` tel qu'il était avant l'ajout des horaires.
+
+<Solution>
+
+```bash
+git log --since="1 hour ago" --format="%h %as %an : %s" -- contact.md
+```
+
+Chez toi, la sortie a deux lignes, avec tes hash et la date du jour. Relevé du 26 décembre 2026, sur un dépôt créé le jour même :
+
+```text
+28f2171 2026-12-26 Koffi Mensah : Ajout des horaires d'ouverture
+8e050e1 2026-12-26 Aïcha Diallo : Ajout de la page contact
+```
+
+Pour le dernier jour, écris `--since="1 day ago"`. Les horaires arrivent dans le commit du haut. Le commit du bas, `Ajout de la page contact`, contient donc le fichier d'avant. Remplace `8e050e1` par ton hash :
+
+```bash
+git show 8e050e1:contact.md
+```
+
+Git affiche `Kara, Togo`, sans la ligne des horaires. Un commit placé entre les deux, comme `Correction du prix du savon`, donnerait le même fichier.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git log` remonte les commits depuis `HEAD` ; chaque option de filtre ajoutée réduit la liste.
+- `--author`, `--since`, `--until` et `--grep` filtrent sur l'auteur, la date et le message ; `-i` ignore les majuscules.
+- `-S` trouve les commits qui ajoutent ou retirent un texte ; `-G`, ceux dont une ligne changée contient un motif.
+- `-- fichier` limite la liste à un fichier ; `--follow` le suit au-delà d'un renommage.
+- `--stat`, `-p` et `--format` règlent l'affichage ; `git show commit:fichier` relit un fichier tel qu'il était.
+
+</Notion>
+
+<Notion id="git-grep" titre="Chercher dans tout un dépôt : git grep">
+
+À Lomé, Aïcha reçoit un message de la présidente de la coopérative de Kara. Le savon au karité passe de 800 à 900 FCFA. Aïcha corrige `catalogue.md` et fait un commit. Une heure plus tard, la présidente rappelle : la page d'accueil du site affiche toujours 800 FCFA. Où d'autre traîne l'ancien prix ? (Les prix de cette leçon sont inventés pour l'exemple.)
+
+Aïcha connaît `grep -rn`, vu dans la leçon « Lire un fichier et chercher dedans avec grep ». Elle l'essaie. La réponse arrive, mais noyée dans des brouillons, un journal de ventes et des lignes étranges venues du dossier `.git`. Git a son propre outil pour ce travail : `git grep`.
+
+### Prépare ton dépôt d'essai
+
+Pour suivre les exemples, crée un dépôt neuf, `kara-git-grep`, dans ton dossier personnel. Il reproduit la situation d'Aïcha. Un premier commit porte le tag `v1.0`. Un second change le prix dans le catalogue. Il y a aussi deux fichiers hors de Git : `ventes.log`, ignoré par `.gitignore`, et `notes.md`, jamais ajouté. Si le dossier `kara-git-grep` existe déjà, choisis un autre nom, par exemple `kara-git-grep-2`, et garde-le dans toute la suite.
+
+```bash
+cd ~
+git init -b main kara-git-grep
+cd kara-git-grep
+mkdir pages
+echo "# Coopérative de karité de Kara" > README.md
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+echo "Savon au karité : 800 FCFA" >> catalogue.md
+echo "Nos savons sont faits à la main à Kara." > pages/accueil.md
+echo "Promotion : le savon à 800 FCFA ce mois-ci." >> pages/accueil.md
+echo "La savonnerie de Kara emploie douze femmes." > pages/savonnerie.md
+echo "SOAP_PRICE = 800  # prix du savon en FCFA" > prix.py
+echo "OIL_PRICE = 2800  # prix de l'huile en FCFA" >> prix.py
+echo "*.log" > .gitignore
+git add .
+git commit -m "Premières pages du site"
+git tag v1.0
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+echo "Savon au karité : 900 FCFA" >> catalogue.md
+git add catalogue.md
+git commit -m "Prix du savon : 900 FCFA au lieu de 800"
+echo "Savon : 800 FCFA, 12 ventes" > ventes.log
+echo "Idée : savon à 800 FCFA pour les écoles ?" > notes.md
+git log --oneline
+git status -s
+```
+
+Git affiche quelques lignes à chaque commit. Voici la fin, avec `git log --oneline` puis `git status -s` (sortie relevée le 26 décembre 2026) :
+
+```text
+a13699a (HEAD -> main) Prix du savon : 900 FCFA au lieu de 800
+d590f11 (tag: v1.0) Premières pages du site
+?? notes.md
+```
+
+Chez toi, les identifiants des commits seront différents, et les commits porteront ton nom, ton adresse et ta date. `ventes.log` n'apparaît pas dans `git status -s` : il est ignoré.
+
+### Ce que grep -r regarde dans un dépôt
+
+Rappel : avec `-r`, `grep` lit tous les fichiers du dossier donné, puis ceux de chaque sous-dossier[^gnu-grep-files]. Il ne sait rien de Git. Dans un dépôt, « tous les fichiers » veut dire trois choses en plus de tes pages.
+
+D'abord, le dossier caché `.git/`, où Git range l'historique (leçon « Ton premier dépôt »). Certains de ses fichiers sont du texte lisible : ils gardent par exemple les messages de commit. Ensuite, les fichiers ignorés par `.gitignore`, comme un journal de ventes. Enfin, tes brouillons que Git ne suit pas.
+
+Chacun de ces fichiers peut contenir le texte cherché. Ta réponse utile se perd alors au milieu du bruit.
+
+### git grep part de la liste de Git
+
+`git grep` affiche, lui aussi, les lignes qui contiennent un **motif** (*pattern*), c'est-à-dire le texte ou la forme de texte cherché. La différence tient à la liste des fichiers qu'il ouvre. Le **working tree**, c'est le dossier du dépôt tel qu'il est sur ton disque. `git grep` cherche dans chaque **fichier suivi** (*tracked file*) du working tree[^doc-git-grep]. Un fichier suivi est un fichier que Git connaît : déjà ajouté avec `git add`, ou présent dans le dernier commit.
+
+Pourquoi est-ce plus juste ? Les fichiers suivis forment ton projet, celui que tu publies. Le dossier `.git/` n'en fait pas partie : c'est la mémoire de Git. Un fichier ignoré ou jamais ajouté n'en fait pas partie non plus. En partant de la liste de Git, `git grep` répond à la vraie question : « où mon projet contient-il ce texte ? ».
+
+Retiens un détail important. Par défaut, `git grep` lit le contenu actuel de ces fichiers sur le disque[^pro-git-recherche]. Une modification enregistrée avec Ctrl+S compte donc, même sans `git add` ni commit (constaté le 26 décembre 2026).
+
+Le livre Pro Git lui reconnaît aussi un avantage sur `grep` : il est vraiment rapide[^pro-git-recherche].
+
+Pense au bureau de la coopérative. `grep -r` fouille tout le bureau : les classeurs, mais aussi la corbeille, les brouillons et les archives. `git grep` ne lit que le classeur des pages validées. Et il peut aussi ouvrir le classeur d'un mois passé, comme tu le verras plus bas. L'image a une limite : ce classeur n'est pas une copie figée. Sans version donnée, `git grep` lit les fichiers suivis tels qu'ils sont maintenant. Et un nouveau fichier n'entre dans le classeur qu'après `git add`.
+
+![Schéma du dossier kara-git-grep, de haut en bas. Le dossier contient quatre groupes numérotés : 1, les fichiers suivis (catalogue.md, pages/accueil.md, prix.py) ; 2, notes.md, non suivi ; 3, ventes.log, ignoré par .gitignore ; 4, le dossier .git, qui garde l'historique et la version v1.0. Dessous, trois commandes. grep -rn 800 point lit les groupes 1, 2, 3 et 4, tout le dossier. git grep 800 lit le groupe 1, et le groupe 2 avec l'option --untracked. git grep 800 v1.0 lit les fichiers de la version v1.0, rangés dans le groupe 4.](./assets/git-grep-schema.svg)
+
+### Les options que tu connais, et deux nouvelles
+
+Tu retrouves les réflexes de `grep`. Mets le motif entre guillemets, surtout s'il contient une espace. Le motif se lit comme une regex de base, avec `^`, `$`, `.` et `*`, comme dans `grep`. Chaque ligne trouvée commence par le nom de son fichier[^doc-git-grep].
+
+| Option | Ce qu'elle change |
+| --- | --- |
+| `-n` | Ajoute le numéro de ligne |
+| `-i` | Ignore la différence entre majuscules et minuscules |
+| `-c` | Affiche, pour chaque fichier, le nombre de lignes trouvées |
+| `-l` | Affiche seulement le nom des fichiers qui contiennent le motif |
+| `-w` | Ne garde le motif que s'il forme un mot entier |
+
+Toutes viennent de la documentation de `git grep`[^doc-git-grep]. Tu connais déjà `-n`, `-i` et `-c`. `-l` est utile quand tu veux seulement savoir quels fichiers ouvrir.
+
+`-w` demande un peu plus d'explication. Le motif doit commencer en début de ligne, ou après un caractère qui ne fait pas partie d'un mot. Une espace ou un signe `=` conviennent. Il doit finir de la même façon[^doc-git-grep]. Ainsi, `800` trouve « = 800 » ou « 800 FCFA ». Mais il ne trouve plus « 2800 », car le `2` colle au motif. Attention : pour Git, une lettre accentuée compte comme un séparateur. `git grep -w karit` trouve donc « karité » (constaté le 26 décembre 2026).
+
+Comme `git log`, `git grep` passe sa sortie à un outil de pagination, souvent `less` (constaté le 26 décembre 2026). Si tu n'as rien réglé, Git demande à `less` de quitter seul quand tout tient sur un écran[^doc-git-config]. Sinon, tape `q` pour sortir.
+
+### Viser certains fichiers : le pathspec
+
+Tu veux chercher seulement dans les fichiers Markdown ? Ajoute `--`, puis un motif de chemin. Le `--` marque la fin des options : ce qui suit est un **pathspec**. C'est un motif qui limite les chemins traités par une commande Git, comme `git add` ou `git grep`[^doc-gitglossary]. Il peut être un dossier, comme `pages/`, ou un motif avec jokers, comme `'*.md'`[^doc-git-grep].
+
+Attention à une différence avec le shell. Dans un pathspec, c'est Git qui compare les chemins au motif. Et pour Git, `*` peut traverser les dossiers[^doc-gitglossary]. Donc `'*.md'` trouve `README.md`, mais aussi `pages/accueil.md`. La documentation donne le même usage pour chercher dans tous les fichiers `.c` et `.h` suivis, sous-dossiers compris[^doc-git-grep].
+
+C'est pour cela que tu mets les guillemets. Sans eux, le shell développe `*.md` lui-même, avant Git, comme dans la leçon sur les jokers. Il ne regarde que le dossier courant. Tu le verras dans la deuxième erreur fréquente.
+
+### Chercher dans une version passée
+
+Voici le second pouvoir de `git grep`. Il peut chercher dans n'importe quelle version enregistrée, pas seulement dans tes fichiers actuels[^pro-git-recherche]. Donne un tag ou le hash d'un commit après le motif : `git grep -n 800 v1.0`. Git lit alors les fichiers tels qu'ils étaient dans cette version, à la place de ceux du disque[^doc-git-grep].
+
+Rien ne change sur ton disque : Git lit la version passée dans `.git/`, sans toucher à tes fichiers. Chaque ligne trouvée commence alors par le nom de la version, puis par celui du fichier : `v1.0:catalogue.md`. Tu sais ainsi d'où vient chaque ligne.
+
+C'est utile pour comparer. Par exemple : quels fichiers disaient 800 FCFA dans la version publiée ? Le tag `v1.0`, vu dans la leçon sur les tags, te répond. Tu n'as pas besoin de changer de version.
+
+### Les fichiers que git grep ne voit pas
+
+Un fichier non suivi, dit **untracked**, n'est pas dans la liste de Git : `git grep` ne l'ouvre pas. L'option `--untracked` l'ajoute à la recherche, en plus des fichiers suivis. En revanche, les fichiers ignorés par `.gitignore` restent de côté : il faudrait une autre option pour les inclure[^doc-git-grep].
+
+Enfin, `git grep` a besoin d'un dépôt. Hors d'un dépôt, Git répond `fatal: not a git repository (or any of the parent directories): .git` (sortie relevée le 26 décembre 2026). Ce message s'affiche en français si ton Ubuntu est réglé en français. Dans ce cas, garde `grep -r`. L'option `--no-index` de Git fait à peu près le même travail[^doc-git-grep], mais `grep -r` te suffit.
+
+<Exemple titre="Exemple 1 : où traîne l'ancien prix ?">
+
+Aïcha cherche d'abord le texte exact, puis ajoute les numéros de ligne, puis cherche le nombre seul.
+
+```bash
+cd ~/kara-git-grep
+git grep "800 FCFA"
+git grep -n "800 FCFA"
+git grep -n 800
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
+pages/accueil.md:Promotion : le savon à 800 FCFA ce mois-ci.
+pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+prix.py:1:SOAP_PRICE = 800  # prix du savon en FCFA
+prix.py:2:OIL_PRICE = 2800  # prix de l'huile en FCFA
+```
+
+La page d'accueil a gardé l'ancien prix, à la ligne 2. `catalogue.md` n'apparaît pas : Aïcha l'a déjà corrigé, il dit 900 FCFA. En cherchant `800` seul, Aïcha découvre aussi `prix.py`. Mais la ligne 2 parle de l'huile à 2800 : c'est du bruit. Compare avec `grep -rn` :
+
+```bash
+grep -rn 800 .
+```
+
+Sortie relevée le même jour (l'ordre des lignes peut changer chez toi) :
+
+```text
+./ventes.log:1:Savon : 800 FCFA, 12 ventes
+./notes.md:1:Idée : savon à 800 FCFA pour les écoles ?
+./.git/logs/HEAD:2:d590f113e0898d2cd68f8ba739ba8cf9c74c8d72 a13699ab9e157d579da7da7a9e5373d58fcb7fcf Aïcha Diallo <aicha@example.com> 1797330600 +0000	commit: Prix du savon : 900 FCFA au lieu de 800
+./.git/logs/refs/heads/main:2:d590f113e0898d2cd68f8ba739ba8cf9c74c8d72 a13699ab9e157d579da7da7a9e5373d58fcb7fcf Aïcha Diallo <aicha@example.com> 1797330600 +0000	commit: Prix du savon : 900 FCFA au lieu de 800
+./.git/COMMIT_EDITMSG:1:Prix du savon : 900 FCFA au lieu de 800
+./pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+./prix.py:1:SOAP_PRICE = 800  # prix du savon en FCFA
+./prix.py:2:OIL_PRICE = 2800  # prix de l'huile en FCFA
+```
+
+Au moins cinq lignes de plus. `ventes.log` est ignoré, `notes.md` est un brouillon non suivi. Les trois lignes de `.git/` contiennent le message du dernier commit. Chez toi, elles porteront ton nom et d'autres identifiants. Une ligne de plus peut sortir de `.git/` si un identifiant ou une date contient 800 par hasard.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : régler l'affichage et viser les pages">
+
+Aïcha veut maintenant voir toutes les lignes qui parlent du savon, puis cibler le prix sans le bruit de l'huile.
+
+```bash
+git grep -i savon
+git grep -n -i -w savon
+git grep -w 800
+git grep -c 800
+git grep -l 800
+git grep -n 800 -- '*.md'
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+catalogue.md:Savon au karité : 900 FCFA
+pages/accueil.md:Nos savons sont faits à la main à Kara.
+pages/accueil.md:Promotion : le savon à 800 FCFA ce mois-ci.
+pages/savonnerie.md:La savonnerie de Kara emploie douze femmes.
+prix.py:SOAP_PRICE = 800  # prix du savon en FCFA
+catalogue.md:2:Savon au karité : 900 FCFA
+pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+prix.py:1:SOAP_PRICE = 800  # prix du savon en FCFA
+pages/accueil.md:Promotion : le savon à 800 FCFA ce mois-ci.
+prix.py:SOAP_PRICE = 800  # prix du savon en FCFA
+pages/accueil.md:1
+prix.py:2
+pages/accueil.md
+prix.py
+pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+```
+
+Avec `-i`, « Savon » et « savon » sortent tous les deux, mais aussi « savons » et « savonnerie ». Avec `-w`, ces deux mots disparaissent : il ne reste que le mot entier. `-w 800` écarte la ligne de l'huile à 2800. `-c` compte deux lignes dans `prix.py` : sans `-w`, la ligne de l'huile compte aussi. `-l` donne juste les noms. Enfin, `-- '*.md'` garde la page d'accueil, rangée dans `pages/`, et laisse `prix.py` de côté.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : que disait la version v1.0 ?">
+
+Koffi veut savoir où le prix de 800 FCFA apparaissait dans la version marquée `v1.0`. Avant de copier le bloc, remplace `d590f11` par le hash de ton premier commit, affiché par ton `git log --oneline`. Sinon, Git répond `fatal: unable to resolve revision` (relevé du 26 décembre 2026).
+
+```bash
+git grep -n 800 v1.0 -- '*.md'
+git grep -c 800 v1.0
+git grep -n 800 d590f11 -- '*.md'
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+v1.0:catalogue.md:2:Savon au karité : 800 FCFA
+v1.0:pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+v1.0:catalogue.md:1
+v1.0:pages/accueil.md:1
+v1.0:prix.py:2
+d590f11:catalogue.md:2:Savon au karité : 800 FCFA
+d590f11:pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+```
+
+Cette fois, `catalogue.md` apparaît : dans `v1.0`, il disait encore 800 FCFA. Ton fichier actuel, lui, n'a pas bougé. Le hash `d590f11` donne les mêmes lignes, car le tag `v1.0` pointe sur ce commit. Le préfixe de chaque ligne rappelle la version lue.
+
+</Exemple>
+
+<Erreur titre="git grep ne trouve pas le texte que tu viens d'écrire">
+
+**Symptôme :** Aïcha vient d'écrire « écoles » dans `notes.md`. Elle tape `git grep -n "écoles"`, et rien ne s'affiche (relevé du 26 décembre 2026).
+
+**Cause :** `notes.md` est non suivi : il n'a jamais été ajouté avec `git add`. `git grep` ne cherche que dans les fichiers suivis[^doc-git-grep].
+
+**Correction :** Relance la même recherche avec `--untracked`, qui inclut les fichiers non suivis[^doc-git-grep] :
+
+```bash
+git grep --untracked -n "écoles"
+```
+
+```text
+notes.md:1:Idée : savon à 800 FCFA pour les écoles ?
+```
+
+Avec `git grep --untracked -n 800`, `notes.md` sort aussi, mais pas `ventes.log` : un fichier ignoré reste de côté (relevé du même jour). Si `notes.md` doit faire partie du site, fais plutôt `git add notes.md` : il deviendra suivi.
+
+</Erreur>
+
+<Erreur titre="Le pathspec sans guillemets ne trouve rien">
+
+**Symptôme :** Aïcha tape `git grep -n 800 -- *.md`. Rien ne s'affiche, alors que `pages/accueil.md` contient 800 (relevé du 26 décembre 2026).
+
+**Cause :** Sans guillemets, le shell remplace `*.md` avant de lancer Git. Il ne regarde que le dossier courant. Mets `echo` devant la commande pour voir ce que Git reçoit vraiment :
+
+```bash
+echo git grep -n 800 -- *.md
+```
+
+```text
+git grep -n 800 -- README.md catalogue.md notes.md
+```
+
+`pages/accueil.md` n'est plus dans la liste. `catalogue.md` dit 900, et `notes.md` n'est pas suivi : il ne reste rien à trouver.
+
+**Correction :** Protège le pathspec avec des guillemets. Git reçoit alors `*.md` tel quel, et son `*` traverse les dossiers[^doc-gitglossary] :
+
+```bash
+git grep -n 800 -- '*.md'
+```
+
+</Erreur>
+
+<Erreur titre="prix.py manque, et les chemins ont perdu pages/">
+
+**Symptôme :** Koffi vient de travailler dans le dossier `pages/`. Il tape `git grep -n 800` et obtient une seule ligne, `accueil.md:2:…`. `prix.py` manque (relevé du 26 décembre 2026).
+
+**Cause :** Lancé depuis un sous-dossier, `git grep` ne cherche que dans ce sous-dossier. Il affiche aussi les chemins à partir de là, d'où `accueil.md` sans `pages/` (constaté le même jour).
+
+**Correction :** Remonte dans le dossier principal du dépôt, puis relance la recherche :
+
+```bash
+cd ~/kara-git-grep
+git grep -n 800
+```
+
+Les trois lignes de l'exemple 1 reviennent, avec `pages/accueil.md` et `prix.py`.
+
+</Erreur>
+
+<MiniExercice id="git-grep-1">
+
+Dans `kara-git-grep`, Aïcha corrige `pages/accueil.md` : la ligne 2 dit maintenant 900 FCFA. Elle enregistre le fichier, sans faire de commit. Sans taper les commandes, prévois ce qu'affichent `git grep -n 800`, puis `git grep -n 800 v1.0`. Explique pourquoi les deux réponses diffèrent.
+
+<Solution>
+
+`git grep -n 800` affiche seulement les deux lignes de `prix.py`. Sans version donnée, `git grep` lit les fichiers suivis tels qu'ils sont sur le disque. La correction de la page d'accueil compte donc, même sans commit. `notes.md` n'apparaît pas : il n'est pas suivi.
+
+`git grep -n 800 v1.0` affiche quatre lignes : `catalogue.md` ligne 2, `pages/accueil.md` ligne 2, et les deux lignes de `prix.py`. Chacune commence par `v1.0:`. Git lit la version marquée, qui n'a pas changé. Relevé du 26 décembre 2026, sur une copie du dépôt :
+
+```text
+prix.py:1:SOAP_PRICE = 800  # prix du savon en FCFA
+prix.py:2:OIL_PRICE = 2800  # prix de l'huile en FCFA
+v1.0:catalogue.md:2:Savon au karité : 800 FCFA
+v1.0:pages/accueil.md:2:Promotion : le savon à 800 FCFA ce mois-ci.
+v1.0:prix.py:1:SOAP_PRICE = 800  # prix du savon en FCFA
+v1.0:prix.py:2:OIL_PRICE = 2800  # prix de l'huile en FCFA
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="git-grep-2">
+
+Koffi prépare une affiche. Il veut la liste des fichiers Markdown (`.md`) de tout le dépôt, dans la version `v1.0`. Ces fichiers doivent contenir le mot « savon ». Une majuscule est permise, mais « savons » et « savonnerie » ne comptent pas. Il ne veut que les noms des fichiers. Écris la commande, puis essaie-la dans ton dépôt `kara-git-grep`.
+
+<Solution>
+
+```bash
+git grep -l -i -w savon v1.0 -- '*.md'
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+v1.0:catalogue.md
+v1.0:pages/accueil.md
+```
+
+Raisonnement : `-l` ne garde que les noms, `-i` accepte « Savon », et `-w` écarte « savons » et « savonnerie ». `v1.0` fait chercher dans la version marquée. Enfin, `-- '*.md'` limite aux fichiers Markdown, `pages/` compris, grâce aux guillemets. `pages/savonnerie.md` n'apparaît pas : il ne contient que « savonnerie ».
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git grep "motif"` cherche dans les fichiers suivis, dans leur état actuel. Il laisse de côté `.git/`, les fichiers non suivis et les fichiers ignorés.
+- `-n` ajoute le numéro de ligne, `-i` ignore la casse, `-w` exige un mot entier. `-c` compte, `-l` liste les fichiers.
+- Après `--`, un pathspec entre guillemets limite la recherche : `-- '*.md'` vise tous les fichiers `.md`, sous-dossiers compris.
+- `git grep "motif" v1.0` cherche dans une version passée (tag ou hash), sans toucher à tes fichiers.
+- `--untracked` ajoute les fichiers non suivis ; hors d'un dépôt, garde `grep -r`.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="fatal: not a git repository">
+
+**Symptôme :** Git répond `fatal: not a git repository (or any of the parent directories): .git` (relevé le 26 décembre 2026).
+
+**Correction :** Entre d'abord dans le dépôt de la leçon, par exemple `cd ~/kara-bisect`. Chaque leçon a le sien, avec le nom que tu as choisi.
+
+**À relire :** la leçon 8.5 (git grep).
+
+</Erreur>
+
+<Erreur titre="Un hash recopié de la leçon ne marche pas">
+
+**Symptôme :** Git ne connaît pas le commit `324ba5a` de la leçon, ou `git show ^298a33b` n'affiche rien.
+
+**Correction :** Prends le hash affiché chez toi par `git log --oneline`, `git blame` ou `git reflog`. Recopie-le sans le ^ de `git blame`.
+
+**À relire :** la leçon 8.1 (le ^ du commit de départ).
+
+</Erreur>
+
+<Erreur titre="fatal: ambiguous argument 'produits.md'">
+
+**Symptôme :** Git affiche ce message pour un fichier absent du disque, ou une branche supprimée (relevé le 26 décembre 2026).
+
+**Correction :** Pour un fichier, écris `--` avant son nom, et `--follow` s'il a été renommé. Pour une branche, cherche son dernier commit avec `git reflog`.
+
+**À relire :** la leçon 8.3 (exemple 2) et la leçon 8.4 (« Filtrer par fichier »).
+
+</Erreur>
+
+<Erreur titre="La recherche ne trouve rien, alors que le texte est là">
+
+**Symptôme :** `git grep` ou `git log` n'affiche rien, ou oublie un fichier.
+
+**Correction :** Ajoute `--untracked` pour un fichier non suivi[^doc-git-grep], des guillemets au pathspec (`'*.md'`), ou `-i` pour les majuscules. Avec `-S`, essaie `-G`.
+
+**À relire :** la leçon 8.4 (-S et -G) et la leçon 8.5 (git grep).
+
+</Erreur>
+
+<Resume>
+
+- `git blame <fichier>` donne le dernier commit de chaque ligne. `-L 3,4` vise quelques lignes, `-w` ignore les espaces, et `git show <hash>` ouvre le commit.
+- `git bisect start`, `git bisect bad`, puis `git bisect good <commit>` ouvrent une recherche par moitiés. Tu testes, puis tu réponds `good` ou `bad`.
+- `git bisect run <script>` automatise : code 0 pour bon, 1 pour mauvais, 125 pour sauter. Termine toujours par `git bisect reset`.
+- `git reflog` liste les mises à jour de `HEAD`, la plus récente en haut. `HEAD@{n}` est la n-ième position précédente.
+- Après un `reset --hard` ou un `branch -D`, `git branch <nom> <hash>` redonne un nom au commit. Récupère vite : le reflog est local et ses entrées expirent.
+- `git log --author`, `--since`, `--until` et `--grep` filtrent les commits sur leur auteur, leur date et leur message.
+- `git log -S "texte"` trouve les commits qui ajoutent ou retirent un texte ; `-G` trouve ceux dont une ligne changée contient le motif.
+- `git log -- <fichier>` limite la liste à un fichier, et `--follow` le suit après un renommage. `--stat`, `-p` et `--format` règlent l'affichage.
+- `git show <commit>:<fichier>` affiche un fichier tel qu'il était dans ce commit, sans toucher à tes fichiers.
+- `git grep -n "motif"` cherche dans les fichiers suivis seulement. Ajoute `v1.0` pour une version passée, et `-- '*.md'` pour viser des fichiers.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **bisect** | bissection (traduction française de la documentation de Git) ; `git bisect` | Session de recherche du premier commit qui a changé un comportement, en coupant l'historique en deux à chaque test (`git bisect start`, `good`, `bad`, `run`, `reset`) | « baï-sèkt » |
+| **blame** | fichier annoté (Pro Git en français) | Commande Git (`git blame <fichier>`) qui affiche, pour chaque ligne d'un fichier, le dernier commit qui l'a modifiée, son auteur et sa date ; un `^` devant le hash marque une ligne du premier commit du dépôt, jamais modifiée depuis | « bléïm » |
+| **code de sortie** | *exit code*, *exit status* | Entier qu'un programme renvoie au shell en se terminant : `0` pour un succès, une autre valeur pour un échec ; il se fixe avec `sys.exit()` en Python, avec `exit` dans un script shell, et `$?` l'affiche | — |
+| **committer** | validateur (Pro Git en français) | Personne qui a enregistré un commit dans Git ; elle peut différer de l'auteur, qui a fait le travail (`git commit --author`) | « ko-mi-teur » |
+| **detached HEAD** | HEAD détaché | État où `HEAD` désigne directement un commit, et non le nom d'une branche (pendant un bisect ou un rebase, par exemple) ; un commit fait dans cet état n'avance aucune branche | « di-tatcht hèd » |
+| **fichier suivi** | *tracked file* | Fichier que Git connaît : présent dans le dernier commit ou ajouté depuis avec `git add` ; `.gitignore` n'a plus d'effet sur lui | — |
+| **motif** | *pattern* (« pa-teurne ») | Texte que l'on cherche avec `grep`, `git grep` ou une regex : un mot simple (`karité`) ou une forme plus générale (`r"\d{4}"`, quatre chiffres) | — |
+| **pathspec** | motif de chemin | Motif qui limite les chemins traités par une commande Git (`git add`, `git grep`, `git diff`), souvent placé après `--` : un dossier (`pages/`) ou un motif avec jokers (`'*.md'`), dont le `*` traverse les dossiers | « pass-spèk » |
+| **pickaxe** | la pioche, l'option `-S` | Surnom de l'option `-S` de `git log`, qui trouve les commits qui ajoutent ou retirent un texte donné ; la doc de Git emploie aussi le mot pour `-G` | « pik-aks » |
+| **premier mauvais commit** | *first bad commit* | Commit qui introduit le comportement cherché : il l'a, et le commit juste avant lui ne l'a pas ; c'est celui que `git bisect` désigne à la fin (il peut y en avoir plusieurs dans un historique) | — |
+| **recherche dichotomique** | *binary search*, recherche binaire, recherche par dichotomie | Méthode de recherche qui divise par deux, à chaque étape, l'ensemble où l'on cherche | — |
+| **reflog** | journal des références (Pro Git en français), *reference log* | Journal local où Git note chaque mise à jour de `HEAD` et des branches ; `git reflog` l'affiche et `HEAD@{n}` désigne la n-ième position précédente. Ses entrées expirent | « ref-log » |
+| **untracked** | non suivi | Se dit d'un fichier présent dans le dossier du dépôt que Git ne suit pas encore : absent du dernier commit et jamais ajouté avec `git add` (`??` dans `git status -s`, `U` dans VS Code) | « eun-trakt » |
+| **working tree** | répertoire de travail, *working directory* | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » |
+
+</Vocabulaire>
+
+[^doc-git-commit]: Git / Software Freedom Conservancy, [« Git - git-commit Documentation », version 2.53.0](https://git-scm.com/docs/git-commit/2.53.0) (anglais), consultée le 26 décembre 2026.
+
+[^doc-git-blame-2-53]: Git / Software Freedom Conservancy, [« Git - git-blame Documentation », version 2.53.0](https://git-scm.com/docs/git-blame/2.53.0) (anglais), consultée le 26 décembre 2026.
+
+[^doc-git-blame-2-56]: Git / Software Freedom Conservancy, [« Git - git-blame Documentation », version 2.56.0](https://git-scm.com/docs/git-blame/2.56.0) (anglais), consultée le 26 décembre 2026.
+
+[^pro-git-deboguer]: Scott Chacon et Ben Straub (Pro Git), [« Git - Déboguer avec Git »](https://git-scm.com/book/fr/v2/Utilitaires-Git-D%C3%A9boguer-avec-Git) (français), consultée le 26 décembre 2026.
+
+[^wiktionnaire-blame]: Wiktionnaire, [« blame — Wiktionnaire, le dictionnaire libre »](https://fr.wiktionary.org/wiki/blame) (français), consultée le 26 décembre 2026.
+
+[^pro-git-commandes-debogage]: Scott Chacon et Ben Straub (Pro Git), [« Git - Débogage »](https://git-scm.com/book/fr/v2/Commandes-Git-D%C3%A9bogage) (français), consultée le 26 décembre 2026.
+
+[^doc-git-log]: Git / Software Freedom Conservancy, [« Git - git-log Documentation », version 2.53.0](https://git-scm.com/docs/git-log/2.53.0) (anglais), consultée le 26 décembre 2026.
+
+[^pro-git-debugging-en]: Scott Chacon et Ben Straub (Pro Git), [« Git - Debugging with Git »](https://git-scm.com/book/en/v2/Git-Tools-Debugging-with-Git) (anglais), consultée le 26 décembre 2026.
+
+[^doc-git-show]: Git / Software Freedom Conservancy, [« Git - git-show Documentation », version 2.53.0](https://git-scm.com/docs/git-show/2.53.0) (anglais), consultée le 26 décembre 2026.
+
+[^atlassian-git-blame-fr]: Atlassian, [« Git blame | Tutoriel Git d’Atlassian »](https://www.atlassian.com/fr/git/tutorials/inspecting-a-repository/git-blame) (français), consultée le 26 décembre 2026.
+
+[^doc-git-bisect]: Git Project, [« Git - git-bisect Documentation », version 2.52.0, valable jusqu'à 2.54.1](https://git-scm.com/docs/git-bisect/2.52.0) (anglais), consultée le 26 décembre 2026.
+
+[^git-bisect-lk2009]: Christian Couder (Git Project), [« Git - git-bisect-lk2009 Documentation »](https://git-scm.com/docs/git-bisect-lk2009) (anglais), consultée le 26 décembre 2026.
+
+[^doc-git-bisect-fr]: Git Project (traduction française), [« Git - git-bisect Documentation »](https://git-scm.com/docs/git-bisect/fr) (français), consultée le 26 décembre 2026.
+
+[^doc-gitglossary]: Git Project, [« Git - gitglossary Documentation », version 2.53.0](https://git-scm.com/docs/gitglossary/2.53.0) (anglais), consultée le 26 décembre 2026.
+
+[^git-notes-2-36]: Git Project, [« Git 2.36 Release Notes »](https://github.com/git/git/blob/master/Documentation/RelNotes/2.36.0.adoc) (anglais), consultée le 26 décembre 2026.
+
+[^pro-git-recuperation]: Scott Chacon et Ben Straub (Pro Git), [« Git - Maintenance et récupération de données »](https://git-scm.com/book/fr/v2/Les-tripes-de-Git-Maintenance-et-r%C3%A9cup%C3%A9ration-de-donn%C3%A9es) (français), consultée le 26 décembre 2026.
+
+[^doc-git-reflog]: Git Project, [« Git - git-reflog Documentation »](https://git-scm.com/docs/git-reflog/2.51.1) (anglais, version 2.51.1, valable pour Git 2.53 et 2.54), consultée le 26 décembre 2026.
+
+[^pro-git-selection]: Scott Chacon et Ben Straub (Pro Git), [« Git - Sélection des versions »](https://git-scm.com/book/fr/v2/Utilitaires-Git-S%C3%A9lection-des-versions) (français), consultée le 26 décembre 2026.
+
+[^doc-git-branch]: Git Project, [« Git - git-branch Documentation »](https://git-scm.com/docs/git-branch/2.51.0) (anglais, version 2.51.0, valable pour Git 2.53), consultée le 26 décembre 2026.
+
+[^doc-gitrevisions]: Git / Software Freedom Conservancy, [« Git - gitrevisions Documentation », version 2.42.0](https://git-scm.com/docs/gitrevisions/2.42.0) (anglais), consultée le 26 décembre 2026.
+
+[^pro-git-reset]: Scott Chacon et Ben Straub (Pro Git), [« Git - Reset démystifié »](https://git-scm.com/book/fr/v2/Utilitaires-Git-Reset-d%C3%A9mystifi%C3%A9) (français), consultée le 23 décembre 2026.
+
+[^doc-git-gc]: Git Project, [« Git - git-gc Documentation »](https://git-scm.com/docs/git-gc/2.52.0) (anglais, version 2.52.0, valable pour Git 2.53), consultée le 26 décembre 2026.
+
+[^pro-git-historique]: Scott Chacon et Ben Straub (Pro Git), [« Git - Visualiser l'historique des validations »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Visualiser-l%E2%80%99historique-des-validations) (français), consultée le 23 décembre 2026.
+
+[^pro-git-recherche]: Scott Chacon et Ben Straub (Pro Git), [« Git - Recherche »](https://git-scm.com/book/fr/v2/Utilitaires-Git-Recherche) (français), consultée le 26 décembre 2026.
+
+[^pro-git-searching]: Scott Chacon et Ben Straub (Pro Git), [« Git - Searching »](https://git-scm.com/book/en/v2/Git-Tools-Searching) (anglais), consultée le 26 décembre 2026.
+
+[^doc-git-config]: Git / Software Freedom Conservancy, [« Git - git-config Documentation », version 2.53.0](https://git-scm.com/docs/git-config/2.53.0) (anglais), consultée le 26 décembre 2026.
+
+[^gnu-grep-files]: Free Software Foundation, [« File and Directory Selection (GNU Grep 3.12) »](https://www.gnu.org/software/grep/manual/html_node/File-and-Directory-Selection.html) (anglais), consultée le 18 décembre 2026.
+
+[^doc-git-grep]: Git / Software Freedom Conservancy, [« Git - git-grep Documentation », version 2.45.0, valable jusqu'à 2.54.1](https://git-scm.com/docs/git-grep/2.45.0) (anglais), consultée le 26 décembre 2026.

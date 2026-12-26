@@ -1,0 +1,331 @@
+<Notion id="reflog" titre="Récupérer un travail perdu : reflog">
+
+À Lomé, Koffi relit le site de la coopérative de karité de Kara. Il croit que les horaires du marché sont faux. Il efface donc son dernier commit avec `git reset --hard HEAD~1`. Le lendemain, la présidente de la coopérative l'appelle : les horaires étaient justes. Koffi tape `git log --oneline`, et le commit n'y est plus. Le fichier `horaires.md` a disparu du disque.
+
+Le travail est-il perdu ? Pas encore. Git garde une trace de chaque endroit où tu es passé. Cette leçon t'apprend à la lire.
+
+### Prépare ton dépôt d'essai
+
+Crée un dépôt neuf, `kara-reflog`, dans ton dossier personnel. Il contient trois commits, comme celui de Koffi.
+
+```bash
+cd ~
+git init -b main kara-reflog
+cd kara-reflog
+echo "# Coopérative de karité de Kara" > README.md
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+git add README.md catalogue.md
+git commit -m "Site de la coopérative de Kara"
+echo "Savon au karité : 800 FCFA" >> catalogue.md
+git add catalogue.md
+git commit -m "Ajout du savon au catalogue"
+echo "Marché de Kara : samedi, de 7 h à 13 h" > horaires.md
+git add horaires.md
+git commit -m "Horaires du marché"
+git log --oneline
+```
+
+Git affiche quelques lignes à chaque commit. La dernière commande montre l'historique. Sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
+91615ff (HEAD -> main) Horaires du marché
+4583ee9 Ajout du savon au catalogue
+5ae7fa5 Site de la coopérative de Kara
+```
+
+Chez toi, les hash seront différents, et les commits porteront ton nom, ton adresse et ta date. Les prix et les horaires sont inventés pour l'exemple. Si le dossier `kara-reflog` existe déjà, choisis un autre nom, comme `kara-reflog-2`, et garde-le pour toute la leçon.
+
+### Pourquoi le commit semble perdu
+
+Tu sais qu'une branche est une simple étiquette posée sur un commit. `git log` part de cette étiquette et remonte de parent en parent. Après le reset, `main` est posée sur `4583ee9`, le commit d'avant. Plus aucune branche ne mène au commit des horaires. `git log` ne peut donc plus le trouver[^pro-git-recuperation].
+
+Pourtant, le commit existe encore dans la base de Git. Il n'est plus accessible par un nom de branche, c'est tout. Pour le retrouver, il te faut son hash. Et tu ne l'as sans doute pas noté.
+
+### Le journal des déplacements
+
+Git tient un journal à part, que tu n'as encore jamais regardé. Chaque fois que Git met `HEAD` à jour, il y ajoute une ligne. Il le fait même si `HEAD` reste sur le même commit. C'est le cas à chaque commit et à chaque changement de branche[^pro-git-recuperation]. Un reset ou une fusion y laissent aussi leur ligne, comme tu le verras dans les sorties. Chaque branche a aussi son propre journal : il note quand son bout a bougé, dans ton dépôt local[^doc-git-reflog].
+
+Ce journal s'appelle le **reflog** (prononcé « ref-log »), de l'anglais *reference log*. Pro Git en français dit « journal des références ». Git le garde pour les derniers mois, en arrière-plan[^pro-git-selection]. Dans un dépôt normal, il est en général activé par défaut : tu n'as rien à régler[^doc-git-branch]. Il est rangé dans le dossier caché `.git/logs/`[^pro-git-recuperation].
+
+Pense au journal des appels de ton téléphone. Tu as supprimé un contact par erreur. Son numéro reste pourtant dans la liste des appels récents. Tu peux l'enregistrer de nouveau sous un nom. Le reflog joue ce rôle : le commit n'a plus de nom de branche, mais son hash reste dans le journal.
+
+L'image a trois limites, que tu retrouveras plus bas. Le journal d'appels reste sur ton téléphone. Il s'efface au bout d'un temps. Et un appel qui n'a jamais eu lieu n'y figure pas.
+
+### Lire git reflog
+
+`git reflog`, sans rien d'autre, montre le journal de `HEAD`[^doc-git-reflog]. La ligne la plus récente est en haut. Chaque ligne a quatre parties :
+
+| Partie | Exemple | Sens |
+| --- | --- | --- |
+| Hash court | `91615ff` | Le commit où était `HEAD` à ce moment |
+| Position | `HEAD@{1}` | Le nombre de mises à jour de `HEAD` depuis ce moment |
+| Action | `commit:`, `reset:` | Ce qui a mis `HEAD` à jour |
+| Détail | `Horaires du marché`, `moving to HEAD~1` | Le message du commit, ou le détail de l'action |
+
+Sur certaines lignes, tu verras aussi `(HEAD -> main)`, comme dans `git log`. Cette mention marque le commit où se trouve `main` aujourd'hui. Elle s'affiche sur chaque ligne qui porte ce hash : `HEAD` n'est pas à deux endroits.
+
+`HEAD@{0}` est la position actuelle. `HEAD@{2}` veut dire « là où était `HEAD` il y a deux déplacements »[^doc-git-reflog]. Le nombre entre accolades compte donc les positions précédentes[^doc-gitrevisions].
+
+Tu peux écrire `HEAD@{1}` partout où Git attend un commit. Par exemple, `git show HEAD@{1}` affiche ce commit[^pro-git-selection]. `git reflog` accepte aussi les options de `git log`[^doc-git-reflog]. Ainsi, `git reflog -3` montre seulement les trois lignes les plus récentes.
+
+Attention, les numéros glissent, comme ceux du stash. Chaque nouveau déplacement devient `HEAD@{0}` et repousse les autres d'un cran. Pour nommer un commit, préfère donc son hash : lui ne bouge pas.
+
+Un détail de lecture : quand tu changes de branche, la ligne dit `checkout: moving from main to page-galerie`. Git écrit `checkout` même si tu as tapé `git switch` (constaté le 26 décembre 2026). Dans le terminal Ubuntu, tape `HEAD@{1}` tel quel. Sous PowerShell de Windows, les accolades sont spéciales : écris `"HEAD@{1}"` entre guillemets[^pro-git-selection].
+
+### Redonner un nom au commit
+
+Une fois le hash trouvé, il suffit de reposer une étiquette dessus. `git branch recup-horaires 91615ff` crée une branche `recup-horaires` sur ce commit. Le commit est de nouveau accessible par un nom de branche[^pro-git-recuperation]. Cette commande ne te fait pas changer de branche : tu restes sur `main`[^doc-git-branch].
+
+Il reste à remettre `main` sur ce commit. Ici, `main` est juste derrière `recup-horaires`. Un `git merge recup-horaires` fait donc un fast-forward, comme dans la leçon « Fusionner deux branches ». Ensuite, `git branch -d recup-horaires` retire l'étiquette devenue inutile.
+
+![Schéma de la situation après git reset --hard HEAD~1. En haut, trois commits en ligne : 5ae7fa5, 4583ee9 et 91615ff. L'étiquette main avec HEAD est sur 4583ee9. Le commit 91615ff est dessiné en pointillés, avec la mention « aucune branche ». Au milieu, le reflog de HEAD, ligne la plus récente en haut : position 0, reset vers 4583ee9 ; position 1, commit Horaires vers 91615ff ; position 2, commit Savon vers 4583ee9 ; position 3, premier commit vers 5ae7fa5. Une flèche part de la ligne de la position 1, encadrée, vers le commit 91615ff. En bas, la commande git branch recup-horaires 91615ff redonne un nom à ce commit.](./assets/reflog-schema.svg)
+
+<Exemple titre="Exemple 1 : retrouver un commit après git reset --hard">
+
+Fais comme Koffi. Va d'abord dans ton dépôt d'essai, ou dans le dossier au nom que tu as choisi. `git status` doit afficher `nothing to commit, working tree clean`. Sinon, arrête-toi : fais d'abord un commit, ou un `git stash`, car `--hard` effacerait ces modifications. Puis le reset efface le commit des horaires de `main`.
+
+```bash
+cd ~/kara-reflog
+git status
+git reset --hard HEAD~1
+git log --oneline
+cat horaires.md
+git reflog
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+On branch main
+nothing to commit, working tree clean
+HEAD is now at 4583ee9 Ajout du savon au catalogue
+4583ee9 (HEAD -> main) Ajout du savon au catalogue
+5ae7fa5 Site de la coopérative de Kara
+cat: horaires.md: No such file or directory
+4583ee9 (HEAD -> main) HEAD@{0}: reset: moving to HEAD~1
+91615ff HEAD@{1}: commit: Horaires du marché
+4583ee9 (HEAD -> main) HEAD@{2}: commit: Ajout du savon au catalogue
+5ae7fa5 HEAD@{3}: commit (initial): Site de la coopérative de Kara
+```
+
+`git log` ne voit plus que deux commits, et le fichier a disparu. Le reflog, lui, raconte toute l'histoire, de bas en haut. Il montre le premier commit, le savon, les horaires, puis le reset. La ligne `HEAD@{1}` donne le hash cherché : `91615ff`. Chez toi, prends le hash de ta ligne `HEAD@{1}`.
+
+Vérifie le commit, puis redonne-lui un nom et ramène `main` dessus :
+
+```bash
+git log --oneline -1 HEAD@{1}
+git branch recup-horaires 91615ff
+git merge recup-horaires
+git branch -d recup-horaires
+cat horaires.md
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+91615ff Horaires du marché
+Updating 4583ee9..91615ff
+Fast-forward
+ horaires.md | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 horaires.md
+Deleted branch recup-horaires (was 91615ff).
+Marché de Kara : samedi, de 7 h à 13 h
+```
+
+La fusion annonce `Fast-forward` : `main` avance jusqu'à `91615ff`, sans nouveau commit. Le fichier `horaires.md` est revenu avec son contenu. Un nouveau `git reflog` aurait maintenant cinq lignes, avec `merge recup-horaires: Fast-forward` en haut.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : retrouver une branche supprimée avec git branch -D">
+
+Aïcha crée la branche `page-galerie` et y fait un commit. De retour sur `main`, elle croit que c'est un vieil essai et veut la supprimer.
+
+```bash
+cd ~/kara-reflog
+git switch -c page-galerie
+echo "Photos du marché de Kara" > galerie.md
+git add galerie.md
+git commit -m "Galerie photos du marché"
+git switch main
+git branch -d page-galerie
+git status
+git branch -D page-galerie
+```
+
+Sortie relevée le 26 décembre 2026 (extrait, sans les lignes du commit) :
+
+```text
+Switched to a new branch 'page-galerie'
+…
+Switched to branch 'main'
+error: the branch 'page-galerie' is not fully merged
+hint: If you are sure you want to delete it, run 'git branch -D page-galerie'
+hint: Disable this message with "git config set advice.forceDeleteBranch false"
+On branch main
+nothing to commit, working tree clean
+Deleted branch page-galerie (was 7a1c10d).
+```
+
+`-d` refuse, car le commit de la galerie n'est pas dans `main`, la branche où elle se trouve. `-D` force la suppression : l'étiquette `page-galerie` disparaît. Son propre reflog part avec elle[^doc-git-branch]. La dernière ligne donne déjà le hash, entre parenthèses. Mais Aïcha ne l'a pas noté. Elle cherche dans le reflog de `HEAD` :
+
+```bash
+git reflog -3
+git reflog show page-galerie
+git branch page-galerie 7a1c10d
+git log --oneline -2 page-galerie
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+91615ff (HEAD -> main) HEAD@{0}: checkout: moving from page-galerie to main
+7a1c10d HEAD@{1}: commit: Galerie photos du marché
+91615ff (HEAD -> main) HEAD@{2}: checkout: moving from main to page-galerie
+fatal: ambiguous argument 'page-galerie': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+7a1c10d (page-galerie) Galerie photos du marché
+91615ff (HEAD -> main) Horaires du marché
+```
+
+Le reflog de la branche n'existe plus : `git reflog show page-galerie` échoue. Mais Aïcha était sur `page-galerie` quand elle a fait son commit. Le reflog de `HEAD` l'a donc noté, en `HEAD@{1}`. `git branch page-galerie 7a1c10d` recrée la branche sous son ancien nom, avec son commit. Chez toi, prends le hash de ta ligne `commit: Galerie photos du marché`.
+
+La prochaine fois, avant un `-D`, Aïcha lancera `git log --oneline main..page-galerie`, vu dans la leçon sur les branches. Il liste ce que la suppression rendrait inaccessible.
+
+</Exemple>
+
+### Les limites du reflog
+
+D'abord, le travail non enregistré dans un commit n'y est pas. Le reflog note des positions de commits. Une modification jamais enregistrée dans un commit n'a pas de ligne dans le reflog. Si `--hard` l'écrase, le reflog ne peut pas te la rendre. C'est l'un des très rares cas où Git détruit vraiment des données[^pro-git-reset].
+
+Ensuite, le reflog reste sur ton PC. Le reflog ne garde que ce que tu as fait dans ton dépôt. Une copie du dépôt sur un autre PC a son propre reflog[^pro-git-selection]. Au départ, il ne contient qu'une ligne, `clone: from …` (constaté le 26 décembre 2026). Rien de ce que tu as fait sur ton PC n'y figure. Celui de Koffi ne peut pas sauver un commit qu'Aïcha a effacé chez elle.
+
+Enfin, ses entrées expirent. Par défaut, Git retire les entrées de plus de 90 jours. Les entrées vers un commit sorti de sa branche partent plus tôt, après 30 jours[^doc-git-reflog]. C'est justement le cas d'un commit effacé par un reset. Ces jours se comptent depuis la date de la ligne, pas depuis le reset. Pour un vieux commit, il reste peut-être peu de temps.
+
+Ce ménage est fait par `git gc`, que Git lance tout seul quand le dépôt a beaucoup grossi. `git gc` fait très attention à garder les commits que le reflog cite encore. Une fois l'entrée partie, un commit sans branche n'est plus protégé : `git gc` peut alors le supprimer[^doc-git-gc].
+
+La conclusion est simple : récupère tout de suite, et pas dans trois semaines. Le reflog est un filet de secours, pas une sauvegarde.
+
+<Erreur titre="Le reflog ne montre pas ma modification">
+
+**Symptôme :** Koffi a changé le prix du beurre dans `catalogue.md`, sans faire de commit. Il tape `git reset --hard HEAD` pour annuler autre chose. Le prix revient à 2 500 FCFA. Dans `git reflog -2`, il ne trouve que ceci (sortie relevée le 26 décembre 2026) :
+
+```text
+91615ff (HEAD -> main) HEAD@{0}: reset: moving to HEAD
+91615ff (HEAD -> main) HEAD@{1}: checkout: moving from page-equipe to main
+```
+
+**Cause :** Sa modification n'a jamais été dans un commit, ni même passée par `git add`. Elle n'a donc aucune ligne dans le reflog. `--hard` a écrasé le fichier, et rien n'a pu être récupéré[^pro-git-reset].
+
+**Correction :** Il n'y a rien à récupérer par le reflog : Koffi retape le prix. La prochaine fois, il lancera `git status` avant tout `--hard`. S'il voit un fichier modifié qu'il veut garder, il fera d'abord un commit, ou un `git stash`.
+
+</Erreur>
+
+<Erreur titre="La branche récupérée pointe sur le mauvais commit">
+
+**Symptôme :** Koffi efface par erreur son commit « Ajout de la pommade » avec un reset. `git reflog -2` le montre en `HEAD@{1}`. Il fait d'abord un autre commit, « Page contact ». Puis il tape `git branch recup HEAD@{1}`. Mais `git log --oneline -1 recup` affiche `91615ff (recup) Horaires du marché`, pas la pommade (relevé le 26 décembre 2026).
+
+**Cause :** Le commit « Page contact » est devenu `HEAD@{0}` et a repoussé les autres d'un cran. `HEAD@{1}` désigne maintenant la position juste après le reset. La pommade est passée en `HEAD@{2}`.
+
+**Correction :** Relis le reflog juste avant d'agir, et donne le hash plutôt que `HEAD@{n}`. Koffi relance `git reflog -3` (sortie relevée le 26 décembre 2026) :
+
+```text
+fa933ee (HEAD -> main) HEAD@{0}: commit: Page contact
+91615ff (recup) HEAD@{1}: reset: moving to HEAD~1
+595c853 HEAD@{2}: commit: Ajout de la pommade
+```
+
+La pommade est en `595c853`. La branche `recup` pointe sur `91615ff`, un commit déjà dans `main` : `-d` la supprime sans rien perdre.
+
+```bash
+git branch -d recup
+git branch recup 595c853
+```
+
+Dans un cas réel, prends le hash de ta ligne `commit:` du commit perdu. Pour remettre la pommade dans `main`, fusionne ensuite `recup`, comme dans la leçon « Fusionner deux branches ». Cette fois, Git crée un merge commit, car `main` a avancé. Il ouvre ton éditeur pour le message de fusion : garde-le, enregistre et quitte.
+
+</Erreur>
+
+<MiniExercice id="reflog-1">
+
+Voici le reflog de Koffi à la fin de l'exemple 1 (relevé le 26 décembre 2026) :
+
+```text
+91615ff (HEAD -> main) HEAD@{0}: merge recup-horaires: Fast-forward
+4583ee9 HEAD@{1}: reset: moving to HEAD~1
+91615ff (HEAD -> main) HEAD@{2}: commit: Horaires du marché
+4583ee9 HEAD@{3}: commit: Ajout du savon au catalogue
+5ae7fa5 HEAD@{4}: commit (initial): Site de la coopérative de Kara
+```
+
+1. Quelle ligne montre le moment où le commit des horaires est sorti de `main` ?
+2. Sur quel commit était `HEAD` à la position `HEAD@{1}` ?
+3. Sans rien faire d'autre, vers quel commit pointerait `git branch test HEAD@{2}` ?
+
+<Solution>
+
+1. La ligne `HEAD@{1}`, `reset: moving to HEAD~1` : c'est le reset de Koffi.
+2. Sur `4583ee9`, le commit du savon. Le hash d'une ligne est la position de `HEAD` juste après l'action.
+3. Vers `91615ff`, « Horaires du marché ». Depuis l'exemple, la fusion a ajouté une ligne en haut. La ligne des horaires est donc passée de `HEAD@{1}` à `HEAD@{2}`. C'est pour cela qu'on préfère le hash.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="reflog-2">
+
+Dans ton dépôt `kara-reflog` (ou le nom que tu as choisi), sur `main`, fais l'expérience d'Aïcha avec une nouvelle branche. Crée `page-equipe`, avec un commit qui ajoute `equipe.md`. Reviens sur `main`, lance `git status`, puis supprime `page-equipe` avec `-D`. Enfin, retrouve-la avec le reflog et recrée-la sous le même nom. Écris toutes les commandes, dans l'ordre.
+
+<Solution>
+
+```bash
+cd ~/kara-reflog
+git switch -c page-equipe
+echo "L’équipe de la coopérative de Kara" > equipe.md
+git add equipe.md
+git commit -m "Page de l’équipe"
+git switch main
+git status
+git branch -D page-equipe
+git reflog -3
+git branch page-equipe 862a2de
+git log --oneline -2 page-equipe
+```
+
+`git reflog -3` affichait ceci (relevé le 26 décembre 2026) :
+
+```text
+91615ff (HEAD -> main) HEAD@{0}: checkout: moving from page-equipe to main
+862a2de HEAD@{1}: commit: Page de l’équipe
+91615ff (HEAD -> main) HEAD@{2}: checkout: moving from main to page-equipe
+```
+
+Raisonnement : le commit a été fait pendant que `HEAD` était sur `page-equipe`. Le reflog de `HEAD` le garde donc en `HEAD@{1}`, même après le `-D`. Ton hash sera différent de `862a2de` : prends celui de ta ligne `commit: Page de l’équipe`. La dernière commande doit montrer ce commit en haut, avec `(page-equipe)`, puis `Horaires du marché` avec `(HEAD -> main)`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le reflog note chaque mise à jour de `HEAD` et de tes branches. `git reflog` l'affiche, la plus récente en haut.
+- `HEAD@{n}` est la n-ième position précédente ; les numéros glissent, alors préfère le hash.
+- Après un `reset --hard` ou un `branch -D` : `git reflog`, puis `git branch <nom> <hash>` pour redonner un nom au commit.
+- Le reflog ne garde rien du travail non enregistré dans un commit. Il reste sur ton PC et ses entrées expirent : récupère tout de suite.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **reflog** | journal des références (Pro Git en français), *reference log* | Journal local où Git note chaque mise à jour de `HEAD` et des branches (`git reflog`, `HEAD@{n}`) | « ref-log » |
+
+</Vocabulaire>
+
+[^pro-git-recuperation]: Scott Chacon et Ben Straub (Pro Git), [« Git - Maintenance et récupération de données »](https://git-scm.com/book/fr/v2/Les-tripes-de-Git-Maintenance-et-r%C3%A9cup%C3%A9ration-de-donn%C3%A9es) (français), consultée le 26 décembre 2026.
+[^doc-git-reflog]: Git Project, [« Git - git-reflog Documentation »](https://git-scm.com/docs/git-reflog/2.51.1) (anglais, version 2.51.1, valable pour Git 2.53 et 2.54), consultée le 26 décembre 2026.
+[^pro-git-selection]: Scott Chacon et Ben Straub (Pro Git), [« Git - Sélection des versions »](https://git-scm.com/book/fr/v2/Utilitaires-Git-S%C3%A9lection-des-versions) (français), consultée le 26 décembre 2026.
+[^doc-git-branch]: Git Project, [« Git - git-branch Documentation »](https://git-scm.com/docs/git-branch/2.51.0) (anglais, version 2.51.0, valable pour Git 2.53), consultée le 26 décembre 2026.
+[^doc-gitrevisions]: Git / Software Freedom Conservancy, [« Git - gitrevisions Documentation », version 2.42.0](https://git-scm.com/docs/gitrevisions/2.42.0) (anglais), consultée le 26 décembre 2026.
+[^pro-git-reset]: Scott Chacon et Ben Straub (Pro Git), [« Git - Reset démystifié »](https://git-scm.com/book/fr/v2/Utilitaires-Git-Reset-d%C3%A9mystifi%C3%A9) (français), consultée le 23 décembre 2026.
+[^doc-git-gc]: Git Project, [« Git - git-gc Documentation »](https://git-scm.com/docs/git-gc/2.52.0) (anglais, version 2.52.0, valable pour Git 2.53), consultée le 26 décembre 2026.
