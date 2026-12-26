@@ -463,10 +463,10 @@ Même méthode en parallèle. Traces dans `fabrication/00-fondations/02-outils/1
 - Glossaire : la phrase ajoutée à la définition de `workflow` (module passé de 4.6 à 0.2) est gardée par défaut.
 - Chapitre 8 de 0.2 : sur téléphone, le titre « l'option -L » se coupe entre « - » et « L » (cosmétique, non corrigé).
 - Chapitre 6 de 0.2 : décorations `(HEAD -> main)` absentes de certaines sorties, domaine d'apparence réelle `kara-karite.tg` dans les exemples et dans l'e-mail de `ex26` (les chapitres suivants utilisent `@example.com`).
-- Module 0.1 : `contenu.py 0.1` signale 9 bloquants sous Python 3.15 (cible 3.14), non traités.
+- Module 0.1 : les sorties du cours sont celles de Python 3.14 (corrigées le 26 décembre 2026) ; sous une autre version, `contenu.py --executer` signale encore des différences. Contrôler avec Python 3.14, sans environnement virtuel pour le chapitre 19.
+- Workflow « Vérifier le contenu » (26 décembre 2026) : Python 3.14, actions en `@v7`, exercices répartis sur 8 machines en parallèle ; une étape rouge n'arrête plus les suivantes.
 - **Non commité** (26 décembre 2026) : les nouvelles pages de `fabrication/pages/`, qui attendent la décision de licence, et `package-lock.json` à la racine.
 - **Chapitre 10 de 0.2, points signalés et non traités :**
-  - `.github/workflows/verifier.yml` utilise encore `checkout@v4` et `setup-python@v5`, alors que le cours enseigne `@v7` ;
   - module 0.1, chapitre 19, vers la ligne 905 : « Par défaut, Ruff vérifie surtout `E` et `F` » est faux avec Ruff 0.17.6 ;
   - PyYAML 6.0.2 se compile à l'installation sous Python 3.14 sur Linux ; une version 6.0.3 ou plus l'éviterait ;
   - le texte du bouton qui active Actions dans un fork n'est dans aucune page lue.
