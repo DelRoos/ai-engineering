@@ -1,0 +1,57 @@
+#!/usr/bin/expect -f
+# Relevé complet de la leçon cle-ssh, dans l'ordre de la leçon.
+# Clé d'essai créée dans le dossier temporaire (HOME du relevé), jamais dans le vrai ~/.ssh.
+# Aucune connexion réseau, aucune connexion à github.com.
+set timeout 20
+set S [lindex $argv 0]
+set PASS "<phrase-d-essai, retirée de la copie gardée>"
+proc cmd {c} { send "$c\r"; expect "$ " }
+log_file -noappend $S/releves/tout2-brut.txt
+spawn env -i HOME=$S/home-awa PATH=/usr/bin:/bin LANG=C LC_ALL=C TERM=dumb bash --norc --noprofile
+expect "$ "
+cmd "PS1='\$ '"
+cmd "cd ~"
+cmd "echo '### PREP (non montré) : dossier ~/.ssh créé avant ssh-keygen -f'"
+cmd "mkdir -p ~/.ssh && chmod 700 ~/.ssh"
+cmd "echo '### EX1 ssh-keygen'"
+send "ssh-keygen -t ecdsa -b 384 -C \"ID+koffi-kara-exemple@users.noreply.github.com\" -f ~/.ssh/id_ecdsa\r"
+expect "passphrase"
+send "$PASS\r"
+expect "again"
+send "$PASS\r"
+expect "$ "
+cmd "echo '### EX1 droits (non montré tel quel)'"
+cmd "ls -l ~/.ssh"
+cmd "echo '### EX1 cat pub'"
+cmd "cat ~/.ssh/id_ecdsa.pub"
+cmd "echo '### EX1 empreinte'"
+cmd "ssh-keygen -l -f ~/.ssh/id_ecdsa.pub"
+cmd "echo '### ECRASER'"
+send "ssh-keygen -t ecdsa -b 384 -C \"ID+koffi-kara-exemple@users.noreply.github.com\" -f ~/.ssh/id_ecdsa\r"
+expect "(y/n)?"
+send "n\r"
+expect "$ "
+cmd "echo '### ENTETE'"
+cmd "head -n 1 ~/.ssh/id_ecdsa"
+cmd "echo '### EX2 agent'"
+cmd "ssh-add -l"
+cmd "eval \"\$(ssh-agent -s)\""
+cmd "ssh-add -l"
+send "ssh-add ~/.ssh/id_ecdsa\r"
+expect "passphrase for"
+send "mauvaise-phrase\r"
+expect "try again"
+send "$PASS\r"
+expect "$ "
+cmd "ssh-add -l"
+cmd "echo '### ERR2 nouveau terminal'"
+send "env -i HOME=\$HOME PATH=/usr/bin:/bin LANG=C LC_ALL=C TERM=dumb bash --norc --noprofile\r"
+expect "$ "
+cmd "PS1='\$ '"
+cmd "ssh-add -l"
+cmd "echo \$?"
+cmd "exit"
+cmd "echo '### FIN agent arrêté'"
+cmd "ssh-agent -k > /dev/null; echo fini"
+send "exit\r"
+expect eof

@@ -1,7 +1,7 @@
 # Reprise du travail (pour une nouvelle discussion avec Claude Code)
 
 Dis simplement à Claude : « Lis `fabrication/REPRISE.md` et continue. »
-Mis à jour le 26 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : chapitres 1 à 8 sur 10 — 52 leçons, 34 exercices, 8 QCM).
+Mis à jour le 26 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : chapitres 1 à 9 sur 10 — 60 leçons, 39 exercices, 9 QCM).
 
 ## Règles en vigueur
 
@@ -353,7 +353,7 @@ Premier chapitre produit **en parallèle** (8 rédacteurs, puis 8 experts, puis 
 - **Chapitre 6 retouché** : la leçon 6.1 débordait en largeur sur téléphone (empreinte de 40 caractères en code dans une phrase). Phrase corrigée, `visuel.py 0.2 --chapitre 6` 0/0.
 - **Coût du pilote** : rédacteurs ≈ 200 à 320 k tokens chacun (reprises comprises), experts ≈ 90 à 125 k ; ≈ 25 minutes par vague. Une limite d'usage a coupé les 5 agents d'exercices une fois : reprise par SendMessage sans perte.
 
-## Module 0.2, chapitre 8 (« Enquêter avec Git ») : complet (26 décembre 2026), non commité
+## Module 0.2, chapitre 8 (« Enquêter avec Git ») : complet (26 décembre 2026, commits `4ac075e`, `c6c081e`)
 
 Produit en parallèle comme le chapitre 7 (5 rédacteurs, 5 experts, puis 3 rédacteurs d'exercices et un rédacteur de QCM). Traces : `fabrication/00-fondations/02-outils/08-enqueter-avec-git/` (`journal.md` du chapitre, `regles-communes.md`, `consignes-exercices.md`, `journal-ex32.md` à `journal-ex34.md`, `relecture-eleve-chapitre-8.md`, `audits/relecture-qcm-expert.md`).
 
@@ -367,10 +367,53 @@ Produit en parallèle comme le chapitre 7 (5 rédacteurs, 5 experts, puis 3 réd
 - **Chapitre 6 retouché** (signalé par l'expert du QCM) : la leçon 6.3 `premier-commit` dit maintenant que le hash d'un commit dépend aussi de l'auteur, de la date et du message, donc qu'il sera différent chez l'apprenante (Pro Git, « Les objets de Git », fait f19). Modifiés : `premier-commit/lecon.mdx`, `sources.yaml` et `cours/06-git-sur-ton-pc.mdx`. Comme `premier-commit` n'a pas de `journal.md`, la trace est dans le journal du chapitre 8.
 - **Pièges notés** : Pro Git en français traduit mal la combinaison `--author` + `--grep` (l'original anglais dit « and ») ; `--follow=merges`, `--since today`, `--max-count-oldest` et `--reset-when-found` n'existent pas dans Git 2.53. Sur ce Mac, chaque appel à Git coûte environ 0,1 s : on compte les appels dans les tests.
 
+## Module 0.2, chapitre 9 (« GitHub ») : complet (26 décembre 2026), non commité
+
+Produit en parallèle comme les chapitres 7 et 8 : 8 rédacteurs, 8 experts, puis 5 rédacteurs d'exercices et un rédacteur de QCM. Traces dans `fabrication/00-fondations/02-outils/09-github/` :
+- `journal.md` du chapitre ;
+- `regles-communes.md` (règles 18 à 26 propres à GitHub) ;
+- `consignes-exercices.md` ;
+- `journal-ex35.md` à `journal-ex39.md` ;
+- `relecture-eleve-chapitre-9.md` ;
+- `audits/relecture-qcm-expert.md` et `audits/releves-qcm/`.
+
+**Règles propres au chapitre :**
+- **Aucune action réelle sur GitHub** (règle 19) : ni compte, ni push vers github.com, ni `gh`, ni ssh vers github.com, et on ne touche jamais `~/.ssh` ni `~/.gitconfig`.
+- **Sorties relevées sur des dépôts nus locaux** (règle 20). Un faux `ssh` passé par `GIT_SSH_COMMAND` lance `git-upload-pack` ou `git-receive-pack` en local : Git affiche ainsi lui-même `To github.com:…`.
+- **Libellés de l'interface** en anglais, entre « », sans gras (règle 21). L'interface est datée une fois par leçon.
+- **Comptes fictifs** vérifiés absents de GitHub (règle 22) : `koffi-kara-exemple`, `aicha-kara-exemple`, `cooperative-kara-exemple`.
+- **Clé `ecdsa -b 384`** (règle 23), comme dans la doc de GitHub au 26 décembre 2026. La règle disait d'abord ed25519, écrit de mémoire, puis a été corrigée.
+- **`git pull` sur des historiques divergents** : il s'arrête par défaut, et les leçons emploient `--no-rebase` ou `pull.rebase false`.
+
+**Contenu et contrôles :**
+- **8 leçons** : `compte-github`, `cle-ssh`, `github`, `branches-distantes`, `fork-pr`, `revue-pr`, `upstream`, `issues`. Chacune fait de 1 971 à 1 999 mots, est relue par un expert (0 bloquant, 33 majeurs en tout), puis corrigée. Toutes passent `contenu.py --executer` à 0/0 et `sources.py` à 0 bloquant.
+- **Cadre et assemblage** : `cadre.mdx` (un seul `Vocabulaire`) et `cours/09-github.mdx` (≈ 17 800 mots, 19 `<Erreur>`), avec 8 SVG dans `assets/`. `contenu.py --executer` donne 0/0, et `visuel.py 0.2 --chapitre 9` aussi.
+- **Relecture Awa** : 0 bloquant, 10 gênants, 10 mineurs, tout appliqué. Cela a ajouté la voie TOTP sans smartphone (FreeOTP, KeePassXC pas à pas), la fusion et la suppression de branche pas à pas, et des exemples qui ne règlent plus rien chez l'apprenante.
+- **5 exercices**, contrôlés avec `check.py --production`, un par un, sous une charge de 2 à 4 :
+
+  | Exercice | Dossier | Contenu | Durée | Mutants détectés |
+  | --- | --- | --- | --- | --- |
+  | `ex35` | `35-publier-son-depot` | URL HTTPS → SSH, premier push avec `-u` | 8,9 s | 97 % |
+  | `ex36` | `36-branches-distantes` | avance et retard après `fetch`, branche d'un collègue avec suivi | 13,6 s | 71 % (alerte gardée, survivants équivalents) |
+  | `ex37` | `37-contribuer-par-fork` | branche, commit, push vers le fork | 16,0 s | 88 %, après un test ajouté où Git refuse le push |
+  | `ex38` | `38-garder-son-fork-a-jour` | `upstream`, `--ff-only`, push | 14,6 s | 89 % |
+  | `ex39` | `39-issues-et-pull-requests` | pur Python : mots-clés de fermeture, rubriques d'un rapport de bug | 0,6 s | 92 % |
+
+- **QCM** `qcm/09-github.yaml` : 20 questions, de `0.2-q124` à `0.2-q143`. Relecture expert : 1 bloquant (q128, le code 255 seul ne prouve pas un refus de GitHub), 4 majeurs (dont une sortie retouchée à la main en q134), 8 mineurs. Tout est appliqué et les relevés sont neufs. `qcm.py --valider` donne 0/0.
+- **Leçon 9.3 retouchée** sur une remarque de l'expert du QCM. Si le README a été coché à la création, `git pull --no-rebase` échoue (`refusing to merge unrelated histories`). La leçon a maintenant un `<Erreur>` relevé, avec `--allow-unrelated-histories`.
+- **Glossaire** : 15 termes ajoutés (adresse noreply, branche amont, branche de suivi à distance, clé SSH, codes de récupération, dépôt nu, draft pull request, fetch, mot-clé de fermeture, passphrase, personal access token, remote, squash, TOTP, upstream). `fork`, `pull request` et `label` sont mis à jour.
+- **Défaut d'outil trouvé** : dans `outils/check.py`, `visit_Return` crée un faux mutant `return None` → `return None` (3 faux survivants dans ex39). Non corrigé, signalé au mainteneur.
+
 ## Tâche suivante
 
-1. **Mainteneur** : relire les chapitres 7 et 8 sur la plateforme ; décider du commit du chapitre 8 (voir « Non commité » ci-dessous).
-2. Continuer le **module 0.2** au **chapitre 9 (« GitHub », objectif O6, exercices `0.2-ex35` à `ex39`)** dans une conversation neuve, avec la même méthode en parallèle. Notions et identifiants : `00-fondations/02-outils/fiche.md`. Le QCM reprend à `0.2-q124`. Reprendre la règle 17 (pages versionnées) pour les docs de Git ; pour les pages de GitHub, noter la date du relevé.
+1. **Mainteneur** : relire le chapitre 9 sur la plateforme et décider de son commit (voir « Non commité » ci-dessous).
+2. Continuer le **module 0.2** au **chapitre 10 (« Automatiser avec GitHub »)**, dans une conversation neuve et avec la même méthode en parallèle :
+   - objectif O6 ;
+   - notions `github-actions`, `github-pages`, `proteger-depot`, `workflow-tests`, `dependabot` ;
+   - exercices `0.2-ex40` à `ex42`, puis l'exercice clé `ex43` ;
+   - le QCM reprend à `0.2-q144`.
+
+   Repartir des `regles-communes.md` du chapitre 9 (règles 18 à 26, sans action réelle sur GitHub). Point à prévoir : l'exercice clé suppose GitHub, ce qui demande une vérification locale du workflow (voir « Points à vérifier » de la fiche).
 3. Renforcer les tests de `0.2-ex24` et `0.2-ex26` (75 % et 78 % de mutants détectés).
 4. Validation des modules 0.0 et 0.1 par le mainteneur (inchangé).
 
@@ -383,14 +426,29 @@ Produit en parallèle comme le chapitre 7 (5 rédacteurs, 5 experts, puis 3 réd
 ## Points ouverts pour le mainteneur
 
 - Glossaire : catégories de « modèle » (B) et « injection de prompt » (B) à confirmer.
-- Fiche 0.2 : validée le 25 décembre 2026 ; le journal des relectures ne contient que les chapitres 7 et 8 (chapitres 1 à 6 à y consigner).
+- Fiche 0.2 : validée le 25 décembre 2026 ; le journal des relectures ne contient que les chapitres 7 à 9 (chapitres 1 à 6 à y consigner).
 - Fiches 0.1 et 0.2 : les cases 2 à 8 du circuit ne sont pas cochées, bien que le journal (0.1) et ce fichier (0.2) montrent les étapes faites ; toutes les leçons restent en `statut: brouillon` au lieu de `relu`.
-- Longueur : les chapitres 3 (≈ 16 600 mots), 6 (≈ 17 200 mots) et 7 (≈ 19 400 mots) de 0.2 (le chapitre 8 est à ≈ 12 800) dépassent la limite de 16 000 mots par chapitre. À trancher : accepter, ou limiter à 6–7 notions par chapitre.
+- Longueur : les chapitres 3 (≈ 16 600 mots), 6 (≈ 17 200 mots), 7 (≈ 19 400 mots) et 9 (≈ 17 800 mots) de 0.2 (le chapitre 8 est à ≈ 12 800) dépassent la limite de 16 000 mots par chapitre. À trancher : accepter, ou limiter à 6–7 notions par chapitre.
 - Licence des textes complets des pages lues dans `fabrication/pages/` : à décider avant de commiter les nouvelles pages (notamment `a39ff069eb51af11.*`, blog GitHub, tous droits réservés, et `c14759effe5f70c9.*`, page d'interface GitHub inutile).
 - Langue des messages de commit écrits par l'apprenant : ajouter une règle à AGENTS.md § 7 ?
 - Glossaire : la phrase ajoutée à la définition de `workflow` (module passé de 4.6 à 0.2) est gardée par défaut.
 - Chapitre 8 de 0.2 : sur téléphone, le titre « l'option -L » se coupe entre « - » et « L » (cosmétique, non corrigé).
 - Chapitre 6 de 0.2 : décorations `(HEAD -> main)` absentes de certaines sorties, domaine d'apparence réelle `kara-karite.tg` dans les exemples et dans l'e-mail de `ex26` (les chapitres suivants utilisent `@example.com`).
 - Module 0.1 : `contenu.py 0.1` signale 9 bloquants sous Python 3.15 (cible 3.14), non traités.
-- **Non commité** (26 décembre 2026) : chapitre 8 complet (leçons et traces dans `fabrication/00-fondations/02-outils/08-enqueter-avec-git/`, `cours/08-enqueter-avec-git.mdx`, 5 SVG, exercices 32 à 34, QCM), `fiche.md` 0.2, `docs/glossaire.md`, chapitre 6 (leçon `premier-commit`, son `sources.yaml` et `cours/06`), ce fichier. Les nouvelles pages de `fabrication/pages/` attendent la décision de licence.
+- **Non commité** (26 décembre 2026) : le chapitre 9 complet, soit :
+  - les leçons et les traces dans `fabrication/00-fondations/02-outils/09-github/` ;
+  - `cours/09-github.mdx` et 8 SVG ;
+  - les exercices 35 à 39 et le QCM ;
+  - `fiche.md` 0.2, `docs/glossaire.md` et ce fichier.
+
+  Les nouvelles pages de `fabrication/pages/` attendent la décision de licence.
+- **Chapitre 9 de 0.2, décisions à prendre :**
+  - fiche, ligne du point de contrôle sécurité : `check.py` et les secrets → `git log --stat` et la révocation d'un secret ?
+  - vocabulaire de la fiche : 2FA → « double authentification » (B) ; « clé SSH » de A vers B ; « GitHub Actions, CI » à placer sous `fork-pr` ?
+  - style des messages de commit (impératif ou non) ;
+  - longueur du chapitre (≈ 17 800 mots) ;
+  - ligne 777 de 0.0 sur la 2FA, jugée fidèle et non modifiée ;
+  - 5 pages de GitHub citées sous deux identifiants ;
+  - continuité du fil rouge : l'histoire repart à chaque leçon, et le cadre le dit ;
+  - rubrique « Versions » d'ex39, tirée du tableau de la leçon et non de la doc de GitHub.
 - Fiche 0.0 : 7 `TODO(vérifier)` restent dans le chapitre 1 (voir le tableau ci-dessus) ; 5 dans la fiche.

@@ -16,7 +16,7 @@ Matière : les 5 `lecon.mdx` du chapitre, le chapitre assemblé `00-fondations/0
 - Termes employés (pathspec, detached HEAD, motif, fichier suivi, untracked, hash, diff, tag, reflog,
   blame, bisect, code de sortie) : tous présents dans `docs/glossaire.md`.
 - Comportements rejoués avec **Git 2.54.0** (macOS, `TZ=UTC`, configuration vide), dans
-  `/private/tmp/claude-501/s/900893334087/scratchpad/qcm8/` :
+  `<dossier-temporaire>/qcm8/` :
   - q106 : `git blame` sort exactement le format montré : 8 caractères, `^` + 7, `00000000 (Not Committed Yet …`.
     Il aligne aussi « Aïcha Diallo » et « Koffi Mensah » sur « Not Committed Yet » (6 espaces avant la date).
     Une ligne déjà passée par `git add`, sans commit, affiche aussi « Not Committed Yet ».

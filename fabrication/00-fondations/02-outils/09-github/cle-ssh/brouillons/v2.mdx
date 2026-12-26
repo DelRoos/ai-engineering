@@ -1,0 +1,303 @@
+<Notion id="cle-ssh" titre="Se connecter à GitHub avec une clé SSH">
+
+À Lomé, Koffi vient de créer son compte GitHub, `koffi-kara-exemple`. Ce soir, il veut y envoyer le site de la coopérative de karité de Kara. Aïcha le prévient : pour Git, GitHub refuse le mot de passe du compte. Depuis le 13 août 2021, il exige un autre moyen, comme un **personal access token** ou une clé SSH[^gh-changelog-mdp].
+
+Un personal access token est un long code que GitHub fabrique pour toi. En HTTPS, tu le colles quand Git demande ton mot de passe[^gh-depots-distants]. Avec une clé SSH, tu n'as plus à donner ton nom et ce code à chaque connexion[^gh-about-ssh]. Koffi et Aïcha choisissent la clé, comme toi ici.
+
+### Une paire de clés à la place du mot de passe
+
+Au chapitre 4, ton PC vérifiait l'identité d'un serveur, grâce à son empreinte rangée dans `~/.ssh/known_hosts`. Ici, c'est l'inverse : GitHub doit vérifier que c'est bien toi.
+
+Une **clé SSH** (*SSH key*) est une paire de deux fichiers, créés ensemble sur ton PC. La clé publique porte le nom de la clé privée, suivi de `.pub`[^man-ssh-keygen]. La clé publique n'est pas un secret : tout le monde peut la lire sans danger. La clé privée, elle, est sensible : toi seul dois pouvoir la lire[^man-ssh].
+
+Tu donnes une fois ta clé publique à GitHub. Ensuite, à chaque connexion, ton PC prouve qu'il possède la clé privée qui va avec. GitHub vérifie cette preuve avec la clé publique enregistrée dans ton compte[^man-ssh].
+
+Pourquoi est-ce plus sûr qu'un mot de passe ? Calculer la clé privée à partir de la publique est impossible en pratique[^man-ssh]. Quelqu'un qui lit ta clé publique ne peut donc pas se faire passer pour toi.
+
+Reste un risque : qu'on copie le fichier de ta clé privée. Pour le parer, tu la protèges par une **passphrase** (en français : phrase secrète). C'est un mot de passe, parfois fait de plusieurs mots. Elle chiffre la partie sensible du fichier sur ton disque[^man-ssh]. Un voleur du fichier devrait encore deviner ta passphrase.
+
+Pense au cachet de la coopérative de Kara, dans le tiroir fermé de la présidente. La banque garde un spécimen de son empreinte, et lui compare chaque document tamponné. Voir le spécimen ne permet pas de fabriquer le cachet. Le spécimen, c'est ta clé publique ; le cachet, ta clé privée ; la serrure du tiroir, ta passphrase.
+
+Limite de l'image : la banque voit le tampon. GitHub, lui, ne voit jamais ta clé privée, seulement la preuve.
+
+![Schéma en deux blocs. En haut, le PC d'Awa sous Ubuntu (WSL), dossier ~/.ssh : id_ecdsa, la clé privée, en trait épais, avec la mention « ne sort jamais, protégée par passphrase » ; id_ecdsa.pub, la clé publique ; ssh-agent, qui garde la clé ouverte. En bas, GitHub, ton compte : dans « Settings », « SSH and GPG keys », ta clé publique vérifie la preuve. Flèche 1, en pointillés, vers le bas : le fichier .pub est copié une seule fois. Flèche 2, vers le bas : ssh -T git@github.com ; l'empreinte de GitHub est vérifiée, puis le PC prouve qu'il a la clé privée. Flèche 3, vers le haut, de GitHub jusqu'au PC : GitHub répond Hi ton-pseudo!](./assets/cle-ssh-schema.svg)
+
+### Étape 1 : regarder si tu as déjà une clé
+
+Dans le terminal d'Ubuntu, liste le dossier `~/.ssh` d'Ubuntu, où vivra ta clé (pas dans Windows)[^gh-cles-existantes] :
+
+```bash
+ls -al ~/.ssh
+```
+
+Trois cas sont possibles :
+
+- `ls` répond `No such file or directory` : tu n'as pas de clé à l'emplacement habituel[^gh-cles-existantes]. Passe à l'étape 2.
+- Tu ne vois que `config`, `known_hosts` (chapitre 4) ou un dossier `agent`[^man-ssh-agent] : pas de clé non plus. Passe à l'étape 2.
+- Tu vois une paire comme `id_ecdsa` et `id_ecdsa.pub`, ou `id_ed25519` et `id_ed25519.pub`. GitHub accepte ces noms[^gh-cles-existantes]. Si tu connais sa passphrase, garde cette clé et va à l'étape 3, avec ce nom de fichier. Si elle n'en a pas, ajoutes-en une avec `ssh-keygen -p -f` suivi du chemin de la clé[^man-ssh-keygen]. Si tu l'as oubliée, passe à l'étape 2.
+
+### Étape 2 : créer la clé avec ssh-keygen
+
+Tape la commande que donne la documentation de GitHub en décembre 2026[^gh-generer-cle]. Mets ton adresse noreply, réglée à la leçon précédente :
+
+```bash
+ssh-keygen -t ecdsa -b 384 -C "ID+ton-pseudo@users.noreply.github.com"
+```
+
+`-t` choisit le type de clé. `-b` choisit sa taille : pour ECDSA, 256, 384 ou 521 bits[^man-ssh-keygen]. `-C` ajoute un commentaire, qui aide à reconnaître la clé[^man-ssh-keygen]. L'adresse n'est qu'une étiquette[^gh-generer-cle].
+
+D'autres guides montrent `-t ed25519`, le type que `ssh-keygen` prend sans option[^man-ssh-keygen]. GitHub accepte aussi ce type[^gh-cles-existantes]. Si ton système refuse ECDSA, GitHub propose `-t rsa -b 4096`[^gh-generer-cle].
+
+`ssh-keygen` te pose ensuite des questions :
+
+1. Il demande où ranger la clé (`Enter file in which to save the key`, texte du programme relevé le 26 décembre 2026). Il propose `/home/awa/.ssh/id_ecdsa`, avec ton nom d'utilisateur. Appuie sur Entrée pour garder ce choix[^gh-generer-cle]. Si `~/.ssh` n'existait pas, une ligne `Created directory` annonce sa création[^pro-git-cles-ssh].
+2. Si une clé porte déjà ce nom, il demande `Overwrite (y/n)?` (relevé). `y` effacerait ta clé privée actuelle. Si tu connais sa passphrase, réponds `n` et reprends cette clé à l'étape 3. Si tu l'as oubliée, cette clé ne te sert plus : réponds `y`. Retire ensuite l'ancienne de ta liste sur GitHub (étape 4).
+3. Il demande ta passphrase, deux fois. Rien ne s'affiche pendant que tu tapes, comme pour `sudo` : c'est normal.
+
+Choisis une passphrase de 10 à 30 caractères, difficile à deviner. Mélange majuscules, minuscules, chiffres et autres signes[^man-ssh-keygen]. Note-la dans ton gestionnaire de mots de passe (module 0.0). Une passphrase perdue ne se récupère pas : il faudrait créer une nouvelle clé[^man-ssh-keygen].
+
+<Exemple titre="Exemple 1 : Koffi crée sa clé">
+
+```bash
+ssh-keygen -t ecdsa -b 384 -C "ID+koffi-kara-exemple@users.noreply.github.com"
+cat ~/.ssh/id_ecdsa.pub
+ssh-keygen -l -f ~/.ssh/id_ecdsa.pub
+```
+
+Sortie relevée le 26 décembre 2026 (OpenSSH 9.9). L'option `-f` y donnait le fichier : la question du fichier manque donc.
+
+```text
+Generating public/private ecdsa key pair.
+Enter passphrase for "/home/awa/.ssh/id_ecdsa" (empty for no passphrase): 
+Enter same passphrase again: 
+Your identification has been saved in /home/awa/.ssh/id_ecdsa
+Your public key has been saved in /home/awa/.ssh/id_ecdsa.pub
+The key fingerprint is:
+SHA256:ylgSpkj6QZsnRmVeC150CnYm25lFBZ8OEx/ttl8UUWs ID+koffi-kara-exemple@users.noreply.github.com
+The key's randomart image is:
++---[ECDSA 384]---+
+|    B.*.*oo.   .+|
+|   * @ B + o.  ..|
+| .o * * o +.   E.|
+|o+ = .   +  o . .|
+|o B o . S .. . . |
+| o + = .    .   .|
+|  . . o      . . |
+|              .  |
+|                 |
++----[SHA256]-----+
+ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBBKqw/AJBTxDsWogRRrFFvvoSwQuXsa4qdyoGYoCFBbgWQWKQ2FBcw4YA4neR/4O/w0E3b5gRcKScN9jXnP1C96TPiCZQ6NF8/VOZdEOaOuEpvfNDxN0CbZBNbG4PSL8Gw== ID+koffi-kara-exemple@users.noreply.github.com
+384 SHA256:ylgSpkj6QZsnRmVeC150CnYm25lFBZ8OEx/ttl8UUWs ID+koffi-kara-exemple@users.noreply.github.com (ECDSA)
+```
+
+Deux fichiers sont nés : la clé privée `id_ecdsa` et la clé publique `id_ecdsa.pub`[^man-ssh-keygen]. L'empreinte `SHA256:…` résume la clé ; le petit dessin ne te sert pas ici[^man-ssh-keygen]. La dernière commande redonne cette empreinte, utile pour comparer avec GitHub.
+
+Chez toi, l'empreinte, la clé et l'adresse seront les tiennes (les chemins montrés sont ceux d'Awa). Ubuntu 26.04 fournit OpenSSH 10.2[^man-ssh-keygen] : une ligne peut changer un peu de forme. Un `ls -l ~/.ssh` montre aussi les droits (constaté le 26 décembre 2026). La clé privée a `-rw-------` : toi seul la lis. La clé publique a `-rw-r--r--`. Ne change pas ces droits : `ssh` ignore une clé privée que d'autres peuvent lire[^man-ssh].
+
+</Exemple>
+
+### Étape 3 : confier la clé à ssh-agent
+
+Sans rien de plus, `ssh` te demanderait ta passphrase à chaque push[^gh-depots-distants]. `ssh-agent`, un programme qui garde tes clés privées, évite cela[^man-ssh-agent]. Rien à voir avec un agent d'IA. Tu tapes ta passphrase une fois : l'agent garde ensuite ta clé déverrouillée[^man-ssh-agent].
+
+Demande d'abord à l'agent ce qu'il garde : `ssh-add -l` liste les empreintes de ses clés[^man-ssh-add]. Voici les réponses principales (relevées le 26 décembre 2026) :
+
+| Réponse de `ssh-add -l` | Ce qu'elle veut dire | Que faire |
+| --- | --- | --- |
+| `Could not open a connection to your authentication agent.` (ou `Error connecting to agent: …`) | Aucun agent joignable depuis ce terminal | Lancer l'agent, puis ajouter la clé |
+| `The agent has no identities.` | Un agent tourne, mais il est vide | Ajouter la clé avec `ssh-add` |
+| Une ligne `SHA256:…`, ici `384 SHA256:… ID+koffi-kara-exemple@users.noreply.github.com (ECDSA)` | Ta clé est déjà chargée | Rien |
+
+Un agent peut déjà tourner comme service du système : le lancer à la main pourrait alors échouer[^gh-permission-denied].
+
+Pour lancer l'agent, GitHub donne `eval "$(ssh-agent -s)"`[^gh-generer-cle]. `ssh-agent -s` démarre l'agent et écrit des commandes de shell qui règlent ses variables d'environnement[^man-ssh-agent]. `$(...)` capture ce texte, comme dans la leçon sur les variables du shell. `eval` le fait exécuter par Bash, ton shell[^bash-builtins]. Ainsi, `ssh` et `ssh-add` de ce terminal savent où joindre l'agent.
+
+L'agent démarre vide[^man-ssh-agent]. `ssh-add` y ajoute ta clé privée et te demande sa passphrase[^man-ssh-add]. Ta passphrase et ta clé privée restent sur ton PC : seule la preuve part vers GitHub[^man-ssh][^man-ssh-agent].
+
+<Exemple titre="Exemple 2 : Koffi charge sa clé dans l'agent">
+
+Koffi se trompe une fois de passphrase.
+
+```bash
+ssh-add -l
+eval "$(ssh-agent -s)"
+ssh-add -l
+ssh-add ~/.ssh/id_ecdsa
+ssh-add -l
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Could not open a connection to your authentication agent.
+Agent pid 26860
+The agent has no identities.
+Enter passphrase for /home/awa/.ssh/id_ecdsa: 
+Bad passphrase, try again for /home/awa/.ssh/id_ecdsa: 
+Identity added: /home/awa/.ssh/id_ecdsa (ID+koffi-kara-exemple@users.noreply.github.com)
+384 SHA256:ylgSpkj6QZsnRmVeC150CnYm25lFBZ8OEx/ttl8UUWs ID+koffi-kara-exemple@users.noreply.github.com (ECDSA)
+```
+
+Après `eval`, l'agent tourne (`Agent pid` : son numéro de processus), mais il est vide. À la passphrase fausse, `ssh-add` redemande. La dernière ligne montre l'empreinte de l'exemple 1 : c'est bien la clé de Koffi.
+
+</Exemple>
+
+### Étape 4 : donner ta clé publique à GitHub
+
+Affiche ta clé publique avec `cat ~/.ssh/id_ecdsa.pub`. Sélectionne la ligne entière et copie-la (module 0.0), sans ajouter de retour à la ligne ni d'espace[^gh-ajouter-cle]. Elle doit commencer par `ecdsa-sha2-nistp384` et finir par ton adresse.
+
+Ensuite, sur le site de GitHub (interface décrite d'après la documentation de GitHub, décembre 2026)[^gh-ajouter-cle] :
+
+1. Clique sur ta photo de profil, en haut à droite, puis sur « Settings ».
+2. Dans la section « Access » de la colonne de gauche, clique sur « SSH and GPG keys ».
+3. Clique sur « New SSH key » (ou « Add SSH key »).
+4. Dans « Title », écris un nom parlant, par exemple « PC portable Awa, Ubuntu ».
+5. Choisis le type *authentication*, et non *signing*.
+6. Colle ta clé publique dans « Key », puis clique sur « Add SSH key ». Si GitHub le demande, confirme l'accès à ton compte.
+
+<Attention>
+
+La clé privée ne quitte jamais ton PC. Ne la colle ni dans GitHub, ni dans un e-mail, ni sur WhatsApp, ni dans un dépôt. C'est un secret, comme ceux du chapitre 6. Tu la reconnais à sa première ligne, `-----BEGIN OPENSSH PRIVATE KEY-----` (relevé). Si elle a fuité, ou si ton PC est volé, supprime la clé de ta liste sur GitHub[^gh-about-ssh]. Crée-en ensuite une nouvelle.
+
+</Attention>
+
+### Étape 5 : tester la connexion
+
+Lance le test que propose GitHub[^gh-tester] :
+
+```bash
+ssh -T git@github.com
+```
+
+`-T` demande à `ssh` de ne pas ouvrir de terminal sur le serveur[^man-ssh] : GitHub n'en donne pas[^gh-tester]. Tout le monde se connecte avec l'utilisateur `git`, jamais avec son nom GitHub[^gh-permission-denied]. C'est donc ta clé qui dit à GitHub qui tu es.
+
+À la première connexion, comme au chapitre 4, `ssh` affiche l'empreinte du serveur et attend ta réponse. Voici le texte de la documentation de GitHub (non relevé ici)[^gh-tester] :
+
+```text
+The authenticity of host 'github.com (IP ADDRESS)' can't be established.
+ED25519 key fingerprint is SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU.
+Are you sure you want to continue connecting (yes/no)?
+```
+
+Chez toi, comme au chapitre 4, la ligne `This key is not known by any other names.` s'ajoute. La question finit par `(yes/no/[fingerprint])?` (textes du programme `ssh`, relevés le 26 décembre 2026).
+
+À la place de `IP ADDRESS`, tu verras une adresse en chiffres. Compare l'empreinte, caractère par caractère, avec la liste publiée par GitHub[^gh-empreintes] (relevée sur sa page le 26 décembre 2026) :
+
+```text
+SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s (RSA)
+SHA256:br9IjFspm1vxR3iA35FWE+4VTyz1hYVLIE2t1/CeyWQ (DSA - closing down)
+SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM (ECDSA)
+SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU (Ed25519)
+```
+
+Prends la ligne du même type que ton message (`ED25519`, `ECDSA` ou `RSA`). Si l'empreinte est identique, tape `yes`[^gh-tester]. `ssh` la range alors dans `known_hosts` et l'annonce (`Warning: Permanently added …`)[^man-ssh]. Si elle diffère, tape `no` : tu ne parles peut-être pas au vrai GitHub. Relis sa page des empreintes avant de réessayer.
+
+Si ta clé n'est pas dans l'agent, `ssh` te demande ta passphrase[^gh-tester]. En cas de succès, GitHub répond ceci, avec ton nom à la place de `USERNAME`[^gh-tester] :
+
+```text
+Hi USERNAME! You've successfully authenticated, but GitHub does not provide shell access.
+```
+
+Vérifie que ton nom y figure. La commande se termine avec le code 1 : c'est normal ici[^gh-tester]. `echo $?` affiche donc `1`.
+
+<Erreur titre="Permission denied (publickey).">
+
+**Symptôme :** `ssh -T` répond `Permission denied (publickey).` au lieu de `Hi …`, et `echo $?` affiche `255`[^man-ssh].
+
+**Cause :** GitHub n'a reconnu aucune de tes clés. Souvent, tu as tapé ton nom au lieu de `git` : `ssh -T koffi-kara-exemple@github.com` échoue ainsi. Ou tu as lancé la commande avec `sudo`, qui n'utilise pas tes clés[^gh-permission-denied]. Ou ta clé n'est pas sur ton compte : GitHub supprime même une clé restée un an sans servir[^gh-about-ssh].
+
+**Correction :** Tape bien `ssh -T git@github.com`, sans `sudo`. Lance `ssh-add -l`, et charge ta clé si l'agent est vide. Compare ensuite son empreinte à ta liste « SSH and GPG keys » sur GitHub. Si ta clé n'y est pas, refais l'étape 4[^gh-permission-denied].
+
+</Erreur>
+
+<Erreur titre="Could not open a connection to your authentication agent.">
+
+**Symptôme :** Le lendemain, dans un nouveau terminal, `ssh-add -l` affiche `Could not open a connection to your authentication agent.`, et `echo $?` affiche `2` (relevé le 26 décembre 2026).
+
+**Cause :** `ssh-add` a besoin de la variable `SSH_AUTH_SOCK`, qui indique où joindre l'agent. `eval` ne l'avait réglée que dans l'ancien terminal. Le code 2 veut dire : agent injoignable[^man-ssh-add].
+
+**Correction :** Dans ce terminal, relance `eval "$(ssh-agent -s)"`, puis `ssh-add ~/.ssh/id_ecdsa`. Tu peux aussi te passer de l'agent : `ssh` te demandera alors ta passphrase à chaque push[^gh-depots-distants].
+
+</Erreur>
+
+<MiniExercice id="cle-ssh-1">
+
+Le dossier `~/.ssh` de Koffi contient `config`, `known_hosts`, `id_ecdsa` et `id_ecdsa.pub`.
+
+1. Quel fichier Koffi colle-t-il dans le champ « Key » de GitHub ?
+2. Aïcha lui demande sa clé par WhatsApp, pour faire un push sur le compte de Koffi à sa place. Lui envoie-t-il `id_ecdsa` ? Pourquoi ?
+3. En relançant `ssh-keygen` par erreur, Koffi voit `Overwrite (y/n)?`. Que répond-il, et pourquoi ?
+
+<Solution>
+
+1. Le contenu de `id_ecdsa.pub`, la clé publique. Elle n'est pas secrète.
+2. Non. `id_ecdsa` est sa clé privée : elle ne quitte jamais son PC. Lui envoyer `id_ecdsa.pub` ne servirait à rien : elle ne prouve rien. Aïcha crée sa propre clé et l'ajoute à son propre compte GitHub.
+3. `n`, car il connaît sa passphrase et sa clé marche. Avec `y`, sa clé privée actuelle serait effacée et remplacée. La clé publique enregistrée sur GitHub ne correspondrait plus à aucune clé de son PC.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="cle-ssh-2">
+
+Aïcha prépare son propre PC, sous Ubuntu, avec l'adresse `ID+aicha-kara-exemple@users.noreply.github.com`. Elle n'a encore aucune clé.
+
+1. Écris les commandes, dans l'ordre. Elles créent sa clé, lancent l'agent, y ajoutent la clé, affichent la clé publique et testent la connexion.
+2. Au premier test, son terminal affiche la ligne ci-dessous. Tape-t-elle `yes` ?
+
+   ```text
+   ECDSA key fingerprint is SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM.
+   ```
+3. Le test répond `Hi aicha-kara-exemple! You've successfully authenticated, but GitHub does not provide shell access.`, puis `echo $?` affiche `1`. Réussite ou échec ?
+
+<Solution>
+
+1. Entre `cat` et le test, elle ajoute la clé publique sur GitHub (étape 4).
+
+```bash
+ssh-keygen -t ecdsa -b 384 -C "ID+aicha-kara-exemple@users.noreply.github.com"
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ecdsa
+cat ~/.ssh/id_ecdsa.pub
+ssh -T git@github.com
+```
+
+2. Oui : cette empreinte ECDSA est identique, caractère par caractère, à la ligne `(ECDSA)` de la liste de GitHub.
+3. Réussite. Le message contient son nom, et le code 1 est normal pour ce test.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une clé SSH est une paire. La clé publique (`.pub`) va sur GitHub ; la clé privée ne quitte jamais ton PC.
+- `ssh-keygen -t ecdsa -b 384 -C "ton-adresse-noreply"` crée la paire dans `~/.ssh` d'Ubuntu. Protège-la par une passphrase que tu ne perds pas.
+- `eval "$(ssh-agent -s)"` puis `ssh-add ~/.ssh/id_ecdsa` : tu tapes ta passphrase une fois par terminal.
+- `ssh -T git@github.com` teste la connexion. Compare d'abord l'empreinte à la liste de GitHub, puis cherche ton nom dans la réponse.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **clé SSH** | *SSH key*, paire de clés | Paire de fichiers créée par `ssh-keygen` : la clé privée reste sur ton PC, la clé publique (`.pub`) va sur GitHub | « klé ès-ès-ach » |
+| **passphrase** | phrase secrète | Mot de passe, parfois fait de plusieurs mots, qui sert à chiffrer la clé privée sur ton disque | « pass-fréïz » |
+| **personal access token** | PAT | Long code créé par GitHub, à coller à la place du mot de passe quand Git le demande en HTTPS | « peur-so-nal ak-sès to-keun » |
+
+</Vocabulaire>
+
+[^gh-changelog-mdp]: GitHub, [« Git password authentication is shutting down »](https://github.blog/changelog/2021-08-12-git-password-authentication-is-shutting-down/) (anglais, 12 août 2021), consultée le 26 décembre 2026.
+[^gh-depots-distants]: GitHub, [« About remote repositories »](https://docs.github.com/en/get-started/git-basics/about-remote-repositories) (anglais), consultée le 26 décembre 2026.
+[^gh-about-ssh]: GitHub, [« About SSH »](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/about-ssh) (anglais), consultée le 26 décembre 2026.
+[^pro-git-cles-ssh]: Scott Chacon et Ben Straub (Pro Git), [« Git - Génération des clés publiques SSH »](https://git-scm.com/book/fr/v2/Git-sur-le-serveur-G%C3%A9n%C3%A9ration-des-cl%C3%A9s-publiques-SSH) (français), consultée le 26 décembre 2026.
+[^man-ssh]: Canonical et OpenSSH, [« ssh - OpenSSH remote login client »](https://manpages.ubuntu.com/manpages/resolute/man1/ssh.1.html) (anglais, page de manuel d'Ubuntu 26.04, OpenSSH 10.2), consultée le 26 décembre 2026.
+[^gh-cles-existantes]: GitHub, [« Checking for existing SSH keys »](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/checking-for-existing-ssh-keys) (anglais), consultée le 26 décembre 2026.
+[^gh-generer-cle]: GitHub, [« Generating a new SSH key and adding it to the ssh-agent »](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent) (anglais, onglet Linux), consultée le 26 décembre 2026.
+[^man-ssh-keygen]: Canonical et OpenSSH, [« ssh-keygen - OpenSSH authentication key utility »](https://manpages.ubuntu.com/manpages/resolute/man1/ssh-keygen.1.html) (anglais, page de manuel d'Ubuntu 26.04, OpenSSH 10.2), consultée le 26 décembre 2026.
+[^man-ssh-agent]: Canonical et OpenSSH, [« ssh-agent - OpenSSH authentication agent »](https://manpages.ubuntu.com/manpages/resolute/man1/ssh-agent.1.html) (anglais, page de manuel d'Ubuntu 26.04, OpenSSH 10.2), consultée le 26 décembre 2026.
+[^bash-builtins]: GNU Project, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 18 décembre 2026.
+[^man-ssh-add]: Canonical et OpenSSH, [« ssh-add - adds private key identities to the OpenSSH authentication agent »](https://manpages.ubuntu.com/manpages/resolute/man1/ssh-add.1.html) (anglais, page de manuel d'Ubuntu 26.04, OpenSSH 10.2), consultée le 26 décembre 2026.
+[^gh-ajouter-cle]: GitHub, [« Adding a new SSH key to your GitHub account »](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account) (anglais, onglet Linux), consultée le 26 décembre 2026.
+[^gh-tester]: GitHub, [« Testing your SSH connection »](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/testing-your-ssh-connection) (anglais), consultée le 26 décembre 2026.
+[^gh-empreintes]: GitHub, [« GitHub's SSH key fingerprints »](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints) (anglais), consultée le 26 décembre 2026.
+[^gh-permission-denied]: GitHub, [« Error: Permission denied (publickey) »](https://docs.github.com/en/authentication/troubleshooting-ssh/error-permission-denied-publickey) (anglais), consultée le 26 décembre 2026.

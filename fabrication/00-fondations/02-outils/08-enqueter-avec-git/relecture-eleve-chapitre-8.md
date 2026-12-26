@@ -6,7 +6,7 @@
 
 ## Conditions de la relecture
 
-- Commandes tapées dans un dossier personnel simulé, isolé (`/private/tmp/claude-501/s/900893334087/scratchpad/awa-ch8/home`), avec Git 2.54 sous macOS (Awa aura Git 2.53 sous Ubuntu).
+- Commandes tapées dans un dossier personnel simulé, isolé (`<dossier-temporaire>/awa-ch8/home`), avec Git 2.54 sous macOS (Awa aura Git 2.53 sous Ubuntu).
 - Identité `Awa Ngono <awa@example.com>`, `init.defaultBranch main`, éditeur `nano`, réglés dans ce dossier seulement.
 - `sed -i` adapté à macOS par un petit script (non compté comme blocage).
 - Les scripts `verifier-*.sh` ont été écrits sans `nano`. Le message de fusion a été gardé avec `GIT_EDITOR=true`.

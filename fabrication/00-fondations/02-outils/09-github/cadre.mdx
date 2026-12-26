@@ -1,0 +1,190 @@
+---
+id: "0.2"
+chapitre: 9
+titre: "GitHub"
+parcours: "00-fondations"
+objectifs: [O6]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-26
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O6** — Publier son code sur GitHub, ouvrir une pull request et lire le résultat de GitHub Actions. Ici, tu crées et protèges ton compte, et tu te connectes avec une clé SSH. Tu envoies et récupères des commits. Tu proposes un changement par une pull request, tu la relis et tu suis un problème dans une issue. GitHub Actions viendra au chapitre 10.
+
+</Objectifs>
+
+<Prerequis>
+
+- Un compte GitHub gratuit, que tu crées à la leçon 1. Rien à payer, aucun moyen de paiement à enregistrer, aucun abonnement : il suffit pour tout le parcours.
+- Un téléphone avec une application TOTP, ou KeePassXC sur ton PC (leçon 1). Une connexion Internet pour les gestes sur GitHub.
+- Le chapitre 6 (« Git sur ton PC ») : tu sais faire des commits, régler `git config` et écrire un `.gitignore`.
+- Le chapitre 7 (« Les branches ») : tu sais créer et fusionner une branche, et régler un conflit. Tu connais `git cherry-pick` et GitHub flow.
+- Le chapitre 8 (« Enquêter avec Git ») : tu sais lister les fichiers de chaque commit avec `git log --stat`.
+- Le chapitre 4 : tu connais `ssh`, l'empreinte d'un serveur et `~/.ssh/known_hosts`. Le chapitre 5 : tu écris en Markdown.
+- Le module 0.0 : tu as cloné le dépôt de la formation et lu GitHub Discussions. Il t'a conseillé un gestionnaire de mots de passe. La leçon 9.1 en propose un gratuit : KeePassXC.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. Chacun a son dépôt Git sur son PC. Pour partager, ils s'envoient encore des fichiers par message. Puis chacun recopie à la main ceux de l'autre.
+
+La présidente de la coopérative lira le site, et les clients aussi. Elle fixe une règle : Koffi relit chaque changement avant sa mise en ligne. Un samedi, Aïcha trouve un total faux dans le script de commande. Elle prévient Koffi par message. Il le lit au marché, puis l'oublie. Une semaine plus tard, la présidente reçoit un total absurde.
+
+Il leur faut un endroit commun, sur Internet. Chacun doit y envoyer son travail sans effacer celui de l'autre. Chaque changement doit être relu avant d'entrer. Et chaque problème doit rester visible jusqu'à sa correction. Cet endroit, c'est GitHub.
+
+Ce chapitre t'apprend à t'en servir, en huit étapes :
+
+- leçon 1 : créer ton compte gratuit et le protéger par la double authentification ;
+- leçon 2 : te connecter à GitHub avec une clé SSH ;
+- leçon 3 : publier ton dépôt, puis échanger tes commits avec `git push` et `git pull` ;
+- leçon 4 : lire et mettre à jour les branches distantes, avec `git fetch` ;
+- leçon 5 : proposer un changement par un fork et une pull request ;
+- leçon 6 : relire une pull request, puis la fusionner ;
+- leçon 7 : garder ton fork à jour avec le dépôt d'origine ;
+- leçon 8 : signaler et suivre un problème avec une issue.
+
+</Pourquoi>
+
+<Note>
+
+Les sorties de ce chapitre ont été relevées le 26 décembre 2026 avec Git 2.54. La formation installe Ubuntu 26.04 dans WSL, avec Git 2.53. Avec ta version, certaines lignes `hint:` peuvent manquer ou changer. Si ton Ubuntu est réglé en français, Git peut afficher ses messages en français. Chez toi, les hash, les dates et les numéros seront différents.
+
+L'interface de GitHub est en anglais. Les leçons la décrivent d'après la documentation de GitHub de décembre 2026, avec ses libellés entre « ». Un bouton peut avoir un peu changé chez toi : cherche alors le même mot.
+
+Les leçons n'ont rien envoyé sur le vrai GitHub. Les sorties de `push`, `pull` et `fetch` viennent de dépôts locaux qui jouaient son rôle. Chez toi, GitHub peut ajouter des lignes qui commencent par `remote:`. Les comptes `koffi-kara-exemple` et `aicha-kara-exemple` sont inventés. Dans tes commandes, mets ton nom d'utilisateur à la place de `ton-pseudo`.
+
+Chaque leçon où tu tapes des commandes crée son propre dépôt d'essai. Ne compte pas sur l'état des dépôts des chapitres précédents. L'histoire de Koffi et Aïcha repart aussi à chaque leçon. Une page fusionnée dans une leçon peut manquer dans la suivante.
+
+</Note>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="! [rejected] main -> main (fetch first)">
+
+**Symptôme :** `git push` est refusé avec cette ligne, suivie de `error: failed to push some refs` (relevé le 26 décembre 2026).
+
+**Cause :** GitHub a un commit que tu n'as pas. Il vient d'une collègue, ou d'un « Commit suggestion » fait sur GitHub. Le refus n'a rien changé, ni chez toi ni sur GitHub.
+
+**Correction :** Lance `git pull --no-rebase`, garde le message de fusion, puis relance `git push`. Un conflit se règle comme au chapitre 7. Un `git pull` seul peut s'arrêter sur `fatal: Need to specify how to reconcile divergent branches.` Pour l'éviter, règle une fois `git config --global pull.rebase false`. N'utilise jamais `git push --force` : le commit de l'autre sortirait de `main`.
+
+**À relire :**
+
+- la leçon 9.3 « Envoyer et récupérer ton travail : push et pull » (exemple 3) ;
+- la leçon 9.6 « Relire une pull request sur GitHub » (l'erreur « fetch first »).
+
+</Erreur>
+
+<Erreur titre="Permission denied (publickey).">
+
+**Symptôme :** `ssh -T git@github.com` répond `Permission denied (publickey).` au lieu de `Hi …`. Un `git push` peut afficher le même message.
+
+**Cause :** GitHub n'a reconnu aucune de tes clés. Souvent, l'agent est vide, ou ta clé publique manque sur ton compte. Parfois, la commande a `sudo`, ou ton nom à la place de `git`.
+
+**Correction :** Tape `ssh -T git@github.com`, sans `sudo`. Lance `ssh-add -l`. S'il répond `Could not open a connection to your authentication agent.`, relance `eval "$(ssh-agent -s)"`. Puis charge ta clé avec `ssh-add ~/.ssh/id_ecdsa`. Compare enfin son empreinte à ta liste « SSH and GPG keys » sur GitHub[^gh-permission-denied].
+
+**À relire :**
+
+- la leçon 9.2 « Se connecter à GitHub avec une clé SSH » (étapes 3 à 5, deux erreurs).
+
+</Erreur>
+
+<Erreur titre="« up to date », mais il manque des commits">
+
+**Symptôme :** `git status` dit `Your branch is up to date with 'origin/main'`, alors qu'une collègue vient de pousser. Ou `git switch page-recettes` répond `fatal: invalid reference: page-recettes` (relevé le 26 décembre 2026).
+
+**Cause :** `git status` compare ta branche à `origin/main`, la photo prise au dernier échange réseau. Sans `git fetch`, cette photo est vieille. Dans un clone de fork, `git fetch` sans nom ne parle qu'à `origin`, jamais à `upstream`.
+
+**Correction :** Lance `git fetch`, puis relis `git status`. Pour les commits du dépôt d'origine d'un fork, lance `git fetch upstream`, puis `git log --oneline main..upstream/main`.
+
+**À relire :**
+
+- la leçon 9.4 « Les branches distantes » (la photo, et l'erreur « invalid reference ») ;
+- la leçon 9.7 « Garder ton fork à jour avec le dépôt d'origine » (erreur 1).
+
+</Erreur>
+
+<Erreur titre="fatal: Not possible to fast-forward, aborting.">
+
+**Symptôme :** `git merge --ff-only upstream/main` refuse avec ce message (relevé le 26 décembre 2026). Ou ta pull request contient un commit de trop.
+
+**Cause :** Tu as fait un commit directement sur `main` de ton fork. Ou tu as créé ta branche depuis une autre branche que `main`.
+
+**Correction :** Repère le commit en trop avec `git log --oneline upstream/main..main`. La leçon 9.7 dit quoi faire, selon qu'il est déjà poussé ou non. Ensuite, une branche par pull request : tape `git switch main` avant chaque `git switch -c`.
+
+**À relire :**
+
+- la leçon 9.7 « Garder ton fork à jour avec le dépôt d'origine » (erreur 2) ;
+- la leçon 9.5 « Fork et pull request » (le commit de trop).
+
+</Erreur>
+
+<Erreur titre="Un secret est parti sur GitHub">
+
+**Symptôme :** `git log --stat` montre un `.env`, un mot de passe ou tes codes de récupération dans un commit déjà poussé.
+
+**Cause :** Le fichier n'était pas dans `.gitignore`, ou tu n'as pas relu tes commits avant le push.
+
+**Correction :** Change ou révoque ce secret tout de suite[^gh-donnees-sensibles]. L'effacer dans un nouveau commit ne suffit pas : il reste dans les anciens commits et dans les clones des autres. Pour des codes de récupération, génère-en de nouveaux (leçon 9.1, mini-exercice 1). Pour une clé privée, supprime la clé sur GitHub, puis crée-en une nouvelle.
+
+**À relire :**
+
+- la leçon 9.3 « Envoyer et récupérer ton travail : push et pull » (les secrets) ;
+- la leçon 9.2 « Se connecter à GitHub avec une clé SSH » (la clé privée).
+
+</Erreur>
+
+<Resume>
+
+- Un compte GitHub gratuit suffit. Active la double authentification avec une application TOTP, et range tes 16 codes de récupération hors de tout dépôt. Mets ton adresse noreply dans `git config --global user.email`.
+- `ssh-keygen -t ecdsa -b 384 -C "ton-adresse-noreply"` crée ta clé SSH, protégée par une passphrase. La clé publique (`.pub`) va dans « SSH and GPG keys ». La clé privée ne quitte jamais ton PC.
+- `eval "$(ssh-agent -s)"` puis `ssh-add ~/.ssh/id_ecdsa` chargent ta clé. `ssh -T git@github.com` teste la connexion : compare l'empreinte, puis cherche ton nom.
+- Premier envoi : un dépôt vide sur GitHub, sans README. Puis `git remote add origin <url>`, `git remote -v` et `git push -u origin main`.
+- Ensuite, `git push` envoie tes commits et `git pull` rapporte ceux des autres. Push refusé : `git pull --no-rebase`, puis `git push`, jamais `--force`. Au premier push vers un dépôt créé avec un README, ajoute `--allow-unrelated-histories origin main` au pull.
+- `git fetch` met à jour `origin/main` sans rien fusionner. Fais-le avant de croire `ahead` ou `behind` dans `git status`.
+- Branche nouvelle : `git push -u origin <branche>`. Branche d'un collègue : `git fetch`, puis `git switch <branche>`. Branche fusionnée : `git push origin --delete <branche>`, puis `git fetch --prune`.
+- Sans droit d'écriture, fais un fork, puis clone-le. Pars de `main` pour ta branche, pousse-la vers `origin`, puis ouvre la pull request.
+- Relis dans « Files changed », puis « Submit review » : « Comment », « Approve » ou « Request changes ». Fusionne par merge commit, squash ou rebase.
+- Fork à jour : `git fetch upstream`, `git switch main`, `git merge --ff-only upstream/main`, puis `git push origin main`. Une issue se ferme par `Fixes #12` dans une pull request vers `main`.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **adresse noreply** | *noreply email address* | Adresse fournie par GitHub (`ID+USERNAME@users.noreply.github.com`) à mettre dans `git config user.email` pour que tes commits ne montrent pas ta vraie adresse | « no-ri-plaï » |
+| **branche amont** | *upstream branch*, *upstream* ; branche suivie | Branche distante (comme `origin/main`) reliée à une branche locale ; cible par défaut de `git pull` et `git push` sans argument, réglée par `git clone` ou `git push -u`. À ne pas confondre avec le remote nommé `upstream` | « eup-strim » |
+| **branche de suivi à distance** | *remote-tracking branch* | Étiquette locale (`origin/main`) qui montre où était une branche du dépôt distant au dernier échange réseau ; Git la déplace lui-même (`git fetch`, `git pull`, `git push`), on n'y fait pas de commit | — |
+| **clé SSH** | *SSH key*, paire de clés | Paire de fichiers créée par `ssh-keygen` : une clé privée qui reste sur ton PC et une clé publique (`.pub`) que tu ajoutes à GitHub pour te connecter sans mot de passe | « klé ès-ès-ach » |
+| **code review** | revue de code | Relecture du code par une autre personne (ou par soi-même) avant de l'intégrer | « code ri-viou » |
+| **codes de récupération** | *recovery codes* | Codes de secours à usage unique (16 sur GitHub), donnés à l'activation de la double authentification, qui remplacent le second facteur si tu le perds | — |
+| **double authentification** | *two-factor authentication*, 2FA | Vérification d'identité en deux étapes : mot de passe plus code temporaire sur téléphone | « tou-fak-teur » |
+| **draft pull request** | brouillon de PR, *draft PR* | Pull request marquée comme travail en cours : elle ne peut pas être fusionnée tant qu'on ne l'a pas marquée prête pour la relecture (*ready for review*) | « draft poul ri-kouest » |
+| **fetch** | récupération ; `git fetch` | Commande Git qui télécharge les nouveaux commits et branches d'un dépôt distant et met à jour les branches de suivi à distance, sans rien fusionner dans tes branches (« faire un fetch ») | « fètch » |
+| **fork** | — | Copie d'un dépôt dans ton propre compte GitHub, reliée au dépôt d'origine, où tu peux pousser sans demander la permission du dépôt d'origine | « fork » |
+| **git pull** | — | Commande Git qui télécharge les nouveautés d'un dépôt distant et les intègre dans ton dossier local | « guit poul » |
+| **issue** | ticket | Tâche, bug ou idée enregistré dans GitHub | « i-chou » |
+| **label** | étiquette | GitHub : étiquette de couleur posée sur une issue, une pull request ou une discussion pour la classer (`bug`, `question`, `good first issue`…) | « lé-beul » |
+| **mot-clé de fermeture** | *closing keyword* | Mot que GitHub lit devant un numéro d'issue (`close`, `fix`, `resolve` et leurs formes, comme `Fixes #12`) dans la description d'une pull request ou un message de commit, pour fermer l'issue quand le code arrive dans la branche par défaut ; rien à voir avec les mots-clés de Python | — |
+| **passphrase** | phrase secrète | Mot de passe, parfois fait de plusieurs mots, qui sert à chiffrer la clé privée SSH sur le disque ; perdue, elle ne se récupère pas | « pass-fréïz » |
+| **personal access token** | PAT | Long code créé par GitHub, à coller à la place du mot de passe quand Git le demande en HTTPS ; à ne pas confondre avec le token d'un LLM | « peur-so-nal ak-sès to-keun » |
+| **pull request** | PR | Demande d'intégrer une branche (`compare`) dans une autre (`base`), avec discussion et relecture avant la fusion | « poul ri-kouest » |
+| **push** | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » |
+| **remote** | dépôt distant | Nom court (`origin` en général) associé à l'URL d'un autre dépôt, vers lequel tu pousses (`git push`) et depuis lequel tu tires (`git pull`) ; `git remote -v` les affiche | « ri-mote » |
+| **squash** | — | Réunir plusieurs commits en un seul ; sur GitHub, « Squash and merge » réunit les commits d'une pull request en un seul commit sur la branche de base | « skouach » |
+| **TOTP** | *time-based one-time password*, mot de passe à usage unique basé sur le temps | Code à usage unique calculé par une application à partir de l'heure ; pour GitHub, 6 chiffres renouvelés toutes les 30 secondes | « té-o-té-pé » |
+| **upstream** | dépôt en amont (Pro Git en français), dépôt d'origine | Dépôt d'origine d'un fork, d'où viennent les changements ; par habitude, nom du remote qui pointe vers lui (`git remote add upstream`). À ne pas confondre avec la branche amont (*upstream branch*) d'une branche | « eup-strim » |
+
+</Vocabulaire>
+
+[^gh-permission-denied]: GitHub, [« Error: Permission denied (publickey) »](https://docs.github.com/en/authentication/troubleshooting-ssh/error-permission-denied-publickey) (anglais), consultée le 26 décembre 2026.
+[^gh-donnees-sensibles]: GitHub, [« Removing sensitive data from a repository »](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) (anglais), consultée le 26 décembre 2026.

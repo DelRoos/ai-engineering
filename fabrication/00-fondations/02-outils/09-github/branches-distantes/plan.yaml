@@ -1,0 +1,64 @@
+lecon: "0.2/branches-distantes"
+objectif: "Lire les branches de suivi à distance (origin/main) et l'état « ahead / behind » de git status et git branch -vv, mettre ces branches à jour avec git fetch avant de fusionner (ou avec git pull), pousser une nouvelle branche avec sa branche amont (git push -u), récupérer la branche d'un collègue avec git switch, puis supprimer une branche distante fusionnée (git push origin --delete) et nettoyer avec git fetch --prune."
+probleme_de_depart: "Aïcha a poussé sur GitHub les horaires du marché, puis une branche page-recettes qu'elle demande à Koffi de relire. Sur son PC, git status dit pourtant « Your branch is up to date with 'origin/main' » et git branch ne montre que main."
+idee_cle: "Ton dépôt garde une photo locale de chaque branche du dépôt distant (origin/main, origin/page-recettes) ; Git ne la met à jour que lors d'un échange réseau : git fetch la rafraîchit sans toucher à tes branches, et tout ce que Git dit de l'avance ou du retard se compare à cette photo."
+mecanisme:
+  - "Terrain d'essai : un dépôt nu (git init --bare, sans dossier de travail, comme ceux des serveurs) joue GitHub ; deux clones jouent les PC de Koffi et d'Aïcha ; seule la ligne To/From change par rapport à GitHub (f41, f42, f43)."
+  - "Branche de suivi à distance : origin/main est une branche locale que Git déplace lui-même lors des échanges réseau ; elle indique où était main sur le dépôt distant au dernier contact ; on n'y fait pas de commit (f1, f2, f3, f4, f18, f27, f44)."
+  - "git fetch télécharge les commits et branches qui manquent et déplace les origin/* ; il ne fusionne rien dans tes branches et ne touche pas ton dossier de travail ; on lit ensuite ce qui arrive avec git log main..origin/main, puis on fusionne avec git merge origin/main (f5, f13, f19, f46)."
+  - "git pull = git fetch puis intégration de la branche amont dans la branche courante ; faire un commit avant ; Pro Git préfère souvent fetch puis merge, pour voir avant (f14, f15, f28, f29, f47, f48)."
+  - "Branche amont : le lien entre ta branche et sa branche de suivi, réglé par clone ou par push -u, gardé dans .git/config ; c'est la cible par défaut de push, pull, fetch sans argument ; git status et git branch -vv comparent ta branche à elle : ahead = à pousser, behind = à récupérer ; ces nombres sont calculés sans contacter le serveur, d'où fetch d'abord (f8, f9, f10, f11, f12, f22, f23, f24, f25, f37, f45)."
+  - "Pousser une nouvelle branche : les branches locales ne partent pas seules ; git push -u origin page-recettes l'envoie et règle sa branche amont ; sans -u, git push refuse (push.default simple) (f6, f30, f32, f34)."
+  - "Récupérer la branche d'un collègue : après fetch, origin/page-recettes existe mais pas de branche locale ; git switch page-recettes la crée depuis origin/page-recettes avec sa branche amont (comportement --guess par défaut) ; git branch -r et -a pour voir (f7, f26, f35, f36, f38, f39, f40)."
+  - "Supprimer une branche distante fusionnée : vérifier avec git log origin/main..origin/page-recettes (vide), puis git push origin --delete page-recettes (seul le pointeur part ; ancienne syntaxe :branche dans la doc de GitHub) ; chez les autres, origin/page-recettes reste jusqu'à git fetch --prune ; la branche locale se supprime avec git branch -d (f16, f17, f20, f21, f31, f33, f49)."
+analogie:
+  image: "La photo du tableau d'affichage de la coopérative : Koffi photographie le tableau des commandes le matin ; dans la journée, sa photo ne change pas, même si la présidente écrit une nouvelle commande. Pour voir la nouveauté, il retourne photographier le tableau."
+  limite: "Une photo ne garde que l'image ; git fetch télécharge vraiment les commits, que tu peux ensuite lire et fusionner sans connexion. Et la photo ne dit rien de ce que Koffi écrit dans son propre cahier : ses commits locaux restent à envoyer avec git push."
+schema:
+  montre: "Les trois endroits (dépôt distant, branches de suivi à distance, branches locales) et la commande qui fait passer les commits de l'un à l'autre."
+  elements:
+    - "GitHub (origin) : main, page-recettes"
+    - "Sur ton PC, la photo : origin/main, origin/page-recettes"
+    - "Sur ton PC, tes branches : main, page-recettes"
+    - "Flèche 1 : git fetch (GitHub vers la photo)"
+    - "Flèche 2 : git merge origin/main ou git switch page-recettes (photo vers tes branches)"
+    - "Flèche 3 : git push (tes branches vers GitHub)"
+    - "Note : git pull = 1 puis 2"
+exemples:
+  - description: "Exemple 1 : Aïcha pousse les horaires ; chez Koffi, git status dit « up to date », git fetch, git status dit « behind 1 », git log main..origin/main, cat horaires.md (absent), git merge origin/main (fast-forward), cat horaires.md."
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : Aïcha crée page-recettes et la pousse avec git push -u ; Koffi fait git fetch, git branch -r, git switch page-recettes, git branch -vv."
+    langage: bash
+    executable: false
+  - description: "Exemple 3 : Aïcha fusionne page-recettes dans main, pousse, vérifie (git status, git log origin/main..origin/page-recettes vide), puis git push origin --delete page-recettes et git branch -d ; Koffi voit encore remotes/origin/page-recettes, fait git fetch --prune, lit [origin/page-recettes: gone], met main à jour avec git pull et supprime sa branche locale."
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "git switch page-recettes répond « fatal: invalid reference: page-recettes »."
+    cause: "Pas encore de fetch : ton dépôt n'a pas de origin/page-recettes, donc rien à partir de quoi créer la branche (git branch -a le montre)."
+    correction: "git fetch, puis git switch page-recettes ; vérifier aussi l'orthographe avec git branch -r."
+  - symptome: "git push sur une nouvelle branche répond « fatal: The current branch page-galerie has no upstream branch. »"
+    cause: "La branche n'a pas de branche amont ; avec le réglage par défaut, git push sans argument ne sait pas où l'envoyer (f32)."
+    correction: "git push -u origin page-galerie une fois (Git propose --set-upstream, la forme longue de -u) ; ensuite git push suffit."
+mini_exercices:
+  - consigne: "Lire l'état de Koffi : avant fetch, git status dit « ahead of 'origin/main' by 1 commit » ; après fetch, « have diverged, and have 1 and 2 different commits each ». Dire combien de commits sont à pousser et à récupérer, pourquoi le premier message ne parlait pas des 2 commits, et quoi faire avant de pousser."
+    reponse: "1 à pousser, 2 à récupérer ; avant fetch, origin/main était l'ancienne photo, donc Git ne pouvait pas voir les commits d'Aïcha ; intégrer d'abord (git merge origin/main, merge commit) puis git push."
+  - consigne: "Dans le terrain d'essai : Koffi crée page-contact avec un commit contact.md, la pousse avec sa branche amont ; Aïcha la récupère et vérifie avec git branch -vv. Écrire toutes les commandes."
+    reponse: "Koffi : git switch -c page-contact ; echo … > contact.md ; git add ; git commit ; git push -u origin page-contact. Aïcha : git fetch ; git switch page-contact ; git branch -vv montre [origin/page-contact]."
+a_retenir:
+  - "origin/main est la photo locale de main sur le dépôt distant, prise au dernier échange réseau."
+  - "git fetch met la photo à jour sans toucher à tes branches ; git pull fait fetch puis fusionne."
+  - "ahead / behind se comparent à la photo : fais git fetch avant de croire git status."
+  - "Nouvelle branche : git push -u origin <branche> ; branche d'un collègue : git fetch puis git switch <branche>."
+  - "Branche fusionnée : git push origin --delete <branche>, puis git fetch --prune chez les autres."
+notions_prealables: [config-git, premier-commit, historique, branches, fusionner, workflows-branches, github]
+termes_nouveaux:
+  - terme: "branche de suivi à distance"
+    categorie: B
+  - terme: "fetch"
+    categorie: A
+  - terme: "branche amont"
+    categorie: B
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f23, f24, f25, f26, f27, f28, f29, f30, f31, f32, f33, f34, f35, f36, f37, f38, f39, f40, f41, f42, f43, f44, f45, f46, f47, f48, f49, f50, f51, f52, f53]
+resume: "origin/main est une branche de suivi à distance, photo locale de main sur le dépôt distant que Git ne déplace que lors d'un échange réseau : git fetch la met à jour sans toucher à tes branches (git pull = fetch puis fusion de la branche amont), git status et git branch -vv comparent ta branche à cette photo (ahead = à pousser, behind = à récupérer, donc fetch d'abord), git branch -r et -a listent les branches distantes connues, git push -u origin <branche> publie une nouvelle branche avec sa branche amont, git switch <branche> crée la branche d'un collègue depuis origin/<branche>, et git push origin --delete <branche> puis git fetch --prune suppriment une branche distante fusionnée et sa trace locale."

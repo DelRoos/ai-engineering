@@ -1,0 +1,59 @@
+lecon: "0.2/cle-ssh"
+objectif: "Créer une clé SSH dans Ubuntu (WSL) avec ssh-keygen et une passphrase, la charger dans ssh-agent avec ssh-add, ajouter la clé publique à son compte GitHub, puis tester la connexion avec ssh -T git@github.com en vérifiant l'empreinte publiée par GitHub, sans jamais faire sortir la clé privée du PC."
+probleme_de_depart: "Koffi vient de créer son compte GitHub et veut y envoyer le site de la coopérative de Kara. Aïcha le prévient : depuis le 13 août 2021, GitHub refuse le mot de passe du compte pour Git ; il faut un personal access token ou une clé SSH."
+idee_cle: "Une clé SSH est une paire de fichiers : la clé publique, donnée une fois à GitHub, et la clé privée, protégée par une passphrase, qui ne quitte jamais le PC ; à chaque connexion, ton PC prouve qu'il a la clé privée, et GitHub vérifie la preuve avec la clé publique."
+mecanisme:
+  - "Le problème du mot de passe : GitHub ne l'accepte plus pour Git (f1, f2) ; avec une clé, plus de nom ni de code à donner à chaque fois (f3). Rappel du chapitre 4 : là, ton PC vérifiait le serveur (known_hosts) ; ici, GitHub doit te vérifier toi."
+  - "La paire de clés : privée chez toi, publique (.pub) donnée à GitHub (f6, f11, f14) ; impossible en pratique de calculer la privée depuis la publique (f7) ; à la connexion, le client prouve qu'il a la privée et le serveur vérifie avec la publique (f8, f9, f10) ; la clé privée ne passe pas sur le réseau (f64)."
+  - "La passphrase chiffre le fichier de la clé privée sur le disque (f13) ; 10 à 30 caractères variés (f26) ; perdue, elle ne se récupère pas : nouvelle clé (f27)."
+  - "Étape 1 : ls -al ~/.ssh, avec trois verdicts (pas de dossier, dossier sans clé, clé déjà là) (f15, f16, f17)."
+  - "Étape 2 : ssh-keygen -t ecdsa -b 384 -C, commande de la doc de GitHub en décembre 2026 (f18, f20, f28, f29) ; Ed25519 est le type par défaut de ssh-keygen et GitHub l'accepte aussi (f16, f24) ; repli RSA 4096 (f19). Questions : fichier (Entrée), Overwrite (n), passphrase deux fois sans affichage (f21, f23, relevé). Fichiers id_ecdsa (droits -rw-------, f12) et id_ecdsa.pub (f25)."
+  - "Étape 3 : ssh-agent garde la clé déverrouillée (f33, f37) ; ssh-add -l et ses trois réponses (f44, f45, relevé) ; eval \"$(ssh-agent -s)\" règle les variables dans ce terminal (f35, f38, f39, f41) ; ssh-add demande la passphrase (f34, f40, f43) ; un agent système peut déjà tourner (f36)."
+  - "Étape 4 : sur GitHub, Settings > Access > SSH and GPG keys > New SSH key, Title, type authentication, Key, Add SSH key (f47, f48, f49) ; copier la ligne entière sans retour à la ligne (f46) ; reconnaître une clé privée (-----BEGIN OPENSSH PRIVATE KEY-----, relevé)."
+  - "Étape 5 : ssh -T git@github.com (f50, f56) ; première connexion : comparer l'empreinte à la liste de GitHub (f52, f55) ; passphrase si l'agent ne l'a pas (f51) ; message Hi … et code de sortie 1 normal (f53, f54) ; toujours l'utilisateur git (f57)."
+analogie:
+  image: "Le cachet officiel de la coopérative de Kara, rangé dans le tiroir fermé de la présidente, et le spécimen de son empreinte déposé à la banque : la banque compare chaque document tamponné au spécimen, et voir le spécimen ne permet pas de fabriquer le cachet. Le cachet est la clé privée, le spécimen la clé publique, la serrure du tiroir la passphrase."
+  limite: "La banque voit le tampon sur le papier ; GitHub, lui, ne voit jamais ta clé privée, seulement la preuve que tu l'as."
+schema:
+  montre: "La clé privée reste dans ~/.ssh d'Ubuntu, la clé publique est copiée une fois sur GitHub, et ssh -T git@github.com vérifie l'empreinte de GitHub puis prouve la possession de la clé privée."
+  elements:
+    - "PC d'Awa, Ubuntu (WSL) : ~/.ssh/id_ecdsa (clé privée, ne sort jamais, passphrase)"
+    - "~/.ssh/id_ecdsa.pub (clé publique)"
+    - "ssh-agent : garde la clé déverrouillée"
+    - "GitHub : Settings > SSH and GPG keys (clé publique enregistrée)"
+    - "Flèche 1 : copie de la clé publique, une fois"
+    - "Flèche 2 : ssh -T git@github.com, empreinte de GitHub vérifiée (known_hosts)"
+    - "Flèche 3 : preuve avec la clé privée, vérifiée avec la clé publique"
+    - "Réponse : Hi ton-pseudo!"
+exemples:
+  - description: "Exemple 1 : Koffi crée sa clé : ssh-keygen -t ecdsa -b 384 -C \"koffi@example.com\" (passphrase), puis cat ~/.ssh/id_ecdsa.pub et ssh-keygen -l -f ~/.ssh/id_ecdsa.pub. Sorties relevées (relevé avec -f dans le dossier temporaire)."
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : Koffi charge sa clé dans l'agent : ssh-add -l (agent introuvable), eval \"$(ssh-agent -s)\", ssh-add -l (vide), ssh-add avec une passphrase fausse puis juste, ssh-add -l (empreinte). Sorties relevées."
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "ssh -T git@github.com répond Permission denied (publickey)."
+    cause: "Mauvais utilisateur (ton-pseudo@github.com au lieu de git@github.com), clé absente de l'agent et du compte, clé collée différente, clé supprimée après un an sans usage, ou sudo (f57, f58, f59, f60)."
+    correction: "Utiliser git@ ; ssh-add -l (ou ssh-keygen -l -f) et comparer à la liste SSH and GPG keys de GitHub ; ajouter la clé si elle manque ; ne pas utiliser sudo avec Git."
+  - symptome: "Dans un nouveau terminal, ssh-add -l affiche Could not open a connection to your authentication agent. (code 2)."
+    cause: "Les variables réglées par eval n'existent que dans le terminal où tu l'as lancé ; ssh-add a besoin de SSH_AUTH_SOCK (f42, f45)."
+    correction: "Relancer eval \"$(ssh-agent -s)\" puis ssh-add dans ce terminal, ou se passer de l'agent : ssh demandera la passphrase à chaque push (f5)."
+mini_exercices:
+  - consigne: "Le dossier ~/.ssh de Koffi contient config, known_hosts, id_ecdsa et id_ecdsa.pub. Quel fichier colle-t-il dans le champ Key de GitHub ? Aïcha lui demande sa clé par WhatsApp pour faire un push à sa place : que lui envoie-t-il ? ssh-keygen lui demande Overwrite (y/n)? : que répond-il ?"
+    reponse: "id_ecdsa.pub ; rien : la clé privée ne quitte jamais le PC, Aïcha crée sa propre clé sur son compte ; n, sinon sa clé privée actuelle serait remplacée."
+  - consigne: "Écrire les commandes d'Aïcha sur son PC (clé avec aicha@example.com, agent, ajout, affichage de la clé publique, test), puis décider : son ssh affiche ECDSA key fingerprint is SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM. ; le test répond Hi aicha-kara-exemple! … et echo $? affiche 1."
+    reponse: "ssh-keygen -t ecdsa -b 384 -C \"aicha@example.com\" ; eval \"$(ssh-agent -s)\" ; ssh-add ~/.ssh/id_ecdsa ; cat ~/.ssh/id_ecdsa.pub (puis GitHub) ; ssh -T git@github.com. L'empreinte est la ligne ECDSA de la liste de GitHub : yes. Message avec son nom et code 1 : réussite."
+a_retenir:
+  - "Une clé SSH est une paire : la clé publique (.pub) va sur GitHub, la clé privée ne quitte jamais ton PC."
+  - "ssh-keygen -t ecdsa -b 384 -C \"ton-adresse\" crée la paire dans ~/.ssh d'Ubuntu ; protège-la par une passphrase que tu ne perds pas."
+  - "eval \"$(ssh-agent -s)\" puis ssh-add ~/.ssh/id_ecdsa : tu tapes la passphrase une fois par terminal."
+  - "ssh -T git@github.com teste la connexion : compare d'abord l'empreinte à la liste de GitHub, puis cherche ton nom dans le message (code 1 normal)."
+notions_prealables: [se-reperer, droits, sudo-apt, path, variables-shell, script-shell, ssh-distant, gitignore]
+termes_nouveaux:
+  - terme: "clé SSH"
+    categorie: A
+  - terme: "passphrase"
+    categorie: A
+faits_utilises: [f1, f2, f3, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f23, f24, f25, f26, f27, f28, f29, f30, f32, f33, f34, f35, f36, f37, f38, f39, f40, f41, f42, f43, f44, f45, f46, f47, f48, f49, f50, f51, f52, f53, f54, f55, f56, f57, f58, f59, f60, f61, f64]
+resume: "Une clé SSH est une paire de fichiers créée dans ~/.ssh d'Ubuntu avec ssh-keygen -t ecdsa -b 384 -C \"adresse\" (commande de la doc de GitHub en décembre 2026, Ed25519 aussi accepté) et protégée par une passphrase : la clé publique (.pub) s'ajoute à GitHub (Settings > SSH and GPG keys), la clé privée ne quitte jamais le PC ; eval \"$(ssh-agent -s)\" puis ssh-add la gardent déverrouillée dans le terminal, et ssh -T git@github.com teste la connexion après vérification de l'empreinte publiée par GitHub (message Hi …, code 1 normal)."

@@ -1,0 +1,399 @@
+<Notion id="branches-distantes" titre="Les branches distantes">
+
+À Lomé, Aïcha vient de pousser sur GitHub les horaires du marché de Kara. Puis elle pousse une nouvelle branche, `page-recettes`, et écrit à Koffi : « Tu peux relire ma page ? » Koffi ouvre son terminal. `git status` lui répond `Your branch is up to date with 'origin/main'`. Et `git branch` ne montre que `main`.
+
+Ni les horaires, ni la branche d'Aïcha. Git se trompe-t-il ? Non. Il répond avec ce qu'il sait. Et il ne sait que ce qu'il a vu lors de son dernier échange avec GitHub. Cette leçon t'apprend à lire ce que ton dépôt sait du dépôt distant, et à le mettre à jour.
+
+### Prépare ton terrain d'essai
+
+Pour t'entraîner, il te faudrait deux personnes et un dépôt GitHub. Tu vas plutôt tout jouer sur ton PC, sans connexion. Un dépôt « nu » jouera GitHub. Un dépôt nu n'a pas de dossier de travail : il ne garde que l'historique. Les serveurs qui publient des dépôts utilisent en général ce genre de dépôt[^doc-gitglossary]. `git init --bare` en crée un[^doc-git-init]. Deux dossiers, `koffi` et `aicha`, joueront les deux PC.
+
+```bash
+cd ~
+mkdir kara-branches-distantes
+cd kara-branches-distantes
+git init --bare -b main github.git
+git init -b main koffi
+cd koffi
+echo "# Coopérative de karité de Kara" > README.md
+git add README.md
+git commit -m "Accueil du site de la coopérative"
+git remote add origin ~/kara-branches-distantes/github.git
+git push -u origin main
+cd ..
+git clone github.git aicha
+```
+
+Git affiche quelques lignes à chaque commande. À la fin, Git doit afficher `Cloning into 'aicha'...`, puis la ligne `done.` en dessous. Si le dossier `kara-branches-distantes` existe déjà, choisis un autre nom, comme `kara-branches-distantes-2`. Garde-le dans toutes les commandes de la leçon.
+
+Tu reconnais `git remote add origin` et `git push -u origin main` de la leçon précédente. Ici, l'adresse du remote est un chemin de ton PC, au lieu de `git@github.com:koffi-kara-exemple/site-karite.git`. Le dépôt nu et `git clone github.git aicha` remplacent aussi la création du dépôt sur GitHub et le clone par SSH. Toutes les autres commandes sont celles que tu taperais avec GitHub. Sur GitHub, Koffi devrait d'abord inviter Aïcha comme collaboratrice (leçon précédente).
+
+Les sorties de la leçon ont été relevées le 26 décembre 2026, avec Git 2.54. Elles montrent l'adresse GitHub dans les lignes `To` et `From`. Chez toi, elles montreront `To /home/awa/kara-branches-distantes/github.git` et `From /home/awa/kara-branches-distantes/github`, avec ton dossier personnel. Les lignes de progression (`Enumerating objects…`, `remote: …`) sont retirées, et GitHub peut ajouter ses propres lignes `remote:`. Tes hash seront différents, et tes commits porteront ton nom.
+
+### Les marque-pages de Git
+
+Un remote, comme `origin`, est le nom court que ton dépôt donne à l'adresse d'un dépôt distant. Ce nom n'a rien de spécial : c'est celui que `git clone` choisit par défaut[^pro-git-suivi].
+
+Pour chaque branche du dépôt distant, ton dépôt garde une étiquette locale. Son nom a la forme `remote/branche` : `origin/main`, `origin/page-recettes`[^pro-git-suivi]. C'est une **branche de suivi à distance** (*remote-tracking branch*). Elle te dit où était `main` sur le dépôt distant la dernière fois que ton dépôt lui a parlé[^pro-git-suivi].
+
+Tu ne déplaces jamais toi-même cette étiquette. Git la déplace pendant les échanges réseau : `git fetch`, `git pull` ou `git push`. Tant que ton dépôt ne contacte pas le serveur, `origin/main` ne bouge pas[^pro-git-suivi]. On n'y fait pas non plus de commit[^doc-gitglossary].
+
+Pense au tableau d'affichage de la coopérative. Chaque matin, Koffi prend en photo le tableau des commandes. Dans la journée, il regarde sa photo. Elle ne change pas, même si la présidente écrit une nouvelle commande au tableau. Pour la voir, Koffi doit reprendre une photo. `origin/main` est la photo ; `git fetch` est la nouvelle photo.
+
+L'image a deux limites. Une photo ne garde qu'une image. `git fetch`, lui, télécharge vraiment les commits : tu peux ensuite les lire et les fusionner sans connexion. Et la photo ne montre pas ce que Koffi a écrit dans son propre cahier. Ses commits locaux restent à envoyer avec `git push`.
+
+Tu comprends maintenant le message de Koffi. `up to date with 'origin/main'` compare son `main` à la photo, pas à GitHub. La photo date d'avant le push d'Aïcha.
+
+### git fetch : reprendre la photo
+
+Faire un **fetch** (de l'anglais *to fetch*, aller chercher), c'est demander au dépôt distant ce qui te manque. `git fetch` télécharge les nouveaux commits et les nouvelles branches. Puis il déplace tes branches de suivi à distance[^doc-git-fetch]. Il ne fusionne rien dans tes branches[^github-recuperer], et ne touche pas à ton dossier de travail[^pro-git-suivi]. Sans argument, il parle au remote de ta branche, ici `origin`[^doc-git-fetch].
+
+C'est sans risque. Tu peux ensuite regarder ce qui arrive, avant de décider. `git log --oneline main..origin/main` liste les commits de `origin/main` qui ne sont pas dans ton `main` (vu dans la leçon sur les branches). Pour les prendre, tu fusionnes : `git merge origin/main`.
+
+`git pull` fait les deux d'un coup. Il lance d'abord `git fetch`. Puis il intègre la branche suivie dans ta branche courante[^doc-git-pull]. La documentation de GitHub le décrit comme un raccourci pour `git fetch` puis `git merge`[^github-recuperer]. Pro Git préfère en général les deux commandes séparées, car `pull` peut surprendre[^pro-git-suivi]. Avant un `git pull`, fais d'abord un commit de ton travail en cours[^github-recuperer]. C'est pareil avant un `git merge`, puisque `pull` fusionne lui aussi.
+
+![Schéma des trois endroits où vivent les branches. En haut, le dépôt sur GitHub, appelé origin, avec main et page-recettes. Au milieu, sur ton PC, la photo : les branches de suivi à distance origin/main et origin/page-recettes, dessinées en pointillés. En bas, sur ton PC, tes branches main et page-recettes. Flèche 1, de GitHub vers la photo : git fetch. Flèche 2, de la photo vers tes branches : git merge origin/main ou git switch page-recettes. Flèche 3, sur le côté, de tes branches vers GitHub : git push. En bas, une note : git pull fait 1 puis 2.](./assets/branches-distantes-schema.svg)
+
+<Exemple titre="Exemple 1 : Koffi reprend la photo">
+
+Joue d'abord Aïcha : elle ajoute les horaires et les pousse.
+
+```bash
+cd ~/kara-branches-distantes/aicha
+echo "Marché de Kara : samedi, de 7 h à 13 h" > horaires.md
+git add horaires.md
+git commit -m "Horaires du marché"
+git push
+```
+
+Les deux dernières lignes de la sortie (relevé du 26 décembre 2026) :
+
+```text
+To github.com:koffi-kara-exemple/site-karite.git
+   24d1970..c14d754  main -> main
+```
+
+Passe chez Koffi, et regarde avant de fusionner :
+
+```bash
+cd ~/kara-branches-distantes/koffi
+git status
+git fetch
+git status
+git log --oneline main..origin/main
+cat horaires.md
+```
+
+Sortie relevée le 26 décembre 2026 (extrait, sans les lignes de progression du fetch) :
+
+```text
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+From github.com:koffi-kara-exemple/site-karite
+   24d1970..c14d754  main       -> origin/main
+On branch main
+Your branch is behind 'origin/main' by 1 commit, and can be fast-forwarded.
+  (use "git pull" to update your local branch)
+
+nothing to commit, working tree clean
+c14d754 (origin/main, origin/HEAD) Horaires du marché
+cat: horaires.md: No such file or directory
+```
+
+Avant le fetch, Git se croit à jour. Le fetch annonce `main -> origin/main` : seule la photo a avancé. Maintenant, `git status` voit un commit de retard. Le fichier n'est pourtant pas encore sur le disque. Le nom `origin/HEAD` dit seulement quelle est la branche par défaut du dépôt distant ; tu peux l'ignorer[^doc-git-remote].
+
+Koffi fusionne la photo dans son `main` :
+
+```bash
+git merge origin/main
+cat horaires.md
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Updating 24d1970..c14d754
+Fast-forward
+ horaires.md | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 horaires.md
+Marché de Kara : samedi, de 7 h à 13 h
+```
+
+C'est un fast-forward, comme dans la leçon « Fusionner deux branches ». Le fichier est arrivé. Un `git pull` aurait fait le fetch et cette fusion en une seule commande.
+
+</Exemple>
+
+### En avance, en retard : la branche amont
+
+Chaque branche locale peut être reliée à une branche du dépôt distant. Cette branche suivie est sa **branche amont** (*upstream branch*)[^pro-git-suivi]. Pour le `main` de Koffi, c'est `origin/main`. C'est elle que `git pull` fusionne par défaut[^doc-gitglossary]. Grâce à elle, `git push` et `git pull` sans argument savent où aller[^pro-git-suivi].
+
+Qui règle ce lien ? `git clone` le fait pour la branche par défaut[^doc-git-fetch]. C'est pourquoi le `main` d'Aïcha suivait déjà `origin/main`. Pour Koffi, c'est le `-u` de `git push -u origin main`. Git range ce lien dans le fichier `.git/config` du dépôt[^doc-git-fetch]. Ne confonds pas ce mot avec le remote nommé `upstream`, que tu verras plus loin pour les forks.
+
+`git status` compare ta branche à sa branche amont, et compte les commits de chaque côté[^doc-git-fetch]. `git branch -vv` fait de même pour toutes tes branches. Il montre aussi le nom de la branche amont[^doc-git-branch]. Voici comment lire les messages de `git status` :
+
+| Message | Sens | Que faire |
+| --- | --- | --- |
+| `up to date with 'origin/main'` | Au même point que la photo | `git fetch`, pour vérifier que la photo est récente |
+| `ahead of 'origin/main' by 1 commit` | 1 commit à toi, pas encore envoyé | `git push` |
+| `behind 'origin/main' by 1 commit` | 1 commit du dépôt distant, pas encore chez toi | `git pull`, ou `git merge origin/main` |
+| `have diverged, and have 1 and 2 different commits` | Les deux côtés ont avancé | `git pull --no-rebase` (ou `git pull` si tu as réglé `pull.rebase false`, leçon précédente), puis `git push` |
+
+Attention : ces nombres se calculent seulement avec les données de ton PC. Git ne contacte pas le serveur pour les donner. Pour des nombres à jour, fais d'abord un `git fetch`[^pro-git-suivi].
+
+### Partager une branche, récupérer celle d'un collègue
+
+Tes branches locales restent sur ton PC. Git ne les envoie pas seul : tu pousses celles que tu veux partager[^pro-git-suivi]. `git push -u origin page-recettes` envoie la branche. Le `-u` lui donne aussi une branche amont, que `git pull` sans argument utilisera ensuite[^doc-git-push].
+
+Chez le collègue, un `git fetch` fait apparaître `origin/page-recettes`. Mais il n'a pas encore de branche locale où faire ses commits[^pro-git-suivi]. `git switch page-recettes` la crée. Git ne trouve pas de branche locale de ce nom. Il trouve une branche de suivi à distance de ce nom dans un seul remote, ici `origin`. Alors il crée la branche locale depuis `origin/page-recettes`, avec cette branche amont[^doc-git-switch]. C'est le comportement par défaut[^doc-git-switch].
+
+Pour voir les branches de suivi à distance, tape `git branch -r`. `git branch -a` montre à la fois tes branches et celles-là[^doc-git-branch].
+
+<Exemple titre="Exemple 2 : la branche d'Aïcha arrive chez Koffi">
+
+Aïcha crée sa branche et la pousse avec une branche amont :
+
+```bash
+cd ~/kara-branches-distantes/aicha
+git switch -c page-recettes
+echo "Recette du beurre de karité fouetté" > recettes.md
+git add recettes.md
+git commit -m "Page des recettes"
+git push -u origin page-recettes
+```
+
+Les trois dernières lignes de la sortie (relevé du 26 décembre 2026) :
+
+```text
+To github.com:koffi-kara-exemple/site-karite.git
+ * [new branch]      page-recettes -> page-recettes
+branch 'page-recettes' set up to track 'origin/page-recettes'.
+```
+
+Le `*` marque une branche nouvelle sur le dépôt distant[^doc-git-push]. La dernière ligne confirme la branche amont. Koffi la récupère :
+
+```bash
+cd ~/kara-branches-distantes/koffi
+git fetch
+git branch -r
+git switch page-recettes
+git branch -vv
+```
+
+Sortie relevée le 26 décembre 2026 (extrait, sans les lignes de progression du fetch) :
+
+```text
+From github.com:koffi-kara-exemple/site-karite
+ * [new branch]      page-recettes -> origin/page-recettes
+  origin/HEAD -> origin/main
+  origin/main
+  origin/page-recettes
+branch 'page-recettes' set up to track 'origin/page-recettes'.
+Switched to a new branch 'page-recettes'
+  main          c14d754 [origin/main] Horaires du marché
+* page-recettes 442f332 [origin/page-recettes] Page des recettes
+```
+
+Le fetch a créé la photo `origin/page-recettes`. `git switch` en a fait une vraie branche locale. `git branch -vv` montre chaque branche avec sa branche amont entre crochets. Aucun `ahead` ni `behind` : les deux branches sont au même point que leur photo.
+
+</Exemple>
+
+### Supprimer une branche distante
+
+Une fois la branche fusionnée dans `main`, elle ne sert plus. Dans les leçons suivantes, l'équipe fusionnera par une pull request sur GitHub. Ici, Aïcha fusionne sur son PC.
+
+`git push origin --delete page-recettes` supprime la branche sur le dépôt distant[^doc-git-push]. Seule l'étiquette part, sur le serveur[^pro-git-suivi]. Les commits déjà fusionnés restent donc dans `main`. Dans la documentation de GitHub, tu verras une autre écriture, `git push origin :page-recettes`, qui fait la même chose[^github-pousser]. La suppression vaut pour toute l'équipe. Vérifie donc d'abord, après un `git fetch`, que la branche n'a plus aucun commit absent de `main` : `git log --oneline origin/main..origin/page-recettes` doit être vide. Sans le fetch, tu vérifierais une vieille photo, et un commit récent d'un collègue t'échapperait.
+
+Chez Aïcha, le push a aussi retiré la photo. Chez les autres, la photo `origin/page-recettes` reste. Par défaut, Git garde ses données, même les étiquettes de branches supprimées sur le dépôt distant[^doc-git-fetch]. `git fetch --prune` retire, avant de récupérer, les branches de suivi à distance qui n'existent plus là-bas[^doc-git-fetch]. La branche locale, elle, reste : tu la supprimes avec `git branch -d`.
+
+<Exemple titre="Exemple 3 : ranger après la fusion">
+
+Aïcha fusionne, pousse `main`, vérifie, puis supprime la branche distante et la sienne :
+
+```bash
+cd ~/kara-branches-distantes/aicha
+git switch main
+git merge page-recettes
+git push
+git status
+git fetch
+git log --oneline origin/main..origin/page-recettes
+git push origin --delete page-recettes
+git branch -d page-recettes
+```
+
+La fusion est un fast-forward. Voici la fin de la sortie (relevé du 26 décembre 2026) :
+
+```text
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+To github.com:koffi-kara-exemple/site-karite.git
+ - [deleted]         page-recettes
+Deleted branch page-recettes (was 442f332).
+```
+
+Le fetch n'affiche rien : la photo était déjà à jour. `git log` n'affiche rien non plus : tous les commits de la branche sont déjà dans `main`. La suppression n'en efface donc aucun. Le `-` marque une branche supprimée sur le dépôt distant[^doc-git-push]. Chez Koffi, la photo est restée :
+
+```bash
+cd ~/kara-branches-distantes/koffi
+git branch -a
+git fetch --prune
+git branch -vv
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+  main
+* page-recettes
+  remotes/origin/HEAD -> origin/main
+  remotes/origin/main
+  remotes/origin/page-recettes
+From github.com:koffi-kara-exemple/site-karite
+ - [deleted]         (none)     -> origin/page-recettes
+   c14d754..442f332  main       -> origin/main
+  main          c14d754 [origin/main: behind 1] Horaires du marché
+* page-recettes 442f332 [origin/page-recettes: gone] Page des recettes
+```
+
+`--prune` a retiré `origin/page-recettes`, et le fetch a avancé `origin/main`. `gone` veut dire que la branche amont n'existe plus. Koffi met son `main` à jour, puis supprime sa branche locale :
+
+```bash
+git switch main
+git pull
+git branch -d page-recettes
+```
+
+Les sorties disent `Fast-forward`, puis `Deleted branch page-recettes (was 442f332).` (relevé du 26 décembre 2026).
+
+</Exemple>
+
+<Erreur titre="fatal: invalid reference: page-recettes">
+
+**Symptôme :** Koffi tape `git switch page-recettes` juste après le message d'Aïcha. Git répond `fatal: invalid reference: page-recettes` (relevé du 26 décembre 2026). Et `git branch -a` ne montre que `main`, `remotes/origin/HEAD -> origin/main` et `remotes/origin/main`.
+
+**Cause :** Koffi n'a pas fait de fetch. Sa photo ne contient pas `origin/page-recettes`. Git n'a donc rien à partir de quoi créer la branche.
+
+**Correction :** `git fetch`, puis `git switch page-recettes`. Si l'erreur reste, compare l'orthographe avec la liste de `git branch -r`.
+
+</Erreur>
+
+<Erreur titre="fatal: The current branch page-galerie has no upstream branch.">
+
+**Symptôme :** Aïcha crée `page-galerie`, fait un commit, puis tape `git push`. Sortie relevée le 26 décembre 2026 :
+
+```text
+fatal: The current branch page-galerie has no upstream branch.
+To push the current branch and set the remote as upstream, use
+
+    git push --set-upstream origin page-galerie
+
+To have this happen automatically for branches without a tracking
+upstream, see 'push.autoSetupRemote' in 'git help config'.
+```
+
+**Cause :** La branche est nouvelle : elle n'a pas de branche amont. Avec le réglage par défaut, `git push` sans argument ne sait pas où envoyer cette branche, et il s'arrête[^doc-git-push].
+
+**Correction :** Pousse une fois avec `git push -u origin page-galerie`. `--set-upstream`, proposé par Git, est la forme longue de `-u`. Ensuite, un simple `git push` suffit. Le message cite aussi un réglage : tu n'en as pas besoin.
+
+</Erreur>
+
+<MiniExercice id="branches-distantes-1">
+
+Koffi a fait un commit « Catalogue des produits » sur `main`, sans le pousser. Pendant ce temps, Aïcha a poussé deux commits sur `main`. Voici `git status`, puis `git fetch`, puis `git status` chez Koffi (relevé du 26 décembre 2026, sans la sortie du fetch) :
+
+```text
+On branch main
+Your branch is ahead of 'origin/main' by 1 commit.
+  (use "git push" to publish your local commits)
+
+nothing to commit, working tree clean
+On branch main
+Your branch and 'origin/main' have diverged,
+and have 1 and 2 different commits each, respectively.
+  (use "git pull" if you want to integrate the remote branch with yours)
+
+nothing to commit, working tree clean
+```
+
+1. Combien de commits Koffi doit-il envoyer ? Combien doit-il récupérer ?
+2. Pourquoi le premier message ne parlait-il pas des commits d'Aïcha ?
+3. Que doit faire Koffi avant son `git push` ?
+
+<Solution>
+
+1. Il a 1 commit à envoyer, le catalogue, et 2 à récupérer, ceux d'Aïcha. L'ordre est celui de la phrase : « 1 and 2 » suit « Your branch and 'origin/main' ».
+2. Avant le fetch, la photo `origin/main` datait d'avant les pushes d'Aïcha. Git compare à la photo, sans contacter le serveur : il ne pouvait voir que le commit de Koffi.
+3. Il intègre d'abord les commits d'Aïcha avec `git pull --no-rebase`, comme dans la leçon précédente. Le fetch est déjà fait : `git merge origin/main` convient aussi. Sans réglage, un `git pull` seul s'arrêterait ici, car les historiques ont divergé. Si tu as réglé `pull.rebase false` à la leçon précédente, un simple `git pull` fusionne[^doc-git-pull]. Git crée un merge commit et ouvre l'éditeur : garde le message, enregistre et quitte. Ensuite, `git push` passe, et `git status` affiche `up to date with 'origin/main'` (relevé du 26 décembre 2026).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="branches-distantes-2">
+
+Dans ton terrain d'essai, joue Koffi. Il crée la branche `page-contact`, avec un commit qui ajoute `contact.md`, et la pousse avec sa branche amont. Puis joue Aïcha : elle récupère cette branche et vérifie sa branche amont. Écris toutes les commandes, dans l'ordre.
+
+<Solution>
+
+```bash
+cd ~/kara-branches-distantes/koffi
+git switch -c page-contact
+echo "Contact : cooperative-kara@example.com" > contact.md
+git add contact.md
+git commit -m "Page de contact"
+git push -u origin page-contact
+cd ~/kara-branches-distantes/aicha
+git fetch
+git switch page-contact
+git branch -vv
+```
+
+Chez Aïcha, la fin de la sortie (relevé du 26 décembre 2026) :
+
+```text
+branch 'page-contact' set up to track 'origin/page-contact'.
+Switched to a new branch 'page-contact'
+  main         442f332 [origin/main] Page des recettes
+* page-contact 82073bc [origin/page-contact] Page de contact
+```
+
+Raisonnement : avec un simple `git push`, sans `-u`, Koffi aurait eu l'erreur « has no upstream branch ». Avec `git push origin page-contact` sans `-u`, le push passe, mais sans branche amont : son prochain `git push` sans argument échouerait. Sans `git fetch`, Aïcha aurait eu « invalid reference ». Chez Aïcha, `[origin/page-contact]` prouve que `git switch` a réglé sa branche amont.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `origin/main` est une branche de suivi à distance. C'est la photo de `main` sur le dépôt distant, prise au dernier échange réseau.
+- `git fetch` reprend la photo sans toucher à tes branches ; `git pull` fait le fetch, puis fusionne la branche amont.
+- `ahead` et `behind` se comparent à la photo : fais `git fetch` avant de croire `git status`.
+- Nouvelle branche : `git push -u origin <branche>`. Branche d'un collègue : `git fetch`, puis `git switch <branche>`.
+- Branche fusionnée : `git push origin --delete <branche>`, puis `git fetch --prune` chez les autres.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **branche de suivi à distance** | *remote-tracking branch* | Étiquette locale (`origin/main`) qui montre où était une branche du dépôt distant au dernier échange réseau ; Git la déplace lui-même | — |
+| **fetch** | — | Commande `git fetch` : télécharge les nouveaux commits d'un dépôt distant et met à jour les branches de suivi à distance, sans fusionner | « fètch » |
+| **branche amont** | *upstream branch*, *upstream* | Branche distante suivie par une branche locale ; cible par défaut de `git pull` et `git push` sans argument | « eup-strim » |
+
+</Vocabulaire>
+
+[^doc-gitglossary]: Git Project, [« Git - gitglossary Documentation »](https://git-scm.com/docs/gitglossary/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+[^doc-git-init]: Git Project, [« Git - git-init Documentation »](https://git-scm.com/docs/git-init/2.52.0) (anglais, version 2.52.0, valable pour Git 2.53), consultée le 26 décembre 2026.
+[^pro-git-suivi]: Scott Chacon et Ben Straub (Pro Git), [« Git - Branches de suivi à distance »](https://git-scm.com/book/fr/v2/Les-branches-avec-Git-Branches-de-suivi-%C3%A0-distance) (français), consultée le 26 décembre 2026.
+[^doc-git-fetch]: Git Project, [« Git - git-fetch Documentation »](https://git-scm.com/docs/git-fetch/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+[^github-recuperer]: GitHub, [« Getting changes from a remote repository »](https://docs.github.com/en/get-started/using-git/getting-changes-from-a-remote-repository) (anglais, licence CC BY 4.0), consultée le 26 décembre 2026.
+[^doc-git-pull]: Git Project, [« Git - git-pull Documentation »](https://git-scm.com/docs/git-pull/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+[^doc-git-remote]: Git Project, [« Git - git-remote Documentation »](https://git-scm.com/docs/git-remote/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+[^doc-git-branch]: Git Project, [« Git - git-branch Documentation »](https://git-scm.com/docs/git-branch/2.51.0) (anglais, version 2.51.0, valable pour Git 2.53), consultée le 26 décembre 2026.
+[^doc-git-push]: Git Project, [« Git - git-push Documentation »](https://git-scm.com/docs/git-push/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+[^doc-git-switch]: Git Project, [« Git - git-switch Documentation »](https://git-scm.com/docs/git-switch/2.50.0) (anglais, version 2.50.0, valable pour Git 2.53), consultée le 26 décembre 2026.
+[^github-pousser]: GitHub, [« Pushing commits to a remote repository »](https://docs.github.com/en/get-started/using-git/pushing-commits-to-a-remote-repository) (anglais, licence CC BY 4.0), consultée le 26 décembre 2026.

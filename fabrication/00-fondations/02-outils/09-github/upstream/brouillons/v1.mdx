@@ -1,0 +1,312 @@
+<Notion id="upstream" titre="Garder ton fork à jour avec le dépôt d'origine">
+
+Il y a deux semaines, Aïcha a fait un fork du dépôt `site-karite` de Koffi. Elle l'a cloné sur son PC, comme dans la leçon « Fork et pull request ». Depuis, Koffi a ajouté deux commits : les horaires du marché de Kara et le savon au karité. Aïcha veut maintenant écrire la page contact. Elle ouvre son fork sur GitHub : ni les horaires ni le savon n'y sont.
+
+Si elle crée sa branche maintenant, elle partira d'une vieille version du site. Elle travaillera sur un site sans horaires, et sa pull request risque des conflits avec le travail de Koffi. Cette leçon t'apprend à remettre ton fork au niveau du dépôt d'origine, sur ton PC puis sur GitHub.
+
+Les comptes `koffi-kara-exemple` et `aicha-kara-exemple` sont fictifs : tu suis Aïcha en lisant. Avec ton propre fork, tu mettras tes adresses, avec `ton-pseudo` pour ton compte. L'exercice de fin de chapitre te fera tout pratiquer sur ton PC, sans GitHub.
+
+### Trois dépôts, un seul qui avance
+
+Dans cette histoire, il y a trois dépôts :
+
+- le dépôt de Koffi, sur GitHub : `koffi-kara-exemple/site-karite` ;
+- le fork d'Aïcha, sur GitHub : `aicha-kara-exemple/site-karite` ;
+- le clone d'Aïcha, sur son PC, dans le dossier `~/site-karite`.
+
+Un fork commence comme une copie d'un autre dépôt. Il a ses propres réglages, mais il reste relié à ce dépôt de départ[^gh-forks]. Après le fork, ta copie vit sa vie, indépendante de l'original. GitHub ne la met jamais à jour tout seul : c'est à toi de le faire[^pro-git-contribution].
+
+Quand l'original reçoit de nouveaux commits, GitHub te prévient par un message. Pro Git en donne cet exemple : « This branch is 5 commits behind progit:master »[^pro-git-contribution]. Le texte exact a pu changer depuis. Si tu te sers de ton fork pour proposer des changements, la doc de GitHub conseille de le synchroniser régulièrement[^gh-fork-repo].
+
+Pense au tableau des prix de la coopérative, au marché de Kara. Aïcha en a recopié une version, affichée sur son stand. Quand la coopérative change le prix du savon, la copie du stand ne bouge pas. Aïcha doit relire le tableau, noter les changements dans son cahier, puis afficher une copie à jour. Le tableau est le dépôt de Koffi, le cahier est le clone, la copie du stand est le fork.
+
+L'image a une limite. Git ne recopie pas ligne à ligne : il ajoute à ton historique les commits qui te manquent. Et si Aïcha a écrit sur sa copie, celle-ci n'est plus fidèle au tableau. Tu verras plus bas que Git refuse alors d'avancer.
+
+### Un deuxième remote : upstream
+
+Tu as vu qu'un remote est un nom court pour l'adresse d'un dépôt distant. Quand Aïcha a cloné son fork, Git a créé le remote `origin`, qui pointe vers son fork. Son clone ne connaît que lui.
+
+Or, sans nom de remote, `git fetch` va vers `origin`, sauf si ta branche suit la branche d'un autre remote[^doc-git-fetch]. Le `main` d'Aïcha suit `origin/main`. Son `git fetch` ne parle donc qu'à son fork, et il ne verra jamais les commits de Koffi.
+
+Il faut donner à Git l'adresse du dépôt de Koffi, sous un second nom. La doc de GitHub fait ajouter un remote nommé `upstream`, qui pointe vers le dépôt d'origine[^gh-remote-fork]. Ensuite, `git fetch upstream` crée et met à jour les branches de suivi `upstream/main`, `upstream/…`. La doc de Git conseille ce montage. Pour récupérer à un endroit et pousser à un autre, prends deux remotes séparés[^doc-git-remote].
+
+Pour un fork, le dépôt **upstream** est le dépôt d'origine : c'est de là que viennent les changements des autres[^gh-glossary]. Pro Git en français parle du « dépôt en amont »[^pro-git-contribution]. Pense à une rivière : l'amont est le côté de la source. Le nom du remote, lui, est un choix : Pro Git prend `upstream` dans un exemple, et `progit` dans un autre. Garde `upstream`, comme la doc de GitHub.
+
+Attention, Git emploie aussi ce mot dans un autre sens. La branche amont d'une branche, en anglais *upstream branch*, est la branche qu'elle fusionne par défaut[^doc-gitglossary]. C'est le suivi que tu règles avec `git push -u`, vu dans la leçon « Les branches distantes ». Le `main` d'Aïcha a pour branche amont `origin/main`, et pas `upstream/main`. Le remote `upstream` est un nom de dépôt ; la branche amont est un réglage de chaque branche.
+
+### Les trois gestes de la mise à jour
+
+Une fois le remote `upstream` ajouté, une mise à jour se fait en trois gestes.
+
+1. Récupérer. `git fetch upstream` télécharge les commits de Koffi et les range dans `upstream/main`[^gh-sync]. Ton `main` ne bouge pas : `fetch` ne fusionne rien, comme tu l'as vu avec `origin`.
+2. Avancer `main`. Place-toi sur `main` avec `git switch main`, puis fusionne `upstream/main` dedans. Si ton `main` n'a aucun commit à lui, Git fait un fast-forward : le pointeur avance, sans merge commit[^gh-sync]. Ajoute l'option `--ff-only`. Avec elle, Git fait le fast-forward quand c'est possible ; sinon, il refuse et sort avec un code non nul[^doc-git-merge]. Ton `main` reste ainsi une copie exacte de celui de Koffi.
+3. Publier. Ces deux gestes n'ont changé que ton clone. Pour mettre à jour ton fork sur GitHub, il faut pousser : `git push origin main`[^gh-sync].
+
+Les trois gestes suivent l'image du tableau : relire, noter dans le cahier, afficher la copie à jour.
+
+![Schéma des trois dépôts. En haut, sur GitHub, le dépôt de Koffi, nommé upstream, et le fork d'Aïcha, nommé origin. En bas, le clone d'Aïcha sur son PC. Geste 1, flèche pleine du dépôt de Koffi vers le clone : git fetch upstream. Geste 2, dans le clone : git merge --ff-only upstream/main. Geste 3, flèche pleine du clone vers le fork : git push origin main. En pointillés, le raccourci : Sync fork, du dépôt de Koffi vers le fork, puis git pull, du fork vers le clone. Légende : trait plein pour la ligne de commande, pointillés pour Sync fork puis git pull.](./assets/upstream-schema.svg)
+
+<Exemple titre="Exemple 1 : relier le clone au dépôt de Koffi">
+
+Aïcha regarde ses remotes, ajoute celui de Koffi, puis récupère ses commits. L'adresse SSH demande ta clé, vue dans la leçon « Se connecter à GitHub avec une clé SSH ».
+
+```bash
+cd ~/site-karite
+git remote -v
+git remote add upstream git@github.com:koffi-kara-exemple/site-karite.git
+git remote -v
+git fetch upstream
+git log --oneline main..upstream/main
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
+origin	git@github.com:aicha-kara-exemple/site-karite.git (fetch)
+origin	git@github.com:aicha-kara-exemple/site-karite.git (push)
+origin	git@github.com:aicha-kara-exemple/site-karite.git (fetch)
+origin	git@github.com:aicha-kara-exemple/site-karite.git (push)
+upstream	git@github.com:koffi-kara-exemple/site-karite.git (fetch)
+upstream	git@github.com:koffi-kara-exemple/site-karite.git (push)
+remote: Enumerating objects: 8, done.
+remote: Counting objects: 100% (8/8), done.
+remote: Compressing objects: 100% (5/5), done.
+remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+Unpacking objects: 100% (6/6), 682 bytes | 10.00 KiB/s, done.
+From github.com:koffi-kara-exemple/site-karite
+ * [new branch]      main       -> upstream/main
+79e1261 (upstream/main, upstream/HEAD) Ajout du savon au catalogue
+c53199d Horaires du marché
+```
+
+Le premier `git remote -v` montre seulement `origin`. Le second montre aussi `upstream`, avec l'adresse du dépôt de Koffi[^gh-fork-repo]. `git remote add` n'a rien affiché : c'est normal quand tout va bien.
+
+Les lignes `remote:` donnent des nombres d'objets ; chez toi, ils seront différents, et GitHub peut ajouter d'autres lignes. La ligne `* [new branch] main -> upstream/main` dit que Git a créé la branche de suivi `upstream/main`.
+
+`main..upstream/main` liste les commits de `upstream/main` absents de `main`, comme dans la leçon sur les branches. Ce sont les deux commits de Koffi. La mention `upstream/HEAD` désigne la branche par défaut du remote `upstream`[^doc-git-remote]. Git l'a créée pendant le fetch (constaté le 26 décembre 2026) : ici, c'est `main`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : avancer main, publier, puis partir d'une branche neuve">
+
+Aïcha vérifie d'abord qu'elle est sur `main` et que rien n'est en cours. Puis elle avance `main` et pousse vers son fork.
+
+```bash
+cd ~/site-karite
+git switch main
+git status
+git merge --ff-only upstream/main
+git push origin main
+git log --oneline
+git switch -c page-contact
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Already on 'main'
+Your branch is up to date with 'origin/main'.
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+Updating 34cddd1..79e1261
+Fast-forward
+ catalogue.md | 1 +
+ horaires.md  | 1 +
+ 2 files changed, 2 insertions(+)
+ create mode 100644 horaires.md
+Enumerating objects: 8, done.
+Counting objects: 100% (8/8), done.
+Delta compression using up to 8 threads
+Compressing objects: 100% (5/5), done.
+Writing objects: 100% (6/6), 702 bytes | 175.00 KiB/s, done.
+Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+To github.com:aicha-kara-exemple/site-karite.git
+   34cddd1..79e1261  main -> main
+79e1261 (HEAD -> main, upstream/main, upstream/HEAD, origin/main, origin/HEAD) Ajout du savon au catalogue
+c53199d Horaires du marché
+34cddd1 Site de la coopérative de Kara
+Switched to a new branch 'page-contact'
+```
+
+Le fork datait du premier commit, `34cddd1`. `Fast-forward` confirme que `main` a seulement avancé jusqu'à `79e1261`, sans merge commit. La ligne `34cddd1..79e1261  main -> main` montre le fork qui avance du même pas sur GitHub.
+
+Dans `git log`, trois noms sont posés sur le même commit : `main`, `upstream/main` et `origin/main`. Le clone, le dépôt de Koffi et le fork sont d'accord. Aïcha crée enfin `page-contact` depuis ce `main` à jour.
+
+</Exemple>
+
+### Le raccourci : le bouton Sync fork
+
+GitHub peut aussi mettre ton fork à jour à ta place. Voici les étapes (interface décrite d'après la documentation de GitHub, décembre 2026)[^gh-sync] :
+
+1. Ouvre la page principale de ton fork, sur GitHub.
+2. Au-dessus de la liste des fichiers, ouvre le menu **Sync fork**.
+3. Relis les commits venus du dépôt d'origine, puis clique sur **Update branch**.
+
+Il faut l'accès en écriture au fork : c'est ton cas pour ton propre fork. Si les changements créent des conflits, GitHub te propose d'ouvrir une pull request pour les régler.
+
+Ce bouton met à jour ton fork sur GitHub, pas ton clone. Sur ton PC, ramène ensuite ces commits depuis `origin`. Tape `git switch main` puis `git pull`, comme dans la leçon « Envoyer et récupérer ton travail : push et pull ». Voici la fin de la sortie chez Aïcha, après une mise à jour de Koffi. C'est un extrait, sans les lignes `remote:`, relevé le 26 décembre 2026 :
+
+```text
+From github.com:aicha-kara-exemple/site-karite
+   79e1261..306517b  main       -> origin/main
+Updating 79e1261..306517b
+Fast-forward
+ catalogue.md | 1 +
+ 1 file changed, 1 insertion(+)
+```
+
+Cette fois, les commits viennent de `origin`, c'est-à-dire du fork. Les deux chemins mènent au même résultat. Choisis la ligne de commande quand tu es déjà dans ton terminal, et le bouton quand tu es sur GitHub.
+
+### Aucun commit sur main de ton fork
+
+Pro Git le dit clairement : ne fais jamais de commit directement sur la branche principale de ton fork. Cette branche appartient en fait au dépôt en amont[^pro-git-contribution]. C'est aussi la condition du fast-forward : `--ff-only` ne marche que si `main` n'a rien à lui.
+
+Chaque contribution vit donc sur sa branche, partie d'un `main` à jour, comme `page-contact`. Une branche ouverte depuis longtemps a parfois besoin des nouveautés de `main`. Pro Git cite deux façons : la rebaser, ou fusionner la branche cible dans ta branche[^pro-git-contribution]. Pour une branche déjà poussée, choisis la fusion, car on ne rebase pas des commits partagés. Un conflit éventuel se règle comme au chapitre 7.
+
+<Erreur titre="git status dit « up to date », mais il manque des commits">
+
+**Symptôme :** Koffi vient de pousser « Page de l’équipe ». Aïcha, sur `main`, tape `git fetch`, qui n'affiche rien. Puis `git status` répond (sortie relevée le 26 décembre 2026) :
+
+```text
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+```
+
+**Cause :** Sans nom, `git fetch` est allé vers `origin`, le fork, qui n'avait rien de neuf[^doc-git-fetch]. Et `git status` compare `main` à sa branche amont, `origin/main`, jamais à `upstream/main`. Même après `git fetch upstream`, il affiche encore « up to date » (constaté le 26 décembre 2026).
+
+**Correction :** Interroge le dépôt de Koffi, puis compare `main` à `upstream/main` :
+
+```bash
+git fetch upstream
+git log --oneline main..upstream/main
+```
+
+La seconde commande affiche cette ligne (extrait, relevé le 26 décembre 2026) :
+
+```text
+74a4e8b (upstream/main, upstream/HEAD) Page de l’équipe
+```
+
+Il manque un commit à `main`. Fais alors les gestes 2 et 3, comme dans l'exemple 2.
+
+</Erreur>
+
+<Erreur titre="git merge --ff-only refuse : « Not possible to fast-forward »">
+
+**Symptôme :** Aïcha a ajouté vite fait un commit « Tarifs 2027 », directement sur `main`. Koffi, lui, a changé les horaires. Après `git fetch upstream`, Aïcha lance la fusion, puis `echo $?`, vu avec les scripts shell (sortie relevée le 26 décembre 2026) :
+
+```text
+hint: Diverging branches can't be fast-forwarded, you need to either:
+hint:
+hint: 	git merge --no-ff
+hint:
+hint: or:
+hint:
+hint: 	git rebase
+hint:
+hint: Disable this message with "git config set advice.diverging false"
+fatal: Not possible to fast-forward, aborting.
+128
+```
+
+**Cause :** `main` a un commit que Koffi n'a pas. Et Koffi a un commit que `main` n'a pas : les deux ont divergé. Un fast-forward est impossible, alors `--ff-only` refuse et sort avec le code 128, non nul[^doc-git-merge]. Rien n'a changé dans le dépôt. Ne suis pas les conseils `hint:` tels quels : les deux créent un historique différent de celui de Koffi.
+
+**Correction :** Repère d'abord le commit en trop avec `git log --oneline upstream/main..main`. Il affiche `a631570 (HEAD -> main) Tarifs 2027`. Ensuite, deux cas.
+
+Si ce commit n'est pas encore poussé, `git status` dit `Your branch is ahead of 'origin/main' by 1 commit`. Il doit aussi dire `nothing to commit, working tree clean` : sinon, fais d'abord un commit ou un `git stash`, car `--hard` effacerait ces modifications. Range alors le commit sur une branche, puis remets `main` sur celui de Koffi :
+
+```bash
+git status
+git branch page-tarifs
+git reset --hard upstream/main
+git push origin main
+```
+
+`git branch page-tarifs` pose une étiquette sur le commit des tarifs : il reste dans `page-tarifs`. Le reset retire ce commit de `main` seulement ; Git répond `HEAD is now at a2ba00c Horaires du marché jusqu’à 14 h`. Le push avance le fork, et `git log --oneline -1 page-tarifs` montre `a631570 (page-tarifs) Tarifs 2027` (relevé le 26 décembre 2026).
+
+Si le commit est déjà sur ton fork, ne fais pas ce reset : ton prochain push serait refusé. Lance plutôt `git merge upstream/main`, sans `--ff-only`. Git crée un merge commit, comme au chapitre 7 : il ouvre ton éditeur pour le message, garde-le, enregistre et quitte. Puis pousse vers ton fork. Ensuite, travaille sur des branches.
+
+</Erreur>
+
+<MiniExercice id="upstream-1">
+
+Dans un clone, `git remote -v` affiche ceci (relevé le 26 décembre 2026) :
+
+```text
+origin	git@github.com:aicha-kara-exemple/site-karite.git (fetch)
+origin	git@github.com:aicha-kara-exemple/site-karite.git (push)
+upstream	git@github.com:koffi-kara-exemple/site-karite.git (fetch)
+upstream	git@github.com:koffi-kara-exemple/site-karite.git (push)
+```
+
+1. Quelle commande récupère les nouveaux commits de Koffi ?
+2. Vers quel dépôt part `git push origin main` ?
+3. Aïcha est sur `main`, qui suit `origin/main`. Quel dépôt `git fetch`, sans rien d'autre, interroge-t-il ?
+4. Juste après `git fetch upstream`, le `main` d'Aïcha a-t-il changé ?
+
+<Solution>
+
+1. `git fetch upstream` : `upstream` pointe vers le dépôt de Koffi.
+2. Vers le fork d'Aïcha, `aicha-kara-exemple/site-karite`, car `origin` pointe vers lui.
+3. `origin`, le fork : sans nom, `git fetch` va vers le remote de la branche amont, ici `origin`. Il ne voit pas les commits de Koffi.
+4. Non. `fetch` met à jour `upstream/main` seulement. Il faut ensuite `git switch main` et `git merge --ff-only upstream/main` pour avancer `main`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="upstream-2">
+
+Aïcha revient après deux semaines. Elle est sur `page-contact`, avec un nouveau fichier `contact.md` qu'elle n'a pas encore enregistré dans un commit. Le remote `upstream` existe déjà. Koffi a poussé un nouveau commit. Elle veut garder son travail dans un commit sur `page-contact`. Puis elle veut mettre à jour `main`, sur son PC et sur son fork, et revenir sur `page-contact`. Écris toutes les commandes, dans l'ordre.
+
+<Solution>
+
+```bash
+cd ~/site-karite
+git status
+git add contact.md
+git commit -m "Brouillon de la page contact"
+git switch main
+git fetch upstream
+git merge --ff-only upstream/main
+git push origin main
+git switch page-contact
+```
+
+Raisonnement : le commit d'abord, pour que `contact.md` soit à l'abri sur `page-contact`. Ensuite, les trois gestes, toujours depuis `main`. Placer `git fetch upstream` avant `git switch main` donne le même résultat. Dans le relevé du 26 décembre 2026, la fusion affiche `Fast-forward`, car `main` n'a aucun commit à lui.
+
+Ne retape pas `git remote add upstream` : le remote existe déjà. Git répond alors `error: remote upstream already exists.`, avec le code de sortie 3[^doc-git-remote].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un fork ne se met jamais à jour tout seul : c'est à toi de le synchroniser, régulièrement.
+- Deux remotes : `origin`, ton fork, où tu pousses ; `upstream`, le dépôt d'origine, d'où tu récupères.
+- La mise à jour : `git fetch upstream`, `git switch main`, `git merge --ff-only upstream/main`, puis `git push origin main`. Sur GitHub, **Sync fork**, puis `git pull` sur ton PC.
+- Aucun commit sur `main` de ton fork : une branche par pull request, partie d'un `main` à jour.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **upstream** | dépôt en amont (Pro Git en français), dépôt d'origine | Dépôt d'origine d'un fork, d'où viennent les changements ; par habitude, nom du remote qui pointe vers lui (`git remote add upstream`). À ne pas confondre avec la branche amont (*upstream branch*) d'une branche | « eup-strim » |
+
+</Vocabulaire>
+
+[^gh-forks]: GitHub, [« Forks - GitHub Docs »](https://docs.github.com/en/pull-requests/reference/forks) (anglais), consultée le 26 décembre 2026.
+[^pro-git-contribution]: Scott Chacon et Ben Straub (Pro Git), [« Git - Contribution à un projet »](https://git-scm.com/book/fr/v2/GitHub-Contribution-%C3%A0-un-projet) (français), consultée le 26 décembre 2026.
+[^gh-fork-repo]: GitHub, [« Fork a repository - GitHub Docs »](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo) (anglais), consultée le 26 décembre 2026.
+[^doc-git-fetch]: Git Project, [« Git - git-fetch Documentation »](https://git-scm.com/docs/git-fetch/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+[^gh-remote-fork]: GitHub, [« Configuring a remote repository for a fork - GitHub Docs »](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/configuring-a-remote-repository-for-a-fork) (anglais), consultée le 26 décembre 2026.
+[^doc-git-remote]: Git Project, [« Git - git-remote Documentation »](https://git-scm.com/docs/git-remote/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+[^gh-glossary]: GitHub, [« GitHub glossary - GitHub Docs »](https://docs.github.com/en/get-started/learning-about-github/github-glossary) (anglais), consultée le 26 décembre 2026.
+[^doc-gitglossary]: Git Project, [« Git - gitglossary Documentation »](https://git-scm.com/docs/gitglossary/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+[^gh-sync]: GitHub, [« Syncing a fork - GitHub Docs »](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/syncing-a-fork) (anglais), consultée le 26 décembre 2026.
+[^doc-git-merge]: Git Project, [« Git - git-merge Documentation »](https://git-scm.com/docs/git-merge/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.

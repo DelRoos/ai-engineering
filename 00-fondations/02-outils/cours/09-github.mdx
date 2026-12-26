@@ -1,0 +1,2895 @@
+---
+id: "0.2"
+chapitre: 9
+titre: "GitHub"
+parcours: "00-fondations"
+objectifs: [O6]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-26
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O6** — Publier son code sur GitHub, ouvrir une pull request et lire le résultat de GitHub Actions. Ici, tu crées et protèges ton compte, et tu te connectes avec une clé SSH. Tu envoies et récupères des commits. Tu proposes un changement par une pull request, tu la relis et tu suis un problème dans une issue. GitHub Actions viendra au chapitre 10.
+
+</Objectifs>
+
+<Prerequis>
+
+- Un compte GitHub gratuit, que tu crées à la leçon 1. Rien à payer, aucun moyen de paiement à enregistrer, aucun abonnement : il suffit pour tout le parcours.
+- Un téléphone avec une application TOTP, ou KeePassXC sur ton PC (leçon 1). Une connexion Internet pour les gestes sur GitHub.
+- Le chapitre 6 (« Git sur ton PC ») : tu sais faire des commits, régler `git config` et écrire un `.gitignore`.
+- Le chapitre 7 (« Les branches ») : tu sais créer et fusionner une branche, et régler un conflit. Tu connais `git cherry-pick` et GitHub flow.
+- Le chapitre 8 (« Enquêter avec Git ») : tu sais lister les fichiers de chaque commit avec `git log --stat`.
+- Le chapitre 4 : tu connais `ssh`, l'empreinte d'un serveur et `~/.ssh/known_hosts`. Le chapitre 5 : tu écris en Markdown.
+- Le module 0.0 : tu as cloné le dépôt de la formation et lu GitHub Discussions. Il t'a conseillé un gestionnaire de mots de passe. La leçon 9.1 en propose un gratuit : KeePassXC.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha construisent le site de la coopérative de karité de Kara. Chacun a son dépôt Git sur son PC. Pour partager, ils s'envoient encore des fichiers par message. Puis chacun recopie à la main ceux de l'autre.
+
+La présidente de la coopérative lira le site, et les clients aussi. Elle fixe une règle : Koffi relit chaque changement avant sa mise en ligne. Un samedi, Aïcha trouve un total faux dans le script de commande. Elle prévient Koffi par message. Il le lit au marché, puis l'oublie. Une semaine plus tard, la présidente reçoit un total absurde.
+
+Il leur faut un endroit commun, sur Internet. Chacun doit y envoyer son travail sans effacer celui de l'autre. Chaque changement doit être relu avant d'entrer. Et chaque problème doit rester visible jusqu'à sa correction. Cet endroit, c'est GitHub.
+
+Ce chapitre t'apprend à t'en servir, en huit étapes :
+
+- leçon 1 : créer ton compte gratuit et le protéger par la double authentification ;
+- leçon 2 : te connecter à GitHub avec une clé SSH ;
+- leçon 3 : publier ton dépôt, puis échanger tes commits avec `git push` et `git pull` ;
+- leçon 4 : lire et mettre à jour les branches distantes, avec `git fetch` ;
+- leçon 5 : proposer un changement par un fork et une pull request ;
+- leçon 6 : relire une pull request, puis la fusionner ;
+- leçon 7 : garder ton fork à jour avec le dépôt d'origine ;
+- leçon 8 : signaler et suivre un problème avec une issue.
+
+</Pourquoi>
+
+<Note>
+
+Les sorties de ce chapitre ont été relevées le 26 décembre 2026 avec Git 2.54. La formation installe Ubuntu 26.04 dans WSL, avec Git 2.53. Avec ta version, certaines lignes `hint:` peuvent manquer ou changer. Si ton Ubuntu est réglé en français, Git peut afficher ses messages en français. Chez toi, les hash, les dates et les numéros seront différents.
+
+L'interface de GitHub est en anglais. Les leçons la décrivent d'après la documentation de GitHub de décembre 2026, avec ses libellés entre « ». Un bouton peut avoir un peu changé chez toi : cherche alors le même mot.
+
+Les leçons n'ont rien envoyé sur le vrai GitHub. Les sorties de `push`, `pull` et `fetch` viennent de dépôts locaux qui jouaient son rôle. Chez toi, GitHub peut ajouter des lignes qui commencent par `remote:`. Les comptes `koffi-kara-exemple` et `aicha-kara-exemple` sont inventés. Dans tes commandes, mets ton nom d'utilisateur à la place de `ton-pseudo`.
+
+Chaque leçon où tu tapes des commandes crée son propre dépôt d'essai. Ne compte pas sur l'état des dépôts des chapitres précédents. L'histoire de Koffi et Aïcha repart aussi à chaque leçon. Une page fusionnée dans une leçon peut manquer dans la suivante.
+
+</Note>
+
+<Notion id="compte-github" titre="Créer et sécuriser ton compte GitHub">
+
+À Lomé, Koffi et Aïcha veulent mettre le site de la coopérative de Kara sur GitHub. Chacun y enverra son travail.
+
+Ses commits portent son adresse e-mail : tout le monde la lira-t-il ? Et un voleur de mot de passe pourrait-il effacer le site ? Cette leçon y répond avant le premier envoi.
+
+### Prépare ton dépôt d'essai
+
+Crée d'abord un petit dépôt avec un seul commit. Il te servira à l'étape 5.
+
+```bash
+cd ~
+git init -b main kara-compte-github
+cd kara-compte-github
+echo "# Coopérative de karité de Kara" > README.md
+git add README.md
+git commit -m "Page d'accueil de la coopérative"
+```
+
+Ce commit porte le nom et l'adresse réglés au chapitre 6. Si le dossier existe déjà, choisis un autre nom, comme `kara-compte-github-3`, et garde-le pour toute la leçon.
+
+### Pourquoi un compte
+
+Au module 0.0, tu as cloné le dépôt de la formation sans compte. Le compte sert à faire un fork ou à envoyer tes commits[^pro-git-compte]. C'est ton identité sur GitHub, avec un nom d'utilisateur et un profil[^gh-creer-compte].
+
+Chacun a son compte : ne donne jamais ton mot de passe, même à un collaborateur[^gh-mot-de-passe]. Il faut avoir au moins 13 ans, davantage si la loi de ton pays l'exige. Un seul compte gratuit par personne est permis[^gh-cgu].
+
+### Une image : le mobile money
+
+Pense à ton compte mobile money. Ton numéro est public, ton code secret ne l'est pas. Pour envoyer de l'argent, il faut la puce et le code. Sur GitHub, ton nom d'utilisateur tient le rôle du numéro, et ton mot de passe celui du code. La double authentification tient celui de la puce.
+
+L'image a une limite. Une puce perdue, l'agence la refait. GitHub n'a pas d'agence : sans tes moyens de secours, son support ne peut pas te rendre ton compte[^gh-2fa].
+
+![Les six étapes de la leçon, de haut en bas. 1, créer ton compte : adresse vérifiée et nom d'utilisateur, visible de tous. 2, activer la double authentification : application TOTP, code de 6 chiffres. 3, ranger tes 16 codes de récupération, hors de tout dépôt. 4, rendre ton adresse privée : dans Emails, cocher les deux cases, que le schéma abrège en Keep private et Block pushes. 5, dire à Git ton adresse noreply avec git config --global user.email. 6, soigner ton profil public, visible de tous : nom et bio courte.](./assets/compte-github-schema.svg)
+
+Les boutons sont cités en anglais, comme à l'écran (interface décrite d'après la documentation de GitHub, décembre 2026). Si l'un d'eux a bougé, cherche le même mot. Chaque mot du schéma est expliqué à son étape.
+
+### Étape 1 : créer ton compte
+
+Ouvre `https://github.com/signup` et suis les écrans. GitHub te demande de vérifier ton adresse e-mail[^gh-creer-compte]. Fais-le tout de suite : sans adresse vérifiée, tu ne peux créer ni dépôt, ni fork, ni pull request. Prends une adresse que tu lis : elle sert à réinitialiser ton mot de passe[^gh-2fa-obligatoire].
+
+Ton nom d'utilisateur (*username*) sera public, et tu le mettras sur ton CV. Le premier qui prend un nom le garde. S'il est pris, ajoute un chiffre ou un tiret[^gh-politique-noms]. Pars de ton prénom et de ton nom, sans surnom ni date de naissance. Ici, Koffi a pris `koffi-kara-exemple`, et Aïcha `aicha-kara-exemple` : des comptes fictifs.
+
+Pour le mot de passe, GitHub conseille au moins 15 caractères, réservés à GitHub. Un gestionnaire de mots de passe peut les créer pour toi[^gh-mot-de-passe].
+
+Le plan gratuit, GitHub Free, donne des dépôts publics et privés sans limite (offre relevée le 26 décembre 2026)[^gh-plans]. Les privés ont moins de fonctions[^gh-plans]. Règle de la formation : il suffit pour tout le parcours, sans rien payer ni enregistrer de moyen de paiement.
+
+### Étape 2 : activer la double authentification
+
+Un mot de passe peut fuir, par un autre site piraté ou un faux site. La **double authentification** (*two-factor authentication*, 2FA) ajoute un second verrou. Il faut alors ton mot de passe et un code de ton téléphone (ou de ton PC)[^gh-2fa].
+
+Depuis mars 2023, GitHub l'exige de certains contributeurs, prévenus par e-mail[^gh-2fa-obligatoire]. Sans elle, ils ne peuvent plus entrer sur GitHub[^gh-2fa-obligatoire]. Règle de la formation : active-la dès aujourd'hui.
+
+Le code vient d'une application **TOTP** (*time-based one-time password* : mot de passe à usage unique, lié à l'heure). Pour GitHub, elle affiche 6 chiffres, renouvelés toutes les 30 secondes. Toute application TOTP convient[^gh-config-2fa]. La doc de GitHub mentionne FreeOTP[^gh-2fa-obligatoire], une application libre publiée par Red Hat[^freeotp]. Si FreeOTP parle de paramètres faibles, GitHub conseille d'ignorer ce message[^gh-2fa-obligatoire]. Regarde sa taille dans la boutique avant de l'installer. Si possible, prends une connexion qui n'utilise pas ton forfait (école, cybercafé, box d'un proche).
+
+GitHub déconseille le SMS : il peut être intercepté, et n'existe pas partout[^gh-config-2fa]. Le 26 décembre 2026, sa liste de pays comptait le Togo, mais pas le Cameroun[^gh-pays-sms]. Sans smartphone, GitHub recommande KeePassXC, une application pour ordinateur qui produit aussi ces codes[^gh-2fa-obligatoire]. Son installeur pour Windows (version 2.8.0) pèse 66,2 Mo (relevé le 26 décembre 2026)[^keepassxc-versions]. Il s'installe dans Windows, pas dans Ubuntu. Sa page dit qu'il demande aussi le « MSVC Redistributable », sans en donner la taille[^keepassxc-telechargement]. Dans KeePassXC, crée une base, puis une entrée pour GitHub (« Entries », « New Entry »). Fais un clic droit sur l'entrée, puis « TOTP », « Set up TOTP… ». Colle la « setup key » de GitHub, puis « OK ». Le code s'affiche dans l'aperçu de l'entrée[^keepassxc-guide]. Son guide conseille une base séparée de celle où est ton mot de passe GitHub[^keepassxc-guide].
+
+GitHub recommande au moins deux méthodes[^gh-methodes-recuperation]. La seconde doit survivre à la perte du téléphone. Décide-la avant de commencer. Au point 5 de la liste ci-dessous, scanne le QR code avec deux appareils. Sinon, prends une application qui sauvegarde ses codes en ligne[^gh-config-2fa]. GitHub Mobile, installé sur le même téléphone, disparaîtrait avec lui.
+
+Voici le chemin[^gh-config-2fa] :
+
+1. Installe ton application TOTP.
+2. Sur GitHub, clique sur ta photo de profil, en haut à droite, puis sur « Settings ».
+3. Dans « Access », à gauche, clique sur « Password and authentication ».
+4. Clique sur « Enable two-factor authentication ».
+5. Scanne le QR code avec ton application. Sur ordinateur, ou si le scan échoue, clique sur « setup key » et tape la clé affichée.
+6. Tape le code de 6 chiffres sous « Verify the code from the app ».
+7. Sous « Save your recovery codes », clique sur « Download » (étape 3).
+8. Clique sur « I have saved my recovery codes » : la 2FA est active.
+
+### Étape 3 : ranger tes codes de récupération
+
+Les **codes de récupération** (*recovery codes*) sont ta roue de secours. Si tu perds ton téléphone, un code remplace celui de l'application[^gh-2fa]. Tu en as 16, chacun à usage unique[^gh-methodes-recuperation]. Le fichier s'appelle par défaut `github-recovery-codes.txt`[^gh-recuperer-compte].
+
+S'ils ont fuité, remplace-les. Dans « Password and authentication », clique sur « View » à côté de « Recovery codes ». Puis clique sur « Generate new recovery codes » : les anciens ne valent plus rien[^gh-methodes-recuperation].
+
+Si tu utilises un gestionnaire de mots de passe, comme KeePassXC[^keepassxc-guide], GitHub conseille d'y garder ces codes. Ne les partage jamais[^gh-methodes-recuperation]. Règle de la formation : garde aussi une copie recopiée à la main sur papier, rangée chez toi. N'ouvre jamais ce fichier sur un PC partagé, comme au cybercafé. Ne le mets jamais dans un dépôt Git : l'historique le garderait (chapitre 6). Une fois les codes rangés et relus, supprime le fichier téléchargé, puis vide la Corbeille.
+
+### Étape 4 : rendre ton adresse privée
+
+Chaque commit porte ton adresse e-mail (module 0.0), et GitHub s'en sert pour le relier à ton compte[^gh-adresses]. Une fois le commit publié dans un dépôt public, tout le monde peut la lire.
+
+L'**adresse noreply** est une adresse que GitHub te fournit dans tes réglages, pour tes commits[^gh-adresses]. Pour un compte créé après le 18 juillet 2017, elle s'écrit `ID+USERNAME@users.noreply.github.com` : le numéro du compte, puis ton nom d'utilisateur[^gh-adresses-reference]. Dans les exemples, `ID` remplace le numéro de Koffi et d'Aïcha.
+
+Dans « Settings », ouvre « Emails », dans « Access » : copie ton adresse noreply exacte, sans la deviner. Puis coche deux cases[^gh-bloquer-push] :
+
+- « Keep my email addresses private » : pour les commits que tu fais sur le site.
+- « Block command line pushes that expose my email » : à chaque push, GitHub regarde ton commit le plus récent. S'il porte ton adresse privée, GitHub refuse le push et t'avertit que ton adresse serait exposée.
+
+Seul le dernier commit est examiné : on peut en déduire qu'un commit plus ancien passerait. Avant ton premier push, vérifie donc l'adresse de tous tes commits avec `git log --format="%ae"`. Si un push est refusé, règle Git (étape 5), puis refais ce commit comme à l'exemple 1, avec `--reset-author`.
+
+### Étape 5 : dire à Git ton adresse noreply
+
+La case « Keep my email addresses private » ne règle que le site. Au terminal, c'est le réglage de Git qui compte[^gh-adresses]. Remplace `ID+ton-pseudo@users.noreply.github.com` par l'adresse exacte de ta page « Emails » :
+
+```bash
+git config --global user.email "ID+ton-pseudo@users.noreply.github.com"
+git config --global user.email
+```
+
+La seconde commande affiche ce que Git a gardé. `--global` écrit dans `~/.gitconfig`, pour tous tes dépôts[^doc-git-config]. Seuls tes futurs commits prendront cette adresse : les anciens gardent la leur[^gh-adresses].
+
+<Exemple titre="Exemple 1 : Koffi passe à l'adresse noreply">
+
+Koffi a tapé les commandes de l'étape 5 avec sa propre adresse. Il relit son réglage, puis l'adresse de son commit. Ces commandes ne font que lire : tape-les aussi, une fois l'étape 5 faite.
+
+```bash
+cd ~/kara-compte-github
+git config --global user.email
+git log --format="%h %an <%ae> %s"
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
+ID+koffi-kara-exemple@users.noreply.github.com
+a492e6d Koffi Mensah <koffi@example.com> Page d'accueil de la coopérative
+```
+
+Dans ce format, `%an` donne le nom de l'auteur, et `%ae` son adresse[^doc-git-log]. `koffi@example.com` tient la place de son adresse personnelle. Git a gardé la nouvelle adresse, mais le commit n'a pas changé.
+
+Ce commit n'est pas encore sur GitHub : Koffi le refait avec `--amend`, vu avec les messages de commit. `git status` doit d'abord dire `nothing to commit, working tree clean`. Sinon, `--amend` ajouterait au commit le contenu de la staging area.
+
+```bash
+git status
+git commit --amend --reset-author --no-edit
+git log --format="%h %an <%ae> %s"
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+On branch main
+nothing to commit, working tree clean
+[main bde0cb0] Page d'accueil de la coopérative
+ 1 file changed, 1 insertion(+)
+ create mode 100644 README.md
+bde0cb0 Koffi Mensah <ID+koffi-kara-exemple@users.noreply.github.com> Page d'accueil de la coopérative
+```
+
+`--reset-author` fait de toi l'auteur du commit refait, et `--no-edit` garde le message. Sans `--reset-author`, `--amend` garderait l'ancienne adresse[^doc-git-commit]. Nouveau hash, nouvelle adresse. Chez toi, hash, nom et adresse seront les tiens. Ne refais jamais ainsi un commit déjà envoyé : il garde son adresse. C'est pourquoi le module 0.0 t'a fait choisir une adresse que tu acceptes publique.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : un réglage local qui l'emporte">
+
+Dans un dépôt plus ancien, `git config user.email` montre encore l'ancienne adresse d'Aïcha. Un réglage `--local`, fait dans ce dépôt, l'emporte sur `--global` : `git config --list --show-origin` le montre (chapitre 6). Aïcha le retire avec la sous-commande `unset`, puis refait son dernier commit, pas encore envoyé, comme Koffi[^doc-git-config] :
+
+```bash
+git config unset --local user.email
+git config user.email
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+ID+aicha-kara-exemple@users.noreply.github.com
+```
+
+</Exemple>
+
+### Étape 6 : soigner ton profil public
+
+Ton profil est ta vitrine : ton travail et ce que tu choisis de partager. Tous les utilisateurs de GitHub le voient[^gh-profil].
+
+Les réglages sont sur la page « Public profile » de « Settings ». Seul le nom est obligatoire, et il n'a pas à être ton vrai nom. La bio fait 160 caractères au plus[^gh-personnaliser-profil]. Une ligne suffit : « Développeuse Python en formation, Bafoussam ». Règle de la formation : ni téléphone, ni adresse, ni date de naissance.
+
+<Erreur titre="Nouveau téléphone, et plus aucun code">
+
+**Symptôme :** à Abidjan, Moussa a changé de téléphone. GitHub demande le code à 6 chiffres, mais son application TOTP réinstallée est vide.
+
+**Cause :** le secret lu dans le QR code n'était que sur l'ancien téléphone, sans second appareil ni sauvegarde.
+
+**Correction :** à la connexion, sous « More options », Moussa clique sur « 2FA recovery code ». Il tape un de ses codes, puis « Verify »[^gh-recuperer-compte]. Ensuite, il reconfigure la 2FA sur le nouveau téléphone, sans la désactiver : ses autres codes restent valables[^gh-config-2fa].
+
+</Erreur>
+
+<MiniExercice id="compte-github-1">
+
+Pour chaque personne, dis ce qui ne va pas et ce qu'elle doit faire.
+
+1. Brice, à Douala, veut activer la 2FA par SMS.
+2. Junior a recopié ses codes de récupération dans le README de son dépôt public.
+3. Mariam a seulement coché « Keep my email addresses private ». Son `user.email` est encore son adresse personnelle. Ses prochains commits faits au terminal cachent-ils son adresse ?
+
+<Solution>
+
+1. Le 26 décembre 2026, le Cameroun n'est pas dans la liste des pays du SMS[^gh-pays-sms]. Brice prend une application TOTP, recommandée de toute façon.
+2. Tout le monde peut lire ces codes, et l'historique les garde même effacés. Junior en génère de nouveaux (étape 3) : les anciens ne valent plus rien[^gh-methodes-recuperation]. Il retire les codes du README et range les nouveaux hors de tout dépôt.
+3. Non : la case ne règle que le site. Au terminal, Git écrit l'adresse de `user.email`. Mariam y met son adresse noreply, vérifie, et coche aussi la seconde case.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="compte-github-2">
+
+Aïcha veut vérifier que ses nouveaux commits portent son adresse noreply. Écris ses commandes. Elle crée `kara-compte-github-2` dans son dossier personnel (chez toi, un autre nom si ce dossier existe). Elle y fait un commit « Page contact » avec `contact.md`. Elle affiche seulement l'adresse de l'auteur du dernier commit. Enfin, elle affiche le fichier d'où vient `user.email`.
+
+<Solution>
+
+```bash
+cd ~
+git init -b main kara-compte-github-2
+cd kara-compte-github-2
+echo "# Contact de la coopérative" > contact.md
+git add contact.md
+git commit -m "Page contact"
+git log -1 --format="%ae"
+git config --list --show-origin | grep user.email
+```
+
+Les deux dernières commandes affichaient ceci (relevé le 26 décembre 2026) :
+
+```text
+ID+aicha-kara-exemple@users.noreply.github.com
+file:/home/awa/.gitconfig	user.email=ID+aicha-kara-exemple@users.noreply.github.com
+```
+
+Raisonnement : `-1` garde le dernier commit. Une seule ligne `user.email` apparaît, venue de `~/.gitconfig` : aucun réglage local ne la remplace. Si une ligne `file:.git/config` apparaît chez toi, reprends l'exemple 2.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Active la double authentification avec une application TOTP, et range tes 16 codes de récupération hors de tout dépôt.
+- Dans « Emails », coche les deux cases, puis mets ton adresse noreply dans `git config --global user.email`.
+- Seuls tes futurs commits prennent la nouvelle adresse : vérifie avec `%ae` avant d'envoyer.
+- Ton profil est public : n'y mets que ce que tu acceptes de montrer.
+
+</Notion>
+
+<Notion id="cle-ssh" titre="Se connecter à GitHub avec une clé SSH">
+
+À Lomé, Koffi vient de créer son compte GitHub, `koffi-kara-exemple`. Ce soir, il veut y envoyer le site de la coopérative de karité de Kara. Aïcha le prévient : pour Git, GitHub refuse le mot de passe du compte. Depuis le 13 août 2021, il exige un autre moyen, comme un **personal access token** ou une clé SSH[^gh-changelog-mdp].
+
+Un personal access token est un long code que GitHub fabrique pour toi. En HTTPS, tu le colles quand Git demande ton mot de passe[^gh-depots-distants]. Avec une clé SSH, tu n'as plus à donner ton nom et ce code à chaque connexion[^gh-about-ssh]. Koffi et Aïcha choisissent la clé, comme toi ici.
+
+### Une paire de clés à la place du mot de passe
+
+Au chapitre 4, ton PC vérifiait l'identité d'un serveur, grâce à son empreinte rangée dans `~/.ssh/known_hosts`. Ici, c'est l'inverse : GitHub doit vérifier que c'est bien toi.
+
+Une **clé SSH** (*SSH key*) est une paire de deux fichiers, créés ensemble sur ton PC. La clé publique porte le nom de la clé privée, suivi de `.pub`[^man-ssh-keygen]. La clé publique n'est pas un secret : tout le monde peut la lire sans danger. La clé privée, elle, est sensible : toi seul dois pouvoir la lire[^man-ssh].
+
+Tu donnes une fois ta clé publique à GitHub. Ensuite, à chaque connexion, ton PC prouve qu'il possède la clé privée qui va avec. GitHub vérifie cette preuve avec la clé publique enregistrée dans ton compte[^man-ssh].
+
+Pourquoi est-ce plus sûr qu'un mot de passe ? Calculer la clé privée à partir de la publique est impossible en pratique[^man-ssh]. Quelqu'un qui lit ta clé publique ne peut donc pas se faire passer pour toi.
+
+Reste un risque : qu'on copie le fichier de ta clé privée. Pour le parer, tu la protèges par une **passphrase** (en français : phrase secrète). C'est un mot de passe, parfois fait de plusieurs mots. Elle chiffre la partie sensible du fichier sur ton disque[^man-ssh]. Un voleur du fichier devrait encore deviner ta passphrase.
+
+Pense au cachet de la coopérative de Kara, dans le tiroir fermé de la présidente. La banque garde un spécimen de son empreinte, et lui compare chaque document tamponné. Voir le spécimen ne permet pas de fabriquer le cachet. Le spécimen, c'est ta clé publique ; le cachet, ta clé privée ; la serrure du tiroir, ta passphrase.
+
+Limite de l'image : la banque voit le tampon. GitHub, lui, ne voit jamais ta clé privée, seulement la preuve.
+
+![Schéma en deux blocs. En haut, le PC d'Awa sous Ubuntu (WSL), dossier ~/.ssh : id_ecdsa, la clé privée, en trait épais, avec la mention « ne sort jamais, protégée par passphrase » ; id_ecdsa.pub, la clé publique ; ssh-agent, qui garde la clé ouverte. En bas, GitHub, ton compte : dans « Settings », « SSH and GPG keys », ta clé publique vérifie la preuve. Flèche 1, en pointillés, vers le bas : le fichier .pub est copié une seule fois. Flèche 2, vers le bas : ssh -T git@github.com ; l'empreinte de GitHub est vérifiée, puis le PC prouve qu'il a la clé privée. Flèche 3, vers le haut, de GitHub jusqu'au PC : GitHub répond Hi ton-pseudo!](./assets/cle-ssh-schema.svg)
+
+### Étape 1 : regarder si tu as déjà une clé
+
+Dans le terminal d'Ubuntu, liste le dossier `~/.ssh` d'Ubuntu, où vivra ta clé (pas dans Windows)[^gh-cles-existantes] :
+
+```bash
+ls -al ~/.ssh
+```
+
+Trois cas sont possibles :
+
+- `ls` répond `No such file or directory` : tu n'as pas de clé à l'emplacement habituel[^gh-cles-existantes]. Passe à l'étape 2.
+- Tu ne vois que `config`, `known_hosts` (chapitre 4) ou un dossier `agent`[^man-ssh-agent] : pas de clé non plus. Passe à l'étape 2.
+- Tu vois une paire comme `id_ecdsa` et `id_ecdsa.pub`, ou `id_ed25519` et `id_ed25519.pub`. GitHub accepte ces noms[^gh-cles-existantes]. Si tu connais sa passphrase, garde cette clé et va à l'étape 3, avec ce nom de fichier. Si elle n'en a pas, ajoutes-en une avec `ssh-keygen -p -f` suivi du chemin de la clé[^man-ssh-keygen]. Si tu l'as oubliée, passe à l'étape 2.
+
+### Étape 2 : créer la clé avec ssh-keygen
+
+Tape la commande que donne la documentation de GitHub en décembre 2026[^gh-generer-cle]. Mets ton adresse noreply, réglée à la leçon précédente :
+
+```bash
+ssh-keygen -t ecdsa -b 384 -C "ID+ton-pseudo@users.noreply.github.com"
+```
+
+`-t` choisit le type de clé. `-b` choisit sa taille : pour ECDSA, 256, 384 ou 521 bits[^man-ssh-keygen]. `-C` ajoute un commentaire, qui aide à reconnaître la clé[^man-ssh-keygen]. L'adresse n'est qu'une étiquette[^gh-generer-cle].
+
+D'autres guides montrent `-t ed25519`, le type que `ssh-keygen` prend sans option[^man-ssh-keygen]. GitHub accepte aussi ce type[^gh-cles-existantes]. Si ton système refuse ECDSA, GitHub propose `-t rsa -b 4096`[^gh-generer-cle].
+
+`ssh-keygen` te pose ensuite des questions :
+
+1. Il demande où ranger la clé (`Enter file in which to save the key`, texte du programme relevé le 26 décembre 2026). Il propose `/home/awa/.ssh/id_ecdsa`, avec ton nom d'utilisateur. Appuie sur Entrée pour garder ce choix[^gh-generer-cle]. Si `~/.ssh` n'existait pas, une ligne `Created directory` annonce sa création[^pro-git-cles-ssh].
+2. Si une clé porte déjà ce nom, il demande `Overwrite (y/n)?` (relevé). `y` effacerait ta clé privée actuelle. Si tu connais sa passphrase, réponds `n` et reprends cette clé à l'étape 3. Si tu l'as oubliée, cette clé ne te sert plus : réponds `y`. Retire ensuite l'ancienne de ta liste sur GitHub (étape 4).
+3. Il demande ta passphrase, deux fois. Rien ne s'affiche pendant que tu tapes, comme pour `sudo` : c'est normal.
+
+Choisis une passphrase de 10 à 30 caractères, difficile à deviner. Mélange majuscules, minuscules, chiffres et autres signes[^man-ssh-keygen]. Note-la sur un papier rangé chez toi, ou dans un gestionnaire de mots de passe. Une passphrase perdue ne se récupère pas : il faudrait créer une nouvelle clé[^man-ssh-keygen].
+
+<Exemple titre="Exemple 1 : Koffi crée sa clé">
+
+```bash
+ssh-keygen -t ecdsa -b 384 -C "ID+koffi-kara-exemple@users.noreply.github.com"
+cat ~/.ssh/id_ecdsa.pub
+ssh-keygen -l -f ~/.ssh/id_ecdsa.pub
+```
+
+Sortie relevée le 26 décembre 2026 (OpenSSH 9.9). Chez toi, `ssh-keygen` pose d'abord la question du fichier : appuie sur Entrée. Le relevé l'a évitée en fixant le fichier.
+
+```text
+Generating public/private ecdsa key pair.
+Enter passphrase for "/home/awa/.ssh/id_ecdsa" (empty for no passphrase): 
+Enter same passphrase again: 
+Your identification has been saved in /home/awa/.ssh/id_ecdsa
+Your public key has been saved in /home/awa/.ssh/id_ecdsa.pub
+The key fingerprint is:
+SHA256:ylgSpkj6QZsnRmVeC150CnYm25lFBZ8OEx/ttl8UUWs ID+koffi-kara-exemple@users.noreply.github.com
+The key's randomart image is:
++---[ECDSA 384]---+
+|    B.*.*oo.   .+|
+|   * @ B + o.  ..|
+| .o * * o +.   E.|
+|o+ = .   +  o . .|
+|o B o . S .. . . |
+| o + = .    .   .|
+|  . . o      . . |
+|              .  |
+|                 |
++----[SHA256]-----+
+ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBBKqw/AJBTxDsWogRRrFFvvoSwQuXsa4qdyoGYoCFBbgWQWKQ2FBcw4YA4neR/4O/w0E3b5gRcKScN9jXnP1C96TPiCZQ6NF8/VOZdEOaOuEpvfNDxN0CbZBNbG4PSL8Gw== ID+koffi-kara-exemple@users.noreply.github.com
+384 SHA256:ylgSpkj6QZsnRmVeC150CnYm25lFBZ8OEx/ttl8UUWs ID+koffi-kara-exemple@users.noreply.github.com (ECDSA)
+```
+
+Deux fichiers sont nés : la clé privée `id_ecdsa` et la clé publique `id_ecdsa.pub`[^man-ssh-keygen]. L'empreinte `SHA256:…` résume la clé ; le petit dessin ne te sert pas ici[^man-ssh-keygen]. La dernière commande redonne cette empreinte, utile pour comparer avec GitHub.
+
+Chez toi, l'empreinte, la clé et l'adresse seront les tiennes. Tes chemins porteront ton nom d'utilisateur, pas `awa`. Ubuntu 26.04 fournit OpenSSH 10.2[^man-ssh-keygen] : une ligne peut changer un peu de forme. Un `ls -l ~/.ssh` montre aussi les droits (constaté le 26 décembre 2026). La clé privée a `-rw-------` : toi seul la lis. La clé publique a `-rw-r--r--`. Ne change pas ces droits : `ssh` ignore une clé privée que d'autres peuvent lire[^man-ssh].
+
+</Exemple>
+
+### Étape 3 : confier la clé à ssh-agent
+
+Sans rien de plus, `ssh` te demanderait ta passphrase à chaque push[^gh-depots-distants]. `ssh-agent`, un programme qui garde tes clés privées, évite cela[^man-ssh-agent]. Rien à voir avec un agent d'IA. Tu tapes ta passphrase une fois : l'agent garde ensuite ta clé déverrouillée[^man-ssh-agent].
+
+Demande d'abord à l'agent ce qu'il garde : `ssh-add -l` liste les empreintes de ses clés[^man-ssh-add]. Voici les réponses principales (relevées le 26 décembre 2026) :
+
+| Réponse de `ssh-add -l` | Ce qu'elle veut dire | Que faire |
+| --- | --- | --- |
+| `Could not open a connection to your authentication agent.` (ou `Error connecting to agent: …`) | Aucun agent joignable depuis ce terminal | Lancer l'agent, puis ajouter la clé |
+| `The agent has no identities.` | Un agent tourne, mais il est vide | Ajouter la clé avec `ssh-add` |
+| Une ligne `SHA256:…`, ici `384 SHA256:… ID+koffi-kara-exemple@users.noreply.github.com (ECDSA)` | Ta clé est déjà chargée | Rien |
+
+Un agent peut déjà tourner comme service du système : le lancer à la main pourrait alors échouer[^gh-permission-denied].
+
+Pour lancer l'agent, GitHub donne `eval "$(ssh-agent -s)"`[^gh-generer-cle]. `ssh-agent -s` démarre l'agent et écrit des commandes de shell qui règlent ses variables d'environnement[^man-ssh-agent]. `$(...)` capture ce texte, comme dans la leçon sur les variables du shell. `eval` le fait exécuter par Bash, ton shell[^bash-builtins]. Ainsi, `ssh` et `ssh-add` de ce terminal savent où joindre l'agent.
+
+L'agent démarre vide[^man-ssh-agent]. `ssh-add` y ajoute ta clé privée et te demande sa passphrase[^man-ssh-add]. Ta passphrase et ta clé privée restent sur ton PC : seule la preuve part vers GitHub[^man-ssh][^man-ssh-agent].
+
+<Exemple titre="Exemple 2 : Koffi charge sa clé dans l'agent">
+
+Koffi se trompe une fois de passphrase.
+
+```bash
+ssh-add -l
+eval "$(ssh-agent -s)"
+ssh-add -l
+ssh-add ~/.ssh/id_ecdsa
+ssh-add -l
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Could not open a connection to your authentication agent.
+Agent pid 26860
+The agent has no identities.
+Enter passphrase for /home/awa/.ssh/id_ecdsa: 
+Bad passphrase, try again for /home/awa/.ssh/id_ecdsa: 
+Identity added: /home/awa/.ssh/id_ecdsa (ID+koffi-kara-exemple@users.noreply.github.com)
+384 SHA256:ylgSpkj6QZsnRmVeC150CnYm25lFBZ8OEx/ttl8UUWs ID+koffi-kara-exemple@users.noreply.github.com (ECDSA)
+```
+
+Après `eval`, l'agent tourne (`Agent pid` : son numéro de processus), mais il est vide. À la passphrase fausse, `ssh-add` redemande. La dernière ligne montre l'empreinte de l'exemple 1 : c'est bien la clé de Koffi.
+
+</Exemple>
+
+### Étape 4 : donner ta clé publique à GitHub
+
+Affiche ta clé publique avec `cat ~/.ssh/id_ecdsa.pub`. Sélectionne la ligne entière et copie-la (module 0.0), sans ajouter de retour à la ligne ni d'espace[^gh-ajouter-cle]. Elle doit commencer par `ecdsa-sha2-nistp384` et finir par ton adresse.
+
+Ensuite, sur le site de GitHub (interface décrite d'après la documentation de GitHub, décembre 2026)[^gh-ajouter-cle] :
+
+1. Clique sur ta photo de profil, en haut à droite, puis sur « Settings ».
+2. Dans la section « Access » de la colonne de gauche, clique sur « SSH and GPG keys ».
+3. Clique sur « New SSH key » (ou « Add SSH key »).
+4. Dans « Title », écris un nom parlant, par exemple « PC portable Awa, Ubuntu ».
+5. Choisis le type *authentication*, et non *signing*.
+6. Colle ta clé publique dans « Key », puis clique sur « Add SSH key ». Si GitHub le demande, confirme l'accès à ton compte.
+
+<Attention>
+
+La clé privée ne quitte jamais ton PC. Ne la colle ni dans GitHub, ni dans un e-mail, ni sur WhatsApp, ni dans un dépôt. C'est un secret, comme ceux du chapitre 6. Tu la reconnais à sa première ligne, `-----BEGIN OPENSSH PRIVATE KEY-----` (relevé). Si elle a fuité, ou si ton PC est volé, supprime la clé de ta liste sur GitHub[^gh-about-ssh]. Crée-en ensuite une nouvelle.
+
+</Attention>
+
+### Étape 5 : tester la connexion
+
+Lance le test que propose GitHub[^gh-tester] :
+
+```bash
+ssh -T git@github.com
+```
+
+`-T` demande à `ssh` de ne pas ouvrir de terminal sur le serveur[^man-ssh] : GitHub n'en donne pas[^gh-tester]. Tout le monde se connecte avec l'utilisateur `git`, jamais avec son nom GitHub[^gh-permission-denied]. C'est donc ta clé qui dit à GitHub qui tu es.
+
+À la première connexion, comme au chapitre 4, `ssh` affiche l'empreinte du serveur et attend ta réponse. Voici le texte de la documentation de GitHub (non relevé ici)[^gh-tester] :
+
+```text
+The authenticity of host 'github.com (IP ADDRESS)' can't be established.
+ED25519 key fingerprint is SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU.
+Are you sure you want to continue connecting (yes/no)?
+```
+
+Chez toi, comme au chapitre 4, la ligne `This key is not known by any other names.` s'ajoute. La question finit par `(yes/no/[fingerprint])?` (textes du programme `ssh`, relevés le 26 décembre 2026).
+
+À la place de `IP ADDRESS`, tu verras une adresse en chiffres. Compare l'empreinte, caractère par caractère, avec la liste publiée par GitHub[^gh-empreintes] (relevée sur sa page le 26 décembre 2026) :
+
+```text
+SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s (RSA)
+SHA256:br9IjFspm1vxR3iA35FWE+4VTyz1hYVLIE2t1/CeyWQ (DSA - closing down)
+SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM (ECDSA)
+SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU (Ed25519)
+```
+
+Prends la ligne du même type que ton message (`ED25519`, `ECDSA` ou `RSA`). Si l'empreinte est identique, tape `yes`[^gh-tester]. `ssh` la range alors dans `known_hosts` et l'annonce (`Warning: Permanently added …`)[^man-ssh]. Si elle diffère, tape `no` : tu ne parles peut-être pas au vrai GitHub. Relis sa page des empreintes avant de réessayer.
+
+Si ta clé n'est pas dans l'agent, `ssh` te demande ta passphrase[^gh-tester]. En cas de succès, GitHub répond ceci, avec ton nom à la place de `USERNAME`[^gh-tester] :
+
+```text
+Hi USERNAME! You've successfully authenticated, but GitHub does not provide shell access.
+```
+
+Vérifie que ton nom y figure. La commande se termine avec le code 1 : c'est normal ici[^gh-tester]. `echo $?` affiche donc `1`.
+
+<Erreur titre="Permission denied (publickey).">
+
+**Symptôme :** `ssh -T` répond `Permission denied (publickey).` au lieu de `Hi …`, et `echo $?` affiche `255`[^man-ssh].
+
+**Cause :** Souvent, tu as tapé ton nom au lieu de `git` : `ssh -T koffi-kara-exemple@github.com` échoue ainsi. Ou tu as lancé la commande avec `sudo`, qui n'utilise pas tes clés[^gh-permission-denied]. Ou ta clé n'est pas sur ton compte : GitHub supprime même une clé restée un an sans servir[^gh-about-ssh].
+
+**Correction :** Tape bien `ssh -T git@github.com`, sans `sudo`. Lance `ssh-add -l`, et charge ta clé si l'agent est vide. Compare ensuite son empreinte à ta liste « SSH and GPG keys » sur GitHub. Si ta clé n'y est pas, refais l'étape 4[^gh-permission-denied].
+
+</Erreur>
+
+<Erreur titre="Could not open a connection to your authentication agent.">
+
+**Symptôme :** Le lendemain, dans un nouveau terminal, `ssh-add -l` affiche `Could not open a connection to your authentication agent.`, et `echo $?` affiche `2` (relevé le 26 décembre 2026).
+
+**Cause :** `ssh-add` a besoin de la variable `SSH_AUTH_SOCK`, qui indique où joindre l'agent. `eval` ne l'avait réglée que dans l'ancien terminal. Le code 2 veut dire : agent injoignable[^man-ssh-add].
+
+**Correction :** Dans ce terminal, relance `eval "$(ssh-agent -s)"`, puis `ssh-add ~/.ssh/id_ecdsa`. Tu peux aussi te passer de l'agent : `ssh` te demandera alors ta passphrase à chaque push[^gh-depots-distants].
+
+</Erreur>
+
+<MiniExercice id="cle-ssh-1">
+
+Le dossier `~/.ssh` de Koffi contient `config`, `known_hosts`, `id_ecdsa` et `id_ecdsa.pub`.
+
+1. Quel fichier Koffi colle-t-il dans le champ « Key » de GitHub ?
+2. Aïcha lui demande sa clé par WhatsApp, pour faire un push sur le compte de Koffi à sa place. Lui envoie-t-il `id_ecdsa` ? Pourquoi ?
+3. En relançant `ssh-keygen` par erreur, Koffi voit `Overwrite (y/n)?`. Que répond-il, et pourquoi ?
+
+<Solution>
+
+1. Le contenu de `id_ecdsa.pub`, la clé publique. Elle n'est pas secrète.
+2. Non. `id_ecdsa` est sa clé privée : elle ne quitte jamais son PC. Lui envoyer `id_ecdsa.pub` ne servirait à rien : elle ne prouve rien. Aïcha crée sa propre clé et l'ajoute à son propre compte GitHub.
+3. `n`, car il connaît sa passphrase et sa clé marche. Avec `y`, sa clé privée actuelle serait effacée et remplacée. La clé publique enregistrée sur GitHub ne correspondrait plus à aucune clé de son PC.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="cle-ssh-2">
+
+Aïcha prépare son propre PC, sous Ubuntu, avec l'adresse `ID+aicha-kara-exemple@users.noreply.github.com`. Elle n'a encore aucune clé.
+
+1. Écris les commandes, dans l'ordre. Elles créent sa clé, lancent l'agent, y ajoutent la clé, affichent la clé publique et testent la connexion.
+2. Au premier test, son terminal affiche la ligne ci-dessous. Tape-t-elle `yes` ?
+
+   ```text
+   ECDSA key fingerprint is SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM.
+   ```
+3. Le test répond `Hi aicha-kara-exemple! You've successfully authenticated, but GitHub does not provide shell access.`, puis `echo $?` affiche `1`. Réussite ou échec ?
+
+<Solution>
+
+1. Entre `cat` et le test, elle ajoute la clé publique sur GitHub (étape 4).
+
+```bash
+ssh-keygen -t ecdsa -b 384 -C "ID+aicha-kara-exemple@users.noreply.github.com"
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ecdsa
+cat ~/.ssh/id_ecdsa.pub
+ssh -T git@github.com
+```
+
+2. Oui : cette empreinte ECDSA est identique, caractère par caractère, à la ligne `(ECDSA)` de la liste de GitHub.
+3. Réussite. Le message contient son nom, et le code 1 est normal pour ce test.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une clé SSH est une paire. La clé publique (`.pub`) va sur GitHub ; la clé privée ne quitte jamais ton PC.
+- `ssh-keygen -t ecdsa -b 384 -C "ton-adresse-noreply"` crée la paire dans `~/.ssh` d'Ubuntu. Protège-la par une passphrase que tu ne perds pas.
+- `eval "$(ssh-agent -s)"` puis `ssh-add ~/.ssh/id_ecdsa` : tu tapes ta passphrase une fois par terminal.
+- `ssh -T git@github.com` teste la connexion. Compare d'abord l'empreinte à la liste de GitHub, puis cherche ton nom dans la réponse.
+
+</Notion>
+
+<Notion id="github" titre="Envoyer et récupérer ton travail : push et pull">
+
+À Lomé, Koffi et Aïcha ont chacun leur dépôt Git du site de la coopérative de Kara. Mais pour partager, ils s'envoient encore des fichiers par message. Ils veulent un endroit commun où chacun enverrait ses commits et prendrait ceux de l'autre.
+
+Cet endroit, c'est un dépôt sur GitHub. Koffi a déjà un compte et une clé SSH, comme toi après les deux leçons précédentes.
+
+### Prépare ton dépôt d'essai
+
+Crée un dépôt neuf, `kara-github`, dans ton dossier personnel, avec un premier commit.
+
+```bash
+cd ~
+git init -b main kara-github
+cd kara-github
+echo "# Coopérative de karité de Kara" > README.md
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+git add README.md catalogue.md
+git commit -m "Site de la coopérative de Kara"
+git log --oneline
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
+4731d09 (HEAD -> main) Site de la coopérative de Kara
+```
+
+Chez toi, le hash sera différent, et le commit portera ton nom et ta date. Le prix est inventé pour l'exemple. Si le dossier `kara-github` existe déjà, choisis un autre nom, comme `kara-github-2`, et garde-le pour toute la leçon.
+
+### Un dépôt distant et son nom court
+
+Un dépôt distant est une autre copie de ton projet, hébergée ailleurs, sur Internet ou sur un réseau[^pro-git-distants]. Pour joindre ce dépôt, Git a besoin de son adresse, son URL[^gh-about-remotes].
+
+Pour ne pas la retaper, Git lui associe un nom court. Ce couple, un nom et une URL, s'appelle un **remote** (prononcé « ri-mote »). Le remote principal s'appelle en général `origin`[^gh-about-remotes]. Tu l'as déjà croisé au module 0.0 : `git clone` crée tout seul le remote `origin`[^pro-git-distants].
+
+GitHub accepte deux sortes d'URL : HTTPS et SSH. Tu travailles en SSH, avec la clé de la leçon précédente. Une URL SSH a cette forme : `git@github.com:compte/depot.git`[^gh-about-remotes].
+
+Envoyer tes commits vers le remote, c'est faire un **push**. Les récupérer depuis le remote, c'est faire un **git pull**, que tu connais déjà.
+
+Pense au cahier de caisse de la coopérative, gardé au bureau de Kara. Koffi et Aïcha ont chacun un cahier chez eux. Le soir, chacun recopie ses nouvelles pages dans le cahier du bureau : c'est le push. Chacun recopie aussi, chez lui, les pages ajoutées par l'autre : c'est le pull.
+
+L'image a deux limites. Au bureau, un secrétaire pourrait coller tes pages après celles de l'autre. Git, lui, refuse d'envoyer ta copie tant que tu n'as pas pris chez toi les pages de l'autre. Et seuls les commits voyagent : une modification non enregistrée dans un commit reste sur ton PC.
+
+### Créer le dépôt vide sur GitHub
+
+Sur GitHub, ouvre la page `https://github.com/new`. C'est la page « New repository », que le menu du coin en haut à droite propose aussi[^gh-new-repo]. Donne un nom au dépôt, ici `site-karite`. Le nom compte 100 caractères au plus : lettres sans accent, chiffres, point, tiret et tiret bas[^gh-new-repo].
+
+Choisis ensuite la visibilité. Un dépôt « Public » est lisible par tout le monde sur Internet. Un dépôt « Private » n'est lisible que par toi et les personnes que tu invites[^gh-about-repos].
+
+Ne coche ni README, ni `.gitignore`, ni licence. La doc de GitHub le demande, pour éviter des erreurs[^gh-local-code] et un conflit de fusion[^gh-new-repo]. Sinon, ton premier push serait refusé (vois l'erreur sur le README, plus bas). Tu les ajouteras après le push.
+
+Si GitHub te demande un algorithme de hash, garde la valeur par défaut, SHA-1[^gh-new-repo]. C'est celui de ton dépôt : `git rev-parse --show-object-format` répond `sha1` (relevé le 26 décembre 2026). Git ne peut pas pousser entre deux dépôts d'algorithmes différents[^gh-pushing]. Clique enfin sur « Create repository »[^gh-new-repo].
+
+GitHub affiche alors la page « Quick Setup ». En haut, un bouton copie l'URL du dépôt[^gh-local-code] : copie-la plutôt que de la taper[^gh-erreurs-clonage]. Vérifie qu'elle a la forme SSH, `git@github.com:…/….git`. Si elle commence par `https://`, écris-la sous la forme SSH. Ainsi, `https://github.com/ton-pseudo/kara-github.git` devient `git@github.com:ton-pseudo/kara-github.git`[^gh-remotes]. (Interface décrite d'après la documentation de GitHub, décembre 2026.)
+
+### Relier ton dépôt et faire le premier push
+
+Trois commandes suffisent. `git remote add origin <url>` enregistre le remote `origin` avec cette URL[^doc-git-remote]. `git remote -v`, que tu as tapé au module 0.0, affiche chaque nom avec son URL, pour vérifier[^gh-local-code].
+
+Ensuite, `git push -u origin main` envoie ta branche `main` vers la branche `main` d'`origin`[^doc-git-push]. Git envoie seulement les données qui manquent sur GitHub[^doc-git-push]. L'option `-u` (`--set-upstream`) retient `origin/main` comme branche amont (*upstream*) de `main`. Grâce à elle, `git push` et `git pull` sans argument savent ensuite où aller[^doc-git-push]. La leçon sur les branches distantes la détaille.
+
+![Schéma en trois blocs. En haut, GitHub avec le dépôt koffi-kara-exemple/site-karite, que les deux PC appellent origin. En bas à gauche, le PC de Koffi avec le dossier kara-github ; en bas à droite, le PC d'Aïcha avec le dossier site-karite. Flèche 1, en trait plein, de Koffi vers GitHub : git push -u origin main. Flèche 2, en pointillés, de GitHub vers Aïcha : git clone une fois, puis git pull. Flèche 3, en trait plein, d'Aïcha vers GitHub : git push. Flèche 4, en pointillés, de GitHub vers Koffi : git pull. Le trait plein marque un envoi, les pointillés une récupération. En bas, la légende : origin est le nom court de l'URL git@github.com:koffi-kara-exemple/site-karite.git.](./assets/github-schema.svg)
+
+<Exemple titre="Exemple 1 : publier kara-github sur GitHub">
+
+Koffi relie son dépôt au dépôt vide `site-karite` de son compte. Lis ce bloc sans le taper : il vise le dépôt de Koffi. Chez toi, tu taperas les mêmes commandes avec ton pseudo (mini-exercice 2).
+
+```bash
+cd ~/kara-github
+git remote add origin git@github.com:koffi-kara-exemple/site-karite.git
+git remote -v
+git push -u origin main
+git status
+```
+
+Sortie relevée le 26 décembre 2026 (extrait : les lignes de progression du push sont coupées) :
+
+```text
+origin	git@github.com:koffi-kara-exemple/site-karite.git (fetch)
+origin	git@github.com:koffi-kara-exemple/site-karite.git (push)
+Enumerating objects: 4, done.
+…
+Total 4 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+To github.com:koffi-kara-exemple/site-karite.git
+ * [new branch]      main -> main
+branch 'main' set up to track 'origin/main'.
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+```
+
+`git remote -v` montre la même URL deux fois : pour récupérer (`fetch`) et pour envoyer (`push`). Dans la sortie du push, `*` marque une branche nouvelle sur GitHub[^doc-git-push]. La dernière ligne du push, `branch 'main' set up to track 'origin/main'`, confirme l'effet de `-u`. Enfin, `git status` dit que `main` est à jour avec `origin/main`.
+
+Ce push pèse 334 octets (relevé), presque rien pour ton forfait. GitHub peut aussi ajouter ses propres lignes, qui commencent par `remote:`. Si Git répond `Permission denied (publickey)`, GitHub a refusé ta connexion[^gh-permission-refusee]. Reprends alors la leçon sur la clé SSH.
+
+Si tu as tapé ce bloc quand même, ton `origin` vise le dépôt de Koffi. Un nouveau `git remote add origin` répondrait `error: remote origin already exists.` (relevé le 26 décembre 2026). Change plutôt l'URL avec `git remote set-url origin <ton-url>`, ou retire le remote avec `git remote remove origin`[^doc-git-remote].
+
+</Exemple>
+
+### Au quotidien : push et pull
+
+Ensuite, tu fais tes commits, puis `git push`. Sans argument, il pousse la branche courante vers sa branche amont[^doc-git-push].
+
+Sur un autre PC, on clone le dépôt une seule fois, comme au module 0.0, mais avec l'URL SSH. Le clone règle tout seul `origin` et la branche amont de `main`[^doc-git-push]. Ensuite, `git pull` rapporte les nouveaux commits. Il lance d'abord `git fetch`, qui les télécharge, puis il les intègre dans ta branche[^doc-git-pull].
+
+Pour pousser sur le dépôt de Koffi, Aïcha doit y avoir le droit d'écriture. Une collaboratrice a ce droit sur un dépôt personnel[^gh-permissions]. Koffi l'invite donc. Sous le nom du dépôt, il ouvre l'onglet « Settings » du dépôt, pas les réglages de son compte[^gh-collaborateurs]. Puis il clique sur « Collaborators » et « Add people ». Il cherche `aicha-kara-exemple` et clique sur « Add aicha-kara-exemple to site-karite ». Aïcha reçoit un e-mail ; elle devient collaboratrice quand elle accepte. Le plan gratuit permet autant de collaborateurs que tu veux (offre relevée le 26 décembre 2026)[^gh-collaborateurs].
+
+<Exemple titre="Exemple 2 : Aïcha clone et pousse, Koffi récupère">
+
+Sur son PC, Aïcha clone le dépôt, ajoute les horaires, fait un commit et pousse :
+
+```bash
+cd ~
+git clone git@github.com:koffi-kara-exemple/site-karite.git
+cd site-karite
+echo "Marché de Kara : samedi, de 7 h à 13 h" > horaires.md
+git add horaires.md
+git commit -m "Horaires du marché"
+git push
+```
+
+Sortie de `git clone` et de `git push`, relevée le 26 décembre 2026 (extrait) :
+
+```text
+Cloning into 'site-karite'...
+…
+To github.com:koffi-kara-exemple/site-karite.git
+   4731d09..be9c0e6  main -> main
+```
+
+Le soir, Koffi récupère ce commit :
+
+```bash
+cd ~/kara-github
+git pull
+```
+
+Sortie relevée le 26 décembre 2026 (extrait) :
+
+```text
+From github.com:koffi-kara-exemple/site-karite
+   4731d09..be9c0e6  main       -> origin/main
+Updating 4731d09..be9c0e6
+Fast-forward
+ horaires.md | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 horaires.md
+```
+
+Sans commit de Koffi entre-temps, Git fait un fast-forward : `main` avance jusqu'au commit d'Aïcha.
+
+</Exemple>
+
+### Quand GitHub a des commits que tu n'as pas
+
+Un push marche si tu as le droit d'écrire et si personne n'a poussé entre-temps[^pro-git-distants]. Imagine que Koffi pousse alors qu'Aïcha a poussé un commit qu'il n'a pas. Sur GitHub, `main` sauterait sur le commit de Koffi. Le commit d'Aïcha sortirait de `main` sur GitHub : son travail disparaîtrait du site partagé[^doc-git-push].
+
+Ton Git refuse donc d'envoyer ce push : ce n'est pas un fast-forward. Le symbole `!` marque une branche refusée, et `rejected` dit que Git n'a même pas essayé de l'envoyer. Un refus de GitHub lui-même s'afficherait `remote rejected`[^doc-git-push]. Rien n'a changé, ni chez toi ni sur GitHub.
+
+La solution : récupérer d'abord les commits de l'autre, et les fusionner avec les tiens[^pro-git-distants]. `git pull` peut faire les deux en une seule commande[^gh-non-ff]. Cette fusion crée un merge commit. Ton historique contient alors les deux travaux, et ton push devient un fast-forward : GitHub l'accepte[^doc-git-push].
+
+Avec Git 2.53, un détail compte. Par défaut, `git pull` ne fait que des fast-forward. Il s'arrête si les deux historiques ont divergé[^doc-git-pull]. Tu dois alors choisir : `git pull --no-rebase` lance une fusion, comme `git merge`[^doc-git-pull]. On choisit la fusion, car elle ne réécrit aucun commit. Le rebase du chapitre 7 recopie tes commits ; la doc le dit dangereux sur un historique déjà publié[^doc-git-pull].
+
+<Exemple titre="Exemple 3 : le push refusé de Koffi">
+
+Aïcha a poussé une page contact. Koffi, qui ne le sait pas, ajoute le savon au catalogue.
+
+```bash
+cd ~/kara-github
+echo "Savon au karité : 800 FCFA" >> catalogue.md
+git add catalogue.md
+git commit -m "Ajout du savon au catalogue"
+git push
+```
+
+Sortie de `git push`, relevée le 26 décembre 2026 :
+
+```text
+To github.com:koffi-kara-exemple/site-karite.git
+ ! [rejected]        main -> main (fetch first)
+error: failed to push some refs to 'github.com:koffi-kara-exemple/site-karite.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. If you want to integrate the remote changes, use
+hint: 'git pull' before pushing again.
+hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+```
+
+`fetch first` veut dire « récupère d'abord » : Koffi n'a même pas le commit qui est sur GitHub. Koffi lance `git pull`. Sortie relevée le 26 décembre 2026 (extrait) :
+
+```text
+From github.com:koffi-kara-exemple/site-karite
+   be9c0e6..8d814b5  main       -> origin/main
+hint: You have divergent branches and need to specify how to reconcile them.
+…
+hint:   git config pull.rebase false  # merge
+…
+fatal: Need to specify how to reconcile divergent branches.
+```
+
+Le commit d'Aïcha est téléchargé (ligne `From`), mais pas fusionné : Git demande comment. Koffi choisit la fusion :
+
+```bash
+git pull --no-rebase
+```
+
+Git ouvre nano avec un message déjà prêt. Garde-le : `Ctrl+O`, `Entrée`, puis `Ctrl+X`. Sortie relevée le 26 décembre 2026 :
+
+```text
+Merge made by the 'ort' strategy.
+ contact.md | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 contact.md
+```
+
+Koffi regarde l'historique, puis pousse de nouveau :
+
+```bash
+git log --oneline --graph
+git push
+```
+
+Sortie relevée le 26 décembre 2026 (extrait) :
+
+```text
+*   54099b8 (HEAD -> main) Merge branch 'main' of github.com:koffi-kara-exemple/site-karite
+|\  
+| * 8d814b5 (origin/main, origin/HEAD) Page contact
+* | d9e471d Ajout du savon au catalogue
+|/  
+* be9c0e6 Horaires du marché
+* 4731d09 Site de la coopérative de Kara
+…
+To github.com:koffi-kara-exemple/site-karite.git
+   8d814b5..54099b8  main -> main
+```
+
+Le graphe montre les deux commits réunis par le merge commit, et le push passe. Les étiquettes `origin/…` montrent où en était GitHub au dernier pull ou push (leçon suivante).
+
+</Exemple>
+
+Pour ne pas taper `--no-rebase` à chaque fois, règle ton choix une fois pour toutes[^doc-git-pull] :
+
+```bash
+git config --global pull.rebase false
+```
+
+La valeur `false` veut dire « fusionner »[^doc-git-pull]. Ensuite, un simple `git pull` fusionne. Si la fusion s'arrête sur un conflit, règle-le comme au chapitre 7. Tu peux aussi l'annuler avec `git merge --abort`[^doc-git-pull].
+
+N'essaie pas de forcer le passage avec `git push --force`. Cette option sert seulement quand on veut vraiment perdre de l'historique[^doc-git-push]. Elle lève le refus de ton Git, et GitHub accepterait : le commit d'Aïcha sortirait de `main`.
+
+<Attention>
+
+Ne pousse jamais un secret : mot de passe, clé d'API, jeton, fichier `.env`[^gh-local-code]. Sur un dépôt public, tout le monde peut le lire[^gh-about-repos]. Avant ton premier push, regarde ce que contiennent tes commits : `git log --stat` liste les fichiers de chaque commit (chapitre 8). Aucun `.env` ni fichier de mots de passe ne doit y figurer. Vérifie aussi ton `.gitignore` (chapitre 6).
+
+Si un secret est parti, change-le ou révoque-le tout de suite[^gh-donnees-sensibles]. L'effacer dans un nouveau commit ne suffit pas : il reste dans les anciens commits, comme tout l'historique. Il reste aussi dans les clones des autres, que tu ne peux pas nettoyer[^gh-donnees-sensibles]. Le chapitre 10 revient sur la protection des secrets.
+
+</Attention>
+
+<Erreur titre="error: src refspec main does not match any">
+
+**Symptôme :** Koffi crée un dépôt neuf, ajoute le remote et pousse aussitôt. Git répond (relevé le 26 décembre 2026) :
+
+```text
+error: src refspec main does not match any
+error: failed to push some refs to 'github.com:koffi-kara-exemple/site-karite.git'
+```
+
+**Cause :** Le dépôt n'a encore aucun commit. Or une branche est une étiquette posée sur un commit (chapitre 7). Sans commit, la branche `main` n'existe pas encore, et Git n'a rien à envoyer.
+
+**Correction :** Fais d'abord un commit avec `git add` et `git commit`. Vérifie avec `git log --oneline`, puis relance `git push -u origin main`.
+
+</Erreur>
+
+<Erreur titre="Premier push refusé : le dépôt GitHub a déjà un README">
+
+**Symptôme :** Koffi a coché le README en créant le dépôt. Son premier push est refusé (`! [rejected] main -> main (fetch first)`). Ensuite, `git pull --no-rebase` répond `There is no tracking information for the current branch.` Et `git pull --no-rebase origin main` s'arrête ainsi (relevé le 26 décembre 2026) :
+
+```text
+fatal: refusing to merge unrelated histories
+```
+
+**Cause :** Le commit du README, créé sur GitHub, n'a aucun ancêtre commun avec ton premier commit. Par défaut, Git refuse de fusionner deux historiques sans ancêtre commun[^doc-git-pull]. Sans push réussi, `-u` n'a réglé aucune branche amont : nomme `origin main`.
+
+**Correction :** L'option `--allow-unrelated-histories` lève cette sécurité[^doc-git-pull] :
+
+```bash
+git pull --no-rebase --allow-unrelated-histories origin main
+```
+
+Si les deux côtés ont un `README.md`, Git s'arrête sur `CONFLICT (add/add): Merge conflict in README.md`. Règle-le comme au chapitre 7, puis `git add README.md` et `git commit`. Enfin, `git push -u origin main` passe (relevé le 26 décembre 2026).
+
+</Erreur>
+
+<MiniExercice id="github-1">
+
+Relis la sortie du push refusé de l'exemple 3.
+
+1. Pourquoi Git refuse-t-il d'envoyer le commit de Koffi ?
+2. Le commit « Ajout du savon au catalogue » est-il perdu ?
+3. Avec Git 2.53 et sans réglage `pull.rebase`, quelles commandes Koffi tape-t-il, dans l'ordre, pour publier son commit ?
+
+<Solution>
+
+1. GitHub a un commit que Koffi n'a pas, « Page contact ». Le push ferait sauter `main` sur le commit de Koffi : celui d'Aïcha sortirait de `main`. Ce n'est pas un fast-forward, donc Git refuse de l'envoyer.
+2. Non : il est intact chez Koffi, et le refus n'a rien changé, ni chez lui ni sur GitHub.
+3. `git pull --no-rebase`, puis garder le message dans nano, puis `git push`. S'il y a un conflit, la fusion s'arrête avant nano : règle-le, puis `git add` et `git commit`, comme au chapitre 7.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="github-2">
+
+Fais-le pour de vrai, seule, avec ton compte. Tu joues les deux rôles sur ton PC : un second clone, dans un autre dossier, remplace le PC d'Aïcha.
+
+1. Sur GitHub, crée un dépôt vide `kara-github`, sans README.
+2. Relie ton dépôt d'essai `kara-github` et fais le premier push.
+3. Dans ton dossier personnel, clone ce dépôt sous le nom `kara-github-aicha`. Ajoutes-y `equipe.md`, fais un commit et pousse.
+4. Reviens dans `kara-github` et récupère ce commit.
+
+Écris toutes les commandes, avec `ton-pseudo` à la place de ton nom d'utilisateur. Quelle ligne de la dernière sortie montre un fast-forward ?
+
+<Solution>
+
+```bash
+cd ~/kara-github
+git remote add origin git@github.com:ton-pseudo/kara-github.git
+git remote -v
+git push -u origin main
+cd ~
+git clone git@github.com:ton-pseudo/kara-github.git kara-github-aicha
+cd kara-github-aicha
+echo "L’équipe de la coopérative de Kara" > equipe.md
+git add equipe.md
+git commit -m "Page de l’équipe"
+git push
+cd ~/kara-github
+git pull
+```
+
+Le nom ajouté après l'URL de `git clone` choisit le dossier, comme au module 0.0. Le second clone a déjà `origin` et sa branche amont : `git push` suffit. Dans `kara-github`, tu n'as fait aucun commit entre-temps. `git pull` affiche donc une ligne `Fast-forward`, puis `equipe.md` (relevé le 26 décembre 2026).
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un remote est un nom court, `origin` en général, pour l'URL d'un autre dépôt ; `git remote -v` le montre.
+- Premier envoi : un dépôt vide sur GitHub, sans README, puis `git remote add origin <url>` et `git push -u origin main`.
+- Ensuite, `git push` envoie tes commits et `git pull` rapporte ceux des autres ; sur un autre PC, `git clone` une fois.
+- Un push refusé veut dire que GitHub a des commits que tu n'as pas : `git pull --no-rebase`, puis `git push`. Jamais `--force`. (Dépôt créé avec un README : vois l'erreur dédiée.)
+- Seuls les commits voyagent. Un secret poussé se change tout de suite.
+
+</Notion>
+
+<Notion id="branches-distantes" titre="Les branches distantes">
+
+À Lomé, Aïcha vient de pousser sur GitHub les horaires du marché de Kara. Puis elle pousse une nouvelle branche, `page-recettes`, et écrit à Koffi : « Tu peux relire ma page ? » Koffi ouvre son terminal. `git status` lui répond `Your branch is up to date with 'origin/main'`. Et `git branch` ne montre que `main`.
+
+Ni les horaires, ni la branche d'Aïcha. Git se trompe-t-il ? Non. Il répond avec ce qu'il sait. Et il ne sait que ce qu'il a vu lors de son dernier échange avec GitHub. Cette leçon t'apprend à lire ce que ton dépôt sait du dépôt distant, et à le mettre à jour.
+
+### Prépare ton terrain d'essai
+
+Pour t'entraîner, il te faudrait deux personnes et un dépôt GitHub. Tu vas plutôt tout jouer sur ton PC, sans connexion. Un dépôt « nu » jouera GitHub. Un dépôt nu n'a pas de dossier de travail : il ne garde que l'historique. Les serveurs qui publient des dépôts utilisent en général ce genre de dépôt[^doc-gitglossary]. `git init --bare` en crée un[^doc-git-init]. Deux dossiers, `koffi` et `aicha`, joueront les deux PC.
+
+```bash
+cd ~
+mkdir kara-branches-distantes
+cd kara-branches-distantes
+git init --bare -b main github.git
+git init -b main koffi
+cd koffi
+echo "# Coopérative de karité de Kara" > README.md
+git add README.md
+git commit -m "Accueil du site de la coopérative"
+git remote add origin ~/kara-branches-distantes/github.git
+git push -u origin main
+cd ..
+git clone github.git aicha
+```
+
+Git affiche quelques lignes à chaque commande. À la fin, Git doit afficher `Cloning into 'aicha'...`, puis la ligne `done.` en dessous. Si le dossier `kara-branches-distantes` existe déjà, choisis un autre nom, comme `kara-branches-distantes-2`. Garde-le dans toutes les commandes de la leçon.
+
+Tu reconnais `git remote add origin` et `git push -u origin main` de la leçon précédente. Ici, l'adresse du remote est un chemin de ton PC, au lieu de `git@github.com:koffi-kara-exemple/site-karite.git`. Le dépôt nu et `git clone github.git aicha` remplacent aussi la création du dépôt sur GitHub et le clone par SSH. Toutes les autres commandes sont celles que tu taperais avec GitHub. Sur GitHub, Koffi devrait d'abord inviter Aïcha comme collaboratrice (leçon précédente).
+
+Les sorties de la leçon ont été relevées le 26 décembre 2026, avec Git 2.54. Elles montrent l'adresse GitHub dans les lignes `To` et `From`. Chez toi, elles montreront `To /home/awa/kara-branches-distantes/github.git` et `From /home/awa/kara-branches-distantes/github`, avec ton dossier personnel. Les lignes de progression (`Enumerating objects…`, `remote: …`) sont retirées, et GitHub peut ajouter ses propres lignes `remote:`. Tes hash seront différents, et tes commits porteront ton nom.
+
+### Les marque-pages de Git
+
+Un remote, comme `origin`, est le nom court que ton dépôt donne à l'adresse d'un dépôt distant. Ce nom n'a rien de spécial : c'est celui que `git clone` choisit par défaut[^pro-git-suivi].
+
+Pour chaque branche du dépôt distant, ton dépôt garde une étiquette locale. Son nom a la forme `remote/branche` : `origin/main`, `origin/page-recettes`[^pro-git-suivi]. C'est une **branche de suivi à distance** (*remote-tracking branch*). Elle te dit où était `main` sur le dépôt distant la dernière fois que ton dépôt lui a parlé[^pro-git-suivi].
+
+Tu ne déplaces jamais toi-même cette étiquette. Git la déplace pendant les échanges réseau : `git fetch`, `git pull` ou `git push`. Tant que ton dépôt ne contacte pas le serveur, `origin/main` ne bouge pas[^pro-git-suivi]. On n'y fait pas non plus de commit[^doc-gitglossary].
+
+Pense au tableau d'affichage de la coopérative. Chaque matin, Koffi prend en photo le tableau des commandes. Dans la journée, il regarde sa photo. Elle ne change pas, même si la présidente écrit une nouvelle commande au tableau. Pour la voir, Koffi doit reprendre une photo. `origin/main` est la photo ; `git fetch` est la nouvelle photo.
+
+L'image a deux limites. Une photo ne garde qu'une image. `git fetch`, lui, télécharge vraiment les commits : tu peux ensuite les lire et les fusionner sans connexion. Et la photo ne montre pas ce que Koffi a écrit dans son propre cahier. Ses commits locaux restent à envoyer avec `git push`.
+
+Tu comprends maintenant le message de Koffi. `up to date with 'origin/main'` compare son `main` à la photo, pas à GitHub. La photo date d'avant le push d'Aïcha.
+
+### git fetch : reprendre la photo
+
+Faire un **fetch** (de l'anglais *to fetch*, aller chercher), c'est demander au dépôt distant ce qui te manque. `git fetch` télécharge les nouveaux commits et les nouvelles branches. Puis il déplace tes branches de suivi à distance[^doc-git-fetch]. Il ne fusionne rien dans tes branches[^github-recuperer], et ne touche pas à ton dossier de travail[^pro-git-suivi]. Sans argument, il parle au remote de ta branche, ici `origin`[^doc-git-fetch].
+
+C'est sans risque. Tu peux ensuite regarder ce qui arrive, avant de décider. `git log --oneline main..origin/main` liste les commits de `origin/main` qui ne sont pas dans ton `main` (vu dans la leçon sur les branches). Pour les prendre, tu fusionnes : `git merge origin/main`.
+
+`git pull` fait les deux d'un coup. Il lance d'abord `git fetch`. Puis il intègre la branche suivie dans ta branche courante[^doc-git-pull]. La documentation de GitHub le décrit comme un raccourci pour `git fetch` puis `git merge`[^github-recuperer]. Pro Git préfère en général les deux commandes séparées, car `pull` peut surprendre[^pro-git-suivi]. Avant un `git pull`, fais d'abord un commit de ton travail en cours[^github-recuperer]. C'est pareil avant un `git merge`, puisque `pull` fusionne lui aussi.
+
+![Schéma des trois endroits où vivent les branches. En haut, le dépôt sur GitHub, appelé origin, avec main et page-recettes. Au milieu, sur ton PC, la photo : les branches de suivi à distance origin/main et origin/page-recettes, dessinées en pointillés. En bas, sur ton PC, tes branches main et page-recettes. Flèche 1, de GitHub vers la photo : git fetch. Flèche 2, de la photo vers tes branches : git merge origin/main ou git switch page-recettes. Flèche 3, sur le côté, de tes branches vers GitHub : git push. En bas, une note : git pull fait 1 puis 2.](./assets/branches-distantes-schema.svg)
+
+<Exemple titre="Exemple 1 : Koffi reprend la photo">
+
+Joue d'abord Aïcha : elle ajoute les horaires et les pousse.
+
+```bash
+cd ~/kara-branches-distantes/aicha
+echo "Marché de Kara : samedi, de 7 h à 13 h" > horaires.md
+git add horaires.md
+git commit -m "Horaires du marché"
+git push
+```
+
+Les deux dernières lignes de la sortie (relevé du 26 décembre 2026) :
+
+```text
+To github.com:koffi-kara-exemple/site-karite.git
+   24d1970..c14d754  main -> main
+```
+
+Passe chez Koffi, et regarde avant de fusionner :
+
+```bash
+cd ~/kara-branches-distantes/koffi
+git status
+git fetch
+git status
+git log --oneline main..origin/main
+cat horaires.md
+```
+
+Sortie relevée le 26 décembre 2026 (extrait, sans les lignes de progression du fetch) :
+
+```text
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+From github.com:koffi-kara-exemple/site-karite
+   24d1970..c14d754  main       -> origin/main
+On branch main
+Your branch is behind 'origin/main' by 1 commit, and can be fast-forwarded.
+  (use "git pull" to update your local branch)
+
+nothing to commit, working tree clean
+c14d754 (origin/main, origin/HEAD) Horaires du marché
+cat: horaires.md: No such file or directory
+```
+
+Avant le fetch, Git se croit à jour. Le fetch annonce `main -> origin/main` : seule la photo a avancé. Maintenant, `git status` voit un commit de retard. Le fichier n'est pourtant pas encore sur le disque. Le nom `origin/HEAD` dit seulement quelle est la branche par défaut du dépôt distant ; tu peux l'ignorer[^doc-git-remote].
+
+Koffi fusionne la photo dans son `main` :
+
+```bash
+git merge origin/main
+cat horaires.md
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Updating 24d1970..c14d754
+Fast-forward
+ horaires.md | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 horaires.md
+Marché de Kara : samedi, de 7 h à 13 h
+```
+
+C'est un fast-forward, comme dans la leçon « Fusionner deux branches ». Le fichier est arrivé. Un `git pull` aurait fait le fetch et cette fusion en une seule commande.
+
+</Exemple>
+
+### En avance, en retard : la branche amont
+
+Chaque branche locale peut être reliée à une branche du dépôt distant. Cette branche suivie est sa **branche amont** (*upstream branch*)[^pro-git-suivi]. Pour le `main` de Koffi, c'est `origin/main`. C'est elle que `git pull` fusionne par défaut[^doc-gitglossary]. Grâce à elle, `git push` et `git pull` sans argument savent où aller[^pro-git-suivi].
+
+Qui règle ce lien ? `git clone` le fait pour la branche par défaut[^doc-git-fetch]. C'est pourquoi le `main` d'Aïcha suivait déjà `origin/main`. Pour Koffi, c'est le `-u` de `git push -u origin main`. Git range ce lien dans le fichier `.git/config` du dépôt[^doc-git-fetch]. Ne confonds pas ce mot avec le remote nommé `upstream`, que tu verras plus loin pour les forks.
+
+`git status` compare ta branche à sa branche amont, et compte les commits de chaque côté[^doc-git-fetch]. `git branch -vv` fait de même pour toutes tes branches. Il montre aussi le nom de la branche amont[^doc-git-branch]. Voici comment lire les messages de `git status` :
+
+| Message | Sens | Que faire |
+| --- | --- | --- |
+| `up to date with 'origin/main'` | Au même point que la photo | `git fetch`, pour vérifier que la photo est récente |
+| `ahead of 'origin/main' by 1 commit` | 1 commit à toi, pas encore envoyé | `git push` |
+| `behind 'origin/main' by 1 commit` | 1 commit du dépôt distant, pas encore chez toi | `git pull`, ou `git merge origin/main` |
+| `have diverged, and have 1 and 2 different commits` | Les deux côtés ont avancé | `git pull --no-rebase` (ou `git pull` si tu as réglé `pull.rebase false`, leçon précédente), puis `git push` |
+
+Attention : ces nombres se calculent seulement avec les données de ton PC. Git ne contacte pas le serveur pour les donner. Pour des nombres à jour, fais d'abord un `git fetch`[^pro-git-suivi].
+
+### Partager une branche, récupérer celle d'un collègue
+
+Tes branches locales restent sur ton PC. Git ne les envoie pas seul : tu pousses celles que tu veux partager[^pro-git-suivi]. `git push -u origin page-recettes` envoie la branche. Le `-u` lui donne aussi une branche amont, que `git pull` sans argument utilisera ensuite[^doc-git-push].
+
+Chez le collègue, un `git fetch` fait apparaître `origin/page-recettes`. Mais il n'a pas encore de branche locale où faire ses commits[^pro-git-suivi]. `git switch page-recettes` la crée. Git ne trouve pas de branche locale de ce nom. Il trouve une branche de suivi à distance de ce nom dans un seul remote, ici `origin`. Alors il crée la branche locale depuis `origin/page-recettes`, avec cette branche amont[^doc-git-switch]. C'est le comportement par défaut[^doc-git-switch].
+
+Pour voir les branches de suivi à distance, tape `git branch -r`. `git branch -a` montre à la fois tes branches et celles-là[^doc-git-branch].
+
+<Exemple titre="Exemple 2 : la branche d'Aïcha arrive chez Koffi">
+
+Aïcha crée sa branche et la pousse avec une branche amont :
+
+```bash
+cd ~/kara-branches-distantes/aicha
+git switch -c page-recettes
+echo "Recette du beurre de karité fouetté" > recettes.md
+git add recettes.md
+git commit -m "Page des recettes"
+git push -u origin page-recettes
+```
+
+Les trois dernières lignes de la sortie (relevé du 26 décembre 2026) :
+
+```text
+To github.com:koffi-kara-exemple/site-karite.git
+ * [new branch]      page-recettes -> page-recettes
+branch 'page-recettes' set up to track 'origin/page-recettes'.
+```
+
+Le `*` marque une branche nouvelle sur le dépôt distant[^doc-git-push]. La dernière ligne confirme la branche amont. Koffi la récupère :
+
+```bash
+cd ~/kara-branches-distantes/koffi
+git fetch
+git branch -r
+git switch page-recettes
+git branch -vv
+```
+
+Sortie relevée le 26 décembre 2026 (extrait, sans les lignes de progression du fetch) :
+
+```text
+From github.com:koffi-kara-exemple/site-karite
+ * [new branch]      page-recettes -> origin/page-recettes
+  origin/HEAD -> origin/main
+  origin/main
+  origin/page-recettes
+branch 'page-recettes' set up to track 'origin/page-recettes'.
+Switched to a new branch 'page-recettes'
+  main          c14d754 [origin/main] Horaires du marché
+* page-recettes 442f332 [origin/page-recettes] Page des recettes
+```
+
+Le fetch a créé la photo `origin/page-recettes`. `git switch` en a fait une vraie branche locale. `git branch -vv` montre chaque branche avec sa branche amont entre crochets. Aucun `ahead` ni `behind` : les deux branches sont au même point que leur photo.
+
+</Exemple>
+
+### Supprimer une branche distante
+
+Une fois la branche fusionnée dans `main`, elle ne sert plus. Dans les leçons suivantes, l'équipe fusionnera par une pull request sur GitHub. Ici, Aïcha fusionne sur son PC.
+
+`git push origin --delete page-recettes` supprime la branche sur le dépôt distant[^doc-git-push]. Seule l'étiquette part, sur le serveur[^pro-git-suivi]. Les commits déjà fusionnés restent donc dans `main`. Dans la documentation de GitHub, tu verras une autre écriture, `git push origin :page-recettes`, qui fait la même chose[^github-pousser]. La suppression vaut pour toute l'équipe. Vérifie donc d'abord, après un `git fetch`, que la branche n'a plus aucun commit absent de `main` : `git log --oneline origin/main..origin/page-recettes` doit être vide. Sans le fetch, tu vérifierais une vieille photo, et un commit récent d'un collègue t'échapperait.
+
+Chez Aïcha, le push a aussi retiré la photo. Chez les autres, la photo `origin/page-recettes` reste. Par défaut, Git garde ses données, même les étiquettes de branches supprimées sur le dépôt distant[^doc-git-fetch]. `git fetch --prune` retire, avant de récupérer, les branches de suivi à distance qui n'existent plus là-bas[^doc-git-fetch]. La branche locale, elle, reste : tu la supprimes avec `git branch -d`.
+
+<Exemple titre="Exemple 3 : ranger après la fusion">
+
+Aïcha fusionne, pousse `main`, vérifie, puis supprime la branche distante et la sienne :
+
+```bash
+cd ~/kara-branches-distantes/aicha
+git switch main
+git merge page-recettes
+git push
+git status
+git fetch
+git log --oneline origin/main..origin/page-recettes
+git push origin --delete page-recettes
+git branch -d page-recettes
+```
+
+La fusion est un fast-forward. Voici la fin de la sortie (relevé du 26 décembre 2026) :
+
+```text
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+To github.com:koffi-kara-exemple/site-karite.git
+ - [deleted]         page-recettes
+Deleted branch page-recettes (was 442f332).
+```
+
+Le fetch n'affiche rien : la photo était déjà à jour. `git log` n'affiche rien non plus : tous les commits de la branche sont déjà dans `main`. La suppression n'en efface donc aucun. Le `-` marque une branche supprimée sur le dépôt distant[^doc-git-push]. Chez Koffi, la photo est restée :
+
+```bash
+cd ~/kara-branches-distantes/koffi
+git branch -a
+git fetch --prune
+git branch -vv
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+  main
+* page-recettes
+  remotes/origin/HEAD -> origin/main
+  remotes/origin/main
+  remotes/origin/page-recettes
+From github.com:koffi-kara-exemple/site-karite
+ - [deleted]         (none)     -> origin/page-recettes
+   c14d754..442f332  main       -> origin/main
+  main          c14d754 [origin/main: behind 1] Horaires du marché
+* page-recettes 442f332 [origin/page-recettes: gone] Page des recettes
+```
+
+`--prune` a retiré `origin/page-recettes`, et le fetch a avancé `origin/main`. `gone` veut dire que la branche amont n'existe plus. Koffi met son `main` à jour, puis supprime sa branche locale :
+
+```bash
+git switch main
+git pull
+git branch -d page-recettes
+```
+
+Les sorties disent `Fast-forward`, puis `Deleted branch page-recettes (was 442f332).` (relevé du 26 décembre 2026).
+
+</Exemple>
+
+<Erreur titre="fatal: invalid reference: page-recettes">
+
+**Symptôme :** Koffi tape `git switch page-recettes` juste après le message d'Aïcha. Git répond `fatal: invalid reference: page-recettes` (relevé du 26 décembre 2026). Et `git branch -a` ne montre que `main`, `remotes/origin/HEAD -> origin/main` et `remotes/origin/main`.
+
+**Cause :** Koffi n'a pas fait de fetch. Sa photo ne contient pas `origin/page-recettes`. Git n'a donc rien à partir de quoi créer la branche.
+
+**Correction :** `git fetch`, puis `git switch page-recettes`. Si l'erreur reste, compare l'orthographe avec la liste de `git branch -r`.
+
+</Erreur>
+
+<Erreur titre="fatal: The current branch page-galerie has no upstream branch.">
+
+**Symptôme :** Aïcha crée `page-galerie`, fait un commit, puis tape `git push`. Sortie relevée le 26 décembre 2026 :
+
+```text
+fatal: The current branch page-galerie has no upstream branch.
+To push the current branch and set the remote as upstream, use
+
+    git push --set-upstream origin page-galerie
+
+To have this happen automatically for branches without a tracking
+upstream, see 'push.autoSetupRemote' in 'git help config'.
+```
+
+**Cause :** La branche est nouvelle : elle n'a pas de branche amont. Avec le réglage par défaut, `git push` sans argument ne sait pas où envoyer cette branche, et il s'arrête[^doc-git-push].
+
+**Correction :** Pousse une fois avec `git push -u origin page-galerie`. `--set-upstream`, proposé par Git, est la forme longue de `-u`. Ensuite, un simple `git push` suffit. Le message cite aussi un réglage : tu n'en as pas besoin.
+
+</Erreur>
+
+<MiniExercice id="branches-distantes-1">
+
+Koffi a fait un commit « Catalogue des produits » sur `main`, sans le pousser. Pendant ce temps, Aïcha a poussé deux commits sur `main`. Voici `git status`, puis `git fetch`, puis `git status` chez Koffi (relevé du 26 décembre 2026, sans la sortie du fetch) :
+
+```text
+On branch main
+Your branch is ahead of 'origin/main' by 1 commit.
+  (use "git push" to publish your local commits)
+
+nothing to commit, working tree clean
+On branch main
+Your branch and 'origin/main' have diverged,
+and have 1 and 2 different commits each, respectively.
+  (use "git pull" if you want to integrate the remote branch with yours)
+
+nothing to commit, working tree clean
+```
+
+1. Combien de commits Koffi doit-il envoyer ? Combien doit-il récupérer ?
+2. Pourquoi le premier message ne parlait-il pas des commits d'Aïcha ?
+3. Que doit faire Koffi avant son `git push` ?
+
+<Solution>
+
+1. Il a 1 commit à envoyer, le catalogue, et 2 à récupérer, ceux d'Aïcha. L'ordre est celui de la phrase : « 1 and 2 » suit « Your branch and 'origin/main' ».
+2. Avant le fetch, la photo `origin/main` datait d'avant les pushes d'Aïcha. Git compare à la photo, sans contacter le serveur : il ne pouvait voir que le commit de Koffi.
+3. Il intègre d'abord les commits d'Aïcha avec `git pull --no-rebase`, comme dans la leçon précédente. Le fetch est déjà fait : `git merge origin/main` convient aussi. Sans réglage, un `git pull` seul s'arrêterait ici, car les historiques ont divergé. Si tu as réglé `pull.rebase false` à la leçon précédente, un simple `git pull` fusionne[^doc-git-pull]. Git crée un merge commit et ouvre l'éditeur : garde le message, enregistre et quitte. Ensuite, `git push` passe, et `git status` affiche `up to date with 'origin/main'` (relevé du 26 décembre 2026).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="branches-distantes-2">
+
+Dans ton terrain d'essai, joue Koffi. Il crée la branche `page-contact`, avec un commit qui ajoute `contact.md`, et la pousse avec sa branche amont. Puis joue Aïcha : elle récupère cette branche et vérifie sa branche amont. Écris toutes les commandes, dans l'ordre.
+
+<Solution>
+
+```bash
+cd ~/kara-branches-distantes/koffi
+git switch -c page-contact
+echo "Contact : cooperative-kara@example.com" > contact.md
+git add contact.md
+git commit -m "Page de contact"
+git push -u origin page-contact
+cd ~/kara-branches-distantes/aicha
+git fetch
+git switch page-contact
+git branch -vv
+```
+
+Chez Aïcha, la fin de la sortie (relevé du 26 décembre 2026) :
+
+```text
+branch 'page-contact' set up to track 'origin/page-contact'.
+Switched to a new branch 'page-contact'
+  main         442f332 [origin/main] Page des recettes
+* page-contact 82073bc [origin/page-contact] Page de contact
+```
+
+Raisonnement : avec un simple `git push`, sans `-u`, Koffi aurait eu l'erreur « has no upstream branch ». Avec `git push origin page-contact` sans `-u`, le push passe, mais sans branche amont : son prochain `git push` sans argument échouerait. Sans `git fetch`, Aïcha aurait eu « invalid reference ». Chez Aïcha, `[origin/page-contact]` prouve que `git switch` a réglé sa branche amont.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `origin/main` est une branche de suivi à distance. C'est la photo de `main` sur le dépôt distant, prise au dernier échange réseau.
+- `git fetch` reprend la photo sans toucher à tes branches ; `git pull` fait le fetch, puis fusionne la branche amont.
+- `ahead` et `behind` se comparent à la photo : fais `git fetch` avant de croire `git status`.
+- Nouvelle branche : `git push -u origin <branche>`. Branche d'un collègue : `git fetch`, puis `git switch <branche>`.
+- Branche fusionnée : `git push origin --delete <branche>`, puis `git fetch --prune` chez les autres.
+
+</Notion>
+
+<Notion id="fork-pr" titre="Fork et pull request">
+
+Dans la leçon « Envoyer et récupérer ton travail : push et pull », Koffi avait invité Aïcha comme collaboratrice. Depuis, la présidente de la coopérative de Kara a fixé une règle. Seul Koffi écrit dans le dépôt `koffi-kara-exemple/site-karite`, et il relit chaque changement avant sa mise en ligne. Aïcha n'a donc plus le droit d'y écrire. Elle veut pourtant ajouter une page qui liste les points de vente du beurre de karité. Le dépôt est public : n'importe quel compte peut en faire un fork[^gh-ref-forks].
+
+Comment proposer sa page sans écrire dans le dépôt de Koffi ? Aïcha copie le dépôt à son nom, travaille sur sa copie, puis demande à Koffi d'intégrer son travail. C'est aussi ta situation face à la plupart des projets.
+
+<Note>
+
+Les comptes `koffi-kara-exemple` et `aicha-kara-exemple` sont inventés : lis les exemples sans les taper. Une astuce, à la fin, te propose un vrai essai.
+
+</Note>
+
+### Le fork : ta copie du dépôt, sur GitHub
+
+Sans le droit d'écriture sur un dépôt, tu ne peux pas y pousser tes commits. Tu peux en revanche le copier dans ton propre compte, puis pousser sur cette copie[^pro-git-contribution]. Cette copie s'appelle un **fork** (prononcé « fork »). C'est un dépôt à part, qui t'appartient, relié au dépôt d'origine et qui partage son historique[^gh-about-forks]. Tu peux y pousser sans demander la permission à personne[^gh-ref-pull-requests].
+
+Le fork vit sur GitHub, pas sur ton PC. Juste après le fork, tu n'as encore aucun fichier chez toi[^gh-fork-a-repo]. Tu dois donc cloner ton fork. Le même projet existe alors en trois copies :
+
+| Copie | Où elle se trouve | À qui elle appartient |
+| --- | --- | --- |
+| Le dépôt d'origine `koffi-kara-exemple/site-karite` | sur GitHub | à Koffi |
+| Le fork `aicha-kara-exemple/site-karite` | sur GitHub | à Aïcha |
+| Le clone du fork | sur le PC d'Aïcha | à Aïcha |
+
+Pense au registre des prix de la coopérative. Aïcha en fait une photocopie et écrit ses corrections dessus. Puis elle remet à Koffi une lettre qui lui demande de reporter ces corrections. Koffi lit la lettre et décide.
+
+L'image a deux limites. Une photocopie ne sait plus rien de l'original, alors que le fork reste relié au dépôt d'origine. Et la photocopie reste dans le sac d'Aïcha, alors que le fork d'un dépôt public est public[^gh-ref-forks].
+
+### La pull request : demander l'intégration
+
+La lettre de l'image a un nom. Une **pull request** (prononcé « poul ri-kouest »), ou PR, demande de fusionner les changements d'une branche dans une autre. C'est aussi un espace où l'on discute du travail et où on le relit avant de l'intégrer[^gh-about-prs].
+
+Le formulaire d'une PR te demande donc deux branches. La branche `base` reçoit les changements : ici, `main`, chez Koffi. La branche `compare` les contient : ici, `page-points-de-vente`, dans le fork d'Aïcha[^gh-pr-from-fork]. Une PR relie toujours deux branches différentes[^gh-creating-pr]. Prends l'habitude d'une branche à part pour chaque changement : `main` reste propre, et chaque PR ne traite qu'un sujet[^gh-pr-quickstart].
+
+Sur la page de création, Aïcha voit les commits en avance sur la branche principale. Elle voit aussi les lignes qui seraient intégrées. Dès qu'elle crée la PR, Koffi reçoit une notification[^pro-git-contribution]. La PR a ensuite plusieurs onglets, dont « Checks », qui montre les tests automatiques[^gh-ref-pull-requests]. GitHub Actions, un service de GitHub, produit ce genre de vérifications : c'est le sujet du chapitre 10[^gh-ref-status-checks].
+
+Si Aïcha pousse d'autres commits sur sa branche, ils s'ajoutent tout seuls à la PR[^gh-pr-quickstart]. La relecture et la fusion viendront dans la leçon « Relire une pull request sur GitHub ».
+
+![Schéma en trois cadres, de haut en bas. En haut, sur GitHub, le dépôt d'origine koffi-kara-exemple/site-karite, avec sa branche main, qui est la base. Au milieu, sur GitHub, le fork d'Aïcha, aicha-kara-exemple/site-karite, avec sa branche page-points-de-vente, qui est la branche compare. En bas, le clone sur le PC d'Aïcha, dont origin est le fork. Étape 1, Fork : flèche du dépôt d'origine vers le fork. Étape 2, git clone : flèche du fork vers le PC. Étape 3, sur le PC : branche page-points-de-vente et commit. Étape 4, git push -u origin page-points-de-vente : flèche du PC vers le fork. Étape 5, pull request : flèche en pointillés du fork vers le dépôt d'origine, de compare vers base.](./assets/fork-pr-schema.svg)
+
+### Étape 1 : faire le fork sur GitHub
+
+Les boutons de GitHub sont en anglais (interface décrite d'après la documentation de GitHub, décembre 2026). Ces libellés peuvent différer un peu à l'écran. Aïcha, connectée à son compte, ouvre la page du dépôt de Koffi.
+
+1. En haut à droite, elle clique sur « Fork ».
+2. Dans le menu « Owner », elle choisit son compte, `aicha-kara-exemple`.
+3. Le champ « Repository name » propose `site-karite`, le nom d'origine. Elle le garde.
+4. Coche « Copy the main branch only » (l'écran peut l'écrire un peu autrement). Seule la branche par défaut, `main`, est copiée. Pour contribuer, cela suffit souvent ; sans cette case, toutes les branches sont copiées.
+5. Elle clique sur « Create fork »[^gh-fork-a-repo].
+
+Sur la page du fork, GitHub indique le dépôt d'origine sous le nom du fork[^gh-ref-forks]. Pour l'adresse du fork, Aïcha clique sur « Code », puis sur l'onglet « SSH », et copie l'adresse avec l'icône de copie[^gh-fork-a-repo]. Sa clé SSH est déjà sur son compte (leçon « Se connecter à GitHub avec une clé SSH »).
+
+### Étape 2 : cloner ton fork
+
+<Exemple titre="Exemple 1 : cloner ton fork et vérifier origin">
+
+Son dossier `~/site-karite` est le clone du dépôt de Koffi (leçon « push et pull »). Elle le renomme `site-karite-koffi` avec `mv`, puis clone son fork, qui crée un nouveau dossier `site-karite`.
+
+```bash
+cd ~
+mv site-karite site-karite-koffi
+git clone git@github.com:aicha-kara-exemple/site-karite.git
+cd site-karite
+git remote -v
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 (extrait) :
+
+```text
+Cloning into 'site-karite'...
+…
+origin	git@github.com:aicha-kara-exemple/site-karite.git (fetch)
+origin	git@github.com:aicha-kara-exemple/site-karite.git (push)
+```
+
+`git clone` donne le nom `origin` au dépôt cloné[^doc-git-clone]. Ici, `origin` est donc le fork, comme le confirme `git remote -v`. Si un nom est déjà pris chez toi, ajoute un autre nom après l'URL, comme `site-karite-2`.
+
+</Exemple>
+
+### Étapes 3 et 4 : une branche, un commit, un push vers ton fork
+
+Aïcha part de `main`, à jour avec son fork, et crée une branche pour ce seul changement. Elle fait un commit, puis pousse la branche vers `origin`, son fork. GitHub conseille une première PR courte et ciblée, car elle se relit plus vite[^gh-pr-quickstart].
+
+<Exemple titre="Exemple 2 : préparer la branche et la pousser vers le fork">
+
+```bash
+cd ~/site-karite
+git switch main
+git pull
+git switch -c page-points-de-vente
+echo "# Points de vente" > points-de-vente.md
+echo "" >> points-de-vente.md
+echo "- Marché de Kara : le samedi, de 7 h à 13 h" >> points-de-vente.md
+echo "- Boutique de Lomé : du lundi au vendredi" >> points-de-vente.md
+git add points-de-vente.md
+git commit -m "Ajoute la page des points de vente"
+git push -u origin page-points-de-vente
+git status
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Already on 'main'
+Your branch is up to date with 'origin/main'.
+Already up to date.
+Switched to a new branch 'page-points-de-vente'
+[page-points-de-vente 26cf333] Ajoute la page des points de vente
+ 1 file changed, 4 insertions(+)
+ create mode 100644 points-de-vente.md
+Enumerating objects: 4, done.
+Counting objects: 100% (4/4), done.
+Delta compression using up to 8 threads
+Compressing objects: 100% (3/3), done.
+Writing objects: 100% (3/3), 399 bytes | 399.00 KiB/s, done.
+Total 3 (delta 1), reused 0 (delta 0), pack-reused 0 (from 0)
+To github.com:aicha-kara-exemple/site-karite.git
+ * [new branch]      page-points-de-vente -> page-points-de-vente
+branch 'page-points-de-vente' set up to track 'origin/page-points-de-vente'.
+On branch page-points-de-vente
+Your branch is up to date with 'origin/page-points-de-vente'.
+
+nothing to commit, working tree clean
+```
+
+Ici, `git pull` met `main` à jour depuis le fork. Pour les nouveautés de Koffi, il faudra la leçon « Garder ton fork à jour avec le dépôt d'origine ». La ligne `* [new branch]` montre que la branche est arrivée dans le fork. Grâce à `-u`, elle suit maintenant `origin/page-points-de-vente`[^doc-git-push], ce que confirme `git status`.
+
+Avec tes comptes, le hash changera, et le nombre de threads (les fils de calcul du processeur) aussi. GitHub peut ajouter des lignes `remote:`.
+
+</Exemple>
+
+### Étape 5 : ouvrir la pull request
+
+Aïcha revient sur la page du dépôt de Koffi. Toujours d'après la documentation :
+
+1. Au-dessus des fichiers, un bandeau jaune propose « Compare & pull request » pour sa branche. Elle clique dessus.
+2. Sur la page de création, elle clique sur « compare across forks », pour choisir des branches de deux dépôts.
+3. Dans le menu « base branch », elle garde `main`, la branche de Koffi qui recevra la page.
+4. Dans « head fork », elle choisit son fork, `aicha-kara-exemple/site-karite`. Dans « compare branch », elle choisit `page-points-de-vente`.
+5. Elle écrit un titre et une description.
+6. Elle clique sur « Create Pull Request »[^gh-pr-from-fork].
+
+Sans bandeau, l'onglet « Pull requests », puis « New pull request », ouvrent aussi la page de création : reprends alors à l'étape 2[^gh-pr-quickstart]. Avant de valider, Aïcha relit la liste des commits : seule la page des points de vente doit y figurer[^pro-git-contribution].
+
+Le titre dit ce que fait la PR, comme le titre d'un message de commit. La description dit ce qui change et pourquoi[^gh-pr-quickstart]. Voici ce qu'écrit Aïcha :
+
+```text
+Titre : Ajoute la page des points de vente
+
+Des clients demandent à la présidente où acheter le beurre de karité.
+Cette page liste le marché de Kara et la boutique de Lomé.
+Un seul fichier ajouté : points-de-vente.md.
+```
+
+La case « Allow edits from maintainers » permet aux personnes qui peuvent pousser chez Koffi de modifier ta branche. Ton fork n'a pas de fichiers d'automatisation GitHub Actions (chapitre 10), comme celui d'Aïcha ? Tu peux la cocher sans crainte. Sinon, la case s'appelle « Allow edits and access to secrets by maintainers ». Elle peut alors révéler des secrets et donner accès à d'autres branches[^gh-pr-from-fork]. Dans ce cas, dans le doute, décoche-la.
+
+Dans le menu déroulant du bouton, tu peux aussi choisir « Create Draft Pull Request », puis cliquer sur « Draft Pull Request »[^gh-pr-from-fork]. Tu obtiens une **draft pull request** (en français : brouillon de PR). Elle montre un travail en cours et ne peut pas être fusionnée. Une fois le travail prêt, tu la marques comme prête pour la relecture[^gh-ref-pull-requests].
+
+### Une pull request sans fork
+
+Le fork sert surtout quand tu n'as pas le droit d'écriture. Si tu l'as, une branche du même dépôt suffit[^gh-about-forks]. C'est le modèle du dépôt partagé : chaque collaborateur pousse ses branches dans le dépôt commun[^gh-ref-pull-requests].
+
+Koffi, lui, pousse une branche `page-livraison` dans son propre dépôt, avec `git push -u origin page-livraison`. Sa PR n'a pas besoin de « compare across forks » : `main` pour `base`, `page-livraison` pour `compare`[^gh-creating-pr]. La branche par défaut sert déjà de `base`, sauf autre choix[^gh-ref-branches].
+
+| Ta situation | Ce que tu fais |
+| --- | --- |
+| Pas de droit d'écriture (le dépôt d'une autre personne, celui de la formation) | Un fork, puis une PR depuis ton fork |
+| Droit d'écriture (ton dépôt, ou un dépôt où tu es collaborateur) | Une branche dans le même dépôt, puis une PR entre deux branches |
+
+<Attention>
+
+Le fork d'un dépôt public est public. Même après sa suppression, ce que tu y as poussé peut rester lisible depuis les autres dépôts liés[^gh-ref-forks]. Un fork partage en effet ses données Git avec le dépôt d'origine et ses autres forks[^gh-ref-pull-requests]. N'y pousse jamais un secret. Avant chaque push, regarde ce que contiennent tes commits : `git log --stat` liste les fichiers de chaque commit (leçon « push et pull »). Vérifie aussi ton `.gitignore`.
+
+</Attention>
+
+<Erreur titre="GitHub ne propose pas ta branche">
+
+**Symptôme :** Aïcha a fait un commit sur une nouvelle branche, `page-prix`. Sur GitHub, aucun bandeau, et le menu « compare branch » ne propose pas `page-prix`.
+
+**Cause :** La branche est restée sur son PC : elle ne l'a jamais poussée vers son fork. Deux commandes le montrent :
+
+```bash
+git status
+git branch -a
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+On branch page-prix
+nothing to commit, working tree clean
+  main
+  page-points-de-vente
+* page-prix
+  remotes/origin/HEAD -> origin/main
+  remotes/origin/main
+  remotes/origin/page-points-de-vente
+```
+
+`git status` n'a pas de ligne `Your branch is up to date with 'origin/page-prix'`. Et `git branch -a` ne liste pas `remotes/origin/page-prix`.
+
+**Correction :** `git push -u origin page-prix`. La ligne `* [new branch]` apparaît, puis `git status` affiche la ligne `Your branch is up to date` (relevé le 26 décembre 2026).
+
+</Erreur>
+
+<Erreur titre="La pull request contient un commit de trop">
+
+**Symptôme :** Aïcha prépare une galerie de photos. Avant de pousser, elle vérifie ce que sa PR contiendra (leçon « Travailler sur une branche ») :
+
+```bash
+git log --oneline main..page-galerie
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+d3a5f4c (HEAD -> page-galerie) Ajoute la galerie photos du marché
+26cf333 (origin/page-points-de-vente, page-points-de-vente) Ajoute la page des points de vente
+```
+
+Il y a deux commits au lieu d'un : la page des points de vente est là aussi.
+
+**Cause :** Aïcha a créé `page-galerie` depuis `page-points-de-vente`, pas depuis `main`. Or la PR propose tous les commits de la branche en avance sur la branche principale[^pro-git-contribution].
+
+**Correction :** Aïcha repart de `main` et reprend seulement le commit de la galerie, avec `git cherry-pick` (chapitre 7) :
+
+```bash
+git switch main
+git switch -c page-galerie-2
+git cherry-pick d3a5f4c
+git log --oneline main..page-galerie-2
+```
+
+La dernière commande n'affiche plus qu'une ligne : `861a7dd (HEAD -> page-galerie-2) Ajoute la galerie photos du marché` (relevé le 26 décembre 2026). Aïcha pousse alors `page-galerie-2` et ouvre la PR depuis elle. Pour éviter le piège, tape `git switch main` avant chaque `git switch -c`.
+
+</Erreur>
+
+<MiniExercice id="fork-pr-1">
+
+Aïcha lance `git remote -v` dans ses deux clones (sorties relevées le 26 décembre 2026). Dans `~/site-karite-koffi` :
+
+```text
+origin	git@github.com:koffi-kara-exemple/site-karite.git (fetch)
+origin	git@github.com:koffi-kara-exemple/site-karite.git (push)
+```
+
+Dans `~/site-karite` :
+
+```text
+origin	git@github.com:aicha-kara-exemple/site-karite.git (fetch)
+origin	git@github.com:aicha-kara-exemple/site-karite.git (push)
+```
+
+1. Dans quel dossier peut-elle pousser une nouvelle branche `page-faq` ? Pourquoi ?
+2. Pour sa PR, que choisit-elle dans « base branch », « head fork » et « compare branch » ?
+3. Koffi veut proposer une page de vidéos, sur une branche `page-videos`. A-t-il besoin d'un fork ?
+
+<Solution>
+
+1. Dans `~/site-karite`, dont `origin` est son fork : elle peut y pousser sans permission. Dans `~/site-karite-koffi`, `origin` est le dépôt de Koffi, où elle n'a plus le droit d'écriture : son push serait refusé.
+2. « base branch » : `main` du dépôt `koffi-kara-exemple/site-karite`. « head fork » : `aicha-kara-exemple/site-karite`. « compare branch » : `page-faq`.
+3. Non : c'est son dépôt, il a le droit d'écriture. Il pousse `page-videos` chez lui, puis ouvre une PR de `page-videos` vers `main`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="fork-pr-2">
+
+La PR des points de vente est encore ouverte. Aïcha veut proposer une page `equipe.md`, avec la ligne « L’équipe de la coopérative de Kara ». Les photos manquent encore : Koffi ne doit pas fusionner trop tôt.
+
+1. Écris les commandes, depuis `~/site-karite`, jusqu'au push, avec la vérification avant le push.
+2. Remplis le formulaire : base, head fork, compare, un titre et une description courte.
+3. Sur quel bouton clique-t-elle à la fin ?
+
+<Solution>
+
+1. Elle part de `main`, sinon la PR contiendrait aussi la page des points de vente :
+
+```bash
+cd ~/site-karite
+git switch main
+git pull
+git switch -c page-equipe
+echo "L’équipe de la coopérative de Kara" > equipe.md
+git add equipe.md
+git commit -m "Ajoute la page de l’équipe"
+git log --oneline main..page-equipe
+git push -u origin page-equipe
+```
+
+La vérification doit afficher une seule ligne, celle de son commit (vérifié le 26 décembre 2026).
+
+2. Base : `main` de `koffi-kara-exemple/site-karite`. Head fork : `aicha-kara-exemple/site-karite`. Compare : `page-equipe`. Titre : « Ajoute la page de l’équipe ». Description : « Cette page présente l’équipe. Les photos arriveront dans un prochain commit. »
+3. Elle choisit « Create Draft Pull Request » dans le menu déroulant, puis clique sur « Draft Pull Request ». Une draft pull request ne peut pas être fusionnée. Les photos poussées, elle la marquera comme prête pour la relecture.
+
+</Solution>
+</MiniExercice>
+
+<Astuce>
+
+Pour un vrai essai, prends ton dépôt `ton-pseudo/kara-github` (avec ton nom d'utilisateur) de la leçon « push et pull ». Pousse-y une branche avec un petit commit, puis ouvre une PR vers `main` de ce même dépôt. N'ouvre pas de PR d'essai vers le dépôt de la formation : elle arriverait chez ses mainteneurs.
+
+</Astuce>
+
+#### À retenir
+
+- Un fork est ta copie d'un dépôt, sur GitHub, reliée au dépôt d'origine. Tu peux y pousser sans permission.
+- Le circuit : Fork, `git clone` du fork (`origin`), une branche depuis `main`, un commit, `git push -u origin <branche>`, puis la PR.
+- `base` est la branche qui reçoit, `compare` ta branche. Le titre dit quoi, la description dit quoi et pourquoi.
+- Avec le droit d'écriture, une branche du même dépôt suffit. Un fork public est public : jamais de secret dedans.
+
+</Notion>
+
+<Notion id="revue-pr" titre="Relire une pull request sur GitHub">
+
+Aïcha a ouvert sa pull request depuis son fork, comme dans la leçon précédente. Son titre : « Ajoute la page des points de vente ». Elle attend dans le dépôt de Koffi, `koffi-kara-exemple/site-karite`. Koffi pourrait la fusionner tout de suite, mais la présidente lira cette page.
+
+En la lisant, Koffi voit un oubli : la boutique de Lomé n'a pas d'horaires. Il a aussi un doute sur l'heure du marché de Kara. Il lui faut noter ses remarques sur les lignes mêmes, les suivre, puis décider.
+
+### Pourquoi relire avant de fusionner
+
+Relire le code d'une autre personne avant de l'intégrer s'appelle une **code review** (en français : revue de code). Elle sert à attraper les bugs et les problèmes tôt, avant qu'ils n'arrivent sur la branche principale[^gh-about-prs]. Toute personne qui a l'accès en lecture au dépôt peut relire et commenter[^gh-reviews-ref].
+
+Pense à une lettre officielle de la coopérative : avant l'envoi, la secrétaire note ses remarques dans la marge. Puis elle rend la lettre avec un mot : « bon pour envoi » ou « à revoir ». L'image a une limite : la secrétaire corrige souvent elle-même. Dans une pull request, l'auteure garde la main. Rien n'arrive sur `main` avant la fusion.
+
+Les libellés de GitHub restent en anglais, entre guillemets (interface décrite d'après sa documentation, décembre 2026). Depuis janvier 2026, une nouvelle page « Files changed » s'affiche par défaut[^gh-changelog-files-changed]. Un bouton peut donc porter un autre nom chez toi.
+
+### Où lire les changements
+
+Une pull request a plusieurs onglets[^gh-about-prs] :
+
+| Onglet | Ce qu'il montre |
+| --- | --- |
+| « Conversation » | La description, les commentaires, les relectures et le fil de l'activité |
+| « Commits » | Comment la branche a changé, commit par commit |
+| « Checks » | Les vérifications automatiques (chapitre 10) |
+| « Files changed » | Le diff, celui que le relecteur commente |
+
+Pour relire, ouvre « Files changed » et avance fichier par fichier. Coche « Viewed » sur un fichier relu : il se replie[^gh-reviewing].
+
+### Commenter une ligne
+
+Passe la souris sur une ligne du diff : une icône bleue de commentaire apparaît. Clique dessus et écris ta remarque. Pour plusieurs lignes, clique sur le premier numéro, Maj + clic sur le dernier, puis sur son icône bleue[^gh-reviewing].
+
+Ensuite, « Comment » envoie ce commentaire seul, tout de suite. « Start a review » le garde dans une relecture en cours. Les suivants s'ajoutent avec « Add review comment ». Regrouper évite d'envoyer une notification par remarque[^gh-commenting]. Jusqu'à l'envoi, ces commentaires sont en attente : toi seul les vois, et tu peux les modifier[^gh-reviewing].
+
+### Proposer une suggestion
+
+Si tu sais quelle ligne écrire, propose une suggestion : l'auteure l'appliquera en un clic. Dans la barre d'outils du champ de commentaire, l'icône de suggestion insère un bloc `suggestion`. Tu y modifies la ligne pour montrer celle que tu proposes[^gh-quickstart-review].
+
+Si l'auteure est d'accord, elle clique sur « Commit suggestion ». Elle tape un message de commit court, puis clique sur « Commit changes »[^gh-feedback]. Il faut l'accès en écriture au dépôt[^gh-feedback]. Aïcha l'a sur son fork, où vit la branche. GitHub crée alors un commit sur la branche de la pull request, et le relecteur en devient co-auteur[^gh-feedback].
+
+### Envoyer ta relecture : trois décisions
+
+Quand tu as tout relu, clique sur « Submit review »[^gh-quickstart-review]. Une page de la doc place ce premier bouton au-dessus du code modifié, sous le nom « Review changes »[^gh-reviewing]. Écris un court résumé, choisis une décision, puis clique de nouveau sur « Submit review » pour l'envoyer[^gh-commenting]. Sans ce dernier clic, tes commentaires restent en attente. Les trois décisions[^gh-reviewing] :
+
+| Décision | Sens |
+| --- | --- |
+| « Comment » | Un avis général, sans approuver ni demander de changement |
+| « Approve » | Tu approuves la fusion des changements proposés |
+| « Request changes » | Des remarques à traiter avant la fusion |
+
+La décision « Comment » porte le même nom que le bouton du commentaire isolé : ne les confonds pas. Et « Request changes » est seulement un signal. Il n'empêche la fusion que si le dépôt a une règle qui l'exige[^gh-reviewing]. Chez Koffi, attendre la correction est donc une règle d'équipe. Enfin, l'auteur d'une pull request ne peut pas l'approuver lui-même[^gh-reviewing].
+
+![Schéma du cycle de la relecture, en sept étapes de haut en bas. 1, Koffi lit le diff dans « Files changed ». 2, il écrit ses commentaires et une suggestion, en attente. 3, il envoie la relecture avec « Submit review » : « Comment », « Approve » ou « Request changes ». 4, Aïcha ajoute de nouveaux commits sur la même branche, par « Commit suggestion » ou par git push ; une flèche remonte de l'étape 4 à l'étape 1, car Koffi relit. 5, Koffi choisit « Approve ». 6, il fusionne par merge commit, squash ou rebase. 7, Aïcha supprime la branche de son fork avec « Delete branch ». Les étapes de Koffi sont en trait plein, celles d'Aïcha en pointillés.](./assets/revue-pr-schema.svg)
+
+<Exemple titre="Exemple 1 : la relecture de Koffi">
+
+Dans « Files changed », Koffi lit le diff. Pro Git note que c'est le même qu'avec `git diff main...page-points-de-vente`[^pro-git-contribution]. Extrait de cette commande chez Aïcha, sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
++# Points de vente
++
++- Marché de Kara : le samedi, de 7 h à 13 h
++- Boutique de Lomé : du lundi au vendredi
+```
+
+Sur la ligne de la boutique, il clique sur l'icône bleue. Il écrit : « Merci Aïcha, la page est claire. Les clients vont demander l'heure d'ouverture : ajoutons les horaires. » Puis il clique sur l'icône de suggestion. Dans le bloc `suggestion`, il change la ligne ainsi :
+
+```text
+- Boutique de Lomé : du lundi au vendredi, de 8 h à 17 h
+```
+
+Il clique sur « Start a review ». Sur la ligne du marché, il a un doute. Il pose une question, sans suggestion. « La présidente parle d'une ouverture à 6 h. Peux-tu vérifier avec elle ? » Puis il clique sur « Add review comment ».
+
+Enfin, il clique sur « Submit review ». Son résumé : « Bonne page, deux points à régler. » Il choisit « Request changes » : une information manque. Puis il clique de nouveau sur « Submit review ».
+
+</Exemple>
+
+### Répondre à une relecture
+
+Aïcha n'ouvre pas une nouvelle pull request. Elle pousse ses corrections sur la même branche, et la pull request se met à jour. Koffi est de nouveau prévenu et voit les points réglés[^pro-git-contribution].
+
+Mais le commit de la suggestion n'existe que sur GitHub. Avant tout commit sur son PC, elle fait donc `git pull`, vu dans la leçon sur push et pull.
+
+Une remarque traitée se ferme avec « Resolve conversation ». L'auteure de la pull request a ce droit[^gh-commenting]. Après de gros changements, elle peut aussi redemander une relecture[^gh-feedback].
+
+<Exemple titre="Exemple 2 : Aïcha met sa pull request à jour">
+
+Aïcha a déjà appliqué la suggestion, avec le message « Ajoute les horaires de la boutique de Lomé ». Sur son PC, elle vérifie qu'elle n'a rien en cours, puis récupère ce commit :
+
+```bash
+cd ~/site-karite
+git switch page-points-de-vente
+git status
+git pull
+cat points-de-vente.md
+```
+
+Sortie relevée le 26 décembre 2026 (extrait, sans les lignes de transfert) :
+
+```text
+Already on 'page-points-de-vente'
+Your branch is up to date with 'origin/page-points-de-vente'.
+On branch page-points-de-vente
+Your branch is up to date with 'origin/page-points-de-vente'.
+
+nothing to commit, working tree clean
+…
+Updating 2646627..c45a7ca
+Fast-forward
+ points-de-vente.md | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+# Points de vente
+
+- Marché de Kara : le samedi, de 7 h à 13 h
+- Boutique de Lomé : du lundi au vendredi, de 8 h à 17 h
+```
+
+« up to date » ne regarde que ce que son PC sait du fork (leçon sur les branches distantes). Le `git pull` fait ensuite un fast-forward : la boutique a ses horaires. La présidente confirme l'ouverture à 6 h. Aïcha remplace « de 7 h » par « de 6 h » dans son éditeur, puis :
+
+```bash
+git add points-de-vente.md
+git commit -m "Corrige l'ouverture du marché : 6 h"
+git push
+git log --oneline -3
+```
+
+Sortie relevée le 26 décembre 2026 (extrait) :
+
+```text
+[page-points-de-vente 732cdae] Corrige l'ouverture du marché : 6 h
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+…
+To github.com:aicha-kara-exemple/site-karite.git
+   c45a7ca..732cdae  page-points-de-vente -> page-points-de-vente
+732cdae (HEAD -> page-points-de-vente, origin/page-points-de-vente) Corrige l'ouverture du marché : 6 h
+c45a7ca Ajoute les horaires de la boutique de Lomé
+2646627 Ajoute la page des points de vente
+```
+
+GitHub peut ajouter des lignes `remote:` à ces sorties. Chez toi, les hash et les noms seront les tiens.
+
+</Exemple>
+
+### Fusionner : trois façons
+
+Koffi relit les deux commits et approuve. Fusionner demande les droits d'écriture[^gh-merges]. Il descend en bas de la pull request[^gh-merging] :
+
+1. Le bouton « Merge pull request » fait un merge commit.
+2. Pour une autre méthode, il ouvre le menu déroulant de ce bouton. Il y choisit « Squash and merge » ou « Rebase and merge ». Puis il clique sur le bouton de ce nom.
+3. Si GitHub le demande, il tape un message ou garde celui qui est proposé.
+4. Il confirme avec « Confirm merge », « Confirm squash and merge » ou « Confirm rebase and merge ».
+
+Seules les méthodes autorisées par le dépôt apparaissent[^gh-merging].
+
+- Merge commit : tous les commits de la branche arrivent sur `main`, avec un merge commit. GitHub utilise `--no-ff`, que tu as vu au chapitre 7[^gh-merges].
+- Squash : un **squash** (prononcé « skouach ») réunit tous les commits de la pull request en un seul. Les commits intermédiaires ne sont pas gardés séparément sur `main`. Le squash convient à un seul changement logique, surtout avec de petits commits de correction. Il convient aux branches courtes : continuer une branche après son squash rend les conflits plus probables[^gh-merges].
+- Rebase : chaque commit est ajouté un par un sur `main`, sans merge commit, avec toujours de nouveaux hash[^gh-merges]. Recopier ces commits déjà poussés est sans danger : la branche d'Aïcha sera supprimée.
+
+<Exemple titre="Exemple 3 : trois historiques pour la même pull request">
+
+Pendant la relecture, Koffi a fait un commit sur `main` : le savon au catalogue. Pour ce relevé, chaque méthode de GitHub a été reproduite avec Git, sur trois copies du dépôt. Les commits du bas (« Ajout du catalogue »…) sont l'ancien historique du dépôt. Après un `git pull`, Koffi lance :
+
+```bash
+git log --oneline --graph -6
+```
+
+Avec « Create a merge commit » (Koffi a tapé son propre message), sortie relevée le 26 décembre 2026 :
+
+```text
+*   1e85a3a (HEAD -> main, origin/main, origin/HEAD) Fusionne la page des points de vente
+|\
+| * 732cdae Corrige l'ouverture du marché : 6 h
+| * c45a7ca Ajoute les horaires de la boutique de Lomé
+| * 2646627 Ajoute la page des points de vente
+* | e756674 Ajoute le savon au catalogue
+|/
+* 1be555f Horaires du marché
+```
+
+Avec « Squash and merge » (message modifiable, ici le titre de la pull request[^gh-merges]) :
+
+```text
+* a1a2d45 (HEAD -> main, origin/main, origin/HEAD) Ajoute la page des points de vente
+* e756674 Ajoute le savon au catalogue
+* 1be555f Horaires du marché
+* 2505e33 Ajout du catalogue
+* 1d07293 Site de la coopérative de Kara
+```
+
+Avec « Rebase and merge » :
+
+```text
+* 6f68c79 (HEAD -> main, origin/main, origin/HEAD) Corrige l'ouverture du marché : 6 h
+* 4c9cd92 Ajoute les horaires de la boutique de Lomé
+* 9747955 Ajoute la page des points de vente
+* e756674 Ajoute le savon au catalogue
+* 1be555f Horaires du marché
+* 2505e33 Ajout du catalogue
+```
+
+Le merge commit garde les trois commits d'Aïcha et leurs hash, sur une ligne qui rejoint `main`. Le squash ne laisse qu'un commit, `a1a2d45`. Le rebase garde les trois messages, avec de nouveaux hash : `2646627` est devenu `9747955`. Koffi choisit le squash : un seul changement, un seul commit.
+
+</Exemple>
+
+### Supprimer la branche
+
+Supprimer la branche après la fusion est facultatif, mais garde la liste des branches en ordre[^gh-merging]. Le bouton « Delete branch » apparaît en bas d'une pull request fusionnée ou fermée. Il faut l'accès en écriture. « Restore branch » fait revenir la branche en cas d'erreur[^gh-delete-branch]. La branche vit dans le fork d'Aïcha, où elle a ce droit. Elle la supprime elle-même.
+
+Sur son PC, la branche reste. Aïcha revient sur `main` : Git refuse d'effacer la branche courante. Puis elle met à jour sa photo du fork (leçon sur les branches distantes) :
+
+```bash
+git switch main
+git fetch --prune
+git branch -d page-points-de-vente
+```
+
+Sortie relevée le 26 décembre 2026 (extrait) :
+
+```text
+ - [deleted]         (none)     -> origin/page-points-de-vente
+error: the branch 'page-points-de-vente' is not fully merged
+```
+
+`-d` refuse : ses trois commits ne sont pas dans `main`, qui n'en reçoit qu'une copie réunie. Sans `git fetch --prune`, `-d` peut au contraire effacer la branche, avec un `warning` : la photo `origin/page-points-de-vente` contient encore ces commits. Aïcha vérifie sur GitHub que la pull request est bien fusionnée. Elle lance `git status`, puis `git branch -D page-points-de-vente`. Seule l'étiquette locale est effacée : le travail est déjà dans `main`, sur GitHub.
+
+### Relire avec bienveillance
+
+Une relecture parle du code, pas de la personne. Explique pourquoi tu demandes un changement. Dis aussi ce qui est bien fait[^google-review-comments]. « Tu as encore oublié les horaires » vise Aïcha. Le commentaire de Koffi, dans l'exemple 1, parle de la page et donne la raison.
+
+<Erreur titre="git push refusé : (fetch first)">
+
+**Symptôme :** Aïcha a appliqué la suggestion sur GitHub, puis a fait son commit en local, sans `git pull`. Son `git push` affiche (sortie relevée le 26 décembre 2026, extrait) :
+
+```text
+To github.com:aicha-kara-exemple/site-karite.git
+ ! [rejected]        page-points-de-vente -> page-points-de-vente (fetch first)
+error: failed to push some refs to 'github.com:aicha-kara-exemple/site-karite.git'
+```
+
+**Cause :** « Commit suggestion » a créé un commit sur la branche du fork. Le PC d'Aïcha ne l'a pas, et il a son propre commit : les deux historiques ont divergé.
+
+**Correction :** fais comme dans la leçon sur push et pull : `git pull --no-rebase`. Sans le réglage `pull.rebase` de cette leçon, un `git pull` seul s'arrête ici sur `fatal: Need to specify how to reconcile divergent branches.` (relevé le 26 décembre 2026). Ici, la fusion bute aussi sur un conflit : les deux lignes modifiées se touchent. Règle-le comme dans la leçon « Résoudre un conflit ». Garde 6 h et les horaires, sans marqueurs. Puis lance `git add`, `git commit` et enfin `git push`.
+
+La prochaine fois, fais `git pull` juste après « Commit suggestion » : ce sera un simple fast-forward.
+
+</Erreur>
+
+<MiniExercice id="revue-pr-1">
+
+1. Pour chaque cas, choisis la décision « Comment », « Approve » ou « Request changes » :
+   - a) La page est juste et complète.
+   - b) La page affiche le beurre à 2 000 FCFA ; le bon prix est 2 500 FCFA.
+   - c) Tu n'as pas fini de vérifier les horaires, mais tu veux déjà demander si un tableau serait plus lisible.
+2. Réécris ce commentaire pour qu'il parle du code. « Tu ne relis jamais rien, le titre a une faute. »
+
+<Solution>
+
+1. Les trois décisions :
+   - a) « Approve » : rien n'est à changer.
+   - b) « Request changes » : l'erreur doit être corrigée avant la fusion.
+   - c) « Comment » : une question, sans approuver ni bloquer, car ta vérification n'est pas finie.
+2. Par exemple : « Ce titre dit "Pont de vente". Je propose "Points de vente", comme le fichier. » Cette phrase vise la ligne, corrige et dit pourquoi.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="revue-pr-2">
+
+Nouvelle situation : sur la pull request `page-tarifs` d'Aïcha, Koffi envoie « Request changes ». Il manque le prix du savon dans `tarifs.md`. Rien n'a été fait sur GitHub depuis.
+
+1. Écris les commandes d'Aïcha pour corriger et mettre à jour la même pull request.
+2. La branche compte trois commits : la page, puis deux petites corrections. Quelle méthode de fusion Koffi devrait-il choisir ? Pourquoi ?
+
+<Solution>
+
+1. Aïcha reste sur la même branche :
+
+```bash
+cd ~/site-karite
+git switch page-tarifs
+git status
+git pull
+```
+
+Elle ajoute le prix dans `tarifs.md` avec son éditeur, puis :
+
+```bash
+git add tarifs.md
+git commit -m "Ajoute le prix du savon aux tarifs"
+git push
+```
+
+Le `git push` met à jour la pull request existante.
+
+2. « Squash and merge » : un seul changement, avec de petits commits de correction. `main` recevra un seul commit clair.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une code review se fait dans « Files changed » : commentaires, suggestions, puis une relecture avec une décision.
+- « Request changes » est un signal ; il ne bloque la fusion que si le dépôt a une règle.
+- Pour répondre, pousse de nouveaux commits sur la même branche. Si un commit a été fait sur GitHub, fais d'abord `git pull`.
+- Merge commit garde tout, le squash fait un seul commit, le rebase recopie les commits avec de nouveaux hash.
+- Commente le code, pas la personne, et dis pourquoi.
+
+</Notion>
+
+<Notion id="upstream" titre="Garder ton fork à jour avec le dépôt d'origine">
+
+Voici une nouvelle situation, sans lien avec les leçons précédentes. Il y a deux semaines, Aïcha a fait un fork du dépôt `site-karite` de Koffi. Elle l'a cloné sur son PC, comme dans la leçon « Fork et pull request ». Depuis, Koffi a ajouté deux commits : les horaires du marché de Kara et le savon au karité. Aïcha veut maintenant écrire la page contact. Elle ouvre son fork sur GitHub : ni les horaires ni le savon n'y sont.
+
+Si elle crée sa branche maintenant, elle partira d'une vieille version du site. Elle travaillera sur un site sans horaires, et sa pull request risque des conflits avec le travail de Koffi. Cette leçon t'apprend à remettre ton fork au niveau du dépôt d'origine, sur ton PC puis sur GitHub.
+
+Les comptes `koffi-kara-exemple` et `aicha-kara-exemple` sont fictifs : tu suis Aïcha en lisant. Avec ton propre fork, tu mettras tes adresses, avec `ton-pseudo` pour ton compte. Un exercice de fin de chapitre te fera garder un fork à jour sur ton PC. Des dépôts locaux y joueront GitHub.
+
+### Trois dépôts, un seul qui avance
+
+Dans cette histoire, il y a trois dépôts :
+
+- le dépôt de Koffi, sur GitHub : `koffi-kara-exemple/site-karite` ;
+- le fork d'Aïcha, sur GitHub : `aicha-kara-exemple/site-karite` ;
+- le clone d'Aïcha, sur son PC, dans le dossier `~/site-karite`.
+
+Un fork commence comme une copie d'un autre dépôt. Il a ses propres réglages, mais il reste relié à ce dépôt de départ[^gh-forks]. Relié, car GitHub connaît le lien : c'est lui qui permet la pull request[^gh-glossary]. Mais le contenu de ta copie ne suit pas l'original. GitHub ne la met jamais à jour tout seul : c'est à toi de le faire[^pro-git-contribution].
+
+Quand l'original reçoit de nouveaux commits, GitHub l'indique sur la page de ton fork. C'est un message comme « This branch is 5 commits behind progit:master »[^pro-git-contribution]. Si tu te sers de ton fork pour proposer des changements, la doc de GitHub conseille de le synchroniser régulièrement[^gh-fork-repo].
+
+Pense au tableau des prix de la coopérative, au marché de Kara. Aïcha en a recopié une version, affichée sur son stand. Quand la coopérative change le prix du savon, la copie du stand ne bouge pas. Aïcha doit relire le tableau, noter les changements dans son cahier, puis afficher une copie à jour. Le tableau est le dépôt de Koffi, le cahier est le clone, la copie du stand est le fork.
+
+L'image a une limite. Git ne recopie pas ligne à ligne : il ajoute à ton historique les commits qui te manquent.
+
+### Un deuxième remote : upstream
+
+Tu as vu qu'un remote est un nom court pour l'adresse d'un dépôt distant. Quand Aïcha a cloné son fork, Git a créé le remote `origin`, qui pointe vers son fork. Son clone ne connaît que lui.
+
+Or, sans nom de remote, `git fetch` va vers `origin`, sauf si ta branche suit la branche d'un autre remote[^doc-git-fetch]. Le `main` d'Aïcha suit `origin/main`. Son `git fetch` ne parle donc qu'à son fork, et il ne verra jamais les commits de Koffi.
+
+Il faut donner à Git l'adresse du dépôt de Koffi, sous un second nom. La doc de GitHub fait ajouter un remote nommé `upstream`, qui pointe vers le dépôt d'origine[^gh-remote-fork]. Ensuite, `git fetch upstream` crée et met à jour les branches de suivi `upstream/main`, `upstream/…`. La doc de Git conseille ce montage. Pour récupérer à un endroit et pousser à un autre, prends deux remotes séparés[^doc-git-remote].
+
+Pour un fork, le dépôt **upstream** est le dépôt d'origine : c'est de là que viennent les changements des autres[^gh-glossary]. Pro Git en français parle du « dépôt en amont »[^pro-git-contribution]. Le nom du remote, lui, est un choix : Pro Git prend `upstream` dans un exemple, et `progit` dans un autre. Garde `upstream`, comme la doc de GitHub.
+
+Attention, Git emploie aussi ce mot dans un autre sens. La branche amont d'une branche, en anglais *upstream branch*, est la branche qu'elle fusionne par défaut[^doc-gitglossary]. C'est le suivi que tu règles avec `git push -u`, vu dans la leçon « Les branches distantes ». Le `main` d'Aïcha a pour branche amont `origin/main`, et pas `upstream/main`. Le remote `upstream` est un nom de dépôt ; la branche amont est un réglage de chaque branche.
+
+### Les trois gestes de la mise à jour
+
+Une fois le remote `upstream` ajouté, une mise à jour se fait en trois gestes.
+
+1. Récupérer. `git fetch upstream` télécharge les commits de Koffi et les range dans `upstream/main`[^gh-sync]. Ton `main` ne bouge pas : `fetch` ne fusionne rien, comme tu l'as vu avec `origin`.
+2. Avancer `main`. Place-toi sur `main` avec `git switch main`, puis fusionne `upstream/main` dedans. Si ton `main` n'a aucun commit à lui, Git fait un fast-forward : le pointeur avance, sans merge commit[^gh-sync]. La doc de GitHub fait taper `git merge upstream/main`, sans option[^gh-sync]. Mais si ton `main` avait un commit à lui, cette commande créerait sans prévenir un merge commit. Ajoute donc l'option `--ff-only`. Avec elle, Git fait le fast-forward quand c'est possible ; sinon, il refuse et sort avec un code non nul[^doc-git-merge]. Ton `main` reste ainsi une copie exacte de celui de Koffi.
+3. Publier. Ces deux gestes n'ont changé que ton clone. Pour mettre à jour ton fork sur GitHub, il faut pousser : `git push origin main`[^gh-sync].
+
+![Schéma des trois dépôts. En haut, sur GitHub, le dépôt de Koffi, nommé upstream, et le fork d'Aïcha, nommé origin. En bas, le clone d'Aïcha sur son PC. Geste 1, flèche pleine du dépôt de Koffi vers le clone : git fetch upstream. Geste 2, dans le clone : git merge --ff-only upstream/main. Geste 3, flèche pleine du clone vers le fork : git push origin main. En pointillés, le raccourci : Sync fork, du dépôt de Koffi vers le fork, puis git pull --ff-only, du fork vers le clone. Légende : trait plein pour la ligne de commande, pointillés pour Sync fork puis git pull --ff-only.](./assets/upstream-schema.svg)
+
+<Exemple titre="Exemple 1 : relier le clone au dépôt de Koffi">
+
+Aïcha regarde ses remotes, ajoute celui de Koffi, puis récupère ses commits. L'adresse SSH demande ta clé, vue dans la leçon « Se connecter à GitHub avec une clé SSH ».
+
+```bash
+cd ~/site-karite
+git remote -v
+git remote add upstream git@github.com:koffi-kara-exemple/site-karite.git
+git remote -v
+git fetch upstream
+git log --oneline main..upstream/main
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 :
+
+```text
+origin	git@github.com:aicha-kara-exemple/site-karite.git (fetch)
+origin	git@github.com:aicha-kara-exemple/site-karite.git (push)
+origin	git@github.com:aicha-kara-exemple/site-karite.git (fetch)
+origin	git@github.com:aicha-kara-exemple/site-karite.git (push)
+upstream	git@github.com:koffi-kara-exemple/site-karite.git (fetch)
+upstream	git@github.com:koffi-kara-exemple/site-karite.git (push)
+remote: Enumerating objects: 8, done.
+remote: Counting objects: 100% (8/8), done.
+remote: Compressing objects: 100% (5/5), done.
+remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+Unpacking objects: 100% (6/6), 683 bytes | 31.00 KiB/s, done.
+From github.com:koffi-kara-exemple/site-karite
+ * [new branch]      main       -> upstream/main
+47d25f7 (upstream/main, upstream/HEAD) Ajout du savon au catalogue
+d9f989b Horaires du marché
+```
+
+Le premier `git remote -v` montre seulement `origin`. Le second montre aussi `upstream`, avec l'adresse du dépôt de Koffi[^gh-fork-repo].
+
+Chez toi, les hash et les nombres d'objets des lignes `remote:` seront différents, et GitHub peut ajouter d'autres lignes. La ligne `* [new branch] main -> upstream/main` dit que Git a créé la branche de suivi `upstream/main`.
+
+`main..upstream/main` liste les commits de `upstream/main` absents de `main`, comme dans la leçon sur les branches. Ce sont les deux commits de Koffi. La mention `upstream/HEAD` désigne la branche par défaut du remote `upstream`, ici `main`[^doc-git-remote]. Par défaut, `git fetch` la crée si elle manque, comme `origin/HEAD` dans la leçon « Les branches distantes »[^doc-git-config].
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : avancer main, publier, puis partir d'une branche neuve">
+
+Aïcha vérifie que rien n'est en cours, puis avance `main` et pousse.
+
+```bash
+cd ~/site-karite
+git switch main
+git status
+git merge --ff-only upstream/main
+git push origin main
+git log --oneline
+git switch -c page-contact
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Already on 'main'
+Your branch is up to date with 'origin/main'.
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+Updating 0f91ba3..47d25f7
+Fast-forward
+ catalogue.md | 1 +
+ horaires.md  | 1 +
+ 2 files changed, 2 insertions(+)
+ create mode 100644 horaires.md
+Enumerating objects: 8, done.
+Counting objects: 100% (8/8), done.
+Delta compression using up to 8 threads
+Compressing objects: 100% (5/5), done.
+Writing objects: 100% (6/6), 703 bytes | 234.00 KiB/s, done.
+Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+To github.com:aicha-kara-exemple/site-karite.git
+   0f91ba3..47d25f7  main -> main
+47d25f7 (HEAD -> main, upstream/main, upstream/HEAD, origin/main, origin/HEAD) Ajout du savon au catalogue
+d9f989b Horaires du marché
+0f91ba3 Site de la coopérative de Kara
+Switched to a new branch 'page-contact'
+```
+
+Le fork datait du premier commit, `0f91ba3`. `Fast-forward` confirme que `main` a seulement avancé jusqu'à `47d25f7`, sans merge commit. La ligne `0f91ba3..47d25f7  main -> main` montre le fork qui avance du même pas sur GitHub.
+
+Dans `git log`, trois noms sont posés sur le même commit : `main`, `upstream/main` et `origin/main`. Aïcha crée enfin `page-contact` depuis ce `main` à jour.
+
+</Exemple>
+
+### Le raccourci : le bouton « Sync fork »
+
+GitHub peut aussi mettre à jour une branche de ton fork, en général `main`. Voici les étapes (interface décrite d'après la documentation de GitHub, décembre 2026)[^gh-sync] :
+
+1. Ouvre la page principale de ton fork, sur GitHub.
+2. Au-dessus de la liste des fichiers, ouvre le menu « Sync fork ».
+3. Relis les commits venus du dépôt d'origine, puis clique sur « Update branch ».
+
+Il faut l'accès en écriture au fork : c'est ton cas pour ton propre fork. D'après la documentation de GitHub, s'il y a des conflits, GitHub te propose d'ouvrir une pull request. Des conflits ne peuvent venir que de commits propres au `main` de ton fork : vois alors l'erreur 2, plus bas.
+
+Ce bouton met à jour ton fork sur GitHub, pas ton clone. Sur ton PC, ramène ensuite ces commits depuis `origin` : `git switch main` puis `git pull --ff-only`. L'option garde `main` comme copie exacte. Elle tient même avec le réglage `pull.rebase false` de la leçon « Envoyer et récupérer ton travail : push et pull ». Elle refuse s'il y a un historique local divergent[^doc-git-pull] : vois alors l'erreur 2. Voici la fin de la sortie chez Aïcha, après une mise à jour de Koffi. C'est un extrait, sans les lignes `remote:`, relevé le 26 décembre 2026 :
+
+```text
+From github.com:aicha-kara-exemple/site-karite
+   47d25f7..57023f0  main       -> origin/main
+Updating 47d25f7..57023f0
+Fast-forward
+ catalogue.md | 1 +
+ 1 file changed, 1 insertion(+)
+```
+
+Cette fois, les commits viennent de `origin`, c'est-à-dire du fork. Quand le `main` de ton fork n'a aucun commit à lui, les deux chemins mènent au même résultat.
+
+### Aucun commit sur main de ton fork
+
+Pro Git conseille de ne jamais faire de commit directement sur la branche principale de ton fork. Elle appartient en fait au dépôt en amont[^pro-git-contribution]. Sinon, chaque branche partie de ce `main` emporte ton commit dans sa pull request. Et `--ff-only` ne marche que si `main` n'a rien à lui.
+
+Chaque contribution vit donc sur sa branche, partie d'un `main` à jour, comme `page-contact`. Une branche ouverte depuis longtemps a parfois besoin des nouveautés de `main`. Pro Git cite deux façons : la rebaser, ou fusionner la branche cible dans ta branche[^pro-git-contribution]. Pour une branche déjà poussée, choisis la fusion, car on ne rebase pas des commits partagés. Après les trois gestes, tape `git switch page-contact` puis `git merge main`. Un conflit éventuel se règle comme au chapitre 7.
+
+<Erreur titre="git status dit « up to date », mais il manque des commits">
+
+**Symptôme :** Koffi vient de pousser « Page de l’équipe ». Aïcha, sur `main`, tape `git fetch`, qui n'affiche rien. Puis `git status` répond (sortie relevée le 26 décembre 2026) :
+
+```text
+On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean
+```
+
+**Cause :** Sans nom, `git fetch` est allé vers `origin`, le fork, qui n'avait rien de neuf[^doc-git-fetch]. Et `git status` compare `main` à sa branche amont, `origin/main`, jamais à `upstream/main`. Même après `git fetch upstream`, il affiche encore « up to date » (constaté le 26 décembre 2026).
+
+**Correction :** Interroge le dépôt de Koffi, puis compare `main` à `upstream/main` :
+
+```bash
+git fetch upstream
+git log --oneline main..upstream/main
+```
+
+La seconde commande affiche cette ligne (extrait, relevé le 26 décembre 2026) :
+
+```text
+c104e88 (upstream/main, upstream/HEAD) Page de l’équipe
+```
+
+Il manque un commit à `main` : fais alors les gestes 2 et 3.
+
+</Erreur>
+
+<Erreur titre="git merge --ff-only refuse : « Not possible to fast-forward »">
+
+**Symptôme :** Aïcha a ajouté vite fait un commit « Tarifs 2027 », directement sur `main`. Koffi, lui, a changé les horaires. Après `git fetch upstream`, Aïcha lance la fusion, puis `echo $?`, vu avec les scripts shell (sortie relevée le 26 décembre 2026) :
+
+```text
+hint: Diverging branches can't be fast-forwarded, you need to either:
+hint:
+hint: 	git merge --no-ff
+hint:
+hint: or:
+hint:
+hint: 	git rebase
+hint:
+hint: Disable this message with "git config set advice.diverging false"
+fatal: Not possible to fast-forward, aborting.
+128
+```
+
+**Cause :** `main` a un commit que Koffi n'a pas. Et Koffi a un commit que `main` n'a pas : les deux ont divergé. Un fast-forward est impossible, alors `--ff-only` refuse et sort avec le code 128, non nul[^doc-git-merge]. Rien n'a changé dans le dépôt. Ne suis pas les conseils `hint:` tels quels : les deux créent un historique différent de celui de Koffi.
+
+**Correction :** `git log --oneline upstream/main..main` montre le commit en trop : `7b65ef7 (HEAD -> main) Tarifs 2027`. Lance ensuite `git status` : sa deuxième ligne dit dans quel cas tu es (sorties relevées le 26 décembre 2026).
+
+Cas A, `Your branch is ahead of 'origin/main' by 1 commit` : le commit n'est pas encore sur ton fork.
+
+1. Vérifie que `git status` dit aussi `nothing to commit, working tree clean`. Sinon, fais d'abord un commit ou un `git stash` : l'étape 3 effacerait ces modifications.
+2. `git branch page-tarifs` pose une étiquette sur le commit des tarifs. Il est désormais gardé dans cette branche.
+3. `git reset --hard upstream/main` remet `main` sur le commit de Koffi. Il retire le commit des tarifs de `main` seulement. Git répond `HEAD is now at 929b47e Horaires du marché jusqu’à 14 h`.
+4. `git push origin main` avance ton fork.
+5. `git log --oneline -1 page-tarifs` montre `7b65ef7 (page-tarifs) Tarifs 2027` : les tarifs sont toujours là. Pour les proposer, pousse `page-tarifs` et ouvre une pull request (leçon « Fork et pull request »).
+
+Cas B, `Your branch is up to date with 'origin/main'` : le commit est déjà sur ton fork. Ici, rien n'est effacé.
+
+1. Ne fais pas de reset : ton prochain push serait refusé.
+2. Lance `git merge upstream/main`, sans `--ff-only`. Git crée un merge commit et ouvre ton éditeur : garde le message, enregistre et quitte. Un conflit se règle comme au chapitre 7.
+3. Pousse avec `git push origin main`.
+4. Désormais, `--ff-only` refusera à chaque mise à jour, tant que Koffi n'aura pas intégré ce commit. Mets donc à jour avec `git merge upstream/main`, et propose ce commit à Koffi par une pull request depuis `main`.
+
+</Erreur>
+
+<MiniExercice id="upstream-1">
+
+Dans un clone, `git remote -v` affiche ceci (relevé le 26 décembre 2026) :
+
+```text
+origin	git@github.com:aicha-kara-exemple/site-karite.git (fetch)
+origin	git@github.com:aicha-kara-exemple/site-karite.git (push)
+upstream	git@github.com:koffi-kara-exemple/site-karite.git (fetch)
+upstream	git@github.com:koffi-kara-exemple/site-karite.git (push)
+```
+
+1. Quelle commande récupère les nouveaux commits de Koffi ?
+2. Vers quel dépôt part `git push origin main` ?
+3. Aïcha est sur `main`, qui suit `origin/main`. Quel dépôt `git fetch`, sans rien d'autre, interroge-t-il ?
+4. Juste après `git fetch upstream`, le `main` d'Aïcha a-t-il changé ?
+
+<Solution>
+
+1. `git fetch upstream` : `upstream` pointe vers le dépôt de Koffi.
+2. Vers le fork d'Aïcha, `aicha-kara-exemple/site-karite`, car `origin` pointe vers lui.
+3. `origin`, le fork : sans nom, `git fetch` va vers le remote de la branche amont, ici `origin`. Il ne voit pas les commits de Koffi.
+4. Non. `fetch` met à jour `upstream/main` seulement. Il faut ensuite `git switch main` et `git merge --ff-only upstream/main` pour avancer `main`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="upstream-2">
+
+Aïcha revient après deux semaines. Elle est sur `page-contact`, avec un nouveau fichier `contact.md` qu'elle n'a pas encore enregistré dans un commit. Le remote `upstream` existe déjà. Koffi a poussé un nouveau commit. Elle veut garder son travail dans un commit sur `page-contact`. Puis elle veut mettre à jour `main`, sur son PC et sur son fork, et revenir sur `page-contact`. Écris toutes les commandes, dans l'ordre.
+
+<Solution>
+
+```bash
+cd ~/site-karite
+git status
+git add contact.md
+git commit -m "Brouillon de la page contact"
+git switch main
+git fetch upstream
+git merge --ff-only upstream/main
+git push origin main
+git switch page-contact
+```
+
+Raisonnement : le commit d'abord, pour que `contact.md` soit à l'abri sur `page-contact`. Ensuite, les trois gestes, toujours depuis `main`. Placer `git fetch upstream` avant `git switch main` donne le même résultat.
+
+Ne retape pas `git remote add upstream` : le remote existe déjà. Git répond alors `error: remote upstream already exists.`, avec le code de sortie 3[^doc-git-remote].
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un fork ne se met jamais à jour tout seul : c'est à toi de le synchroniser, régulièrement.
+- Deux remotes : `origin`, ton fork, où tu pousses ; `upstream`, le dépôt d'origine, d'où tu récupères.
+- La mise à jour : `git fetch upstream`, `git switch main`, `git merge --ff-only upstream/main`, puis `git push origin main`. Sur GitHub, « Sync fork », puis `git pull --ff-only` sur ton PC.
+- Aucun commit sur `main` de ton fork : une branche par pull request, partie d'un `main` à jour.
+
+</Notion>
+
+<Notion id="issues" titre="Les issues : signaler et suivre un problème">
+
+Samedi matin, à Lomé, Aïcha teste le petit script de commande du site de la coopérative de karité de Kara. Pour 3 kg de beurre, il affiche `Total : 250025002500 FCFA`. Koffi est au marché de Kara. Aïcha lui envoie un message sur son téléphone. Koffi le lit entre deux clients, puis l'oublie. Une semaine plus tard, la présidente de la coopérative reçoit un total absurde.
+
+Il manquait un endroit où le problème reste visible jusqu'à sa correction. Sur GitHub, cet endroit existe pour chaque dépôt.
+
+### Une fiche par problème
+
+Une **issue** (prononcé « i-chou » ; en français : ticket) est une fiche ouverte dans un dépôt GitHub. Elle sert à suivre un bug, une idée, un retour ou une tâche[^gh-about-issues]. Chaque issue appartient à un seul dépôt et a en général un responsable clair[^gh-communicating].
+
+Une issue a un numéro unique, comme `#12`. Issues et pull requests partagent la même suite de numéros[^pro-git-contribution]. Chaque issue a aussi sa propre adresse, que tu peux partager ou citer ailleurs[^gh-quickstart-issues]. Elle porte un titre, une description, des commentaires, et un état : ouverte ou fermée.
+
+Pense au cahier des réclamations de la coopérative. Chaque réclamation reçoit un numéro. On y note qui s'en charge, et on la barre une fois réglée. L'image a deux limites. Une issue d'un dépôt public est lisible par tout le monde, pas seulement au bureau. Et GitHub peut la barrer tout seul, quand la correction arrive dans le code.
+
+Pour une question ouverte, qui ne touche pas des fichiers précis du dépôt, GitHub conseille plutôt Discussions[^gh-communicating]. Tu l'as découvert au module 0.0. Un bug ou une tâche sur le code, en revanche, va dans une issue. Le README de la formation t'invite d'ailleurs à ouvrir une issue pour une erreur ou une idée. C'est toujours facultatif.
+
+### Avant d'ouvrir : cherche si elle existe
+
+Ton bug a peut-être déjà sa fiche. Commence donc par chercher dans l'onglet « Issues » du dépôt, avec sa barre de recherche[^gh-searching].
+
+Tape par exemple `is:issue total`. Sans `is:issue`, GitHub cherche aussi dans les pull requests. Le mot `total` est cherché dans le titre, la description et les commentaires. Ajoute `is:open` pour ne voir que les issues ouvertes, ou `is:closed` pour les fermées. Les majuscules ne comptent pas[^gh-searching]. Regarde aussi les fermées : le bug est peut-être déjà corrigé, ou refusé avec une explication.
+
+GitHub t'aide aussi : après le titre et 100 caractères de description, il peut te proposer jusqu'à trois issues semblables. Ces suggestions ne t'empêchent pas de continuer[^gh-creating-issue]. Si ton bug a déjà son issue, ajoute plutôt un commentaire avec tes informations.
+
+### Ouvrir une issue
+
+Il suffit d'avoir le droit de lire le dépôt, et que ses issues soient activées[^gh-creating-issue]. Si l'onglet « Issues » manque, ses responsables les ont sans doute désactivées. Cherche alors dans le README où signaler un problème.
+
+Voici le chemin, connecté à ton compte (interface décrite d'après la documentation de GitHub, décembre 2026). Sous le nom du dépôt, clique sur « Issues », puis sur « New issue ». Si le dépôt propose des modèles, clique sur « Get started » à côté du bon type. Si aucun ne convient, choisis « Open a blank issue ». Tape le titre dans le champ « Title », puis la description dans le grand champ en dessous. Termine par « Submit new issue »[^gh-creating-issue]. Tu pourras encore modifier ces champs après la création[^gh-quickstart-issues].
+
+### Écrire un rapport qu'on peut reproduire
+
+Pour corriger, la personne qui lit ton issue doit d'abord voir le bug chez elle.
+
+Le titre dit le problème d'un coup d'œil[^gh-quickstart-issues]. « Bug » ou « Urgent !!! » ne disent rien. « total.py affiche 250025002500 FCFA pour 3 kg » dit tout.
+
+La description d'un rapport de bug contient trois rubriques : les étapes pour reproduire, le résultat attendu et le résultat obtenu[^gh-quickstart-issues]. Chaque rubrique a sa raison :
+
+| Rubrique | Ce que tu écris | Pourquoi |
+| --- | --- | --- |
+| Étapes pour reproduire | Les commandes tapées et ce que tu as saisi, dans l'ordre | La lectrice refait exactement ton chemin |
+| Résultat attendu | Ce que le programme aurait dû faire | Elle peut croire que le comportement est normal |
+| Résultat obtenu | La sortie exacte, copiée, jamais résumée | Le message d'erreur dit souvent où chercher |
+| Versions | Ton système, la version de Python ou de Git, le commit testé | Le bug n'existe peut-être que dans une version |
+
+Tu écris tout cela en Markdown[^gh-quickstart-issues], comme ton README au chapitre 5. Utilise des titres `##`, une liste numérotée et des blocs de code. Règle de la formation : jamais de mot de passe, de clé ou de donnée de client dans une issue. Sur un dépôt public, tout le monde la lit.
+
+<Exemple titre="Exemple 1 : reproduire le bug et écrire le rapport">
+
+Crée un dépôt d'essai neuf, `kara-issues`, dans ton dossier personnel. Si ce dossier existe déjà, choisis un autre nom, comme `kara-issues-2`.
+
+```bash
+cd ~
+git init -b main kara-issues
+cd kara-issues
+nano total.py
+```
+
+Dans nano, tape ce code, puis enregistre avec Ctrl+O, Entrée, et quitte avec Ctrl+X :
+
+{/* ne pas exécuter : le script attend une saisie au clavier */}
+
+```python title="total.py"
+# total.py : total d'une commande de beurre de karité
+PRICE_PER_KG = "2500"  # prix du kilo de beurre brut, en FCFA
+quantity = int(input("Quantité (kg) : "))
+total = PRICE_PER_KG * quantity
+print(f"Total : {total} FCFA")
+```
+
+Fais un commit :
+
+```bash
+git add total.py
+git commit -m "Calcul du total d’une commande"
+```
+
+Lance ensuite le script seul, et tape `3` quand il le demande :
+
+```bash
+python3 total.py
+```
+
+Relève enfin les versions :
+
+```bash
+python3 --version
+git log --oneline -1
+```
+
+Sortie relevée le 26 décembre 2026, avec Git 2.54 (sans les lignes du commit) :
+
+```text
+Quantité (kg) : 3
+Total : 250025002500 FCFA
+Python 3.15.0
+2c5cba3 (HEAD -> main) Calcul du total d’une commande
+```
+
+Chez toi, le hash sera différent. Relevé fait avec Python 3.15.0 ; Ubuntu 26.04 fournit Python 3.14.3[^ubuntu-python3], qui affiche le même total. Aïcha a toutes ses informations. Elle ouvre l'issue dans le dépôt de Koffi, `koffi-kara-exemple/site-karite`. Elle reçoit le numéro 12. Voici sa description :
+
+```markdown
+## Étapes pour reproduire
+
+1. Lancer `python3 total.py` dans le dossier du site.
+2. Taper `3` quand le script demande la quantité.
+
+## Résultat attendu
+
+Le total de 3 kg à 2 500 FCFA le kilo : 7 500 FCFA.
+
+## Résultat obtenu
+
+~~~text
+Quantité (kg) : 3
+Total : 250025002500 FCFA
+~~~
+
+## Versions
+
+- Système : Ubuntu 26.04 sous WSL, Windows 10
+- Python 3.14.3
+- Commit testé : 2c5cba3
+```
+
+Son titre : « total.py affiche 250025002500 FCFA pour 3 kg ». Koffi peut refaire ces deux étapes et voir le même résultat.
+
+</Exemple>
+
+Pourquoi ce total ? `"2500"` est entre guillemets : pour Python, c'est un texte. Et un texte multiplié par un nombre entier se répète :
+
+```python
+print("2500" * 3)
+```
+
+```text
+250025002500
+```
+
+### Labels, assignation et mentions
+
+Un **label** est une étiquette de couleur qui classe une issue. GitHub en crée par défaut dans chaque nouveau dépôt. Par exemple, `bug` signale un comportement non voulu, `duplicate` des issues semblables et `good first issue` une tâche pour un premier contributeur. Poser un label demande au moins le niveau d'accès « triage »[^gh-labels]. Assigner une issue à quelqu'un dit clairement qui s'en occupe[^gh-about-issues]. Dans le menu de droite de l'issue, clique sur « Assignees », puis tape le nom d'utilisateur et clique dessus[^gh-assigning]. Labels et assignation sont donc surtout le travail des responsables du projet[^gh-creating-issue].
+
+Enfin, `@` suivi d'un nom d'utilisateur mentionne la personne : elle reçoit une notification. Elle ne la reçoit que si elle peut lire le dépôt, et en est membre s'il appartient à une organisation[^gh-writing]. Mentionne seulement les personnes concernées, et reste poli : tu décris le code, pas la personne.
+
+### Fermer l'issue avec la pull request
+
+Dans un commentaire ou une description, `#12` devient un renvoi cliquable vers l'issue 12[^gh-autolinks]. Citer une issue dans une pull request crée un renvoi entre les deux. Pour qu'elle se ferme toute seule, il faut un **mot-clé de fermeture** (*closing keyword*)[^gh-about-issues]. Rien à voir avec les mots-clés de Python. GitHub les lit dans la description d'une pull request ou dans un message de commit[^gh-linking].
+
+La documentation de GitHub en liste neuf[^gh-linking]. Un autre mot, même en français, n'en fait pas partie :
+
+| Famille | Mots-clés reconnus |
+| --- | --- |
+| close | `close`, `closes`, `closed` |
+| fix | `fix`, `fixes`, `fixed` |
+| resolve | `resolve`, `resolves`, `resolved` |
+
+Les règles d'écriture sont précises[^gh-linking] :
+
+- Pour une issue du même dépôt, écris le mot-clé, une espace, puis `#` et le numéro : `Closes #10`.
+- Pour une issue d'un autre dépôt, ajoute le compte et le dépôt : `Fixes cooperative-kara-exemple/catalogue#3`.
+- Les deux-points et les majuscules sont acceptés : `Closes: #10`, `CLOSES #10`.
+- Pour plusieurs issues, répète le mot-clé devant chaque numéro : `Fixes #12, fixes #13`.
+
+La pull request doit aussi viser la branche par défaut du dépôt, ici `main`. Vers une autre branche, GitHub ignore le mot-clé : pas de liaison, pas de fermeture. Quand la pull request est fusionnée dans `main`, l'issue liée se ferme. Dans un message de commit, le mot-clé agit quand ce commit arrive dans la branche par défaut. Pour défaire la liaison, retire le mot-clé de la description de la pull request. Un mot-clé resté dans un message de commit fermera quand même l'issue[^gh-linking].
+
+Attention aux fichiers : dans le README ou un autre fichier du dépôt, `#12` ne devient même pas un renvoi[^gh-autolinks].
+
+![Schéma en six étapes numérotées, reliées par des flèches, de la vie d'une issue. 1, chercher : is:issue total. 2, ouvrir l'issue 12 avec un titre et un rapport. 3, discuter : commentaires, label, assignation. 4, ouvrir une pull request vers main avec « Fixes #12 » dans la description. 5, fusionner la pull request dans main. 6, l'issue 12 est fermée par GitHub. Une flèche en pointillés part de l'étape 4 vers l'étape 6, avec la mention « le mot-clé désigne l'issue que la fusion fermera ».](./assets/issues-schema.svg)
+
+<Exemple titre="Exemple 2 : la correction qui ferme l'issue 12">
+
+Koffi s'assigne l'issue 12. Il corrige sur une branche, comme le veut GitHub flow (chapitre 7) :
+
+```bash
+cd ~/kara-issues
+git switch -c correction-total
+```
+
+Dans VS Code ou dans nano, Koffi retire les guillemets autour de `2500` et enregistre. Puis il vérifie le changement et relance le script avec la saisie `3` :
+
+```bash
+git diff
+python3 total.py
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+diff --git a/total.py b/total.py
+index 5bef405..59928bc 100644
+--- a/total.py
++++ b/total.py
+@@ -1,5 +1,5 @@
+ # total.py : total d'une commande de beurre de karité
+-PRICE_PER_KG = "2500"  # prix du kilo de beurre brut, en FCFA
++PRICE_PER_KG = 2500  # prix du kilo de beurre brut, en FCFA
+ quantity = int(input("Quantité (kg) : "))
+ total = PRICE_PER_KG * quantity
+ print(f"Total : {total} FCFA")
+Quantité (kg) : 3
+Total : 7500 FCFA
+```
+
+Le total est juste. Koffi fait un commit. Le second `-m` ajoute un paragraphe au message, sous le titre[^doc-git-commit] :
+
+```bash
+git add total.py
+git commit -m "Corrige le calcul du total" -m "Fixes #12"
+git log -1
+```
+
+Sortie relevée le 26 décembre 2026 (sans les lignes du commit) :
+
+```text
+commit 9a55c989e1b7f87c05cae2369bb961215fbd5c2f (HEAD -> correction-total)
+Author: Koffi Mensah <koffi@example.com>
+Date:   Sat Dec 26 12:09:20 2026 +0000
+
+    Corrige le calcul du total
+    
+    Fixes #12
+```
+
+Chez toi, le nom, l'adresse, la date et les hash seront les tiens. Koffi pousse ensuite sa branche et ouvre une pull request vers `main`, comme dans la leçon « Fork et pull request ». Voici sa description :
+
+```markdown
+Le prix du kilo était un texte ("2500") : Python répétait
+le texte au lieu de multiplier. Il est maintenant un nombre.
+
+Testé avec 3 kg : Total : 7500 FCFA.
+
+Fixes #12
+```
+
+La pull request vise `main`, et `Fixes` est un des neuf mots-clés. D'après la documentation, la fusion dans `main` fermera donc l'issue 12. Le même mot-clé est aussi dans le message de commit : selon la même page, l'un ou l'autre suffit[^gh-linking].
+
+Toi, arrête-toi au commit : ton dépôt `kara-issues` n'a pas de remote, donc pas de `git push`. Pour un vrai essai, ouvre une issue dans ton dépôt `ton-pseudo/kara-github` de la leçon « push et pull ». Ferme-la avec une PR vers `main` qui dit `Fixes #` suivi du numéro de ton issue. N'ouvre pas d'issue d'essai dans le dépôt de la formation : elle arriverait chez ses mainteneurs.
+
+</Exemple>
+
+<Erreur titre="La pull request est fusionnée, mais l'issue reste ouverte">
+
+**Symptôme :** Koffi fusionne une pull request qui dit `Corrige #13`. L'issue 13 reste ouverte. Une autre, avec `Fixes #14`, visait la branche `page-galerie` : l'issue 14 reste ouverte aussi.
+
+**Cause :** « Corrige » n'est pas dans la liste des neuf mots-clés : `#13` crée donc seulement un renvoi. Et un mot-clé n'agit que pour une pull request vers la branche par défaut[^gh-linking].
+
+**Correction :** Pour l'issue 13, la correction est bien dans `main` : ouvre l'issue et clique sur « Close issue ». Chacun peut fermer une issue qu'il a ouverte, et les responsables du dépôt celles des autres[^gh-closing]. Pour l'issue 14, attends : la correction n'est que dans `page-galerie`. Ferme-la quand elle arrive dans `main`, ou écris `Fixes #14` dans la PR qui fusionnera `page-galerie` dans `main`. La prochaine fois, vérifie la branche visée, et écris `Fixes #13`.
+
+</Erreur>
+
+<Erreur titre="On te répond par des questions au lieu de corriger">
+
+**Symptôme :** Ton issue s'intitule « ça marche pas ». Koffi répond : « Quelle quantité ? Quel message ? Quelle version ? »
+
+**Cause :** Le rapport ne permet pas de reproduire le bug. Il manque les étapes et la sortie exacte.
+
+**Correction :** Modifie la description de ton issue. Ajoute les quatre rubriques de l'exemple 1, avec la sortie copiée dans un bloc de code. Change aussi le titre pour qu'il dise le problème.
+
+</Erreur>
+
+<MiniExercice id="issues-1">
+
+Koffi fusionne six pull requests. Elles visent toutes `main`, sauf la cinquième, qui vise `page-galerie`. Voici la dernière ligne de chaque description. Leurs messages de commit n'ont aucun mot-clé. Quelles issues seront fermées ?
+
+1. `Fixes #12`
+2. `Corrige #13`
+3. `Closes: #14, #15`
+4. `RESOLVED #16`
+5. `fixes #17`
+6. `Voir #18`
+
+<Solution>
+
+1. L'issue 12 : `Fixes` est dans la liste.
+2. Aucune : « Corrige » n'est pas un mot-clé. GitHub crée seulement un renvoi vers l'issue 13.
+3. L'issue 14 seulement. La documentation demande le mot-clé devant chaque numéro : il fallait `Closes: #14, closes #15`. Sans mot-clé devant lui, `#15` n'est qu'un renvoi, comme au cas 6.
+4. L'issue 16 : les majuscules sont acceptées, et `resolved` est dans la liste.
+5. Aucune : la pull request ne vise pas la branche par défaut, donc GitHub ignore le mot-clé.
+6. Aucune : `#18` seul crée un renvoi, pas une fermeture.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="issues-2">
+
+Dans ton dépôt `kara-issues` (ou le nom que tu as choisi), reviens sur `main` avec `git switch main`. Lance `python3 total.py`, et tape `2,5`, avec une virgule, comme on l'écrit en français. Puis écris en Markdown l'issue que tu ouvrirais : un titre et les quatre rubriques.
+
+<Solution>
+
+Sortie relevée le 26 décembre 2026 (selon ta version de Python, la ligne de `~` et de `^` peut changer) :
+
+```text
+Quantité (kg) : 2,5
+Traceback (most recent call last):
+  File "/home/awa/kara-issues/total.py", line 3, in <module>
+    quantity = int(input("Quantité (kg) : "))
+               ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: invalid literal for int() with base 10: '2,5'
+```
+
+Un rapport possible, avec le titre « total.py plante avec une quantité décimale comme 2,5 » :
+
+```markdown
+## Étapes pour reproduire
+
+1. Lancer `python3 total.py` sur la branche `main`.
+2. Taper `2,5` quand le script demande la quantité.
+
+## Résultat attendu
+
+Le total de 2,5 kg à 2 500 FCFA le kilo : 6 250 FCFA.
+
+## Résultat obtenu
+
+~~~text
+Quantité (kg) : 2,5
+Traceback (most recent call last):
+  File "/home/awa/kara-issues/total.py", line 3, in <module>
+    quantity = int(input("Quantité (kg) : "))
+               ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: invalid literal for int() with base 10: '2,5'
+~~~
+
+## Versions
+
+- Système : Ubuntu 26.04 sous WSL, Windows 10
+- Python 3.14.3
+- Commit testé : 2c5cba3
+```
+
+Raisonnement : c'est un autre bug que celui de l'issue 12, donc une autre issue. Le titre dit le cas qui échoue. La ligne 3 de la trace montre où chercher. Mets tes propres versions et ton propre hash.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une issue est une fiche numérotée d'un dépôt pour un bug, une idée ou une tâche. Cherche d'abord si elle existe, ouverte ou fermée (`is:issue`).
+- Un bon rapport donne un titre clair, les étapes pour reproduire, l'attendu, l'obtenu copié tel quel et les versions.
+- `#12` seul crée un renvoi. `Fixes #12` (ou close, resolve et leurs formes) ferme l'issue quand la pull request est fusionnée dans la branche par défaut.
+- Un mot-clé devant chaque numéro, une pull request vers `main`, et jamais de secret dans une issue publique.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="! [rejected] main -> main (fetch first)">
+
+**Symptôme :** `git push` est refusé avec cette ligne, suivie de `error: failed to push some refs` (relevé le 26 décembre 2026).
+
+**Cause :** GitHub a un commit que tu n'as pas. Il vient d'une collègue, ou d'un « Commit suggestion » fait sur GitHub. Le refus n'a rien changé, ni chez toi ni sur GitHub.
+
+**Correction :** Lance `git pull --no-rebase`, garde le message de fusion, puis relance `git push`. Un conflit se règle comme au chapitre 7. Un `git pull` seul peut s'arrêter sur `fatal: Need to specify how to reconcile divergent branches.` Pour l'éviter, règle une fois `git config --global pull.rebase false`. N'utilise jamais `git push --force` : le commit de l'autre sortirait de `main`.
+
+**À relire :**
+
+- la leçon 9.3 « Envoyer et récupérer ton travail : push et pull » (exemple 3) ;
+- la leçon 9.6 « Relire une pull request sur GitHub » (l'erreur « fetch first »).
+
+</Erreur>
+
+<Erreur titre="Permission denied (publickey).">
+
+**Symptôme :** `ssh -T git@github.com` répond `Permission denied (publickey).` au lieu de `Hi …`. Un `git push` peut afficher le même message.
+
+**Cause :** GitHub n'a reconnu aucune de tes clés. Souvent, l'agent est vide, ou ta clé publique manque sur ton compte. Parfois, la commande a `sudo`, ou ton nom à la place de `git`.
+
+**Correction :** Tape `ssh -T git@github.com`, sans `sudo`. Lance `ssh-add -l`. S'il répond `Could not open a connection to your authentication agent.`, relance `eval "$(ssh-agent -s)"`. Puis charge ta clé avec `ssh-add ~/.ssh/id_ecdsa`. Compare enfin son empreinte à ta liste « SSH and GPG keys » sur GitHub[^gh-permission-denied].
+
+**À relire :**
+
+- la leçon 9.2 « Se connecter à GitHub avec une clé SSH » (étapes 3 à 5, deux erreurs).
+
+</Erreur>
+
+<Erreur titre="« up to date », mais il manque des commits">
+
+**Symptôme :** `git status` dit `Your branch is up to date with 'origin/main'`, alors qu'une collègue vient de pousser. Ou `git switch page-recettes` répond `fatal: invalid reference: page-recettes` (relevé le 26 décembre 2026).
+
+**Cause :** `git status` compare ta branche à `origin/main`, la photo prise au dernier échange réseau. Sans `git fetch`, cette photo est vieille. Dans un clone de fork, `git fetch` sans nom ne parle qu'à `origin`, jamais à `upstream`.
+
+**Correction :** Lance `git fetch`, puis relis `git status`. Pour les commits du dépôt d'origine d'un fork, lance `git fetch upstream`, puis `git log --oneline main..upstream/main`.
+
+**À relire :**
+
+- la leçon 9.4 « Les branches distantes » (la photo, et l'erreur « invalid reference ») ;
+- la leçon 9.7 « Garder ton fork à jour avec le dépôt d'origine » (erreur 1).
+
+</Erreur>
+
+<Erreur titre="fatal: Not possible to fast-forward, aborting.">
+
+**Symptôme :** `git merge --ff-only upstream/main` refuse avec ce message (relevé le 26 décembre 2026). Ou ta pull request contient un commit de trop.
+
+**Cause :** Tu as fait un commit directement sur `main` de ton fork. Ou tu as créé ta branche depuis une autre branche que `main`.
+
+**Correction :** Repère le commit en trop avec `git log --oneline upstream/main..main`. La leçon 9.7 dit quoi faire, selon qu'il est déjà poussé ou non. Ensuite, une branche par pull request : tape `git switch main` avant chaque `git switch -c`.
+
+**À relire :**
+
+- la leçon 9.7 « Garder ton fork à jour avec le dépôt d'origine » (erreur 2) ;
+- la leçon 9.5 « Fork et pull request » (le commit de trop).
+
+</Erreur>
+
+<Erreur titre="Un secret est parti sur GitHub">
+
+**Symptôme :** `git log --stat` montre un `.env`, un mot de passe ou tes codes de récupération dans un commit déjà poussé.
+
+**Cause :** Le fichier n'était pas dans `.gitignore`, ou tu n'as pas relu tes commits avant le push.
+
+**Correction :** Change ou révoque ce secret tout de suite[^gh-donnees-sensibles]. L'effacer dans un nouveau commit ne suffit pas : il reste dans les anciens commits et dans les clones des autres. Pour des codes de récupération, génère-en de nouveaux (leçon 9.1, mini-exercice 1). Pour une clé privée, supprime la clé sur GitHub, puis crée-en une nouvelle.
+
+**À relire :**
+
+- la leçon 9.3 « Envoyer et récupérer ton travail : push et pull » (les secrets) ;
+- la leçon 9.2 « Se connecter à GitHub avec une clé SSH » (la clé privée).
+
+</Erreur>
+
+<Resume>
+
+- Un compte GitHub gratuit suffit. Active la double authentification avec une application TOTP, et range tes 16 codes de récupération hors de tout dépôt. Mets ton adresse noreply dans `git config --global user.email`.
+- `ssh-keygen -t ecdsa -b 384 -C "ton-adresse-noreply"` crée ta clé SSH, protégée par une passphrase. La clé publique (`.pub`) va dans « SSH and GPG keys ». La clé privée ne quitte jamais ton PC.
+- `eval "$(ssh-agent -s)"` puis `ssh-add ~/.ssh/id_ecdsa` chargent ta clé. `ssh -T git@github.com` teste la connexion : compare l'empreinte, puis cherche ton nom.
+- Premier envoi : un dépôt vide sur GitHub, sans README. Puis `git remote add origin <url>`, `git remote -v` et `git push -u origin main`.
+- Ensuite, `git push` envoie tes commits et `git pull` rapporte ceux des autres. Push refusé : `git pull --no-rebase`, puis `git push`, jamais `--force`. Au premier push vers un dépôt créé avec un README, ajoute `--allow-unrelated-histories origin main` au pull.
+- `git fetch` met à jour `origin/main` sans rien fusionner. Fais-le avant de croire `ahead` ou `behind` dans `git status`.
+- Branche nouvelle : `git push -u origin <branche>`. Branche d'un collègue : `git fetch`, puis `git switch <branche>`. Branche fusionnée : `git push origin --delete <branche>`, puis `git fetch --prune`.
+- Sans droit d'écriture, fais un fork, puis clone-le. Pars de `main` pour ta branche, pousse-la vers `origin`, puis ouvre la pull request.
+- Relis dans « Files changed », puis « Submit review » : « Comment », « Approve » ou « Request changes ». Fusionne par merge commit, squash ou rebase.
+- Fork à jour : `git fetch upstream`, `git switch main`, `git merge --ff-only upstream/main`, puis `git push origin main`. Une issue se ferme par `Fixes #12` dans une pull request vers `main`.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **adresse noreply** | *noreply email address* | Adresse fournie par GitHub (`ID+USERNAME@users.noreply.github.com`) à mettre dans `git config user.email` pour que tes commits ne montrent pas ta vraie adresse | « no-ri-plaï » |
+| **branche amont** | *upstream branch*, *upstream* ; branche suivie | Branche distante (comme `origin/main`) reliée à une branche locale ; cible par défaut de `git pull` et `git push` sans argument, réglée par `git clone` ou `git push -u`. À ne pas confondre avec le remote nommé `upstream` | « eup-strim » |
+| **branche de suivi à distance** | *remote-tracking branch* | Étiquette locale (`origin/main`) qui montre où était une branche du dépôt distant au dernier échange réseau ; Git la déplace lui-même (`git fetch`, `git pull`, `git push`), on n'y fait pas de commit | — |
+| **clé SSH** | *SSH key*, paire de clés | Paire de fichiers créée par `ssh-keygen` : une clé privée qui reste sur ton PC et une clé publique (`.pub`) que tu ajoutes à GitHub pour te connecter sans mot de passe | « klé ès-ès-ach » |
+| **code review** | revue de code | Relecture du code par une autre personne (ou par soi-même) avant de l'intégrer | « code ri-viou » |
+| **codes de récupération** | *recovery codes* | Codes de secours à usage unique (16 sur GitHub), donnés à l'activation de la double authentification, qui remplacent le second facteur si tu le perds | — |
+| **double authentification** | *two-factor authentication*, 2FA | Vérification d'identité en deux étapes : mot de passe plus code temporaire sur téléphone | « tou-fak-teur » |
+| **draft pull request** | brouillon de PR, *draft PR* | Pull request marquée comme travail en cours : elle ne peut pas être fusionnée tant qu'on ne l'a pas marquée prête pour la relecture (*ready for review*) | « draft poul ri-kouest » |
+| **fetch** | récupération ; `git fetch` | Commande Git qui télécharge les nouveaux commits et branches d'un dépôt distant et met à jour les branches de suivi à distance, sans rien fusionner dans tes branches (« faire un fetch ») | « fètch » |
+| **fork** | — | Copie d'un dépôt dans ton propre compte GitHub, reliée au dépôt d'origine, où tu peux pousser sans demander la permission du dépôt d'origine | « fork » |
+| **git pull** | — | Commande Git qui télécharge les nouveautés d'un dépôt distant et les intègre dans ton dossier local | « guit poul » |
+| **issue** | ticket | Tâche, bug ou idée enregistré dans GitHub | « i-chou » |
+| **label** | étiquette | GitHub : étiquette de couleur posée sur une issue, une pull request ou une discussion pour la classer (`bug`, `question`, `good first issue`…) | « lé-beul » |
+| **mot-clé de fermeture** | *closing keyword* | Mot que GitHub lit devant un numéro d'issue (`close`, `fix`, `resolve` et leurs formes, comme `Fixes #12`) dans la description d'une pull request ou un message de commit, pour fermer l'issue quand le code arrive dans la branche par défaut ; rien à voir avec les mots-clés de Python | — |
+| **passphrase** | phrase secrète | Mot de passe, parfois fait de plusieurs mots, qui sert à chiffrer la clé privée SSH sur le disque ; perdue, elle ne se récupère pas | « pass-fréïz » |
+| **personal access token** | PAT | Long code créé par GitHub, à coller à la place du mot de passe quand Git le demande en HTTPS ; à ne pas confondre avec le token d'un LLM | « peur-so-nal ak-sès to-keun » |
+| **pull request** | PR | Demande d'intégrer une branche (`compare`) dans une autre (`base`), avec discussion et relecture avant la fusion | « poul ri-kouest » |
+| **push** | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » |
+| **remote** | dépôt distant | Nom court (`origin` en général) associé à l'URL d'un autre dépôt, vers lequel tu pousses (`git push`) et depuis lequel tu tires (`git pull`) ; `git remote -v` les affiche | « ri-mote » |
+| **squash** | — | Réunir plusieurs commits en un seul ; sur GitHub, « Squash and merge » réunit les commits d'une pull request en un seul commit sur la branche de base | « skouach » |
+| **TOTP** | *time-based one-time password*, mot de passe à usage unique basé sur le temps | Code à usage unique calculé par une application à partir de l'heure ; pour GitHub, 6 chiffres renouvelés toutes les 30 secondes | « té-o-té-pé » |
+| **upstream** | dépôt en amont (Pro Git en français), dépôt d'origine | Dépôt d'origine d'un fork, d'où viennent les changements ; par habitude, nom du remote qui pointe vers lui (`git remote add upstream`). À ne pas confondre avec la branche amont (*upstream branch*) d'une branche | « eup-strim » |
+
+</Vocabulaire>
+
+[^pro-git-compte]: Scott Chacon et Ben Straub (Pro Git), [« Git - Configuration et paramétrage d’un compte »](https://git-scm.com/book/fr/v2/GitHub-Configuration-et-param%C3%A9trage-d%E2%80%99un-compte) (français), consultée le 26 décembre 2026.
+
+[^gh-creer-compte]: GitHub, [« Creating an account on GitHub »](https://docs.github.com/en/account-and-profile/how-tos/account-management/creating-an-account-on-github) (anglais), consultée le 26 décembre 2026.
+
+[^gh-mot-de-passe]: GitHub, [« Creating a strong password »](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/creating-a-strong-password) (anglais), consultée le 26 décembre 2026.
+
+[^gh-cgu]: GitHub, [« GitHub Terms of Service »](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (anglais), consultée le 26 décembre 2026.
+
+[^gh-2fa]: GitHub, [« About two-factor authentication »](https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/about-two-factor-authentication) (anglais), consultée le 26 décembre 2026.
+
+[^gh-adresses-reference]: GitHub, [« Email addresses reference »](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference) (anglais), consultée le 26 décembre 2026.
+
+[^gh-2fa-obligatoire]: GitHub, [« About mandatory two-factor authentication »](https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/about-mandatory-two-factor-authentication) (anglais), consultée le 26 décembre 2026.
+
+[^gh-politique-noms]: GitHub, [« GitHub Username Policy »](https://docs.github.com/en/site-policy/other-site-policies/github-username-policy) (anglais), consultée le 26 décembre 2026.
+
+[^gh-plans]: GitHub, [« GitHub's plans »](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) (anglais), consultée le 26 décembre 2026.
+
+[^gh-config-2fa]: GitHub, [« Configuring two-factor authentication »](https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/configuring-two-factor-authentication) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pays-sms]: GitHub, [« Countries where SMS authentication is supported »](https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/countries-where-sms-authentication-is-supported) (anglais), consultée le 26 décembre 2026.
+
+[^keepassxc-versions]: Projet KeePassXC, [« KeePassXC 2.8.0 : fichiers de la version »](https://github.com/keepassxreboot/keepassxc/releases/expanded_assets/2.8.0) (anglais), consultée le 26 décembre 2026.
+
+[^keepassxc-telechargement]: Projet KeePassXC, [« Download – KeePassXC »](https://keepassxc.org/download/) (anglais), consultée le 26 décembre 2026.
+
+[^freeotp]: Projet FreeOTP, [« FreeOTP »](https://freeotp.github.io/) (anglais), consultée le 26 décembre 2026.
+
+[^keepassxc-guide]: Projet KeePassXC, [« KeePassXC: User Guide »](https://keepassxc.org/docs/KeePassXC_UserGuide) (anglais), consultée le 26 décembre 2026.
+
+[^gh-methodes-recuperation]: GitHub, [« Configuring two-factor authentication recovery methods »](https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/configuring-two-factor-authentication-recovery-methods) (anglais), consultée le 26 décembre 2026.
+
+[^gh-recuperer-compte]: GitHub, [« Recovering your account if you lose your 2FA credentials »](https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/recovering-your-account-if-you-lose-your-2fa-credentials) (anglais), consultée le 26 décembre 2026.
+
+[^gh-adresses]: GitHub, [« Email addresses »](https://docs.github.com/en/account-and-profile/concepts/email-addresses) (anglais), consultée le 26 décembre 2026.
+
+[^gh-bloquer-push]: GitHub, [« Blocking command line pushes that expose your personal email address »](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/blocking-command-line-pushes-that-expose-your-personal-email-address) (anglais), consultée le 26 décembre 2026.
+
+[^doc-git-config]: Git Project, [« Git - git-config Documentation »](https://git-scm.com/docs/git-config/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+
+[^doc-git-log]: Git Project, [« Git - git-log Documentation »](https://git-scm.com/docs/git-log/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+
+[^doc-git-commit]: Git Project, [« Git - git-commit Documentation »](https://git-scm.com/docs/git-commit/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+
+[^gh-profil]: GitHub, [« About your profile »](https://docs.github.com/en/account-and-profile/concepts/personal-profile) (anglais), consultée le 26 décembre 2026.
+
+[^gh-personnaliser-profil]: GitHub, [« Personalize your profile »](https://docs.github.com/en/account-and-profile/tutorials/personalize-your-profile) (anglais), consultée le 26 décembre 2026.
+
+[^gh-changelog-mdp]: GitHub, [« Git password authentication is shutting down »](https://github.blog/changelog/2021-08-12-git-password-authentication-is-shutting-down/) (anglais, 12 août 2021), consultée le 26 décembre 2026.
+
+[^gh-depots-distants]: GitHub, [« About remote repositories »](https://docs.github.com/en/get-started/git-basics/about-remote-repositories) (anglais), consultée le 26 décembre 2026.
+
+[^gh-about-ssh]: GitHub, [« About SSH »](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/about-ssh) (anglais), consultée le 26 décembre 2026.
+
+[^pro-git-cles-ssh]: Scott Chacon et Ben Straub (Pro Git), [« Git - Génération des clés publiques SSH »](https://git-scm.com/book/fr/v2/Git-sur-le-serveur-G%C3%A9n%C3%A9ration-des-cl%C3%A9s-publiques-SSH) (français), consultée le 26 décembre 2026.
+
+[^man-ssh]: Canonical et OpenSSH, [« ssh - OpenSSH remote login client »](https://manpages.ubuntu.com/manpages/resolute/man1/ssh.1.html) (anglais, page de manuel d'Ubuntu 26.04, OpenSSH 10.2), consultée le 26 décembre 2026.
+
+[^gh-cles-existantes]: GitHub, [« Checking for existing SSH keys »](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/checking-for-existing-ssh-keys) (anglais), consultée le 26 décembre 2026.
+
+[^gh-generer-cle]: GitHub, [« Generating a new SSH key and adding it to the ssh-agent »](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent) (anglais, onglet Linux), consultée le 26 décembre 2026.
+
+[^man-ssh-keygen]: Canonical et OpenSSH, [« ssh-keygen - OpenSSH authentication key utility »](https://manpages.ubuntu.com/manpages/resolute/man1/ssh-keygen.1.html) (anglais, page de manuel d'Ubuntu 26.04, OpenSSH 10.2), consultée le 26 décembre 2026.
+
+[^man-ssh-agent]: Canonical et OpenSSH, [« ssh-agent - OpenSSH authentication agent »](https://manpages.ubuntu.com/manpages/resolute/man1/ssh-agent.1.html) (anglais, page de manuel d'Ubuntu 26.04, OpenSSH 10.2), consultée le 26 décembre 2026.
+
+[^bash-builtins]: GNU Project, [« Bourne Shell Builtins (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html) (anglais), consultée le 18 décembre 2026.
+
+[^man-ssh-add]: Canonical et OpenSSH, [« ssh-add - adds private key identities to the OpenSSH authentication agent »](https://manpages.ubuntu.com/manpages/resolute/man1/ssh-add.1.html) (anglais, page de manuel d'Ubuntu 26.04, OpenSSH 10.2), consultée le 26 décembre 2026.
+
+[^gh-ajouter-cle]: GitHub, [« Adding a new SSH key to your GitHub account »](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account) (anglais, onglet Linux), consultée le 26 décembre 2026.
+
+[^gh-tester]: GitHub, [« Testing your SSH connection »](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/testing-your-ssh-connection) (anglais), consultée le 26 décembre 2026.
+
+[^gh-empreintes]: GitHub, [« GitHub's SSH key fingerprints »](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints) (anglais), consultée le 26 décembre 2026.
+
+[^gh-permission-denied]: GitHub, [« Error: Permission denied (publickey) »](https://docs.github.com/en/authentication/troubleshooting-ssh/error-permission-denied-publickey) (anglais), consultée le 26 décembre 2026.
+
+[^pro-git-distants]: Scott Chacon et Ben Straub (Pro Git), [« Git - Travailler avec des dépôts distants »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Travailler-avec-des-d%C3%A9p%C3%B4ts-distants) (français), consultée le 3 décembre 2026.
+
+[^gh-about-remotes]: GitHub, [« About remote repositories »](https://docs.github.com/en/get-started/git-basics/about-remote-repositories) (anglais), consultée le 26 décembre 2026.
+
+[^gh-new-repo]: GitHub, [« Creating a new repository »](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository) (anglais), consultée le 26 décembre 2026.
+
+[^gh-about-repos]: GitHub, [« About repositories »](https://docs.github.com/en/repositories/creating-and-managing-repositories/about-repositories) (anglais), consultée le 26 décembre 2026.
+
+[^gh-local-code]: GitHub, [« Adding locally hosted code to GitHub »](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github) (anglais), consultée le 26 décembre 2026.
+
+[^gh-remotes]: GitHub, [« Managing remote repositories »](https://docs.github.com/en/get-started/git-basics/managing-remote-repositories) (anglais), consultée le 26 décembre 2026.
+
+[^doc-git-remote]: Git Project, [« Git - git-remote Documentation »](https://git-scm.com/docs/git-remote/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+
+[^doc-git-push]: Git Project, [« Git - git-push Documentation »](https://git-scm.com/docs/git-push/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+
+[^doc-git-pull]: Git Project, [« Git - git-pull Documentation »](https://git-scm.com/docs/git-pull/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+
+[^gh-permissions]: GitHub, [« Permission levels for a personal account repository »](https://docs.github.com/en/account-and-profile/reference/permission-levels-for-a-personal-account-repository) (anglais), consultée le 26 décembre 2026.
+
+[^gh-collaborateurs]: GitHub, [« Inviting collaborators to a personal repository »](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/inviting-collaborators-to-a-personal-repository) (anglais), consultée le 26 décembre 2026.
+
+[^gh-donnees-sensibles]: GitHub, [« Removing sensitive data from a repository »](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) (anglais), consultée le 26 décembre 2026.
+
+[^gh-non-ff]: GitHub, [« Dealing with non-fast-forward errors »](https://docs.github.com/en/get-started/using-git/dealing-with-non-fast-forward-errors) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pushing]: GitHub, [« Pushing commits to a remote repository »](https://docs.github.com/en/get-started/using-git/pushing-commits-to-a-remote-repository) (anglais), consultée le 26 décembre 2026.
+
+[^gh-permission-refusee]: GitHub, [« Error: Permission denied (publickey) »](https://docs.github.com/en/authentication/troubleshooting-ssh/error-permission-denied-publickey) (anglais), consultée le 26 décembre 2026.
+
+[^gh-erreurs-clonage]: GitHub, [« Troubleshooting cloning errors »](https://docs.github.com/en/repositories/creating-and-managing-repositories/troubleshooting-cloning-errors) (anglais), consultée le 26 décembre 2026.
+
+[^doc-gitglossary]: Git Project, [« Git - gitglossary Documentation »](https://git-scm.com/docs/gitglossary/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+
+[^doc-git-init]: Git Project, [« Git - git-init Documentation »](https://git-scm.com/docs/git-init/2.52.0) (anglais, version 2.52.0, valable pour Git 2.53), consultée le 26 décembre 2026.
+
+[^pro-git-suivi]: Scott Chacon et Ben Straub (Pro Git), [« Git - Branches de suivi à distance »](https://git-scm.com/book/fr/v2/Les-branches-avec-Git-Branches-de-suivi-%C3%A0-distance) (français), consultée le 26 décembre 2026.
+
+[^doc-git-fetch]: Git Project, [« Git - git-fetch Documentation »](https://git-scm.com/docs/git-fetch/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+
+[^github-recuperer]: GitHub, [« Getting changes from a remote repository »](https://docs.github.com/en/get-started/using-git/getting-changes-from-a-remote-repository) (anglais, licence CC BY 4.0), consultée le 26 décembre 2026.
+
+[^doc-git-branch]: Git Project, [« Git - git-branch Documentation »](https://git-scm.com/docs/git-branch/2.51.0) (anglais, version 2.51.0, valable pour Git 2.53), consultée le 26 décembre 2026.
+
+[^doc-git-switch]: Git Project, [« Git - git-switch Documentation »](https://git-scm.com/docs/git-switch/2.50.0) (anglais, version 2.50.0, valable pour Git 2.53), consultée le 26 décembre 2026.
+
+[^github-pousser]: GitHub, [« Pushing commits to a remote repository »](https://docs.github.com/en/get-started/using-git/pushing-commits-to-a-remote-repository) (anglais, licence CC BY 4.0), consultée le 26 décembre 2026.
+
+[^pro-git-contribution]: Scott Chacon et Ben Straub (Pro Git), [« Git - Contribution à un projet »](https://git-scm.com/book/fr/v2/GitHub-Contribution-%C3%A0-un-projet) (français), consultée le 26 décembre 2026.
+
+[^gh-about-forks]: GitHub, [« About forks »](https://docs.github.com/en/pull-requests/get-started/about-forks) (anglais), consultée le 26 décembre 2026.
+
+[^gh-ref-pull-requests]: GitHub, [« Pull requests »](https://docs.github.com/en/pull-requests/reference/pull-requests) (anglais), consultée le 26 décembre 2026.
+
+[^gh-fork-a-repo]: GitHub, [« Fork a repository »](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo) (anglais), consultée le 26 décembre 2026.
+
+[^gh-ref-forks]: GitHub, [« Forks »](https://docs.github.com/en/pull-requests/reference/forks) (anglais), consultée le 26 décembre 2026.
+
+[^gh-about-prs]: GitHub, [« About pull requests »](https://docs.github.com/en/pull-requests/get-started/about-pull-requests) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pr-from-fork]: GitHub, [« Creating a pull request from a fork »](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request-from-a-fork) (anglais), consultée le 26 décembre 2026.
+
+[^gh-creating-pr]: GitHub, [« Creating a pull request »](https://docs.github.com/en/pull-requests/how-tos/create-pull-requests/creating-a-pull-request) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pr-quickstart]: GitHub, [« Quickstart for pull requests »](https://docs.github.com/en/pull-requests/get-started/pull-request-quickstart) (anglais), consultée le 26 décembre 2026.
+
+[^gh-ref-status-checks]: GitHub, [« Status checks »](https://docs.github.com/en/pull-requests/reference/status-checks) (anglais), consultée le 26 décembre 2026.
+
+[^gh-ref-branches]: GitHub, [« Branches »](https://docs.github.com/en/pull-requests/reference/branches) (anglais), consultée le 26 décembre 2026.
+
+[^doc-git-clone]: Git Project, [« Git - git-clone Documentation »](https://git-scm.com/docs/git-clone/2.52.0) (anglais, version 2.52.0, valable pour Git 2.53), consultée le 26 décembre 2026.
+
+[^gh-reviews-ref]: GitHub, [« Pull request reviews »](https://docs.github.com/en/pull-requests/reference/pull-request-reviews) (anglais), consultée le 26 décembre 2026.
+
+[^gh-changelog-files-changed]: GitHub, [« Improved pull request "Files changed" page on by default »](https://github.blog/changelog/2026-01-22-improved-pull-request-files-changed-page-on-by-default/) (anglais, 22 janvier 2026), consultée le 26 décembre 2026.
+
+[^gh-reviewing]: GitHub, [« Reviewing proposed changes in a pull request »](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/reviewing-proposed-changes-in-a-pull-request) (anglais), consultée le 26 décembre 2026.
+
+[^gh-commenting]: GitHub, [« Commenting on a pull request »](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/commenting-on-a-pull-request) (anglais), consultée le 26 décembre 2026.
+
+[^gh-quickstart-review]: GitHub, [« Quickstart for reviewing pull requests »](https://docs.github.com/en/pull-requests/get-started/reviewing-pull-requests-quickstart) (anglais), consultée le 26 décembre 2026.
+
+[^gh-feedback]: GitHub, [« Incorporating feedback in your pull request »](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/incorporating-feedback-in-your-pull-request) (anglais), consultée le 26 décembre 2026.
+
+[^gh-merges]: GitHub, [« Pull request merges »](https://docs.github.com/en/pull-requests/reference/pull-request-merges) (anglais), consultée le 26 décembre 2026.
+
+[^gh-merging]: GitHub, [« Merging a pull request »](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/merging-a-pull-request) (anglais), consultée le 26 décembre 2026.
+
+[^gh-delete-branch]: GitHub, [« Deleting and restoring branches in a pull request »](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/deleting-and-restoring-branches-in-a-pull-request) (anglais), consultée le 26 décembre 2026.
+
+[^google-review-comments]: Google, [« How to write code review comments »](https://github.com/google/eng-practices/blob/master/review/reviewer/comments.md) (anglais, Google Engineering Practices, licence CC BY 3.0), consultée le 26 décembre 2026.
+
+[^gh-forks]: GitHub, [« Forks - GitHub Docs »](https://docs.github.com/en/pull-requests/reference/forks) (anglais), consultée le 26 décembre 2026.
+
+[^gh-fork-repo]: GitHub, [« Fork a repository - GitHub Docs »](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/fork-a-repo) (anglais), consultée le 26 décembre 2026.
+
+[^gh-remote-fork]: GitHub, [« Configuring a remote repository for a fork - GitHub Docs »](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/configuring-a-remote-repository-for-a-fork) (anglais), consultée le 26 décembre 2026.
+
+[^gh-glossary]: GitHub, [« GitHub glossary - GitHub Docs »](https://docs.github.com/en/get-started/learning-about-github/github-glossary) (anglais), consultée le 26 décembre 2026.
+
+[^gh-sync]: GitHub, [« Syncing a fork - GitHub Docs »](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/syncing-a-fork) (anglais), consultée le 26 décembre 2026.
+
+[^doc-git-merge]: Git Project, [« Git - git-merge Documentation »](https://git-scm.com/docs/git-merge/2.53.0) (anglais, version 2.53.0), consultée le 26 décembre 2026.
+
+[^gh-about-issues]: GitHub, [« About issues »](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issues) (anglais), consultée le 26 décembre 2026.
+
+[^gh-communicating]: GitHub, [« Communicating on GitHub »](https://docs.github.com/en/get-started/using-github/communicating-on-github) (anglais), consultée le 26 décembre 2026.
+
+[^ubuntu-python3]: Canonical (Ubuntu), [« Ubuntu – Détails du paquet python3 dans resolute »](https://packages.ubuntu.com/resolute/python3) (français), consultée le 1er décembre 2026.
+
+[^gh-quickstart-issues]: GitHub, [« Quickstart for GitHub Issues »](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/quickstart) (anglais), consultée le 26 décembre 2026.
+
+[^gh-searching]: GitHub, [« Searching issues and pull requests »](https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests) (anglais), consultée le 26 décembre 2026.
+
+[^gh-creating-issue]: GitHub, [« Creating an issue »](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue) (anglais), consultée le 26 décembre 2026.
+
+[^gh-assigning]: GitHub, [« Assigning issues and pull requests to other GitHub users »](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/assigning-issues-and-pull-requests-to-other-github-users) (anglais), consultée le 26 décembre 2026.
+
+[^gh-labels]: GitHub, [« Managing labels »](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/managing-labels) (anglais), consultée le 26 décembre 2026.
+
+[^gh-writing]: GitHub, [« Basic writing and formatting syntax »](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax) (anglais), consultée le 26 décembre 2026.
+
+[^gh-autolinks]: GitHub, [« Autolinked references and URLs »](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/autolinked-references-and-urls) (anglais), consultée le 26 décembre 2026.
+
+[^gh-linking]: GitHub, [« Linking a pull request to an issue »](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) (anglais), consultée le 26 décembre 2026.
+
+[^gh-closing]: GitHub, [« Closing an issue »](https://docs.github.com/en/issues/tracking-your-work-with-issues/administering-issues/closing-an-issue) (anglais), consultée le 26 décembre 2026.
