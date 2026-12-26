@@ -1,0 +1,53 @@
+lecon: "0.2/rebase"
+objectif: "Rejouer les commits d'une branche au bout de main avec git rebase main, gérer un conflit pendant le rebase (corriger, git add, git rebase --continue, ou git rebase --abort) et expliquer pourquoi on ne rebase jamais des commits déjà partagés."
+probleme_de_depart: "Aïcha a fait deux commits sur sa branche page-prix pendant que Koffi ajoutait la page contact sur main. Après plusieurs fusions de ce genre, git log --graph montre des lignes croisées et des commits « Fusionner… » : Koffi a du mal à suivre l'ordre réel du travail."
+idee_cle: "git rebase main prend les commits de ta branche qui ne sont pas dans main, et les rejoue un par un au bout de main. Le contenu final est le même qu'avec une fusion, mais l'historique devient une seule ligne, et les commits rejoués sont des copies avec de nouveaux hash."
+mecanisme:
+  - "Deux façons d'intégrer une branche : la fusion (merge), déjà vue, qui ajoute un commit de fusion, et le rebase (f1, f29)."
+  - "git rebase main depuis page-prix : Git liste les commits de page-prix absents de main (f13, f3)."
+  - "Il se place sur le dernier commit de main, sans branche active pendant l'opération (f13)."
+  - "Il rejoue chaque commit, un par un, dans le même ordre (f2, f3, f13), puis déplace l'étiquette page-prix sur le dernier commit rejoué (f13)."
+  - "Pourquoi de nouveaux hash : un commit contient l'adresse de son parent (f25), et Git calcule le hash à partir du contenu (f26) ; le parent change, donc le hash change (déduction, confirmée par f8 et f12 : commits nouveaux, similaires mais différents)."
+  - "Comparaison avec la fusion : même instantané final, historique différent, linéaire (f5, f6) ; ensuite main avance en fast-forward (f4). Le choix dépend de l'équipe (f10), renvoi vers workflows-branches."
+  - "Conflit pendant un rebase : Git s'arrête au commit qui pose problème et laisse les marqueurs (f14, f35) ; on corrige, on fait git add, puis git rebase --continue (f36), ou on abandonne avec git rebase --abort (f14). Piège : HEAD montre le commit actuel, donc main et tes commits déjà rejoués, ton commit est en bas (f38, f39). --skip existe mais très rarement utile (f32, f40). git status affiche « interactive rebase in progress » (f17)."
+  - "La règle d'or : ne jamais rebaser des commits déjà partagés avec d'autres, car les anciens commits restent chez eux et les nouveaux arrivent en double (f7, f8, f9, f19) ; rebaser seulement ses commits locaux pas encore partagés (f11). Le rebase interactif (-i) existe, une phrase (f18)."
+analogie:
+  image: "Aïcha a écrit deux fiches pour le classeur de la coopérative en partant de la version de lundi. Entre-temps, Koffi a ajouté une fiche à la fin du classeur. Plutôt que d'agrafer ses fiches à côté avec un mot « fusion », Aïcha les recopie au propre à la suite de la fiche de Koffi, et renumérote les pages."
+  limite: "Git recopie tout seul, et la copie a un nouveau numéro (hash) même si le texte est identique. Si quelqu'un avait déjà photocopié les anciennes fiches d'Aïcha, il garde des pages que le classeur ne contient plus : c'est la règle d'or. Et si la fiche de Koffi contredit une ligne d'Aïcha, la recopie s'arrête : c'est le conflit."
+schema:
+  montre: "La même situation de départ (main : A, C ; page-prix : P1, P2), puis le résultat d'une fusion (commit M) et celui d'un rebase (une ligne A, C, P1', P2' avec des copies)."
+  elements: ["1. Avant : A, C sur main, P1, P2 sur page-prix", "2. Fusion : commit M", "3. Rebase : A, C, P1', P2'", "légende des lettres et des pointillés"]
+exemples:
+  - description: "Exemple 1 : construire le petit dépôt kara-site (deux commits d'Aïcha sur page-prix, un commit de Koffi sur main), le copier en deux, puis fusionner dans la première copie : git log --oneline --graph montre la bosse et le commit de fusion."
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : dans la seconde copie, git rebase main depuis page-prix ; comparer les hash avant et après, voir la ligne droite, puis git merge page-prix sur main en fast-forward."
+    langage: bash
+    executable: false
+  - description: "Exemple 3 (piège) : un conflit sur horaires.md pendant le rebase ; lire le message, les marqueurs inversés (HEAD = main), corriger, git add, git rebase --continue (l'éditeur s'ouvre avec le message) ; et l'autre issue, git rebase --abort, qui rend la branche intacte."
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "error: cannot rebase: You have unstaged changes."
+    cause: "Des modifications non enregistrées dans le dossier de travail ; Git refuse de rejouer des commits par-dessus."
+    correction: "Faire un commit, ou les mettre de côté (git stash, leçon suivante), puis relancer git rebase main."
+  - symptome: "git rebase --continue répond horaires.md: needs merge / You must edit all merge conflicts and then mark them as resolved using git add"
+    cause: "Le fichier corrigé n'a pas été marqué comme résolu avec git add (ou contient encore des marqueurs)."
+    correction: "Vérifier qu'il ne reste aucun marqueur, git add horaires.md, puis git rebase --continue."
+mini_exercices:
+  - consigne: "Historique donné (main : A, B, D ; branche galerie partie de B : X, Y). Après git rebase main sur galerie : ordre des commits, quels hash changent, combien de commits de fusion, et ce que fait git merge galerie depuis main."
+    reponse: "A, B, D, X', Y' ; seuls X et Y changent de hash (nouveau parent) ; aucun commit de fusion ; fast-forward de main sur Y'."
+  - consigne: "Aïcha veut rebaser sa branche traduction-ewe (jamais partagée) sur main, avec un conflit attendu sur accueil.md ; écrire les commandes, et dire si Koffi peut faire de même avec sa branche galerie qu'Aïcha a déjà copiée chez elle et sur laquelle elle travaille."
+    reponse: "git switch traduction-ewe ; git rebase main ; corriger accueil.md ; git add accueil.md ; git rebase --continue (ou --abort pour renoncer). Pour galerie : non, ses commits sont partagés, il fusionne (git merge) au lieu de rebaser."
+a_retenir:
+  - "git rebase main, lancé depuis ta branche, rejoue tes commits un par un au bout de main."
+  - "Les commits rejoués sont des copies : même contenu, nouveaux hash."
+  - "Même résultat final qu'une fusion, mais un historique en ligne droite, sans commit de fusion."
+  - "En cas de conflit : corriger, git add, git rebase --continue ; ou git rebase --abort pour revenir à l'état d'avant."
+  - "Ne rebase jamais des commits déjà partagés avec d'autres ; rebase seulement tes commits locaux."
+notions_prealables: ["pourquoi-git", "premier-commit", "historique", "branches", "fusionner", "conflits", "gerer-fichiers", "redirections", "nano", "config-git"]
+termes_nouveaux:
+  - terme: "rebase"
+    categorie: A
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f16, f17, f18, f19, f25, f26, f27, f28, f29, f30, f31, f32, f33, f35, f36, f38, f39, f40]
+resume: "git rebase main rejoue un par un, au bout de main, les commits de ta branche (copies avec de nouveaux hash) pour obtenir un historique linéaire au lieu d'un commit de fusion ; en cas de conflit on corrige, git add puis git rebase --continue (ou git rebase --abort), et on ne rebase jamais des commits déjà partagés avec d'autres."

@@ -124,7 +124,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | boucle imbriquée (la) | B | *nested loop* | Boucle placée à l'intérieur du bloc d'une autre boucle ; elle s'exécute en entier à chaque tour de la boucle qui la contient | — | 0.1 |
 | boucle infinie (la) | B | *infinite loop* | Boucle `while` dont la condition reste toujours vraie et qui ne s'arrête jamais d'elle-même | — | 0.1 |
 | boucle interne (la) | B | *inner loop* | Dans deux boucles imbriquées, la boucle placée à l'intérieur de l'autre | — | 0.1 |
-| branche (la) | B | *branch* | Version parallèle du code dans Git, pour travailler sans casser le reste | — | 0.2 |
+| branche (la) | B | *branch* | Pointeur léger et déplaçable vers un commit, qui fait avancer une ligne de travail sans toucher aux autres branches | — | 0.2 |
 | break (le) | A | — | Mot-clé Python qui interrompt immédiatement la boucle `for` ou `while` englobante la plus proche | « brèk » | 0.1 |
 | bug (le) | A | bogue | Erreur dans un programme | « beug » | 0.1 |
 | build (le) | A | — | Étape qui prépare le code pour qu'il puisse être lancé ou livré. Pour le numéro de version de Windows, voir « build de Windows » | « bild » | 0.2 |
@@ -136,6 +136,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | chaîne de caractères (la) | B | *string* | Texte manipulé en Python (type `str`), entouré de guillemets simples ou doubles | — | 0.1 |
 | chaînage d'exceptions (le) | B | *exception chaining* | Mécanisme par lequel Python relie une nouvelle exception à l'erreur précédente via `__context__` (implicite) ou `__cause__` (`raise ... from err`), ou masque l'affichage du contexte (`raise ... from None`) | — | 0.1 |
 | champ (le) | B | *field* | Dans une dataclass, variable de classe dotée d'un type hint qui devient un attribut géré par `@dataclass` ; dans un fichier texte (`cut`, `awk`), morceau d'une ligne découpée selon un séparateur (`$1`, `$2`…) | — | 0.1 |
+| cherry-pick (le) | A | picorage, sélection de commit | Commande Git (`git cherry-pick <hash>`) qui reprend le changement d'un commit précis et l'enregistre comme un nouveau commit, avec un nouveau hash, sur la branche courante | « tché-ri pik » | 0.2 |
 | classe (la) | B | *class* | Modèle qui définit un nouveau type d'objet en Python en regroupant ses données et ses méthodes | — | 0.1 |
 | classe abstraite (la) | B | *abstract class*, *abstract base class*, `ABC` | Modèle incomplet héritant de `abc.ABC` qui définit un contrat de méthodes obligatoires et ne peut pas être instancié tant qu'il reste au moins une méthode abstraite non redéfinie | — | 0.1 |
 | classe parente (la) | B | *parent class*, *base class* | Classe dont une autre classe hérite des attributs et des méthodes | — | 0.1 |
@@ -154,6 +155,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | constructeur (le) | B | *constructor* | Méthode spéciale `__init__` qui initialise une nouvelle instance lors de sa création | — | 0.1 |
 | constructeur alternatif (le) | B | *alternate constructor* | Méthode de classe (`@classmethod`, souvent nommée `from_...`) qui fabrique et renvoie une instance à partir d'un autre format que `__init__` | — | 0.1 |
 | `context manager` (le) | A | gestionnaire de contexte | Objet qui implémente `__enter__()` et `__exit__()` pour encadrer l'exécution d'un bloc `with` et libérer automatiquement une ressource à la sortie | « kon-tèkst ma-na-djeur » | 0.1 |
+| Conventional Commits (la convention) | A | Commits Conventionnels | Convention qui place un type (`feat`, `fix`, `docs`…) devant le titre d'un message de commit, pour l'équipe et les outils automatiques | « kon-vèn-cheu-neul ko-mits » | 0.2 |
 | `dataclass` (la) | A | classe de données, *data class* | Classe décorée avec `@dataclass` qui génère automatiquement `__init__()`, `__repr__()` et `__eq__()` à partir de ses champs typés | « da-ta-klass » | 0.1 |
 | debug (le), débugger | A | débogage, déboguer | Chercher et corriger un bug. « Débugger » est le seul verbe francisé admis | « di-beug » | 0.3 |
 | `Decimal` | A | — | Type du module `decimal` qui représente et calcule les nombres décimaux exactement en base 10, avec une précision réglable (28 chiffres par défaut) | « dé-si-meul » | 0.1 |
@@ -219,6 +221,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | expression conditionnelle (l', f.) | B | *conditional expression*, opérateur ternaire | Expression de la forme `a if cond else b` qui évalue `cond` en premier et renvoie `a` si elle est vraie, sinon `b` | — | 0.1 |
 | expression génératrice (l', f.) | B | *generator expression* | Syntaxe proche d'une compréhension entre parenthèses qui produit ses valeurs une par une sans créer de liste en mémoire | — | 0.1 |
 | extension (de VS Code) (l', f.) | B | *extension* | Module qu'on ajoute à VS Code pour lui apprendre une chose de plus (WSL, Python). À ne pas confondre avec l'extension d'un fichier | — | 0.0 |
+| fast-forward (le) | A | avance rapide | Fusion où Git avance seulement le pointeur de la branche courante jusqu'au commit fusionné, sans créer de commit, car cette branche n'a pas bougé | « fast-for-oueurd » | 0.2 |
+| feature branch (la) | A | branche de fonctionnalité, *topic branch* | Branche de courte durée créée pour une seule tâche (une page, une correction), puis fusionnée et supprimée. Ici, *feature* veut dire fonctionnalité (voir aussi « feature » en ML) | « fi-tcheur brannch » | 0.2 |
 | fichier suivi (le) | B | *tracked file* | Fichier déjà enregistré dans l'index ou dans un commit de Git, sur lequel `.gitignore` n'a plus d'effet | — | 0.2 |
 | `FileExistsError` (la) | A | erreur de fichier déjà existant | Exception (sous-classe d'`OSError`) levée lorsqu'on tente de créer un fichier ou un dossier qui existe déjà (notamment avec le mode `"x"` de `open()`) | « faïl-ég-zists-è-reur » | 0.1 |
 | `FileNotFoundError` (la) | A | erreur de fichier introuvable | Exception (sous-classe d'`OSError`) levée quand un fichier ou dossier demandé n'existe pas | « faïl-not-faound-è-reur » | 0.1 |
@@ -301,9 +305,13 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `locale` (la) | A | réglage régional | Paramètre système qui fixe la langue, l'encodage et les règles de tri des caractères | « lo-kal » | 0.2 |
 | logique métier (la) | B | *business logic* | Ensemble des règles, calculs et validations propres au problème traité, indépendants de l'affichage ou du stockage | — | 0.1 |
 | `LookupError` (la) | A | erreur de recherche | Exception de base dont héritent `KeyError` et `IndexError` quand une clé ou un indice est introuvable | « louk-eup-è-reur » | 0.1 |
+| marqueur de conflit (le), marqueurs de conflit (les) | B | *conflict marker* | Ligne spéciale (`<<<<<<<`, `=======`, `>>>>>>>`) que Git écrit dans un fichier en conflit pour encadrer les deux versions | — | 0.2 |
 | masquage (le) | B | *shadowing* | Fait qu'un fichier, un dossier ou une variable locale portant le même nom qu'un module ou d'une fonction intégrée empêche Python d'y accéder | — | 0.1 |
 | médiane (la) | B | *median* | Valeur centrale d'une série triée (ou moyenne des deux valeurs centrales si l'effectif est pair), moins sensible aux valeurs extrêmes que la moyenne | — | 0.1 |
 | merge (le) | A | fusion | Intégration des modifications d'une branche dans une autre | « meurdj » | 0.2 |
+| merge commit (le) | A | commit de fusion | Commit créé par `git merge` quand les branches ont divergé (ou avec `--no-ff`) ; il a au moins deux parents (deux quand on fusionne une seule branche) | « meurdj ko-mit » | 0.2 |
+| merge conflict (le) | A | conflit de fusion, conflit | Arrêt d'une fusion quand les deux branches ont modifié les mêmes lignes, ou des lignes qui se touchent : Git écrit les deux versions dans le fichier et attend que tu choisisses le contenu final | « meurdj kon-flikt » | 0.2 |
+| message de commit (le) | B | *commit message* | Texte joint à un commit : un titre court, une ligne vide, puis un corps qui explique le pourquoi | — | 0.2 |
 | métacaractère (le) | B | *metacharacter* | Caractère spécial d'une regex (`.`, `^`, `$`, `+`, `*`, `?`, `\`) qui a un sens particulier au lieu de se représenter lui-même | — | 0.1 |
 | métadonnées (les, f.) | B | *metadata* | Informations annexes attachées à un fichier (dates de modification, permissions) en plus de son contenu | — | 0.1 |
 | méthode (la) | B | *method* | Fonction attachée à un type d'objet, appelée avec un point (`texte.strip()`, `texte.upper()`) | — | 0.1 |
@@ -392,6 +400,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | range | A | — | Type de séquence immuable qui génère une suite d'entiers à la demande selon `start`, `stop` et `step` | « réndj » | 0.1 |
 | raw string (la) | A | chaîne brute | Chaîne préfixée par `r` ou `R` où l'antislash `\` est traité comme un caractère ordinaire | « rô string » | 0.1 |
 | README (le) | A | — | Fichier qui présente un projet : ce qu'il fait, comment l'installer, comment l'utiliser | « rid-mi » | 0.2 |
+| rebase (le) | A | rebasage | Opération Git (`git rebase`) qui rejoue les commits d'une branche, un par un, sur un autre point de départ ; les commits rejoués reçoivent de nouveaux hash | « ri-béïss » | 0.2 |
 | récursif, récursive | B | *recursive* | Action qui s'applique à un dossier puis descend automatiquement dans tous ses sous-dossiers | — | 0.2 |
 | `RecursionError` (la) | A | erreur de récursion | Exception (sous-classe de `RuntimeError`) levée lorsque l'interpréteur dépasse la profondeur maximale d'appels récursifs | « ri-keur-cheune-è-reur » | 0.1 |
 | redéfinition (la) | B | *overriding* | Réécriture dans une sous-classe d'une méthode déjà définie dans sa classe parente pour en adapter le comportement | — | 0.1 |
@@ -429,6 +438,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | sous-chaîne (la) | B | *substring* | Suite de caractères contenue dans une chaîne plus grande | — | 0.1 |
 | spécificateur de format (le) | B | *format specifier* | Code placé après `:` dans une f-string pour régler l'arrondi, l'alignement ou les séparateurs (`:,.2f`) | — | 0.1 |
 | `src layout` (le) | A | — | Organisation de projet qui place les packages Python importables dans un sous-dossier `src/` séparé de la racine pour éviter les imports accidentels depuis le dossier courant | « ès-èr-cé lè-aout » | 0.1 |
+| stash (le) | A | remisage, remise (Pro Git en français) ; *stash entry* : entrée du stash | Pile où Git met de côté les modifications des fichiers suivis non enregistrées dans un commit (`git stash push`), pour les réappliquer plus tard (`git stash pop`, `git stash apply`) | « stach » | 0.2 |
 | `stderr` | A | *standard error* | Flux de sortie réservé aux messages d'erreur et diagnostics (`sys.stderr`), séparé de la sortie normale (`sys.stdout`) | « ès-té-dé-è-reur » | 0.1 |
 | `stdin` | A | *standard input*, entrée standard | Flux d'entrée par défaut d'un programme (descripteur `0`), relié au clavier | « ès-té-dé-inn » | 0.2 |
 | `stdout` | A | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur `1`), relié à l'écran | « ès-té-dé-aout » | 0.2 |
@@ -453,6 +463,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | tri en place (le) | B | *in-place sort* | Tri qui modifie directement la liste existante en mémoire sans en créer une nouvelle, comme `list.sort()` qui renvoie `None` | — | 0.1 |
 | tri stable (le) | B | *stable sort* | Propriété d'un tri (comme `sorted()` en Python) qui conserve l'ordre d'origine des éléments ayant une même clé de comparaison | — | 0.1 |
 | troncature (la) | B | *truncation* | Suppression de la partie décimale vers zéro sans arrondir (`int(3.9)` donne `3`) | — | 0.1 |
+| trunk (le) | A | tronc, branche principale | Branche longue unique sur laquelle toute l'équipe travaille en trunk-based development ; en général `main` dans Git | « treunk » | 0.2 |
+| trunk-based development (le) | A | développement sur le tronc | Workflow où toute l'équipe travaille sur une seule branche longue (le *trunk*, en général `main`), avec des commits directs ou des branches de deux jours environ | « treunk-béïst di-vè-lop-meunt » | 0.2 |
 | `try` | A | — | Mot-clé Python qui délimite le bloc de code surveillé dont les exceptions peuvent être attrapées par `except` | « traï » | 0.1 |
 | tuple (le) | A | — | Suite ordonnée de valeurs entre parenthèses, non modifiable après sa création | « tiou-peul » | 0.1 |
 | tuple packing (le) | A | emballage en tuple | Création implicite d'un tuple en séparant plusieurs valeurs par des virgules (`a, b` à droite de `=`) | « tiou-peul pa-king » | 0.1 |
@@ -483,7 +495,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | VS Code | A | Visual Studio Code | Éditeur de code gratuit de Microsoft, avec un terminal intégré et des extensions | « vi-èss code » | 0.0 |
 | vue (de dictionnaire) (la) | B | *dictionary view*, *view object* | Objet dynamique renvoyé par `keys()`, `values()` ou `items()` qui reflète en direct le contenu du dictionnaire sans le copier | — | 0.1 |
 | `with` | A | — | Mot-clé Python qui exécute un bloc de code sous le contrôle d'un context manager pour garantir le nettoyage (comme la fermeture d'un fichier) | « ouiss » | 0.1 |
-| workflow (le) | A | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche | « weurk-flo » | 4.6 |
+| workflow (le) | A | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche ; pour les branches, la règle commune d'une équipe | « weurk-flo » | 0.2 |
 | working tree (le) | A | répertoire de travail, *working directory* | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » | 0.2 |
 | wrapper (le) | A | enveloppe, fonction enveloppe | Fonction imbriquée définie à l'intérieur d'un décorateur pour encadrer l'appel de la fonction d'origine (`*args`, `**kwargs`) | « ra-peur » | 0.1 |
 | `yield` | A | — | Mot-clé Python qui met en pause une fonction génératrice et renvoie une valeur, en reprenant juste après au prochain `next()` | « yild » | 0.1 |
@@ -536,7 +548,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | staging area (la) | A | zone d'attente, *index* | Zone intermédiaire (`Staged Changes`) où l'on place les modifications sélectionnées pour le prochain commit | « sté-djing é-ri-a » | 0.2 |
 | terminal intégré (le) | B | *integrated terminal* | Terminal intégré dans le panneau du bas de VS Code (``Ctrl+` ``) qui démarre directement à la racine du projet | — | 0.2 |
 | texte alternatif (le) | B | *alt text* | Courte description écrite entre crochets pour décrire une image aux lecteurs d'écran ou quand l'image ne charge pas | — | 0.2 |
-| untracked | A | non suivi | État d'un nouveau fichier (`U`) que Git voit sur le disque mais n'a encore jamais enregistré dans un commit | « eun-trakt » | 0.2 |
+| untracked | A | non suivi | Se dit d'un fichier présent dans le dossier du dépôt que Git ne suit pas encore : absent du dernier commit et jamais ajouté avec `git add` (`??` dans `git status -s`, `U` dans VS Code) | « eun-trakt » | 0.2 |
 
 ## Données et machine learning
 

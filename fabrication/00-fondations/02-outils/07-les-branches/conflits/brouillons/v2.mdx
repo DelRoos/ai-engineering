@@ -1,0 +1,340 @@
+<Notion id="conflits" titre="Résoudre un conflit">
+
+Lundi matin, à Lomé, la présidente de la coopérative de Kara fixe un nouveau prix. Le beurre de karité brut passe à 2 750 FCFA le kilo (prix inventé pour l'exemple). Aïcha modifie aussitôt cette ligne de `catalogue.md` sur `main`, puis fait un commit. Le même jour, Koffi réécrit la même ligne sur sa branche `ajout-pot` : il vend le beurre en pot. Il ajoute aussi les horaires dans `contact.md`.
+
+Le soir, Aïcha lance `git merge ajout-pot`, comme dans la leçon précédente. Cette fois, Git ne termine pas la fusion : il affiche `CONFLICT` et rend la main. Que s'est-il passé, et comment s'en sortir sans rien perdre ?
+
+### Ton dépôt d'essai
+
+Pour suivre la leçon, crée un dépôt neuf. Ce bloc rejoue le travail des deux. Il crée le commit de départ, celui de Koffi sur `ajout-pot`, puis celui d'Aïcha sur `main`. Copie-le dans ton terminal Ubuntu :
+
+```bash
+cd ~
+mkdir kara-conflits
+cd kara-conflits
+git init -b main
+echo "# Catalogue de la coopérative de Kara" > catalogue.md
+echo "" >> catalogue.md
+echo "Beurre de karité brut : 2 500 FCFA le kilo" >> catalogue.md
+echo "Savon au karité : 500 FCFA le pain" >> catalogue.md
+echo "Coopérative de karité, Kara (Togo)" > contact.md
+git add catalogue.md contact.md
+git commit -m "Catalogue et page contact"
+git switch -c ajout-pot
+sed -i "s/2 500 FCFA le kilo/2 500 FCFA le pot de 1 kg/" catalogue.md
+echo "Horaires : du lundi au samedi, 8 h - 17 h" >> contact.md
+git add catalogue.md contact.md
+git commit -m "Vendre le beurre en pot de 1 kg, ajouter les horaires"
+git switch main
+sed -i "s/2 500 FCFA le kilo/2 750 FCFA le kilo/" catalogue.md
+git add catalogue.md
+git commit -m "Nouveau prix du beurre brut : 2 750 FCFA"
+```
+
+Si `mkdir` répond `File exists`, tu as déjà un dossier `kara-conflits`. Ne supprime rien : remplace `kara-conflits` par un autre nom, par exemple `kara-conflits-2`, et relance le bloc. Vérifie ensuite l'historique avec `git log --oneline --all`. Sortie relevée le 25 décembre 2026 :
+
+```text
+92b35ba (ajout-pot) Vendre le beurre en pot de 1 kg, ajouter les horaires
+63e4a27 (HEAD -> main) Nouveau prix du beurre brut : 2 750 FCFA
+37c394e Catalogue et page contact
+```
+
+Chez toi, les commits portent ton nom et ton adresse, réglés au chapitre 6, et les identifiants diffèrent.
+
+### Pourquoi Git s'arrête
+
+Pour fusionner, Git part de l'ancêtre commun des deux branches, le dernier commit qu'elles partagent[^pro-git-fusions]. Il regarde ce que chaque côté a changé depuis, puis il combine ces changements. Si un côté a modifié le début d'un fichier et l'autre la fin, Git les réunit seul[^git-mergeconflicts].
+
+Le problème arrive quand les deux branches ont modifié les mêmes lignes, ou des lignes qui se chevauchent. Git n'essaie alors pas de deviner comment les combiner[^git-mergeconflicts]. Cette situation s'appelle un **merge conflict** (en français : conflit de fusion, ou simplement conflit).
+
+Il suffit même que les deux changements se touchent. Faisons l'essai (relevé du 25 décembre 2026). Aïcha change la ligne du beurre, Koffi celle du savon, juste en dessous. Git déclare un conflit qui englobe les deux lignes. Avec une ligne inchangée entre elles, la fusion passe sans conflit.
+
+Pourquoi Git ne choisit-il pas à ta place ? Il compare des lignes de texte, sans comprendre leur sens. Il ne sait pas que la présidente a validé 2 750 FCFA. Choisir au hasard pourrait effacer en silence le travail de Koffi ou celui d'Aïcha.
+
+L'inverse est vrai aussi : une fusion sans conflit ne garantit pas un bon résultat. Un côté renomme une fonction, l'autre ajoute un appel à l'ancien nom : le code fusionné ne marche pas[^git-mergeconflicts]. Relis donc toujours le résultat d'une fusion.
+
+### L'analogie de la fiche de prix
+
+Aïcha et Koffi ont corrigé la même ligne de la fiche de prix du magasin, chacun sur sa copie. La secrétaire qui recopie la fiche ne tranche pas. Elle écrit les deux versions l'une sous l'autre, encadrées, et attend la décision. Git fait la même chose dans ton fichier.
+
+La limite : la secrétaire comprend ce qu'elle lit. Elle verrait deux prix contradictoires n'importe où sur la fiche. Git, lui, laisse passer deux changements séparés par au moins une ligne inchangée, même s'ils se contredisent.
+
+### Ce que Git fait pendant l'arrêt
+
+Une fusion s'arrête quand un conflit ne peut pas être résolu automatiquement[^git-merge-doc]. Git ne crée pas le commit de fusion. Il met le processus en pause, le temps que tu résolves le conflit[^pro-git-fusions]. Pendant cette pause :
+
+- `HEAD`, qui désigne la branche où tu travailles, ne bouge pas. Git note dans un repère interne, `MERGE_HEAD`, le dernier commit de la branche que tu fusionnes. Ce repère dit au prochain `git commit` de créer un commit de fusion[^git-merge-doc].
+- Les fichiers fusionnés sans problème sont déjà dans la staging area, la zone qui prépare le prochain commit. Chaque fichier en conflit reçoit les deux versions, entourées de lignes spéciales[^git-mergeconflicts].
+
+Ces lignes spéciales sont les **marqueurs de conflit** (*conflict markers*). `git status` liste un fichier en conflit non résolu comme `unmerged`[^pro-git-fusions]. Avec `git status -s`, il porte les lettres `UU` : « non fusionné, modifié des deux côtés »[^git-status-doc].
+
+### Lire les marqueurs
+
+Un conflit a toujours cette forme :
+
+```text
+<<<<<<< HEAD
+la version de la branche où tu es
+=======
+la version de la branche que tu fusionnes
+>>>>>>> nom-de-l-autre-branche
+```
+
+La première ligne est le marqueur de début : sept signes « inférieur à », suivis de `HEAD`. Entre lui et le séparateur `=======`, tu lis la version de la branche où tu étais en lançant la fusion[^pro-git-fusions]. Entre `=======` et le marqueur de fin `>>>>>>>`, tu lis la version de l'autre branche, dont le nom suit `>>>>>>>`[^git-mergeconflicts].
+
+La documentation appelle aussi le haut « ours » (le nôtre) et le bas « theirs » (le leur)[^git-mergeconflicts]. VS Code dit « current » pour le haut et « incoming » pour le bas[^vscode-conflits].
+
+![Schéma : six étapes de haut en bas, reliées par des flèches. 1, git merge ajout-pot ; 2, CONFLICT, Git s'arrête ; 3, tu écris le texte final et effaces les marqueurs ; 4, git diff --check ; 5, git add catalogue.md ; 6, git commit crée le commit de fusion. Une ligne en pointillés part des étapes 2 à 5 et mène à une boîte en pointillés en bas : sortie possible avant le commit, git merge --abort, retour à l'état d'avant, sûr si tout était dans un commit.](./assets/conflits-schema.svg)
+
+<Exemple titre="Exemple 1 : le conflit apparaît">
+
+Dans `kara-conflits`, sur `main`, lance la fusion, puis demande l'état du dépôt et affiche le fichier.
+
+```bash
+git merge ajout-pot
+git status
+cat catalogue.md
+```
+
+Sortie relevée le 25 décembre 2026 (Git 2.54) :
+
+```text
+Auto-merging catalogue.md
+CONFLICT (content): Merge conflict in catalogue.md
+Automatic merge failed; fix conflicts and then commit the result.
+On branch main
+You have unmerged paths.
+  (fix conflicts and run "git commit")
+  (use "git merge --abort" to abort the merge)
+
+Changes to be committed:
+	modified:   contact.md
+
+Unmerged paths:
+  (use "git add <file>..." to mark resolution)
+	both modified:   catalogue.md
+
+# Catalogue de la coopérative de Kara
+
+<<<<<<< HEAD
+Beurre de karité brut : 2 750 FCFA le kilo
+=======
+Beurre de karité brut : 2 500 FCFA le pot de 1 kg
+>>>>>>> ajout-pot
+Savon au karité : 500 FCFA le pain
+```
+
+Le message dit : « la fusion automatique a échoué ; corrige les conflits, puis fais un commit du résultat ». `contact.md` est déjà prêt (« Changes to be committed ») : les horaires ne touchaient aucune ligne d'Aïcha. `catalogue.md` est dans « Unmerged paths ». Les lignes entre parenthèses donnent les deux sorties possibles. Dans le fichier, le prix d'Aïcha est en haut, celui de Koffi en bas.
+
+</Exemple>
+
+### Abandonner la fusion
+
+Rien ne t'oblige à résoudre tout de suite. `git merge --abort` arrête la fusion et essaie de remettre le dépôt dans l'état d'avant[^git-merge-doc]. Elle sert aussi quand les conflits sont trop compliqués et que tu préfères repartir de zéro.
+
+Retiens le mot « essaie ». Tu avais peut-être des modifications pas encore enregistrées dans un commit au moment de lancer la fusion. Dans ce cas, `git merge --abort` peut ne pas réussir à les reconstruire[^git-merge-doc]. La documentation recommande donc de toujours faire un commit de ton travail avant `git merge`. Tu verras plus loin une autre solution : `git stash`.
+
+<Exemple titre="Exemple 2 : abandonner et revenir à l'état d'avant">
+
+Aïcha veut l'avis de Koffi avant de choisir. Elle annule la fusion et vérifie son dépôt.
+
+```bash
+git merge --abort
+git status
+cat catalogue.md
+```
+
+Sortie relevée le 25 décembre 2026 :
+
+```text
+On branch main
+nothing to commit, working tree clean
+# Catalogue de la coopérative de Kara
+
+Beurre de karité brut : 2 750 FCFA le kilo
+Savon au karité : 500 FCFA le pain
+```
+
+`git merge --abort` n'affiche rien quand tout va bien. Le dépôt est propre (`working tree clean`) et le fichier a retrouvé la version d'Aïcha. Tout était dans un commit avant la fusion : rien n'est perdu.
+
+</Exemple>
+
+### Résoudre à la main, puis terminer
+
+Résoudre un conflit, c'est écrire toi-même le contenu final. Tu gardes la version du haut, celle du bas, ou un mélange des deux[^pro-git-fusions]. Dans tous les cas, tu effaces complètement les trois lignes de marqueurs. Le fichier doit ressembler exactement à ce que tu veux après la fusion.
+
+Ouvre le fichier dans `nano` ou dans VS Code, que tu utilises depuis le chapitre 5. VS Code range les fichiers en conflit sous « Merge Changes », dans la vue Source Control. Au-dessus de chaque conflit, il propose quatre boutons[^vscode-conflits] : « Accept Current Change », « Accept Incoming Change », « Accept Both Changes », « Compare Changes ». Ils ne réfléchissent pas pour toi : accepter les deux versions peut laisser des doublons à corriger[^vscode-conflits].
+
+Une fois le fichier corrigé et sauvegardé, la suite tient en trois gestes :
+
+1. Vérifie qu'aucun marqueur ne reste : `git diff --check` affiche « leftover conflict marker » (marqueur de conflit oublié) s'il en trouve un[^git-mergeconflicts]. Tu peux aussi chercher avec `grep -n -e "=======" -e ">>>>>>>" catalogue.md` : chaque `-e` ajoute un motif.
+2. Lance `git add` sur chaque fichier corrigé. Le placer dans la staging area dit à Git que le conflit est résolu[^pro-git-fusions].
+3. Lance `git commit` pour créer le commit de fusion[^pro-git-fusions]. Pendant une fusion, `git merge --continue` fait la même chose[^git-mergeconflicts].
+
+`git diff --check` signale aussi les espaces en fin de ligne[^git-diff-doc]. Dans notre relevé, il écrit alors « trailing whitespace ». Un fichier aux fins de ligne Windows donne ce message sur chaque ligne. Cela arrive s'il a été modifié côté Windows. Ce n'est pas un marqueur oublié : le commit passe quand même.
+
+Sans `-m`, `git commit` ouvre ton éditeur avec un message déjà prêt, `Merge branch 'ajout-pot'` (relevé du 25 décembre 2026). Tu peux le compléter pour expliquer comment tu as résolu le conflit, et pourquoi[^pro-git-fusions].
+
+<Note>
+
+Un conflit peut aussi arriver pendant un rebase. Les marqueurs se lisent pareil, mais la fin de l'opération change : tu le verras dans la leçon sur le rebase.
+
+</Note>
+
+<Exemple titre="Exemple 3 : résoudre le conflit et terminer la fusion">
+
+Koffi et Aïcha décident : le beurre sera vendu en pot de 1 kg, à 2 750 FCFA. Aïcha relance `git merge ajout-pot` : le même conflit revient. Dans l'éditeur, elle remplace les cinq lignes du conflit par une seule ligne et sauvegarde. Puis elle vérifie et termine.
+
+```bash
+cat catalogue.md
+git diff --check
+git add catalogue.md
+git status
+git commit -m "Fusion de ajout-pot : beurre en pot de 1 kg à 2 750 FCFA"
+git log --oneline --graph
+```
+
+Sortie relevée le 25 décembre 2026 :
+
+```text
+# Catalogue de la coopérative de Kara
+
+Beurre de karité brut : 2 750 FCFA le pot de 1 kg
+Savon au karité : 500 FCFA le pain
+On branch main
+All conflicts fixed but you are still merging.
+  (use "git commit" to conclude merge)
+
+Changes to be committed:
+	modified:   catalogue.md
+	modified:   contact.md
+
+[main bc3c513] Fusion de ajout-pot : beurre en pot de 1 kg à 2 750 FCFA
+*   bc3c513 (HEAD -> main) Fusion de ajout-pot : beurre en pot de 1 kg à 2 750 FCFA
+|\  
+| * 92b35ba (ajout-pot) Vendre le beurre en pot de 1 kg, ajouter les horaires
+* | 63e4a27 Nouveau prix du beurre brut : 2 750 FCFA
+|/  
+* 37c394e Catalogue et page contact
+```
+
+La ligne finale mélange les deux côtés : le prix d'Aïcha, le pot de Koffi. `git diff --check` n'affiche rien. Après `git add`, `git status` dit : « tous les conflits sont réglés, mais la fusion n'est pas encore terminée ». Le graphe montre que le commit de fusion `bc3c513` a deux parents, le commit d'Aïcha et celui de Koffi.
+
+</Exemple>
+
+<Erreur titre="Committing is not possible because you have unmerged files">
+
+**Symptôme :** pendant le conflit, tu tapes `git commit -m "Fusion"`. Git répond (relevé du 25 décembre 2026) :
+
+```text
+U	catalogue.md
+error: Committing is not possible because you have unmerged files.
+hint: Fix them up in the work tree, and then use 'git add/rm <file>'
+hint: as appropriate to mark resolution and make a commit.
+fatal: Exiting because of an unresolved conflict.
+```
+
+**Cause :** un fichier est encore marqué en conflit. Git attend que tu le corriges, puis que tu le signales avec `git add`[^git-mergeconflicts].
+
+**Correction :** la ligne qui commence par `U` donne le fichier en cause. Corrige-le, vérifie-le, ajoute-le, puis refais le commit :
+
+```bash
+git diff --check
+git add catalogue.md
+git commit -m "Fusion de ajout-pot : beurre en pot de 1 kg à 2 750 FCFA"
+```
+
+</Erreur>
+
+<Erreur titre="Un marqueur oublié part dans le commit">
+
+**Symptôme :** quelques jours après la fusion, `cat catalogue.md` montre encore une ligne `>>>>>>> ajout-pot`.
+
+**Cause :** `git add` ne relit pas ton fichier. Dans notre relevé, Git a accepté `git add` sur un fichier qui gardait ses trois marqueurs. `git status` annonçait même « All conflicts fixed ». Ensuite, `git diff --check` seul ne voit plus rien : il compare ton fichier à la staging area, qui contient la même chose.
+
+**Correction :** lance `git diff --check` avant `git add`. Si tu as déjà fait `git add`, ajoute `--staged`, comme pour `git diff --staged` :
+
+```bash
+git diff --staged --check
+```
+
+```text
+catalogue.md:3: leftover conflict marker
+catalogue.md:5: leftover conflict marker
+catalogue.md:7: leftover conflict marker
+```
+
+Chaque ligne donne le fichier et le numéro de la ligne fautive. Efface ces lignes, puis refais `git add` avant `git commit`. Si le commit est déjà fait, corrige le fichier et fais un nouveau commit.
+
+</Erreur>
+
+<MiniExercice id="conflits-1">
+
+Aïcha est sur `main`. Elle fusionne la branche `horaires-samedi` de Koffi et obtient ce conflit dans `contact.md` :
+
+```text
+<<<<<<< HEAD
+Horaires : du lundi au vendredi, 8 h - 17 h
+=======
+Horaires : du lundi au samedi, 8 h - 17 h
+>>>>>>> horaires-samedi
+```
+
+1. Quelle ligne vient de `main`, et quelle ligne vient de `horaires-samedi` ?
+2. La présidente confirme que le magasin ouvre aussi le samedi. Écris le contenu final de cette partie du fichier.
+3. Quelles deux commandes terminent la fusion, dans l'ordre ?
+
+<Solution>
+
+1. La ligne du haut (« lundi au vendredi ») vient de `main` : elle est entre le marqueur de début `HEAD` et `=======`. La ligne du bas vient de `horaires-samedi`, le nom écrit après `>>>>>>>`.
+2. Il reste une seule ligne, sans aucun marqueur :
+
+   ```text
+   Horaires : du lundi au samedi, 8 h - 17 h
+   ```
+
+3. `git add contact.md`, qui marque le conflit comme résolu, puis `git commit`, qui crée le commit de fusion. Avant `git add`, un `git diff --check` silencieux confirme qu'aucun marqueur ne reste.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="conflits-2">
+
+Aïcha avait fait un commit de tout son travail, puis elle a lancé une fusion. `git status` liste deux fichiers dans « Unmerged paths » : `accueil.md` et `catalogue.md`. Elle corrige `accueil.md`, tape `git add accueil.md`, puis `git commit -m "Fusion"`.
+
+1. Que répond Git, et pourquoi ?
+2. Aïcha n'arrive pas à joindre Koffi pour décider du prix. Elle veut retrouver son dépôt comme avant la fusion. Quelle commande tape-t-elle, et pourquoi peut-elle s'y fier ici ?
+
+<Solution>
+
+1. Git refuse le commit : `error: Committing is not possible because you have unmerged files.` La ligne qui commence par `U` cite `catalogue.md`, encore en conflit. Il faut le corriger et le passer à `git add`, comme `accueil.md`.
+2. Elle tape `git merge --abort`, qui annule la fusion et essaie de remettre l'état d'avant. Elle peut s'y fier, car elle avait fait un commit avant de fusionner. Aucune modification non enregistrée dans un commit n'est à reconstruire. `git status` doit ensuite afficher `working tree clean`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un conflit arrive quand les deux branches ont modifié les mêmes lignes, ou des lignes qui se touchent. Git ne devine pas : il s'arrête.
+- Entre le marqueur de début `HEAD` et `=======`, tu lis ta branche ; entre `=======` et `>>>>>>>`, la branche fusionnée.
+- Résoudre, c'est écrire le contenu final et effacer les trois lignes de marqueurs.
+- Ensuite : `git diff --check`, puis `git add` sur chaque fichier, puis `git commit`.
+- `git merge --abort` annule une fusion en cours ; fais un commit de ton travail avant chaque fusion.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **merge conflict** | conflit de fusion, conflit | Arrêt d'une fusion quand les deux branches ont modifié les mêmes lignes, ou des lignes qui se touchent : Git attend que tu choisisses le contenu final | « meurdj kon-flikt » |
+| **marqueur de conflit** | *conflict marker* | Ligne spéciale écrite par Git dans un fichier en conflit pour encadrer les deux versions (début avec `HEAD`, séparateur `=======`, fin `>>>>>>>`) | — |
+
+</Vocabulaire>
+
+[^git-mergeconflicts]: Git / Software Freedom Conservancy, [« Git - gitmergeconflicts Documentation »](https://git-scm.com/docs/gitmergeconflicts) (anglais), consultée le 25 décembre 2026.
+[^git-merge-doc]: Git / Software Freedom Conservancy, [« Git - git-merge Documentation »](https://git-scm.com/docs/git-merge) (anglais), consultée le 25 décembre 2026.
+[^pro-git-fusions]: Scott Chacon et Ben Straub (Pro Git), [« Git - Branches et fusions : les bases »](https://git-scm.com/book/fr/v2/Les-branches-avec-Git-Branches-et-fusions%C2%A0%3A-les-bases) (français), consultée le 25 décembre 2026.
+[^git-status-doc]: Git / Software Freedom Conservancy, [« Git - git-status Documentation »](https://git-scm.com/docs/git-status) (anglais), consultée le 23 décembre 2026.
+[^git-diff-doc]: Git / Software Freedom Conservancy, [« Git - git-diff Documentation »](https://git-scm.com/docs/git-diff) (anglais), consultée le 23 décembre 2026.
+[^vscode-conflits]: Microsoft, [« Resolve merge conflicts in VS Code »](https://code.visualstudio.com/docs/sourcecontrol/merge-conflicts) (anglais), consultée le 25 décembre 2026.

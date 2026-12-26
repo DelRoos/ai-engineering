@@ -1,7 +1,7 @@
 # Reprise du travail (pour une nouvelle discussion avec Claude Code)
 
 Dis simplement à Claude : « Lis `fabrication/REPRISE.md` et continue. »
-Mis à jour le 25 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : chapitres 1 à 6 sur 10 — 39 leçons, 26 exercices, 6 QCM).
+Mis à jour le 26 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : chapitres 1 à 7 sur 10 — 47 leçons, 31 exercices, 7 QCM).
 
 ## Règles en vigueur
 
@@ -9,6 +9,7 @@ Mis à jour le 25 décembre 2026 (module 0.0 complet ; module 0.1 complet — ch
 - **Leçon fournie** : 1 200 à 2 000 mots, mécanisme pas à pas, schéma SVG, 2 ou 3 exemples, erreurs fréquentes, 2 mini-exercices, « À retenir ». Chapitre : 3 à 8 notions, 16 000 mots au plus.
 - **Circuit d'une leçon** : sources lues (`lire_page.py`) → `sources.yaml` avec citations exactes → `plan.yaml` → `lecon.mdx` et schéma → relire contre la liste des défauts de `outils/production/consignes/redaction.md` → `contenu.py --lecon … --executer` et `sources.py` à 0 bloquant → `tableau_faits.py` → relecture expert (sous-agent) → corrections → contrôles.
 - **Relecture élève (Awa, modèle Sonnet)** : sur le chapitre assemblé, lu dans l'ordre. L'expert reste sur le modèle le plus fort, leçon par leçon.
+- **Production en parallèle** (pilote du chapitre 7 de 0.2, 25–26 décembre 2026) : un sous-agent `redacteur-lecon` par leçon, lancés ensemble ; règles communes du chapitre dans `fabrication/<module>/<chapitre>/regles-communes.md` (fil rouge, versions, sorties relevées, interdits) ; puis un `relecteur-expert` par leçon ; corrections renvoyées au rédacteur qui a gardé son contexte (SendMessage). Le cadre, l'assemblage, la relecture Awa du chapitre, les exercices (un agent par exercice, règles dans `consignes-exercices.md`) et le QCM suivent dans l'ordre du § 9 bis. Les contrôles de production (`check.py --production`) se lancent **un par un, machine peu chargée** : sous forte charge, les durées sont fausses et des mutants « meurent » par délai dépassé.
 - **Une session par chapitre** : mettre ce fichier à jour à la fin de chaque chapitre, puis repartir dans une conversation neuve.
 - **Traces de fabrication** : depuis le 25 décembre 2026 (commit `96afee1`), elles vivent dans le dossier `fabrication/` du dépôt `ai-engineering` (plus de dépôt séparé `ai-engineer-fabrication`). Les outils y écrivent par défaut (`dossier_fabrication()` dans `outils/_commun.py`). Les fichiers lourds ou bruts (`visuel/`, `traces/`, `logs/`, `*.jsonl`, `*.log`, `*.db`) sont ignorés par `.gitignore`.
 
@@ -334,11 +335,30 @@ Section reconstituée le 25 décembre 2026 à partir des traces (`fabrication/00
 - **Verbe « commiter »** remplacé le 25 décembre 2026 dans les chapitres 5 et 6 (cours, QCM, exercices 22, 24 et 25, glossaire, leçons sources de `fabrication/`) : 44 remplacements, contrôles relancés à 0 bloquant.
 - **Glossaire** : 13 termes ajoutés dans `docs/glossaire.md` (`DVCS`, `fichier suivi`, `hash`, `HEAD`, `instantané`, `release`, `revert`, `secret`, `somme de contrôle`, `tag`, `tag annoté`, `tag léger`, `working tree`).
 
+## Module 0.2, chapitre 7 (« Les branches ») : complet (26 décembre 2026), non commité
+
+Premier chapitre produit **en parallèle** (8 rédacteurs, puis 8 experts, puis 5 rédacteurs d'exercices). Traces : `fabrication/00-fondations/02-outils/07-les-branches/` (`journal.md` du chapitre, `regles-communes.md`, `consignes-exercices.md`, `journal-ex27.md` à `journal-ex31.md`, `relecture-eleve-chapitre-7.md`, `audits/relecture-qcm-expert.md`).
+
+- **Fiche 0.2 validée** par le mainteneur le 25 décembre 2026 (case 1 cochée). Vocabulaire corrigé : « branche (branch) » en B, « merge conflict (conflit) » en A.
+- **8 leçons** : `branches`, `fusionner`, `conflits`, `rebase`, `cherry-pick`, `stash`, `messages-commit`, `workflows-branches` (≈ 1 820 à 1 990 mots chacune), chacune relue par un expert indépendant (`audits/relecture-1-expert.md`), corrigée, `contenu.py --lecon … --executer` à 0 bloquant, 0 alerte. Relevés faits avec Git 2.54 (macOS) ; le cadre prévient que l'apprenante a Git 2.53 (Ubuntu 26.04 sous WSL).
+- **Cadre et assemblage** : `cadre.mdx` (5 encadrés `Erreur` avec « À relire : leçon 7.x », Résumé, un seul `Vocabulaire` de 19 termes) ; `00-fondations/02-outils/cours/07-les-branches.mdx` (≈ 19 400 mots hors code, **au-dessus des 16 000**), 8 SVG dans `assets/`. `contenu.py --executer` 0/0 ; `visuel.py 0.2 --chapitre 7` 0/0.
+- **Relecture Awa** du chapitre : 0 bloquant, 3 gênants, 12 mineurs, 14/14 mini-exercices ; 14 points appliqués, le 15e refusé en partie (3 à 6 encadrés `Erreur` exigés par `consignes/chapitre.md`).
+- **5 exercices** `0.2-ex27` à `ex31` (`27-branches-et-fusion`, `28-resoudre-un-conflit`, `29-rebase-et-cherry-pick`, `30-mettre-de-cote-avec-stash`, `31-messages-et-workflow`). `check.py --production` le 26 décembre 2026, charge ≈ 2 : 0 bloquant, 0 alerte partout ; solutions 10,3 / 12,1 / 25,0 / 15,1 / 1,6 s, 39 à 43 Mo ; mutants détectés 80 % (+1 tué depuis), 88 %, 95 %, 94 %, 100 %. Survivants restants jugés équivalents (`text=True` avec `encoding=`, `raise` suivis d'un refus de Git, numéro de ligne dans un message) et notés dans les journaux. **ex29 est à 25 s** : ses scènes sont construites une fois par session puis copiées ; si la limite est dépassée un jour, faire de même pour ses 3 tests qui bâtissent leur propre dépôt.
+- **QCM** `00-fondations/02-outils/qcm/07-les-branches.yaml` : 20 questions `0.2-q086` à `0.2-q105`, tirage 5, seuil 0.8, relu par un expert (3 importants, 7 mineurs, tout appliqué), `qcm.py --valider` 0/0.
+- **Glossaire** : 12 termes ajoutés (`cherry-pick`, `Conventional Commits`, `fast-forward`, `feature branch`, `marqueur de conflit`, `merge commit`, `merge conflict`, `message de commit`, `rebase`, `stash`, `trunk`, `trunk-based development`) ; définitions de `branche`, `untracked`, `workflow` revues.
+- **Outils modifiés** :
+  - `outils/production/produire.py` : `assembler()` retire le `<Vocabulaire>` de chaque leçon, seul celui du cadre reste.
+  - `outils/production/visuel.py` : compare les titres en traitant les espaces insécables comme des espaces.
+  - **Plateforme** (demande du mainteneur) : espaces insécables avant `: ; ! ? »` et après `«` (`plateforme/src/lib/typo.ts`, plugin remark `remarkTypo` dans `mdx.tsx`, titres et sommaire dans `content.ts`). Le code n'est pas touché.
+- **Chapitre 6 retouché** : la leçon 6.1 débordait en largeur sur téléphone (empreinte de 40 caractères en code dans une phrase). Phrase corrigée, `visuel.py 0.2 --chapitre 6` 0/0.
+- **Coût du pilote** : rédacteurs ≈ 200 à 320 k tokens chacun (reprises comprises), experts ≈ 90 à 125 k ; ≈ 25 minutes par vague. Une limite d'usage a coupé les 5 agents d'exercices une fois : reprise par SendMessage sans perte.
+
 ## Tâche suivante
 
-1. Validation complète du **module 0.0** et du **module 0.1 (chapitres 1–19)** par le mainteneur (lecture sur la plateforme, et relance de `python outils/production/visuel.py 0.1 --chapitre 19` avec accès à Google Fonts).
-2. Renforcer les tests de `0.2-ex24` et `0.2-ex26` (75 % et 78 % de mutants détectés), et consigner le chapitre 6 dans le journal des relectures de la fiche 0.2.
-3. Continuer le **module 0.2** (« Outils du développeur ») au **chapitre 7 (« Les branches »)** : 8 leçons (`branches`, `fusionner`, `conflits`, `rebase`, `cherry-pick`, `stash`, `messages-commit`, `workflows-branches`) ; exercices `0.2-ex27` à `ex31` ; QCM à partir de `0.2-q086`.
+1. **Mainteneur** : relire le chapitre 7 sur la plateforme ; décider du commit (voir « Non commité » ci-dessous).
+2. Continuer le **module 0.2** au **chapitre 8 (« Enquêter avec Git » : `blame`, `bisect`, `reflog`, `git-log-avance`)** dans une conversation neuve, avec la même méthode en parallèle. Les notions, exercices et identifiants sont dans `00-fondations/02-outils/fiche.md`, et le QCM reprend à `0.2-q106`.
+3. Renforcer les tests de `0.2-ex24` et `0.2-ex26` (75 % et 78 % de mutants détectés).
+4. Validation des modules 0.0 et 0.1 par le mainteneur (inchangé).
 
 ## Aperçu sur la plateforme
 
@@ -349,7 +369,13 @@ Section reconstituée le 25 décembre 2026 à partir des traces (`fabrication/00
 ## Points ouverts pour le mainteneur
 
 - Glossaire : catégories de « modèle » (B) et « injection de prompt » (B) à confirmer.
-- Fiche 0.2 : la case « 1. Fiche validée par le mainteneur » n'est pas cochée, alors que les chapitres 1 à 6 sont produits ; le journal des relectures de la fiche est vide. À valider et à remplir.
+- Fiche 0.2 : validée le 25 décembre 2026 ; le journal des relectures ne contient que le chapitre 7 (chapitres 1 à 6 à y consigner).
 - Fiches 0.1 et 0.2 : les cases 2 à 8 du circuit ne sont pas cochées, bien que le journal (0.1) et ce fichier (0.2) montrent les étapes faites ; toutes les leçons restent en `statut: brouillon` au lieu de `relu`.
-- Longueur : les chapitres 3 (≈ 16 600 mots) et 6 (≈ 17 200 mots) de 0.2 dépassent la limite de 16 000 mots par chapitre.
+- Longueur : les chapitres 3 (≈ 16 600 mots), 6 (≈ 17 200 mots) et 7 (≈ 19 400 mots) de 0.2 dépassent la limite de 16 000 mots par chapitre. À trancher : accepter, ou limiter à 6–7 notions par chapitre.
+- Licence des textes complets des pages lues dans `fabrication/pages/` : à décider avant de commiter les nouvelles pages (notamment `a39ff069eb51af11.*`, blog GitHub, tous droits réservés, et `c14759effe5f70c9.*`, page d'interface GitHub inutile).
+- Langue des messages de commit écrits par l'apprenant : ajouter une règle à AGENTS.md § 7 ?
+- Glossaire : la phrase ajoutée à la définition de `workflow` (module passé de 4.6 à 0.2) est gardée par défaut.
+- Chapitre 6 de 0.2 : décorations `(HEAD -> main)` absentes de certaines sorties, domaine d'apparence réelle `kara-karite.tg` dans les exemples et dans l'e-mail de `ex26` (les chapitres suivants utilisent `@example.com`).
+- Module 0.1 : `contenu.py 0.1` signale 9 bloquants sous Python 3.15 (cible 3.14), non traités.
+- **Non commité** (26 décembre 2026) : chapitre 7 complet (leçons et traces dans `fabrication/`, `cours/07-les-branches.mdx`, 8 SVG, exercices 27 à 31, QCM), `fiche.md` 0.2, `docs/glossaire.md`, chapitre 6 (phrase de la leçon 6.1), `produire.py`, `visuel.py`, fichiers de la plateforme, `.claude/agents/redacteur-lecon.md`.
 - Fiche 0.0 : 7 `TODO(vérifier)` restent dans le chapitre 1 (voir le tableau ci-dessus) ; 5 dans la fiche.

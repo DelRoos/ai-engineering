@@ -1,0 +1,320 @@
+<Notion id="messages-commit" titre="Écrire de bons messages de commit">
+
+Le site de la coopérative de karité de Kara est en ligne depuis six mois. Un matin, la présidente appelle Koffi à Lomé. Elle demande pourquoi le beurre brut est passé de 2 500 à 2 750 FCFA/kg. Ces prix sont inventés pour l'exemple. Koffi ouvre l'historique du dépôt. Il lit « modif », « correction », « update ». Il sait qu'un fichier a changé, mais plus personne ne se souvient de la raison.
+
+Le code était bien enregistré. Ce qui manque, c'est l'explication. C'est le rôle du **message de commit** (*commit message*). C'est le texte que tu joins à chaque commit : ce que tu as fait, et pourquoi. Prendre l'habitude d'écrire de bons messages facilite beaucoup ton travail avec Git, surtout à plusieurs[^pro-git-contribution].
+
+### Ce que Git garde seul, et ce qu'il ne devine pas
+
+Rappelle-toi la leçon sur l'historique : `git show` affiche un commit avec les lignes ajoutées et retirées. Git garde donc lui-même *le quoi* : quel fichier, quelle ligne, quelle valeur. Mais il ne peut pas deviner *le pourquoi*. La réunion de la coopérative ou le coût du transport ne sont pas dans le code. Seul ton message peut le garder.
+
+Le lecteur de ton message, ce sera souvent toi, dans six mois, sans aucun souvenir. Ce sera aussi Aïcha, qui n'était pas là le jour du changement. Un bon message lui répond sans qu'elle ait à te téléphoner.
+
+### La forme conseillée : un titre, une ligne vide, un corps
+
+La documentation de Git conseille une forme précise, sans l'imposer[^git-commit-doc]. Le message commence par une seule ligne courte, de 50 caractères au plus, qui résume la modification. Ensuite vient une ligne vide. Enfin, une description plus complète suit. Pro Git donne la même règle générale[^pro-git-contribution].
+
+Pourquoi tant d'attention à la première ligne ? Git traite tout le texte placé avant la première ligne vide comme le titre du commit. Il réutilise ce titre partout[^git-commit-doc]. Par exemple, `git log --oneline` n'affiche que lui à côté de l'identifiant. Un titre court tient donc sur une ligne de terminal, et se lit d'un coup d'œil dans une longue liste.
+
+Pour le titre, Pro Git conseille de donner un ordre. Écris « Ajoute des tests » ou « Ajout de tests », pas « J'ai ajouté des tests »[^pro-git-contribution]. En français, tu écris donc « Corrige le prix », « Ajoute la page contact ». Ce titre dit le quoi, en résumé.
+
+Le corps, lui, dit le pourquoi. Le projet Git demande que l'explication donne la motivation du changement, en comparant le nouveau comportement à l'ancien[^pro-git-contribution]. Pro Git cite aussi un modèle de Tim Pope. Ce modèle conseille d'aller à la ligne vers 72 caractères dans le corps. Il précise que la ligne vide entre titre et corps est importante, sauf s'il n'y a pas de corps[^pro-git-contribution]. Un petit changement évident peut se contenter d'un titre.
+
+![Schéma d'un message de commit en trois parties numérotées : 1, le titre de 50 caractères au plus, à l'impératif ; 2, une ligne vide ; 3, le corps, qui explique le pourquoi en comparant l'ancien et le nouveau comportement, avec des lignes vers 72 caractères. En dessous, git log --oneline affiche le titre 1 seul, et git log affiche le titre 1 et le corps 3.](./assets/messages-commit-schema.svg)
+
+Pense à l'étiquette d'un sac au magasin de Kara. En gros, une ligne : « Beurre brut, 25 kg ». Elle sert à trouver le sac, comme le titre dans `git log --oneline`. Au dos, une fiche explique : lot refait, car le premier était trop humide. C'est le corps. L'image a une limite : une étiquette se recolle quand tu veux. Un commit déjà partagé avec ton équipe, lui, ne se réécrit pas sans gêner les autres. Tu le verras plus bas.
+
+<Exemple titre="Exemple 1 : deux historiques pour le même travail">
+
+Koffi et Aïcha ont fait le même travail dans deux dépôts d'essai. Voici l'historique de Koffi, puis le détail de son commit « correction ».
+
+```bash
+git log --oneline
+git show 0e3ab3a
+```
+
+Sortie relevée le 25 décembre 2026 :
+
+```text
+c8e83f7 update
+0e3ab3a correction
+3955e8d modif
+dfb6608 Ajoute le README du site
+commit 0e3ab3a82c12810604c79b8d875a8aff3dfb1010
+Author: Koffi Mensah <koffi@example.com>
+Date:   Fri Dec 25 14:04:25 2026 +0000
+
+    correction
+
+diff --git a/catalogue.md b/catalogue.md
+index 6c17af8..6b532b9 100644
+--- a/catalogue.md
++++ b/catalogue.md
+@@ -1 +1 @@
+-Beurre brut : 2 500 FCFA/kg
++Beurre brut : 2 750 FCFA/kg
+```
+
+Voici maintenant l'historique d'Aïcha, avec la même commande `git log --oneline` :
+
+```text
+f8ce4d4 Ajoute la page contact de la coopérative
+457f3e9 Corrige le prix du beurre brut dans le catalogue
+242ca1c Ajoute le catalogue des prix
+43dbb62 Ajoute le README du site
+```
+
+Chez Koffi, `git show` montre bien le prix changé, mais le mot « correction » n'apprend rien de plus. Chez Aïcha, chaque titre dit déjà quel fichier et quel sujet. Pour savoir pourquoi le prix a changé, il faut encore un corps : c'est l'exemple suivant.
+
+</Exemple>
+
+### Écrire plusieurs lignes : `git commit` sans `-m`
+
+Jusqu'ici, tu as écrit tes messages avec `git commit -m "..."`. C'est pratique pour une ligne.
+
+Pour un titre et un corps, lance `git commit` sans `-m`. Git ouvre alors un éditeur de texte. Il le choisit dans cet ordre : la variable `GIT_EDITOR`, puis le réglage `core.editor`, puis les variables `VISUAL` et `EDITOR`[^git-commit-doc]. Au chapitre 6, tu as réglé `core.editor` sur `nano` : c'est donc `nano` qui s'ouvre.
+
+Le fichier contient déjà un modèle. Les lignes qui commencent par `#` sont des commentaires de Git. Quand tu édites le message, Git les retire, ainsi que les lignes vides au début et à la fin[^git-commit-doc]. Tu écris ton titre sur la première ligne, tu laisses une ligne vide, puis tu écris le corps. Tu enregistres avec `Ctrl+O` puis `Entrée`, et tu quittes avec `Ctrl+X`, comme dans la leçon sur `nano`.
+
+Un raccourci existe : avec plusieurs options `-m`, Git les réunit en paragraphes séparés[^git-commit-doc]. Ainsi, `git commit -m "Titre" -m "Corps"` donne un titre, une ligne vide et un corps.
+
+<Exemple titre="Exemple 2 : le message du nouveau prix, écrit dans nano">
+
+Aïcha a placé `catalogue.md` dans la staging area avec `git add`. Elle lance `git commit` sans `-m`. Voici le modèle que `nano` affiche (relevé le 25 décembre 2026 avec Git 2.54) :
+
+```text
+
+# Please enter the commit message for your changes. Lines starting
+# with '#' will be ignored, and an empty message aborts the commit.
+#
+# On branch main
+# Changes to be committed:
+#	modified:   catalogue.md
+#
+```
+
+La première ligne est vide : c'est là qu'elle écrit. Elle tape ce message au-dessus des lignes en `#` :
+
+```text
+Corrige le prix du beurre brut dans le catalogue
+
+La présidente a fixé le nouveau prix à 2 750 FCFA/kg lors de la
+réunion de mars. L'ancien prix de 2 500 FCFA/kg ne couvrait plus
+le transport des sacs depuis Kara jusqu'à Lomé.
+```
+
+Elle enregistre, quitte `nano`, puis relit le commit. L'option `-1` limite `git log` au dernier commit, comme `-n 1`.
+
+```bash
+git log -1
+git log --oneline
+```
+
+Sortie relevée le 25 décembre 2026 (le commit lui-même a affiché `[main 31e0bc4] Corrige le prix du beurre brut dans le catalogue`) :
+
+```text
+commit 31e0bc49e18e18bdfabd0a5b8aece98e8311b925
+Author: Aïcha Diallo <aicha@example.com>
+Date:   Fri Dec 25 14:04:52 2026 +0000
+
+    Corrige le prix du beurre brut dans le catalogue
+    
+    La présidente a fixé le nouveau prix à 2 750 FCFA/kg lors de la
+    réunion de mars. L'ancien prix de 2 500 FCFA/kg ne couvrait plus
+    le transport des sacs depuis Kara jusqu'à Lomé.
+31e0bc4 Corrige le prix du beurre brut dans le catalogue
+1f9e022 Ajoute le catalogue des prix
+9dcad5c Ajoute le README du site
+```
+
+Les lignes en `#` ont disparu du message enregistré. `git log -1` montre le titre et le corps : dans six mois, la présidente aura sa réponse. `git log --oneline` ne montre que le titre, qui fait 48 caractères.
+
+TODO(vérifier): le modèle en `#` sous le Git d'Ubuntu (WSL). Il a été relevé ici avec Git 2.54 sous macOS.
+
+</Exemple>
+
+### Une convention d'équipe : Conventional Commits
+
+Une équipe peut ajouter une règle de plus. La convention **Conventional Commits** décrit des messages de commit propres. Elle rend l'historique plus explicite et aide les outils automatiques[^conventional-commits]. Ce n'est pas une règle de Git : sa documentation conseille une forme, sans l'imposer[^git-commit-doc].
+
+Le titre prend la forme `type: description`. Une étendue facultative entre parenthèses peut préciser la partie touchée, comme `feat(parser):`. Le corps et le pied (des lignes d'information à la toute fin) restent facultatifs[^conventional-commits]. Deux types sont définis : `fix` pour un commit qui corrige un bogue, `feat` pour un commit qui ajoute une fonctionnalité[^conventional-commits]. D'autres types sont permis. Par exemple, la configuration `@commitlint/config-conventional` recommande `docs`, `test`, `refactor` ou `chore`[^conventional-commits].
+
+Pour le site de Kara, cela donne :
+
+```text
+fix: corrige le prix du beurre brut dans le catalogue
+feat: ajoute la page contact de la coopérative
+docs: complète le README avec les horaires du magasin
+```
+
+Garde les types en anglais : ce sont les mots de la convention, ceux que ses outils reconnaissent. La convention laisse la casse libre, mais demande d'être cohérent[^conventional-commits]. Et si ton commit mélange une correction et une nouvelle page ? La convention conseille alors de faire plusieurs commits, autant que possible[^conventional-commits]. Pro Git donne le même conseil, même sans convention : au moins un commit par problème, chacun avec un message utile[^pro-git-contribution].
+
+Tu n'es pas obligé de la suivre. La convention dit elle-même que tous les contributeurs ne doivent pas forcément l'utiliser. Un commit qui ne la respecte pas est simplement ignoré par les outils qui s'appuient sur elle[^conventional-commits]. Suis la règle de ton équipe : si le projet l'utilise, fais comme lui.
+
+<Note>
+
+Dans cette formation, à l'étape 0, tu peux écrire tes messages de commit en français. C'est la même règle que pour tes commentaires et ton README. À l'étape 1, README et commentaires passent à l'anglais : fais alors de même pour tes messages.
+
+</Note>
+
+### Corriger le dernier message : `git commit --amend`
+
+Une faute de frappe dans le titre, une ligne vide oubliée : cela arrive. Pro Git présente `git commit --amend` pour ce cas, ou pour un fichier oublié dans le dernier commit[^pro-git-annuler]. Sans `-m`, l'éditeur s'ouvre avec le message précédent déjà écrit. Tu le modifies, et ton nouveau texte remplace l'ancien[^pro-git-annuler]. Avec `-m "nouveau titre"`, Git ne part pas de l'ancien message[^git-commit-doc] : tout le message est remplacé, et un corps éventuel disparaît.
+
+Attention au mot « corriger ». En réalité, `--amend` ne répare pas le commit : il le remplace par un commit neuf. L'ancien n'apparaît plus dans l'historique[^pro-git-annuler]. Le nouveau commit a donc un autre identifiant. Autre point : la commande prend aussi le contenu de la staging area. Si rien n'y attend, seul le message change[^pro-git-annuler].
+
+C'est là que l'analogie de l'étiquette s'arrête. Ne corrige ainsi qu'un commit resté sur ton PC, pas encore envoyé en ligne. Corriger un commit déjà envoyé risque de créer des problèmes à tes collaborateurs[^pro-git-annuler]. La documentation de Git rappelle que c'est une réécriture de l'historique[^git-commit-doc]. Au chapitre 9, tu apprendras à envoyer tes commits sur GitHub : c'est faire un **push**. Après un push, laisse ton commit tel qu'il est. Pour modifier un commit plus ancien, il faut réécrire l'historique : tu le verras dans la leçon sur rebase.
+
+<Exemple titre="Exemple 3 : le piège de la ligne vide oubliée">
+
+Aïcha ajoute la page contact. Dans `nano`, elle écrit trois lignes, mais oublie la ligne vide après la première :
+
+```text
+Ajoute la page contact
+avec le numéro de la coopérative et l'adresse du
+magasin de Kara, demandée par la présidente
+```
+
+Elle enregistre, quitte, puis lance `git log --oneline`. Sortie relevée le 25 décembre 2026 :
+
+```text
+870af98 Ajoute la page contact avec le numéro de la coopérative et l'adresse du magasin de Kara, demandée par la présidente
+31e0bc4 Corrige le prix du beurre brut dans le catalogue
+1f9e022 Ajoute le catalogue des prix
+9dcad5c Ajoute le README du site
+```
+
+Sans ligne vide, Git a pris les trois lignes pour un seul titre. Il les a collées en une ligne géante. Le commit est encore sur son PC : elle lance `git commit --amend`. `nano` s'ouvre avec l'ancien message. Elle le remplace par celui-ci, avec la ligne vide :
+
+```text
+Ajoute la page contact de la coopérative
+
+La présidente veut que les clients trouvent le numéro de la
+coopérative et l'adresse du magasin de Kara.
+```
+
+Après l'enregistrement, Git affiche `[main 0c8ef07] Ajoute la page contact de la coopérative`. Puis `git log --oneline` donne (sortie relevée le 25 décembre 2026) :
+
+```text
+0c8ef07 Ajoute la page contact de la coopérative
+31e0bc4 Corrige le prix du beurre brut dans le catalogue
+1f9e022 Ajoute le catalogue des prix
+9dcad5c Ajoute le README du site
+```
+
+Le titre tient à nouveau sur une ligne courte. L'identifiant `870af98` a disparu de la liste : il est remplacé par `0c8ef07`, un nouveau commit.
+
+</Exemple>
+
+<Erreur titre="Aborting commit due to empty commit message.">
+
+**Symptôme :** tu lances `git commit` sans `-m`, `nano` s'ouvre, tu le refermes. Git répond `Aborting commit due to empty commit message.` (sortie relevée le 25 décembre 2026) et aucun commit n'est créé.
+
+**Cause :** tu n'as rien écrit en dehors des lignes en `#`. Git retire ces commentaires du message[^git-commit-doc], et le modèle annonce qu'un message vide annule le commit. Tes fichiers restent dans la staging area : rien n'est perdu.
+
+**Correction :** relance `git commit`. Écris ton titre sur la première ligne, sans `#` devant. Enregistre avec `Ctrl+O` puis `Entrée`, et quitte avec `Ctrl+X`.
+
+</Erreur>
+
+<Erreur titre="Après --amend, un fichier en trop est dans le commit">
+
+**Symptôme :** Koffi corrige la faute de « horraires » avec `git commit --amend -m "Ajoute les horaires du magasin de Kara"`. Git affiche `2 files changed` et `create mode 100644 brouillon.md`, alors qu'il voulait seulement changer le message.
+
+**Cause :** il avait fait `git add brouillon.md` un peu plus tôt. `--amend` prend la staging area dans le commit corrigé[^pro-git-annuler]. Avant la commande, `git status -s` montrait `A  brouillon.md`.
+
+**Correction :** lis toujours `git status -s` avant `--amend`. Si le brouillon est déjà entré, sors-le de la staging area avec `git rm --cached` (vu avec `.gitignore`), puis relance `git commit --amend`. Dans `nano`, garde le message tel quel : enregistre et quitte.
+
+```bash
+git rm --cached brouillon.md
+git commit --amend
+git status -s
+```
+
+Sortie relevée le 25 décembre 2026 :
+
+```text
+rm 'brouillon.md'
+[main e173d2a] Ajoute les horaires du magasin de Kara
+ Date: Fri Dec 25 14:06:40 2026 +0000
+ 1 file changed, 1 insertion(+)
+?? brouillon.md
+```
+
+Le commit ne contient plus qu'un fichier. `brouillon.md` est toujours sur ton disque, simplement non suivi (`??`).
+
+</Erreur>
+
+<MiniExercice id="messages-commit-1">
+
+Voici cinq titres de commit trouvés dans le dépôt de Kara :
+
+1. `modif`
+2. `Corrige le prix du savon dans le catalogue`
+3. `J'ai fait plein de trucs sur le site`
+4. `Ajoute la page contact de la coopérative`
+5. `update`
+
+Classe-les en utiles et inutiles, en une phrase de justification chacun. Ensuite, réécris le message complet du commit `modif`. Son diff passe le savon au karité de 600 à 650 FCFA. La raison : le prix du beurre de karité acheté aux productrices a augmenté. Écris le titre, la ligne vide et le corps.
+
+<Solution>
+
+Utiles : 2 et 4. Ils donnent un ordre (« Corrige », « Ajoute ») et nomment le sujet en moins de 50 caractères. Inutiles : 1 et 5, qui ne disent ni quoi ni pourquoi. Le 3 est inutile aussi : il est au passé, vague, et mélange sans doute plusieurs sujets en un commit.
+
+Une réécriture possible :
+
+```text
+Corrige le prix du savon au karité
+
+Le savon passe de 600 à 650 FCFA. Le beurre de karité acheté
+aux productrices coûte plus cher, et l'ancien prix ne couvrait
+plus la fabrication.
+```
+
+Le titre dit le quoi en 34 caractères. La ligne vide le sépare du corps. Le corps compare l'ancien prix au nouveau et donne la raison : c'est ce que le diff ne peut pas dire.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="messages-commit-2">
+
+Aïcha vient de faire un commit « Ajoute la page des horraires ». Il est seulement sur son PC, et `git status -s` n'affiche rien. Une heure plus tard, Koffi lui signale une autre faute. Elle est dans un commit envoyé sur GitHub la veille, avec un push. Pour chaque commit, que fait-elle ? Écris la commande s'il y en a une.
+
+<Solution>
+
+Pour le commit resté sur son PC, elle corrige le message :
+
+```bash
+git commit --amend -m "Ajoute la page des horaires"
+```
+
+La staging area est vide, donc seul le message change, et le commit est remplacé par un nouveau. Elle peut aussi lancer `git commit --amend` sans `-m` et corriger le mot dans `nano`.
+
+Pour le commit déjà envoyé, elle n'utilise pas `--amend`. Elle laisse la faute : c'est un petit défaut. Remplacer un commit partagé, au contraire, risque de gêner Koffi et le reste de l'équipe.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le diff montre ce qui a changé ; le message de commit dit de quoi il s'agit et pourquoi.
+- La forme conseillée : un titre court (50 caractères au plus), une ligne vide, puis un corps qui explique la raison.
+- `git commit` sans `-m` ouvre ton éditeur (`nano`) : les lignes en `#` sont retirées, et un message vide annule le commit.
+- Conventional Commits ajoute un type devant le titre (`feat:`, `fix:`, `docs:`) : c'est une convention d'équipe, pas une règle de Git.
+- `git commit --amend` remplace le dernier commit par un nouveau : utilise-le seulement s'il n'est pas encore partagé.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **Conventional Commits** | Commits Conventionnels | Convention qui place un type (`feat`, `fix`, `docs`…) devant le titre d'un message de commit, pour l'équipe et les outils automatiques | « kon-vèn-cheu-neul ko-mits » |
+| **message de commit** | *commit message* | Texte joint à un commit : un titre court, une ligne vide, puis un corps qui explique le pourquoi | — |
+| **push** | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » |
+
+</Vocabulaire>
+
+[^pro-git-contribution]: Scott Chacon et Ben Straub (Pro Git), [« Git - Contribution à un projet »](https://git-scm.com/book/fr/v2/Git-distribu%C3%A9-Contribution-%C3%A0-un-projet) (français), consultée le 25 décembre 2026.
+[^git-commit-doc]: Git Project, [« Git - git-commit Documentation »](https://git-scm.com/docs/git-commit) (anglais), consultée le 23 décembre 2026.
+[^pro-git-annuler]: Scott Chacon et Ben Straub (Pro Git), [« Git - Annuler des actions »](https://git-scm.com/book/fr/v2/Les-bases-de-Git-Annuler-des-actions) (français), consultée le 23 décembre 2026.
+[^conventional-commits]: Conventional Commits, [« Commits Conventionnels »](https://www.conventionalcommits.org/fr/v1.0.0/) (français), consultée le 25 décembre 2026.

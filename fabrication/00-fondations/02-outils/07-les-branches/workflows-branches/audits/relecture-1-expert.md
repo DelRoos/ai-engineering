@@ -1,0 +1,40 @@
+# Relecture expert (étape 8) — 0.2/workflows-branches — 25 décembre 2026
+
+Relecteur : sous-agent relecteur-expert sans le contexte de la rédaction.
+
+Relecture expert, leçon `workflows-branches` (module 0.2, chapitre 7), 25 décembre 2026. 2 bloquants, 8 majeurs, des mineurs.
+
+Fait : contenu.py --lecon : 0 bloquant, 1 alerte (TODO) ; sans --lecon : alerte 2 Erreur pour 3 attendues. sources.py : 0 bloquant, 6 alertes fait-sans-renvoi (fausses alertes). Commandes rejouées avec Git 2.54.0 dans un dépôt vierge : exemples 1 et 2, erreur cannot lock ref, correction et mini-exercice 2 identiques hors identifiants. Schéma rendu sur fond clair et sombre, 720 et 360 px.
+
+Bloquants
+- [bloquant] lecon.mdx:33 — « Dans Git, ce tronc s'appelle main depuis 2020 » est faux pour l'outil. Source f18 : « main for the Git community since 2020 » (usage de la communauté). Exécution : `GIT_CONFIG_GLOBAL=/dev/null git init` avec Git 2.54.0 affiche « Using 'master' as the name for the initial branch… will change to "main" in Git 3.0 ». Correction : « Dans la communauté Git, on l'appelle en général main depuis 2020 (avant : master) » ; ajouter que Git crée encore master si init.defaultBranch n'est pas réglé (leçon config-git). Explique aussi le master de la ligne 47.
+- [bloquant] lecon.mdx:24 et 29 — « Les étapes 1, 2, 4 et 5 se font pourtant sur ton PC » est faux pour GitHub flow selon GitHub (pages/c1bcc471de318489.txt, l. 305-343) : l'étape 2 dit « Commit and push your changes to your branch », l'étape 4 fusionne la pull request sur GitHub, l'étape 5 supprime la branche après cette fusion. La ligne 24 oublie le push. Correction : ajouter le push à l'étape 2 ; remplacer par « Tu peux t'entraîner aux étapes 1, 2, 4 et 5 sur ton PC, sans pull request ni push : créer et fusionner des branches ne parle à aucun serveur[^pro-git-workflows] ».
+
+Majeurs
+- [majeur] lecon.mdx:13 — « Les modèles connus partagent donc deux idées […] chaque tâche a sa propre branche, de courte durée » : généralisation contredite par les sources (Atlassian, pages/b90aebc18ba65e12.txt l. 1596 : Gitflow a « davantage de branches plus longues », branches « au long cours » ; f19 : une très petite équipe peut faire ses commits directement sur le tronc). Correction : réserver la seconde idée à GitHub flow et trunk-based, ou nuancer (« la plupart des modèles… ») ; écrire le « donc » comme une déduction.
+- [majeur] lecon.mdx:19, 179, 185 — Titre « GitHub flow : une branche courte par tâche » non sourcé (aucune durée chez GitHub) ; rend ambigu le cas 2 du mini-exercice 1 (branche « souvent ouverte une semaine », réponse attendue GitHub flow). Correction : « une branche par tâche » ; ajouter : GitHub flow ne fixe pas de durée, trunk-based en fixe une (deux jours).
+- [majeur] lecon.mdx:35 — « deux ou trois jours » puis « au-delà de deux jours » se contredisent ; tableau (l. 62) et vocabulaire (l. 236) disent « deux jours au plus ». f23 : « should only last a couple of days. Any longer than two days… ». Correction : « Une branche ne devrait durer que deux jours environ ; au-delà, elle risque… ».
+- [majeur] lecon.mdx:41 — « défend ce modèle contre tous les autres » dit plus que f21 (« instead of GitFlow and other branching models that feature multiple long-running branches ») ; la même page juge GitHub flow « quite similar » (f22) ; le renvoi [^tbd-accueil] est posé sur « Lis-le comme un avis d'expert » (jugement de la leçon). Correction : « défend ce modèle à la place de Git flow et des autres modèles à plusieurs branches longues[^tbd-accueil] », puis sans renvoi : « C'est un plaidoyer (la section s'appelle « Claims », affirmations), pas une comparaison neutre ».
+- [majeur] lecon.mdx:47, 61 — master arrive sans explication (Awa a réglé main ; le tableau dit « main et develop »). Correction : « master est l'ancien nom courant de main » (avec la correction de la ligne 33).
+- [majeur] lecon.mdx:139 — Le TODO repose sur une hypothèse dépassée : le journal parle de Git 2.43 / Ubuntu 24.04, or la formation installe Ubuntu 26.04.1 (00-fondations/00-preparer-son-pc/cours/03-installer-tes-outils.mdx:140), qui fournit Git 1:2.53.0-1ubuntu1 (packages.ubuntu.com/resolute/git, 25 décembre 2026) ; advice.refSyntax arrivé avec Git 2.45.0 ; « git config set advice.… » sans doute 2.47 (non confirmé). Correction : relever sous Ubuntu 26.04 et retirer le TODO, ou garder « selon ta version de Git, elles peuvent manquer ou changer » sans TODO ; corriger le doute du journal.
+- [majeur] Toute la leçon — Deux sujets (défaut 8) : modèles d'équipe (l. 1-71) et règles de syntaxe des noms (l. 73-77, exemple 2, erreur cannot lock ref, mini-exercice 2, dernière puce, environ 35 %) ; 1 995 mots pour 2 000 ; 2 Erreur sur 3 attendues ; les corrections feront dépasser. Correction proposée : couper en deux notions (décision du mainteneur) — voir la décision de l'intégrateur au point 4 du message.
+- [majeur] sources.yaml (source github-flow) — Licence CC BY 4.0 non prouvée par la page lue (pied de page : « All Docs are open source ») ; le README de github/docs confirme CC BY 4.0 (fichier LICENSE) et MIT pour le code (relevé le 25 décembre 2026). Correction : noter « CC BY 4.0 (README et LICENSE du dépôt github/docs, relevé le 25 décembre 2026) », ou lire cette page avec lire_page.py.
+
+Mineurs
+- [mineur] lecon.mdx:53 — Ajouter la fin de l'introduction Atlassian : « Ce billet présente Gitflow à des fins historiques » (pages/b90aebc18ba65e12.txt, l. 1592) ; « parfaitement adapté » vient de la traduction (la page anglaise dit « Gitflow can be used for… », pages/ba58099280d12e58.txt l. 1598). Choix de la leçon juste ; citation courte (tous droits réservés).
+- [mineur] lecon.mdx:37 — DORA cite trois pratiques (troisième : « Don't have code freezes… », pages/05bcf9bfa7be0b11.txt l. 117-121). Écrire « Parmi les pratiques que DORA associe à de meilleures performances, deux concernent les branches ».
+- [mineur] lecon.mdx:39 — « vérifie que chaque commit ne casse rien » dit plus que « have not broken the build » : « ne casse pas la construction du projet » ou « … que les tests passent ».
+- [mineur] lecon.mdx:11 — « Le programme DORA l'observe » → « Selon le programme DORA… ».
+- [mineur] lecon.mdx:15 — « la branche par défaut (main) ».
+- [mineur] lecon.mdx:47 — « prêt pour la production » : gloser « (la version que les utilisateurs ont devant eux) ».
+- [mineur] lecon.mdx:45-53 — Dire une fois « (écrit aussi Gitflow ; git-flow est aussi le nom de l'outil) ».
+- [mineur] lecon.mdx:186 — « son auteur le juge encore adapté » → « peut encore convenir » (f38, « may still be as good of a fit »).
+- [mineur] lecon.mdx:69 — « Même seule sur un projet » → « Même quand tu travailles sans équipe ».
+- [mineur] lecon.mdx:117, 139 — « une espace » → « un espace ».
+- [mineur] lecon.mdx:81 — Dire l'état de départ : « dans ton dépôt, sur main, avec un git status propre ».
+- [mineur] lecon.mdx:236 — Définition du vocabulaire : aligner sur le journal (commits directs inclus).
+- [mineur] assets/workflows-branches-schema.svg — Contraste du texte #7a8494 (≈ 3,8:1 sur blanc, 4,4:1 sur sombre, sous 4,5:1) ; le trait hotfix vers develop traverse main (x 600 à 630) ; conventions de nom mêlées (feature/… de l'outil git-flow et release-1.0, hotfix-1.0.1 de Driessen) : harmoniser ou le signaler ; la branche courte du haut part de x=200 sans point de commit : ajouter un point. Texte alternatif et desc justes.
+- [mineur] Glossaire proposé — Catégorie A et genres justes pour feature branch (la) et trunk-based development (le) ; topic branch défendable ; ajouter « trunk (le) » ; workflow à passer en 0.2 : juste.
+
+Points tranchés : Atlassian (suivre l'introduction, ajouter « à des fins historiques ») ; trunkbaseddevelopment.com = plaidoyer, déplacer le renvoi ; licence GitHub Docs exacte, à documenter ; longueur : deux sujets ; TODO levable (Ubuntu 26.04, Git 2.53).
+Non vérifié : sortie exacte avec Git 2.53.0 sous Ubuntu 26.04 ; version de « git config set advice.… » ; locale par défaut de WSL ; version de la licence CC BY-SA de nvie.com ; statut d'expert de Paul Hammant.

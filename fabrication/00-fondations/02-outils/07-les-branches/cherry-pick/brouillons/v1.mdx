@@ -1,0 +1,322 @@
+<Notion id="cherry-pick" titre="Récupérer un seul commit : cherry-pick">
+
+À Lomé, Koffi prépare la page catalogue du site de la coopérative de karité de Kara. Il travaille sur une branche nommée `catalogue`, qui compte déjà trois commits. En chemin, il remarque une erreur sur la page des prix. Le savon y est affiché à 500 FCFA au lieu de 600. Il la corrige tout de suite, dans un petit commit à part.
+
+Le soir, la présidente de la coopérative appelle. Des clients ont payé le mauvais prix. Elle veut la correction sur `main` dès aujourd'hui. Mais le catalogue est à moitié écrit : il ne doit pas encore arriver sur `main`.
+
+Une fusion ne convient pas ici. Fusionner la branche `catalogue` prendrait toutes ses modifications, catalogue inachevé compris[^pro-git-patchs]. Koffi veut un seul commit, celui du prix. Git a une commande pour ce cas précis.
+
+### L'idée : rejouer un seul changement ailleurs
+
+Un commit enregistre un changement : quelques lignes retirées, quelques lignes ajoutées. L'idée est de prendre ce changement, et lui seul, puis de l'appliquer sur une autre branche. On appelle cette opération un **cherry-pick** (en français : picorage, ou sélection de commit). Dans Git, `git cherry-pick` extrait le changement d'un commit existant. Il l'enregistre ensuite comme un nouveau commit, au bout de la branche où tu te trouves[^git-glossary].
+
+Le mot anglais veut dire « cueillir les cerises » : tu choisis un fruit précis sur l'arbre, pas la branche entière. Pro Git le juge très utile dans un cas précis. Une branche contient plusieurs commits, et tu veux n'en intégrer qu'un seul[^pro-git-maintenance]. Le cas de Koffi est typique. Un correctif urgent, fait au milieu d'une fonctionnalité, peut être repris directement sur la branche principale[^atlassian-cherry-pick].
+
+### Comment Git s'y prend, pas à pas
+
+1. Tu trouves le commit. Il te faut son hash, l'identifiant affiché par `git log`. Ici, une notation pratique aide : `main..catalogue`. Elle désigne les commits que l'on atteint depuis `catalogue`, sauf ceux que l'on atteint aussi depuis `main`[^git-revisions]. Avec `git log --oneline main..catalogue`, tu vois donc seulement les commits de la branche qui manquent à `main`.
+2. Tu te places sur la branche qui reçoit. Ici, c'est `main`, avec `git switch main`, comme dans la leçon sur les branches.
+3. Tu lances `git cherry-pick` suivi du hash. Git prend le changement apporté par ce commit : la différence avec le commit d'avant. Puis il essaie de l'appliquer sur la branche où tu te trouves[^pro-git-maintenance].
+4. Git enregistre un nouveau commit. Il crée un nouveau commit pour chaque commit repris[^git-cherry-pick-doc]. Le changement est le même, mais le hash est nouveau. Pro Git l'explique par la date d'application, qui n'est pas la même[^pro-git-maintenance].
+
+Le commit d'origine, lui, ne bouge pas. Lors de notre essai, `git log --oneline catalogue` affichait toujours `b52c2a8` après le cherry-pick.
+
+Une image aide à le retenir. Aïcha a un cahier de recettes. Tu recopies une seule recette dans le cahier de la coopérative. La recette est la même, mais elle est écrite sur une nouvelle page, avec un autre numéro. Le cahier d'Aïcha n'a pas changé. L'image a deux limites. D'abord, Git ne recopie pas le fichier entier, seulement les lignes changées. Ensuite, une recette peut renvoyer à une préparation d'une page précédente. Sans cette page, la recette ne marche plus. C'est le piège de l'erreur « modify/delete », plus bas.
+
+![Schéma : en haut, la branche main avec le commit 54fb8b0 puis un nouveau commit d4b8699 ; en bas, la branche catalogue avec trois commits 29c4158, b52c2a8 (marqué « correctif ») et 6ac2a60. Une flèche en pointillés marquée « cherry-pick : nouveau hash » part de b52c2a8 et arrive sur d4b8699. Les deux autres commits de catalogue ne vont pas sur main.](./assets/cherry-pick-schema.svg)
+
+Avant de lancer la commande, ton dossier de travail doit être propre. Aucune modification ne doit attendre hors d'un commit. C'est ce que demande la documentation[^git-cherry-pick-doc]. Commence donc par `git status`.
+
+<Exemple titre="Exemple 1 : reprendre le correctif du prix sur main">
+
+Koffi liste les commits de `catalogue` qui manquent à `main`, passe sur `main` et reprend le correctif. Les hash seront différents sur ta machine : remplace `b52c2a8` par celui que tu vois.
+
+```bash
+git log --oneline main..catalogue
+git switch main
+git cherry-pick b52c2a8
+git log --oneline
+ls
+```
+
+Sortie relevée le 25 décembre 2026, avec Git 2.54 :
+
+```text
+6ac2a60 Ajoute le savon au catalogue
+b52c2a8 Corrige le prix du savon : 600 FCFA
+29c4158 Commence la page catalogue
+Switched to branch 'main'
+[main d4b8699] Corrige le prix du savon : 600 FCFA
+ Date: Fri Dec 25 15:08:09 2026 +0100
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+d4b8699 Corrige le prix du savon : 600 FCFA
+54fb8b0 Ajoute l'accueil et la page des prix
+README.md
+prix.md
+```
+
+Le commit repris s'appelle maintenant `d4b8699`, et non plus `b52c2a8`, mais son message n'a pas changé. La ligne `Date:` montre la date du commit d'origine. Enfin, `ls` ne montre pas `catalogue.md` : le catalogue inachevé est resté sur sa branche.
+
+</Exemple>
+
+### Reprendre plusieurs commits d'un coup
+
+Tu peux donner plusieurs hash à la même commande. Git applique le changement de chacun et crée un nouveau commit par commit nommé[^git-cherry-pick-doc]. Par défaut, il ne prend pas les commits situés entre eux : seuls ceux que tu nommes sont repris[^git-cherry-pick-doc].
+
+Écris les hash du plus ancien au plus récent. Le second changement peut s'appuyer sur le premier : dans le désordre, il risque de ne pas s'appliquer.
+
+<Exemple titre="Exemple 2 : deux corrections sans la page inachevée">
+
+Sur sa branche `contact`, Aïcha a fait trois commits. Elle veut les deux corrections sur `main`, mais pas la page contact, encore vide.
+
+```bash
+git log --oneline main..contact
+git switch main
+git cherry-pick c7eef04 29ea2a0
+git log --oneline
+```
+
+Sortie relevée le 25 décembre 2026, avec Git 2.54 :
+
+```text
+29ea2a0 Écrit « kilogramme » en entier
+582093f Ajoute la page contact (brouillon)
+c7eef04 Précise le nom de la ville dans l'accueil
+Switched to branch 'main'
+[main 9ed1021] Précise le nom de la ville dans l'accueil
+ Date: Fri Dec 25 15:08:22 2026 +0100
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+[main ff82ff5] Écrit « kilogramme » en entier
+ Date: Fri Dec 25 15:08:23 2026 +0100
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+ff82ff5 Écrit « kilogramme » en entier
+9ed1021 Précise le nom de la ville dans l'accueil
+d4b8699 Corrige le prix du savon : 600 FCFA
+54fb8b0 Ajoute l'accueil et la page des prix
+```
+
+Git a créé deux nouveaux commits, dans l'ordre où Aïcha a écrit les hash. Le commit `582093f`, au milieu, n'a pas été repris.
+
+</Exemple>
+
+### Garder la trace de l'origine : l'option `-x`
+
+Après un cherry-pick, rien n'indique d'où vient le nouveau commit. L'option `-x` ajoute une ligne à la fin du message, qui nomme le commit d'origine[^git-cherry-pick-doc].
+
+Cette trace n'est pas toujours utile. La documentation la déconseille quand tu reprends un commit de ta branche privée. La personne qui reçoit le commit n'en tire rien. Elle peut servir entre deux branches que d'autres personnes voient. Par exemple, quand tu reportes un correctif sur la branche d'une ancienne version[^git-cherry-pick-doc].
+
+Imagine que l'équipe garde une branche `version-1` pour le site déjà livré. Koffi y reporte le correctif du savon, avec la trace :
+
+```bash
+git switch version-1
+git cherry-pick -x d4b8699
+git log -1
+```
+
+Extrait de la sortie, relevée le 25 décembre 2026 :
+
+```text
+commit 9b3dd46e5b149bf25baf8d378d5b54d5254fa9af
+Author: Koffi Mensah <koffi@example.com>
+Date:   Fri Dec 25 15:08:09 2026 +0100
+
+    Corrige le prix du savon : 600 FCFA
+    
+    (cherry picked from commit d4b8699c171a0b7d52e9f23b98cf81840f2b564f)
+```
+
+La dernière ligne donne le hash complet du commit d'origine. La documentation précise que cette ligne n'est ajoutée qu'en l'absence de conflit[^git-cherry-pick-doc]. Pourtant, avec Git 2.54, elle était présente après un conflit résolu. Vérifie donc ton message avec `git log -1`.
+
+### Quand le changement ne s'applique pas : le conflit
+
+Le changement repris peut toucher une ligne déjà modifiée sur la branche qui reçoit. Git ne sait alors pas quelle version garder : c'est un conflit, comme dans la leçon sur les conflits. Git s'arrête au milieu du cherry-pick. La branche et HEAD, le repère de Git qui indique où tu te trouves, restent sur le dernier commit réussi[^git-cherry-pick-doc]. Les fichiers sans problème sont déjà mis à jour[^git-cherry-pick-doc]. Les fichiers en conflit contiennent la description du conflit, entre les marqueurs habituels `<<<<<<<` et `>>>>>>>`[^git-cherry-pick-doc].
+
+Tu as alors deux sorties. Soit tu résous le conflit, tu fais `git add` sur le fichier, puis `git cherry-pick --continue`[^git-cherry-pick-doc]. Soit tu abandonnes avec `git cherry-pick --abort` : Git revient à l'état d'avant le cherry-pick[^git-cherry-pick-doc]. Dans l'exemple de la documentation, il garde aussi les modifications locales de ton dossier de travail[^git-cherry-pick-doc]. Une troisième option, `--skip`, saute le commit en cours et passe aux suivants[^git-cherry-pick-doc]. Elle est utile quand tu reprends plusieurs commits : les suivants sont quand même repris.
+
+<Exemple titre="Exemple 3 : un nouveau prix qui entre en conflit">
+
+Sur `catalogue`, Koffi passe le prix du beurre de 2 500 à 2 700 FCFA (commit `4b0f4ff`). Mais sur `main`, Aïcha a déjà modifié la même ligne pour écrire « kilogramme ». Koffi reprend le commit sur `main`, puis regarde l'état.
+
+```bash
+git switch main
+git cherry-pick 4b0f4ff
+git status
+cat prix.md
+```
+
+Sortie relevée le 25 décembre 2026, avec Git 2.54 :
+
+```text
+Switched to branch 'main'
+Auto-merging prix.md
+CONFLICT (content): Merge conflict in prix.md
+error: could not apply 4b0f4ff... Nouveau prix du beurre : 2 700 FCFA
+hint: After resolving the conflicts, mark them with
+hint: "git add/rm <pathspec>", then run
+hint: "git cherry-pick --continue".
+hint: You can instead skip this commit with "git cherry-pick --skip".
+hint: To abort and get back to the state before "git cherry-pick",
+hint: run "git cherry-pick --abort".
+hint: Disable this message with "git config set advice.mergeConflict false"
+On branch main
+You are currently cherry-picking commit 4b0f4ff.
+  (fix conflicts and run "git cherry-pick --continue")
+  (use "git cherry-pick --skip" to skip this patch)
+  (use "git cherry-pick --abort" to cancel the cherry-pick operation)
+
+Unmerged paths:
+  (use "git add <file>..." to mark resolution)
+	both modified:   prix.md
+
+no changes added to commit (use "git add" and/or "git commit -a")
+# Nos prix
+
+<<<<<<< HEAD
+Beurre de karité brut : 2 500 FCFA le kilogramme
+=======
+Beurre de karité brut : 2 700 FCFA le kilo
+>>>>>>> 4b0f4ff (Nouveau prix du beurre : 2 700 FCFA)
+Savon au karité : 600 FCFA le pain
+```
+
+Les lignes `hint:` rappellent les trois sorties possibles. Avec une autre version de Git, leur texte peut un peu changer. Koffi garde les deux idées : le nouveau prix et le mot « kilogramme ». Il ouvre `prix.md` avec nano et remplace les cinq lignes du conflit par une seule :
+
+```text
+Beurre de karité brut : 2 700 FCFA le kilogramme
+```
+
+Il enregistre, puis termine :
+
+```bash
+git add prix.md
+git cherry-pick --continue
+```
+
+Git ouvre alors ton éditeur avec le message du commit, et affiche `hint: Waiting for your editor to close the file...`. Garde le message tel quel, enregistre et quitte (dans nano : `Ctrl+O`, `Entrée`, puis `Ctrl+X`). Sortie relevée le 25 décembre 2026 :
+
+```text
+[main 0403947] Nouveau prix du beurre : 2 700 FCFA
+ Date: Fri Dec 25 15:08:48 2026 +0100
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+```
+
+Si Koffi avait préféré abandonner, `git cherry-pick --abort` aurait suffi. Lors de notre essai, cette commande n'a rien affiché. Ensuite, `git status` répondait `nothing to commit, working tree clean`, et `prix.md` avait retrouvé son contenu d'avant.
+
+</Exemple>
+
+### Cherry-pick ou fusion ?
+
+Le cherry-pick est un outil pour les exceptions. Il ne doit pas remplacer une fusion ou un rebase[^atlassian-cherry-pick]. Il peut aussi créer des doublons, et on lui préfère souvent une fusion classique[^atlassian-cherry-pick].
+
+Voici un doublon, relevé le 25 décembre 2026 dans un petit dépôt d'essai. Koffi a repris le correctif du savon sur `main`. Plus tard, le catalogue est prêt, et il fusionne `catalogue` dans `main` avec `git merge catalogue`. Puis il lance `git log --oneline` :
+
+```text
+331385d Merge branch 'catalogue'
+036a3b1 Corrige le prix du savon : 600 FCFA
+1e5d801 Corrige le prix du savon : 600 FCFA
+aafd979 Ajoute la page des prix
+93bcc51 Commence la page catalogue
+```
+
+Le même changement apparaît deux fois, sous deux hash. Ici, la fusion s'est faite sans conflit, mais l'historique est plus difficile à lire.
+
+Pour choisir, pose-toi une question : est-ce que je veux toute la branche, ou seulement un ou deux commits ? Pour toute la branche, quand elle est prête, fusionne-la[^pro-git-patchs]. Pour rejouer toute une branche au bout de `main`, il y a le rebase. Pro Git le décrit d'ailleurs comme un cherry-pick automatisé[^pro-git-patchs]. Garde le cherry-pick pour un ou deux commits qui ne peuvent pas attendre.
+
+<Erreur titre="error: Your local changes to the following files would be overwritten by merge">
+
+**Symptôme :** tu lances `git cherry-pick 4b0f4ff` et Git répond (sortie relevée le 25 décembre 2026) :
+
+```text
+error: Your local changes to the following files would be overwritten by merge:
+	prix.md
+Please commit your changes or stash them before you merge.
+Aborting
+fatal: cherry-pick failed
+```
+
+**Cause :** tu as modifié `prix.md` sans faire de commit. Le changement repris toucherait ce fichier et écraserait ton travail. Git refuse donc, et ne change rien. Le dossier de travail doit être propre avant un cherry-pick[^git-cherry-pick-doc].
+
+**Correction :** regarde `git status`. Si ta modification compte, fais-en un commit. Si elle ne sert à rien, annule-la avec `git restore prix.md`. Puis relance le cherry-pick. La leçon sur `git stash` montre une troisième voie : mettre ton travail de côté.
+
+</Erreur>
+
+<Erreur titre="CONFLICT (modify/delete) sur un fichier qui n'existe pas sur main">
+
+**Symptôme :** Koffi tente de reprendre le commit `6ac2a60` (« Ajoute le savon au catalogue ») sur `main`. Git répond (début de la sortie relevée le 25 décembre 2026) :
+
+```text
+CONFLICT (modify/delete): catalogue.md deleted in HEAD and modified in 6ac2a60 (Ajoute le savon au catalogue).  Version 6ac2a60 (Ajoute le savon au catalogue) of catalogue.md left in tree.
+error: could not apply 6ac2a60... Ajoute le savon au catalogue
+```
+
+**Cause :** ce commit modifie `catalogue.md`. Or ce fichier a été créé par un commit plus ancien, `29c4158`, qui n'est pas sur `main`. Le cherry-pick ne reprend que le changement du commit nommé, pas ceux dont il dépend. C'est la recette qui renvoie à une page non recopiée.
+
+**Correction :** annule avec `git cherry-pick --abort`. Puis reprends aussi le commit qui crée le fichier, en premier : `git cherry-pick 29c4158 6ac2a60`. Lors de notre essai, les deux commits sont alors passés sans conflit. Tu as besoin de presque toute la branche ? Alors mieux vaut la fusionner quand elle sera prête.
+
+</Erreur>
+
+<MiniExercice id="cherry-pick-1">
+
+Aïcha travaille sur une branche `galerie`. Elle lance `git log --oneline main..galerie` et obtient (sortie relevée le 25 décembre 2026) :
+
+```text
+63ed352 Ajoute une photo à la galerie
+c3a5027 Corrige le nom de la coopérative dans l'accueil
+6d20d85 Commence la page galerie
+```
+
+Elle veut seulement la correction de l'accueil sur `main`, tout de suite. Écris les deux commandes à taper. Le commit obtenu sur `main` aura-t-il le hash `c3a5027` ? Que devient le commit `c3a5027` sur `galerie` ?
+
+<Solution>
+
+```bash
+git switch main
+git cherry-pick c3a5027
+```
+
+D'abord, elle se place sur la branche qui reçoit, `main`. Ensuite, elle nomme le seul commit à reprendre. Le nouveau commit aura le même message, mais un autre hash : lors de notre essai, Git a créé `cf40952`. Le commit `c3a5027` reste sur `galerie`, sans changement, avec les deux commits de la page galerie. Dans notre essai, Git a aussi affiché une ligne `Author: Aïcha Traoré`. Il garde ainsi l'auteur du commit d'origine.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="cherry-pick-2">
+
+Sur `main`, Aïcha lance `git cherry-pick a1b2c3d e4f5a6b` pour reprendre deux commits. Le premier passe. Sur le second, Git affiche `CONFLICT (content): Merge conflict in prix.md`.
+
+1. Écris les commandes qui terminent le cherry-pick, une fois le fichier corrigé.
+2. Elle préfère finalement tout annuler. Quelle commande tape-t-elle à la place ?
+3. Après le conflit, mais avant ta réponse à la question 1, sur quel commit se trouve `main` ?
+
+<Solution>
+
+1. Elle enregistre `prix.md` sans marqueurs, puis tape `git add prix.md` et `git cherry-pick --continue`. Dans l'éditeur qui s'ouvre, elle garde le message, enregistre et quitte.
+2. `git cherry-pick --abort`. Git revient à l'état d'avant toute l'opération : même le premier commit, déjà repris, disparaît de `main`. La documentation parle d'un retour à l'état d'avant la série de commits.
+3. `main` est sur le nouveau commit créé à partir de `a1b2c3d`, le dernier qui a réussi. Pendant un conflit, la branche et HEAD restent sur le dernier commit réussi.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git cherry-pick <hash>` rejoue le changement d'un commit sur la branche courante, dans un nouveau commit avec un nouveau hash.
+- Trouve le hash avec `git log --oneline main..<branche>`, puis place-toi sur la branche qui reçoit, avec un dossier de travail propre.
+- Plusieurs hash dans une commande, du plus ancien au plus récent : un nouveau commit pour chacun. `-x` ajoute la trace de l'origine, utile entre branches partagées.
+- En cas de conflit : résous, `git add`, puis `git cherry-pick --continue`. Ou `git cherry-pick --abort` pour revenir en arrière.
+- Pour récupérer toute une branche, fusionne-la. Le cherry-pick sert aux exceptions et peut créer des doublons.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **cherry-pick** | picorage, sélection de commit | Reprise du changement d'un commit précis, enregistré comme un nouveau commit sur la branche courante (`git cherry-pick <hash>`) | « tché-ri pik » |
+
+</Vocabulaire>
+
+[^pro-git-patchs]: Scott Chacon et Ben Straub (Pro Git), [« Git - Patchs »](https://git-scm.com/book/fr/v2/Commandes-Git-Patchs) (français), consultée le 25 décembre 2026.
+[^git-glossary]: Git Project, [« Git - gitglossary Documentation »](https://git-scm.com/docs/gitglossary) (anglais), consultée le 25 décembre 2026.
+[^pro-git-maintenance]: Scott Chacon et Ben Straub (Pro Git), [« Git - Maintenance d'un projet »](https://git-scm.com/book/fr/v2/Git-distribu%C3%A9-Maintenance-d%E2%80%99un-projet) (français), consultée le 25 décembre 2026.
+[^atlassian-cherry-pick]: Atlassian, [« Git Cherry Pick | Tutoriel Git d'Atlassian »](https://www.atlassian.com/fr/git/tutorials/cherry-pick) (français), consultée le 25 décembre 2026.
+[^git-revisions]: Git Project, [« Git - gitrevisions Documentation »](https://git-scm.com/docs/gitrevisions) (anglais), consultée le 25 décembre 2026.
+[^git-cherry-pick-doc]: Git Project, [« Git - git-cherry-pick Documentation »](https://git-scm.com/docs/git-cherry-pick) (anglais), consultée le 25 décembre 2026.

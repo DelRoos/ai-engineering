@@ -127,8 +127,8 @@ mise_a_jour: 2026-11-25
 | Markdown, README | A | `markdown` |
 | commit, staging area | A | `premier-commit` |
 | diff, log | A | `historique` |
-| branche (branch), merge | A | `branches` |
-| conflit (merge conflict) | A | `conflits` |
+| branche (branch) | B | `branches` |
+| merge conflict (conflit) | A | `conflits` |
 | remote, push, pull, clé SSH | A | `github` |
 | fork, pull request, GitHub Actions, CI | A | `fork-pr` |
 | joker (wildcard) | A | `jokers` |
@@ -197,7 +197,7 @@ mise_a_jour: 2026-11-25
 
 ## Circuit
 
-- [ ] 1. Fiche validée par le mainteneur — date :
+- [x] 1. Fiche validée par le mainteneur — date : 2026-12-25
 - [ ] 2. Solution et tests (passent sur solution, échouent sur starter) — date :
 - [ ] 3. Cours — date :
 - [ ] 4. Exercices (énoncés, indices, starters) — date :
@@ -210,7 +210,12 @@ mise_a_jour: 2026-11-25
 
 | Date | Étape | Fichier et ligne | Problème | Correction |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-25 | 8 (relecture expert, chapitre 7) | `fiche.md`, vocabulaire | « branche » classé A alors que `docs/glossaire.md` le classe B ; « merge » listé deux fois | « branche (branch) » passe en B ; « merge » ne reste que sur la ligne `fusionner` ; « conflit (merge conflict) » devient « merge conflict (conflit) », terme anglais d'abord comme les autres termes A (validé par le mainteneur) |
+| 2026-12-25 | 8 (relecture expert, chapitre 7) | 8 leçons de `cours/07-les-branches.mdx` (`fabrication/…/07-les-branches/*/audits/relecture-1-expert.md`) | Erreurs factuelles (sens de `HEAD` pendant un rebase, décorations `(HEAD -> main)` absentes, sources GitHub traduites par IA, date de `main` par défaut) | Corrigées par les rédacteurs, contrôles relancés à 0 bloquant, 0 alerte |
+| 2026-12-25 | 7 (relecture élève, chapitre 7) | `cours/07-les-branches.mdx` (`relecture-eleve-chapitre-7.md`) | 0 bloquant, 3 gênants, 12 mineurs ; 14/14 mini-exercices réussis | 14 points appliqués ; le point 15 (moins d'encadrés `Erreur`) refusé en partie : `consignes/chapitre.md` en demande 3 à 6 |
+| 2026-12-26 | 2 et 4 (exercices, chapitre 7) | `exercices/27` à `31` | ex29 à 87,6 s (limite 30 s) ; mutants survivants dans ex27 (sous-dossier sans `.git`), ex28 (échec de `git commit`), ex31 ; fuite de solution dans un indice de ex29 | Scènes de ex29 construites une fois puis copiées (25 s) ; 3 tests ajoutés ; indice réécrit ; mutants restants équivalents (journaux `journal-ex27.md` à `journal-ex31.md`) |
+| 2026-12-26 | 5 et 8 (QCM, chapitre 7) | `qcm/07-les-branches.yaml` (`audits/relecture-qcm-expert.md`) | 3 importants (q090, q091, q101), 7 mineurs, dont 8 scénarios trop proches des mini-exercices | Tout appliqué, 4 scénarios changés ; `qcm.py --valider` 0 bloquant, 0 alerte |
+| 2026-12-26 | 8 (test visuel, chapitre 6) | `cours/06-git-sur-ton-pc.mdx`, leçon 6.1 | Défilement horizontal sur téléphone : empreinte de 40 caractères en code dans une phrase | La phrase renvoie à la ligne `commit` de la sortie ; `visuel.py` 0 bloquant |
 
 ## Points à vérifier
 

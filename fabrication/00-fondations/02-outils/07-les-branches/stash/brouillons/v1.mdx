@@ -1,0 +1,263 @@
+<Notion id="stash" titre="Mettre ton travail de côté : git stash">
+
+À Lomé, Koffi travaille sur la branche `page-produits` du site de la coopérative de karité de Kara. Il ajoute l'huile de karité au fichier `catalogue.md`, mais la ligne n'est pas finie : il attend encore le prix exact. Son téléphone sonne. La présidente de la coopérative a vu une erreur sur le site en ligne. Le savon coûte maintenant 900 FCFA, pas 800. Il faut corriger la branche `main` tout de suite. (Les prix de cette leçon sont inventés pour l'exemple.)
+
+Koffi tape `git switch main`. Git refuse et lui parle de « stash ». Que faire de ce travail à moitié fini ?
+
+### Pourquoi Git refuse de changer de branche
+
+Changer de branche réécrit les fichiers de ton **working tree**. C'est le dossier du dépôt sur ton disque, celui que tu modifies dans VS Code. Git y met la version des fichiers de la branche visée[^doc-git-switch]. Imagine qu'un fichier modifié et non enregistré soit aussi différent sur l'autre branche. Git devrait alors écraser ton travail.
+
+Git préfère s'arrêter. Si tes modifications non enregistrées entrent en conflit avec la branche visée, il ne te laisse pas changer de branche[^pro-git-branches-bases]. La documentation de `git switch` précise la règle. Un working tree propre n'est pas exigé. Mais Git abandonne si le changement ferait perdre des changements locaux[^doc-git-switch].
+
+Retiens aussi le cas inverse. Si tes modifications ne gênent pas, Git change de branche, et elles restent dans le working tree[^doc-git-switch]. Elles se retrouvent alors sur `main`, au milieu de la correction urgente. Ce n'est pas mieux.
+
+Tu connais déjà deux sorties, et aucune n'est bonne ici. Tu pourrais faire un commit du travail inachevé, juste pour y revenir plus tard. C'est justement ce qu'on veut éviter : un commit d'un travail à moitié fait[^pro-git-remisage]. Tu pourrais aussi effacer tes modifications avec `git restore` (leçon « Revenir en arrière sans rien casser ») : tu perdrais ton travail. Git propose une troisième voie pour ce cas précis[^pro-git-branches-bases]. La documentation de Git cite d'ailleurs ce cas : tu es au milieu d'une tâche, et on exige une correction immédiate[^doc-git-stash].
+
+### Mettre de côté : git stash push
+
+Le **stash** (prononcé « stach ») est une pile où Git range tes modifications non enregistrées. Il garde l'état de tes fichiers modifiés et de ta staging area, pour que tu les remettes plus tard[^pro-git-remisage]. Le livre Pro Git en français parle de « remisage » : on range dans une remise, comme un local de rangement. Ce n'est pas une remise de prix.
+
+La commande est `git stash push`, avec un message facultatif après `-m`. Elle enregistre tes modifications locales dans une nouvelle entrée du stash. Puis elle remet le working tree et la staging area comme au dernier commit, `HEAD`[^doc-git-stash]. Ton dossier redevient propre : `git switch` ne trouve plus rien à écraser.
+
+Taper `git stash` tout seul revient à taper `git stash push`. Préfère pourtant la forme avec `-m`. Sans message, Git écrit seulement `WIP on page-produits`, suivi du dernier commit. Avec `-m`, tu donnes une description plus parlante[^doc-git-stash]. WIP veut dire *work in progress*, « travail en cours »[^atlassian-git-stash].
+
+Dans trois jours, « Huile de karite en cours » te dira plus qu'un identifiant. Tu verras peut-être `git stash save` dans de vieux tutoriels : cette forme est obsolète, remplacée par `push`[^doc-git-stash].
+
+Pense à un panier dans l'entrepôt de la coopérative. Koffi trie des noix de karité sur la table, et un client urgent arrive. Il range le tri en cours dans un panier étiqueté. Il pose le panier sur une étagère, la table est libre, il sert le client. Puis il reprend son panier et continue.
+
+Les paniers s'empilent sur l'étagère : le dernier posé est en haut. C'est pareil dans le stash.
+
+L'image a trois limites. Un vrai panier prend tout ce qui est sur la table. Par défaut, `git stash` laisse les fichiers que Git ne suit pas encore. Reprendre le panier peut gêner si la table a changé entre-temps : c'est le conflit, plus bas. Enfin, un panier jeté avec `drop` ne se ramasse pas comme dans une poubelle.
+
+![Schéma du stash, de haut en bas. En haut, le working tree contient catalogue.md modifié ; dans un cadre en pointillés, galerie.md, non suivi, reste là sauf avec l'option -u. Une flèche marquée git stash push -m descend vers la pile du stash, en bas : l'entrée numéro 0, la plus récente, en haut, et l'entrée numéro 1 dessous. Deux flèches remontent vers le working tree : pop applique et retire l'entrée, apply (en pointillés) applique et garde l'entrée. Sous la pile, drop supprime une entrée sans l'appliquer.](./assets/stash-schema.svg)
+
+### Lire la pile : git stash list
+
+`git stash list` affiche toutes tes entrées. Chacune porte un nom : `stash@{0}` est la plus récente, `stash@{1}` la précédente, et ainsi de suite[^doc-git-stash]. La ligne indique aussi la branche où tu étais au moment de la mise de côté[^doc-git-stash]. Elle montre ensuite ton message, comme dans les exemples plus bas.
+
+Attention, les numéros glissent. Quand tu ajoutes une entrée, elle devient `stash@{0}`, et l'ancienne `stash@{0}` devient `stash@{1}`. Relis donc `git stash list` avant de viser un numéro.
+
+### Reprendre ton travail : pop ou apply
+
+Tu as deux commandes pour remettre une entrée dans ton working tree :
+
+| Commande | Ce qu'elle fait | L'entrée après |
+| --- | --- | --- |
+| `git stash pop` | Applique l'entrée sur tes fichiers | Retirée de la pile |
+| `git stash apply` | Applique l'entrée sur tes fichiers | Gardée dans la pile |
+
+`pop` fait l'inverse de `push` : il retire une entrée de la pile et l'applique sur le working tree actuel[^doc-git-stash]. `apply` fait la même chose, mais garde l'entrée dans la pile[^doc-git-stash]. Sans nom d'entrée, les deux prennent `stash@{0}`[^doc-git-stash]. Pour une autre, donne son nom : `git stash apply stash@{1}`.
+
+Dans le cas courant, choisis `pop` : tu reprends ton travail et la pile reste courte. Choisis `apply` si tu veux garder une copie de secours, par exemple avant un essai risqué.
+
+Tu peux aussi appliquer une entrée sur une autre branche que celle de départ[^pro-git-remisage]. Un détail encore. Imagine que tu avais fait `git add` avant la mise de côté. Le fichier revient modifié, mais il n'est plus dans la staging area[^pro-git-remisage]. L'option `--index` demande à Git d'essayer de le remettre aussi dans la staging area[^pro-git-remisage].
+
+### Supprimer une entrée : git stash drop
+
+`git stash drop stash@{1}` supprime une seule entrée, sans l'appliquer[^doc-git-stash]. Sans nom, il supprime `stash@{0}`. Fais-le après un `apply`, quand tu n'as plus besoin de la copie.
+
+Sois prudent : une entrée supprimée par erreur ne se récupère pas avec les moyens de sécurité habituels de Git[^doc-git-stash]. Avant un `drop`, lis `git stash list` et vérifie le numéro.
+
+### Les fichiers non suivis restent sur place
+
+Par défaut, `git stash` ne garde que les fichiers que Git suit déjà ou qui sont dans la staging area[^pro-git-remisage]. Un nouveau fichier, jamais ajouté avec `git add`, est **untracked** (non suivi) : il reste dans ton working tree.
+
+L'option `-u` (`--include-untracked`) range aussi les fichiers non suivis, puis les retire du working tree[^doc-git-stash]. Les fichiers ignorés par `.gitignore` restent pourtant en place ; seule l'option `-a` (`--all`) les prendrait aussi[^pro-git-remisage]. Tu n'en as pas besoin ici.
+
+<Exemple titre="Exemple 1 : la correction urgente">
+
+Koffi est sur `page-produits`, avec `catalogue.md` modifié. Il essaie de changer de branche.
+
+```bash
+git status -s
+git switch main
+```
+
+Sortie relevée le 25 décembre 2026, avec Git 2.54. Si ta version de Git est plus ancienne, quelques mots du message peuvent changer :
+
+```text
+ M catalogue.md
+error: Your local changes to the following files would be overwritten by checkout:
+	catalogue.md
+Please commit your changes or stash them before you switch branches.
+Aborting
+```
+
+Git refuse, car `catalogue.md` est aussi différent sur `main`. Le message propose lui-même la solution : faire un commit ou un stash. Koffi met son travail de côté, corrige `main`, puis revient. La commande `sed -i` remplace le prix dans le fichier ; tu peux aussi le corriger dans VS Code.
+
+```bash
+git stash push -m "Huile de karite en cours"
+git status -s
+git stash list
+git switch main
+sed -i 's/800 FCFA/900 FCFA/' catalogue.md
+git add catalogue.md
+git commit -m "Correction du prix du savon"
+git switch page-produits
+git stash pop
+```
+
+Sortie relevée le 25 décembre 2026 :
+
+```text
+Saved working directory and index state On page-produits: Huile de karite en cours
+stash@{0}: On page-produits: Huile de karite en cours
+Switched to branch 'main'
+[main c1fde7d] Correction du prix du savon
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+Switched to branch 'page-produits'
+On branch page-produits
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   catalogue.md
+
+no changes added to commit (use "git add" and/or "git commit -a")
+Dropped refs/stash@{0} (f72c2a3b7b993e1d16154c9554aab604731e21ee)
+```
+
+Après `push`, `git status -s` n'affiche rien : le working tree est propre. `git stash list` montre une entrée, avec la branche et le message. `git switch main` passe alors sans erreur. À la fin, `pop` remet `catalogue.md` modifié et retire l'entrée (`Dropped`). Les identifiants `c1fde7d` et `f72c2a3…` seront différents chez toi. La correction du savon reste sur `main`. Pour l'avoir aussi sur ta branche, reprends la leçon « Fusionner deux branches ».
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : deux entrées, un fichier non suivi, apply et drop">
+
+Koffi crée maintenant `galerie.md`, un nouveau fichier pour les photos. Il fait deux mises de côté, puis reprend seulement la première.
+
+```bash
+echo "Photos du marche de Kara" > galerie.md
+git status -s
+git stash push -m "Huile de karite en cours"
+git status -s
+git stash push -u -m "Galerie photos"
+git status -s
+git stash list
+git stash apply stash@{1}
+git stash list
+git stash drop stash@{1}
+git stash list
+```
+
+Sortie relevée le 25 décembre 2026 :
+
+```text
+ M catalogue.md
+?? galerie.md
+Saved working directory and index state On page-produits: Huile de karite en cours
+?? galerie.md
+Saved working directory and index state On page-produits: Galerie photos
+stash@{0}: On page-produits: Galerie photos
+stash@{1}: On page-produits: Huile de karite en cours
+On branch page-produits
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   catalogue.md
+
+no changes added to commit (use "git add" and/or "git commit -a")
+stash@{0}: On page-produits: Galerie photos
+stash@{1}: On page-produits: Huile de karite en cours
+Dropped stash@{1} (9ef01c55374fa03c902061e9967230b7727e1b50)
+stash@{0}: On page-produits: Galerie photos
+```
+
+Lis la sortie dans l'ordre. Le premier `push` range `catalogue.md`, mais `?? galerie.md` reste : c'est un fichier non suivi. Le second `push`, avec `-u`, le range aussi, et `git status -s` devient vide. La nouvelle entrée prend la place `stash@{0}`, et l'huile glisse en `stash@{1}`. Après `apply`, la liste a toujours deux lignes. Le `drop` retire ensuite `stash@{1}`, et il reste la galerie.
+
+</Exemple>
+
+<Erreur titre="Le nouveau fichier est resté, et il te suit sur main">
+
+**Symptôme :** Aïcha crée `galerie.md` sur sa branche `page-galerie`, puis tape `git stash`. Git répond `No local changes to save`. Elle passe sur `main`, et `git status -s` y affiche `?? galerie.md` (sortie relevée le 25 décembre 2026). Si elle tape `git add .`, son fichier inachevé partira dans le commit urgent.
+
+**Cause :** `galerie.md` n'est pas suivi. Par défaut, `git stash` ne garde que les fichiers suivis ou déjà dans la staging area[^pro-git-remisage]. Il n'avait donc rien à ranger.
+
+**Correction :** Reviens sur ta branche et ajoute `-u`. Ensuite, vérifie que `git status -s` n'affiche rien avant de changer de branche :
+
+```bash
+git switch page-galerie
+git stash push -u -m "Galerie en cours"
+git status -s
+```
+
+</Erreur>
+
+<Erreur titre="git stash pop annonce un CONFLICT">
+
+**Symptôme :** Koffi avait mis de côté un nouveau prix de pommade, 1 700 FCFA. Pendant ce temps, il a fait un commit qui change la même ligne. Il y a mis le prix fixé par la présidente : 1 600 FCFA. Au `git stash pop`, Git affiche ceci (extrait de la sortie relevée le 25 décembre 2026) :
+
+```text
+Auto-merging catalogue.md
+CONFLICT (content): Merge conflict in catalogue.md
+…
+The stash entry is kept in case you need it again.
+```
+
+**Cause :** L'entrée touche un fichier modifié depuis la mise de côté. Git signale alors un conflit à résoudre[^pro-git-remisage]. Dans ce cas, `pop` ne retire pas l'entrée de la pile[^doc-git-stash].
+
+**Correction :** Ouvre `catalogue.md`. Garde la bonne ligne et efface les marqueurs `<<<<<<<`, `=======` et `>>>>>>>`, comme dans la leçon sur les conflits. Ici, Git nomme les deux côtés `Updated upstream` (ton commit) et `Stashed changes` (l'entrée). Puis marque le fichier comme résolu et supprime toi-même l'entrée, que `pop` a gardée[^doc-git-stash] :
+
+```bash
+git add catalogue.md
+git stash drop
+```
+
+</Erreur>
+
+<MiniExercice id="stash-1">
+
+Aïcha a deux entrées dans son stash. Elle tape `git stash apply`, puis `git stash list`. Combien de lignes voit-elle ? Quelle entrée a été appliquée ? Quelle commande doit-elle taper ensuite pour arriver au même résultat qu'un `git stash pop` ?
+
+<Solution>
+
+Elle voit encore deux lignes : `apply` applique l'entrée mais la garde dans la pile. Sans nom, c'est `stash@{0}`, la plus récente, qui a été appliquée.
+
+Pour arriver au même résultat qu'un `pop`, elle supprime ensuite cette entrée avec `git stash drop`. Sans nom, `drop` vise aussi `stash@{0}`. Après, `git stash list` n'affiche plus qu'une ligne.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="stash-2">
+
+Sur la branche `page-contact`, Aïcha a modifié `contact.md`, un fichier déjà suivi. Elle a aussi créé `horaires.md`, jamais ajouté avec `git add`. Une urgence l'appelle sur `main`. Écris les commandes dans l'ordre. Elle met tout son travail de côté avec un message. Elle vérifie que le working tree est propre. Elle passe sur `main`, puis revient et reprend son travail. Ne compte pas la correction sur `main`.
+
+<Solution>
+
+```bash
+git stash push -u -m "Contact et horaires en cours"
+git status -s
+git switch main
+git switch page-contact
+git stash pop
+```
+
+Raisonnement : `horaires.md` n'est pas suivi, donc il faut `-u`, sinon il resterait et suivrait Aïcha sur `main`. Le `git status -s` doit être vide avant le `git switch`. À la fin, `pop` remet les deux fichiers et retire l'entrée. Un nouveau `git status -s` affiche alors `M contact.md` et `?? horaires.md`. Avec `apply` au lieu de `pop`, le résultat sur les fichiers serait le même, mais il faudrait ensuite un `git stash drop`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git stash push -m "message"` met de côté les modifications des fichiers suivis et rend le working tree propre.
+- `git stash list` montre la pile : `stash@{0}` est l'entrée la plus récente.
+- `pop` applique l'entrée et la retire ; `apply` l'applique et la garde ; `drop` la supprime sans retour.
+- Un fichier non suivi reste sur place, sauf avec `-u` : vérifie `git status -s` avant `git switch`.
+- Si `pop` produit un conflit, l'entrée reste : résous, `git add`, puis `git stash drop`.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **stash** | remisage, remise (Pro Git en français) | Pile où Git met de côté les modifications non enregistrées pour les réappliquer plus tard (`git stash push`, `pop`, `apply`) | « stach » |
+| **untracked** | non suivi | État d'un nouveau fichier que Git voit sur le disque mais n'a encore jamais enregistré | « eun-trakt » |
+| **working tree** | répertoire de travail, *working directory* | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » |
+
+</Vocabulaire>
+
+[^pro-git-branches-bases]: Scott Chacon et Ben Straub (Pro Git), [« Git - Branches et fusions : les bases »](https://git-scm.com/book/fr/v2/Les-branches-avec-Git-Branches-et-fusions%C2%A0%3A-les-bases) (français), consultée le 25 décembre 2026.
+[^doc-git-switch]: Git Project, [« Git - git-switch Documentation »](https://git-scm.com/docs/git-switch) (anglais), consultée le 25 décembre 2026.
+[^pro-git-remisage]: Scott Chacon et Ben Straub (Pro Git), [« Git - Remisage et nettoyage »](https://git-scm.com/book/fr/v2/Utilitaires-Git-Remisage-et-nettoyage) (français), consultée le 25 décembre 2026.
+[^atlassian-git-stash]: Atlassian, [« Git stash - Saving Changes »](https://www.atlassian.com/git/tutorials/saving-changes/git-stash) (anglais), consultée le 25 décembre 2026.
+[^doc-git-stash]: Git Project, [« Git - git-stash Documentation »](https://git-scm.com/docs/git-stash) (anglais), consultée le 25 décembre 2026.

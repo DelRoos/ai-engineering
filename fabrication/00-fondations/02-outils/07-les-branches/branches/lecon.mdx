@@ -1,0 +1,315 @@
+<Notion id="branches" titre="Travailler sur une branche">
+
+À Lomé, Koffi et Aïcha font avancer le site de la coopérative de karité de Kara. Chaque matin, la présidente relit la version propre du site sur le PC de la coopérative, dans la branche `main`. Aïcha veut préparer une page de commandes. Cette page n'est pas finie, et ses prix ne sont pas encore validés. Pendant ce temps, Koffi doit corriger le catalogue. Comment Aïcha peut-elle faire des commits sur son brouillon sans que la présidente le voie, et sans gêner Koffi ?
+
+Une idée naïve serait de copier tout le dossier dans `karite-kara-essai/`. Tu retrouverais alors le désordre des copies manuelles que Git devait justement remplacer. Git propose mieux : la **branche** (*branch*). Créer une branche, c'est s'écarter de la ligne principale du projet pour continuer à travailler sans la toucher[^pro-git-branches-bref]. Tu connais déjà une branche : `main`, que Git crée dans chaque nouveau dépôt grâce au réglage `init.defaultBranch` (leçon « Configurer Git »).
+
+### Une branche est un simple pointeur
+
+Regarde d'abord comment Git range l'historique. Chaque nouveau commit garde un lien vers le commit juste avant lui, son parent. L'historique forme donc une chaîne de commits, du plus ancien au plus récent[^pro-git-branches-bref].
+
+Une branche n'est pas une copie de cette chaîne. C'est un pointeur léger et déplaçable vers un commit. Un pointeur, ici, est une simple étiquette qui dit : « regarde ce commit-là ». Concrètement, Git range chaque branche dans un petit fichier. Ce fichier contient seulement les 40 caractères du hash du commit visé[^pro-git-branches-bref].
+
+C'est pourquoi une branche ne coûte presque rien à créer ni à détruire. La plupart des autres gestionnaires de versions copient tous les fichiers du projet dans un second dossier. Selon la taille du projet, cela peut durer plusieurs secondes, voire quelques minutes ; avec Git, c'est instantané[^pro-git-branches-bref].
+
+À chaque nouveau commit, la branche où tu travailles avance d'elle-même vers ce commit. Et `main` n'a rien de spécial. Elle est identique aux autres branches : elle existe seulement parce que `git init` crée une branche par défaut[^pro-git-branches-bref].
+
+### HEAD : sur quelle branche es-tu ?
+
+Avec plusieurs branches, Git doit savoir laquelle faire avancer. Il garde pour cela un pointeur spécial, HEAD (prononcer « hèd »), que tu as croisé au chapitre 6. Plus précisément, HEAD pointe vers la branche locale où tu te trouves[^pro-git-branches-bref]. La chaîne complète est donc : HEAD désigne une branche, et cette branche désigne un commit.
+
+La commande `git branch`, lancée sans argument, liste les branches du dépôt. Une étoile `*` marque la branche courante, celle où se trouve HEAD[^pro-git-gestion-branches]. Dans ton terminal, cette ligne apparaît aussi en vert[^git-branch-doc].
+
+### Créer une branche et changer de branche
+
+Trois commandes suffisent pour commencer :
+
+- `git branch page-commandes` crée un nouveau pointeur vers le commit courant[^pro-git-branches-bref]. Attention : elle ne te fait pas basculer dessus, et tu restes sur `main`[^git-branch-doc].
+- `git switch page-commandes` bascule sur la branche. Git déplace HEAD vers elle[^pro-git-branches-bref]. Il met aussi à jour les fichiers du dossier et la staging area. Tes prochains commits s'ajouteront au bout de cette branche[^git-switch-doc].
+- `git switch -c page-commandes` fait les deux à la fois : il crée la branche, puis bascule dessus. Le `-c` vient de *create* (créer), et `--create` marche aussi[^pro-git-branches-bref].
+
+Une quatrième commande rend service : `git switch -` te ramène sur la branche précédente. On s'en sert pour passer vite d'une branche à l'autre, ou pour annuler un changement de branche fait par erreur[^git-switch-doc].
+
+Deux branches ne peuvent pas porter le même nom. Par défaut, `git branch` refuse de modifier une branche qui existe déjà[^git-branch-doc]. Si tu relances `git branch page-commandes`, Git répond `fatal: a branch named 'page-commandes' already exists` (sortie relevée le 25 décembre 2026).
+
+<Note>
+
+Tu croiseras encore `git checkout page-commandes` et `git checkout -b page-commandes`, l'ancienne façon de faire. `git checkout -b` crée une branche et bascule dessus, comme `git switch -c`[^git-checkout-doc]. Mais `git checkout` restaure aussi des fichiers. Git 2.23 a donc séparé ces deux rôles entre `git switch` et `git restore`[^git-relnotes-2-23].
+
+</Note>
+
+### Un commit ne fait avancer que la branche courante
+
+Voici le cœur de la leçon. Quand tu fais un commit, Git met à jour le pointeur de la branche courante[^pro-git-gestion-branches]. Les autres branches restent sur leur commit[^pro-git-branches-bref]. Pendant qu'Aïcha fait des commits sur `page-commandes`, le pointeur `main` ne bouge donc pas. La présidente continue de lire exactement la même version.
+
+Pour le vérifier, il faut voir toutes les branches. Par défaut, `git log` ne montre que l'historique de la branche où tu es. Pour voir toutes les branches, ajoute l'option `--all`. Pour voir l'historique d'une seule autre branche, donne son nom : `git log page-commandes`[^pro-git-branches-bref].
+
+La commande la plus parlante est `git log --oneline --decorate --all --graph`. Elle affiche les commits, la position de chaque branche et l'endroit où l'historique se sépare[^pro-git-branches-bref]. Dans ton terminal, Git écrit déjà le nom des branches à côté des commits. L'option `--decorate` le demande toujours, même quand la sortie part dans un fichier ou dans un pipe[^git-log-doc]. Dans la sortie, `HEAD -> page-commandes` se lit : « HEAD pointe vers la branche `page-commandes` ».
+
+Changer de branche change aussi ton dossier. Quand tu reviens sur `main`, Git remet les fichiers du dossier dans l'état du commit pointé par `main`[^pro-git-branches-bref]. Un fichier créé sur `page-commandes` disparaît donc de ton dossier. Il n'est pas perdu : il est enregistré dans un commit de sa branche, et il revient quand tu y retournes.
+
+Ce remplacement de fichiers a une conséquence. Tu peux changer de branche avec des modifications non enregistrées dans un commit. Dans ce cas, la modification te suit sur l'autre branche. Tant qu'elle n'est pas dans un commit, elle n'appartient à aucune branche. Mais Git annule le changement de branche si tu risques de perdre ces modifications locales[^git-switch-doc]. Autrement dit, Git refuse de basculer quand il ne peut pas le faire proprement[^pro-git-branches-bref].
+
+### L'analogie des marque-pages
+
+Reprends le grand cahier de caisse de la coopérative, vu avec les tags. Chaque page écrite est un commit. Chaque trésorière a son propre marque-page, posé sur la dernière page qu'elle a écrite. Un ruban, accroché à un seul marque-page, indique qui écrit en ce moment : c'est HEAD. Quand on écrit une nouvelle page, seul le marque-page au ruban avance.
+
+L'analogie a deux limites. Dans un cahier, les pages se suivent sur une seule ligne. Dans Git, deux commits peuvent avoir le même parent : l'historique se sépare en deux lignes, comme dans l'exemple 2. Et un tag est un marque-page collé, qui ne bouge plus.
+
+![Schéma de l'historique de l'exemple 2 avant le commit de Koffi : quatre commits en ligne, du plus ancien à gauche au plus récent à droite, chacun relié à son parent. L'étiquette main pointe vers le deuxième commit et n'a pas bougé. L'étiquette page-commandes pointe vers le quatrième. HEAD pointe vers l'étiquette page-commandes, qui est donc la branche courante.](./assets/branches-schema.svg)
+
+### Renommer et supprimer une branche
+
+Pour renommer une branche, utilise `git branch -m ancien-nom nouveau-nom` (`-m` vient de *move*). L'ancien nom est facultatif dans la syntaxe : sans lui, Git renomme la branche courante, comme le montre l'exemple 3. Si le nouveau nom existe déjà, Git refuse, sauf avec `-M`, qui force[^git-branch-doc]. Ce renommage ne touche que ton PC pour l'instant. Quand tu partageras ton dépôt en ligne (chapitre 9), ne renomme pas une branche que d'autres utilisent encore[^pro-git-gestion-branches].
+
+Pour supprimer une branche, utilise `git branch -d nom` (`-d` vient de *delete*). Git accepte seulement si tous les commits de la branche sont déjà intégrés ailleurs. Ta branche ne suit encore aucune autre branche : tu verras au chapitre 9 comment elle suit sa copie en ligne. Dans ce cas, « ailleurs » veut dire : dans la branche courante, HEAD[^git-branch-doc]. Une branche dont le travail est déjà intégré peut en général être supprimée sans risque[^pro-git-gestion-branches]. Git refuse aussi de supprimer la branche où tu te trouves. Son message cite alors ton dossier de travail (*worktree*) : bascule d'abord sur `main`.
+
+Si la branche contient des commits intégrés nulle part, `git branch -d` échoue[^pro-git-gestion-branches]. Ce refus te protège. L'option `-D` force la suppression, quel que soit l'état de la branche[^git-branch-doc]. Ses commits ne sont alors plus accessibles par un nom de branche. Git affiche pourtant le hash de son dernier commit, comme `was b96d29e` dans l'exemple 3. Tant que tu l'as sous les yeux, `git branch essai-couleurs b96d29e` recrée la branche sur ce commit[^git-branch-doc]. Intégrer une branche dans une autre s'appelle une fusion : c'est le sujet de la leçon suivante, « Fusionner deux branches ».
+
+<Attention>
+
+Avant un `git branch -D`, liste ce que tu vas perdre avec `git log --oneline main..nom-de-la-branche`. Les deux points veulent dire : les commits de la branche qui ne sont pas dans `main`[^git-log-doc]. Ne force la suppression que si aucun ne te sert plus.
+
+</Attention>
+
+<Exemple titre="Exemple 1 : créer la branche page-commandes et basculer dessus">
+
+Prépare d'abord un dépôt d'essai neuf, `kara-branches`, dans ton dossier personnel. Si `mkdir` répond que le dossier existe déjà (`File exists`), choisis un autre nom, comme `kara-branches-2`.
+
+```bash
+cd ~
+mkdir kara-branches
+cd kara-branches
+git init -b main
+echo "# Coopérative de karité de Kara" > README.md
+git add README.md
+git commit -m "Initialisation du site de Kara"
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+git add catalogue.md
+git commit -m "Ajout du catalogue de beurre de karité"
+```
+
+Sortie relevée le 25 décembre 2026 avec Git 2.54 :
+
+```text
+Initialized empty Git repository in /home/awa/kara-branches/.git/
+[main (root-commit) c42904c] Initialisation du site de Kara
+ 1 file changed, 1 insertion(+)
+ create mode 100644 README.md
+[main f846a1e] Ajout du catalogue de beurre de karité
+ 1 file changed, 1 insertion(+)
+ create mode 100644 catalogue.md
+```
+
+Aïcha a maintenant deux commits sur `main`. Elle crée sa branche, vérifie où elle se trouve, puis bascule.
+
+```bash
+git branch
+git branch page-commandes
+git branch
+git log --oneline --decorate
+git switch page-commandes
+git branch
+cat .git/HEAD
+cat .git/refs/heads/page-commandes
+```
+
+Sortie relevée le 25 décembre 2026 avec Git 2.54 :
+
+```text
+* main
+* main
+  page-commandes
+f846a1e (HEAD -> main, page-commandes) Ajout du catalogue de beurre de karité
+c42904c Initialisation du site de Kara
+Switched to branch 'page-commandes'
+  main
+* page-commandes
+ref: refs/heads/page-commandes
+f846a1e39d0c0e873569b3211fc1d9ba2a3dede3
+```
+
+Juste après `git branch page-commandes`, l'étoile reste sur `main` : Aïcha n'a pas encore basculé. `git log` montre les deux branches sur le même commit `f846a1e`. Après `git switch`, l'étoile passe sur `page-commandes`. Le fichier `.git/HEAD` contient le nom de la branche. Le fichier de la branche contient seulement le hash du commit. Chez toi, le chemin, les hashes et l'auteur des commits seront les tiens.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : des commits sur la branche, main ne bouge pas">
+
+Aïcha fait deux commits sur `page-commandes`, puis regarde toutes les branches. Ensuite, Koffi revient sur `main` et ajoute un produit au catalogue.
+
+```bash
+echo "Pot de 250 g : 1 500 FCFA" > commandes.md
+git add commandes.md
+git commit -m "Ajout de la page commandes"
+echo "Livraison à Lomé le samedi" >> commandes.md
+git add commandes.md
+git commit -m "Ajout du jour de livraison"
+git log --oneline --decorate --all --graph
+git switch main
+ls
+echo "Beurre raffiné : 3 000 FCFA/kg" >> catalogue.md
+git add catalogue.md
+git commit -m "Ajout du beurre raffiné au catalogue"
+git log --oneline --decorate --all --graph
+```
+
+Sortie relevée le 25 décembre 2026 avec Git 2.54 :
+
+```text
+[page-commandes 38ab867] Ajout de la page commandes
+ 1 file changed, 1 insertion(+)
+ create mode 100644 commandes.md
+[page-commandes 6f430a5] Ajout du jour de livraison
+ 1 file changed, 1 insertion(+)
+* 6f430a5 (HEAD -> page-commandes) Ajout du jour de livraison
+* 38ab867 Ajout de la page commandes
+* f846a1e (main) Ajout du catalogue de beurre de karité
+* c42904c Initialisation du site de Kara
+Switched to branch 'main'
+README.md	catalogue.md
+[main 3e3cd87] Ajout du beurre raffiné au catalogue
+ 1 file changed, 1 insertion(+)
+* 3e3cd87 (HEAD -> main) Ajout du beurre raffiné au catalogue
+| * 6f430a5 (page-commandes) Ajout du jour de livraison
+| * 38ab867 Ajout de la page commandes
+|/  
+* f846a1e Ajout du catalogue de beurre de karité
+* c42904c Initialisation du site de Kara
+```
+
+Chaque `git commit` affiche entre crochets la branche qui a reçu le commit. Le premier graphe montre `main` resté sur `f846a1e`, deux commits en arrière. Sur `main`, `ls` ne liste plus `commandes.md`. Après le commit de Koffi, le graphe a deux lignes. Le trait `|/` les fait se rejoindre sur `f846a1e` : c'est là que l'historique s'est séparé.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : renommer, puis supprimer une branche">
+
+Koffi crée une branche `brouillon` par erreur et la supprime. Il teste ensuite une couleur sur une nouvelle branche, mais fait une faute dans son nom. La présidente refuse finalement la couleur.
+
+```bash
+git branch brouillon
+git branch -d brouillon
+git switch -c essai-coleurs
+echo "Couleur principale : vert karité" > style.md
+git add style.md
+git commit -m "Essai d'une couleur verte"
+git branch -m essai-couleurs
+git switch main
+git log --oneline main..essai-couleurs
+git branch -d essai-couleurs
+git branch -D essai-couleurs
+git branch
+```
+
+Sortie relevée le 25 décembre 2026 avec Git 2.54 :
+
+```text
+Deleted branch brouillon (was 3e3cd87).
+Switched to a new branch 'essai-coleurs'
+[essai-coleurs b96d29e] Essai d'une couleur verte
+ 1 file changed, 1 insertion(+)
+ create mode 100644 style.md
+Switched to branch 'main'
+b96d29e (essai-couleurs) Essai d'une couleur verte
+error: the branch 'essai-couleurs' is not fully merged
+hint: If you are sure you want to delete it, run 'git branch -D essai-couleurs'
+hint: Disable this message with "git config set advice.forceDeleteBranch false"
+Deleted branch essai-couleurs (was b96d29e).
+* main
+  page-commandes
+```
+
+`brouillon` ne contenait aucun commit propre : `-d` l'a supprimée sans discuter. `git branch -m essai-couleurs`, avec un seul nom, a renommé la branche courante. Sur `main`, `git log main..essai-couleurs` montre le seul commit propre à la branche, `b96d29e`. Comme il n'est intégré nulle part, `-d` refuse. `-D` supprime la branche : `git branch` ne liste plus que `main` et `page-commandes`.
+
+</Exemple>
+
+<Erreur titre="fatal: invalid reference: page-comandes">
+
+**Symptôme :** Tu tapes `git switch page-comandes` et Git répond `fatal: invalid reference: page-comandes` (sortie relevée le 25 décembre 2026).
+
+**Cause :** Aucune branche ne porte ce nom : ici, il manque un `m`. Sans `-c`, `git switch` ne crée pas de branche[^git-switch-doc]. Il cherche une branche existante, et il n'en trouve aucune.
+
+**Correction :** Liste les branches avec `git branch`, puis recopie le nom exact : `git switch page-commandes`. Si tu voulais vraiment une nouvelle branche, ajoute `-c`.
+
+</Erreur>
+
+<Erreur titre="Your local changes would be overwritten by checkout">
+
+**Symptôme :** Koffi modifie `catalogue.md` sur `main` sans faire de commit. Il tape `git switch page-commandes` et Git répond (sortie relevée le 25 décembre 2026) :
+
+```text
+error: Your local changes to the following files would be overwritten by checkout:
+	catalogue.md
+Please commit your changes or stash them before you switch branches.
+Aborting
+```
+
+**Cause :** `catalogue.md` n'est pas le même sur les deux branches. Basculer écraserait la modification de Koffi, alors Git annule le changement de branche[^git-switch-doc]. Koffi reste sur `main`, avec sa modification intacte. Le message parle de *checkout* alors que Koffi a tapé `git switch` : c'est bien ce qu'affiche Git 2.54.
+
+**Correction :** Tu gardes la modification : fais un commit sur `main`, puis bascule. Tu n'en veux plus : annule-la avec `git restore catalogue.md` (c'est définitif, voir la leçon « Revenir en arrière sans rien casser »), puis bascule. Pour la mettre de côté un moment, lis la leçon « Mettre ton travail de côté : git stash ».
+
+</Erreur>
+
+<MiniExercice id="branches-1">
+
+Mariam est sur `main`. Elle tape seulement `git branch test-photos`, puis aucune autre commande. Réponds à quatre questions. Quelle ligne porte l'étoile dans `git branch` ? Vers quoi pointe HEAD ? Sur quel commit pointe `test-photos` ? Si elle fait un commit maintenant, quelle branche avance ?
+
+<Solution>
+
+L'étoile reste sur `main`, et HEAD pointe toujours vers `main`, car `git branch` crée une branche sans basculer dessus. `test-photos` pointe sur le même commit que `main` : une nouvelle branche pointe vers le commit courant. Le prochain commit fera donc avancer `main` seulement. Pour travailler sur `test-photos`, Mariam doit maintenant taper `git switch test-photos`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="branches-2">
+
+Place-toi sur `main` dans ton dépôt `kara-branches`. Écris puis lance les commandes qui font ceci :
+
+1. Créer la branche `page-tarif` et basculer dessus en une commande.
+2. Créer `tarifs.md` contenant `Savon au karité : 500 FCFA`, puis faire un commit.
+3. Revenir sur `main`, puis renommer `page-tarif` en `page-tarifs`.
+4. Supprimer `page-tarifs` avec `-d`.
+
+Que répond Git à l'étape 4, et pourquoi ? Que tapes-tu si l'idée est vraiment abandonnée ?
+
+<Solution>
+
+```bash
+git switch -c page-tarif
+echo "Savon au karité : 500 FCFA" > tarifs.md
+git add tarifs.md
+git commit -m "Ajout de la page tarifs"
+git switch main
+git branch -m page-tarif page-tarifs
+git branch -d page-tarifs
+```
+
+Sur `main`, tu n'es plus sur la branche à renommer : il faut donc donner les deux noms à `git branch -m`. À l'étape 4, Git refuse avec `error: the branch 'page-tarifs' is not fully merged`. Le commit de `tarifs.md` n'existe que sur cette branche. Si l'idée est abandonnée, vérifie d'abord avec `git log --oneline main..page-tarifs` : il affiche ce seul commit. Tape ensuite `git branch -D page-tarifs`. Ce commit ne sera plus accessible par un nom de branche.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une **branche** est un pointeur léger vers un commit ; HEAD désigne la branche courante, marquée d'une étoile par `git branch`.
+- `git branch nom` crée sans basculer, `git switch nom` bascule, et `git switch -c nom` fait les deux (`git checkout -b` est l'ancienne forme).
+- Un commit fait avancer seulement la branche courante : `git log --oneline --decorate --all --graph` montre où se trouve chaque branche.
+- Changer de branche remplace les fichiers du dossier. Git refuse si tu risques de perdre des modifications non enregistrées dans un commit.
+- `git branch -m` renomme et `git branch -d` supprime une branche déjà intégrée. Avec `-D`, ses commits ne sont plus accessibles par un nom de branche.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **branche** | *branch* | Pointeur léger et déplaçable vers un commit, qui fait avancer une ligne de travail sans toucher aux autres branches | — |
+
+</Vocabulaire>
+
+[^pro-git-branches-bref]: Scott Chacon et Ben Straub (Pro Git), [« Git - Les branches en bref »](https://git-scm.com/book/fr/v2/Les-branches-avec-Git-Les-branches-en-bref) (français), consultée le 25 décembre 2026.
+[^pro-git-gestion-branches]: Scott Chacon et Ben Straub (Pro Git), [« Git - Gestion des branches »](https://git-scm.com/book/fr/v2/Les-branches-avec-Git-Gestion-des-branches) (français), consultée le 25 décembre 2026.
+[^git-branch-doc]: Git / Software Freedom Conservancy, [« Git - git-branch Documentation »](https://git-scm.com/docs/git-branch) (anglais), consultée le 25 décembre 2026.
+[^git-switch-doc]: Git / Software Freedom Conservancy, [« Git - git-switch Documentation »](https://git-scm.com/docs/git-switch) (anglais), consultée le 25 décembre 2026.
+[^git-checkout-doc]: Git / Software Freedom Conservancy, [« Git - git-checkout Documentation »](https://git-scm.com/docs/git-checkout) (anglais), consultée le 23 décembre 2026.
+[^git-log-doc]: Git / Software Freedom Conservancy, [« Git - git-log Documentation »](https://git-scm.com/docs/git-log) (anglais), consultée le 23 décembre 2026.
+[^git-relnotes-2-23]: Git Project, [« Git 2.23 Release Notes »](https://raw.githubusercontent.com/git/git/master/Documentation/RelNotes/2.23.0.adoc) (anglais), consultée le 25 décembre 2026.

@@ -1,0 +1,218 @@
+---
+id: "0.2"
+chapitre: 7
+titre: "Les branches"
+parcours: "00-fondations"
+objectifs: [O5]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-25
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O5** — Travailler sur une branche, fusionner et résoudre un conflit. Tu sais aussi rebaser, reprendre un seul commit et mettre ton travail de côté. Enfin, tu écris de bons messages de commit et tu choisis une façon de travailler en équipe.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 6 (« Git sur ton PC ») : tu sais faire des commits et lire l'historique avec `git log`.
+- Les chapitres 1 à 5 : tu sais utiliser le terminal, éditer un fichier avec `nano` et ouvrir VS Code.
+- Aucun compte externe ni dépense : tout se passe en local sur ton PC, sans connexion Internet requise.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha ont maintenant un dépôt Git pour le site de la coopérative de karité de Kara. Mais ils font tous les deux leurs commits sur `main`. Lundi, Aïcha commence une page de commandes, avec des prix encore provisoires. Le même jour, la présidente demande à Koffi de corriger d'urgence le prix du savon. Le soir, elle ouvre le site : la correction est là, mais la page inachevée d'Aïcha aussi.
+
+Il leur faut un moyen de travailler à côté de la version propre. Puis ils doivent réunir leurs travaux sans rien perdre.
+
+Ce chapitre t'apprend à travailler avec des branches, en huit étapes :
+
+- leçon 1 : créer une branche, changer de branche, la renommer et la supprimer (`git branch`, `git switch`) ;
+- leçon 2 : fusionner deux branches avec `git merge`, en fast-forward ou avec un merge commit ;
+- leçon 3 : résoudre un conflit quand deux branches ont changé les mêmes lignes ;
+- leçon 4 : rejouer tes commits au bout de `main` avec `git rebase` ;
+- leçon 5 : récupérer un seul commit d'une autre branche avec `git cherry-pick` ;
+- leçon 6 : mettre ton travail de côté avec `git stash` ;
+- leçon 7 : écrire des messages de commit utiles, et corriger le dernier avec `git commit --amend` ;
+- leçon 8 : choisir une façon de travailler en équipe : GitHub flow, trunk-based development ou Git flow.
+
+</Pourquoi>
+
+<Note>
+
+Les sorties de ce chapitre ont été relevées le 25 décembre 2026 avec Git 2.54. La formation installe Ubuntu 26.04 dans WSL. Au module 0.0, `git --version` y affichait `git version 2.53.0`. Avec ta version, certaines lignes `hint:` peuvent manquer ou changer. Si ton Ubuntu est réglé en français, Git peut afficher ses messages en français. Enfin, les noms, adresses, dates et identifiants (hash) des commits seront les tiens.
+
+</Note>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="Your local changes would be overwritten by checkout">
+
+**Symptôme :** Koffi a modifié `catalogue.md` sur `main`, sans faire de commit. Il tape `git switch page-commandes` et Git répond (sortie relevée le 25 décembre 2026) :
+
+```text
+error: Your local changes to the following files would be overwritten by checkout:
+	catalogue.md
+Please commit your changes or stash them before you switch branches.
+Aborting
+```
+
+**Cause :** `catalogue.md` n'est pas le même sur les deux branches. Basculer écraserait la modification de Koffi, alors Git annule le changement de branche[^git-switch-doc]. Koffi reste sur `main`, avec sa modification intacte.
+
+**Correction :** Si la modification est prête, fais un commit, puis bascule. Sinon, mets-la de côté, bascule, et reprends-la à ton retour :
+
+```bash
+git stash push -m "Catalogue en cours"
+git switch page-commandes
+git switch main
+git stash pop
+```
+
+**À relire :** la leçon 7.1 (branches) et la leçon 7.6 (stash).
+
+</Erreur>
+
+<Erreur titre="Already up to date, mais main n'a pas le travail de la branche">
+
+**Symptôme :** Aïcha est sur sa branche `page-horaires`. Elle tape `git merge main` et Git répond `Already up to date.` (relevé le 25 décembre 2026). Pourtant, son commit « Ajout des horaires » n'est pas dans `main`.
+
+**Cause :** La fusion modifie la branche courante. Aïcha a donc ramené `main` dans `page-horaires`, et non l'inverse. Tous les commits de `main` étaient déjà dans sa branche : il n'y avait rien à faire[^git-merge-doc].
+
+**Correction :** Regarde où tu es avec `git branch` : l'étoile `*` marque la branche courante. Place-toi sur la branche qui reçoit, puis fusionne :
+
+```bash
+git switch main
+git merge page-horaires
+```
+
+**À relire :** la leçon 7.2 (fusionner).
+
+</Erreur>
+
+<Erreur titre="error: the branch 'page-horaires' is not fully merged">
+
+**Symptôme :** Sur `main`, Aïcha tape `git branch -d page-horaires`. Git refuse (sortie relevée le 25 décembre 2026) :
+
+```text
+error: the branch 'page-horaires' is not fully merged
+hint: If you are sure you want to delete it, run 'git branch -D page-horaires'
+hint: Disable this message with "git config set advice.forceDeleteBranch false"
+```
+
+**Cause :** Le commit de la branche n'est pas encore dans `main`. Pour une branche sans lien avec un dépôt en ligne, `-d` exige qu'elle soit fusionnée dans la branche courante[^git-branch-doc]. Git protège ainsi ton travail.
+
+**Correction :** Liste d'abord les commits que tu perdrais[^git-log-doc]. S'ils te servent, fusionne la branche, puis supprime-la :
+
+```bash
+git log --oneline main..page-horaires
+git merge page-horaires
+git branch -d page-horaires
+```
+
+Ne force la suppression avec `-D` que si aucun de ces commits ne te sert plus.
+
+**À relire :** la leçon 7.1 (branches) et la leçon 7.2 (fusionner).
+
+</Erreur>
+
+<Erreur titre="Committing is not possible because you have unmerged files">
+
+**Symptôme :** Pendant un conflit, tu tapes `git commit -m "Fusion"`. Git répond (relevé le 25 décembre 2026) :
+
+```text
+U	catalogue.md
+error: Committing is not possible because you have unmerged files.
+hint: Fix them up in the work tree, and then use 'git add/rm <file>'
+hint: as appropriate to mark resolution and make a commit.
+fatal: Exiting because of an unresolved conflict.
+```
+
+**Cause :** Un fichier est encore marqué en conflit. Git attend que tu le corriges, puis que tu le signales avec `git add`[^git-mergeconflicts]. La ligne qui commence par `U` donne le fichier en cause.
+
+**Correction :** Écris le contenu final, efface les trois lignes de marqueurs, puis vérifie, ajoute et termine :
+
+```bash
+git diff --check
+git add catalogue.md
+git commit -m "Fusion de ajout-pot : beurre en pot de 1 kg à 2 750 FCFA"
+```
+
+Pendant un rebase, le même oubli de `git add` donne `horaires.md: needs merge`. La correction est la même, mais tu termines avec `git rebase --continue`[^git-mergeconflicts].
+
+**À relire :** la leçon 7.3 (conflits) et la leçon 7.4 (rebase).
+
+</Erreur>
+
+<Erreur titre="error: cannot rebase: You have unstaged changes.">
+
+**Symptôme :** Tu lances `git rebase main` et Git refuse (sortie relevée le 25 décembre 2026) :
+
+```text
+error: cannot rebase: You have unstaged changes.
+error: Please commit or stash them.
+```
+
+**Cause :** Un fichier suivi a été modifié, sans être ajouté avec `git add`. Si tu l'as ajouté sans faire de commit, le message devient `Your index contains uncommitted changes`.
+
+**Correction :** Regarde `git status`. Si le travail est prêt, fais un commit. Sinon, mets-le de côté avec `git stash push -m "..."`. Relance ensuite `git rebase main`, puis reprends ton travail avec `git stash pop`.
+
+**À relire :** la leçon 7.4 (rebase).
+
+</Erreur>
+
+<Resume>
+
+- Une branche est un pointeur léger vers un commit. Chaque commit fait avancer seulement la branche courante, celle où se trouve HEAD.
+- `git switch -c nom` crée une branche et bascule dessus ; `git branch -d nom` supprime une branche déjà fusionnée.
+- Pour fusionner, place-toi sur la branche qui reçoit, puis lance `git merge` suivi du nom de l'autre branche.
+- Si la branche qui reçoit n'a pas bougé, Git fait un fast-forward. Sinon, il crée un merge commit à deux parents.
+- En cas de conflit, écris le contenu final et efface les marqueurs. Puis lance `git add` et `git commit`, ou `git merge --abort`.
+- `git rebase main` rejoue tes commits au bout de `main`, avec de nouveaux hash. Ne rebase jamais des commits déjà envoyés ailleurs.
+- `git cherry-pick <hash>` reprend le changement d'un seul commit. Pour récupérer toute une branche, fusionne-la.
+- `git stash push -u -m "message"` met ton travail de côté, fichiers non suivis compris ; `git stash pop` le remet.
+- Un bon message de commit a un titre court (50 caractères au plus), une ligne vide, puis un corps.
+- Garde `main` stable et des branches courtes, une par tâche, avec un nom court qui dit la tâche.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **branche** | *branch* | Pointeur léger et déplaçable vers un commit, qui fait avancer une ligne de travail sans toucher aux autres branches | — |
+| **cherry-pick** | picorage, sélection de commit | Commande Git (`git cherry-pick <hash>`) qui reprend le changement d'un commit précis et l'enregistre comme un nouveau commit, avec un nouveau hash, sur la branche courante | « tché-ri pik » |
+| **Conventional Commits** | Commits Conventionnels | Convention qui place un type (`feat`, `fix`, `docs`…) devant le titre d'un message de commit, pour l'équipe et les outils automatiques | « kon-vèn-cheu-neul ko-mits » |
+| **fast-forward** | avance rapide | Fusion où Git avance seulement le pointeur de la branche courante jusqu'au commit fusionné, sans créer de commit, car cette branche n'a pas bougé | « fast-for-oueurd » |
+| **feature branch** | branche de fonctionnalité, *topic branch* | Branche de courte durée créée pour une seule tâche (une page, une correction), puis fusionnée et supprimée | « fi-tcheur brannch » |
+| **marqueur de conflit** | *conflict marker* | Ligne spéciale (`<<<<<<<`, `=======`, `>>>>>>>`) que Git écrit dans un fichier en conflit pour encadrer les deux versions | — |
+| **merge** | fusion | Intégration des modifications d'une branche dans une autre | « meurdj » |
+| **merge commit** | commit de fusion | Commit créé par `git merge` quand les branches ont divergé (ou avec `--no-ff`) ; il a au moins deux parents (deux quand on fusionne une seule branche) | « meurdj ko-mit » |
+| **merge conflict** | conflit de fusion, conflit | Arrêt d'une fusion quand les deux branches ont modifié les mêmes lignes, ou des lignes qui se touchent : Git écrit les deux versions dans le fichier et attend que tu choisisses le contenu final | « meurdj kon-flikt » |
+| **message de commit** | *commit message* | Texte joint à un commit : un titre court, une ligne vide, puis un corps qui explique le pourquoi | — |
+| **pull request** | PR | Demande d'intégrer ses modifications dans un dépôt, avec relecture | « poul ri-kouest » |
+| **push** | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » |
+| **rebase** | rebasage | Opération Git (`git rebase`) qui rejoue les commits d'une branche, un par un, sur un autre point de départ ; les commits rejoués reçoivent de nouveaux hash | « ri-béïss » |
+| **stash** | remisage, remise (Pro Git en français) | Pile où Git met de côté les modifications des fichiers suivis non enregistrées dans un commit (`git stash push`), pour les réappliquer plus tard (`git stash pop`, `git stash apply`) | « stach » |
+| **trunk** | tronc, branche principale | Branche longue unique sur laquelle toute l'équipe travaille en trunk-based development ; en général `main` dans Git | « treunk » |
+| **trunk-based development** | développement sur le tronc | Workflow où toute l'équipe travaille sur une seule branche longue (le *trunk*, en général `main`), avec des commits directs ou des branches de deux jours environ | « treunk-béïst di-vè-lop-meunt » |
+| **untracked** | non suivi | Se dit d'un fichier présent dans le dossier du dépôt que Git ne suit pas encore : absent du dernier commit et jamais ajouté avec `git add` (`??` dans `git status -s`, `U` dans VS Code) | « eun-trakt » |
+| **workflow** | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche ; pour les branches, la règle commune d'une équipe | « weurk-flo » |
+| **working tree** | répertoire de travail, *working directory* | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » |
+
+</Vocabulaire>
+
+[^git-switch-doc]: Git / Software Freedom Conservancy, [« Git - git-switch Documentation »](https://git-scm.com/docs/git-switch) (anglais), consultée le 25 décembre 2026.
+[^git-merge-doc]: Git / Software Freedom Conservancy, [« Git - git-merge Documentation »](https://git-scm.com/docs/git-merge) (anglais), consultée le 25 décembre 2026.
+[^git-branch-doc]: Git / Software Freedom Conservancy, [« Git - git-branch Documentation »](https://git-scm.com/docs/git-branch) (anglais), consultée le 25 décembre 2026.
+[^git-log-doc]: Git / Software Freedom Conservancy, [« Git - git-log Documentation »](https://git-scm.com/docs/git-log) (anglais), consultée le 23 décembre 2026.
+[^git-mergeconflicts]: Git / Software Freedom Conservancy, [« Git - gitmergeconflicts Documentation »](https://git-scm.com/docs/gitmergeconflicts) (anglais), consultée le 25 décembre 2026.

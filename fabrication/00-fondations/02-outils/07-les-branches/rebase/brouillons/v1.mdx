@@ -1,0 +1,365 @@
+<Notion id="rebase" titre="Réécrire l'histoire proprement : rebase">
+
+À Lomé, Aïcha prépare la page des prix du site de la coopérative de karité de Kara. Elle travaille sur sa branche `page-prix` et y fait deux commits. Pendant ce temps, Koffi ajoute la page contact sur `main`. Aïcha fusionne, puis recommence la semaine suivante, et encore après. Un mois plus tard, Koffi affiche l'historique. Il voit des lignes qui se croisent et une série de commits « Fusionner la branche… ». Il n'arrive plus à suivre l'ordre réel du travail.
+
+Tu sais déjà intégrer une branche avec `git merge`. Git propose une deuxième façon de faire, qui garde l'historique en ligne droite[^pro-git-rebaser].
+
+### L'idée : rejouer tes commits au bout de main
+
+La branche d'Aïcha est partie d'un ancien commit de `main`. Depuis, `main` a avancé avec le commit de Koffi. Aïcha peut faire comme si elle avait commencé après ce commit, sans commit de fusion.
+
+Pour cela, Git reprend les modifications de chacun de ses commits. Il les applique de nouveau, une par une, à partir du bout de `main`[^pro-git-rebaser]. Cette opération s'appelle un **rebase** (prononcé « ri-béïz ») : déplacer la base de départ d'une branche. La documentation officielle parle de transplanter une série de commits sur un autre point de départ[^git-rebase-doc].
+
+Tu lances la commande depuis ta branche : `git rebase main`. Voici ce que Git fait, dans l'ordre[^git-rebase-doc] :
+
+1. Il liste les commits de ta branche qui ne sont pas encore dans `main`. Il part du dernier commit commun aux deux branches, qu'on appelle leur ancêtre commun[^pro-git-rebaser].
+2. Il se place sur le dernier commit de `main`. Pendant l'opération, aucune branche n'est active : Git travaille directement sur des commits.
+3. Il rejoue tes commits un par un, dans le même ordre qu'à l'origine.
+4. À la fin, il déplace l'étiquette de ta branche sur le dernier commit rejoué.
+
+Ta branche `main`, elle, ne bouge pas. Seule ta branche change de point de départ.
+
+### Pourquoi tes commits changent de hash
+
+Après un rebase, tes commits gardent leur message et leurs modifications, mais pas leur hash. Pourquoi ?
+
+Rappelle-toi : chaque commit garde l'adresse du commit qui le précède, son parent[^pro-git-branches-bref]. Et tout ce que Git stocke reçoit une empreinte qui lui sert de référence : pour un commit, c'est son hash. Le contenu ne peut pas changer sans que Git s'en aperçoive[^pro-git-rudiments]. Pendant un rebase, le premier commit rejoué reçoit un nouveau parent : le dernier commit de `main`. Son contenu change, donc son hash aussi. Le commit suivant a alors un parent au hash nouveau, et ainsi de suite. Ce raisonnement est confirmé par Pro Git : rebaser remplace les commits existants par de nouveaux, semblables mais différents[^pro-git-rebaser]. La documentation note ces copies avec une apostrophe : A devient A'[^git-rebase-doc].
+
+### L'analogie du classeur de la coopérative
+
+Imagine le classeur papier de la coopérative. Aïcha a rédigé deux fiches à partir de la version de lundi. Entre-temps, Koffi a ajouté une fiche à la fin. Aïcha peut agrafer ses fiches à côté, avec un mot « regroupé » : c'est la fusion. Elle peut aussi les recopier au propre après celle de Koffi : c'est le rebase.
+
+L'analogie a ses limites. Git recopie tout seul, et chaque copie reçoit un nouveau numéro, même si son texte est identique. Si une phrase de Koffi contredit une ligne d'Aïcha, la recopie s'arrête : c'est un conflit. Enfin, quelqu'un qui avait photocopié les anciennes fiches garde des pages que le classeur ne contient plus.
+
+### Fusion ou rebase : même contenu, historique différent
+
+Une fusion crée un nouveau commit qui réunit les deux lignes de travail[^pro-git-rebaser]. Un rebase, lui, n'ajoute aucun commit de fusion. Après un rebase, tu reviens sur `main` et tu fusionnes. Cette fusion se fait en **fast-forward** : `main` avance simplement jusqu'au bout de ta branche[^pro-git-rebaser].
+
+Les fichiers obtenus à la fin sont les mêmes dans les deux cas : seule la forme de l'historique change[^pro-git-rebaser].
+
+| | Fusion (`git merge`) | Rebase (`git rebase main`) |
+| --- | --- | --- |
+| Commit de fusion | Oui, un commit en plus | Non |
+| Forme de l'historique | Deux lignes qui se rejoignent | Une seule ligne |
+| Hash de tes commits | Inchangés | Nouveaux (copies) |
+| Fichiers à la fin | Identiques | Identiques |
+
+Lequel choisir ? Il n'y a pas de réponse unique : chaque équipe et chaque projet ont leurs habitudes[^pro-git-rebaser]. Tu verras plusieurs façons de travailler dans la leçon sur les workflows de branches.
+
+![Schéma en trois parties. 1, avant : main contient les commits A et C, la branche page-prix part de A avec les commits P1 et P2. 2, après une fusion : un commit de fusion M relie C et P2, main pointe sur M. 3, après un rebase : une seule ligne A, C, P1 prime, P2 prime ; main pointe toujours sur C, page-prix sur P2 prime ; P1 prime et P2 prime, dessinés en pointillés, sont des copies avec de nouveaux hash.](./assets/rebase-schema.svg)
+
+Pour voir la forme de l'historique au terminal, ajoute deux options à `git log --oneline`. L'option `--graph` dessine les lignes de l'historique à gauche des commits[^git-log-doc]. L'option `--all` affiche toutes les branches, pas seulement la branche courante[^git-log-doc].
+
+<Exemple titre="Exemple 1 : le dépôt de départ, puis une fusion">
+
+Aïcha construit un dépôt d'essai et fait elle-même le commit de Koffi sur `main`. Elle copie ensuite le dossier deux fois avec `cp -r`, pour comparer fusion et rebase. L'option `-q` rend les commandes silencieuses, et `-m` donne son message au commit de fusion.
+
+```bash
+mkdir kara-site
+cd kara-site
+git init -q
+echo "# Coopérative de karité de Kara" > accueil.md
+git add accueil.md
+git commit -q -m "Créer la page d'accueil"
+git switch -q -c page-prix
+echo "# Nos prix" > prix.md
+git add prix.md
+git commit -q -m "Ajouter la page des prix"
+echo "Beurre de karité : 2 500 FCFA le kilo" >> prix.md
+git add prix.md
+git commit -q -m "Ajouter le prix du beurre"
+git switch -q main
+echo "# Contact" > contact.md
+git add contact.md
+git commit -q -m "Ajouter la page contact"
+git log --oneline --graph --all
+cd ..
+cp -r kara-site kara-fusion
+cp -r kara-site kara-rebase
+cd kara-fusion
+git merge -m "Fusionner la branche page-prix" page-prix
+git log --oneline --graph
+```
+
+Sortie relevée le 25 décembre 2026 avec Git 2.54.0 (tes hash seront différents) :
+
+```text
+* d129bb0 Ajouter la page contact
+| * dc3e21e Ajouter le prix du beurre
+| * 3889a4a Ajouter la page des prix
+|/
+* 9ca2ec2 Créer la page d'accueil
+Merge made by the 'ort' strategy.
+ prix.md | 2 ++
+ 1 file changed, 2 insertions(+)
+ create mode 100644 prix.md
+*   4cf995e Fusionner la branche page-prix
+|\
+| * dc3e21e Ajouter le prix du beurre
+| * 3889a4a Ajouter la page des prix
+* | d129bb0 Ajouter la page contact
+|/
+* 9ca2ec2 Créer la page d'accueil
+```
+
+Le premier graphe montre deux lignes parallèles : la colonne de droite est `page-prix`. Après la fusion, le commit `4cf995e` réunit les deux lignes. Avec dix fusions de ce genre, le dessin devient vite illisible.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : la même situation, avec un rebase">
+
+Dans la deuxième copie, Aïcha note ses hash, lance le rebase, puis intègre sa branche dans `main`.
+
+```bash
+cd ../kara-rebase
+git switch page-prix
+git log --oneline
+git rebase main
+git log --oneline --graph --all
+git switch main
+git merge page-prix
+```
+
+Sortie relevée le 25 décembre 2026 avec Git 2.54.0 :
+
+```text
+Switched to branch 'page-prix'
+dc3e21e Ajouter le prix du beurre
+3889a4a Ajouter la page des prix
+9ca2ec2 Créer la page d'accueil
+Successfully rebased and updated refs/heads/page-prix.
+* 102c94b Ajouter le prix du beurre
+* 4d25013 Ajouter la page des prix
+* d129bb0 Ajouter la page contact
+* 9ca2ec2 Créer la page d'accueil
+Switched to branch 'main'
+Updating d129bb0..102c94b
+Fast-forward
+ prix.md | 2 ++
+ 1 file changed, 2 insertions(+)
+ create mode 100644 prix.md
+```
+
+Les commits `d129bb0` (Koffi) et `9ca2ec2` (départ) n'ont pas changé. Ceux d'Aïcha ont de nouveaux hash : `3889a4a` est devenu `4d25013`, et `dc3e21e` est devenu `102c94b`. Le graphe est une seule ligne. Enfin, la fusion sur `main` affiche `Fast-forward`.
+
+</Exemple>
+
+### Un conflit pendant le rebase
+
+Comme Git rejoue tes commits sur un nouveau point de départ, un conflit peut apparaître. C'est le cas quand deux commits ont modifié la même ligne du même fichier : Git ne sait pas laquelle garder[^github-conflits-rebase]. Git s'arrête alors sur le commit qui pose problème et laisse les marqueurs de conflit dans le fichier[^git-rebase-doc]. Tu connais ces marqueurs depuis la leçon sur les conflits.
+
+Tu as deux issues. Pour continuer, corrige le fichier comme pour un conflit de fusion, marque-le comme résolu avec `git add`, puis lance `git rebase --continue`[^github-conflits-rebase]. Git reprend alors le rebase là où il s'était arrêté[^git-rebase-doc]. Pour renoncer, lance `git rebase --abort` : ta branche revient exactement dans l'état d'avant le rebase[^github-conflits-rebase]. Le message de Git propose aussi `git rebase --skip`. Cette commande jette tout le commit en conflit, et c'est très rarement ce que tu veux[^github-conflits-rebase].
+
+Attention à un piège dans les marqueurs. Pendant un rebase, la partie sous `HEAD` est celle de `main`, et la partie du bas est ton commit[^git-rebase-doc]. C'est l'inverse de ce que tu as vu pendant une fusion.
+
+<Exemple titre="Exemple 3 : corriger un conflit, ou tout annuler">
+
+Koffi a changé l'heure d'ouverture sur `main`. Aïcha a changé l'heure de fermeture sur sa branche `horaires-soir`, sur la même ligne. Elle copie d'abord le dossier, pour tester ensuite `--abort`, puis lance le rebase.
+
+```bash
+cd ..
+mkdir kara-horaires
+cd kara-horaires
+git init -q
+echo "Ouvert de 8 h à 17 h." > horaires.md
+git add horaires.md
+git commit -q -m "Ajouter les horaires"
+git switch -q -c horaires-soir
+echo "Ouvert de 8 h à 18 h." > horaires.md
+git add horaires.md
+git commit -q -m "Fermer à 18 h"
+git switch -q main
+echo "Ouvert de 7 h 30 à 17 h." > horaires.md
+git add horaires.md
+git commit -q -m "Ouvrir à 7 h 30"
+git switch -q horaires-soir
+cp -r ../kara-horaires ../kara-horaires-copie
+git rebase main
+cat horaires.md
+```
+
+Sortie relevée le 25 décembre 2026 avec Git 2.54.0 :
+
+```text
+Auto-merging horaires.md
+CONFLICT (content): Merge conflict in horaires.md
+error: could not apply 50a159f... Fermer à 18 h
+hint: Resolve all conflicts manually, mark them as resolved with
+hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
+hint: You can instead skip this commit: run "git rebase --skip".
+hint: To abort and get back to the state before "git rebase", run "git rebase --abort".
+hint: Disable this message with "git config set advice.mergeConflict false"
+Could not apply 50a159f... # Fermer à 18 h
+<<<<<<< HEAD
+Ouvert de 7 h 30 à 17 h.
+=======
+Ouvert de 8 h à 18 h.
+>>>>>>> 50a159f (Fermer à 18 h)
+```
+
+Git s'est arrêté sur le commit `Fermer à 18 h`. Les lignes `hint` rappellent les trois issues. Dans le fichier, la partie `HEAD` contient la ligne de Koffi, venue de `main`. La partie du bas contient celle d'Aïcha. Les deux veulent garder leur changement : la bonne ligne est donc « Ouvert de 7 h 30 à 18 h. ». Aïcha l'écrit, marque le fichier comme résolu, puis continue.
+
+```bash
+echo "Ouvert de 7 h 30 à 18 h." > horaires.md
+git add horaires.md
+git rebase --continue
+git log --oneline --graph --all
+```
+
+Ton éditeur s'ouvre alors avec le message du commit déjà écrit : `Fermer à 18 h`. Enregistre et quitte sans rien changer. Avec nano, l'éditeur réglé dans la leçon sur la configuration de Git, c'est `Ctrl+O`, `Entrée`, puis `Ctrl+X`. Sortie relevée le 25 décembre 2026 :
+
+```text
+[detached HEAD d191a85] Fermer à 18 h
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+Successfully rebased and updated refs/heads/horaires-soir.
+* d191a85 Fermer à 18 h
+* 1d0203f Ouvrir à 7 h 30
+* 961efb4 Ajouter les horaires
+```
+
+La mention `detached HEAD` vient de l'étape 2 du mécanisme : pendant le rebase, Git travaille sans branche active. La ligne `Successfully rebased…` confirme que la branche `horaires-soir` a bien été déplacée. Essaie maintenant l'autre issue dans la copie.
+
+```bash
+cd ../kara-horaires-copie
+git rebase main
+git rebase --abort
+git status
+git log --oneline
+```
+
+Sortie relevée le 25 décembre 2026 (le message de conflit, identique au précédent, est remplacé par `…`) :
+
+```text
+…
+On branch horaires-soir
+nothing to commit, working tree clean
+50a159f Fermer à 18 h
+961efb4 Ajouter les horaires
+```
+
+Après `git rebase --abort`, la branche a retrouvé son commit d'origine `50a159f`, avec le même hash. Rien n'a été perdu.
+
+</Exemple>
+
+<Note>
+
+Il existe aussi un rebase interactif, `git rebase -i`. Il permet de réordonner ou de supprimer des commits pendant qu'ils sont rejoués[^git-rebase-doc]. Il sort du cadre de cette leçon.
+
+</Note>
+
+### La règle d'or : ne rebase jamais des commits déjà partagés
+
+Pro Git résume le danger du rebase en une règle. Ne rebase jamais des commits déjà envoyés sur un dépôt public[^pro-git-rebaser]. GitHub donne le même conseil[^github-about-rebase]. Dans ce module, retiens-le ainsi : ne rebase jamais des commits que d'autres personnes ont déjà récupérés.
+
+Pourquoi ? Tu l'as vu : un rebase ne déplace pas tes commits, il les remplace par des copies[^pro-git-rebaser]. Imagine qu'Aïcha ait déjà donné sa branche `page-prix` à Koffi, et qu'il ait commencé à travailler dessus. Koffi possède les anciens commits `3889a4a` et `dc3e21e`. Si Aïcha rebase sa branche, elle n'a plus que les copies `4d25013` et `102c94b`. Quand leurs travaux se rejoindront, Git verra deux séries de commits différentes. Koffi devra réparer son historique à la main[^git-rebase-doc]. Et le journal montrera deux fois les mêmes messages, avec la même date d'auteur[^pro-git-rebaser].
+
+La bonne pratique est donc simple : rebase seulement tes commits locaux, ceux que personne n'a encore reçus[^pro-git-rebaser]. Tu verras au chapitre 9 comment on partage des commits sur GitHub ; la règle s'appliquera dès ce moment-là.
+
+<Erreur titre="error: cannot rebase: You have unstaged changes.">
+
+**Symptôme :** tu lances `git rebase main` et Git refuse (sortie relevée le 25 décembre 2026) :
+
+```text
+error: cannot rebase: You have unstaged changes.
+error: Please commit or stash them.
+```
+
+**Cause :** ton dossier de travail contient des modifications que tu n'as pas encore enregistrées dans un commit. Git refuse de rejouer des commits par-dessus.
+
+**Correction :** vérifie avec `git status`. Si le travail est prêt, fais un commit (`git add` puis `git commit`). Sinon, mets-le de côté avec `git stash`, que tu verras dans la leçon sur stash. Relance ensuite `git rebase main`.
+
+</Erreur>
+
+<Erreur titre="git rebase --continue répond « needs merge »">
+
+**Symptôme :** après avoir corrigé le fichier, tu lances `git rebase --continue` et Git répond (sortie relevée le 25 décembre 2026) :
+
+```text
+horaires.md: needs merge
+You must edit all merge conflicts and then
+mark them as resolved using git add
+```
+
+**Cause :** tu as oublié de marquer le fichier comme résolu avec `git add`. Git considère que le conflit est toujours ouvert.
+
+**Correction :** ouvre le fichier et vérifie qu'il ne reste aucun marqueur (`<<<<<<<`, `=======`, `>>>>>>>`). Puis :
+
+```bash
+git add horaires.md
+git rebase --continue
+```
+
+</Erreur>
+
+<MiniExercice id="rebase-1">
+
+Sur `main`, l'historique contient les commits A, B puis D. La branche `galerie` est partie de B et contient X puis Y. Koffi lance `git rebase main` depuis `galerie`, sans conflit. Réponds à quatre questions :
+
+1. Dans quel ordre sont les commits de `galerie` après le rebase ?
+2. Quels commits ont un nouveau hash ?
+3. Combien de commits de fusion le rebase a-t-il créés ?
+4. Que fait ensuite `git merge galerie`, lancé depuis `main` ?
+
+<Solution>
+
+1. A, B, D, X', Y'. Git a rejoué X puis Y, dans le même ordre, au bout de `main`.
+2. Seuls X et Y changent de hash. X' a un nouveau parent (D au lieu de B), donc un nouveau hash. Y' a pour parent X', nouveau lui aussi : son hash change. A, B et D ne bougent pas.
+3. Aucun : un rebase ne crée pas de commit de fusion.
+4. Une fusion en fast-forward : `main` avance simplement jusqu'à Y', car Y' descend directement de D.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="rebase-2">
+
+Aïcha a fait trois commits sur sa branche `traduction-ewe`, sur son PC seulement. Elle veut les rejouer au bout de `main`. Elle s'attend à un conflit sur `accueil.md`.
+
+1. Écris, dans l'ordre, les commandes qu'elle tape. Elle se place sur la branche, lance le rebase, puis termine après avoir corrigé `accueil.md`.
+2. Quelle commande tape-t-elle si elle préfère tout annuler pendant le conflit ?
+3. Koffi a une branche `galerie`. Aïcha l'a déjà copiée sur son PC et travaille dessus. Koffi peut-il la rebaser sur `main` ? Que doit-il faire à la place ?
+
+<Solution>
+
+1. Les commandes :
+
+```bash
+git switch traduction-ewe
+git rebase main
+git add accueil.md
+git rebase --continue
+```
+
+Entre `git rebase main` et `git add`, elle corrige `accueil.md` et retire tous les marqueurs. Après `git rebase --continue`, elle enregistre le message dans l'éditeur. Si un autre commit bloque, elle recommence : correction, `git add`, `git rebase --continue`.
+
+2. `git rebase --abort` : la branche revient dans l'état d'avant le rebase, avec ses hash d'origine.
+
+3. Non. Aïcha possède déjà les commits de `galerie` et travaille dessus. Un rebase les remplacerait par des copies, et Aïcha devrait réparer son historique à la main. Koffi intègre plutôt `main` avec une fusion (`git merge`), qui ne réécrit aucun commit existant.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `git rebase main`, lancé depuis ta branche, rejoue tes commits un par un au bout de `main`.
+- Les commits rejoués sont des copies : même contenu, nouveaux hash.
+- Le résultat final est le même qu'avec une fusion, mais l'historique reste une seule ligne, sans commit de fusion.
+- En cas de conflit : corrige, `git add`, puis `git rebase --continue` ; ou `git rebase --abort` pour revenir à l'état d'avant.
+- Ne rebase jamais des commits déjà partagés avec d'autres : rebase seulement tes commits locaux.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **rebase** | rebasage | Opération Git (`git rebase`) qui rejoue les commits d'une branche, un par un, sur un autre point de départ ; les commits rejoués reçoivent de nouveaux hash | « ri-béïz » |
+
+</Vocabulaire>
+
+[^pro-git-rebaser]: Scott Chacon et Ben Straub (Pro Git), [« Git - Rebaser (Rebasing) »](https://git-scm.com/book/fr/v2/Les-branches-avec-Git-Rebaser-Rebasing) (français), consultée le 25 décembre 2026.
+[^git-rebase-doc]: Git Project, [« Git - git-rebase Documentation »](https://git-scm.com/docs/git-rebase) (anglais), consultée le 25 décembre 2026.
+[^github-conflits-rebase]: GitHub Docs, [« Résolution des conflits de fusion après un rebasage Git »](https://docs.github.com/fr/get-started/using-git/resolving-merge-conflicts-after-a-git-rebase) (français), consultée le 25 décembre 2026.
+[^github-about-rebase]: GitHub Docs, [« À propos de git rebase »](https://docs.github.com/fr/get-started/using-git/about-git-rebase) (français), consultée le 25 décembre 2026.
+[^pro-git-branches-bref]: Scott Chacon et Ben Straub (Pro Git), [« Git - Les branches en bref »](https://git-scm.com/book/fr/v2/Les-branches-avec-Git-Les-branches-en-bref) (français), consultée le 25 décembre 2026.
+[^pro-git-rudiments]: Scott Chacon et Ben Straub (Pro Git), [« Git - Rudiments de Git »](https://git-scm.com/book/fr/v2/D%C3%A9marrage-rapide-Rudiments-de-Git) (français), consultée le 30 novembre 2026.
+[^git-log-doc]: Git Project, [« Git - git-log Documentation »](https://git-scm.com/docs/git-log) (anglais), consultée le 23 décembre 2026.

@@ -47,3 +47,8 @@
 | « Grâce à elle, personne ne peut altérer un fichier ou son historique… » | f8 |
 | « Et comme presque toutes les actions de Git se contentent d'ajouter… » | f10 |
 | « Enfin, pour passer de tes brouillons à un instantané enregistré, Git s'appuie sur trois espaces… » | f11 |
+
+## Correction après le test visuel — 2026-12-26
+
+- `visuel.py 0.2 --chapitre 6` : bloquant `defilement-horizontal` sur téléphone. L'empreinte complète, citée en code dans une phrase entre parenthèses, est un bloc de 42 caractères qui ne passe pas à la ligne.
+- Correction : la phrase renvoie à la ligne `commit` de la sortie juste au-dessus, qui montre déjà l'empreinte entière. Même correction dans `cours/06-git-sur-ton-pc.mdx`.

@@ -1,0 +1,336 @@
+<Notion id="fusionner" titre="Fusionner deux branches">
+
+À Lomé, Aïcha vient de finir la page contact du site de la coopérative de karité de Kara. Elle a travaillé sur une branche nommée `page-contact`, comme dans la leçon précédente. Son travail est enregistré dans un commit. Mais la présidente de la coopérative regarde la version de `main`, la branche principale. Pour elle, la page contact n'existe pas encore.
+
+Aïcha pourrait copier le fichier `contact.md` à la main dans `main`. C'est lent, et on oublie vite un fichier quand il y en a dix. Surtout, l'historique ne dirait plus d'où vient ce travail. Il faut un moyen de ramener tout le travail d'une branche dans une autre, en une seule commande.
+
+### L'idée : ramener le travail dans la branche qui reçoit
+
+Cette opération s'appelle un **merge** (en français : fusion). La commande `git merge` intègre dans la branche courante les changements faits sur une autre branche. Elle prend tout ce qui a changé depuis que leurs histoires se sont séparées[^git-merge-doc].
+
+Retiens bien le sens de la commande. La fusion modifie la branche où tu te trouves, pas la branche que tu nommes. Tu te places donc d'abord sur la branche qui reçoit. Ensuite, tu lances `git merge` suivi du nom de la branche à ramener[^pro-git-fusions] :
+
+```bash
+git switch main
+git merge page-contact
+```
+
+Lis ces deux lignes ainsi : « je me place sur `main`, puis j'y ramène `page-contact` ». La branche `page-contact` elle-même ne change pas pendant l'opération.
+
+Avant de fusionner, vérifie avec `git status` que ton travail est enregistré dans un commit. La documentation de Git le demande, pour que ton travail ne soit pas écrasé en cas de conflit. Elle déconseille aussi de fusionner avec des modifications importantes non enregistrées. En cas de conflit, revenir en arrière peut devenir difficile[^git-merge-doc].
+
+### Deux situations, deux résultats
+
+Git regarde ensuite l'histoire des deux branches. Selon ce qu'il voit, il choisit seul entre deux façons de fusionner. Le schéma ci-dessous les montre l'une sous l'autre. Les flèches vont du commit le plus ancien vers le plus récent.
+
+![Schéma en deux parties. En haut, cas 1, fast-forward : trois commits C1, C2 et C3 sur une seule ligne ; l'étiquette main était sur C2 avant la fusion et se trouve sur C3, avec page-contact, après la fusion ; aucun nouveau commit n'est créé. En bas, cas 2, commit de fusion : après C1 et C2, la ligne se sépare en C3 sur la branche prix-2027 et C4 sur main ; les deux rejoignent un nouveau commit M qui a deux parents ; l'étiquette main passe de C4 à M.](./assets/fusionner-schema.svg)
+
+**Cas 1 : `main` n'a pas bougé.**
+
+Aïcha a créé `page-contact` à partir du commit C2 de `main`. Elle y a ensuite ajouté le commit C3. Pendant ce temps, personne n'a fait de commit sur `main`. Le commit C3 se trouve donc juste devant C2, sur la même ligne. Il n'y a rien à mélanger : Git avance simplement l'étiquette `main` de C2 jusqu'à C3[^pro-git-fusions]. Cette fusion s'appelle un **fast-forward** (en français : avance rapide). Elle ne crée aucun nouveau commit[^git-merge-doc].
+
+Pourquoi cela suffit-il ? Souviens-toi de la leçon précédente : une branche est un simple pointeur vers un commit, comme une étiquette mobile. Déplacer l'étiquette `main` sur C3 donne donc à `main` tout le travail de la branche.
+
+**Cas 2 : les deux branches ont avancé.**
+
+Cette fois, quelqu'un a fait un commit C4 sur `main`. Pendant ce temps, Aïcha faisait C3 sur sa branche. Les histoires ont divergé, c'est-à-dire qu'elles se sont séparées. Avancer une étiquette ne peut plus tout réunir. Git fait alors une fusion à trois sources (*three-way merge*). Il compare le sommet de chaque branche et leur plus proche ancêtre commun, ici C2[^pro-git-fusions].
+
+L'ancêtre commun est le dernier commit que les deux branches partagent. Pourquoi en a-t-il besoin ? En comparant C2 à C3, Git voit ce qu'Aïcha a changé. En comparant C2 à C4, il voit ce qui a changé sur `main`. Il peut alors réunir les deux séries de changements.
+
+Le résultat est enregistré dans un nouveau commit, M sur le schéma. C'est un **merge commit** (en français : commit de fusion). Il est spécial, car il a plus d'un parent[^pro-git-fusions]. Ses deux parents, C3 et C4, relient les deux branches dans l'historique[^git-merge-doc].
+
+Tu n'as rien à choisir. Par défaut, Git fait un fast-forward quand c'est possible, et un merge commit sinon[^git-merge-doc].
+
+### Une image : le cahier de caisse
+
+Imagine le cahier de caisse officiel de la coopérative et le cahier de brouillon d'Aïcha. Elle a recopié le cahier officiel, puis elle a écrit ses nouvelles pages dans son brouillon. Si personne n'a écrit dans le cahier officiel entre-temps, elle ajoute ses pages à la suite : c'est le fast-forward. Si la trésorière y a écrit aussi, il faut une page de synthèse qui reprend les deux cahiers. C'est le merge commit, avec ses deux parents.
+
+L'image a une limite. Git ne recopie rien à la main, et il ne jette pas le brouillon : il relie des instantanés déjà enregistrés.
+
+### Garder la trace de la branche avec --no-ff
+
+Le fast-forward a un défaut. Après coup, l'historique est une ligne droite. Rien n'indique que ces commits venaient d'une branche, ni où elle commençait. Pour un petit correctif d'un seul commit, ce n'est pas grave. Pour une page construite en plusieurs commits, on veut parfois voir le groupe.
+
+L'option `--no-ff` (*no fast-forward*) force Git à créer un merge commit dans tous les cas. Elle le fait même quand un fast-forward serait possible[^git-merge-doc]. Le groupe de commits de la branche reste alors visible, et le message du merge commit peut nommer la branche.
+
+Ce message, tu le donnes avec `-m`, comme pour `git commit`. Il ne sert que si un merge commit est créé. Sans `-m`, Git ouvre ton éditeur de texte avec un message déjà rempli, pour que tu puisses l'expliquer[^git-merge-doc]. Sous Git 2.54.0, ce message vaut `Merge branch 'page-equipe'` pour une branche `page-equipe` (relevé le 25 décembre 2026). Enregistre et quitte l'éditeur pour finir la fusion, comme tu l'as appris avec nano.
+
+### Lire le résultat et faire le ménage
+
+Pour voir ce que la fusion a produit, lance `git log --oneline --graph`. L'option `--oneline` affiche un commit par ligne, avec un identifiant court. L'option `--graph` dessine l'historique en texte, à gauche des commits. Ajoute `--all` pour voir toutes les branches, pas seulement la branche courante[^git-log-doc].
+
+Dans ce dessin, chaque `*` est un commit. Les traits `|`, `/` et `\` montrent les branches qui se séparent puis se rejoignent. Tu les verras dans les exemples ci-dessous.
+
+Une fois le travail dans `main`, la branche ne sert plus. Tu la supprimes avec `git branch -d`[^pro-git-fusions]. Cette commande a une sécurité. Pour l'instant, tes branches n'ont aucun lien avec un dépôt en ligne. Dans ce cas, elle refuse de supprimer une branche non fusionnée dans la branche courante[^git-branch-doc].
+
+Pour vérifier avant de supprimer, `git branch --merged` liste les branches déjà fusionnées dans ta branche courante. Tu peux en général supprimer celles-là avec `-d` sans rien perdre, car leurs commits sont déjà dans une autre branche[^pro-git-gestion-branches].
+
+Enfin, une fusion ne se passe pas toujours toute seule. Parfois, les deux branches ont modifié différemment la même partie d'un même fichier. Git ne peut alors pas fusionner proprement : c'est un conflit[^pro-git-fusions]. Tu apprendras à le résoudre dans la leçon suivante, « Résoudre un conflit ».
+
+<Exemple titre="Exemple 1 : la page contact, un fast-forward">
+
+Aïcha crée le dépôt avec deux commits. Elle ouvre la branche `page-contact`, y fait un commit, puis la ramène dans `main`. Ton nom et ton e-mail sont déjà configurés depuis la leçon sur la configuration de Git.
+
+```bash
+mkdir site-kara
+cd site-kara
+git init -q
+echo "# Cooperative de karite de Kara" > README.md
+git add README.md
+git commit -q -m "Initialisation du site de Kara"
+echo "Beurre brut : 2 500 FCFA/kg" > catalogue.md
+git add catalogue.md
+git commit -q -m "Ajout du catalogue"
+
+git switch -c page-contact
+echo "Contact : Kara, Togo" > contact.md
+git add contact.md
+git commit -q -m "Ajout de la page contact"
+
+git switch main
+git merge page-contact
+git log --oneline --graph
+git branch -d page-contact
+```
+
+Sortie relevée le 25 décembre 2026 (Git 2.54.0) :
+
+```text
+Switched to a new branch 'page-contact'
+Switched to branch 'main'
+Updating 82a508d..f1c329d
+Fast-forward
+ contact.md | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 contact.md
+* f1c329d Ajout de la page contact
+* 82a508d Ajout du catalogue
+* 9277739 Initialisation du site de Kara
+Deleted branch page-contact (was f1c329d).
+```
+
+Git annonce `Fast-forward` : `main` passe de `82a508d` à `f1c329d`, sans nouveau commit. Le graphe est une ligne droite de trois commits. Chez toi, les identifiants seront différents.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : le catalogue des prix, un merge commit">
+
+Aïcha ajoute le savon au catalogue sur la branche `prix-2027`. Pendant ce temps, la présidente demande d'ajouter tout de suite les auteurs au README. Aïcha fait ce commit sur `main`, puis elle fusionne. On continue dans le même dépôt.
+
+```bash
+git switch -c prix-2027
+echo "Savon au karite : 800 FCFA" >> catalogue.md
+git add catalogue.md
+git commit -q -m "Ajout du savon au catalogue"
+
+git switch main
+echo "Site realise par Koffi et Aicha" >> README.md
+git add README.md
+git commit -q -m "Ajout des auteurs au README"
+git log --oneline --graph --all
+
+git merge prix-2027 -m "Fusion de la branche prix-2027"
+git log --oneline --graph
+git show --no-patch HEAD
+git branch -d prix-2027
+```
+
+Sortie relevée le 25 décembre 2026 (Git 2.54.0) :
+
+```text
+Switched to a new branch 'prix-2027'
+Switched to branch 'main'
+* 506b510 Ajout des auteurs au README
+| * 47b01fc Ajout du savon au catalogue
+|/
+* f1c329d Ajout de la page contact
+* 82a508d Ajout du catalogue
+* 9277739 Initialisation du site de Kara
+Merge made by the 'ort' strategy.
+ catalogue.md | 1 +
+ 1 file changed, 1 insertion(+)
+*   594108a Fusion de la branche prix-2027
+|\
+| * 47b01fc Ajout du savon au catalogue
+* | 506b510 Ajout des auteurs au README
+|/
+* f1c329d Ajout de la page contact
+* 82a508d Ajout du catalogue
+* 9277739 Initialisation du site de Kara
+commit 594108a1b81152e69512d559766263725f2ed040
+Merge: 506b510 47b01fc
+Author: Aicha Lawson <aicha@example.com>
+Date:   Fri Dec 25 15:09:20 2026 +0100
+
+    Fusion de la branche prix-2027
+Deleted branch prix-2027 (was 47b01fc).
+```
+
+Avant la fusion, le premier graphe montre deux commits qui partent de `f1c329d` : les histoires ont divergé. Git annonce alors `Merge made by the 'ort' strategy.` au lieu de `Fast-forward`. `ort` est la stratégie de fusion par défaut ; d'anciens tutoriels affichent `recursive`, son ancien nom[^git-merge-doc]. Le second graphe montre la bosse qui se rejoint en `594108a`.
+
+L'option `--no-patch` masque le détail des modifications dans `git show`. La ligne `Merge:` donne les deux parents du merge commit[^git-show-doc] : `506b510` côté `main` et `47b01fc` côté branche.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : la galerie, garder la trace avec --no-ff">
+
+Aïcha construit la page galerie en deux commits. Personne ne touche à `main` entre-temps : un fast-forward serait possible. Elle veut pourtant garder le groupe visible.
+
+```bash
+git switch -c page-galerie
+echo "# Galerie" > galerie.md
+git add galerie.md
+git commit -q -m "Ajout de la page galerie"
+echo "Photo : atelier de Kara" >> galerie.md
+git add galerie.md
+git commit -q -m "Ajout d'une photo a la galerie"
+
+git switch main
+git merge --no-ff page-galerie -m "Fusion de la branche page-galerie"
+git log --oneline --graph
+git branch -d page-galerie
+```
+
+Sortie relevée le 25 décembre 2026 (Git 2.54.0) :
+
+```text
+Switched to a new branch 'page-galerie'
+Switched to branch 'main'
+Merge made by the 'ort' strategy.
+ galerie.md | 2 ++
+ 1 file changed, 2 insertions(+)
+ create mode 100644 galerie.md
+*   5d24804 Fusion de la branche page-galerie
+|\
+| * 21c452a Ajout d'une photo a la galerie
+| * d28789c Ajout de la page galerie
+|/
+*   594108a Fusion de la branche prix-2027
+|\
+| * 47b01fc Ajout du savon au catalogue
+* | 506b510 Ajout des auteurs au README
+|/
+* f1c329d Ajout de la page contact
+* 82a508d Ajout du catalogue
+* 9277739 Initialisation du site de Kara
+```
+
+Même sans commit sur `main`, Git crée le merge commit `5d24804`. Les deux commits de la galerie restent groupés sur leur propre trait. Compare avec la page contact : ses commits sont fondus dans la ligne droite.
+
+Le piège inverse existe. Sans `--no-ff`, un `-m` sur une fusion fast-forward ne sert à rien, car aucun merge commit n'est créé[^git-merge-doc]. Git 2.54.0 le signale : `Fast-forward (no commit created; -m option ignored)` (relevé le 25 décembre 2026). Une autre version de Git peut l'écrire autrement.
+
+</Exemple>
+
+<Erreur titre="Already up to date, mais main n'a pas la nouvelle page">
+
+**Symptôme :** Aïcha est sur sa branche `page-horaires`, avec un commit « Ajout des horaires ». Elle tape `git merge main`. Git répond `Already up to date.` Pourtant, sur `main`, la commande `ls` ne montre aucun fichier `horaires.md` (sortie relevée le 25 décembre 2026).
+
+**Cause :** La fusion modifie la branche courante. Aïcha a donc ramené `main` dans `page-horaires`, et non l'inverse. Comme tous les commits de `main` étaient déjà dans sa branche, Git s'est arrêté tout de suite avec ce message[^git-merge-doc].
+
+**Correction :** Regarde d'abord où tu es avec `git branch` : l'étoile `*` marque la branche courante. Place-toi sur la branche qui reçoit, puis fusionne :
+
+```bash
+git branch
+git switch main
+git merge page-horaires
+```
+
+</Erreur>
+
+<Erreur titre="error: the branch 'page-horaires' is not fully merged">
+
+**Symptôme :** Aïcha est sur `main` et veut faire le ménage. Elle tape `git branch -d page-horaires`. Git 2.54.0 refuse (sortie relevée le 25 décembre 2026) :
+
+```text
+error: the branch 'page-horaires' is not fully merged
+hint: If you are sure you want to delete it, run 'git branch -D page-horaires'
+hint: Disable this message with "git config set advice.forceDeleteBranch false"
+```
+
+**Cause :** Le commit « Ajout des horaires » n'est pas encore dans `main`. Cette branche n'a aucun lien avec un dépôt en ligne. Dans ce cas, `-d` ne la supprime que si elle est fusionnée dans la branche courante[^git-branch-doc]. Git protège ainsi ton travail.
+
+Avec une version plus ancienne de Git, le texte peut différer un peu. Pro Git montre par exemple `error: The branch 'testing' is not fully merged.`, suivi de la même proposition d'utiliser `-D`[^pro-git-gestion-branches].
+
+**Correction :** Fusionne d'abord, vérifie, puis supprime :
+
+```bash
+git merge page-horaires
+git branch --merged
+git branch -d page-horaires
+```
+
+Le message propose `-D`, qui force la suppression. N'utilise `-D` que si tu acceptes de perdre ce travail pour de bon[^pro-git-gestion-branches].
+
+</Erreur>
+
+<MiniExercice id="fusionner-1">
+
+Dans chaque cas, Aïcha est sur `main` et lance `git merge page-equipe`. Dis si Git fait un fast-forward ou un merge commit. Dis aussi combien de nouveaux commits apparaissent dans l'historique.
+
+1. Depuis la création de `page-equipe`, personne n'a fait de commit sur `main`.
+2. `main` a reçu un commit sur `README.md`, et `page-equipe` un commit sur `equipe.md`.
+3. Comme le cas 1, mais Aïcha lance `git merge --no-ff page-equipe`.
+
+<Solution>
+
+1. Fast-forward, aucun nouveau commit. Le sommet de `page-equipe` est juste devant `main` : Git avance seulement l'étiquette `main`.
+2. Merge commit, un nouveau commit. Les deux branches ont avancé, donc les histoires ont divergé. Git fait une fusion à trois sources et crée un commit à deux parents. Les fichiers sont différents, donc pas de conflit ici.
+3. Merge commit, un nouveau commit. `--no-ff` force sa création, même si un fast-forward était possible.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="fusionner-2">
+
+Aïcha est sur la branche `page-horaires`. Tout est enregistré, avec un seul commit « Ajout des horaires » au-dessus du commit « Initialisation du site de Kara ». `main` n'a pas bougé. Écris les commandes pour ramener ce travail dans `main` en gardant la trace de la branche. Le message doit être « Fusion de la branche page-horaires ». Affiche ensuite le graphe, puis supprime la branche. Dessine à la main le graphe que tu attends.
+
+<Solution>
+
+```bash
+git switch main
+git merge --no-ff page-horaires -m "Fusion de la branche page-horaires"
+git log --oneline --graph
+git branch -d page-horaires
+```
+
+On se place d'abord sur `main`, la branche qui reçoit. Sans `--no-ff`, Git ferait un fast-forward, car `main` n'a pas bougé : le `-m` serait ignoré. Voici le graphe relevé le 25 décembre 2026 (tes identifiants seront différents) :
+
+```text
+*   927197b Fusion de la branche page-horaires
+|\
+| * 3b15c4b Ajout des horaires
+|/
+* 44137ed Initialisation du site de Kara
+```
+
+Le merge commit est en haut. Le commit de la branche reste sur son propre trait. Ensuite, `-d` accepte de supprimer la branche, car son travail est fusionné.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Place-toi sur la branche qui reçoit (`git switch main`), puis lance `git merge` suivi du nom de la branche à ramener.
+- Si `main` n'a pas bougé, Git fait un fast-forward : il avance l'étiquette, sans nouveau commit.
+- Si les deux branches ont avancé, Git crée un merge commit qui a deux parents.
+- `--no-ff` force un merge commit pour garder la trace de la branche ; `git log --oneline --graph` montre le résultat.
+- Supprime ensuite la branche fusionnée avec `git branch -d`, qui refuse si son travail n'est pas fusionné.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **fast-forward** | avance rapide | Fusion où Git avance seulement l'étiquette de la branche courante, sans créer de commit, car elle n'a pas bougé | « fast-for-oueurd » |
+| **merge** | fusion | Intégration des modifications d'une branche dans une autre | « meurdj » |
+| **merge commit** | commit de fusion | Commit créé par une fusion quand les deux branches ont avancé (ou avec `--no-ff`) ; il a deux parents | « meurdj ko-mit » |
+
+</Vocabulaire>
+
+[^git-merge-doc]: Git Project, [« Git - git-merge Documentation »](https://git-scm.com/docs/git-merge) (anglais), consultée le 25 décembre 2026.
+[^pro-git-fusions]: Scott Chacon et Ben Straub (Pro Git), [« Git - Branches et fusions : les bases »](https://git-scm.com/book/fr/v2/Les-branches-avec-Git-Branches-et-fusions%C2%A0%3A-les-bases) (français), consultée le 25 décembre 2026.
+[^git-log-doc]: Git Project, [« Git - git-log Documentation »](https://git-scm.com/docs/git-log) (anglais), consultée le 23 décembre 2026.
+[^git-branch-doc]: Git Project, [« Git - git-branch Documentation »](https://git-scm.com/docs/git-branch) (anglais), consultée le 25 décembre 2026.
+[^pro-git-gestion-branches]: Scott Chacon et Ben Straub (Pro Git), [« Git - Gestion des branches »](https://git-scm.com/book/fr/v2/Les-branches-avec-Git-Gestion-des-branches) (français), consultée le 25 décembre 2026.
+[^git-show-doc]: Git Project, [« Git - git-show Documentation »](https://git-scm.com/docs/git-show) (anglais), consultée le 23 décembre 2026.

@@ -1,0 +1,64 @@
+lecon: "0.2/stash"
+objectif: "Mettre de côté un travail en cours avec git stash push -m, changer de branche pour une urgence, puis récupérer ce travail avec git stash pop ou apply, en choisissant -u pour un fichier non suivi et en terminant un pop qui produit un conflit."
+probleme_de_depart: "Koffi ajoute l'huile de karité au catalogue sur la branche page-produits quand la présidente appelle : le prix du savon est faux sur le site, il faut corriger main tout de suite. Son travail n'est pas prêt pour un commit, et git switch main refuse de changer de branche."
+idee_cle: "git stash range les modifications non enregistrées des fichiers suivis dans une pile de remises et remet le working tree propre ; git stash pop (ou apply) les remet plus tard, sur la même branche ou une autre."
+mecanisme:
+  - "Pourquoi Git refuse parfois git switch : changer de branche réécrit les fichiers du working tree ; si une modification non enregistrée serait écrasée, Git s'arrête pour ne rien perdre (f1, f3). Si rien n'est écrasé, Git change de branche et les modifications te suivent (f3)."
+  - "Deux mauvaises sorties : faire un commit d'un travail à moitié fait (f4), ou effacer avec git restore (leçon annuler). git stash est la troisième voie (f2, f26)."
+  - "git stash push -m \"message\" : enregistre les modifications du working tree et de la staging area dans une nouvelle remise, puis remet les fichiers comme au commit HEAD (f5, f6, f9). git stash seul équivaut à git stash push (f7) ; save est obsolète (f10)."
+  - "git stash list : la pile, stash@{0} est la plus récente, stash@{1} la précédente ; chaque ligne dit la branche et le message (WIP on … sans message) (f8, f11)."
+  - "Récupérer : git stash pop applique la remise et la retire de la pile ; git stash apply l'applique et la garde ; sans nom, Git prend stash@{0} (f12, f13, f14, f17, f18). On peut appliquer sur une autre branche (f19). Ce qui était dans la staging area revient non indexé, sauf --index (f20, f27)."
+  - "git stash drop supprime une remise sans l'appliquer ; une remise supprimée ne se récupère pas par les moyens habituels (f15, f16)."
+  - "Les fichiers non suivis restent par défaut dans le working tree ; -u les met aussi de côté ; les fichiers ignorés demandent -a (f21, f22, f23)."
+  - "Conflit au pop : si la même ligne a changé depuis, Git montre un conflit et garde la remise ; on résout, git add, puis git stash drop (f24, f25)."
+analogie:
+  image: "À la coopérative de Kara, Koffi trie des noix sur la table quand un client urgent arrive : il range son tri en cours dans un panier étiqueté, pose le panier sur une étagère (les paniers s'empilent, le dernier posé est en haut), libère la table, sert le client, puis reprend son panier."
+  limite: "Un vrai panier prend tout ce qui est sur la table ; git stash laisse par défaut les fichiers non suivis. Reprendre le panier peut gêner si la table a changé entre-temps (conflit). Et un panier jeté avec drop ne se récupère pas comme dans une poubelle."
+schema:
+  montre: "Le trajet des modifications entre le working tree et la pile des remises, avec les quatre commandes et le cas du fichier non suivi."
+  elements:
+    - "Working tree : catalogue.md modifié"
+    - "git stash push -m (flèche vers la pile)"
+    - "Pile des remises : stash@{0} en haut, stash@{1} dessous"
+    - "git stash pop : applique et retire (flèche retour)"
+    - "git stash apply : applique et garde (flèche retour)"
+    - "git stash drop : supprime sans appliquer"
+    - "galerie.md non suivi : reste, sauf avec -u"
+exemples:
+  - description: "Exemple 1 : l'urgence. Refus de git switch main, git stash push -m, git status -s vide, git stash list, correction sur main et commit, retour sur page-produits, git stash pop."
+    langage: bash
+    executable: false
+  - description: "Exemple 2 : deux remises et un fichier non suivi. git stash push laisse galerie.md, git stash push -u le range ; git stash list numérote ; git stash apply stash@{1} garde la remise ; git stash drop stash@{1} la supprime."
+    langage: bash
+    executable: false
+erreurs:
+  - symptome: "Le nouveau fichier galerie.md est encore là après git stash, et il te suit sur main."
+    cause: "Par défaut, git stash ne prend que les fichiers suivis ; galerie.md est untracked (Git répond même No local changes to save)."
+    correction: "Reviens sur ta branche, lance git stash -u (ou git stash push -u -m …), vérifie avec git status -s que la sortie est vide avant de changer de branche."
+  - symptome: "git stash pop affiche CONFLICT (content) et The stash entry is kept in case you need it again."
+    cause: "La même ligne de catalogue.md a changé dans un commit pendant que ton travail était dans la remise."
+    correction: "Ouvre le fichier, garde la bonne version entre les marqueurs (leçon conflits), git add catalogue.md, puis git stash drop pour retirer la remise restée dans la pile."
+mini_exercices:
+  - consigne: "Aïcha a deux remises. Elle tape git stash apply, puis git stash list. Combien de lignes voit-elle, et laquelle a été appliquée ? Que doit-elle taper pour obtenir le même effet que pop ?"
+    reponse: "Deux lignes : apply garde la remise. Sans nom, Git applique stash@{0}. Pour faire comme pop : git stash drop (qui retire stash@{0})."
+  - consigne: "Aïcha modifie contact.md (suivi) et crée horaires.md (non suivi) sur la branche page-contact. Une urgence l'appelle sur main. Écris les commandes, de la mise de côté avec un message jusqu'à la reprise du travail, avec une vérification avant de changer de branche."
+    reponse: "git stash push -u -m \"Contact et horaires en cours\" ; git status -s (sortie vide) ; git switch main ; correction, git add, git commit ; git switch page-contact ; git stash pop ; git status -s montre M contact.md et ?? horaires.md."
+a_retenir:
+  - "git stash push -m \"message\" met de côté les modifications des fichiers suivis et rend le working tree propre."
+  - "git stash list montre la pile : stash@{0} est la remise la plus récente."
+  - "pop applique et retire la remise ; apply l'applique et la garde ; drop la supprime sans retour."
+  - "Un fichier non suivi reste sur place sauf avec -u : vérifie git status -s avant git switch."
+  - "Si pop produit un conflit, la remise reste : résous, git add, puis git stash drop."
+notions_prealables:
+  - "historique"
+  - "annuler"
+  - "reset"
+  - "gitignore"
+  - "branches"
+  - "fusionner"
+  - "conflits"
+termes_nouveaux:
+  - terme: "stash"
+    categorie: A
+faits_utilises: [f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f23, f24, f25, f26, f27]
+resume: "git stash push -m met de côté les modifications des fichiers suivis et nettoie le working tree pour changer de branche ; git stash list montre la pile (stash@{0} en haut), pop applique et retire, apply applique et garde, drop supprime ; -u inclut les fichiers non suivis, et un conflit au pop garde la remise jusqu'au drop."
