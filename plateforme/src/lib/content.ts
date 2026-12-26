@@ -4,6 +4,7 @@ import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { chapterHref, lessonHref } from "./course-nav";
 import { exempleId, slugify } from "./slug";
+import { typo } from "./typo";
 
 /**
  * Lecture du contenu de la formation, au build.
@@ -84,11 +85,11 @@ function readFrontMatter(source: string): { data: Record<string, unknown>; body:
 function buildToc(body: string): TocItem[] {
   const items: { index: number; item: TocItem }[] = [];
   for (const m of body.matchAll(/<Notion\s+id="([^"]+)"\s+titre="([^"]+)"/g)) {
-    items.push({ index: m.index ?? 0, item: { id: m[1], label: m[2] } });
+    items.push({ index: m.index ?? 0, item: { id: m[1], label: typo(m[2]) } });
   }
   for (const m of body.matchAll(/^##\s+(.+)$/gm)) {
     const label = m[1].trim();
-    items.push({ index: m.index ?? 0, item: { id: slugify(label), label } });
+    items.push({ index: m.index ?? 0, item: { id: slugify(label), label: typo(label) } });
   }
   const resume = body.search(/<Resume>/);
   if (resume >= 0) items.push({ index: resume, item: { id: "resume", label: "Résumé" } });
@@ -112,7 +113,7 @@ function buildLessonToc(body: string): TocItem[] {
   const items: { index: number; item: TocItem }[] = [];
   for (const m of body.matchAll(/^###\s+(.+)$/gm)) {
     const label = m[1].trim();
-    items.push({ index: m.index ?? 0, item: { id: slugify(label), label } });
+    items.push({ index: m.index ?? 0, item: { id: slugify(label), label: typo(label) } });
   }
   for (const m of body.matchAll(/<Exemple(?:\s+titre="([^"]*)")?[^>]*>/g)) {
     items.push({ index: m.index ?? 0, item: { id: exempleId(m[1]), label: "Exemple" } });
@@ -150,7 +151,7 @@ function splitChapter(body: string, title: string) {
   const lessons = blocks.map((m, i) => {
     const isLast = i === blocks.length - 1;
     const lessonBody = withFootnotes(isLast && outro ? `${m[0]}\n\n${outro}` : m[0], defs);
-    return { id: m[1], number: i + 1, title: m[2], body: lessonBody, toc: buildLessonToc(lessonBody) };
+    return { id: m[1], number: i + 1, title: typo(m[2]), body: lessonBody, toc: buildLessonToc(lessonBody) };
   });
   return { intro: withFootnotes(text.slice(0, first), defs), outro, lessons };
 }
@@ -164,7 +165,7 @@ function asString(v: unknown): string | null {
 function readChapter(file: string, fallbackNumber: number): Chapter {
   const source = fs.readFileSync(file, "utf8");
   const { data, body } = readFrontMatter(source);
-  const title = asString(data.titre) ?? path.basename(file, ".mdx");
+  const title = typo(asString(data.titre) ?? path.basename(file, ".mdx"));
   const parts = splitChapter(body, title);
   return {
     ...parts,

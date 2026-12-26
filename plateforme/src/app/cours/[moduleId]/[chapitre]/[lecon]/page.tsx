@@ -81,7 +81,7 @@ export default async function LessonPage({ params }: PageProps<"/cours/[moduleId
 
         <footer className="mt-16 border-t border-line pt-10">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-fg-muted">Tu as fait le mini-exercice ?</p>
+            <p className="text-fg-muted">Tu as fait le mini-exercice ?</p>
             <MarkDone moduleSlug={mod.slug} lessonKey={key} />
           </div>
           <StepNav prev={prev} next={next} endLabel={<EndOfModule />} />

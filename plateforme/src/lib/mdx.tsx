@@ -6,16 +6,17 @@ import rehypePrettyCode from "rehype-pretty-code";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { courseComponents, LessonNotion } from "@/components/course/mdx-components";
+import { remarkTypo } from "./typo";
 
 /**
  * Compile un chapitre MDX au build (composant serveur) :
- * tableaux GFM, formules KaTeX, code coloré par Shiki. Aucun JavaScript envoyé au navigateur
+ * tableaux GFM, formules KaTeX, code coloré par Shiki, espaces insécables (typo.ts). Aucun JavaScript envoyé au navigateur
  * pour le rendu du cours. Les composants sont globaux (docs/format-contenu.md § 4).
  */
 export async function renderChapter(body: string, { lesson = false }: { lesson?: boolean } = {}) {
   const { default: Content } = await evaluate(body, {
     ...runtime,
-    remarkPlugins: [remarkGfm, remarkMath],
+    remarkPlugins: [remarkGfm, remarkMath, remarkTypo],
     remarkRehypeOptions: {
       footnoteLabel: "Sources",
       footnoteLabelTagName: "h2",

@@ -5,6 +5,9 @@ import { parse as parseYaml } from "yaml";
 import { etapes, grandesSections } from "@/content/commencer";
 import { ETAPES } from "./content";
 import { slugify } from "./slug";
+import { typo } from "./typo";
+
+export { typo };
 
 /**
  * Lecture des fiches de module (`<etape>/<NN-nom>/fiche.md`), au build.
@@ -97,12 +100,6 @@ export type Expert = {
 };
 
 /** Typographie française : espace insécable avant « : ; ! ? » et à l'intérieur des guillemets. */
-export function typo(text: string): string {
-  return text
-    .replace(/ ([:;!?»])/g, " $1")
-    .replace(/« /g, "« ");
-}
-
 const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
