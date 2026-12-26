@@ -407,12 +407,12 @@ Produit en parallèle comme les chapitres 7 et 8 : 8 rédacteurs, 8 experts, pui
   | `ex36` | `36-branches-distantes` | avance et retard après `fetch`, branche d'un collègue avec suivi | 13,6 s | 71 % (alerte gardée, survivants équivalents) |
   | `ex37` | `37-contribuer-par-fork` | branche, commit, push vers le fork | 16,0 s | 88 %, après un test ajouté où Git refuse le push |
   | `ex38` | `38-garder-son-fork-a-jour` | `upstream`, `--ff-only`, push | 14,6 s | 89 % |
-  | `ex39` | `39-issues-et-pull-requests` | pur Python : mots-clés de fermeture, rubriques d'un rapport de bug | 0,6 s | 92 % |
+  | `ex39` | `39-issues-et-pull-requests` | pur Python : mots-clés de fermeture, rubriques d'un rapport de bug | 0,6 s | 92 %, puis 100 % après correction de `check.py` |
 
 - **QCM** `qcm/09-github.yaml` : 20 questions, de `0.2-q124` à `0.2-q143`. Relecture expert : 1 bloquant (q128, le code 255 seul ne prouve pas un refus de GitHub), 4 majeurs (dont une sortie retouchée à la main en q134), 8 mineurs. Tout est appliqué et les relevés sont neufs. `qcm.py --valider` donne 0/0.
 - **Leçon 9.3 retouchée** sur une remarque de l'expert du QCM. Si le README a été coché à la création, `git pull --no-rebase` échoue (`refusing to merge unrelated histories`). La leçon a maintenant un `<Erreur>` relevé, avec `--allow-unrelated-histories`.
 - **Glossaire** : 15 termes ajoutés (adresse noreply, branche amont, branche de suivi à distance, clé SSH, codes de récupération, dépôt nu, draft pull request, fetch, mot-clé de fermeture, passphrase, personal access token, remote, squash, TOTP, upstream). `fork`, `pull request` et `label` sont mis à jour.
-- **Défaut d'outil trouvé** : dans `outils/check.py`, `visit_Return` crée un faux mutant `return None` → `return None` (3 faux survivants dans ex39). Non corrigé, signalé au mainteneur.
+- **Défaut d'outil corrigé** : dans `outils/check.py`, `visit_Return` créait un faux mutant `return None` → `return None`, d'où 3 faux survivants dans ex39. Corrigé le 26 décembre 2026 avec l'accord du mainteneur : ex39 passe maintenant à 36/36.
 
 ## Tâche suivante
 

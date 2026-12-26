@@ -127,3 +127,5 @@ inversée ; découpe fixe `line.strip()[3:]`.
 `check.py --production --details` : 0 bloquant, 0 alerte. Solution au vert en 0,6 s, 39 Mo au plus. Mutants détectés : 36/39 (92 %).
 
 Les 3 survivants (l. 43, 50, 82) ne changent pas le code. Ils portent sur des `return None` déjà écrits, que le mutant « return None (réponse vide) » remplace par `return None`. Ils viennent d'un défaut de `outils/check.py` (`visit_Return` : `noeud.value is not None` ne reconnaît pas `ast.Constant(None)`). Ce défaut est signalé au mainteneur et n'est pas corrigé ici.
+
+**Après correction de `outils/check.py`** (même jour, accord du mainteneur) : `visit_Return` ne produit plus de mutant pour un `return None` écrit en toutes lettres. Nouveau passage : 0 bloquant, 0 alerte, solution au vert en 1,5 s, 36/36 mutants détectés (100 %).

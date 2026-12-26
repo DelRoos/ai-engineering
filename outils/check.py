@@ -176,7 +176,9 @@ class _Mutateur(ast.NodeTransformer):
 
     def visit_Return(self, noeud):
         self.generic_visit(noeud)
-        if noeud.value is not None and self._site(noeud, "return None (réponse vide)"):
+        # « return None » écrit en toutes lettres : le remplacer par None ne change rien.
+        deja_vide = isinstance(noeud.value, ast.Constant) and noeud.value.value is None
+        if noeud.value is not None and not deja_vide and self._site(noeud, "return None (réponse vide)"):
             noeud.value = ast.Constant(None)
         return noeud
 
