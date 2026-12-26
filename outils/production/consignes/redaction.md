@@ -206,6 +206,18 @@ Défauts relevés sur les chapitres 7 à 9 du module 0.2 (décembre 2026) :
 24. **Chaîne longue dans une phrase** : une empreinte, un hash complet ou une longue URL en code
     dans une phrase fait défiler l'écran du téléphone. Mets-la dans un bloc `text`.
 
+Défauts relevés sur le chapitre 10 du module 0.2 (décembre 2026) :
+
+25. **Version « corrigée » qui ne l'est pas** : avant de présenter une version comme saine, lis
+    les avis de sécurité publiés après elle.
+26. **Scénario impossible dans l'ordre des gestes** : rejoue la suite des étapes. Au chapitre 10,
+    la leçon annonçait une croix rouge alors qu'aucun push ne séparait l'erreur de sa correction.
+27. **Leçons voisines qui se contredisent** : quand deux leçons touchent au même fichier, au même
+    dépôt ou au même réglage, les règles communes disent qui le crée, qui le modifie et ce qu'il
+    contient à la fin de chaque leçon. « S'ajoute à » et « remplace » ne se confondent pas.
+28. **Comportement en ligne non essayé** : ce qui n'a pas été vérifié sur le vrai service vient
+    d'une page lue, et le journal dit que rien n'a été essayé.
+
 ## Table des affirmations (obligatoire dans le journal)
 
 Dans la partie « Rédaction » de `journal.md`, ajoute une table : chaque phrase de la leçon qui

@@ -1,0 +1,202 @@
+---
+id: "0.2"
+chapitre: 10
+titre: "Automatiser avec GitHub"
+parcours: "00-fondations"
+objectifs: [O6]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-26
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O6** — Publier son code sur GitHub, ouvrir une pull request et lire le résultat de GitHub Actions. Le chapitre 9 a traité la publication et la pull request. Ici, tu écris un workflow, tu lis son résultat et tu affiches son badge. Tu publies aussi un site, tu protèges `main` et tes secrets, et tu tiens tes dépendances à jour.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 9 (« GitHub ») : tu sais pousser un dépôt avec ta clé SSH et faire un fork. Tu sais ouvrir une pull request et la fusionner.
+- Un compte GitHub gratuit et une connexion Internet, pour les gestes sur GitHub. Rien à payer : les dépôts d'essai sont publics. Sans compte, une bonne partie du chapitre se fait sur ton PC (voir la note plus bas).
+- Le chapitre 8 : tu as vu le code de sortie avec `git bisect run`. Le chapitre 6 : tu connais `git revert`, `.gitignore` et `.env`.
+- Le chapitre 5 : tu écris en Markdown. Le chapitre 3 : tu connais les variables d'environnement.
+- Le module 0.1 : tu sais créer un `.venv`, installer un `requirements.txt` et lancer `pytest` et `ruff`.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha partagent maintenant le site de la coopérative de Kara sur GitHub. Chaque changement passe par une pull request, et Koffi la relit.
+
+Mais cette relecture dépend de lui. Un soir de fatigue, il peut oublier de relancer les tests, ou envoyer un commit directement sur `main`. Une règle qui dépend de la mémoire finit par lâcher. Une machine, elle, refait le même contrôle à chaque push.
+
+Ce chapitre confie ce travail à GitHub, en cinq étapes :
+
+- leçon 1 : écrire un premier workflow, lire son résultat et afficher son badge ;
+- leçon 2 : publier les pages du site avec GitHub Pages ;
+- leçon 3 : protéger `main` et ranger les secrets hors des fichiers ;
+- leçon 4 : lancer les tests Python à chaque push ;
+- leçon 5 : suivre les nouvelles versions des dépendances avec Dependabot.
+
+Tu finiras par l'exercice clé du module, `0.2-ex43`. Tu y prépares ton fork de la formation, tu y pousses tes exercices et tu obtiens ton premier badge vert.
+
+</Pourquoi>
+
+<Note>
+
+**L'interface de GitHub.** Elle est en anglais. Les leçons la décrivent d'après la documentation de GitHub de décembre 2026, avec ses libellés entre « ». Un bouton peut avoir changé chez toi : cherche alors le même mot.
+
+**Les sorties montrées.** Rien n'a tourné sur GitHub pendant la rédaction. Les sorties ont été relevées sur un PC, le 26 décembre 2026, avec les mêmes commandes. Quand un message vient de la documentation de GitHub, la leçon le dit. Chez toi, les versions, les durées et les chemins seront différents.
+
+**Les comptes.** `koffi-kara-exemple` et `aicha-kara-exemple` sont inventés : leurs adresses n'ouvrent rien. Dans tes commandes, mets ton nom d'utilisateur à la place de `ton-pseudo`.
+
+**Tes dépôts d'essai.** Garde-les jusqu'à la fin du chapitre, car deux d'entre eux resservent :
+
+- `kara-github-actions` : leçon 1, puis exemple 1 de la leçon 3. Sans compte, tu fais tout sauf `git push`, l'onglet « Actions » et le badge. L'exemple 1 se lit seulement.
+- `kara-github-pages` : leçon 2. Sans compte, tu fais les pages, les liens et le commit.
+- `kara-proteger-depot` : exemple 2 de la leçon 3. Tout se fait sur ton PC.
+- `kara-workflow-tests` : leçon 4, puis leçon 5. Sans compte, tu fais tout jusqu'au commit. Les pull requests de Dependabot se lisent seulement.
+
+La règle qui protège `main` vaut pour un seul dépôt. Tu en crées une dans `kara-github-actions` à la leçon 3, puis une autre dans `kara-workflow-tests` à la leçon 4. Dans l'histoire, Koffi a un seul dépôt, `site-karite`, avec les deux workflows.
+
+</Note>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="Aucune exécution dans l'onglet « Actions »">
+
+**Symptôme :** Ton push est passé, mais l'onglet « Actions » ne montre pas ton workflow.
+
+**Cause :** Souvent, le fichier n'est pas exactement dans `.github/workflows/`. Sinon, tu es sur un fork où GitHub Actions n'est pas activé. Pour une pull request, un conflit avec la branche de base empêche aussi le lancement.
+
+**Correction :** À la racine du dépôt, lance `git ls-files .github`. Tu dois lire `.github/workflows/`, puis le nom de ton fichier. Sur un fork, active GitHub Actions dans l'onglet « Actions ». En cas de conflit, règle-le, puis pousse.
+
+**À relire :**
+
+- la leçon 10.1 « GitHub Actions et le badge vert » (l'erreur du push, et le fork) ;
+- la leçon 10.4 « Lancer tes tests à chaque push avec GitHub Actions » (le tableau des échecs).
+
+</Erreur>
+
+<Erreur titre="No module named pytest : vert sur ton PC, rouge sur GitHub">
+
+**Symptôme :** Tes tests passent chez toi. Sur GitHub, le step échoue avec `No module named pytest` (message relevé en local le 26 décembre 2026).
+
+**Cause :** Le runner est une machine neuve. Il ne connaît que tes commits et ton `requirements.txt`. Il manque donc un package dans ce fichier. Si c'est un fichier qui manque, il n'est pas dans un commit.
+
+**Correction :** Lance `git status` pour trouver un fichier oublié. Ajoute le package à `requirements.txt`, avec sa version. Vérifie dans un `.venv` neuf, fais un commit et pousse. Relancer l'ancienne exécution ne suffit pas : elle reprend le même commit.
+
+**À relire :**
+
+- la leçon 10.4 « Lancer tes tests à chaque push avec GitHub Actions » (deux erreurs « No module named ») ;
+- la leçon 10.1 « GitHub Actions et le badge vert » (exemple 1).
+
+</Erreur>
+
+<Erreur titre="404 sur une page de ton site">
+
+**Symptôme :** L'adresse de ton site, ou un lien de l'accueil, mène à une page « 404 ».
+
+**Cause :** La publication n'est pas finie, ou la page d'entrée manque. Pour un lien, il commence souvent par `/` : il a perdu le nom du dépôt.
+
+**Correction :** Attends 10 minutes après le push, puis passe par « Visit site ». Vérifie que `index.md` est au premier niveau du dossier choisi. Cherche les mauvais liens avec `grep -rn --include="*.md" "](/" .` et remplace-les par des liens relatifs.
+
+**À relire :**
+
+- la leçon 10.2 « Publier un site gratuit : GitHub Pages » (exemple 2 et deux erreurs).
+
+</Erreur>
+
+<Erreur titre="GH006: Protected branch update failed for refs/heads/main.">
+
+**Symptôme :** `git push` est refusé, et le message contient `GH006`[^gh-checks-depannage].
+
+**Cause :** Tu as fait ton commit sur `main`, et `main` est protégée. La règle demande une pull request et un contrôle vert.
+
+**Correction :** Ton commit est toujours sur ton PC. Crée une branche avec `git switch -c ajout-savon`, puis lance `git push -u origin ajout-savon`. Ouvre une pull request, attends le vert et choisis « Create a merge commit ». Ne retire pas la règle pour aller plus vite.
+
+**À relire :**
+
+- la leçon 10.3 « Protéger ton dépôt : branche protégée et secrets » (exemple 1).
+
+</Erreur>
+
+<Erreur titre="Une clé est écrite dans un workflow">
+
+**Symptôme :** Tu lis une clé en clair dans un fichier de `.github/workflows/`, ou dans le journal d'une exécution.
+
+**Cause :** La valeur a été collée dans le fichier, ou affichée avec `echo`.
+
+**Correction :** Le fichier est déjà sur GitHub ? Révoque d'abord la clé chez le service qui l'a créée[^gh-secret-fuite]. L'effacer dans un nouveau commit ne suffit pas. Range une clé neuve dans les secrets d'Actions, et lis-la avec `${{ secrets.NOM }}`.
+
+**À relire :**
+
+- la leçon 10.3 « Protéger ton dépôt : branche protégée et secrets » (exemple 2 et mini-exercice 2).
+
+</Erreur>
+
+<Erreur titre="Dependabot reste silencieux">
+
+**Symptôme :** Tu as écrit `dependabot.yml`, mais aucune pull request n'arrive.
+
+**Cause :** Le fichier est mal rangé, ou resté sur une branche. Sur un fork, Dependabot ne démarre pas seul. Il se peut aussi que tout soit déjà à jour.
+
+**Correction :** Le fichier doit être `.github/dependabot.yml`, et non dans `.github/workflows/`. Fusionne-le dans `main`. Relis ensuite `version: 2`, le nom de la famille et le dossier.
+
+**À relire :**
+
+- la leçon 10.5 « Tenir ses dépendances à jour : Dependabot » (l'erreur « Dependabot n'ouvre aucune PR »).
+
+</Erreur>
+
+<Resume>
+
+- Un event, comme un push, lance un workflow. Un runner neuf exécute les steps du job, dans l'ordre.
+- Le workflow est un fichier YAML rangé dans `.github/workflows/`. Le retrait se fait avec des espaces, jamais avec une tabulation.
+- `uses` appelle une action, `run` lance une commande. Un code de sortie différent de `0` fait échouer le step, et le job s'arrête là.
+- Le badge du README montre, par défaut, l'état de `main`. Avec `?branch=`, il montre une autre branche. Vert veut dire : les contrôles écrits réussissent, rien de plus.
+- GitHub Pages publie gratuitement un site statique depuis un dépôt public. Choisis une branche et un dossier, avec un `index.md` au premier niveau. Écris des liens relatifs.
+- Un workflow rouge informe, une branche protégée bloque la fusion. Exige une pull request et un contrôle vert, même pour toi. Seule, n'exige pas d'approbation.
+- Un secret se crée dans les réglages du dépôt et se lit avec `${{ secrets.NOM }}`. Une clé publiée se révoque toujours.
+- Pour un projet Python : `checkout`, `setup-python`, `pip install`, `python -m pytest`, puis `ruff check`. Lance d'abord ces commandes sur ton PC.
+- Écris chaque package dans `requirements.txt` avec sa version, et la version de Python entre guillemets. `permissions: contents: read` limite le workflow à la lecture.
+- Dependabot signale les failles et propose des mises à jour par pull request. Regarde le type de changement, les tests et les notes de version avant de fusionner.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **action** | — | Dans GitHub Actions, bloc réutilisable qu'un step appelle avec `uses` (`actions/checkout@v7`) | « ak-cheun » |
+| **badge** | indicateur | 1. Lettre (`M`, `U`, `D`) ou pastille chiffrée affichée par VS Code pour signaler l'état des fichiers Git. 2. Sur GitHub, petite image qui dit si un workflow passe ou échoue (badge d'état, *status badge*) | « badj » |
+| **branche protégée** | *protected branch* | Branche sur laquelle GitHub refuse un push ou une fusion tant que les conditions choisies (pull request, contrôle vert…) ne sont pas remplies | « pro-tèk-tid brannch » |
+| **CI** | intégration continue, *continuous integration* | Habitude d'envoyer souvent son code dans un dépôt partagé et de le vérifier automatiquement à chaque envoi | « si-aï » |
+| **code de sortie** | *exit code*, *exit status* | Entier qu'un programme renvoie au shell en se terminant : `0` pour un succès, une autre valeur pour un échec ; il se fixe avec `sys.exit()` en Python, avec `exit` dans un script shell, et `$?` l'affiche | — |
+| **Dependabot** | — | Robot de GitHub qui signale les dépendances à risque et ouvre des pull requests pour les mettre à jour | « di-pènn-da-bott » |
+| **event** | événement, déclencheur | Dans GitHub Actions, activité du dépôt (un push, une pull request) qui lance un workflow, écrite sous `on:` | « i-vènt » |
+| **faille de sécurité** | *vulnerability* | Défaut d'un logiciel qu'une personne malveillante peut exploiter | « veul-neu-ra-bi-li-ti » |
+| **gestion sémantique de version** | *semantic versioning*, SemVer | Convention de numéros `MAJEUR.MINEUR.CORRECTIF` qui annonce le risque d'une mise à jour | « sèm-vèr » |
+| **GitHub Actions** | — | Service de GitHub qui exécute des workflows quand un event se produit dans un dépôt | « guit-heub ak-cheunz » |
+| **GitHub Pages** | Pages | Service de GitHub qui publie en site statique les fichiers d'un dépôt, à l'adresse `https://<compte>.github.io/<depot>/` | « guit-heub pè-djiz » |
+| **job** | — | Dans GitHub Actions, groupe de steps exécutés sur le même runner. À ne pas confondre avec les tâches du shell affichées par `jobs` | « djob » |
+| **push protection** | — | Protection de GitHub qui bloque un push quand elle y reconnaît un secret ; active par défaut pour les dépôts publics | « pouch pro-tèk-cheune » |
+| **pytest** | — | Outil qui lance les tests automatiques en Python et vérifie que ton code répond comme attendu | « paï-test » |
+| **ruff** | — | Linter Python rapide qui repère les erreurs de style et les règles enfreintes (`ruff check`) | « reuf » |
+| **runner** | exécuteur | Machine qui exécute les jobs d'un workflow ; GitHub en prête une neuve à chaque job | « reu-neur » |
+| **secret** | *secret* | Donnée sensible (mot de passe, clé d'API, jeton, `.env`) à ne jamais enregistrer dans un dépôt Git | — |
+| **site statique** | *static site* | Site fait de fichiers prêts d'avance (HTML, images), envoyés tels quels à tous les visiteurs, sans programme exécuté à chaque visite | « sta-tik saït » |
+| **status check** | contrôle, *check* | Résultat d'un contrôle automatique (job de GitHub Actions, par exemple) attaché à un commit ; on peut l'exiger avant une fusion | « sta-teuss tchèk » |
+| **step** | étape | Élément d'un job, exécuté dans l'ordre : une commande (`run`) ou une action (`uses`) | « stèp » |
+| **workflow** | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche ; pour les branches, la règle commune d'une équipe | « weurk-flo » |
+| **YAML** | — | Format de texte à base de clés, de listes et de retraits par espaces, courant pour les fichiers de configuration | « ya-meul » |
+
+</Vocabulaire>
+

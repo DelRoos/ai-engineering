@@ -38,6 +38,11 @@ Défauts relevés par les relectures expert (module 0.2, décembre 2026) :
 - **Longueur des choix** : la bonne réponse n'est ni la plus longue, ni nettement la plus courte.
 - **Explication déduite** : une explication qui ne vient pas d'une leçon s'appuie sur une règle
   du cours que tu cites, ou elle se reformule avec les faits des leçons.
+- **Bonne réponse trop courte** : compte-la sur toute la banque. Au chapitre 10, elle était la plus
+  courte dans 10 questions sur 20.
+- **Distracteur contredit par l'énoncé** : « a un conflit » quand l'énoncé dit « sans conflit ».
+- **Leçon corrigée après le QCM** : recherche chaque citation du tableau des preuves dans la
+  version finale des leçons.
 
 ## Après toi
 

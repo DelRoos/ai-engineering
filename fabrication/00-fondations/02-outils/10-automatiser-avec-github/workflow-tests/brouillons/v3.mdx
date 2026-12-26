@@ -1,0 +1,402 @@
+<Notion id="workflow-tests" titre="Lancer tes tests à chaque push avec GitHub Actions">
+
+À Lomé, le dépôt du site de karité est mieux gardé. Un workflow vérifie la page d'accueil, et une règle protège `main`. Pourtant, une erreur passe encore. Aïcha raccourcit `commande.py`, le script qui calcule le total des commandes. Sa pull request est verte, et Koffi la fusionne. Le lendemain, une cliente commande 2 pots de beurre et 3 savons. Le site annonce 3 400 FCFA au lieu de 7 700.
+
+Le contrôle était vert, car il ne regarde que `index.md`. Le test qui aurait vu l'erreur existait, mais personne ne l'a lancé. Tu vas donc confier tes tests à GitHub, à chaque push.
+
+La leçon sur GitHub Actions t'a présenté le workflow, le job, le step, l'action, le runner et le format YAML. Ici, tu écris un workflow complet pour un projet Python.
+
+### Prépare ton dépôt d'essai
+
+```bash
+cd ~
+git init -b main kara-workflow-tests
+cd kara-workflow-tests
+mkdir -p tests .github/workflows
+code .
+```
+
+Si ce dossier existe déjà, choisis `kara-workflow-tests-2`. Dans VS Code, crée ces quatre fichiers. Les prix sont inventés pour l'exemple.
+
+{/* ne pas exécuter : fichier du dépôt d'essai, lancé dans l'exemple 1 */}
+
+```python title="commande.py"
+# Prix en FCFA
+PRICES = {"beurre": 2500, "savon": 900}
+
+
+def compute_total(order):
+    """Calcule le total d'une commande, en FCFA."""
+    total = 0
+    for product, quantity in order.items():
+        total += PRICES[product] * quantity
+    return total
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest dans l'exemple 1 */}
+
+```python title="tests/test_commande.py"
+from commande import compute_total
+
+
+def test_total_with_two_products():
+    assert compute_total({"beurre": 2, "savon": 3}) == 7700
+
+
+def test_total_of_empty_order():
+    assert compute_total({}) == 0
+```
+
+```text title="requirements.txt"
+pytest==9.0.3
+ruff==0.17.6
+```
+
+```text title=".gitignore"
+.venv/
+__pycache__/
+```
+
+`pytest` cherche les fichiers `test_*.py` et lance leurs fonctions `test_…`. Un `assert` faux fait échouer le test.
+
+### D'abord, réussir sur ton PC
+
+Un workflow ne fait rien de magique : il tape des commandes à ta place. La documentation de GitHub le dit : tu peux y lancer les mêmes commandes qu'en local[^gh-python]. Commence donc par ton PC, où l'essai est immédiat.
+
+<Exemple titre="Exemple 1 : la répétition générale sur ton PC">
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest
+echo $?
+ruff check
+echo $?
+```
+
+L'installation télécharge environ 13 Mo (mesuré le 26 décembre 2026). Fais-la avec une connexion qui n'utilise pas ton forfait : école, université, cybercafé. Le partage de connexion de ton téléphone utilise ton forfait.
+
+Sortie de `pytest` et de `ruff`, relevée le 26 décembre 2026 (extrait) :
+
+```text
+tests/test_commande.py ..                                                [100%]
+
+============================== 2 passed in 0.05s ===============================
+0
+All checks passed!
+0
+```
+
+Chaque point est un test réussi. Les deux codes de sortie valent `0` : c'est eux que GitHub lira.
+
+</Exemple>
+
+### Le workflow, step par step
+
+Crée maintenant ce cinquième fichier. Dans `site-karite`, il s'ajouterait à `verifier-site.yml` : un dépôt peut avoir plusieurs workflows.
+
+```yaml title=".github/workflows/tests.yml"
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Installer les dépendances
+        run: python -m pip install -r requirements.txt
+      - name: Lancer les tests
+        run: python -m pytest
+      - name: Vérifier le style
+        run: ruff check
+```
+
+Quand se lance-t-il ? `push:` seul, sans filtre, réagit à un push sur n'importe quelle branche. `pull_request:` réagit par défaut quand une pull request est ouverte, rouverte ou mise à jour (`synchronize`)[^gh-events].
+
+Pourquoi les deux ? Sur un push, GitHub teste ta branche telle qu'elle est. Sur une pull request ouverte et sans conflit, il teste le résultat de la fusion[^gh-events]. S'il y a un conflit, le workflow ne se lance pas pour la pull request : règle d'abord le conflit[^gh-events]. Deux branches correctes chacune de leur côté peuvent casser une fois réunies. En contrepartie, un push sur une branche du même dépôt, qui a déjà sa pull request, lance deux exécutions.
+
+Si la pull request vient d'un fork, l'exécution peut attendre l'accord d'un mainteneur du dépôt[^gh-forks]. Il relit d'abord les changements, car le workflow va exécuter du code écrit par quelqu'un d'autre.
+
+Un détail compte pour `site-karite`. La règle de la leçon sur la protection y exige le job `verifier`, mais `verifier-site.yml` ne réagit qu'à `push`. Or le push d'Aïcha arrive dans son fork. Seul l'événement `pull_request` arrive dans le dépôt de Koffi[^gh-events]. Sans lui, le contrôle exigé ne viendrait jamais, et la fusion resterait bloquée. Koffi remplace donc `on: push` par ce bloc :
+
+```yaml title=".github/workflows/verifier-site.yml (extrait)"
+on:
+  push:
+  pull_request:
+```
+
+Avec quels droits ? GitHub donne au workflow un jeton, `GITHUB_TOKEN`. `contents: read` lui permet de lire le dépôt. Tous les droits que tu ne cites pas passent à « aucun »[^gh-syntaxe]. Tester demande seulement de lire. Une action piégée ne pourrait donc pas écrire dans ton dépôt avec ce jeton.
+
+Sur quelle machine ? Chaque exécution démarre sur une machine virtuelle neuve[^gh-comprendre]. Ton code n'y est pas, tes packages non plus. Cela explique les cinq steps et leur ordre :
+
+1. `actions/checkout` copie ton dépôt sur le runner[^checkout].
+2. `actions/setup-python` installe la version de Python demandée. Sans elle, tu aurais le Python du runner, qui peut changer sans prévenir[^setup-python]. Demande la même version que sur ton PC (`python --version`), sinon tu testes autre chose que ce que tu utilises.
+3. `pip install -r requirements.txt` installe tes packages. Le fichier vient du step 1, donc `checkout` passe avant.
+4. `python -m pytest` lance les tests. Il a besoin du `pytest` installé au step 3.
+5. `ruff check` vérifie le style et repère des oublis, comme une variable inutilisée.
+
+Pas de `.venv` ici : la machine ne sert qu'à cette exécution, il n'y a rien à isoler. Et ces téléchargements se font chez GitHub, pas sur ton forfait.
+
+Les numéros `@v7` sont ceux des deux actions au 26 décembre 2026[^checkout][^setup-python]. Un numéro plus grand chez toi est normal.
+
+![Schéma vertical. En haut, un push ou une pull request démarre une machine neuve. Cinq steps se suivent de haut en bas : 1, checkout copie le code ; 2, setup-python installe Python 3.14 ; 3, pip install installe les packages ; 4, pytest lance les tests ; 5, ruff check vérifie le code. Une flèche pleine relie chaque step au suivant quand le code de sortie vaut 0. Après le step 5, le job est réussi (coche). Sur le côté, une flèche en pointillés part des steps vers un cadre marqué d'une croix : code différent de 0, le job échoue et les steps suivants sont sautés.](./assets/workflow-tests-schema.svg)
+
+### L'arrêt à la première erreur
+
+Après chaque commande, le runner lit le code de sortie. Il en déduit si le step a réussi ou échoué[^gh-syntaxe]. `pytest` renvoie `1` si un test échoue[^pytest-codes]. `ruff check` renvoie `1` s'il trouve un défaut[^ruff-linter].
+
+Par défaut, un step ne démarre que si les précédents ont réussi[^gh-expressions]. Si l'installation échoue, lancer les tests n'aurait aucun sens.
+
+Pense à la préparation du beurre de karité. Si les noix sont moisies au tri, on ne les broie pas : on arrête et on corrige. L'image a une limite. Au moulin, quelqu'un peut décider de continuer quand même. Le runner, lui, applique la règle sans juger.
+
+Cet arrêt a une conséquence : tu ne vois qu'un problème à la fois. Si `pytest` échoue, tu ignores encore ce que `ruff` aurait dit. Lance donc les deux sur ton PC avant de pousser.
+
+### Envoyer et lire le résultat
+
+Fais un commit, puis pousse. Le dépôt GitHub `kara-workflow-tests` doit être vide et public, comme dans la leçon sur `git push`.
+
+```bash
+git add .
+git status
+git commit -m "Tests automatiques à chaque push"
+git remote add origin git@github.com:ton-pseudo/kara-workflow-tests.git
+git push -u origin main
+```
+
+`git status` doit montrer cinq fichiers, sans `.venv`. Pour un dépôt public, les runners standard sont gratuits (relevé le 26 décembre 2026)[^gh-facturation]. Sans compte, arrête-toi avant `git remote` : tout le reste se comprend en local.
+
+Connecte-toi à GitHub. Sous le nom du dépôt, clique sur « Actions ». Choisis le workflow « Tests » à gauche, puis l'exécution, puis le job `tests`. Un step en échec est déjà déplié, avec sa sortie[^gh-logs]. (Interface décrite d'après la documentation de GitHub, décembre 2026.)
+
+<Exemple titre="Exemple 2 : la pull request d'Aïcha devient rouge">
+
+Rejouons l'histoire du début, avec le nouveau workflow. Sur sa branche `calcul-plus-court`, Aïcha remplace le corps de `compute_total` par une ligne :
+
+{/* ne pas exécuter : extrait du corps d'une fonction, erreur volontaire */}
+
+```python title="commande.py"
+    return sum(PRICES[product] for product in order)
+```
+
+Elle pousse et ouvre une pull request. Cette fois, le step « Lancer les tests » échoue. Voici ce que `python -m pytest` affiche avec ce code, relevé en local le 26 décembre 2026 (extrait) :
+
+```text
+    def test_total_with_two_products():
+>       assert compute_total({"beurre": 2, "savon": 3}) == 7700
+E       AssertionError: assert 3400 == 7700
+E        +  where 3400 = compute_total({'beurre': 2, 'savon': 3})
+
+tests/test_commande.py:5: AssertionError
+========================= 1 failed, 1 passed in 0.10s ==========================
+```
+
+Lis les lignes `E` : le code donne 3400, le test attend 7700. Or 3400, c'est 2500 + 900 : un seul pot et un seul savon. Aïcha a oublié la quantité.
+
+Elle corrige, vérifie sur son PC, puis pousse un nouveau commit :
+
+{/* ne pas exécuter : extrait du corps d'une fonction */}
+
+```python title="commande.py"
+    return sum(PRICES[product] * quantity for product, quantity in order.items())
+```
+
+Ce push relance le workflow. Les tests passent, et Koffi peut relire la pull request.
+
+Tu peux rejouer la scène sur ton PC, après ton commit : change le code et lance les tests. Puis reviens en arrière avec `git restore commande.py`, qui efface ces changements.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : les tests passent, mais le job est rouge">
+
+Koffi prépare l'affichage du prix. Dans `compute_total`, il ajoute `currency = "FCFA"`, puis oublie de s'en servir. Il ne lance que `python -m pytest` : 2 tests réussis. Il pousse, et le job échoue quand même. Voici la fin de `ruff check` avec ce code, relevée en local le 26 décembre 2026 (extrait) :
+
+```text
+F841 Local variable `currency` is assigned to but never used
+  --> commande.py:8:5
+…
+Found 1 error.
+```
+
+Les quatre premiers steps ont réussi, le cinquième a renvoyé `1`. Un seul échec suffit à rendre tout le job rouge. La sortie donne le fichier, la ligne 8 et la colonne 5. Koffi supprime la ligne, relance les deux commandes, puis pousse.
+
+</Exemple>
+
+Le nom du step en échec te dit déjà où chercher :
+
+| Step en échec | Cause probable | Ce que tu fais |
+| --- | --- | --- |
+| `setup-python` | Version de Python inexistante ou mal écrite | Vérifie le numéro et ses guillemets |
+| Installer les dépendances | Fichier absent du commit, nom de package ou version faux | Lance `git status`, puis l'installation dans un `.venv` neuf |
+| Lancer les tests | Résultat faux, ou package oublié | Lis les lignes `E`, relance `python -m pytest` |
+| Vérifier le style | Défaut de style ou oubli signalé par `ruff` | Lance `ruff check` et corrige la ligne indiquée |
+| Aucune exécution pour la pull request | Conflit avec la branche de base | Règle le conflit, puis pousse |
+
+GitHub propose aussi de relancer une exécution. Mais il reprend alors le même commit[^gh-relancer]. C'est utile après une panne de réseau, inutile si ton code est faux : il faut un nouveau commit.
+
+Un résultat rouge n'empêche pas, à lui seul, de fusionner. Il faut une règle qui exige le job `tests`. Une règle ne vaut que pour son dépôt : celle que tu as créée dans `kara-github-actions` ne protège pas `kara-workflow-tests`.
+
+- Toi : attends un premier passage vert. Crée ensuite dans `kara-workflow-tests` une règle pour `main`, avec les réglages de la leçon sur la protection. Comme contrôle exigé, choisis `tests` au lieu de `verifier`.
+- Koffi : la règle de `site-karite` existe déjà. Il ouvre « Settings », puis « Branches », et clique sur « Edit » à droite de la règle. Il ajoute `tests` à côté de `verifier`, puis clique sur « Save changes »[^gh-regle-branche].
+
+### La même idée pour tes exercices
+
+Dans le dépôt de la formation, tu connais déjà la commande qui teste un seul exercice :
+
+```bash
+cd ~/projets/ai-engineering
+source .venv/bin/activate
+python outils/check.py templates/exercice
+echo $?
+```
+
+Sortie relevée le 26 décembre 2026 (extrait), sur ce modèle encore vide :
+
+```text
+✗ templates/exercice : 6 failed in 0.15s
+…
+1
+```
+
+`check.py` renvoie `0` quand tout passe et `1` en cas d'échec. Il renvoie `2` s'il ne trouve aucun exercice à ce chemin, par exemple après une faute de frappe. Un step `run:` peut donc le lancer comme `pytest` : avec `1` ou `2`, le job est rouge. L'exercice clé du module te le fera faire dans ton fork, sur une branche `mes-exercices`.
+
+Deux précautions. Donne le chemin d'exercices que tu as finis : un seul exercice vide rend le job rouge. Et dans un fork, les workflows ne tournent pas tant que tu ne les as pas activés dans l'onglet « Actions »[^gh-events].
+
+<Erreur titre="No module named pytest, alors que tout marche sur ton PC">
+
+**Symptôme :** L'installation réussit, mais le step des tests échoue. Voici le message, relevé en local dans un `.venv` neuf le 26 décembre 2026 (chez GitHub, le chemin sera différent) :
+
+```text
+/home/awa/kara-workflow-tests/.venv/bin/python: No module named pytest
+```
+
+**Cause :** Tu as installé `pytest` à la main, sans l'écrire dans `requirements.txt`. Ton `.venv` l'a gardé. La machine neuve, elle, ne connaît que le fichier.
+
+**Correction :** Ajoute la ligne `pytest==9.0.3`, fais un commit et pousse. Fixe la version avec `==`. Sinon, le runner prendrait la plus récente. Un job vert pourrait alors devenir rouge sans changement de ta part.
+
+</Erreur>
+
+<Erreur titre="No module named 'commande' avec pytest seul">
+
+**Symptôme :** Le step contient `run: pytest`. Il échoue ainsi (relevé en local le 26 décembre 2026, extrait) :
+
+```text
+E   ModuleNotFoundError: No module named 'commande'
+```
+
+**Cause :** `commande.py` est à la racine, et le test dans `tests/`. Lancé seul, `pytest` ne cherche pas à la racine. `python -m pytest` ajoute le dossier courant aux dossiers où Python cherche[^pytest-usage].
+
+**Correction :** Écris `run: python -m pytest`, et tape la même commande sur ton PC.
+
+</Erreur>
+
+<MiniExercice id="workflow-tests-1">
+
+Voici les steps d'un workflow. Koffi veut Python 3.10, pour un ancien projet. Trouve les deux erreurs, dis quel step échoue en premier, puis récris le bloc.
+
+```yaml
+steps:
+  - uses: actions/setup-python@v7
+    with:
+      python-version: 3.10
+  - run: python -m pip install -r requirements.txt
+  - uses: actions/checkout@v7
+  - run: python -m pytest
+```
+
+<Solution>
+
+1. `3.10` est écrit sans guillemets. YAML lit alors un nombre, et 3.10 devient `3.1` (vérifié avec la bibliothèque PyYAML le 26 décembre 2026). Les guillemets en font un texte.
+2. `checkout` arrive trop tard. Au step `pip install`, le fichier `requirements.txt` n'est pas encore sur le runner.
+
+Le premier échec vient de `setup-python`. L'action échoue quand la version demandée n'est pas disponible[^gh-python]. Or, dans son catalogue, le seul Python 3.1 est pour Windows (relevé le 26 décembre 2026)[^python-versions]. On en déduit qu'elle échouerait ici, sur Ubuntu : nous ne l'avons pas essayé sur GitHub. Une fois ce point corrigé, `pip install` échouerait à son tour. Tu ne vois qu'un problème à la fois.
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+  - uses: actions/setup-python@v7
+    with:
+      python-version: "3.10"
+  - run: python -m pip install -r requirements.txt
+  - run: python -m pytest
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="workflow-tests-2">
+
+Koffi veut un second workflow, plus court, dans `site-karite`. Il part d'une copie de `tests.yml`, avec trois changements :
+
+- il réagit seulement à un push sur la branche `page-prix` ;
+- les packages sont listés dans `requirements-dev.txt` ;
+- il lance un seul fichier de tests, `tests/test_commande.py`, sans `ruff check`.
+
+Pour limiter un push à une branche, on écrit `branches: [nom-de-la-branche]` sous `push:`[^gh-events]. Écris le bloc `on:` et les deux steps `run:`. Que deviennent `checkout`, `setup-python` et `permissions` ?
+
+<Solution>
+
+```yaml
+on:
+  push:
+    branches: [page-prix]
+```
+
+```yaml
+- name: Installer les dépendances
+  run: python -m pip install -r requirements-dev.txt
+- name: Tester le calcul des commandes
+  run: python -m pytest tests/test_commande.py
+```
+
+`pull_request:` disparaît, car seul un push sur cette branche doit compter. `checkout`, `setup-python` et `permissions` ne changent pas : la machine est toujours neuve, et lire suffit. Avant de pousser, Koffi lance les deux commandes sur son PC.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un workflow de tests rejoue sur une machine neuve les commandes que tu tapes déjà sur ton PC.
+- L'ordre compte : `checkout`, `setup-python`, `pip install`, puis `python -m pytest` et `ruff check`.
+- Un code de sortie différent de `0` arrête le job. Lis le step en échec, reproduis en local, corrige, pousse.
+- Tout package utilisé est dans `requirements.txt`, avec sa version ; la version de Python est entre guillemets.
+- `permissions: contents: read` donne au workflow le droit de lire le dépôt, et rien d'autre.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| workflow | flux de travail | Suite d'étapes automatisées ; ici, un fichier YAML que GitHub lance à chaque push | « weurk-flo » |
+| pytest | — | Outil qui lance les tests automatiques en Python | « paï-test » |
+| ruff | — | Linter Python qui repère les défauts de style et certains oublis | « reuf » |
+| code de sortie | *exit code* | Nombre renvoyé par un programme à sa fin : `0` pour un succès, une autre valeur pour un échec | — |
+
+</Vocabulaire>
+
+[^gh-python]: GitHub, [« Building and testing Python »](https://docs.github.com/en/actions/tutorials/build-and-test-code/python) (anglais), consultée le 26 décembre 2026.
+[^gh-events]: GitHub, [« Events that trigger workflows »](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) (anglais), consultée le 26 décembre 2026.
+[^python-versions]: GitHub, [« actions/python-versions : versions-manifest.json »](https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json) (anglais), consultée le 26 décembre 2026.
+[^gh-regle-branche]: GitHub, [« Managing a branch protection rule »](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule) (anglais), consultée le 26 décembre 2026.
+[^gh-forks]: GitHub, [« Approving workflow runs from forks »](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks) (anglais), consultée le 26 décembre 2026.
+[^gh-syntaxe]: GitHub, [« Workflow syntax for GitHub Actions »](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) (anglais), consultée le 26 décembre 2026.
+[^gh-comprendre]: GitHub, [« Understanding GitHub Actions »](https://docs.github.com/en/actions/get-started/understand-github-actions) (anglais), consultée le 26 décembre 2026.
+[^checkout]: GitHub, [« actions/checkout »](https://github.com/actions/checkout) (anglais), consultée le 26 décembre 2026.
+[^setup-python]: GitHub, [« actions/setup-python »](https://github.com/actions/setup-python) (anglais), consultée le 26 décembre 2026.
+[^gh-expressions]: GitHub, [« Evaluate expressions in workflows and actions »](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions) (anglais), consultée le 26 décembre 2026.
+[^gh-facturation]: GitHub, [« GitHub Actions billing »](https://docs.github.com/en/billing/concepts/product-billing/github-actions) (anglais), consultée le 26 décembre 2026.
+[^gh-logs]: GitHub, [« Using workflow run logs »](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) (anglais), consultée le 26 décembre 2026.
+[^gh-relancer]: GitHub, [« Re-running workflows and jobs »](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) (anglais), consultée le 26 décembre 2026.
+[^pytest-codes]: pytest, [« Exit codes »](https://docs.pytest.org/en/stable/reference/exit-codes.html) (anglais), consultée le 3 décembre 2026.
+[^pytest-usage]: pytest, [« How to invoke pytest »](https://docs.pytest.org/en/stable/how-to/usage.html) (anglais), consultée le 26 décembre 2026.
+[^ruff-linter]: Astral, [« The Ruff Linter »](https://docs.astral.sh/ruff/linter/) (anglais), consultée le 3 décembre 2026.

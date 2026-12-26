@@ -1,7 +1,7 @@
 # Reprise du travail (pour une nouvelle discussion avec Claude Code)
 
 Dis simplement à Claude : « Lis `fabrication/REPRISE.md` et continue. »
-Mis à jour le 26 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : chapitres 1 à 9 sur 10 — 60 leçons, 39 exercices, 9 QCM).
+Mis à jour le 26 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : 10 chapitres sur 10 — 65 leçons, 43 exercices, 10 QCM).
 
 ## Règles en vigueur
 
@@ -377,7 +377,7 @@ Produit en parallèle comme le chapitre 7 (5 rédacteurs, 5 experts, puis 3 réd
 - **Chapitre 6 retouché** (signalé par l'expert du QCM) : la leçon 6.3 `premier-commit` dit maintenant que le hash d'un commit dépend aussi de l'auteur, de la date et du message, donc qu'il sera différent chez l'apprenante (Pro Git, « Les objets de Git », fait f19). Modifiés : `premier-commit/lecon.mdx`, `sources.yaml` et `cours/06-git-sur-ton-pc.mdx`. Comme `premier-commit` n'a pas de `journal.md`, la trace est dans le journal du chapitre 8.
 - **Pièges notés** : Pro Git en français traduit mal la combinaison `--author` + `--grep` (l'original anglais dit « and ») ; `--follow=merges`, `--since today`, `--max-count-oldest` et `--reset-when-found` n'existent pas dans Git 2.53. Sur ce Mac, chaque appel à Git coûte environ 0,1 s : on compte les appels dans les tests.
 
-## Module 0.2, chapitre 9 (« GitHub ») : complet (26 décembre 2026), non commité
+## Module 0.2, chapitre 9 (« GitHub ») : complet (26 décembre 2026, commit `d978bd3`)
 
 Produit en parallèle comme les chapitres 7 et 8 : 8 rédacteurs, 8 experts, puis 5 rédacteurs d'exercices et un rédacteur de QCM. Traces dans `fabrication/00-fondations/02-outils/09-github/` :
 - `journal.md` du chapitre ;
@@ -414,18 +414,37 @@ Produit en parallèle comme les chapitres 7 et 8 : 8 rédacteurs, 8 experts, pui
 - **Glossaire** : 15 termes ajoutés (adresse noreply, branche amont, branche de suivi à distance, clé SSH, codes de récupération, dépôt nu, draft pull request, fetch, mot-clé de fermeture, passphrase, personal access token, remote, squash, TOTP, upstream). `fork`, `pull request` et `label` sont mis à jour.
 - **Défaut d'outil corrigé** : dans `outils/check.py`, `visit_Return` créait un faux mutant `return None` → `return None`, d'où 3 faux survivants dans ex39. Corrigé le 26 décembre 2026 avec l'accord du mainteneur : ex39 passe maintenant à 36/36.
 
+## Module 0.2, chapitre 10 (« Automatiser avec GitHub ») : complet (26 décembre 2026), commité et poussé
+
+Même méthode en parallèle. Traces dans `fabrication/00-fondations/02-outils/10-automatiser-avec-github/` : `journal.md`, `regles-communes.md` (règles 27 à 38), `consignes-exercices.md`, `journal-ex40.md` à `journal-ex43.md`, `relecture-eleve-chapitre-10.md`, `audits/`.
+
+- **Aucune action réelle sur GitHub** (règle 19) : les exécutions, le badge et l'interface sont décrits d'après la documentation.
+- **5 leçons** : `github-actions`, `github-pages`, `proteger-depot`, `workflow-tests`, `dependabot`. Experts : 1 bloquant, 22 majeurs, 47 mineurs. Awa : 0 bloquant, 4 gênants, 9 mineurs. Tout est appliqué, sauf un refus partiel en 10.4 (nom d'un step).
+- **Chapitre assemblé** (≈ 16 500 mots avec `wc`) : `contenu.py --executer` et `visuel.py` à 0 bloquant, 0 alerte ; `sources.py` à 0 bloquant.
+- **Faits fixés** (décembre 2026) : `actions/checkout@v7`, `actions/setup-python@v7`, `ubuntu-latest` = Ubuntu 26.04, `python-version: "3.14"` entre guillemets. `verifier-site.yml` et `tests.yml` coexistent.
+- **4 exercices**, contrôlés un par un :
+
+  | Exercice | Dossier | Durée | Mutants détectés |
+  | --- | --- | --- | --- |
+  | `ex40` | `40-lire-un-workflow-et-son-badge` | 1,1 s | 100 % |
+  | `ex41` | `41-publier-et-proteger` | 1,3 s | 100 % |
+  | `ex42` | `42-tester-a-chaque-push` | 1,0 s | 97 % (survivant équivalent) |
+  | `ex43` (exercice clé) | `43-ton-premier-badge-vert` | 11,2 s | 95 % (survivants équivalents) |
+
+- **Exercice clé** : trois fonctions vérifiées hors ligne, puis un parcours guidé sur le vrai fork, sur la branche `mes-exercices`. `mon_badge.py` relie les deux. La couleur du badge ne se vérifie pas hors ligne : l'énoncé le dit.
+- **QCM** `qcm/10-automatiser-avec-github.yaml` : `0.2-q144` à `0.2-q163`, relu par l'expert (0 bloquant, 4 majeurs, 6 mineurs), corrigé, 0/0. La limite d'un test vert n'a pas de question.
+- **Glossaire** : 16 termes ajoutés, dont « CI ».
+- **Outil** : `outils/contenu.py` ignore les images montrées dans du code (accord du mainteneur), avec un test.
+- **Consignes** : défauts 25 à 28 de `redaction.md`, ajouts dans `exercice.md` et `qcm.md`.
+
 ## Tâche suivante
 
-1. **Mainteneur** : relire le chapitre 9 sur la plateforme et décider de son commit (voir « Non commité » ci-dessous).
-2. Continuer le **module 0.2** au **chapitre 10 (« Automatiser avec GitHub »)**, dans une conversation neuve et avec la même méthode en parallèle :
-   - objectif O6 ;
-   - notions `github-actions`, `github-pages`, `proteger-depot`, `workflow-tests`, `dependabot` ;
-   - exercices `0.2-ex40` à `ex42`, puis l'exercice clé `ex43` ;
-   - le QCM reprend à `0.2-q144`.
-
-   Repartir des `regles-communes.md` du chapitre 9 (règles 18 à 26, sans action réelle sur GitHub). Point à prévoir : l'exercice clé suppose GitHub, ce qui demande une vérification locale du workflow (voir « Points à vérifier » de la fiche).
-3. Renforcer les tests de `0.2-ex24` et `0.2-ex26` (75 % et 78 % de mutants détectés).
-4. Validation des modules 0.0 et 0.1 par le mainteneur (inchangé).
+1. **Mainteneur** : relire le chapitre 10 sur la plateforme, puis valider le module 0.2 (étape finale du circuit).
+2. **Essayer `0.2-ex43` en vrai** : fork, activation d'Actions, push, badge. Personne ne l'a fait.
+3. **Finir l'étape 8 du module 0.2** : aucune trace de relecture expert pour les QCM des chapitres 1 à 6 ; ensuite, passer les front matter à `relu`.
+4. Renforcer les tests de `0.2-ex24` et `0.2-ex26` (75 % et 78 % de mutants détectés).
+5. Module suivant de l'étape 0, d'après `docs/programme.md` : fiche d'abord, à faire valider.
+6. Validation des modules 0.0 et 0.1 par le mainteneur (inchangé).
 
 ## Aperçu sur la plateforme
 
@@ -436,22 +455,21 @@ Produit en parallèle comme les chapitres 7 et 8 : 8 rédacteurs, 8 experts, pui
 ## Points ouverts pour le mainteneur
 
 - Glossaire : catégories de « modèle » (B) et « injection de prompt » (B) à confirmer.
-- Fiche 0.2 : validée le 25 décembre 2026 ; le journal des relectures ne contient que les chapitres 7 à 9 (chapitres 1 à 6 à y consigner).
-- Fiches 0.1 et 0.2 : les cases 2 à 8 du circuit ne sont pas cochées, bien que le journal (0.1) et ce fichier (0.2) montrent les étapes faites ; toutes les leçons restent en `statut: brouillon` au lieu de `relu`.
-- Longueur : les chapitres 3 (≈ 16 600 mots), 6 (≈ 17 200 mots), 7 (≈ 19 400 mots) et 9 (≈ 17 800 mots) de 0.2 (le chapitre 8 est à ≈ 12 800) dépassent la limite de 16 000 mots par chapitre. À trancher : accepter, ou limiter à 6–7 notions par chapitre.
+- Fiche 0.2 : validée le 25 décembre 2026 ; le journal des relectures ne contient que les chapitres 7 à 10 (chapitres 1 à 6 à y consigner).
+- Fiche 0.1 : les cases 2 à 8 du circuit ne sont pas cochées, bien que le journal montre les étapes faites. Fiche 0.2 : seule la case 8 reste ouverte (voir « Tâche suivante ») ; toutes les leçons restent en `statut: brouillon` au lieu de `relu`.
+- Longueur : les chapitres 3 (≈ 16 600 mots), 6 (≈ 17 200 mots), 7 (≈ 19 400 mots), 9 (≈ 17 800 mots) et 10 (≈ 16 500 mots) de 0.2 (le chapitre 8 est à ≈ 12 800) dépassent la limite de 16 000 mots par chapitre. À trancher : accepter, ou limiter à 6–7 notions par chapitre.
 - Licence des textes complets des pages lues dans `fabrication/pages/` : à décider avant de commiter les nouvelles pages (notamment `a39ff069eb51af11.*`, blog GitHub, tous droits réservés, et `c14759effe5f70c9.*`, page d'interface GitHub inutile).
 - Langue des messages de commit écrits par l'apprenant : ajouter une règle à AGENTS.md § 7 ?
 - Glossaire : la phrase ajoutée à la définition de `workflow` (module passé de 4.6 à 0.2) est gardée par défaut.
 - Chapitre 8 de 0.2 : sur téléphone, le titre « l'option -L » se coupe entre « - » et « L » (cosmétique, non corrigé).
 - Chapitre 6 de 0.2 : décorations `(HEAD -> main)` absentes de certaines sorties, domaine d'apparence réelle `kara-karite.tg` dans les exemples et dans l'e-mail de `ex26` (les chapitres suivants utilisent `@example.com`).
 - Module 0.1 : `contenu.py 0.1` signale 9 bloquants sous Python 3.15 (cible 3.14), non traités.
-- **Non commité** (26 décembre 2026) : le chapitre 9 complet, soit :
-  - les leçons et les traces dans `fabrication/00-fondations/02-outils/09-github/` ;
-  - `cours/09-github.mdx` et 8 SVG ;
-  - les exercices 35 à 39 et le QCM ;
-  - `fiche.md` 0.2, `docs/glossaire.md` et ce fichier.
-
-  Les nouvelles pages de `fabrication/pages/` attendent la décision de licence.
+- **Non commité** (26 décembre 2026) : les nouvelles pages de `fabrication/pages/`, qui attendent la décision de licence, et `package-lock.json` à la racine.
+- **Chapitre 10 de 0.2, points signalés et non traités :**
+  - `.github/workflows/verifier.yml` utilise encore `checkout@v4` et `setup-python@v5`, alors que le cours enseigne `@v7` ;
+  - module 0.1, chapitre 19, vers la ligne 905 : « Par défaut, Ruff vérifie surtout `E` et `F` » est faux avec Ruff 0.17.6 ;
+  - PyYAML 6.0.2 se compile à l'installation sous Python 3.14 sur Linux ; une version 6.0.3 ou plus l'éviterait ;
+  - le texte du bouton qui active Actions dans un fork n'est dans aucune page lue.
 - **Chapitre 9 de 0.2, décisions à prendre :**
   - fiche, ligne du point de contrôle sécurité : `check.py` et les secrets → `git log --stat` et la révocation d'un secret ?
   - vocabulaire de la fiche : 2FA → « double authentification » (B) ; « clé SSH » de A vers B ; « GitHub Actions, CI » à placer sous `fork-pr` ?

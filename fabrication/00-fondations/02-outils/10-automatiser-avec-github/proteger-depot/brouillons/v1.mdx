@@ -1,0 +1,300 @@
+<Notion id="proteger-depot" titre="Protéger ton dépôt : branche protégée et secrets">
+
+Un soir, Koffi est pressé. Il fusionne une pull request d'Aïcha sans regarder le résultat du workflow. Il était rouge. Le lendemain, le total affiché aux clientes de la coopérative est faux.
+
+La même semaine, Koffi prépare une alerte par SMS. Il colle la clé du service de SMS dans un fichier. Le dépôt est public : un push de plus, et tout le monde peut lire cette clé.
+
+Koffi connaît pourtant les bonnes règles. Il les a oubliées, un soir de fatigue. Dans cette leçon, tu poses des garde-fous qui ne dépendent pas de ta mémoire. L'un protège `main`, l'autre protège tes secrets.
+
+### Prépare ton dépôt d'essai
+
+```bash
+cd ~
+git init -b main kara-proteger-depot
+cd kara-proteger-depot
+echo "Beurre de karité : 2 500 FCFA le pot" > catalogue.md
+git add catalogue.md
+git commit -m "Catalogue de la coopérative"
+```
+
+Si le dossier existe déjà, choisis un autre nom, comme `kara-proteger-depot-2`. Les parties locales se font sans compte GitHub.
+
+### Pourquoi un badge rouge n'arrête personne
+
+Dans la leçon sur GitHub Actions, ton workflow vérifie chaque push. Mais il ne fait qu'informer. Sans réglage de plus, une collaboratrice peut fusionner à tout moment[^gh-branches-protegees]. Un push direct sur `main` passe aussi : le contrôle tourne après, quand l'erreur est déjà en place.
+
+Il faut donc passer d'une information à une condition. C'est le rôle de la **branche protégée** (*protected branch*). GitHub y refuse certaines actions tant que tes conditions ne sont pas remplies[^gh-branches-protegees].
+
+Pense au magasin de la coopérative. Une affiche « Vérifiez le poids avant de sortir » informe. Une porte qui s'ouvre seulement après la pesée oblige. L'image a une limite : la porte vérifie le poids, pas la qualité du beurre. De même, GitHub vérifie que ton contrôle est vert, pas que ce contrôle est bon.
+
+Deux conditions suffisent pour commencer :
+
+- Une pull request obligatoire. Même une personne autorisée à pousser doit alors passer par une pull request[^gh-branches-protegees]. Chaque changement attend donc dans une branche, où on peut le contrôler.
+- Un contrôle vert obligatoire. GitHub appelle **status check** un contrôle attaché à un commit, qui dit si ce commit respecte les conditions du dépôt[^gh-status-checks]. Chaque job de ton workflow en produit un, qui porte le nom du job[^gh-regles-depannage].
+
+Les deux vont ensemble. La pull request laisse au contrôle le temps de tourner avant la fusion.
+
+![Schéma en trois étages, du bas vers le haut. En bas, ton PC, avec tes commits. Une flèche monte vers l'étage du milieu, une branche sur GitHub, et traverse un premier garde-fou, numéro 1, push protection : une clé reconnue arrête le push. Une deuxième flèche monte vers l'étage du haut, main, et traverse un second garde-fou, numéro 2, la branche protégée : il faut une pull request et un contrôle vert. À côté, une flèche barrée part de ton PC vers main : le push direct est refusé. En bas, une boîte à part, numéro 3 : le secret rangé dans les réglages du dépôt, lu par le workflow, jamais écrit dans un fichier.](./assets/proteger-depot-schema.svg)
+
+### Protéger `main`, réglage par réglage
+
+Le compte gratuit permet de protéger une branche d'un dépôt public[^gh-branches-protegees].
+
+(Interface décrite d'après la documentation de GitHub, décembre 2026.)
+
+Pousse d'abord ton workflow et attends un premier passage vert. GitHub ne propose un contrôle que s'il a réussi dans ce dépôt au cours des sept derniers jours[^gh-checks-depannage]. Ensuite, ouvre l'onglet « Settings » du dépôt. Dans la partie « Code, planning, and automation » du menu de côté, clique sur « Branches ». Sous « Branch protection rules », clique sur « Add classic branch protection rule »[^gh-regle-branche].
+
+<Exemple titre="Exemple 1 : la règle de Koffi, puis un push refusé">
+
+Koffi remplit la page ainsi, puis clique sur « Create »[^gh-regle-branche] :
+
+| Réglage | Choix de Koffi | Pourquoi |
+| --- | --- | --- |
+| « Branch name pattern » | `main` | La règle vise cette branche. |
+| « Require a pull request before merging » | coché | Plus de push direct. |
+| « Require approvals » | décoché | Il travaille souvent seul (voir plus bas). |
+| « Require status checks to pass before merging » | coché, avec le nom du job choisi dans la liste | Une PR rouge ne se fusionne plus. |
+| « Do not allow bypassing the above settings » | coché | La règle vaut aussi pour lui. |
+
+La dernière ligne compte beaucoup. Par défaut, la règle ne s'applique pas aux personnes qui ont les droits d'administration[^gh-branches-protegees]. Or Koffi, propriétaire, a tous les droits sur son dépôt[^gh-permissions]. Sans cette case, le garde-fou arrêterait Aïcha, mais pas lui.
+
+Une semaine plus tard, Koffi oublie de créer une branche. Il fait son commit sur `main` :
+
+```bash
+echo "Savon : 900 FCFA" >> catalogue.md
+git add catalogue.md
+git commit -m "Ajoute le savon au catalogue"
+git push
+```
+
+GitHub refuse le push. Voici le message que donne sa documentation quand un contrôle nommé `ci-build` a échoué[^gh-checks-depannage] :
+
+```text
+remote: error: GH006: Protected branch update failed for refs/heads/main.
+remote: error: Required status check "ci-build" is failing
+```
+
+La première ligne nomme la branche protégée. La seconde donne la raison ; elle change selon la condition qui manque.
+
+Rien n'est perdu : le commit est toujours sur le PC de Koffi. Il lui faut seulement une branche. Il la crée à partir de l'endroit où il est, puis la pousse :
+
+```bash
+git switch -c ajout-savon
+git push -u origin ajout-savon
+```
+
+Sortie relevée le 26 décembre 2026 avec Git 2.54, sur un dépôt distant d'essai (extrait) :
+
+```text
+Switched to a new branch 'ajout-savon'
+…
+ * [new branch]      ajout-savon -> ajout-savon
+branch 'ajout-savon' set up to track 'origin/ajout-savon'.
+```
+
+Il ouvre une pull request, attend le vert, puis choisit « Create a merge commit ». Son `main` local a encore le commit en avance. Ce n'est pas grave : la fusion contient ce même commit. `git switch main` puis `git pull` font donc un simple fast-forward (relevé le même jour).
+
+</Exemple>
+
+Sous les contrôles, une case « Require branches to be up to date before merging » va plus loin. Elle exige que ta branche contienne le dernier `main`[^gh-branches-protegees]. Tu peux la garder. Si GitHub te dit que ta branche est en retard, fais `git fetch`, puis `git merge origin/main` et `git push`.
+
+Une dernière limite concerne les forks. Pour contrôler une pull request venue d'un fork, ton workflow doit réagir à l'événement `pull_request`, pas seulement à `push`. Tu l'ajouteras dans la leçon suivante.
+
+#### Seule ou à deux : les approbations
+
+« Require approvals » exige qu'une autre personne approuve la pull request. Attention si tu travailles seule : l'auteur d'une pull request ne peut pas approuver la sienne[^gh-relire-pr]. Avec cette case, et sans contournement permis, tu ne pourrais plus rien fusionner. Laisse-la donc décochée. À deux, Koffi et Aïcha peuvent la cocher et exiger une approbation.
+
+Tu t'es bloquée quand même ? Reviens dans « Settings », puis « Branches ». À droite de la règle, « Edit » la modifie et « Delete » la supprime[^gh-regle-branche].
+
+GitHub propose aussi les *rulesets*, une façon plus souple d'écrire ces règles[^gh-rulesets]. Pour une seule branche, la règle classique suffit.
+
+### Un secret n'a pas sa place dans un fichier
+
+Le deuxième risque touche la clé du service de SMS. Sur ton PC, un **secret** se range dans `.env`, ignoré par `.gitignore` (chapitre 6). Mais le workflow tourne sur une machine de GitHub, qui n'a pas ton `.env`. La tentation est d'écrire la clé dans le workflow. Ce fichier est public, comme le reste du dépôt.
+
+GitHub donne donc un coffre à part : les secrets d'Actions. La valeur est chiffrée avant d'arriver chez GitHub. Un workflow ne la lit que si tu la demandes par son nom[^gh-secrets].
+
+Pour créer un secret, ouvre « Settings ». Dans la partie « Security and quality », choisis « Secrets and variables », puis « Actions ». Dans l'onglet « Secrets », clique sur « New repository secret ». Remplis « Name » et « Secret », puis clique sur « Add secret »[^gh-utiliser-secrets]. Le nom accepte des lettres sans accent, des chiffres et `_`. Il ne commence ni par un chiffre, ni par `GITHUB_`[^gh-secrets-ref].
+
+Dans le workflow, tu écris seulement le nom : `${{ secrets.SMS_API_KEY }}`. Au moment de lancer l'étape, GitHub met la valeur à cette place. Le fichier public ne contient que l'étiquette du coffre, jamais son contenu.
+
+<Exemple titre="Exemple 2 : l'alerte SMS, sans la clé dans le dépôt">
+
+Dans ton dépôt d'essai, crée ce script avec nano ou VS Code. Pour l'essai, un `echo` remplace le vrai envoi du SMS.
+
+```bash title="avertir.sh"
+#!/usr/bin/env bash
+# Prévient la présidente par SMS que le site a changé.
+if [[ "$SMS_API_KEY" = "" ]]; then
+  echo "Erreur : SMS_API_KEY est vide." >&2
+  exit 1
+fi
+echo "SMS envoyé à la présidente."
+```
+
+Le script lit la clé dans une variable d'environnement (chapitre 3). Il ne sait pas d'où elle vient. Teste les deux cas chez toi, avec une fausse valeur :
+
+```bash
+bash avertir.sh
+export SMS_API_KEY="valeur-secrete-exemple"
+bash avertir.sh
+unset SMS_API_KEY
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Erreur : SMS_API_KEY est vide.
+SMS envoyé à la présidente.
+```
+
+Sur GitHub, c'est le workflow qui remplit la variable :
+
+```yaml title=".github/workflows/avertir.yml"
+name: avertir
+on: push
+jobs:
+  avertir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prévenir la présidente
+        env:
+          SMS_API_KEY: ${{ secrets.SMS_API_KEY }}
+        run: bash avertir.sh
+```
+
+Tu connais déjà cette structure. Le seul mot nouveau est `env:`. Il crée des variables d'environnement pour cette étape[^gh-syntaxe]. À gauche, `SMS_API_KEY` est la variable lue par le script. À droite, c'est le nom du secret. (`checkout@v7` : version relevée le 26 décembre 2026 ; un numéro plus grand est normal.)
+
+Le test du début du script est utile. Si le secret n'existe pas, GitHub ne s'arrête pas : il donne un texte vide[^gh-utiliser-secrets]. Ici, `exit 1` rend l'étape rouge, avec un message clair.
+
+</Exemple>
+
+GitHub masque aussi les secrets dans les journaux d'exécution. Mais cette protection n'est pas garantie, car une valeur peut être transformée avant d'être affichée[^gh-secrets]. N'affiche donc jamais un secret avec `echo`, même « pour voir ».
+
+Qui peut lire tes secrets ? Une collaboratrice qui a le droit d'écriture a accès à tous les secrets du dépôt[^gh-usage-sur]. Et quand un workflow est déclenché depuis un fork, tes secrets ne lui sont pas transmis[^gh-utiliser-secrets]. Sinon, un inconnu pourrait ouvrir une pull request qui les affiche.
+
+### Le dernier filet : push protection
+
+Reste l'oubli : la clé collée dans un fichier, puis poussée. La **push protection** examine ton push et le bloque si elle y reconnaît un secret[^gh-push-protection]. Pour ton compte, elle est active par défaut et surveille tes push vers les dépôts publics[^gh-push-protection].
+
+C'est un filet, pas un mur. Elle bloque les secrets qu'elle sait reconnaître, comme les clés de certains services connus. Un mot de passe que tu as inventé peut passer.
+
+Si ton push est bloqué, n'utilise pas le lien affiché pour forcer le passage. Retire le secret de tous les commits qui le contiennent[^gh-push-ligne]. L'effacer dans un nouveau commit ne suffit pas : l'ancien partirait avec. S'il est seulement dans ton dernier commit, corrige le fichier, puis :
+
+```bash
+git commit --amend --all
+git push
+```
+
+S'il est dans un commit plus ancien, jamais poussé, recule jusqu'avant ce commit. Lance `git status`, puis compte avec `git log --oneline`. Si c'est l'avant-dernier, `git reset --soft HEAD~2` défait deux commits et garde tes fichiers (chapitre 6). Corrige le fichier, fais `git add`, puis un seul commit neuf.
+
+<Attention>
+
+Une clé arrivée sur un dépôt public est compromise, même si tu l'effaces une minute après. Des programmes peuvent la trouver en quelques minutes. Révoque-la d'abord chez le service qui l'a créée, puis crée une nouvelle clé[^gh-secret-fuite]. Range la nouvelle dans les secrets d'Actions.
+
+</Attention>
+
+<Erreur titre="Mon contrôle n'apparaît pas dans la liste">
+
+**Symptôme :** tu coches « Require status checks to pass before merging », mais la recherche ne trouve pas ton job.
+
+**Cause :** ce contrôle n'a pas réussi dans ce dépôt depuis sept jours[^gh-checks-depannage]. Ou bien tu cherches le nom du fichier : il faut le nom du job[^gh-regles-depannage].
+
+**Correction :** fais un push, attends le vert dans l'onglet « Actions », puis reviens à la règle. Donne aussi un nom différent à chaque job. Deux jobs du même nom peuvent bloquer tes pull requests[^gh-branches-protegees].
+
+</Erreur>
+
+<MiniExercice id="proteger-depot-1">
+
+Pour chaque cas, dis ce qui se passe et ce que tu fais. La règle est celle de l'exemple 1.
+
+1. Koffi, propriétaire, pousse directement sur `main`.
+2. Tu travailles seule et tu coches aussi « Require approvals ».
+3. Aïcha a poussé la clé des SMS il y a dix minutes sur le dépôt public. Push protection ne l'a pas reconnue. Elle vient de l'effacer dans un nouveau commit.
+
+<Solution>
+
+1. Le push est refusé, même pour lui : « Do not allow bypassing the above settings » est cochée. Il crée une branche avec `git switch -c`, la pousse et ouvre une pull request.
+2. Tes pull requests restent bloquées, car tu ne peux pas approuver les tiennes. Modifie la règle avec « Edit » et décoche la case.
+3. La clé est compromise : elle reste dans l'ancien commit, et quelqu'un a pu la copier. Il faut la révoquer, en créer une autre et la ranger dans les secrets d'Actions.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="proteger-depot-2">
+
+Ce workflow envoie la liste des prix à un service de suivi des marchés. Il a deux défauts.
+
+```yaml title=".github/workflows/prix.yml"
+name: prix
+on: push
+jobs:
+  prix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Envoyer les prix
+        env:
+          MARKET_API_KEY: valeur-secrete-exemple
+        run: |
+          echo "Clé utilisée : $MARKET_API_KEY"
+          bash envoyer.sh
+```
+
+Trouve les deux défauts et réécris l'étape « Envoyer les prix ». Que fais-tu aussi dans les réglages ? Et si ce fichier était déjà sur GitHub ?
+
+<Solution>
+
+La clé est écrite en clair dans un fichier public. Et `echo` l'affiche dans le journal d'exécution.
+
+```yaml
+      - name: Envoyer les prix
+        env:
+          MARKET_API_KEY: ${{ secrets.MARKET_API_KEY }}
+        run: bash envoyer.sh
+```
+
+Dans « Settings », crée le secret `MARKET_API_KEY`. Si le fichier était déjà sur GitHub, révoque d'abord la clé : le secret doit contenir une clé neuve.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un workflow rouge informe ; une branche protégée empêche la fusion.
+- Pour `main` : pull request obligatoire, contrôle vert obligatoire, règle valable aussi pour toi. Seule, n'exige pas d'approbation.
+- Un push refusé sur `main` ne perd rien : crée une branche, pousse-la, ouvre une pull request.
+- Un secret se crée dans les réglages et se lit par `${{ secrets.NOM }}`. Il ne s'écrit ni dans un fichier, ni dans un journal.
+- Push protection rattrape certains oublis. Une clé publiée se révoque toujours.
+
+La leçon suivante remplace ce contrôle simple par tes vrais tests Python.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **branche protégée** | *protected branch* | Branche sur laquelle GitHub refuse un push ou une fusion tant que les conditions choisies ne sont pas remplies | « pro-tèk-tid brannch » |
+| **status check** | contrôle, *check* | Résultat d'un contrôle automatique attaché à un commit ; on peut l'exiger avant une fusion | « sta-teuss tchèk » |
+| **push protection** | — | Protection de GitHub qui bloque un push quand elle y reconnaît un secret | « pouch pro-tèk-cheune » |
+
+</Vocabulaire>
+
+[^gh-branches-protegees]: GitHub, [« About protected branches »](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) (anglais), consultée le 26 décembre 2026.
+[^gh-regle-branche]: GitHub, [« Managing a branch protection rule »](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule) (anglais), consultée le 26 décembre 2026.
+[^gh-status-checks]: GitHub, [« Status checks »](https://docs.github.com/en/pull-requests/reference/status-checks) (anglais), consultée le 26 décembre 2026.
+[^gh-checks-depannage]: GitHub, [« Troubleshooting required status checks »](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) (anglais), consultée le 26 décembre 2026.
+[^gh-regles-depannage]: GitHub, [« Troubleshooting rules »](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/troubleshooting-rules) (anglais), consultée le 26 décembre 2026.
+[^gh-permissions]: GitHub, [« Permission levels for a personal account repository »](https://docs.github.com/en/account-and-profile/reference/permission-levels-for-a-personal-account-repository) (anglais), consultée le 26 décembre 2026.
+[^gh-relire-pr]: GitHub, [« Reviewing proposed changes in a pull request »](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/reviewing-proposed-changes-in-a-pull-request) (anglais), consultée le 26 décembre 2026.
+[^gh-rulesets]: GitHub, [« About rulesets »](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) (anglais), consultée le 26 décembre 2026.
+[^gh-secrets]: GitHub, [« Secrets »](https://docs.github.com/en/actions/concepts/security/secrets) (anglais), consultée le 26 décembre 2026.
+[^gh-utiliser-secrets]: GitHub, [« Using secrets in GitHub Actions »](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) (anglais), consultée le 26 décembre 2026.
+[^gh-secrets-ref]: GitHub, [« Secrets reference »](https://docs.github.com/en/actions/reference/security/secrets) (anglais), consultée le 26 décembre 2026.
+[^gh-syntaxe]: GitHub, [« Workflow syntax for GitHub Actions »](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) (anglais), consultée le 26 décembre 2026.
+[^gh-usage-sur]: GitHub, [« Secure use reference »](https://docs.github.com/en/actions/reference/security/secure-use) (anglais), consultée le 26 décembre 2026.
+[^gh-push-protection]: GitHub, [« Push protection »](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection) (anglais), consultée le 26 décembre 2026.
+[^gh-push-ligne]: GitHub, [« Working with push protection from the command line »](https://docs.github.com/en/code-security/how-tos/secure-your-secrets/work-with-leak-prevention/push-protection-on-the-command-line) (anglais), consultée le 26 décembre 2026.
+[^gh-secret-fuite]: GitHub, [« Remediating a leaked secret in your repository »](https://docs.github.com/en/code-security/tutorials/remediate-leaked-secrets/remediating-a-leaked-secret) (anglais), consultée le 26 décembre 2026.

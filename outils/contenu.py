@@ -297,7 +297,7 @@ def verifier_notion(bloc: str, notion_id: str, rapport: Rapport, fichier: str) -
         rapport.alerte("notion-sans-erreur", "aucun encadré <Erreur> : ajoute l'erreur fréquente de cette notion", ou)
     if not re.search(r"^#{2,4} À retenir\s*$", bloc, flags=re.M):
         rapport.alerte("sans-a-retenir", "pas de titre « #### À retenir » avec 3 à 5 puces en fin de notion", ou)
-    for alt, chemin in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", bloc):
+    for alt, chemin in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", sans_code(bloc)):
         if len(alt.split()) < 5:
             rapport.bloquant("image-sans-alt", f"texte alternatif trop court pour {chemin} : décris tout le schéma", ou)
         if not chemin.startswith("./assets/"):
@@ -327,10 +327,13 @@ IMAGE_MAX = 200_000  # octets (guide pédagogique § 1.7)
 
 
 def verifier_images(texte: str, base: Path, rapport: Rapport, fichier: str) -> None:
-    """Chaque image appelée existe, pèse 200 Ko au plus, et un SVG est un XML valide sans script."""
+    """Chaque image appelée existe, pèse 200 Ko au plus, et un SVG est un XML valide sans script.
+
+    Une image montrée dans du code (le Markdown d'un badge, par exemple) n'est pas une image du cours.
+    """
     import xml.etree.ElementTree as ET
 
-    for _, lien in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", texte):
+    for _, lien in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", sans_code(texte)):
         f = (base / lien).resolve()
         if not f.exists():
             rapport.bloquant("image-absente", f"{lien} n'existe pas", fichier)

@@ -1,0 +1,1875 @@
+---
+id: "0.2"
+chapitre: 10
+titre: "Automatiser avec GitHub"
+parcours: "00-fondations"
+objectifs: [O6]
+prerequis: ["0.1"]
+statut: brouillon
+version: 1
+mise_a_jour: 2026-12-26
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O6** — Publier son code sur GitHub, ouvrir une pull request et lire le résultat de GitHub Actions. Le chapitre 9 a traité la publication et la pull request. Ici, tu écris un workflow, tu lis son résultat et tu affiches son badge. Tu publies aussi un site, tu protèges `main` et tes secrets, et tu tiens tes dépendances à jour.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 9 (« GitHub ») : tu sais pousser un dépôt avec ta clé SSH et faire un fork. Tu sais ouvrir une pull request et la fusionner.
+- Un compte GitHub gratuit et une connexion Internet, pour les gestes sur GitHub. Rien à payer : les dépôts d'essai sont publics. Sans compte, une bonne partie du chapitre se fait sur ton PC (voir la note plus bas).
+- Le chapitre 8 : tu as vu le code de sortie avec `git bisect run`. Le chapitre 6 : tu connais `git revert`, `.gitignore` et `.env`.
+- Le chapitre 5 : tu écris en Markdown. Le chapitre 3 : tu connais les variables d'environnement.
+- Le module 0.1 : tu sais créer un `.venv`, installer un `requirements.txt` et lancer `pytest` et `ruff`.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Lomé, Koffi et Aïcha partagent maintenant le site de la coopérative de Kara sur GitHub. Chaque changement passe par une pull request, et Koffi la relit.
+
+Mais cette relecture dépend de lui. Un soir de fatigue, il peut oublier de relancer les tests, ou envoyer un commit directement sur `main`. Une règle qui dépend de la mémoire finit par lâcher. Une machine, elle, refait le même contrôle à chaque push.
+
+Ce chapitre confie ce travail à GitHub, en cinq étapes :
+
+- leçon 1 : écrire un premier workflow, lire son résultat et afficher son badge ;
+- leçon 2 : publier les pages du site avec GitHub Pages ;
+- leçon 3 : protéger `main` et ranger les secrets hors des fichiers ;
+- leçon 4 : lancer les tests Python à chaque push ;
+- leçon 5 : suivre les nouvelles versions des dépendances avec Dependabot.
+
+Tu finiras par l'exercice clé du module, `0.2-ex43`. Tu y prépares ton fork de la formation, tu y pousses tes exercices et tu obtiens ton premier badge vert.
+
+</Pourquoi>
+
+<Note>
+
+**L'interface de GitHub.** Elle est en anglais. Les leçons la décrivent d'après la documentation de GitHub de décembre 2026, avec ses libellés entre « ». Un bouton peut avoir changé chez toi : cherche alors le même mot.
+
+**Les sorties montrées.** Rien n'a tourné sur GitHub pendant la rédaction. Les sorties ont été relevées sur un PC, le 26 décembre 2026, avec les mêmes commandes. Quand un message vient de la documentation de GitHub, la leçon le dit. Chez toi, les versions, les durées et les chemins seront différents.
+
+**Les comptes.** `koffi-kara-exemple` et `aicha-kara-exemple` sont inventés : leurs adresses n'ouvrent rien. Dans tes commandes, mets ton nom d'utilisateur à la place de `ton-pseudo`.
+
+**Tes dépôts d'essai.** Garde-les jusqu'à la fin du chapitre, car deux d'entre eux resservent :
+
+- `kara-github-actions` : leçon 1, puis exemple 1 de la leçon 3. Sans compte, tu fais tout sauf `git push`, l'onglet « Actions » et le badge. L'exemple 1 se lit seulement.
+- `kara-github-pages` : leçon 2. Sans compte, tu fais les pages, les liens et le commit.
+- `kara-proteger-depot` : exemple 2 de la leçon 3. Tout se fait sur ton PC.
+- `kara-workflow-tests` : leçon 4, puis leçon 5. Sans compte, tu fais tout jusqu'au commit. Les pull requests de Dependabot se lisent seulement.
+
+La règle qui protège `main` vaut pour un seul dépôt. Tu en crées une dans `kara-github-actions` à la leçon 3, puis une autre dans `kara-workflow-tests` à la leçon 4. Dans l'histoire, Koffi a un seul dépôt, `site-karite`, avec les deux workflows.
+
+</Note>
+
+<Notion id="github-actions" titre="GitHub Actions et le badge vert">
+
+Le total faux du site de Kara vient d'un oubli : Koffi n'a pas refait un contrôle avant de fusionner. Il veut le confier à une machine, qui le refera à chaque push.
+
+Tu commences par un contrôle simple : la page d'accueil `index.md` existe-t-elle toujours ? Une autre leçon fera de même avec les tests Python.
+
+### L'idée : une fiche de contrôle suivie par une machine
+
+Envoyer souvent son code dans un dépôt partagé, et le vérifier à chaque fois, s'appelle l'intégration continue (*continuous integration*, CI). Son intérêt : plus on envoie souvent, plus une erreur se voit tôt. On cherche alors sa cause dans peu de code[^gh-ci].
+
+**GitHub Actions** est le service de GitHub qui automatise ce travail[^gh-comprendre]. Six mots suffisent. Suis-les sur le schéma, de haut en bas.
+
+1. Un **event** (en français : événement) est une activité du dépôt qui déclenche le travail, par exemple un push[^gh-comprendre].
+2. Un **workflow** est la suite automatisée à exécuter. Il est décrit dans un fichier du dépôt[^gh-comprendre]. Au chapitre 7, le même mot désignait la règle de branches d'une équipe.
+3. Un **runner** est la machine qui exécute le travail. GitHub prête une machine virtuelle neuve, c'est-à-dire un ordinateur simulé par un logiciel[^gh-comprendre]. Ton PC, lui, ne calcule rien.
+4. Un **job** est un groupe d'étapes exécutées sur le même runner. Chaque job reçoit sa propre machine[^gh-comprendre]. Rien à voir avec la commande `jobs` du terminal.
+5. Un **step** (en français : étape) est une tâche du job : une commande shell ou une action. Par défaut, les steps se suivent dans l'ordre[^gh-comprendre].
+6. Une **action** est un bloc tout prêt, souvent écrit par d'autres, qu'un step réutilise[^gh-comprendre].
+
+![Schéma vertical en cinq blocs reliés par des flèches. Bloc 1 : event, git push. Bloc 2 : workflow, le fichier verifier-site.yml. Bloc 3, le plus grand : runner, une machine Ubuntu neuve, qui contient le job verifier. Ce job contient deux steps l'un sous l'autre : step 1, une action, checkout ; step 2, une commande, cat index.md. Du bloc 3 partent deux flèches. À gauche, code 0 partout : réussite, coche. À droite, un code différent de 0 : échec, croix.](./assets/github-actions-schema.svg)
+
+Pense à la contrôleuse de la coopérative. Chaque lot de beurre qui arrive (l'event) déclenche le même contrôle. Elle s'installe à une table propre (le runner). Elle suit sa fiche (le workflow), tâche par tâche (les steps), jusqu'au bout de la visite (le job). Pour une tâche, elle emprunte un appareil déjà réglé (l'action). À la fin, elle accroche un panneau : lot accepté ou refusé.
+
+L'image a deux limites. La contrôleuse remarquerait une odeur bizarre, même absente de la fiche. Le runner, lui, ne vérifie que ce que tu as écrit. Et le lot refusé reste dehors, alors que ton push, lui, est déjà sur GitHub. Le workflow te prévient, il n'annule rien. La leçon sur la protection du dépôt montre comment bloquer une fusion.
+
+### Le minimum de YAML
+
+Un workflow s'écrit en **YAML**, un format de texte courant pour les fichiers de configuration[^gh-quickstart]. Tu l'as croisé au module 0.1, avec `.pre-commit-config.yaml`. Quatre règles suffisent :
+
+- Clé et valeur : deux-points, puis une espace, comme `name: Vérifier le site`[^yaml-spec].
+- Retrait : ce qui est décalé vers la droite appartient à la clé du dessus. C'est le retrait qui fixe la structure[^yaml-spec], comme en Python. On prend deux espaces par niveau.
+- Liste : chaque élément commence par un tiret et une espace[^yaml-spec]. Les clés alignées sous la première, sans nouveau tiret, décrivent le même élément.
+- Jamais de tabulation pour le retrait : YAML l'interdit[^yaml-spec].
+
+Pense à Python : une clé YAML est une clé de dictionnaire, un tiret ouvre un élément de liste. YAML a d'autres écritures : chacune sera expliquée quand tu la verras.
+
+### Écrire et ranger ton premier workflow
+
+Prépare un dépôt d'essai, `kara-github-actions`. Si ce dossier existe déjà, prends un autre nom, comme `kara-github-actions-2`.
+
+```bash
+cd ~
+git init -b main kara-github-actions
+cd kara-github-actions
+echo "# Coopérative de karité de Kara" > index.md
+echo "Beurre de karité : 2 500 FCFA le pot" > catalogue.md
+git add index.md catalogue.md
+git commit -m "Pages du site de la coopérative"
+mkdir -p .github/workflows
+```
+
+GitHub ne découvre tes workflows que dans `.github/workflows`[^gh-quickstart]. Le nom du fichier est libre, avec l'extension `.yml` ou `.yaml`[^gh-quickstart].
+
+<Exemple titre="Exemple 1 : vérifier que la page d'accueil existe">
+
+Avec VS Code ou nano, crée ce fichier :
+
+```yaml title=".github/workflows/verifier-site.yml"
+name: Vérifier le site
+on: push
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+      - name: Vérifier la page d'accueil
+        run: cat index.md
+```
+
+Ce fichier entier est le workflow. Retrouve chaque mot dans ses clés :
+
+- `name` donne au workflow le nom affiché dans l'onglet « Actions »[^gh-syntaxe].
+- `on` choisit l'**event**. Avec `push`, le workflow se lance à chaque push, sur n'importe quelle branche[^gh-syntaxe].
+- `jobs` contient chaque **job**. Il y en a un seul ici, `verifier`. Tu choisis cet identifiant : des lettres sans accent, des chiffres, `-` ou `_`. Il commence par une lettre ou `_`[^gh-syntaxe].
+- `runs-on` choisit le **runner** du job. `ubuntu-latest` désigne Ubuntu 26.04 (relevé le 26 décembre 2026)[^gh-runner-images].
+- `steps` liste chaque **step**. Compte les tirets, pas les lignes : il y a deux steps. `name` et `uses`, sous le même tiret, décrivent un seul step.
+- `uses` appelle une **action**. `actions/checkout` copie ton dépôt sur le runner[^gh-checkout]. Sans elle, la machine neuve n'aurait pas tes fichiers.
+- `run` lance une commande dans le shell du runner[^gh-syntaxe].
+
+Le `@v7` fixe la version majeure de l'action (version relevée le 26 décembre 2026)[^gh-checkout]. GitHub conseille de toujours écrire une version. Sinon, une mise à jour de l'action pourrait casser ton workflow[^gh-syntaxe]. Un numéro plus grand chez toi est normal.
+
+Avant d'envoyer, lance la commande chez toi.
+
+```bash
+cat index.md
+echo $?
+```
+
+Sortie relevée le 26 décembre 2026, en local :
+
+```text
+# Coopérative de karité de Kara
+0
+```
+
+Le code de sortie `0` veut dire « réussi ». Enregistre alors le fichier dans un commit :
+
+```bash
+git add .github/workflows/verifier-site.yml
+git commit -m "Contrôle automatique de la page d'accueil"
+```
+
+Une différence compte : le runner ne reçoit que les commits envoyés. Un fichier oublié marche chez toi et échoue là-bas. Lance donc `git status` avant chaque push.
+
+</Exemple>
+
+Il reste à l'envoyer. Sur GitHub, crée un dépôt vide et public, `kara-github-actions`. Relie-le et pousse, comme au chapitre 9 (remplace `ton-pseudo`) :
+
+```bash
+git remote add origin git@github.com:ton-pseudo/kara-github-actions.git
+git push -u origin main
+```
+
+Pourquoi public ? Les runners standard de GitHub y sont gratuits. Sur un dépôt privé, ils consomment le quota mensuel de ton compte[^gh-facturation].
+
+Tu n'as pas de compte, ou pas de réseau ? Voici ce qui reste possible :
+
+- Sur ton PC : écrire le fichier et faire les deux mini-exercices. Lance aussi les commandes des exemples 1 et 2, sauf `git push`.
+- À lire seulement : l'onglet « Actions » et le badge. Le workflow lui-même ne tourne que sur GitHub.
+
+### Lire le résultat dans l'onglet « Actions »
+
+Connecte-toi à GitHub : c'est obligatoire pour voir les exécutions, même sur un dépôt public[^gh-journaux]. Puis suis ce chemin[^gh-journaux] :
+
+1. Ouvre la page du dépôt. Sous son nom, clique sur « Actions ».
+2. Dans la barre de gauche, clique sur « Vérifier le site ».
+3. Dans la liste, clique sur l'exécution. Pour un push, elle porte le message de ton commit[^gh-syntaxe].
+4. Sous « Jobs », clique sur `verifier`.
+
+Une coche verte annonce une réussite, une croix rouge une erreur[^carpentries-ci]. GitHub déplie tout seul les steps en échec[^gh-journaux]. Tu verras aussi « Set up job » et « Complete job ». GitHub les ajoute pour préparer et terminer le job[^gh-journaux]. (Interface décrite d'après la documentation de GitHub, décembre 2026.)
+
+Comment GitHub décide-t-il ? Il ne comprend pas ton site. Il lit seulement le code de sortie de la commande[^gh-syntaxe] : `0` pour une réussite, tout autre nombre pour un échec[^gh-codes]. Tu as vu ce code avec `git bisect run`, au chapitre 8. Ici, la règle est plus simple : aucun cas spécial comme `125`. Et un step ne démarre, par défaut, que si tous les précédents ont réussi[^gh-expressions]. Un bon contrôle est donc une commande qui échoue quand quelque chose ne va pas.
+
+<Exemple titre="Exemple 2 : une croix rouge, de la cause à la correction">
+
+Aïcha trouve `accueil.md` plus clair. Elle renomme la page, sans penser au reste du site. Rejoue la scène dans ton dépôt d'essai. Sans compte, saute les deux `git push`.
+
+```bash
+mv index.md accueil.md
+git add index.md accueil.md
+git commit -m "Renomme la page d'accueil"
+git push
+```
+
+Dans l'onglet « Actions », ouvre l'exécution « Renomme la page d'accueil », puis le job `verifier`. Attends la fin de l'exécution. Le step « Vérifier la page d'accueil » est en échec, et son message s'affiche. Lance la même commande sur ton PC :
+
+```bash
+cat index.md
+echo $?
+```
+
+Sortie relevée le 26 décembre 2026, en local :
+
+```text
+cat: index.md: No such file or directory
+1
+```
+
+Le fichier n'existe plus, et le code `1` explique la croix rouge. Annule le renommage avec `git revert`, vu au chapitre 6, puis envoie la correction :
+
+```bash
+git revert --no-edit HEAD
+cat index.md
+git push
+```
+
+`--no-edit` garde le message proposé, sans ouvrir l'éditeur. `cat` affiche de nouveau la page. Le push lance un nouveau contrôle. Vérifie qu'il finit par une coche verte. L'ancienne croix rouge reste dans la liste : c'est normal.
+
+</Exemple>
+
+### Afficher le badge dans ton README
+
+Le **badge** montre le résultat en un coup d'œil : une petite image qui dit si le workflow réussit ou échoue. On le place en général dans le `README.md`[^gh-badge]. Rien à voir avec les badges `M` et `U` de VS Code.
+
+GitHub fabrique cette image à une adresse fixe[^gh-badge], que tu affiches comme toute image Markdown.
+
+<Exemple titre="Exemple 3 : le badge du site de Kara">
+
+Voici le badge de Koffi. Chez toi, crée `README.md` à la racine du dépôt. Remplace le compte par ton pseudo et `site-karite` par `kara-github-actions`.
+
+```markdown title="README.md"
+# Site de la coopérative de Kara
+
+![Contrôle du site](https://github.com/koffi-kara-exemple/site-karite/actions/workflows/verifier-site.yml/badge.svg)
+```
+
+L'adresse se lit par morceaux : le compte, le dépôt, `actions/workflows`, le nom du fichier du workflow, puis `badge.svg`. On met bien `verifier-site.yml`, et pas la valeur de `name`. Envoie ensuite le fichier. Le badge s'affiche sur la page du dépôt :
+
+```bash
+git add README.md
+git commit -m "README avec le badge"
+git push
+```
+
+GitHub peut aussi écrire cette ligne pour toi. Dans l'onglet « Actions », clique sur ton workflow. Ouvre le menu à côté du champ « Filter workflow runs », puis « Create status badge ». Clique enfin sur « Copy status badge Markdown »[^gh-badge].
+
+Par défaut, le badge montre l'état de la branche par défaut, ici `main`. Si aucun workflow n'a tourné sur `main`, il montre la dernière exécution, toutes branches confondues[^gh-badge]. Pour viser une branche, ajoute `?branch=` et son nom à la fin de l'adresse[^gh-badge] :
+
+```text
+…/verifier-site.yml/badge.svg?branch=page-contact
+```
+
+</Exemple>
+
+Un badge vert dit seulement que les contrôles écrits dans le workflow ont réussi.
+
+### Et sur un fork ?
+
+Aïcha a un fork de `site-karite`. Par défaut, les workflows ne tournent pas dans un fork. Il faut activer GitHub Actions dans l'onglet « Actions » du fork[^gh-events]. Tu le feras pour ton propre fork de la formation, dans l'exercice clé.
+
+<Erreur titre="Le push est passé, mais aucun workflow ne se lance">
+
+**Symptôme :** le fichier est sur GitHub, mais l'onglet « Actions » ne montre pas ton workflow.
+
+**Cause :** le fichier n'est pas au bon endroit. Les pièges classiques sont `.github/workflow` sans « s », `github/workflows` sans point, ou l'extension `.txt`.
+
+**Correction :** à la racine du dépôt, lance `git ls-files .github`, qui liste les fichiers suivis dans ce dossier. Tu dois lire exactement `.github/workflows/verifier-site.yml`. Sinon, déplace le fichier avec `mv`, fais un commit et pousse. Le chemin est bon ? Alors vérifie que tu n'es pas sur un fork.
+
+</Erreur>
+
+<Erreur titre="Le workflow échoue avant même le premier step">
+
+**Symptôme :** chaque push donne un échec, et aucun de tes steps n'a tourné.
+
+**Cause :** le fichier YAML est invalide. GitHub crée alors une exécution en échec à chaque nouveau commit[^gh-journaux]. Une cause possible : une tabulation devant une clé. Voici ce qu'en dit PyYAML, une bibliothèque Python qui lit ce format. GitHub a son propre message. Relevé le 26 décembre 2026 :
+
+```text
+found character '\t' that cannot start any token
+```
+
+**Correction :** cherche les tabulations. Dans bash, `$'\t'` désigne ce caractère :
+
+```bash
+grep -n $'\t' .github/workflows/verifier-site.yml
+```
+
+Chaque ligne affichée contient une tabulation : remplace-la par des espaces. Rien ne s'affiche ? Compare alors les retraits et les deux-points avec l'exemple 1.
+
+</Erreur>
+
+<MiniExercice id="github-actions-1">
+
+Relis le workflow de l'exemple 1, puis réponds.
+
+1. Quel est l'event ? Combien y a-t-il de jobs et de steps ?
+2. Quel step utilise une action ? Lequel lance une commande ?
+3. Koffi supprime par erreur les deux lignes du step « Récupérer le dépôt ». `index.md` est bien dans le dépôt. Que se passe-t-il au prochain push, et pourquoi ?
+
+<Solution>
+
+1. L'event est `push`. Il y a un job, `verifier`, et deux steps : un par tiret.
+2. Le premier utilise l'action `actions/checkout` (`uses`). Le second lance `cat index.md` (`run`).
+3. Le contrôle échoue. Le runner est une machine neuve, et plus rien n'y copie le dépôt. `cat` ne trouve pas `index.md` et renvoie `1`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="github-actions-2">
+
+La présidente veut être sûre que le catalogue affiche toujours `2 500 FCFA`.
+
+1. Trouve une commande qui réussit si ce texte est dans `catalogue.md`, et qui échoue sinon. Teste-la chez toi avec `echo $?`.
+2. Ajoute-la au workflow, dans un troisième step.
+3. Le catalogue passe par erreur à `25 000 FCFA`. Quel step échoue ? Réponds sans rien envoyer.
+
+<Solution>
+
+`grep` convient : il renvoie `0` s'il trouve le texte, et `1` sinon.
+
+```bash
+grep "2 500 FCFA" catalogue.md
+echo $?
+```
+
+Sortie relevée le 26 décembre 2026, en local :
+
+```text
+Beurre de karité : 2 500 FCFA le pot
+0
+```
+
+Le nouveau step s'ajoute à la fin du fichier, avec le même retrait que les deux autres :
+
+```yaml title=".github/workflows/verifier-site.yml (fin du fichier)"
+      - name: Vérifier la page d'accueil
+        run: cat index.md
+      - name: Vérifier le prix du beurre
+        run: grep "2 500 FCFA" catalogue.md
+```
+
+Garde ce troisième step. Enregistre-le et envoie-le (sans compte, saute le push) :
+
+```bash
+git add .github/workflows/verifier-site.yml
+git commit -m "Contrôle du prix du beurre"
+git push
+```
+
+Avec `25 000 FCFA`, les deux premiers steps réussissent. Le troisième échoue : `grep` n'affiche rien et renvoie `1`. Si `index.md` manquait aussi, le troisième step ne démarrerait pas : le deuxième aurait échoué.
+
+Ce contrôle a une limite : `12 500 FCFA` contient aussi `2 500 FCFA`, donc `grep` réussirait. Un vert ne vaut que ce que vaut la commande.
+
+Tu as essayé `25 000` dans `catalogue.md` ? `git restore catalogue.md` efface cet essai et remet le prix. Termine par `git status` : il doit afficher `nothing to commit, working tree clean`. Vérifie aussi la coche verte sur GitHub : la leçon sur la protection repart de ce dépôt.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un event (ici un push) lance un workflow : un runner neuf exécute les steps du job, dans l'ordre.
+- Le fichier se range dans `.github/workflows/`, en YAML : des espaces pour le retrait, jamais de tabulation.
+- `uses` réutilise une action, comme `actions/checkout@v7` ; `run` lance une commande.
+- Un code de sortie différent de `0` fait échouer le step. Lis son message, relance la commande chez toi, corrige, pousse.
+- Le badge du README montre, par défaut, l'état de `main`. Vert veut dire « les contrôles écrits réussissent », rien de plus.
+
+</Notion>
+
+<Notion id="github-pages" titre="Publier un site gratuit : GitHub Pages">
+
+La présidente de la coopérative de Kara veut montrer le site aux clientes. Aujourd'hui, ses pages sont des fichiers Markdown dans un dépôt GitHub. Pour lire les prix, une cliente doit chercher `prix.md` au milieu des fichiers techniques. Koffi voudrait lui envoyer une adresse courte, qui ouvre une vraie page web sur son téléphone.
+
+Il lui faut un hébergement : un ordinateur toujours allumé, qui envoie les pages à ceux qui les demandent. GitHub en offre un, gratuit, pour tout dépôt public[^gh-pages-presentation]. Il s'appelle GitHub Pages.
+
+### Un site fait de fichiers prêts d'avance
+
+Il existe deux grandes façons de servir un site. Dans la première, un programme fabrique la page au moment de la visite. Une messagerie, par exemple, montre à chacun ses propres messages. Dans la seconde, les pages sont des fichiers écrits à l'avance. Le serveur envoie le même fichier à tout le monde.
+
+Ce second type s'appelle un **site statique** (*static site*). Il suffit pour présenter une coopérative ou un projet. Il convient aussi à ton portfolio, la page qui montre tes réalisations à un employeur.
+
+**GitHub Pages** est un service de GitHub. Il prend les fichiers d'un dépôt et les publie en site statique[^gh-pages-presentation].
+
+Pense au tableau d'affichage devant le bureau de Kara. La secrétaire recopie au propre les feuilles du classeur, puis les accroche. Tous les passants lisent la même chose. Le tableau ne calcule rien et ne répond à personne.
+
+L'image a une limite. Le vrai tableau attend la secrétaire. GitHub Pages refait l'affichage tout seul, à chaque push.
+
+Une conséquence compte pour nous. GitHub Pages n'exécute pas Python pour les visiteurs[^gh-pages-creer]. Le script `commande.py` de Koffi ne calculera donc aucun total sur le site.
+
+### Du push à la page web
+
+Tu choisis d'abord une source : une branche et un dossier de cette branche. Le dossier est soit la racine du dépôt, notée `/`, soit `/docs`[^gh-pages-source]. Prends `/` quand le dépôt ne contient que le site. Prends `/docs` quand il contient aussi du code : seul ce dossier devient le site.
+
+Avec `/`, tous les fichiers statiques que tu pousses peuvent se retrouver en ligne[^gh-pages-creer]. Cela vaut aussi pour un fichier qui n'est pas une page. Dans `site-karite`, les pages de Koffi sont déjà à la racine, à côté de `commande.py`. Il garde donc `/` : son script ne contient aucun secret, et le dépôt est déjà public. Pour un nouveau projet avec du code, il rangerait les pages dans `docs/` dès le début.
+
+Ensuite, chaque push sur cette branche publie les changements du dossier[^gh-pages-source]. C'est un workflow GitHub Actions qui fait ce travail[^gh-pages-creer]. Tu as vu ce mot dans la leçon précédente. Celui-ci, GitHub le lance pour toi : tu n'écris aucun YAML.
+
+Un navigateur affiche du HTML, pas du Markdown. Le workflow transforme donc tes pages. Il utilise Jekyll, un programme qui lit des fichiers Markdown ou HTML et en fait un site complet[^gh-pages-jekyll]. Tu n'as rien à installer. Un fichier `prix.md` devient ainsi la page `prix.html`[^gh-pages-creer]. Si tu écris déjà en HTML, ton fichier `.html` convient aussi.
+
+Pour un site qui demande un autre outil que Jekyll, on écrit son propre workflow de publication[^gh-pages-source].
+
+Il reste à savoir quelle page s'ouvre en premier. GitHub Pages cherche `index.html`, `index.md` ou `README.md`. Ce fichier doit se trouver au premier niveau du dossier source, pas dans un sous-dossier[^gh-pages-creer]. Avec `/docs`, il faut donc `docs/index.md`. Le `README.md` sert d'accueil seulement si le site n'a pas de fichier index[^jekyll-readme-index]. Garde donc le README pour les développeurs, et écris un `index.md` pour les clientes.
+
+![Schéma en quatre étapes, de haut en bas. Étape 1 : le dépôt site-karite, branche main, dossier /, contient index.md et prix.md. Une flèche git push mène à l'étape 2 : le workflow de GitHub transforme chaque fichier .md en page .html. Étape 3 : le site publié. index.md s'ouvre à l'adresse koffi-kara-exemple.github.io/site-karite/ et prix.md à la même adresse suivie de prix.html. Étape 4 : la cliente lit la page, sans compte GitHub.](./assets/github-pages-schema.svg)
+
+### Prédire l'adresse de chaque page
+
+L'adresse d'un site de projet a toujours la même forme[^gh-pages-presentation] :
+
+```text
+https://<compte>.github.io/<depot>/
+```
+
+Le nom du dépôt en fait partie : retiens-le, il explique beaucoup de pannes. Ensuite, les pages gardent l'organisation de tes dossiers[^gh-pages-creer]. Pour le dépôt `site-karite` de Koffi, avec la source `/`, on obtient :
+
+| Fichier du dépôt | Adresse, après `https://koffi-kara-exemple.github.io` |
+| --- | --- |
+| `index.md` | `/site-karite/` |
+| `prix.md` | `/site-karite/prix.html` |
+| `marches/kara.md` | `/site-karite/marches/kara.html` |
+
+Le compte est fictif : ces adresses n'ouvrent rien.
+
+Il existe un cas spécial. Un dépôt nommé `<compte>.github.io`, en minuscules, donne le site de ton compte[^gh-pages-creer]. Son adresse est alors `https://<compte>.github.io`, sans nom de dépôt[^gh-pages-presentation]. C'est un bon endroit pour ton futur portfolio.
+
+<Exemple titre="Exemple 1 : publier deux pages">
+
+Sans compte GitHub, tu peux créer les pages, vérifier leurs liens et faire le commit. Seule la mise en ligne demande un compte.
+
+Crée un dépôt d'essai dans ton dossier personnel. Si `kara-github-pages` existe déjà, choisis un autre nom, comme `kara-github-pages-2`.
+
+```bash
+cd ~
+git init -b main kara-github-pages
+cd kara-github-pages
+```
+
+Avec nano ou VS Code, crée ces deux fichiers. Les prix sont inventés pour l'exemple.
+
+```markdown title="index.md"
+# Coopérative de karité de Kara
+
+Nous fabriquons du beurre de karité et du savon.
+
+- [Nos prix](prix.md)
+```
+
+```markdown title="prix.md"
+# Nos prix
+
+- Beurre de karité : 2 500 FCFA le pot
+- Savon : 900 FCFA
+
+[Retour à l’accueil](index.md)
+```
+
+Sur GitHub, crée ensuite un dépôt vide, visibilité « Public », nommé `kara-github-pages`, comme au chapitre 9. Avec un compte gratuit, le dépôt du site doit être public[^gh-pages-creer]. Si un dépôt doit rester privé, crée un second dépôt, public, avec les seules pages du site. Puis envoie tes pages, avec ton nom d'utilisateur à la place de `ton-pseudo` :
+
+```bash
+git add index.md prix.md
+git commit -m "Pages du site de la coopérative"
+git remote add origin git@github.com:ton-pseudo/kara-github-pages.git
+git push -u origin main
+```
+
+Fin de la sortie du push, relevée le 26 décembre 2026 (extrait) :
+
+```text
+To github.com:ton-pseudo/kara-github-pages.git
+ * [new branch]      main -> main
+branch 'main' set up to track 'origin/main'.
+```
+
+Les fichiers sont sur GitHub, mais il n'y a pas encore de site. Active GitHub Pages sur la page du dépôt[^gh-pages-source] :
+
+1. Sous le nom du dépôt, ouvre l'onglet « Settings ». S'il est caché, il est dans le menu déroulant des onglets.
+2. Dans la barre latérale, section « Code, planning, and automation », clique sur « Pages ».
+3. Sous « Build and deployment », à « Source », choisis « Deploy from a branch ».
+4. Choisis la branche `main` dans le premier menu, puis le dossier `/` dans le second.
+5. Clique sur « Save ».
+
+(Interface décrite d'après la documentation de GitHub, décembre 2026.)
+
+La publication peut prendre jusqu'à 10 minutes après un push[^gh-pages-creer]. Ici, ton push date d'avant le réglage. La documentation ne dit pas si « Save » suffit à lancer la première publication. Si rien ne vient, l'erreur « 404 » plus bas dit quoi faire.
+
+Reviens ensuite dans « Settings », puis « Pages ». Sous « GitHub Pages », le bouton « Visit site » ouvre ton site[^gh-pages-creer]. Son adresse sera :
+
+```text
+https://ton-pseudo.github.io/kara-github-pages/
+```
+
+Le lien « Nos prix » doit ouvrir `prix.html`.
+
+</Exemple>
+
+Pour corriger un prix, tu modifies `prix.md`, tu fais un commit, puis `git push`. Le site suit, sans autre clic. L'onglet « Actions » du dépôt montre l'exécution du workflow[^gh-runs][^gh-pages-erreurs-build]. Si la construction échoue, GitHub t'envoie aussi un e-mail[^gh-pages-erreurs-build].
+
+### Des liens qui marchent en ligne
+
+Dans `index.md`, le lien vise `prix.md`, le fichier du dépôt. Pourtant, la page en ligne s'appelle `prix.html`. Pendant la construction, GitHub Pages remplace `.md` par `.html` dans les liens relatifs[^jekyll-relative-links]. Ce réglage est toujours actif[^gh-pages-jekyll]. Le même lien marche donc à deux endroits : dans le dépôt et sur le site.
+
+Un lien relatif n'a pas d'adresse complète. Le navigateur ajoute la partie qui manque, à partir de l'adresse de la page ouverte. Mais si le lien commence par `/`, il repart du sommet du serveur[^mdn-url]. Or le sommet, ici, est `koffi-kara-exemple.github.io`, sans `/site-karite`.
+
+<Exemple titre="Exemple 2 : où mène ce lien ?">
+
+Python sait faire le même calcul que le navigateur. La fonction `urljoin` reçoit l'adresse d'une page et un lien, puis renvoie l'adresse complète[^python-urljoin]. Ce calcul n'ouvre aucune page et n'utilise pas ton forfait.
+
+Écris ce fichier dans ton dossier personnel, hors du dépôt. Lance-le avec `python3 ~/liens.py`.
+
+```python title="liens.py"
+from urllib.parse import urljoin
+
+page = "https://koffi-kara-exemple.github.io/site-karite/index.html"
+
+for link in ["prix.html", "/prix.html"]:
+    print(link, "->", urljoin(page, link))
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+prix.html -> https://koffi-kara-exemple.github.io/site-karite/prix.html
+/prix.html -> https://koffi-kara-exemple.github.io/prix.html
+```
+
+Le premier lien garde `site-karite` : il est bon. Le second l'a perdu. Il cherche une page hors du site de Koffi, et la cliente verra une erreur.
+
+</Exemple>
+
+<Attention>
+
+Un site GitHub Pages est lisible par tout Internet[^gh-pages-creer]. N'y mets ni secret, ni numéro de téléphone ou photo d'une personne sans son accord. GitHub enregistre aussi l'adresse IP des visiteurs, pour la sécurité[^gh-pages-presentation]. L'adresse IP est le numéro qui identifie une connexion sur Internet.
+
+Une boutique en ligne n'est pas permise, ni un site fait surtout pour des transactions commerciales. N'y fais jamais envoyer un mot de passe ou un numéro de carte[^gh-pages-limites]. Présenter la coopérative et son marché, sans panier ni paiement, nous semble rester dans la règle. Pour vendre en ligne, il faudra un autre hébergement.
+
+</Attention>
+
+Le site publié peut peser 1 Go au plus. Son trafic doit rester sous 100 Go par mois, une limite que GitHub applique avec souplesse[^gh-pages-limites]. Ces chiffres datent du 26 décembre 2026. Garde des images légères : tes visiteuses paient leur forfait.
+
+Pour retirer le site, enlève d'abord du dépôt ce qui ne doit plus être lu. Fais un commit et un push. Ouvre ensuite « Settings », puis « Pages ». Le menu à côté de « Your site is live at » propose « Unpublish site ». Tes fichiers restent dans le dépôt, donc lisibles s'il est public. L'historique garde aussi les anciennes versions.
+
+Ce retrait n'est pas définitif. Un nouveau commit poussé sur la branche source peut remettre le site en ligne[^gh-pages-retirer].
+
+<Erreur titre="404 à l'adresse du site">
+
+**Symptôme :** Tu ouvres l'adresse de ton site et tu lis « 404 ». Ce code veut dire qu'il n'y a pas de page à cette adresse.
+
+**Cause :** La publication n'est pas finie, ou le réglage n'est pas enregistré. Sinon, l'adresse est fausse, ou la page d'entrée manque.
+
+**Correction :** Contrôle dans cet ordre :
+
+1. Attends 10 minutes. Regarde dans l'onglet « Actions » si l'exécution a une coche verte. Si elle a une croix rouge, ouvre-la, comme dans la leçon précédente.
+2. Aucune exécution ? Retourne dans « Settings », puis « Pages ». As-tu bien « Deploy from a branch », la branche `main` et le bon dossier ? Corrige si besoin et clique sur « Save ». Fais ensuite un petit changement, un commit, puis un push. Sans nouveau commit, `git push` n'envoie rien : il répond `Everything up-to-date`. Toujours rien ? Vérifie que l'adresse e-mail de ton compte est confirmée[^gh-pages-creer].
+3. Relis l'adresse : contient-elle le nom du dépôt ? Le plus sûr est de passer par « Visit site ».
+4. Vérifie la page d'entrée : elle est au premier niveau du dossier choisi. Son nom est en minuscules, car `Index.html` ne marche pas[^gh-pages-404].
+5. Tout est bon ? GitHub a peut-être une panne : regarde sa [page d'état (anglais)](https://www.githubstatus.com/)[^gh-pages-404].
+
+</Erreur>
+
+<Erreur titre="L'accueil s'affiche, mais un lien mène à une page 404">
+
+**Symptôme :** Aïcha ajoute une page `contact.md` et un lien dans `index.md`. En ligne, ce lien mène à une page 404.
+
+**Cause :** Le lien commence par `/` : il a perdu le nom du dépôt, comme dans l'exemple 2. `grep` trouve ces liens avant le push. L'option `-r` fouille aussi les sous-dossiers, et `--include` ne garde que les fichiers `.md` :
+
+```bash
+grep -rn --include="*.md" "](/" .
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+./index.md:6:- [Nous trouver](/contact.html)
+```
+
+**Correction :** Écris un lien relatif vers le fichier Markdown : `[Nous trouver](contact.md)`. Relance `grep` : il n'affiche plus rien. Fais alors un commit, puis `git push`.
+
+</Erreur>
+
+<MiniExercice id="github-pages-1">
+
+Aïcha a un dépôt public `recettes`, sous le compte `aicha-kara-exemple`. Sa source est la branche `main`, dossier `/docs`. Le dépôt contient `notes.md`, `docs/index.md` et `docs/savon/doux.md`.
+
+1. Quelle est l'adresse de la page d'accueil ?
+2. Quelle est l'adresse de la recette du savon doux ?
+3. `notes.md` est-il sur le site ? Est-il secret ?
+
+<Solution>
+
+```text
+1. https://aicha-kara-exemple.github.io/recettes/
+2. https://aicha-kara-exemple.github.io/recettes/savon/doux.html
+```
+
+1. Le dossier `docs` est le sommet du site : son nom n'apparaît pas dans l'adresse.
+2. Le sous-dossier `savon` reste, et `.md` devient `.html`.
+3. Il n'est pas sur le site, car il est hors de `/docs`. Mais il n'est pas secret : le dépôt est public, tout le monde peut l'y lire.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="github-pages-2">
+
+Dans `kara-github-pages`, ajoute une page sur le marché, rangée dans un sous-dossier : `marches/kara.md`. L'accueil doit mener à cette page, et cette page doit ramener à l'accueil. Écris les deux liens, publie, puis donne l'adresse de la nouvelle page.
+
+Sans connexion, arrête-toi au commit : tu pousseras plus tard.
+
+<Solution>
+
+```bash
+cd ~/kara-github-pages
+mkdir marches
+echo "# Marché de Kara" > marches/kara.md
+echo "[Retour à l’accueil](../index.md)" >> marches/kara.md
+nano index.md
+grep -rn --include="*.md" "](/" .
+git add index.md marches/kara.md
+git commit -m "Page du marché de Kara"
+git push
+```
+
+Dans nano, ajoute cette ligne à la fin de la liste :
+
+```markdown
+- [Le marché de Kara](marches/kara.md)
+```
+
+`grep` n'affiche rien : aucun lien ne commence par `/` (relevé le 26 décembre 2026). Depuis `marches/kara.md`, l'accueil est un dossier plus haut, d'où `../`, comme au terminal. Un lien `index.md` chercherait `marches/index.md`, qui n'existe pas.
+
+L'adresse est :
+
+```text
+https://ton-pseudo.github.io/kara-github-pages/marches/kara.html
+```
+
+Attends jusqu'à 10 minutes, puis essaie les deux liens.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un site statique est fait de fichiers prêts d'avance ; GitHub Pages le publie gratuitement depuis un dépôt public.
+- « Settings », « Pages », « Deploy from a branch » : choisis `main`, puis `/` ou `/docs`, avec un `index.md` au premier niveau.
+- L'adresse contient le nom du compte, puis celui du dépôt. Chaque push met le site à jour.
+- Écris des liens relatifs vers les fichiers `.md`, jamais un lien qui commence par `/`.
+- Tout le site est public, et une boutique en ligne n'y est pas permise.
+
+</Notion>
+
+<Notion id="proteger-depot" titre="Protéger ton dépôt : branche protégée et secrets">
+
+Un soir, Koffi fusionne une pull request d'Aïcha sans regarder le résultat du workflow. Il était rouge : `index.md` avait été renommé. Le lendemain, le site n'a plus de page d'accueil.
+
+La même semaine, Koffi prépare une alerte par SMS. Il colle la clé du service de SMS dans un fichier. Un push de plus, et tout le monde peut la lire : le dépôt est public.
+
+Dans cette leçon, tu poses des garde-fous qui ne dépendent pas de ta mémoire. L'un protège `main`, l'autre protège tes secrets.
+
+La règle se crée sur GitHub, dans le dépôt `kara-github-actions` de la leçon sur GitHub Actions. Tu n'as pas de compte ? Lis l'exemple 1 sans le taper. L'exemple 2 et les deux mini-exercices se font sans compte.
+
+### Pourquoi un workflow rouge n'arrête personne
+
+Ton workflow vérifie chaque push, mais il ne fait qu'informer. Sans réglage de plus, une collaboratrice peut fusionner à tout moment[^gh-branches-protegees]. Un push direct sur `main` passe aussi : le contrôle tourne après.
+
+Il faut une condition, pas une information. C'est le rôle de la **branche protégée** (*protected branch*). GitHub y refuse certaines actions tant que tes conditions ne sont pas remplies[^gh-branches-protegees].
+
+Pense au magasin de la coopérative. Une affiche « Vérifiez le poids avant de sortir » informe. Une porte qui s'ouvre seulement après la pesée oblige. L'image a une limite : la porte ne juge pas la qualité du beurre, ni GitHub celle de ton contrôle.
+
+Deux conditions suffisent pour commencer :
+
+- Une pull request obligatoire. Même une personne autorisée à pousser doit alors passer par une pull request[^gh-branches-protegees]. Chaque changement attend donc dans une branche.
+- Un contrôle vert obligatoire. GitHub appelle **status check** un contrôle attaché à un commit, qui dit si ce commit respecte les conditions du dépôt[^gh-status-checks]. Chaque job de ton workflow en produit un[^gh-checks-depannage], qui porte le nom du job[^gh-regles-depannage]. Ici, c'est `verifier`.
+
+![Schéma en trois étages, du bas vers le haut. En bas, ton PC, avec tes commits. Une flèche monte vers l'étage du milieu, une branche sur GitHub, et traverse un premier garde-fou, numéro 1, push protection : une clé reconnue arrête le push. Une deuxième flèche monte vers l'étage du haut, main, et traverse un second garde-fou, numéro 2, la branche protégée : il faut une pull request et un contrôle vert. À côté, une flèche barrée part de ton PC vers main : le push direct est refusé. En bas, une boîte à part, numéro 3 : le secret rangé dans les réglages du dépôt, lu par le workflow, jamais écrit dans un fichier.](./assets/proteger-depot-schema.svg)
+
+### Protéger `main`, réglage par réglage
+
+Avec le compte gratuit, on protège une branche d'un dépôt public. Un dépôt privé demande une offre payante[^gh-branches-protegees]. (Interface décrite d'après la documentation de GitHub, décembre 2026.)
+
+Pour être exigé, un contrôle doit avoir réussi dans ce dépôt au cours des sept derniers jours[^gh-checks-depannage]. Sinon, pousse un commit et attends le vert.
+
+Ensuite, ouvre l'onglet « Settings » du dépôt. Dans la partie « Code, planning, and automation » du menu de côté, clique sur « Branches ». Sous « Branch protection rules », clique sur « Add classic branch protection rule »[^gh-regle-branche].
+
+<Exemple titre="Exemple 1 : la règle de Koffi, puis un push refusé">
+
+Koffi remplit la page ainsi, puis clique sur « Create »[^gh-regle-branche] :
+
+| Réglage | Choix de Koffi | Pourquoi |
+| --- | --- | --- |
+| « Branch name pattern » | `main` | La règle vise cette branche. |
+| « Require a pull request before merging » | coché | Plus de push direct. |
+| « Require approvals » | décoché : si la case est déjà cochée, il la décoche | Il travaille souvent seul (voir plus bas). |
+| « Require status checks to pass before merging » | coché, puis `verifier` choisi avec la recherche | Une PR rouge ne se fusionne plus. |
+| « Require branches to be up to date before merging » | coché : si la case ne l'est pas, il la coche | La branche doit contenir le dernier `main`. |
+| « Do not allow bypassing the above settings » | coché | La règle vaut aussi pour lui. |
+
+La dernière ligne compte beaucoup. Par défaut, la règle ne s'applique pas aux personnes qui ont les droits d'administration[^gh-branches-protegees]. Or Koffi, propriétaire, a tous les droits[^gh-permissions]. Sans cette case, la règle arrêterait Aïcha, mais pas lui.
+
+Une semaine plus tard, Koffi oublie de créer une branche. Il fait son commit sur `main`. Tu peux rejouer la scène dans ton dépôt :
+
+```bash
+cd ~/kara-github-actions
+git switch main
+echo "Savon : 900 FCFA" >> catalogue.md
+git add catalogue.md
+git commit -m "Ajoute le savon au catalogue"
+git push
+```
+
+GitHub refuse le push. Voici le message que donne sa documentation quand un contrôle nommé `ci-build` a échoué[^gh-checks-depannage] :
+
+```text
+remote: error: GH006: Protected branch update failed for refs/heads/main.
+remote: error: Required status check "ci-build" is failing
+```
+
+L'essentiel est `GH006` et le nom de la branche. La seconde ligne donne la raison. Elle sera sans doute différente chez Koffi, car il manque une pull request.
+
+Rien n'est perdu : le commit est toujours sur le PC de Koffi. Il crée une branche à partir de là, puis la pousse :
+
+```bash
+git switch -c ajout-savon
+git push -u origin ajout-savon
+```
+
+Sortie relevée le 26 décembre 2026 avec Git 2.54, sur un dépôt distant d'essai (extrait) :
+
+```text
+Switched to a new branch 'ajout-savon'
+…
+ * [new branch]      ajout-savon -> ajout-savon
+branch 'ajout-savon' set up to track 'origin/ajout-savon'.
+```
+
+Il ouvre une pull request, attend le vert, puis choisit « Create a merge commit ». La fusion contient ce même commit : `git switch main` puis `git pull` font donc un simple fast-forward (relevé le même jour). Évite ici les deux autres façons de fusionner : elles recréent le commit, et ton `main` local divergerait.
+
+</Exemple>
+
+La case « Require branches to be up to date… » évite de fusionner un code testé avec un vieux `main`[^gh-branches-protegees]. GitHub dit que ta branche est en retard ? Place-toi dessus avec `git switch`. Fais ensuite `git fetch`, `git merge origin/main`, puis `git push`.
+
+#### Seule ou à deux : les approbations
+
+« Require approvals » exige l'accord d'une autre personne. Attention si tu travailles seule : l'auteur d'une pull request ne peut pas approuver la sienne[^gh-relire-pr]. Avec cette case, et sans contournement permis, tu ne pourrais plus rien fusionner. Vérifie donc qu'elle est décochée. À deux, Koffi et Aïcha peuvent la cocher.
+
+Tu t'es bloquée quand même ? Reviens dans « Settings », puis « Branches ». À droite de la règle, « Edit » la modifie. Termine par « Save changes », sinon rien ne change[^gh-regle-branche].
+
+GitHub propose aussi les *rulesets*, une façon plus souple d'écrire ces règles[^gh-rulesets].
+
+### Un secret n'a pas sa place dans un fichier
+
+Sur ton PC, un **secret** se range dans `.env`, ignoré par `.gitignore` (chapitre 6). Mais le workflow tourne sur une machine de GitHub, qui n'a pas ton `.env`. Et le fichier du workflow est public : la clé ne peut pas y être écrite.
+
+GitHub donne donc un coffre à part : les secrets d'Actions. La valeur est chiffrée avant d'arriver chez GitHub. Un workflow ne la lit que s'il la demande par son nom[^gh-secrets].
+
+Pour créer un secret, ouvre « Settings ». Dans la partie « Security and quality », choisis « Secrets and variables », puis « Actions ». Dans l'onglet « Secrets », clique sur « New repository secret ». Remplis « Name » et « Secret », puis clique sur « Add secret »[^gh-utiliser-secrets]. Le nom accepte des lettres sans accent, des chiffres et `_`. Il ne commence ni par un chiffre, ni par `GITHUB_`[^gh-secrets-ref].
+
+Dans le workflow, tu écris seulement le nom : `${{ secrets.SMS_API_KEY }}`. Les signes `${{` et `}}` demandent à GitHub de mettre une valeur à cet endroit. Le fichier public ne contient que l'étiquette du coffre.
+
+<Exemple titre="Exemple 2 : l'alerte SMS, sans la clé dans le dépôt">
+
+Cet essai se fait en local, dans un dossier neuf (choisis un autre nom s'il existe déjà).
+
+```bash
+mkdir ~/kara-proteger-depot
+cd ~/kara-proteger-depot
+```
+
+Crée-y ce script avec nano ou VS Code. Un `echo` remplace le vrai envoi du SMS.
+
+```bash title="avertir.sh"
+#!/usr/bin/env bash
+# Prévient la présidente par SMS que le site a changé.
+if [[ "$SMS_API_KEY" = "" ]]; then
+  echo "Erreur : SMS_API_KEY est vide." >&2
+  exit 1
+fi
+echo "SMS envoyé à la présidente."
+```
+
+Le script lit la clé dans une variable d'environnement (chapitre 3). Teste les deux cas, avec cette fausse valeur seulement. Une vraie clé tapée ainsi resterait dans l'historique du terminal :
+
+```bash
+bash avertir.sh
+export SMS_API_KEY="valeur-secrete-exemple"
+bash avertir.sh
+unset SMS_API_KEY
+```
+
+Sortie relevée le 26 décembre 2026 :
+
+```text
+Erreur : SMS_API_KEY est vide.
+SMS envoyé à la présidente.
+```
+
+Sur GitHub, c'est le workflow qui remplit la variable. Lis ce fichier sans le créer : ton dossier d'essai n'est pas un dépôt. Dans un vrai projet, `avertir.sh` serait à la racine du dépôt.
+
+```yaml title=".github/workflows/avertir.yml"
+name: avertir
+on:
+  push:
+    branches: [main]
+jobs:
+  avertir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prévenir la présidente
+        env:
+          SMS_API_KEY: ${{ secrets.SMS_API_KEY }}
+        run: bash avertir.sh
+```
+
+`branches: [main]` limite le déclenchement aux push sur `main`, fusions comprises[^gh-syntaxe]. Les crochets écrivent une liste sur une seule ligne, comme en Python. Sans ce filtre, la présidente recevrait un SMS pour chaque branche pas encore relue.
+
+Le mot `env:` crée des variables d'environnement pour ce step[^gh-syntaxe]. À gauche, `SMS_API_KEY` est la variable lue par le script. À droite, c'est le nom du secret.
+
+Si le secret n'existe pas, GitHub donne un texte vide[^gh-utiliser-secrets]. Le test du script rend alors le step rouge, avec un message clair.
+
+Un step peut aussi lancer plusieurs commandes. On écrit alors `run: |`, puis une commande par ligne, en retrait[^gh-syntaxe].
+
+</Exemple>
+
+GitHub masque aussi les secrets dans les journaux d'exécution. Mais cette protection n'est pas garantie, car une valeur peut être transformée avant d'être affichée[^gh-secrets]. N'affiche donc jamais un secret avec `echo`, même « pour voir ».
+
+Qui peut lire tes secrets ? Une collaboratrice qui a le droit d'écriture a accès à tous les secrets du dépôt[^gh-usage-sur]. Et quand un workflow est déclenché depuis un fork, tes secrets ne lui sont pas transmis[^gh-utiliser-secrets].
+
+### Le dernier filet : push protection
+
+Reste l'oubli. La **push protection** examine ton push et le bloque si elle y reconnaît un secret[^gh-push-protection]. Pour ton compte, elle est active par défaut et surveille tes push vers les dépôts publics[^gh-push-protection].
+
+C'est un filet, pas un mur. Elle reconnaît les clés de certains services, mais un mot de passe inventé par toi peut passer.
+
+<Attention>
+
+Une clé arrivée sur un dépôt public est compromise, même si tu l'effaces une minute après. Des programmes peuvent la trouver en quelques minutes. Ton premier geste : la révoquer chez le service qui l'a créée, puis créer une nouvelle clé[^gh-secret-fuite]. Range la nouvelle dans les secrets d'Actions. Une fois l'ancienne révoquée, laisse l'historique comme il est : pas de `git push --force`.
+
+</Attention>
+
+Ton push a été bloqué ? N'utilise pas le lien affiché pour forcer le passage. Retire le secret de tous les commits qui le contiennent[^gh-push-ligne]. Un nouveau commit ne suffit pas : l'ancien partirait avec. S'il est seulement dans ton dernier commit :
+
+1. La clé est écrite dans un script ? Efface-la du script. C'est tout le fichier `.env` qui est parti ? Ne le vide pas : ajoute `.env` à `.gitignore`, puis lance `git rm --cached .env` et `git add .gitignore`. Le fichier reste sur ton PC (chapitre 6).
+2. Corrige le commit avec `git commit --amend --all`[^gh-push-ligne].
+3. Vérifie avec `git show`, qui affiche tout le commit. La clé ne doit apparaître sur aucune ligne, ni avec `+`, ni avec `-`. Alors seulement, lance `git push`.
+
+La clé apparaît encore avec un `-` ? Elle est aussi dans un commit plus ancien. Repars alors d'une branche propre : `git switch -c envoi-propre origin/main`. Refais-y ton changement sans la clé, puis `git push -u origin envoi-propre`.
+
+<Erreur titre="Mon contrôle n'apparaît pas dans la liste">
+
+**Symptôme :** tu coches « Require status checks to pass before merging », mais la recherche ne trouve pas ton job.
+
+**Cause :** ce contrôle n'a pas réussi dans ce dépôt depuis sept jours[^gh-checks-depannage]. Ou bien tu cherches le nom du fichier : il faut le nom du job[^gh-regles-depannage].
+
+**Correction :** fais un push, attends le vert, puis reviens à la règle. Donne aussi un nom différent à chaque job, sinon tes pull requests peuvent rester bloquées[^gh-branches-protegees].
+
+</Erreur>
+
+<Erreur titre="Ma pull request attend un contrôle qui n'arrive jamais">
+
+**Symptôme :** la fusion reste bloquée, sans croix rouge. Le contrôle exigé n'a pas de résultat.
+
+**Cause :** le job exigé a été renommé ou supprimé. La règle retient un nom : elle attend toujours l'ancien. (Déduction tirée de la documentation, non essayée sur GitHub.)
+
+**Correction :** dans « Settings », « Branches », clique sur « Edit ». Retire l'ancien contrôle, choisis le nouveau après un passage vert, puis « Save changes ».
+
+Une pull request venue d'un fork peut attendre de la même façon, si ton workflow ne réagit qu'à `push`. Dans la leçon suivante, Koffi ajoute donc `pull_request:` à `verifier-site.yml`. Tu n'as rien à changer dans ton dépôt : tes branches n'y viennent pas d'un fork.
+
+</Erreur>
+
+<MiniExercice id="proteger-depot-1">
+
+Pour chaque cas, dis ce qui se passe et ce que tu fais. La règle est celle de l'exemple 1.
+
+1. Koffi, propriétaire, pousse directement sur `main`.
+2. Tu travailles seule et tu coches aussi « Require approvals ».
+3. Aïcha a poussé la clé des SMS il y a dix minutes sur le dépôt public. Push protection ne l'a pas reconnue. Elle vient de l'effacer dans un nouveau commit.
+
+<Solution>
+
+1. Le push est refusé, même pour lui, grâce à la dernière case du tableau. Il crée une branche avec `git switch -c`, la pousse et ouvre une pull request.
+2. Tes pull requests restent bloquées, car tu ne peux pas approuver les tiennes. Modifie la règle avec « Edit », décoche la case, puis « Save changes ».
+3. La clé reste dans l'ancien commit, et quelqu'un a pu la copier. Il faut la révoquer, puis ranger une clé neuve dans les secrets d'Actions.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="proteger-depot-2">
+
+Ce workflow envoie la liste des prix à un service de suivi des marchés. Il a deux défauts.
+
+```yaml title=".github/workflows/prix.yml"
+name: prix
+on: push
+jobs:
+  prix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Envoyer les prix
+        env:
+          MARKET_API_KEY: valeur-secrete-exemple
+        run: |
+          echo "Clé utilisée : $MARKET_API_KEY"
+          bash envoyer.sh
+```
+
+Trouve les deux défauts et réécris le step « Envoyer les prix ». Que fais-tu aussi dans les réglages ? Et si ce fichier était déjà sur GitHub ?
+
+<Solution>
+
+La clé est en clair dans un fichier public. Et `echo` l'affiche dans le journal.
+
+```yaml
+      - name: Envoyer les prix
+        env:
+          MARKET_API_KEY: ${{ secrets.MARKET_API_KEY }}
+        run: bash envoyer.sh
+```
+
+Dans « Settings », crée le secret `MARKET_API_KEY`. Si le fichier était déjà sur GitHub, révoque d'abord la clé : le secret doit contenir une clé neuve.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un workflow rouge informe ; une branche protégée empêche la fusion.
+- Pour `main` : pull request et contrôle vert obligatoires, même pour toi. Seule, n'exige pas d'approbation.
+- Un push refusé sur `main` ne perd rien : passe par une branche et une pull request.
+- Un secret se crée dans les réglages et se lit par `${{ secrets.NOM }}`. Il ne s'écrit ni dans un fichier, ni dans un journal.
+- Push protection rattrape certains oublis. Une clé publiée se révoque toujours.
+
+Dans la leçon suivante, tes tests Python s'ajoutent à ce contrôle. Tu pourras alors exiger aussi leur job, `tests`.
+
+</Notion>
+
+<Notion id="workflow-tests" titre="Lancer tes tests à chaque push avec GitHub Actions">
+
+À Lomé, le dépôt du site de karité est mieux gardé. Un workflow vérifie la page d'accueil, et une règle protège `main`. Pourtant, une erreur passe encore. Aïcha raccourcit `commande.py`, le script qui calcule le total des commandes. Sa pull request est verte, et Koffi la fusionne. Le lendemain, une cliente commande 2 pots de beurre et 3 savons. Le site annonce 3 400 FCFA au lieu de 7 700.
+
+Le contrôle était vert, car il ne regarde que `index.md`. Le test qui aurait vu l'erreur existait, mais personne ne l'a lancé. Tu vas donc confier tes tests à GitHub, à chaque push.
+
+La leçon sur GitHub Actions t'a présenté le workflow, le job, le step, l'action, le runner et le format YAML. Ici, tu écris un workflow complet pour un projet Python.
+
+### Prépare ton dépôt d'essai
+
+```bash
+cd ~
+git init -b main kara-workflow-tests
+cd kara-workflow-tests
+mkdir -p tests .github/workflows
+code .
+```
+
+Si ce dossier existe déjà, choisis `kara-workflow-tests-2`. Dans VS Code, crée ces quatre fichiers. Les prix sont inventés pour l'exemple.
+
+{/* ne pas exécuter : fichier du dépôt d'essai, lancé dans l'exemple 1 */}
+
+```python title="commande.py"
+# Prix en FCFA
+PRICES = {"beurre": 2500, "savon": 900}
+
+
+def compute_total(order):
+    """Calcule le total d'une commande, en FCFA."""
+    total = 0
+    for product, quantity in order.items():
+        total += PRICES[product] * quantity
+    return total
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest dans l'exemple 1 */}
+
+```python title="tests/test_commande.py"
+from commande import compute_total
+
+
+def test_total_with_two_products():
+    assert compute_total({"beurre": 2, "savon": 3}) == 7700
+
+
+def test_total_of_empty_order():
+    assert compute_total({}) == 0
+```
+
+```text title="requirements.txt"
+pytest==9.0.3
+ruff==0.17.6
+```
+
+```text title=".gitignore"
+.venv/
+__pycache__/
+```
+
+`pytest` cherche les fichiers `test_*.py` et lance leurs fonctions `test_…`. Un `assert` faux fait échouer le test.
+
+### D'abord, réussir sur ton PC
+
+Un workflow ne fait rien de magique : il tape des commandes à ta place. La documentation de GitHub le dit : tu peux y lancer les mêmes commandes qu'en local[^gh-python]. Commence donc par ton PC, où l'essai est immédiat.
+
+<Exemple titre="Exemple 1 : la répétition générale sur ton PC">
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest
+echo $?
+ruff check
+echo $?
+```
+
+L'installation télécharge environ 13 Mo (mesuré le 26 décembre 2026). Fais-la avec une connexion qui n'utilise pas ton forfait : école, université, cybercafé. Le partage de connexion de ton téléphone utilise ton forfait.
+
+Sortie de `pytest` et de `ruff`, relevée le 26 décembre 2026 (extrait) :
+
+```text
+tests/test_commande.py ..                                                [100%]
+
+============================== 2 passed in 0.05s ===============================
+0
+All checks passed!
+0
+```
+
+Chaque point est un test réussi. Les deux codes de sortie valent `0` : c'est eux que GitHub lira.
+
+</Exemple>
+
+### Le workflow, step par step
+
+Crée maintenant ce cinquième fichier. Dans `site-karite`, il s'ajouterait à `verifier-site.yml` : un dépôt peut avoir plusieurs workflows.
+
+```yaml title=".github/workflows/tests.yml"
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Installer les dépendances
+        run: python -m pip install -r requirements.txt
+      - name: Lancer les tests
+        run: python -m pytest
+      - name: Vérifier le style
+        run: ruff check
+```
+
+Deux écritures sont nouvelles. `with:` donne ses réglages à une action[^gh-syntaxe], ici la version de Python. Cette version est entre guillemets, pour rester un texte. Sans eux, YAML lit un nombre : `3.10` devient `3.1` (vérifié avec la bibliothèque PyYAML le 26 décembre 2026).
+
+Quand se lance-t-il ? `push:` et `pull_request:` n'ont rien après les deux-points : l'event est choisi, sans réglage de plus. `push:` réagit à un push sur n'importe quelle branche. `pull_request:` réagit par défaut quand une pull request est ouverte, rouverte ou mise à jour (`synchronize`)[^gh-events].
+
+Pourquoi les deux ? Sur un push, GitHub teste ta branche telle qu'elle est. Sur une pull request ouverte et sans conflit, il teste le résultat de la fusion[^gh-events]. S'il y a un conflit, le workflow ne se lance pas pour la pull request : règle d'abord le conflit[^gh-events]. Deux branches correctes peuvent casser une fois réunies. En contrepartie, un push sur une branche du même dépôt, qui a déjà sa pull request, lance deux exécutions.
+
+Si la pull request vient d'un fork, l'exécution peut attendre l'accord d'un mainteneur du dépôt[^gh-forks]. Il relit d'abord les changements, car le workflow va exécuter du code écrit par quelqu'un d'autre.
+
+Un détail compte pour `site-karite`. La règle de la leçon sur la protection y exige le job `verifier`, mais `verifier-site.yml` ne réagit qu'à `push`. Or le push d'Aïcha arrive dans son fork. Seul l'événement `pull_request` arrive dans le dépôt de Koffi[^gh-events]. Sans lui, le contrôle exigé ne viendrait jamais, et la fusion resterait bloquée. Koffi, et lui seul, remplace donc `on: push` par ce bloc :
+
+```yaml title=".github/workflows/verifier-site.yml (extrait)"
+on:
+  push:
+  pull_request:
+```
+
+Toi, tu n'as rien à changer dans `kara-github-actions` : tu y pousses tes branches directement, donc `push` suffit.
+
+Avec quels droits ? GitHub donne au workflow un jeton, `GITHUB_TOKEN`. `contents: read` lui permet de lire le dépôt. Tous les droits que tu ne cites pas passent à « aucun »[^gh-syntaxe]. Une action piégée ne pourrait donc pas écrire dans ton dépôt avec ce jeton.
+
+Sur quelle machine ? Chaque exécution démarre sur une machine virtuelle neuve[^gh-comprendre]. Ton code n'y est pas, tes packages non plus. Cela explique les cinq steps et leur ordre :
+
+1. `actions/checkout` copie ton dépôt sur le runner[^checkout].
+2. `actions/setup-python` installe la version de Python demandée. Sans elle, tu aurais le Python du runner, qui peut changer sans prévenir[^setup-python]. Demande la même version que sur ton PC (`python --version`), sinon tu testes autre chose que ce que tu utilises.
+3. `pip install -r requirements.txt` installe tes packages. Le fichier vient du step 1, donc `checkout` passe avant.
+4. `python -m pytest` lance les tests. Il a besoin du `pytest` installé au step 3.
+5. `ruff check` vérifie le style et repère des oublis, comme une variable inutilisée.
+
+Pas de `.venv` ici : la machine ne sert qu'à cette exécution, il n'y a rien à isoler. Et ces téléchargements se font chez GitHub, pas sur ton forfait.
+
+Les numéros `@v7` sont ceux des deux actions au 26 décembre 2026[^checkout][^setup-python]. Un numéro plus grand chez toi est normal.
+
+![Schéma vertical. En haut, un push ou une pull request démarre une machine neuve. Cinq steps se suivent de haut en bas : 1, checkout copie le code ; 2, setup-python installe Python 3.14 ; 3, pip install installe les packages ; 4, pytest lance les tests ; 5, ruff check vérifie le code. Une flèche pleine relie chaque step au suivant quand le code de sortie vaut 0. Après le step 5, le job est réussi (coche). Sur le côté, une flèche en pointillés part des steps vers un cadre marqué d'une croix : code différent de 0, le job échoue et les steps suivants sont sautés.](./assets/workflow-tests-schema.svg)
+
+### L'arrêt à la première erreur
+
+Après chaque commande, le runner lit le code de sortie. Il en déduit si le step a réussi ou échoué[^gh-syntaxe]. `pytest` renvoie `1` si un test échoue[^pytest-codes]. `ruff check` renvoie `1` s'il trouve un défaut[^ruff-linter].
+
+Par défaut, un step ne démarre que si les précédents ont réussi[^gh-expressions]. Si l'installation échoue, lancer les tests n'aurait aucun sens.
+
+Pense à la préparation du beurre de karité. Si les noix sont moisies au tri, on ne les broie pas : on arrête et on corrige. L'image a une limite. Au moulin, quelqu'un peut décider de continuer quand même. Le runner, lui, applique la règle sans juger.
+
+Cet arrêt a une conséquence : tu ne vois qu'un problème à la fois. Lance donc les deux sur ton PC avant de pousser.
+
+### Envoyer et lire le résultat
+
+Fais un commit, puis pousse. Le dépôt GitHub `kara-workflow-tests` doit être vide et public, comme dans la leçon du chapitre 9 sur `git push`.
+
+```bash
+git add .
+git status
+git commit -m "Tests automatiques à chaque push"
+git remote add origin git@github.com:ton-pseudo/kara-workflow-tests.git
+git push -u origin main
+```
+
+`git status` doit montrer cinq fichiers, sans `.venv`. Pour un dépôt public, les runners standard sont gratuits (relevé le 26 décembre 2026)[^gh-facturation]. Sans compte, arrête-toi avant `git remote` : tout le reste se comprend en local.
+
+Connecte-toi à GitHub. Sous le nom du dépôt, clique sur « Actions ». Choisis le workflow « Tests » à gauche, puis l'exécution, puis le job `tests`. Un step en échec est déjà déplié, avec sa sortie[^gh-logs]. (Interface décrite d'après la documentation de GitHub, décembre 2026.)
+
+<Exemple titre="Exemple 2 : la pull request d'Aïcha devient rouge">
+
+Rejouons l'histoire du début, avec le nouveau workflow. Sur sa branche `calcul-plus-court`, Aïcha remplace le corps de `compute_total` par une ligne :
+
+{/* ne pas exécuter : extrait du corps d'une fonction, erreur volontaire */}
+
+```python title="commande.py"
+    return sum(PRICES[product] for product in order)
+```
+
+Elle pousse et ouvre une pull request. Cette fois, le step « Lancer les tests » échoue. Voici ce que `python -m pytest` affiche avec ce code, relevé en local le 26 décembre 2026 (extrait) :
+
+```text
+    def test_total_with_two_products():
+>       assert compute_total({"beurre": 2, "savon": 3}) == 7700
+E       AssertionError: assert 3400 == 7700
+E        +  where 3400 = compute_total({'beurre': 2, 'savon': 3})
+
+tests/test_commande.py:5: AssertionError
+========================= 1 failed, 1 passed in 0.10s ==========================
+```
+
+Lis les lignes `E` : le code donne 3400, le test attend 7700. Or 3400, c'est 2500 + 900 : un seul pot et un seul savon. Aïcha a oublié la quantité.
+
+Elle corrige, vérifie sur son PC, puis pousse un nouveau commit :
+
+{/* ne pas exécuter : extrait du corps d'une fonction */}
+
+```python title="commande.py"
+    return sum(PRICES[product] * quantity for product, quantity in order.items())
+```
+
+Ce push relance le workflow. Les tests passent, et Koffi peut relire la pull request.
+
+Tu peux rejouer la scène sur ton PC, après ton commit : change le code et lance les tests. Puis reviens en arrière avec `git restore commande.py`, qui efface ces changements.
+
+</Exemple>
+
+<Exemple titre="Exemple 3 : les tests passent, mais le job est rouge">
+
+Koffi prépare l'affichage du prix. Dans `compute_total`, il ajoute `currency = "FCFA"`, puis oublie de s'en servir. Il ne lance que `python -m pytest` : 2 tests réussis. Il pousse, et le job échoue quand même. Voici la fin de `ruff check` avec ce code, relevée en local le 26 décembre 2026 (extrait) :
+
+```text
+F841 Local variable `currency` is assigned to but never used
+  --> commande.py:8:5
+…
+Found 1 error.
+```
+
+Les quatre premiers steps ont réussi, le cinquième a renvoyé `1`. La sortie donne le fichier, la ligne 8 et la colonne 5. Koffi supprime la ligne, relance les deux commandes, puis pousse.
+
+</Exemple>
+
+Le nom du step en échec te dit déjà où chercher :
+
+| Step en échec | Cause probable | Ce que tu fais |
+| --- | --- | --- |
+| `setup-python` | Version de Python inexistante ou mal écrite | Vérifie le numéro et ses guillemets |
+| Installer les dépendances | Fichier absent du commit, nom de package ou version faux | Lance `git status`, puis l'installation dans un `.venv` neuf |
+| Lancer les tests | Résultat faux, ou package oublié | Lis les lignes `E`, relance `python -m pytest` |
+| Vérifier le style | Défaut de style ou oubli signalé par `ruff` | Lance `ruff check` et corrige la ligne indiquée |
+| Aucune exécution pour la pull request | Conflit avec la branche de base | Règle le conflit, puis pousse |
+
+GitHub propose aussi de relancer une exécution. Mais il reprend alors le même commit[^gh-relancer]. C'est utile après une panne de réseau, inutile si ton code est faux : il faut un nouveau commit.
+
+Un résultat rouge n'empêche pas, à lui seul, de fusionner. Il faut une règle qui exige le job `tests`. Une règle ne vaut que pour son dépôt : celle que tu as créée dans `kara-github-actions` ne protège pas `kara-workflow-tests`.
+
+- Toi : attends un premier passage vert. Crée ensuite dans `kara-workflow-tests` une règle pour `main`, avec les réglages de la leçon sur la protection. Comme contrôle exigé, choisis `tests` au lieu de `verifier`.
+- Koffi : la règle de `site-karite` existe déjà. Il ouvre « Settings », puis « Branches », et clique sur « Edit » à droite de la règle. Il ajoute `tests` à côté de `verifier`, puis clique sur « Save changes »[^gh-regle-branche].
+
+### La même idée pour tes exercices
+
+Dans le dépôt de la formation, tu connais déjà la commande qui teste un seul exercice :
+
+```bash
+cd ~/projets/ai-engineering
+source .venv/bin/activate
+python outils/check.py templates/exercice
+echo $?
+```
+
+Sortie relevée le 26 décembre 2026 (extrait), sur ce modèle encore vide :
+
+```text
+✗ templates/exercice : 6 failed in 0.15s
+…
+1
+```
+
+`check.py` renvoie `0` quand tout passe et `1` en cas d'échec. Il renvoie `2` s'il ne trouve aucun exercice à ce chemin, par exemple après une faute de frappe. Un step `run:` peut donc le lancer comme `pytest`. L'exercice clé du module te le fera faire dans ton fork, sur une branche `mes-exercices`.
+
+Deux précautions. Donne le chemin d'exercices que tu as finis : un seul exercice vide rend le job rouge. Et dans un fork, les workflows ne tournent pas tant que tu ne les as pas activés dans l'onglet « Actions »[^gh-events].
+
+<Erreur titre="No module named pytest, alors que tout marche sur ton PC">
+
+**Symptôme :** L'installation réussit, mais le step des tests échoue. Voici le message, relevé en local dans un `.venv` neuf le 26 décembre 2026 (chez GitHub, le chemin sera différent) :
+
+```text
+/home/awa/kara-workflow-tests/.venv/bin/python: No module named pytest
+```
+
+**Cause :** Tu as installé `pytest` à la main, sans l'écrire dans `requirements.txt`. Ton `.venv` l'a gardé. La machine neuve, elle, ne connaît que le fichier.
+
+**Correction :** Ajoute la ligne `pytest==9.0.3`, fais un commit et pousse. Fixe la version avec `==`. Sinon, le runner prendrait la plus récente. Un job vert pourrait alors devenir rouge sans changement de ta part.
+
+</Erreur>
+
+<Erreur titre="No module named 'commande' avec pytest seul">
+
+**Symptôme :** Le step contient `run: pytest`. Il échoue ainsi (relevé en local le 26 décembre 2026, extrait) :
+
+```text
+E   ModuleNotFoundError: No module named 'commande'
+```
+
+**Cause :** `commande.py` est à la racine, et le test dans `tests/`. Lancé seul, `pytest` ne cherche pas à la racine. `python -m pytest` ajoute le dossier courant aux dossiers où Python cherche[^pytest-usage].
+
+**Correction :** Écris `run: python -m pytest`, et tape la même commande sur ton PC.
+
+</Erreur>
+
+<MiniExercice id="workflow-tests-1">
+
+Voici les steps d'un workflow. Koffi veut Python 3.10, pour un ancien projet. Trouve les deux erreurs, dis quel step échoue en premier, puis récris le bloc.
+
+```yaml
+steps:
+  - uses: actions/setup-python@v7
+    with:
+      python-version: 3.10
+  - run: python -m pip install -r requirements.txt
+  - uses: actions/checkout@v7
+  - run: python -m pytest
+```
+
+<Solution>
+
+1. `3.10` est écrit sans guillemets : YAML lit le nombre `3.1`.
+2. `checkout` arrive trop tard. Au step `pip install`, le fichier `requirements.txt` n'est pas encore sur le runner.
+
+Le premier échec vient de `setup-python`. L'action échoue quand la version demandée n'est pas disponible[^gh-python]. Or, dans son catalogue, le seul Python 3.1 est pour Windows (relevé le 26 décembre 2026)[^python-versions]. On en déduit qu'elle échouerait ici, sur Ubuntu : nous ne l'avons pas essayé sur GitHub. Une fois ce point corrigé, `pip install` échouerait à son tour.
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+  - uses: actions/setup-python@v7
+    with:
+      python-version: "3.10"
+  - run: python -m pip install -r requirements.txt
+  - run: python -m pytest
+```
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="workflow-tests-2">
+
+Koffi veut un second workflow, plus court, dans `site-karite`. Il part d'une copie de `tests.yml`, avec trois changements :
+
+- il réagit seulement à un push sur la branche `page-prix` ;
+- les packages sont listés dans `requirements-dev.txt` ;
+- il lance un seul fichier de tests, `tests/test_commande.py`, sans `ruff check`.
+
+Pour limiter un push à une branche, on écrit `branches: [nom-de-la-branche]` sous `push:`[^gh-events]. Écris le bloc `on:` et les deux steps `run:`. Que deviennent `checkout`, `setup-python` et `permissions` ?
+
+<Solution>
+
+```yaml
+on:
+  push:
+    branches: [page-prix]
+```
+
+```yaml
+- name: Installer les dépendances
+  run: python -m pip install -r requirements-dev.txt
+- name: Tester le calcul des commandes
+  run: python -m pytest tests/test_commande.py
+```
+
+`pull_request:` disparaît, car seul un push sur cette branche doit compter. `checkout`, `setup-python` et `permissions` ne changent pas : la machine est toujours neuve, et lire suffit. Avant de pousser, Koffi lance les deux commandes sur son PC.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un workflow de tests rejoue sur une machine neuve les commandes que tu tapes déjà sur ton PC.
+- L'ordre compte : `checkout`, `setup-python`, `pip install`, puis `python -m pytest` et `ruff check`.
+- Un code de sortie différent de `0` arrête le job. Lis le step en échec, reproduis en local, corrige, pousse.
+- Tout package utilisé est dans `requirements.txt`, avec sa version ; la version de Python est entre guillemets.
+- `permissions: contents: read` donne au workflow le droit de lire le dépôt, et rien d'autre.
+
+</Notion>
+
+<Notion id="dependabot" titre="Tenir ses dépendances à jour : Dependabot">
+
+Le site de la coopérative de Kara utilise maintenant `requests`, un package Python. Koffi s'en sert pour vérifier les liens du site. Il a épinglé sa version dans `requirements.txt` : `requests==2.32.3`. Puis il n'y a plus touché.
+
+Or, au 26 décembre 2026, cette version a deux défauts de sécurité connus. Voici le premier. Le fichier `.netrc` est un endroit où des programmes rangent des identifiants de connexion. Avant la version 2.32.4, `requests` peut les envoyer à un inconnu, avec certaines adresses piégées[^avis-requests]. Rien n'a prévenu Koffi : ses tests sont verts et son site marche. Qui va surveiller cela pour lui ?
+
+### Pourquoi une version épinglée vieillit
+
+Épingler une version te protège des bugs et des incompatibilités des nouvelles versions[^pip-repetable]. Le code installé aujourd'hui sera le même dans six mois.
+
+Mais ce code figé garde aussi ses défauts. Avec le temps, on y découvre parfois une **faille de sécurité** (*vulnerability*) : un défaut qu'une personne malveillante peut exploiter. Les auteurs publient alors une version corrigée. Ton `requirements.txt`, lui, continue de demander l'ancienne. Et une faille connue de tous fait de ton projet une cible[^gh-alertes].
+
+Il faut donc épingler, puis changer le numéro de temps en temps, en vérifiant que rien ne casse.
+
+Pense à la pharmacie d'un centre de santé. Un laboratoire rappelle un lot défectueux. Un bon assistant compare les rappels à l'étagère, prépare la boîte de remplacement et te demande de signer. L'image a une limite : un médicament s'abîme, pas une dépendance. Son code ne change pas ; c'est ce qu'on sait de lui qui change.
+
+<Exemple titre="Exemple 1 : voir le retard à la main">
+
+Repars du dépôt `kara-workflow-tests` de la leçon précédente. Tu ne l'as pas ? Fais d'abord cette leçon, jusqu'à son commit. Crée ensuite une branche :
+
+```bash
+cd ~/kara-workflow-tests
+git switch -c ajoute-dependabot
+nano requirements.txt
+```
+
+Ajoute `requests==2.32.3` sur une nouvelle ligne, puis enregistre. Installe et regarde le retard :
+
+```bash
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+git add requirements.txt
+git commit -m "Ajouter requests"
+python -m pip list --outdated
+```
+
+L'installation télécharge environ 0,7 Mo (mesuré le 26 décembre 2026). L'option `--outdated` liste les packages dépassés[^pip-list]. Sortie de la dernière commande, relevée le 26 décembre 2026 (extrait) :
+
+```text
+Package  Version Latest Type
+-------- ------- ------ -----
+pip      26.2.1  26.3.1 wheel
+pytest   9.0.3   9.2.0  wheel
+requests 2.32.3  2.34.2 wheel
+ruff     0.17.6  0.17.8 wheel
+```
+
+Chez toi, la colonne `Latest` (la plus récente) et la ligne `pip` peuvent différer. La liste montre un retard, mais elle ne dit pas quelles versions ont une faille. Et il faut penser à lancer la commande.
+
+</Exemple>
+
+### Les trois fonctions de Dependabot
+
+GitHub propose un robot pour ce travail : **Dependabot** (prononcé « di-pènn-da-bott »). Il compare des numéros de version et propose le changement. Il réunit trois fonctions[^gh-demarrage].
+
+| Fonction | Ce qu'elle fait | Version proposée |
+| --- | --- | --- |
+| Dependabot alerts | signale une faille connue | aucune PR : une fiche avec la version corrigée, si elle existe[^gh-alertes] |
+| Dependabot security updates | ouvre une PR pour corriger la faille | la plus petite version qui contient la correction[^gh-securite] |
+| Dependabot version updates | ouvre une PR même sans faille | la dernière version[^gh-versions] |
+
+Que proposerait Dependabot pour `requests==2.32.3` ? La version 2.32.4 corrige la première faille, mais pas la seconde. Celle-ci n'est corrigée qu'en 2.33.0. Elle ne touche pas l'usage courant de `requests`, seulement les programmes qui appellent une fonction précise, `extract_zipped_paths`[^avis-requests-zip]. On en déduit que la mise à jour de sécurité viserait 2.33.0, première version sans ces deux failles. La mise à jour de version viserait 2.34.2, la dernière (versions relevées le 26 décembre 2026).
+
+Les deux premières fonctions s'activent d'un clic. Ouvre l'onglet « Settings » du dépôt, sous son nom. Dans la barre latérale, section « Security and quality », clique sur « Advanced Security ». Sous « Dependabot », clique sur « Enable » pour « Dependabot alerts » et « Dependabot security updates »[^gh-demarrage]. Laisse « Dependabot version updates » : un fichier va l'activer. (Interface décrite d'après la documentation de GitHub, décembre 2026.)
+
+GitHub n'envoie pas de message pour toutes les failles déjà présentes. Il notifie celles qu'il repère ensuite, selon tes réglages[^gh-alertes]. Va donc voir, une fois `requests` sur `main`. Ouvre l'onglet « Security and quality », puis, à gauche, « Dependabot » et « Vulnerabilities »[^gh-demarrage]. Les alertes portent sur la branche par défaut, en général `main`. Une liste vide n'est pas une garantie : elles ne voient pas tous les problèmes de sécurité[^gh-alertes].
+
+![Schéma vertical en cinq étapes. 1 : requirements.txt et les workflows contiennent les versions épinglées. 2 : Dependabot les compare aux versions publiées, chaque semaine. 3 : il ouvre une pull request qui change un numéro. 4 : le workflow lance les tests sur cette pull request. 5 : tu décides. À gauche, tests verts : lis les notes de version, puis fusionne. À droite, tests rouges : ne fusionne pas, cherche la cause. Une flèche en pointillés ramène de la fusion vers l'étape 1 : le fichier contient alors la nouvelle version.](./assets/dependabot-schema.svg)
+
+### Écrire `.github/dependabot.yml`
+
+La troisième fonction s'active quand un fichier arrive dans ton dépôt : `.github/dependabot.yml`[^gh-config-versions].
+
+<Exemple titre="Exemple 2 : surveiller les packages Python et les actions">
+
+Toujours sur la branche `ajoute-dependabot`, crée le fichier avec `nano .github/dependabot.yml` :
+
+```yaml title=".github/dependabot.yml"
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+```
+
+C'est du YAML, comme tes workflows. Voici le sens de chaque clé :
+
+- `version: 2` est obligatoire et ouvre le fichier[^gh-config-versions].
+- `updates` contient une liste. Chaque tiret décrit une famille de dépendances à surveiller[^gh-fichier].
+- `package-ecosystem` nomme cette famille. Avec `"pip"`, Dependabot lit les fichiers `.txt`, dont `requirements.txt`[^gh-ecosystemes].
+- `directory` dit où chercher, à partir de la racine du dépôt. Pour `"github-actions"`, écris `"/"` : Dependabot va seul dans `.github/workflows`[^gh-options].
+- `interval: "weekly"` demande un passage par semaine, le lundi par défaut[^gh-options].
+
+Pourquoi surveiller les actions ? La ligne `uses: actions/checkout@v7` (version relevée le 26 décembre 2026) est aussi une dépendance : du code écrit par d'autres. Quand une version plus récente existe, Dependabot propose de changer ce numéro[^gh-versions].
+
+Enregistre le fichier dans un commit :
+
+```bash
+git add .github/dependabot.yml
+git commit -m "Surveiller les dépendances avec Dependabot"
+```
+
+Si `kara-workflow-tests` est sur ton GitHub, pousse la branche, ouvre une PR vers `main` et fusionne-la. Dependabot lit le fichier sur la branche par défaut[^gh-fichier]. Avant la fusion, il ne propose donc aucune mise à jour de version. Sans compte, arrête-toi au commit.
+
+</Exemple>
+
+Ses premières PR peuvent arriver en quelques minutes[^gh-pr]. Trois règles évitent qu'il t'envahisse :
+
+- Il garde au plus cinq PR de version ouvertes à la fois. Il attend que tu en fusionnes ou fermes pour continuer[^gh-options].
+- Il ignore une version publiée depuis moins de 3 jours, pour lui laisser le temps de se stabiliser. Ce délai ne concerne pas les mises à jour de sécurité[^gh-versions].
+- Pour les mises à jour de version, il suit par défaut les dépendances écrites dans ton fichier[^gh-config-versions]. Les dépendances transitives (module 0.1) n'y sont que si tu les as écrites, par exemple avec `pip freeze`.
+
+### Lire le numéro avant de fusionner
+
+Beaucoup de projets numérotent leurs versions en trois parties : `MAJEUR.MINEUR.CORRECTIF`. Cette convention s'appelle la **gestion sémantique de version** (*semantic versioning*, ou SemVer). Le nombre qui change annonce le risque[^semver].
+
+| Changement | Exemple | Ce que l'auteur annonce | Ton attention |
+| --- | --- | --- | --- |
+| correctif | 2.34.1 → 2.34.2 | des bugs corrigés, rien de cassé | faible |
+| mineur | 9.0.3 → 9.2.0 | des nouveautés, rien de cassé | moyenne |
+| majeur | v6 → v7 | des changements qui peuvent casser ton code | forte |
+
+Deux prudences. C'est une promesse de l'auteur, pas une preuve. Et quand le premier nombre est 0, tout peut changer à tout moment[^semver]. Traite donc `0.17.8 → 0.18.0` comme un changement majeur.
+
+<Exemple titre="Exemple 3 : traiter une PR de Dependabot">
+
+Koffi a fait les mêmes réglages. Il ouvre l'onglet « Pull requests » de son dépôt. L'auteur des PR du robot est `dependabot`, et elles portent le label `dependencies`[^gh-gerer-pr]. Supposons que l'une fasse passer `requests` à la version 2.34.2. Il la traite en quatre gestes.
+
+**1. Le changement.** L'onglet « Files changed » montre ce qui change. Nous avons fait la même modification à la main dans `kara-workflow-tests`, puis lancé `git diff`. Sortie relevée le 26 décembre 2026 (extrait) :
+
+```text
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,3 +1,3 @@
+ pytest==9.0.3
+ ruff==0.17.6
+-requests==2.32.3
++requests==2.34.2
+```
+
+Le deuxième nombre passe de 32 à 34 : c'est un changement mineur.
+
+**2. Les tests.** Le workflow de la leçon précédente se lance sur la PR, car il réagit à `pull_request`. Mais les tests de Koffi vérifient le total d'une commande, pas `requests`. Le vert ne dit rien du reste. Il essaie donc aussi son script de liens sur son PC :
+
+1. Il récupère la branche de la PR avec `git fetch`, puis `git switch`.
+2. Il lance `python -m pip install -r requirements.txt`.
+3. Il lance son script.
+
+Changer de branche change le fichier, pas le contenu de `.venv`. Avant l'étape 2, Python utilisait encore `requests` 2.32.3 ; après, 2.34.2 (relevé le 26 décembre 2026).
+
+**3. Les notes de version.** En anglais : *release notes*. C'est la liste de ce qui a changé, jointe au résumé de la PR[^gh-versions]. Koffi lit celles de toutes les versions traversées, de 2.32.4 à 2.34.2. Il cherche deux choses[^requests-historique] :
+
+- La sécurité : 2.32.4 corrige la faille du `.netrc`, 2.33.0 corrige la seconde.
+- Ce qui disparaît : 2.32.5 abandonne Python 3.8, et 2.33.0 abandonne Python 3.9. Koffi utilise Python 3.14 : cela ne le gêne pas.
+
+**4. La décision.** Tests verts, script qui marche, notes sans danger : il fusionne, comme au chapitre 9. Puis il revient sur `main`, lance `git pull` et réinstalle les dépendances.
+
+Une PR de sécurité se traite de la même façon. Sa fusion marque en plus l'alerte comme résolue[^gh-pr].
+
+</Exemple>
+
+Si deux PR touchent la même ligne ou des lignes voisines, la fusion de la première peut créer un conflit. Par défaut, Dependabot refait alors la seconde à partir du nouveau `main`, par un rebase. Il arrête de le faire si la PR attend depuis 30 jours[^gh-gerer-pr].
+
+Un workflow lancé par Dependabot ne reçoit pas les secrets habituels du dépôt[^gh-actions-dependabot]. Ton workflow de tests n'en a pas besoin.
+
+<Erreur titre="Dependabot n'ouvre aucune PR">
+
+**Symptôme :** Tu as écrit `dependabot.yml`, mais aucune PR n'arrive.
+
+**Cause et correction :** Ouvre d'abord l'onglet « Insights » du dépôt, puis « Dependency Graph » et « Dependabot »[^gh-versions]. Tu y vois les familles surveillées et la date de la dernière vérification[^gh-config-versions]. Vérifie ensuite ces points dans l'ordre.
+
+1. Le contenu du fichier est faux. Relis `version: 2`, le nom de la famille, le dossier et le retrait des lignes.
+2. Le fichier est dans `.github/workflows/`. Ce n'est pas un workflow : déplace-le avec `git mv` vers `.github/dependabot.yml`.
+3. Le fichier est resté sur une branche. Fusionne-la dans `main`.
+4. Le dépôt est un fork. Dependabot n'y démarre pas seul, même si le fichier est présent. Dans ce cas seulement, retourne dans « Advanced Security » et clique sur « Enable », à droite de « Dependabot version updates »[^gh-config-versions].
+5. Tout est déjà à jour, ou la nouvelle version a moins de 3 jours. Il n'y a rien à faire.
+6. Tu as laissé une PR du robot ouverte plus de 90 jours, sans agir. Dependabot s'est mis en pause, même pour la sécurité. Fusionne ou ferme une de ses PR : il reprend[^gh-pause].
+
+</Erreur>
+
+<Erreur titre="La PR de Dependabot est rouge">
+
+**Symptôme :** Les tests échouent sur la PR, alors qu'ils passent sur `main`.
+
+**Cause :** La nouvelle version ne se comporte plus comme ton code l'attend. `main` n'est pas touchée.
+
+**Correction :** Ne fusionne pas. Lis le step en échec, puis les notes de version. Ensuite, deux choix :
+
+- Adapte ton code. Récupère la branche de la PR et réinstalle les dépendances, comme dans l'exemple 3. Corrige, fais un commit et pousse. Après ton commit, Dependabot ne fera plus de rebase sur cette PR[^gh-gerer-pr].
+- Écarte une version majeure. Écris `@dependabot ignore this major version` en commentaire. Le robot ferme la PR et ne propose plus cette version majeure. Pour revenir en arrière, rouvre la PR ou passe toi-même à cette version[^gh-commandes]. N'ignore pas ainsi une mise à jour de sécurité : la faille resterait chez toi.
+
+</Erreur>
+
+<MiniExercice id="dependabot-1">
+
+Aïcha trouve quatre PR de Dependabot. Les noms et les numéros sont inventés. Pour chacune, dis le type de changement, puis ce qu'elle fait en premier.
+
+1. `karite-dates` 1.4.2 → 1.4.3, tests verts.
+2. `karite-pdf` 3.8.0 → 4.0.0, tests verts.
+3. `karite-web` 2.5.1 → 2.6.0, tests rouges.
+4. `karite-mail` 0.3.0 → 0.4.0, tests verts.
+
+<Solution>
+
+1. Correctif. Elle parcourt les notes de version, puis fusionne.
+2. Majeur. Le vert ne suffit pas : elle lit les notes de version et cherche ce qui a été retiré.
+3. Mineur, mais rouge. Elle ne fusionne pas et lit le step en échec.
+4. Mineur en apparence. Le premier nombre est 0 : tout peut changer. Elle la traite comme la deuxième.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="dependabot-2">
+
+Fatou, à Thiès, a un dépôt sans aucun workflow. Son fichier de dépendances est `outils/requirements.txt`. Elle veut une vérification par mois (`"monthly"`). Elle a écrit ceci dans `.github/workflows/dependabot.yml` :
+
+```yaml
+updates:
+  - package-ecosystem: "requirements"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+```
+
+Trouve les cinq corrections à faire, puis écris le bon fichier dans `kara-workflow-tests`, sur une nouvelle branche `essai-fatou`. Il y remplace celui de l'exemple 2. Fais un commit, puis reviens sur `ajoute-dependabot`.
+
+<Solution>
+
+Le fichier se range dans `.github/`, pas dans `.github/workflows/`. La ligne `version: 2` manque. La famille s'appelle `"pip"`. Le dossier est `"/outils"`. Le rythme est `"monthly"`.
+
+```yaml title=".github/dependabot.yml"
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/outils"
+    schedule:
+      interval: "monthly"
+```
+
+Sans workflow, il n'y a aucune action à surveiller. Les commandes :
+
+```bash
+git switch -c essai-fatou
+nano .github/dependabot.yml
+git add .github/dependabot.yml
+git commit -m "Fichier de Fatou"
+git switch ajoute-dependabot
+```
+
+Le commit compte : sans lui, ta modification te suivrait sur l'autre branche.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une version épinglée garde ses failles : épingle, puis mets à jour en vérifiant.
+- Dependabot a trois fonctions : avertir d'une faille, la corriger par une PR, et suivre les nouvelles versions.
+- `.github/dependabot.yml`, sur `main`, règle les mises à jour de version : la famille, le dossier et le rythme.
+- Avant de fusionner : le type de changement, les tests verts, les notes de version. Le vert ne vaut que pour ce qui est testé.
+- Une PR rouge ne se fusionne pas. Une PR oubliée plus de 90 jours peut mettre le robot en pause.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="Aucune exécution dans l'onglet « Actions »">
+
+**Symptôme :** Ton push est passé, mais l'onglet « Actions » ne montre pas ton workflow.
+
+**Cause :** Souvent, le fichier n'est pas exactement dans `.github/workflows/`. Sinon, tu es sur un fork où GitHub Actions n'est pas activé. Pour une pull request, un conflit avec la branche de base empêche aussi le lancement.
+
+**Correction :** À la racine du dépôt, lance `git ls-files .github`. Tu dois lire `.github/workflows/`, puis le nom de ton fichier. Sur un fork, active GitHub Actions dans l'onglet « Actions ». En cas de conflit, règle-le, puis pousse.
+
+**À relire :**
+
+- la leçon 10.1 « GitHub Actions et le badge vert » (l'erreur du push, et le fork) ;
+- la leçon 10.4 « Lancer tes tests à chaque push avec GitHub Actions » (le tableau des échecs).
+
+</Erreur>
+
+<Erreur titre="No module named pytest : vert sur ton PC, rouge sur GitHub">
+
+**Symptôme :** Tes tests passent chez toi. Sur GitHub, le step échoue avec `No module named pytest` (message relevé en local le 26 décembre 2026).
+
+**Cause :** Le runner est une machine neuve. Il ne connaît que tes commits et ton `requirements.txt`. Il manque donc un package dans ce fichier. Si c'est un fichier qui manque, il n'est pas dans un commit.
+
+**Correction :** Lance `git status` pour trouver un fichier oublié. Ajoute le package à `requirements.txt`, avec sa version. Vérifie dans un `.venv` neuf, fais un commit et pousse. Relancer l'ancienne exécution ne suffit pas : elle reprend le même commit.
+
+**À relire :**
+
+- la leçon 10.4 « Lancer tes tests à chaque push avec GitHub Actions » (deux erreurs « No module named ») ;
+- la leçon 10.1 « GitHub Actions et le badge vert » (exemple 1).
+
+</Erreur>
+
+<Erreur titre="404 sur une page de ton site">
+
+**Symptôme :** L'adresse de ton site, ou un lien de l'accueil, mène à une page « 404 ».
+
+**Cause :** La publication n'est pas finie, ou la page d'entrée manque. Pour un lien, il commence souvent par `/` : il a perdu le nom du dépôt.
+
+**Correction :** Attends 10 minutes après le push, puis passe par « Visit site ». Vérifie que `index.md` est au premier niveau du dossier choisi. Cherche les mauvais liens avec `grep -rn --include="*.md" "](/" .` et remplace-les par des liens relatifs.
+
+**À relire :**
+
+- la leçon 10.2 « Publier un site gratuit : GitHub Pages » (exemple 2 et deux erreurs).
+
+</Erreur>
+
+<Erreur titre="GH006: Protected branch update failed for refs/heads/main.">
+
+**Symptôme :** `git push` est refusé, et le message contient `GH006`[^gh-checks-depannage].
+
+**Cause :** Tu as fait ton commit sur `main`, et `main` est protégée. La règle demande une pull request et un contrôle vert.
+
+**Correction :** Ton commit est toujours sur ton PC. Crée une branche avec `git switch -c ajout-savon`, puis lance `git push -u origin ajout-savon`. Ouvre une pull request, attends le vert et choisis « Create a merge commit ». Ne retire pas la règle pour aller plus vite.
+
+**À relire :**
+
+- la leçon 10.3 « Protéger ton dépôt : branche protégée et secrets » (exemple 1).
+
+</Erreur>
+
+<Erreur titre="Une clé est écrite dans un workflow">
+
+**Symptôme :** Tu lis une clé en clair dans un fichier de `.github/workflows/`, ou dans le journal d'une exécution.
+
+**Cause :** La valeur a été collée dans le fichier, ou affichée avec `echo`.
+
+**Correction :** Le fichier est déjà sur GitHub ? Révoque d'abord la clé chez le service qui l'a créée[^gh-secret-fuite]. L'effacer dans un nouveau commit ne suffit pas. Range une clé neuve dans les secrets d'Actions, et lis-la avec `${{ secrets.NOM }}`.
+
+**À relire :**
+
+- la leçon 10.3 « Protéger ton dépôt : branche protégée et secrets » (exemple 2 et mini-exercice 2).
+
+</Erreur>
+
+<Erreur titre="Dependabot reste silencieux">
+
+**Symptôme :** Tu as écrit `dependabot.yml`, mais aucune pull request n'arrive.
+
+**Cause :** Le fichier est mal rangé, ou resté sur une branche. Sur un fork, Dependabot ne démarre pas seul. Il se peut aussi que tout soit déjà à jour.
+
+**Correction :** Le fichier doit être `.github/dependabot.yml`, et non dans `.github/workflows/`. Fusionne-le dans `main`. Relis ensuite `version: 2`, le nom de la famille et le dossier.
+
+**À relire :**
+
+- la leçon 10.5 « Tenir ses dépendances à jour : Dependabot » (l'erreur « Dependabot n'ouvre aucune PR »).
+
+</Erreur>
+
+<Resume>
+
+- Un event, comme un push, lance un workflow. Un runner neuf exécute les steps du job, dans l'ordre.
+- Le workflow est un fichier YAML rangé dans `.github/workflows/`. Le retrait se fait avec des espaces, jamais avec une tabulation.
+- `uses` appelle une action, `run` lance une commande. Un code de sortie différent de `0` fait échouer le step, et le job s'arrête là.
+- Le badge du README montre, par défaut, l'état de `main`. Avec `?branch=`, il montre une autre branche. Vert veut dire : les contrôles écrits réussissent, rien de plus.
+- GitHub Pages publie gratuitement un site statique depuis un dépôt public. Choisis une branche et un dossier, avec un `index.md` au premier niveau. Écris des liens relatifs.
+- Un workflow rouge informe, une branche protégée bloque la fusion. Exige une pull request et un contrôle vert, même pour toi. Seule, n'exige pas d'approbation.
+- Un secret se crée dans les réglages du dépôt et se lit avec `${{ secrets.NOM }}`. Une clé publiée se révoque toujours.
+- Pour un projet Python : `checkout`, `setup-python`, `pip install`, `python -m pytest`, puis `ruff check`. Lance d'abord ces commandes sur ton PC.
+- Écris chaque package dans `requirements.txt` avec sa version, et la version de Python entre guillemets. `permissions: contents: read` limite le workflow à la lecture.
+- Dependabot signale les failles et propose des mises à jour par pull request. Regarde le type de changement, les tests et les notes de version avant de fusionner.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **action** | — | Dans GitHub Actions, bloc réutilisable qu'un step appelle avec `uses` (`actions/checkout@v7`) | « ak-cheun » |
+| **badge** | indicateur | 1. Lettre (`M`, `U`, `D`) ou pastille chiffrée affichée par VS Code pour signaler l'état des fichiers Git. 2. Sur GitHub, petite image qui dit si un workflow passe ou échoue (badge d'état, *status badge*) | « badj » |
+| **branche protégée** | *protected branch* | Branche sur laquelle GitHub refuse un push ou une fusion tant que les conditions choisies (pull request, contrôle vert…) ne sont pas remplies | « pro-tèk-tid brannch » |
+| **CI** | intégration continue, *continuous integration* | Habitude d'envoyer souvent son code dans un dépôt partagé et de le vérifier automatiquement à chaque envoi | « si-aï » |
+| **code de sortie** | *exit code*, *exit status* | Entier qu'un programme renvoie au shell en se terminant : `0` pour un succès, une autre valeur pour un échec ; il se fixe avec `sys.exit()` en Python, avec `exit` dans un script shell, et `$?` l'affiche | — |
+| **Dependabot** | — | Robot de GitHub qui signale les dépendances à risque et ouvre des pull requests pour les mettre à jour | « di-pènn-da-bott » |
+| **event** | événement, déclencheur | Dans GitHub Actions, activité du dépôt (un push, une pull request) qui lance un workflow, écrite sous `on:` | « i-vènt » |
+| **faille de sécurité** | *vulnerability* | Défaut d'un logiciel qu'une personne malveillante peut exploiter | « veul-neu-ra-bi-li-ti » |
+| **gestion sémantique de version** | *semantic versioning*, SemVer | Convention de numéros `MAJEUR.MINEUR.CORRECTIF` qui annonce le risque d'une mise à jour | « sèm-vèr » |
+| **GitHub Actions** | — | Service de GitHub qui exécute des workflows quand un event se produit dans un dépôt | « guit-heub ak-cheunz » |
+| **GitHub Pages** | Pages | Service de GitHub qui publie en site statique les fichiers d'un dépôt, à l'adresse `https://<compte>.github.io/<depot>/` | « guit-heub pè-djiz » |
+| **job** | — | Dans GitHub Actions, groupe de steps exécutés sur le même runner. À ne pas confondre avec les tâches du shell affichées par `jobs` | « djob » |
+| **push protection** | — | Protection de GitHub qui bloque un push quand elle y reconnaît un secret ; active par défaut pour les dépôts publics | « pouch pro-tèk-cheune » |
+| **pytest** | — | Outil qui lance les tests automatiques en Python et vérifie que ton code répond comme attendu | « paï-test » |
+| **ruff** | — | Linter Python rapide qui repère les erreurs de style et les règles enfreintes (`ruff check`) | « reuf » |
+| **runner** | exécuteur | Machine qui exécute les jobs d'un workflow ; GitHub en prête une neuve à chaque job | « reu-neur » |
+| **secret** | *secret* | Donnée sensible (mot de passe, clé d'API, jeton, `.env`) à ne jamais enregistrer dans un dépôt Git | — |
+| **site statique** | *static site* | Site fait de fichiers prêts d'avance (HTML, images), envoyés tels quels à tous les visiteurs, sans programme exécuté à chaque visite | « sta-tik saït » |
+| **status check** | contrôle, *check* | Résultat d'un contrôle automatique (job de GitHub Actions, par exemple) attaché à un commit ; on peut l'exiger avant une fusion | « sta-teuss tchèk » |
+| **step** | étape | Élément d'un job, exécuté dans l'ordre : une commande (`run`) ou une action (`uses`) | « stèp » |
+| **workflow** | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche ; pour les branches, la règle commune d'une équipe | « weurk-flo » |
+| **YAML** | — | Format de texte à base de clés, de listes et de retraits par espaces, courant pour les fichiers de configuration | « ya-meul » |
+
+</Vocabulaire>
+
+[^gh-ci]: GitHub, [« Continuous integration »](https://docs.github.com/en/actions/get-started/continuous-integration) (anglais), consultée le 26 décembre 2026.
+
+[^gh-comprendre]: GitHub, [« Understanding GitHub Actions »](https://docs.github.com/en/actions/get-started/understand-github-actions) (anglais), consultée le 26 décembre 2026.
+
+[^gh-quickstart]: GitHub, [« Quickstart for GitHub Actions »](https://docs.github.com/en/actions/get-started/quickstart) (anglais), consultée le 26 décembre 2026.
+
+[^yaml-spec]: YAML Language Development Team, [« YAML Ain't Markup Language (YAML™) revision 1.2.2 »](https://yaml.org/spec/1.2.2/) (anglais), consultée le 26 décembre 2026.
+
+[^gh-syntaxe]: GitHub, [« Workflow syntax for GitHub Actions »](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) (anglais), consultée le 26 décembre 2026.
+
+[^gh-runner-images]: GitHub, [« GitHub Actions runner images »](https://github.com/actions/runner-images) (anglais), consultée le 26 décembre 2026.
+
+[^gh-checkout]: GitHub, [« actions/checkout »](https://github.com/actions/checkout) (anglais), consultée le 26 décembre 2026.
+
+[^gh-facturation]: GitHub, [« GitHub Actions billing »](https://docs.github.com/en/billing/concepts/product-billing/github-actions) (anglais), consultée le 26 décembre 2026.
+
+[^gh-journaux]: GitHub, [« Using workflow run logs »](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) (anglais), consultée le 26 décembre 2026.
+
+[^carpentries-ci]: The Carpentries Incubator, [« Tracking a Running Workflow »](https://carpentries-incubator.github.io/byte-sized-rse-ci/tracking-running-workflows.html) (anglais), consultée le 26 décembre 2026.
+
+[^gh-codes]: GitHub, [« Setting exit codes for actions »](https://docs.github.com/en/actions/how-tos/create-and-publish-actions/set-exit-codes) (anglais), consultée le 26 décembre 2026.
+
+[^gh-expressions]: GitHub, [« Evaluate expressions in workflows and actions »](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions) (anglais), consultée le 26 décembre 2026.
+
+[^gh-badge]: GitHub, [« Adding a workflow status badge »](https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge) (anglais), consultée le 26 décembre 2026.
+
+[^gh-events]: GitHub, [« Events that trigger workflows »](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pages-presentation]: GitHub, [« What is GitHub Pages? »](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pages-creer]: GitHub, [« Creating a GitHub Pages site »](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pages-source]: GitHub, [« Configuring a publishing source for your GitHub Pages site »](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pages-limites]: GitHub, [« GitHub Pages limits »](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pages-404]: GitHub, [« Troubleshooting 404 errors for GitHub Pages sites »](https://docs.github.com/en/pages/getting-started-with-github-pages/troubleshooting-404-errors-for-github-pages-sites) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pages-jekyll]: GitHub, [« About GitHub Pages and Jekyll »](https://docs.github.com/en/pages/setting-up-a-github-pages-site-with-jekyll/about-github-pages-and-jekyll) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pages-erreurs-build]: GitHub, [« About Jekyll build errors for GitHub Pages sites »](https://docs.github.com/en/pages/setting-up-a-github-pages-site-with-jekyll/about-jekyll-build-errors-for-github-pages-sites) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pages-retirer]: GitHub, [« Unpublishing a GitHub Pages site »](https://docs.github.com/en/pages/getting-started-with-github-pages/unpublishing-a-github-pages-site) (anglais), consultée le 26 décembre 2026.
+
+[^gh-runs]: GitHub, [« Viewing workflow run history »](https://docs.github.com/en/actions/how-tos/monitor-workflows/view-workflow-run-history) (anglais), consultée le 26 décembre 2026.
+
+[^jekyll-relative-links]: Ben Balter, [« jekyll-relative-links »](https://github.com/benbalter/jekyll-relative-links) (anglais), consultée le 26 décembre 2026.
+
+[^jekyll-readme-index]: Ben Balter, [« jekyll-readme-index »](https://github.com/benbalter/jekyll-readme-index) (anglais), consultée le 26 décembre 2026.
+
+[^mdn-url]: Mozilla (MDN), [« What is a URL? »](https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_URL) (anglais), consultée le 26 décembre 2026.
+
+[^python-urljoin]: Python Software Foundation, [« urllib.parse — Parse URLs into components »](https://docs.python.org/3/library/urllib.parse.html) (anglais), consultée le 26 décembre 2026.
+
+[^gh-branches-protegees]: GitHub, [« About protected branches »](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) (anglais), consultée le 26 décembre 2026.
+
+[^gh-regle-branche]: GitHub, [« Managing a branch protection rule »](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule) (anglais), consultée le 26 décembre 2026.
+
+[^gh-status-checks]: GitHub, [« Status checks »](https://docs.github.com/en/pull-requests/reference/status-checks) (anglais), consultée le 26 décembre 2026.
+
+[^gh-checks-depannage]: GitHub, [« Troubleshooting required status checks »](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) (anglais), consultée le 26 décembre 2026.
+
+[^gh-regles-depannage]: GitHub, [« Troubleshooting rules »](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/troubleshooting-rules) (anglais), consultée le 26 décembre 2026.
+
+[^gh-permissions]: GitHub, [« Permission levels for a personal account repository »](https://docs.github.com/en/account-and-profile/reference/permission-levels-for-a-personal-account-repository) (anglais), consultée le 26 décembre 2026.
+
+[^gh-relire-pr]: GitHub, [« Reviewing proposed changes in a pull request »](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/reviewing-proposed-changes-in-a-pull-request) (anglais), consultée le 26 décembre 2026.
+
+[^gh-rulesets]: GitHub, [« About rulesets »](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) (anglais), consultée le 26 décembre 2026.
+
+[^gh-secrets]: GitHub, [« Secrets »](https://docs.github.com/en/actions/concepts/security/secrets) (anglais), consultée le 26 décembre 2026.
+
+[^gh-utiliser-secrets]: GitHub, [« Using secrets in GitHub Actions »](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) (anglais), consultée le 26 décembre 2026.
+
+[^gh-secrets-ref]: GitHub, [« Secrets reference »](https://docs.github.com/en/actions/reference/security/secrets) (anglais), consultée le 26 décembre 2026.
+
+[^gh-usage-sur]: GitHub, [« Secure use reference »](https://docs.github.com/en/actions/reference/security/secure-use) (anglais), consultée le 26 décembre 2026.
+
+[^gh-push-protection]: GitHub, [« Push protection »](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection) (anglais), consultée le 26 décembre 2026.
+
+[^gh-push-ligne]: GitHub, [« Working with push protection from the command line »](https://docs.github.com/en/code-security/how-tos/secure-your-secrets/work-with-leak-prevention/push-protection-on-the-command-line) (anglais), consultée le 26 décembre 2026.
+
+[^gh-secret-fuite]: GitHub, [« Remediating a leaked secret in your repository »](https://docs.github.com/en/code-security/tutorials/remediate-leaked-secrets/remediating-a-leaked-secret) (anglais), consultée le 26 décembre 2026.
+
+[^gh-python]: GitHub, [« Building and testing Python »](https://docs.github.com/en/actions/tutorials/build-and-test-code/python) (anglais), consultée le 26 décembre 2026.
+
+[^python-versions]: GitHub, [« actions/python-versions : versions-manifest.json »](https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json) (anglais), consultée le 26 décembre 2026.
+
+[^gh-forks]: GitHub, [« Approving workflow runs from forks »](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks) (anglais), consultée le 26 décembre 2026.
+
+[^checkout]: GitHub, [« actions/checkout »](https://github.com/actions/checkout) (anglais), consultée le 26 décembre 2026.
+
+[^setup-python]: GitHub, [« actions/setup-python »](https://github.com/actions/setup-python) (anglais), consultée le 26 décembre 2026.
+
+[^gh-logs]: GitHub, [« Using workflow run logs »](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) (anglais), consultée le 26 décembre 2026.
+
+[^gh-relancer]: GitHub, [« Re-running workflows and jobs »](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) (anglais), consultée le 26 décembre 2026.
+
+[^pytest-codes]: pytest, [« Exit codes »](https://docs.pytest.org/en/stable/reference/exit-codes.html) (anglais), consultée le 3 décembre 2026.
+
+[^pytest-usage]: pytest, [« How to invoke pytest »](https://docs.pytest.org/en/stable/how-to/usage.html) (anglais), consultée le 26 décembre 2026.
+
+[^ruff-linter]: Astral, [« The Ruff Linter »](https://docs.astral.sh/ruff/linter/) (anglais), consultée le 3 décembre 2026.
+
+[^avis-requests]: GitHub Advisory Database, [« Requests vulnerable to .netrc credentials leak via malicious URLs · CVE-2024-47081 · GitHub Advisory Database · GitHub »](https://github.com/advisories/GHSA-9hjg-9r4m-mvj7) (anglais), consultée le 26 décembre 2026.
+
+[^pip-repetable]: Python Packaging Authority (PyPA), [« Repeatable Installs - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/topics/repeatable-installs/) (anglais), consultée le 18 décembre 2026.
+
+[^gh-alertes]: GitHub, [« Dependabot alerts »](https://docs.github.com/en/code-security/dependabot/dependabot-alerts/about-dependabot-alerts) (anglais), consultée le 26 décembre 2026.
+
+[^pip-list]: Python Packaging Authority (PyPA), [« pip list - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/cli/pip_list/) (anglais), consultée le 18 décembre 2026.
+
+[^gh-demarrage]: GitHub, [« Dependabot quickstart guide »](https://docs.github.com/en/code-security/getting-started/dependabot-quickstart-guide) (anglais), consultée le 26 décembre 2026.
+
+[^gh-securite]: GitHub, [« Dependabot security updates »](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-security-updates) (anglais), consultée le 26 décembre 2026.
+
+[^gh-versions]: GitHub, [« Dependabot version updates »](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/about-dependabot-version-updates) (anglais), consultée le 26 décembre 2026.
+
+[^avis-requests-zip]: GitHub Advisory Database, [« Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function · CVE-2026-25645 »](https://github.com/advisories/GHSA-gc5v-m9x4-r6x2) (anglais), consultée le 26 décembre 2026.
+
+[^gh-config-versions]: GitHub, [« Configuring Dependabot version updates »](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuring-dependabot-version-updates) (anglais), consultée le 26 décembre 2026.
+
+[^gh-fichier]: GitHub, [« About the dependabot.yml file »](https://docs.github.com/en/code-security/concepts/supply-chain-security/about-the-dependabot-yml-file) (anglais), consultée le 26 décembre 2026.
+
+[^gh-ecosystemes]: GitHub, [« Dependabot supported ecosystems and repositories »](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories) (anglais), consultée le 26 décembre 2026.
+
+[^gh-options]: GitHub, [« Dependabot options reference »](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pr]: GitHub, [« Dependabot pull requests »](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-pull-requests) (anglais), consultée le 26 décembre 2026.
+
+[^semver]: Tom Preston-Werner (semver.org), [« Gestion sémantique de version 2.0.0 | Semantic Versioning »](https://semver.org/lang/fr/) (français), consultée le 26 décembre 2026.
+
+[^gh-gerer-pr]: GitHub, [« Managing pull requests for dependency updates »](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/manage-dependabot-prs) (anglais), consultée le 26 décembre 2026.
+
+[^requests-historique]: Projet Requests, [« Community Updates — Requests 2.34.2 documentation »](https://requests.readthedocs.io/en/latest/community/updates/) (anglais), consultée le 26 décembre 2026.
+
+[^gh-actions-dependabot]: GitHub, [« Troubleshooting Dependabot on GitHub Actions »](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-on-actions) (anglais), consultée le 26 décembre 2026.
+
+[^gh-pause]: GitHub, [« Dependabot update pull requests no longer generated »](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-updates-stopped) (anglais), consultée le 26 décembre 2026.
+
+[^gh-commandes]: GitHub, [« Dependabot pull request comment commands »](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-pull-request-comment-commands) (anglais), consultée le 26 décembre 2026.

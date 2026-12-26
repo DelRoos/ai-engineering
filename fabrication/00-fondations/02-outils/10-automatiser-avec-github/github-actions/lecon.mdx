@@ -1,0 +1,349 @@
+<Notion id="github-actions" titre="GitHub Actions et le badge vert">
+
+Le total faux du site de Kara vient d'un oubli : Koffi n'a pas refait un contrôle avant de fusionner. Il veut le confier à une machine, qui le refera à chaque push.
+
+Tu commences par un contrôle simple : la page d'accueil `index.md` existe-t-elle toujours ? Une autre leçon fera de même avec les tests Python.
+
+### L'idée : une fiche de contrôle suivie par une machine
+
+Envoyer souvent son code dans un dépôt partagé, et le vérifier à chaque fois, s'appelle l'intégration continue (*continuous integration*, CI). Son intérêt : plus on envoie souvent, plus une erreur se voit tôt. On cherche alors sa cause dans peu de code[^gh-ci].
+
+**GitHub Actions** est le service de GitHub qui automatise ce travail[^gh-comprendre]. Six mots suffisent. Suis-les sur le schéma, de haut en bas.
+
+1. Un **event** (en français : événement) est une activité du dépôt qui déclenche le travail, par exemple un push[^gh-comprendre].
+2. Un **workflow** est la suite automatisée à exécuter. Il est décrit dans un fichier du dépôt[^gh-comprendre]. Au chapitre 7, le même mot désignait la règle de branches d'une équipe.
+3. Un **runner** est la machine qui exécute le travail. GitHub prête une machine virtuelle neuve, c'est-à-dire un ordinateur simulé par un logiciel[^gh-comprendre]. Ton PC, lui, ne calcule rien.
+4. Un **job** est un groupe d'étapes exécutées sur le même runner. Chaque job reçoit sa propre machine[^gh-comprendre]. Rien à voir avec la commande `jobs` du terminal.
+5. Un **step** (en français : étape) est une tâche du job : une commande shell ou une action. Par défaut, les steps se suivent dans l'ordre[^gh-comprendre].
+6. Une **action** est un bloc tout prêt, souvent écrit par d'autres, qu'un step réutilise[^gh-comprendre].
+
+![Schéma vertical en cinq blocs reliés par des flèches. Bloc 1 : event, git push. Bloc 2 : workflow, le fichier verifier-site.yml. Bloc 3, le plus grand : runner, une machine Ubuntu neuve, qui contient le job verifier. Ce job contient deux steps l'un sous l'autre : step 1, une action, checkout ; step 2, une commande, cat index.md. Du bloc 3 partent deux flèches. À gauche, code 0 partout : réussite, coche. À droite, un code différent de 0 : échec, croix.](./assets/github-actions-schema.svg)
+
+Pense à la contrôleuse de la coopérative. Chaque lot de beurre qui arrive (l'event) déclenche le même contrôle. Elle s'installe à une table propre (le runner). Elle suit sa fiche (le workflow), tâche par tâche (les steps), jusqu'au bout de la visite (le job). Pour une tâche, elle emprunte un appareil déjà réglé (l'action). À la fin, elle accroche un panneau : lot accepté ou refusé.
+
+L'image a deux limites. La contrôleuse remarquerait une odeur bizarre, même absente de la fiche. Le runner, lui, ne vérifie que ce que tu as écrit. Et le lot refusé reste dehors, alors que ton push, lui, est déjà sur GitHub. Le workflow te prévient, il n'annule rien. La leçon sur la protection du dépôt montre comment bloquer une fusion.
+
+### Le minimum de YAML
+
+Un workflow s'écrit en **YAML**, un format de texte courant pour les fichiers de configuration[^gh-quickstart]. Tu l'as croisé au module 0.1, avec `.pre-commit-config.yaml`. Quatre règles suffisent :
+
+- Clé et valeur : deux-points, puis une espace, comme `name: Vérifier le site`[^yaml-spec].
+- Retrait : ce qui est décalé vers la droite appartient à la clé du dessus. C'est le retrait qui fixe la structure[^yaml-spec], comme en Python. On prend deux espaces par niveau.
+- Liste : chaque élément commence par un tiret et une espace[^yaml-spec]. Les clés alignées sous la première, sans nouveau tiret, décrivent le même élément.
+- Jamais de tabulation pour le retrait : YAML l'interdit[^yaml-spec].
+
+Pense à Python : une clé YAML est une clé de dictionnaire, un tiret ouvre un élément de liste. YAML a d'autres écritures : chacune sera expliquée quand tu la verras.
+
+### Écrire et ranger ton premier workflow
+
+Prépare un dépôt d'essai, `kara-github-actions`. Si ce dossier existe déjà, prends un autre nom, comme `kara-github-actions-2`.
+
+```bash
+cd ~
+git init -b main kara-github-actions
+cd kara-github-actions
+echo "# Coopérative de karité de Kara" > index.md
+echo "Beurre de karité : 2 500 FCFA le pot" > catalogue.md
+git add index.md catalogue.md
+git commit -m "Pages du site de la coopérative"
+mkdir -p .github/workflows
+```
+
+GitHub ne découvre tes workflows que dans `.github/workflows`[^gh-quickstart]. Le nom du fichier est libre, avec l'extension `.yml` ou `.yaml`[^gh-quickstart].
+
+<Exemple titre="Exemple 1 : vérifier que la page d'accueil existe">
+
+Avec VS Code ou nano, crée ce fichier :
+
+```yaml title=".github/workflows/verifier-site.yml"
+name: Vérifier le site
+on: push
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+      - name: Vérifier la page d'accueil
+        run: cat index.md
+```
+
+Ce fichier entier est le workflow. Retrouve chaque mot dans ses clés :
+
+- `name` donne au workflow le nom affiché dans l'onglet « Actions »[^gh-syntaxe].
+- `on` choisit l'**event**. Avec `push`, le workflow se lance à chaque push, sur n'importe quelle branche[^gh-syntaxe].
+- `jobs` contient chaque **job**. Il y en a un seul ici, `verifier`. Tu choisis cet identifiant : des lettres sans accent, des chiffres, `-` ou `_`. Il commence par une lettre ou `_`[^gh-syntaxe].
+- `runs-on` choisit le **runner** du job. `ubuntu-latest` désigne Ubuntu 26.04 (relevé le 26 décembre 2026)[^gh-runner-images].
+- `steps` liste chaque **step**. Compte les tirets, pas les lignes : il y a deux steps. `name` et `uses`, sous le même tiret, décrivent un seul step.
+- `uses` appelle une **action**. `actions/checkout` copie ton dépôt sur le runner[^gh-checkout]. Sans elle, la machine neuve n'aurait pas tes fichiers.
+- `run` lance une commande dans le shell du runner[^gh-syntaxe].
+
+Le `@v7` fixe la version majeure de l'action (version relevée le 26 décembre 2026)[^gh-checkout]. GitHub conseille de toujours écrire une version. Sinon, une mise à jour de l'action pourrait casser ton workflow[^gh-syntaxe]. Un numéro plus grand chez toi est normal.
+
+Avant d'envoyer, lance la commande chez toi.
+
+```bash
+cat index.md
+echo $?
+```
+
+Sortie relevée le 26 décembre 2026, en local :
+
+```text
+# Coopérative de karité de Kara
+0
+```
+
+Le code de sortie `0` veut dire « réussi ». Enregistre alors le fichier dans un commit :
+
+```bash
+git add .github/workflows/verifier-site.yml
+git commit -m "Contrôle automatique de la page d'accueil"
+```
+
+Une différence compte : le runner ne reçoit que les commits envoyés. Un fichier oublié marche chez toi et échoue là-bas. Lance donc `git status` avant chaque push.
+
+</Exemple>
+
+Il reste à l'envoyer. Sur GitHub, crée un dépôt vide et public, `kara-github-actions`. Relie-le et pousse, comme au chapitre 9 (remplace `ton-pseudo`) :
+
+```bash
+git remote add origin git@github.com:ton-pseudo/kara-github-actions.git
+git push -u origin main
+```
+
+Pourquoi public ? Les runners standard de GitHub y sont gratuits. Sur un dépôt privé, ils consomment le quota mensuel de ton compte[^gh-facturation].
+
+Tu n'as pas de compte, ou pas de réseau ? Voici ce qui reste possible :
+
+- Sur ton PC : écrire le fichier et faire les deux mini-exercices. Lance aussi les commandes des exemples 1 et 2, sauf `git push`.
+- À lire seulement : l'onglet « Actions » et le badge. Le workflow lui-même ne tourne que sur GitHub.
+
+### Lire le résultat dans l'onglet « Actions »
+
+Connecte-toi à GitHub : c'est obligatoire pour voir les exécutions, même sur un dépôt public[^gh-journaux]. Puis suis ce chemin[^gh-journaux] :
+
+1. Ouvre la page du dépôt. Sous son nom, clique sur « Actions ».
+2. Dans la barre de gauche, clique sur « Vérifier le site ».
+3. Dans la liste, clique sur l'exécution. Pour un push, elle porte le message de ton commit[^gh-syntaxe].
+4. Sous « Jobs », clique sur `verifier`.
+
+Une coche verte annonce une réussite, une croix rouge une erreur[^carpentries-ci]. GitHub déplie tout seul les steps en échec[^gh-journaux]. Tu verras aussi « Set up job » et « Complete job ». GitHub les ajoute pour préparer et terminer le job[^gh-journaux]. (Interface décrite d'après la documentation de GitHub, décembre 2026.)
+
+Comment GitHub décide-t-il ? Il ne comprend pas ton site. Il lit seulement le code de sortie de la commande[^gh-syntaxe] : `0` pour une réussite, tout autre nombre pour un échec[^gh-codes]. Tu as vu ce code avec `git bisect run`, au chapitre 8. Ici, la règle est plus simple : aucun cas spécial comme `125`. Et un step ne démarre, par défaut, que si tous les précédents ont réussi[^gh-expressions]. Un bon contrôle est donc une commande qui échoue quand quelque chose ne va pas.
+
+<Exemple titre="Exemple 2 : une croix rouge, de la cause à la correction">
+
+Aïcha trouve `accueil.md` plus clair. Elle renomme la page, sans penser au reste du site. Rejoue la scène dans ton dépôt d'essai. Sans compte, saute les deux `git push`.
+
+```bash
+mv index.md accueil.md
+git add index.md accueil.md
+git commit -m "Renomme la page d'accueil"
+git push
+```
+
+Dans l'onglet « Actions », ouvre l'exécution « Renomme la page d'accueil », puis le job `verifier`. Attends la fin de l'exécution. Le step « Vérifier la page d'accueil » est en échec, et son message s'affiche. Lance la même commande sur ton PC :
+
+```bash
+cat index.md
+echo $?
+```
+
+Sortie relevée le 26 décembre 2026, en local :
+
+```text
+cat: index.md: No such file or directory
+1
+```
+
+Le fichier n'existe plus, et le code `1` explique la croix rouge. Annule le renommage avec `git revert`, vu au chapitre 6, puis envoie la correction :
+
+```bash
+git revert --no-edit HEAD
+cat index.md
+git push
+```
+
+`--no-edit` garde le message proposé, sans ouvrir l'éditeur. `cat` affiche de nouveau la page. Le push lance un nouveau contrôle. Vérifie qu'il finit par une coche verte. L'ancienne croix rouge reste dans la liste : c'est normal.
+
+</Exemple>
+
+### Afficher le badge dans ton README
+
+Le **badge** montre le résultat en un coup d'œil : une petite image qui dit si le workflow réussit ou échoue. On le place en général dans le `README.md`[^gh-badge]. Rien à voir avec les badges `M` et `U` de VS Code.
+
+GitHub fabrique cette image à une adresse fixe[^gh-badge], que tu affiches comme toute image Markdown.
+
+<Exemple titre="Exemple 3 : le badge du site de Kara">
+
+Voici le badge de Koffi. Chez toi, crée `README.md` à la racine du dépôt. Remplace le compte par ton pseudo et `site-karite` par `kara-github-actions`.
+
+```markdown title="README.md"
+# Site de la coopérative de Kara
+
+![Contrôle du site](https://github.com/koffi-kara-exemple/site-karite/actions/workflows/verifier-site.yml/badge.svg)
+```
+
+L'adresse se lit par morceaux : le compte, le dépôt, `actions/workflows`, le nom du fichier du workflow, puis `badge.svg`. On met bien `verifier-site.yml`, et pas la valeur de `name`. Envoie ensuite le fichier. Le badge s'affiche sur la page du dépôt :
+
+```bash
+git add README.md
+git commit -m "README avec le badge"
+git push
+```
+
+GitHub peut aussi écrire cette ligne pour toi. Dans l'onglet « Actions », clique sur ton workflow. Ouvre le menu à côté du champ « Filter workflow runs », puis « Create status badge ». Clique enfin sur « Copy status badge Markdown »[^gh-badge].
+
+Par défaut, le badge montre l'état de la branche par défaut, ici `main`. Si aucun workflow n'a tourné sur `main`, il montre la dernière exécution, toutes branches confondues[^gh-badge]. Pour viser une branche, ajoute `?branch=` et son nom à la fin de l'adresse[^gh-badge] :
+
+```text
+…/verifier-site.yml/badge.svg?branch=page-contact
+```
+
+</Exemple>
+
+Un badge vert dit seulement que les contrôles écrits dans le workflow ont réussi.
+
+### Et sur un fork ?
+
+Aïcha a un fork de `site-karite`. Par défaut, les workflows ne tournent pas dans un fork. Il faut activer GitHub Actions dans l'onglet « Actions » du fork[^gh-events]. Tu le feras pour ton propre fork de la formation, dans l'exercice clé.
+
+<Erreur titre="Le push est passé, mais aucun workflow ne se lance">
+
+**Symptôme :** le fichier est sur GitHub, mais l'onglet « Actions » ne montre pas ton workflow.
+
+**Cause :** le fichier n'est pas au bon endroit. Les pièges classiques sont `.github/workflow` sans « s », `github/workflows` sans point, ou l'extension `.txt`.
+
+**Correction :** à la racine du dépôt, lance `git ls-files .github`, qui liste les fichiers suivis dans ce dossier. Tu dois lire exactement `.github/workflows/verifier-site.yml`. Sinon, déplace le fichier avec `mv`, fais un commit et pousse. Le chemin est bon ? Alors vérifie que tu n'es pas sur un fork.
+
+</Erreur>
+
+<Erreur titre="Le workflow échoue avant même le premier step">
+
+**Symptôme :** chaque push donne un échec, et aucun de tes steps n'a tourné.
+
+**Cause :** le fichier YAML est invalide. GitHub crée alors une exécution en échec à chaque nouveau commit[^gh-journaux]. Une cause possible : une tabulation devant une clé. Voici ce qu'en dit PyYAML, une bibliothèque Python qui lit ce format. GitHub a son propre message. Relevé le 26 décembre 2026 :
+
+```text
+found character '\t' that cannot start any token
+```
+
+**Correction :** cherche les tabulations. Dans bash, `$'\t'` désigne ce caractère :
+
+```bash
+grep -n $'\t' .github/workflows/verifier-site.yml
+```
+
+Chaque ligne affichée contient une tabulation : remplace-la par des espaces. Rien ne s'affiche ? Compare alors les retraits et les deux-points avec l'exemple 1.
+
+</Erreur>
+
+<MiniExercice id="github-actions-1">
+
+Relis le workflow de l'exemple 1, puis réponds.
+
+1. Quel est l'event ? Combien y a-t-il de jobs et de steps ?
+2. Quel step utilise une action ? Lequel lance une commande ?
+3. Koffi supprime par erreur les deux lignes du step « Récupérer le dépôt ». `index.md` est bien dans le dépôt. Que se passe-t-il au prochain push, et pourquoi ?
+
+<Solution>
+
+1. L'event est `push`. Il y a un job, `verifier`, et deux steps : un par tiret.
+2. Le premier utilise l'action `actions/checkout` (`uses`). Le second lance `cat index.md` (`run`).
+3. Le contrôle échoue. Le runner est une machine neuve, et plus rien n'y copie le dépôt. `cat` ne trouve pas `index.md` et renvoie `1`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="github-actions-2">
+
+La présidente veut être sûre que le catalogue affiche toujours `2 500 FCFA`.
+
+1. Trouve une commande qui réussit si ce texte est dans `catalogue.md`, et qui échoue sinon. Teste-la chez toi avec `echo $?`.
+2. Ajoute-la au workflow, dans un troisième step.
+3. Le catalogue passe par erreur à `25 000 FCFA`. Quel step échoue ? Réponds sans rien envoyer.
+
+<Solution>
+
+`grep` convient : il renvoie `0` s'il trouve le texte, et `1` sinon.
+
+```bash
+grep "2 500 FCFA" catalogue.md
+echo $?
+```
+
+Sortie relevée le 26 décembre 2026, en local :
+
+```text
+Beurre de karité : 2 500 FCFA le pot
+0
+```
+
+Le nouveau step s'ajoute à la fin du fichier, avec le même retrait que les deux autres :
+
+```yaml title=".github/workflows/verifier-site.yml (fin du fichier)"
+      - name: Vérifier la page d'accueil
+        run: cat index.md
+      - name: Vérifier le prix du beurre
+        run: grep "2 500 FCFA" catalogue.md
+```
+
+Garde ce troisième step. Enregistre-le et envoie-le (sans compte, saute le push) :
+
+```bash
+git add .github/workflows/verifier-site.yml
+git commit -m "Contrôle du prix du beurre"
+git push
+```
+
+Avec `25 000 FCFA`, les deux premiers steps réussissent. Le troisième échoue : `grep` n'affiche rien et renvoie `1`. Si `index.md` manquait aussi, le troisième step ne démarrerait pas : le deuxième aurait échoué.
+
+Ce contrôle a une limite : `12 500 FCFA` contient aussi `2 500 FCFA`, donc `grep` réussirait. Un vert ne vaut que ce que vaut la commande.
+
+Tu as essayé `25 000` dans `catalogue.md` ? `git restore catalogue.md` efface cet essai et remet le prix. Termine par `git status` : il doit afficher `nothing to commit, working tree clean`. Vérifie aussi la coche verte sur GitHub : la leçon sur la protection repart de ce dépôt.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un event (ici un push) lance un workflow : un runner neuf exécute les steps du job, dans l'ordre.
+- Le fichier se range dans `.github/workflows/`, en YAML : des espaces pour le retrait, jamais de tabulation.
+- `uses` réutilise une action, comme `actions/checkout@v7` ; `run` lance une commande.
+- Un code de sortie différent de `0` fait échouer le step. Lis son message, relance la commande chez toi, corrige, pousse.
+- Le badge du README montre, par défaut, l'état de `main`. Vert veut dire « les contrôles écrits réussissent », rien de plus.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **GitHub Actions** | — | Service de GitHub qui exécute des workflows quand il se passe quelque chose dans un dépôt | « guit-heub ak-cheunz » |
+| **workflow** | flux de travail | Suite d'étapes automatisées, décrite dans un fichier de `.github/workflows/` | « weurk-flo » |
+| **event** | événement, déclencheur | Activité du dépôt (un push, par exemple) qui lance un workflow | « i-vènt » |
+| **job** | — | Groupe de steps exécutés sur le même runner | « djob » |
+| **step** | étape | Tâche d'un job : une commande (`run`) ou une action (`uses`) | « stèp » |
+| **action** | — | Bloc réutilisable qu'un step appelle avec `uses` | « ak-cheun » |
+| **runner** | exécuteur | Machine qui exécute les jobs d'un workflow, neuve pour chaque job | « reu-neur » |
+| **YAML** | — | Format de texte à base de retraits, courant pour les fichiers de configuration | « ya-meul » |
+| **badge** | badge d'état, *status badge* | Petite image qui montre si un workflow réussit ou échoue | « badj » |
+
+</Vocabulaire>
+
+[^gh-ci]: GitHub, [« Continuous integration »](https://docs.github.com/en/actions/get-started/continuous-integration) (anglais), consultée le 26 décembre 2026.
+[^gh-comprendre]: GitHub, [« Understanding GitHub Actions »](https://docs.github.com/en/actions/get-started/understand-github-actions) (anglais), consultée le 26 décembre 2026.
+[^gh-quickstart]: GitHub, [« Quickstart for GitHub Actions »](https://docs.github.com/en/actions/get-started/quickstart) (anglais), consultée le 26 décembre 2026.
+[^yaml-spec]: YAML Language Development Team, [« YAML Ain't Markup Language (YAML™) revision 1.2.2 »](https://yaml.org/spec/1.2.2/) (anglais), consultée le 26 décembre 2026.
+[^gh-syntaxe]: GitHub, [« Workflow syntax for GitHub Actions »](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax) (anglais), consultée le 26 décembre 2026.
+[^gh-runner-images]: GitHub, [« GitHub Actions runner images »](https://github.com/actions/runner-images) (anglais), consultée le 26 décembre 2026.
+[^gh-checkout]: GitHub, [« actions/checkout »](https://github.com/actions/checkout) (anglais), consultée le 26 décembre 2026.
+[^gh-facturation]: GitHub, [« GitHub Actions billing »](https://docs.github.com/en/billing/concepts/product-billing/github-actions) (anglais), consultée le 26 décembre 2026.
+[^gh-journaux]: GitHub, [« Using workflow run logs »](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) (anglais), consultée le 26 décembre 2026.
+[^carpentries-ci]: The Carpentries Incubator, [« Tracking a Running Workflow »](https://carpentries-incubator.github.io/byte-sized-rse-ci/tracking-running-workflows.html) (anglais), consultée le 26 décembre 2026.
+[^gh-codes]: GitHub, [« Setting exit codes for actions »](https://docs.github.com/en/actions/how-tos/create-and-publish-actions/set-exit-codes) (anglais), consultée le 26 décembre 2026.
+[^gh-expressions]: GitHub, [« Evaluate expressions in workflows and actions »](https://docs.github.com/en/actions/reference/workflows-and-actions/expressions) (anglais), consultée le 26 décembre 2026.
+[^gh-badge]: GitHub, [« Adding a workflow status badge »](https://docs.github.com/en/actions/how-tos/monitor-workflows/add-a-status-badge) (anglais), consultée le 26 décembre 2026.
+[^gh-events]: GitHub, [« Events that trigger workflows »](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) (anglais), consultée le 26 décembre 2026.

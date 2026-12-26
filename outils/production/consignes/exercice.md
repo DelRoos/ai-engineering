@@ -46,6 +46,11 @@ Les tests tournent sans réseau, en moins de 30 secondes et sous 1 Go de mémoir
   tableau. Tout test qui l'exige doit pouvoir réussir avec ce tableau et la leçon.
 - **Durée mesurée sous forte charge** : une durée prise sur une machine chargée est fausse. Note
   la charge avec la mesure ; le contrôle de production fait foi.
+- **Résultat en ligne impossible à tester** : les tests tournent sans réseau. Vérifie les fichiers
+  et l'état du dépôt local, guide la partie en ligne dans l'énoncé, et dis clairement ce que les
+  tests ne prouvent pas (par exemple la couleur réelle d'un badge).
+- **Écriture valable refusée** : un fichier de configuration peut s'écrire de plusieurs façons
+  (en YAML, `on:` accepte un mot, une liste ou des clés). Teste le sens, pas la forme.
 
 ## Après toi
 

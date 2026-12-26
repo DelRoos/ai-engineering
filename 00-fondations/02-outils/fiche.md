@@ -198,12 +198,12 @@ mise_a_jour: 2026-11-25
 ## Circuit
 
 - [x] 1. Fiche validée par le mainteneur — date : 2026-12-25
-- [ ] 2. Solution et tests (passent sur solution, échouent sur starter) — date :
-- [ ] 3. Cours — date :
-- [ ] 4. Exercices (énoncés, indices, starters) — date :
-- [ ] 5. QCM (valide contre le schéma) — date :
-- [ ] 6. Grille — sans objet
-- [ ] 7. Relecture élève — date :
+- [x] 2. Solution et tests (passent sur solution, échouent sur starter) — date : 2026-12-26
+- [x] 3. Cours — date : 2026-12-26
+- [x] 4. Exercices (énoncés, indices, starters) — date : 2026-12-26
+- [x] 5. QCM (valide contre le schéma) — date : 2026-12-26
+- [x] 6. Grille — sans objet
+- [x] 7. Relecture élève — date : 2026-12-26
 - [ ] 8. Relecture expert — date :
 
 ## Journal des relectures
@@ -226,10 +226,17 @@ mise_a_jour: 2026-11-25
 | 2026-12-26 | 5 et 8 (QCM, chapitre 8) | `qcm/08-enqueter-avec-git.yaml` (`audits/relecture-qcm-expert.md`) | 4 importants (q106, q112, q115, 5 scénarios trop proches des leçons), 5 mineurs | Tout appliqué ; `qcm.py --valider` 0 bloquant, 0 alerte |
 | 2026-12-26 | 8 (relecture expert du QCM, chapitre 8) | `cours/06-git-sur-ton-pc.mdx`, leçon 6.1 | Le hash d'un commit présenté comme dépendant seulement des fichiers et du dépôt | Phrase ajoutée : il dépend aussi de l'auteur, de la date et du message (Pro Git, « Les objets de Git ») |
 | 2026-12-26 | 2 et 4 (exercices, chapitre 8) | `exercices/32` à `34` | `check.py --production` : 5,3 / 12,7 / 8,3 s ; mutants détectés 97 %, 76 % (alerte sur ex33), 93 % | Survivants tous équivalents (`text=True` avec `encoding=`, `raise` doublés par un refus de Git), notés dans `journal-ex32.md` à `journal-ex34.md` |
+| 2026-12-26 | 8 (relecture expert, chapitre 10) | 5 leçons de `cours/10-automatiser-avec-github.mdx` (`fabrication/…/10-automatiser-avec-github/*/audits/relecture-1-expert.md`) | 1 bloquant (10.5 : `requests` 2.32.4 présentée comme corrigée), 22 majeurs, 47 mineurs ; leçons 10.3 et 10.4 en désaccord sur les workflows et la règle de protection | Tout appliqué, sauf un refus partiel en 10.4 (nom du step « Vérifier le style » gardé) ; contrôles à 0 bloquant |
+| 2026-12-26 | 7 (relecture élève, chapitre 10) | `cours/10-automatiser-avec-github.mdx` (`relecture-eleve-chapitre-10.md`) | 0 bloquant, 4 gênants, 9 mineurs ; 6 mini-exercices réussis sur 6 notés, 4 non notés (solution vue par erreur) | Tout appliqué ; « CI » ajouté au glossaire |
+| 2026-12-26 | 8 (test visuel, chapitre 10) | `cours/10-automatiser-avec-github.mdx` | 2 défilements horizontaux sur téléphone (tableau du cadre, longues adresses de 10.2) | Tableau changé en liste, adresses en blocs `text` ; `visuel.py` 0 bloquant, 0 alerte |
+| 2026-12-26 | 5 et 8 (QCM, chapitre 10) | `qcm/10-automatiser-avec-github.yaml` (`audits/relecture-qcm-expert.md`) | 0 bloquant, 4 majeurs (q148 d, q156, q159, q163), 6 mineurs | Tout appliqué, preuves revues après les corrections d'Awa ; `qcm.py --valider` 0 bloquant, 0 alerte |
+| 2026-12-26 | 2 et 4 (exercices, chapitre 10) | `exercices/40` à `43` | `check.py --production` : 1,1 / 1,3 / 1,0 / 11,2 s ; mutants détectés 100 %, 100 %, 97 %, 95 % | 3 survivants équivalents, notés dans `journal-ex42.md` et `journal-ex43.md` ; rien n'a été essayé sur GitHub |
+| 2026-12-26 | outil | `outils/contenu.py` | Une image montrée dans du code (badge) comptée comme une image du cours | Le code est ignoré (accord du mainteneur) ; test `outils/tests/test_contenu.py` |
 
 ## Points à vérifier
 
-- TODO(vérifier) : comment tester automatiquement les exercices de terminal et de Git (état d'un dossier, historique d'un dépôt local) sans accès réseau.
-- TODO(vérifier) : l'exercice clé dépend de GitHub ; prévoir une vérification locale du badge (lecture de l'état du workflow) ou une capture.
+- Réglé (26/12/2026) : les exercices de terminal et de Git se testent sur des dossiers temporaires et des dépôts nus locaux, sans réseau.
+- Réglé en partie (26/12/2026) : `0.2-ex43` vérifie hors ligne le workflow, l'adresse du badge et l'état du clone. La couleur du badge se contrôle par l'apprenant, avec une liste à cocher.
+- À faire : essayer `0.2-ex43` en entier sur un vrai compte GitHub (fork, activation d'Actions, badge).
 - TODO(vérifier) : licences de Pro Git et de The Missing Semester.
 - TODO(vérifier) : compléter le vocabulaire des notions ajoutées par la seconde passe d'audit (25/11/2026), en vérifiant chaque terme dans docs/glossaire.md.

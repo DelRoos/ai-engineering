@@ -1,0 +1,293 @@
+<Notion id="dependabot" titre="Tenir ses dépendances à jour : Dependabot">
+
+Le site de la coopérative de Kara utilise maintenant `requests`, un package Python. Koffi s'en sert dans un petit script qui vérifie les liens du site. Il a épinglé sa version dans `requirements.txt`, comme au module 0.1 : `requests==2.32.3`. Puis il n'y a plus touché.
+
+Or, au 26 décembre 2026, cette version a deux défauts de sécurité connus. Voici le premier. Le fichier `.netrc` est un endroit où des programmes rangent des identifiants de connexion. Avant la version 2.32.4, `requests` peut les envoyer à un inconnu, avec certaines adresses piégées[^avis-requests]. Rien n'a prévenu Koffi : ses tests sont verts et son site marche. Qui va surveiller cela pour lui ?
+
+### Pourquoi une version épinglée vieillit
+
+Épingler une version te protège des bugs et des incompatibilités des nouvelles versions[^pip-repetable]. Le code que tu installes aujourd'hui sera le même dans six mois.
+
+Mais ce code figé garde aussi ses défauts. Avec le temps, on y découvre parfois une **faille de sécurité** (*vulnerability*) : un défaut qu'une personne malveillante peut exploiter. Les auteurs publient alors une version corrigée. Ton `requirements.txt`, lui, continue de demander l'ancienne. Et une faille connue de tous fait de ton projet une cible[^gh-alertes].
+
+Il faut donc épingler, puis changer le numéro de temps en temps, en vérifiant que rien ne casse.
+
+Pense à la pharmacie d'un centre de santé. Un laboratoire rappelle un lot défectueux. Un bon assistant compare les rappels à l'étagère, prépare la boîte de remplacement et te demande de signer. L'image a une limite : un médicament s'abîme avec le temps, pas une dépendance. Son code ne change pas ; c'est ce qu'on sait de lui qui change.
+
+<Exemple titre="Exemple 1 : voir le retard à la main">
+
+Repars du dépôt `kara-workflow-tests` de la leçon précédente. Tu ne l'as pas ? Fais d'abord cette leçon, jusqu'à son commit. Ajoute ensuite `requests` sur une branche :
+
+```bash
+cd ~/kara-workflow-tests
+git switch -c ajoute-dependabot
+echo "requests==2.32.3" >> requirements.txt
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+git add requirements.txt
+git commit -m "Ajouter requests"
+python -m pip list --outdated
+```
+
+L'installation télécharge environ 0,7 Mo (mesuré le 26 décembre 2026). L'option `--outdated` liste les packages dépassés[^pip-list]. Sortie de la dernière commande, relevée le 26 décembre 2026 (extrait) :
+
+```text
+Package  Version Latest Type
+-------- ------- ------ -----
+pip      26.2.1  26.3.1 wheel
+pytest   9.0.3   9.2.0  wheel
+requests 2.32.3  2.34.2 wheel
+ruff     0.17.6  0.17.8 wheel
+```
+
+Chez toi, la colonne `Latest` (la plus récente) et la ligne `pip` peuvent différer. La liste montre un retard, mais elle ne dit pas quelles versions ont une faille. Et il faut penser à lancer la commande.
+
+</Exemple>
+
+### Les trois fonctions de Dependabot
+
+GitHub propose un robot pour ce travail : **Dependabot** (prononcé « di-pènn-da-bott »). Il compare des numéros de version et propose le changement. Il réunit trois fonctions[^gh-demarrage].
+
+| Fonction | Ce qu'elle fait | Version proposée |
+| --- | --- | --- |
+| Dependabot alerts | signale une faille connue | aucune PR : une fiche avec la version corrigée, si elle existe[^gh-alertes] |
+| Dependabot security updates | ouvre une PR pour corriger la faille | la plus petite version qui contient la correction[^gh-securite] |
+| Dependabot version updates | ouvre une PR même sans faille | la dernière version[^gh-versions] |
+
+Que proposerait Dependabot pour `requests==2.32.3` ? La version 2.32.4 corrige la première faille, mais pas la seconde. Celle-ci n'est corrigée qu'en 2.33.0. Elle ne touche pas l'usage courant de `requests`, seulement les programmes qui appellent une fonction précise, `extract_zipped_paths`[^avis-requests-zip]. On en déduit que la mise à jour de sécurité viserait 2.33.0, première version sans ces deux failles. La mise à jour de version viserait 2.34.2, la dernière (versions relevées le 26 décembre 2026).
+
+Les deux premières fonctions s'activent d'un clic. Ouvre l'onglet « Settings » du dépôt, sous son nom. Dans la barre latérale, section « Security and quality », clique sur « Advanced Security ». Sous « Dependabot », clique sur « Enable » pour « Dependabot alerts » et « Dependabot security updates »[^gh-demarrage]. Laisse « Dependabot version updates » : un fichier va l'activer. (Interface décrite d'après la documentation de GitHub, décembre 2026.)
+
+GitHub n'envoie pas de message pour toutes les failles déjà présentes. Il notifie celles qu'il repère ensuite, selon tes réglages[^gh-alertes]. Va donc voir, une fois `requests` sur `main`. Ouvre l'onglet « Security and quality », puis, à gauche, « Dependabot » et « Vulnerabilities »[^gh-demarrage]. Les alertes portent sur la branche par défaut, en général `main`. Une liste vide n'est pas une garantie : elles ne voient pas tous les problèmes de sécurité[^gh-alertes].
+
+![Schéma vertical en cinq étapes. 1 : requirements.txt et les workflows contiennent les versions épinglées. 2 : Dependabot les compare aux versions publiées, chaque semaine. 3 : il ouvre une pull request qui change un numéro. 4 : le workflow lance les tests sur cette pull request. 5 : tu décides. À gauche, tests verts : lis les notes de version, puis fusionne. À droite, tests rouges : ne fusionne pas, cherche la cause. Une flèche en pointillés ramène de la fusion vers l'étape 1 : le fichier contient alors la nouvelle version.](./assets/dependabot-schema.svg)
+
+### Écrire `.github/dependabot.yml`
+
+La troisième fonction s'active quand un fichier arrive dans ton dépôt : `.github/dependabot.yml`[^gh-config-versions].
+
+<Exemple titre="Exemple 2 : surveiller les packages Python et les actions">
+
+Toujours sur la branche `ajoute-dependabot`, crée le fichier avec `nano .github/dependabot.yml` :
+
+```yaml title=".github/dependabot.yml"
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+```
+
+C'est du YAML, comme tes workflows. Voici le sens de chaque clé :
+
+- `version: 2` est obligatoire et ouvre le fichier[^gh-config-versions].
+- `updates` contient une liste. Chaque tiret décrit une famille de dépendances à surveiller[^gh-fichier].
+- `package-ecosystem` nomme cette famille. Avec `"pip"`, Dependabot lit les fichiers `.txt`, dont `requirements.txt`[^gh-ecosystemes].
+- `directory` dit où chercher, à partir de la racine du dépôt. Pour `"github-actions"`, écris `"/"` : Dependabot va seul dans `.github/workflows`[^gh-options].
+- `interval: "weekly"` demande un passage par semaine, le lundi par défaut[^gh-options].
+
+Pourquoi surveiller les actions ? La ligne `uses: actions/checkout@v7` (version relevée le 26 décembre 2026) est aussi une dépendance : du code écrit par d'autres. Quand une version plus récente existe, Dependabot propose de changer ce numéro[^gh-versions].
+
+Enregistre le fichier dans un commit :
+
+```bash
+git add .github/dependabot.yml
+git commit -m "Surveiller les dépendances avec Dependabot"
+```
+
+Si `kara-workflow-tests` est sur ton GitHub, pousse la branche, ouvre une PR vers `main` et fusionne-la. Dependabot lit le fichier sur la branche par défaut[^gh-fichier]. Avant la fusion, il ne propose donc aucune mise à jour de version. Sans compte, arrête-toi au commit.
+
+</Exemple>
+
+Ses premières PR peuvent arriver en quelques minutes[^gh-pr]. Trois règles évitent qu'il t'envahisse :
+
+- Il garde au plus cinq PR de version ouvertes à la fois. Il attend que tu en fusionnes ou fermes pour continuer[^gh-options].
+- Il ignore une version publiée depuis moins de 3 jours, pour lui laisser le temps de se stabiliser. Ce délai ne concerne pas les mises à jour de sécurité[^gh-versions].
+- Pour les mises à jour de version, il suit par défaut les dépendances écrites dans ton fichier[^gh-config-versions]. Les dépendances transitives (module 0.1) n'y sont que si tu les as écrites, par exemple avec `pip freeze`.
+
+### Lire le numéro avant de fusionner
+
+Beaucoup de projets numérotent leurs versions en trois parties : `MAJEUR.MINEUR.CORRECTIF`. Cette convention s'appelle la **gestion sémantique de version** (*semantic versioning*, ou SemVer). Le nombre qui change annonce le risque[^semver].
+
+| Changement | Exemple | Ce que l'auteur annonce | Ton attention |
+| --- | --- | --- | --- |
+| correctif | 2.34.1 → 2.34.2 | des bugs corrigés, rien de cassé | faible |
+| mineur | 9.0.3 → 9.2.0 | des nouveautés, rien de cassé | moyenne |
+| majeur | v6 → v7 | des changements qui peuvent casser ton code | forte |
+
+Deux prudences. C'est une promesse de l'auteur, pas une preuve. Et quand le premier nombre est 0, tout peut changer à tout moment[^semver]. Traite donc `0.17.8 → 0.18.0` comme un changement majeur.
+
+<Exemple titre="Exemple 3 : traiter une PR de Dependabot">
+
+Koffi a fait les mêmes réglages. Il ouvre l'onglet « Pull requests » de son dépôt. L'auteur des PR du robot est `dependabot`, et elles portent le label `dependencies`[^gh-gerer-pr]. Supposons que l'une fasse passer `requests` à la version 2.34.2. Il la traite en quatre gestes.
+
+**1. Le changement.** L'onglet « Files changed » montre ce qui change. Nous avons fait la même modification à la main dans `kara-workflow-tests`, puis lancé `git diff`. Sortie relevée le 26 décembre 2026 (extrait) :
+
+```text
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,3 +1,3 @@
+ pytest==9.0.3
+ ruff==0.17.6
+-requests==2.32.3
++requests==2.34.2
+```
+
+Le deuxième nombre passe de 32 à 34 : c'est un changement mineur.
+
+**2. Les tests.** Le workflow de la leçon précédente se lance sur la PR, car il réagit à `pull_request`. Mais les tests de Koffi vérifient le total d'une commande, pas `requests`. Le vert ne dit rien du reste. Il essaie donc aussi son script de liens sur son PC :
+
+1. Il récupère la branche de la PR avec `git fetch`, puis `git switch`.
+2. Il lance `python -m pip install -r requirements.txt`.
+3. Il lance son script.
+
+Changer de branche change le fichier, pas le contenu de `.venv`. Avant l'étape 2, Python utilisait encore `requests` 2.32.3 ; après, 2.34.2 (relevé le 26 décembre 2026).
+
+**3. Les notes de version** (*release notes*). C'est la liste de ce qui a changé, jointe au résumé de la PR[^gh-versions]. Koffi lit celles de toutes les versions traversées, de 2.32.4 à 2.34.2. Il cherche deux choses[^requests-historique] :
+
+- La sécurité : 2.32.4 corrige la faille du `.netrc`, 2.33.0 corrige la seconde.
+- Ce qui disparaît : 2.32.5 abandonne Python 3.8, et 2.33.0 abandonne Python 3.9. Koffi utilise Python 3.14 : cela ne le gêne pas.
+
+**4. La décision.** Tests verts, script qui marche, notes sans danger : il fusionne, comme au chapitre 9. Puis il revient sur `main`, lance `git pull` et réinstalle les dépendances.
+
+Une PR de sécurité se traite de la même façon. Sa fusion marque en plus l'alerte comme résolue[^gh-pr].
+
+</Exemple>
+
+Si deux PR touchent la même ligne ou des lignes voisines, la fusion de la première peut créer un conflit. Par défaut, Dependabot refait alors la seconde à partir du nouveau `main`, par un rebase. Il arrête de le faire si la PR attend depuis 30 jours[^gh-gerer-pr].
+
+Un workflow lancé par Dependabot ne reçoit pas les secrets habituels du dépôt[^gh-actions-dependabot]. Ton workflow de tests n'en a pas besoin.
+
+<Erreur titre="Dependabot n'ouvre aucune PR">
+
+**Symptôme :** Tu as écrit `dependabot.yml`, mais aucune PR n'arrive.
+
+**Cause et correction :** Ouvre d'abord l'onglet « Insights » du dépôt, puis « Dependency Graph » et « Dependabot »[^gh-versions]. Tu y vois les familles surveillées et la date de la dernière vérification[^gh-config-versions]. Vérifie ensuite ces points dans l'ordre.
+
+1. Le contenu du fichier est faux. Relis `version: 2`, le nom de la famille, le dossier et le retrait des lignes.
+2. Le fichier est dans `.github/workflows/`. Ce n'est pas un workflow : déplace-le avec `git mv` vers `.github/dependabot.yml`.
+3. Le fichier est resté sur une branche. Fusionne-la dans `main`.
+4. Le dépôt est un fork. Dependabot n'y démarre pas seul, même si le fichier est présent. Dans ce cas seulement, retourne dans « Advanced Security » et clique sur « Enable », à droite de « Dependabot version updates »[^gh-config-versions].
+5. Tout est déjà à jour, ou la nouvelle version a moins de 3 jours. Il n'y a rien à faire.
+6. Tu as laissé une PR du robot ouverte plus de 90 jours, sans agir. Dependabot s'est mis en pause, même pour la sécurité. Fusionne ou ferme une de ses PR : il reprend[^gh-pause].
+
+</Erreur>
+
+<Erreur titre="La PR de Dependabot est rouge">
+
+**Symptôme :** Les tests échouent sur la PR, alors qu'ils passent sur `main`.
+
+**Cause :** La nouvelle version ne se comporte plus comme ton code l'attend. `main` n'est pas touchée.
+
+**Correction :** Ne fusionne pas. Lis l'étape en échec, puis les notes de version. Ensuite, deux choix :
+
+- Adapte ton code. Récupère la branche de la PR et réinstalle les dépendances, comme dans l'exemple 3. Corrige, fais un commit et pousse. Après ton commit, Dependabot ne fera plus de rebase sur cette PR[^gh-gerer-pr].
+- Écarte une version majeure. Écris `@dependabot ignore this major version` en commentaire. Le robot ferme la PR et ne propose plus cette version majeure. Pour revenir en arrière, rouvre la PR ou passe toi-même à cette version[^gh-commandes]. N'ignore pas ainsi une mise à jour de sécurité : la faille resterait chez toi.
+
+</Erreur>
+
+<MiniExercice id="dependabot-1">
+
+Aïcha trouve quatre PR de Dependabot. Les noms et les numéros sont inventés. Pour chacune, dis le type de changement, puis ce qu'elle fait en premier.
+
+1. `karite-dates` 1.4.2 → 1.4.3, tests verts.
+2. `karite-pdf` 3.8.0 → 4.0.0, tests verts.
+3. `karite-web` 2.5.1 → 2.6.0, tests rouges.
+4. `karite-mail` 0.3.0 → 0.4.0, tests verts.
+
+<Solution>
+
+1. Correctif. Elle parcourt les notes de version, puis fusionne.
+2. Majeur. Le vert ne suffit pas : elle lit les notes de version et cherche ce qui a été retiré.
+3. Mineur, mais rouge. Elle ne fusionne pas et lit l'étape en échec.
+4. Mineur en apparence. Le premier nombre est 0 : tout peut changer. Elle la traite comme la deuxième.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="dependabot-2">
+
+Fatou, à Thiès, a un dépôt sans aucun workflow. Son fichier de dépendances est `outils/requirements.txt`. Elle veut une vérification par mois (`"monthly"`). Elle a écrit ceci dans `.github/workflows/dependabot.yml` :
+
+```yaml
+updates:
+  - package-ecosystem: "requirements"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+```
+
+Trouve les cinq corrections à faire, puis écris le bon fichier dans `kara-workflow-tests`, sur une nouvelle branche `essai-fatou`. Fais un commit, puis reviens sur `ajoute-dependabot`.
+
+<Solution>
+
+Le fichier se range dans `.github/`, pas dans `.github/workflows/`. La ligne `version: 2` manque. La famille s'appelle `"pip"`. Le dossier est `"/outils"`. Le rythme est `"monthly"`.
+
+```yaml title=".github/dependabot.yml"
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/outils"
+    schedule:
+      interval: "monthly"
+```
+
+Sans workflow, il n'y a aucune action à surveiller. Les commandes :
+
+```bash
+git switch -c essai-fatou
+nano .github/dependabot.yml
+git add .github/dependabot.yml
+git commit -m "Fichier de Fatou"
+git switch ajoute-dependabot
+```
+
+Le commit compte : sans lui, ta modification te suivrait sur l'autre branche.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une version épinglée garde ses failles : épingle, puis mets à jour en vérifiant.
+- Dependabot a trois fonctions : avertir d'une faille, la corriger par une PR, et suivre les nouvelles versions.
+- `.github/dependabot.yml`, sur `main`, règle les mises à jour de version : la famille, le dossier et le rythme.
+- Avant de fusionner : le type de changement, les tests verts, les notes de version. Le vert ne vaut que pour ce qui est testé.
+- Une PR rouge ne se fusionne pas. Une PR oubliée plus de 90 jours peut mettre le robot en pause.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **Dependabot** | — | Robot de GitHub qui signale les dépendances à risque et ouvre des pull requests pour les mettre à jour | « di-pènn-da-bott » |
+| **faille de sécurité** | *vulnerability* | Défaut d'un logiciel qu'une personne malveillante peut exploiter | « veul-neu-ra-bi-li-ti » |
+| **gestion sémantique de version** | *semantic versioning*, SemVer | Numéros `MAJEUR.MINEUR.CORRECTIF` qui annoncent le risque d'une mise à jour | « sèm-vèr » |
+
+</Vocabulaire>
+
+[^avis-requests]: GitHub Advisory Database, [« Requests vulnerable to .netrc credentials leak via malicious URLs · CVE-2024-47081 · GitHub Advisory Database · GitHub »](https://github.com/advisories/GHSA-9hjg-9r4m-mvj7) (anglais), consultée le 26 décembre 2026.
+[^pip-repetable]: Python Packaging Authority (PyPA), [« Repeatable Installs - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/topics/repeatable-installs/) (anglais), consultée le 18 décembre 2026.
+[^gh-alertes]: GitHub, [« Dependabot alerts »](https://docs.github.com/en/code-security/dependabot/dependabot-alerts/about-dependabot-alerts) (anglais), consultée le 26 décembre 2026.
+[^pip-list]: Python Packaging Authority (PyPA), [« pip list - pip documentation v26.3.1 »](https://pip.pypa.io/en/stable/cli/pip_list/) (anglais), consultée le 18 décembre 2026.
+[^gh-demarrage]: GitHub, [« Dependabot quickstart guide »](https://docs.github.com/en/code-security/getting-started/dependabot-quickstart-guide) (anglais), consultée le 26 décembre 2026.
+[^gh-securite]: GitHub, [« Dependabot security updates »](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-security-updates) (anglais), consultée le 26 décembre 2026.
+[^gh-versions]: GitHub, [« Dependabot version updates »](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/about-dependabot-version-updates) (anglais), consultée le 26 décembre 2026.
+[^avis-requests-zip]: GitHub Advisory Database, [« Requests has Insecure Temp File Reuse in its extract_zipped_paths() utility function · CVE-2026-25645 »](https://github.com/advisories/GHSA-gc5v-m9x4-r6x2) (anglais), consultée le 26 décembre 2026.
+[^gh-config-versions]: GitHub, [« Configuring Dependabot version updates »](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuring-dependabot-version-updates) (anglais), consultée le 26 décembre 2026.
+[^gh-fichier]: GitHub, [« About the dependabot.yml file »](https://docs.github.com/en/code-security/concepts/supply-chain-security/about-the-dependabot-yml-file) (anglais), consultée le 26 décembre 2026.
+[^gh-ecosystemes]: GitHub, [« Dependabot supported ecosystems and repositories »](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories) (anglais), consultée le 26 décembre 2026.
+[^gh-options]: GitHub, [« Dependabot options reference »](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference) (anglais), consultée le 26 décembre 2026.
+[^gh-pr]: GitHub, [« Dependabot pull requests »](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-pull-requests) (anglais), consultée le 26 décembre 2026.
+[^semver]: Tom Preston-Werner (semver.org), [« Gestion sémantique de version 2.0.0 | Semantic Versioning »](https://semver.org/lang/fr/) (français), consultée le 26 décembre 2026.
+[^gh-gerer-pr]: GitHub, [« Managing pull requests for dependency updates »](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/manage-dependabot-prs) (anglais), consultée le 26 décembre 2026.
+[^requests-historique]: Projet Requests, [« Community Updates — Requests 2.34.2 documentation »](https://requests.readthedocs.io/en/latest/community/updates/) (anglais), consultée le 26 décembre 2026.
+[^gh-actions-dependabot]: GitHub, [« Troubleshooting Dependabot on GitHub Actions »](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-on-actions) (anglais), consultée le 26 décembre 2026.
+[^gh-pause]: GitHub, [« Dependabot update pull requests no longer generated »](https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-updates-stopped) (anglais), consultée le 26 décembre 2026.
+[^gh-commandes]: GitHub, [« Dependabot pull request comment commands »](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-pull-request-comment-commands) (anglais), consultée le 26 décembre 2026.

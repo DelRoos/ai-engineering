@@ -87,6 +87,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | ABC (l', f.) | A | *Abstract Base Class* | Abréviation usuelle de classe de base abstraite en Python (`abc.ABC`) | « a-bé-cé » | 0.1 |
 | action de nettoyage (l', f.) | B | *clean-up action* | Opération placée dans `finally` (ou gérée par `with`) pour libérer une ressource ou remettre un état au propre à la fin d'un traitement | — | 0.1 |
 | accumulateur (l', m.) | B | *accumulator* | Variable initialisée avant une boucle et mise à jour à chaque tour pour construire un résultat progressif (somme, produit, texte) | — | 0.1 |
+| action (l', f.) | A | — | Dans GitHub Actions, bloc réutilisable qu'un step appelle avec `uses` (`actions/checkout@v7`) | « ak-cheun » | 0.2 |
 | adresse noreply (l', f.) | A | *noreply email address* | Adresse fournie par GitHub (`ID+USERNAME@users.noreply.github.com`) à mettre dans `git config user.email` pour que tes commits ne montrent pas ta vraie adresse | « no-ri-plaï » | 0.2 |
 | affectation (l', f.) | B | *assignment* | Opération qui associe un nom de variable à une valeur en mémoire avec le signe `=` | — | 0.1 |
 | affectation augmentée (l', f.) | B | *augmented assignment* | Raccourci qui combine une opération et une affectation sur la même variable (`+=`, `-=`, `*=`) | — | 0.1 |
@@ -130,6 +131,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | branche (la) | B | *branch* | Pointeur léger et déplaçable vers un commit, qui fait avancer une ligne de travail sans toucher aux autres branches | — | 0.2 |
 | branche amont (la) | B | *upstream branch*, *upstream* ; branche suivie | Branche distante (comme `origin/main`) reliée à une branche locale ; cible par défaut de `git pull` et `git push` sans argument, réglée par `git clone` ou `git push -u`. À ne pas confondre avec le remote nommé `upstream` | « eup-strim » | 0.2 |
 | branche de suivi à distance (la) | B | *remote-tracking branch* | Étiquette locale (`origin/main`) qui montre où était une branche du dépôt distant au dernier échange réseau ; Git la déplace lui-même (`git fetch`, `git pull`, `git push`), on n'y fait pas de commit | — | 0.2 |
+| branche protégée (la) | B | *protected branch* | Branche sur laquelle GitHub refuse un push ou une fusion tant que les conditions choisies (pull request, contrôle vert…) ne sont pas remplies | « pro-tèk-tid brannch » | 0.2 |
 | break (le) | A | — | Mot-clé Python qui interrompt immédiatement la boucle `for` ou `while` englobante la plus proche | « brèk » | 0.1 |
 | bug (le) | A | bogue | Erreur dans un programme | « beug » | 0.1 |
 | build (le) | A | — | Étape qui prépare le code pour qu'il puisse être lancé ou livré. Pour le numéro de version de Windows, voir « build de Windows » | « bild » | 0.2 |
@@ -142,6 +144,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | chaînage d'exceptions (le) | B | *exception chaining* | Mécanisme par lequel Python relie une nouvelle exception à l'erreur précédente via `__context__` (implicite) ou `__cause__` (`raise ... from err`), ou masque l'affichage du contexte (`raise ... from None`) | — | 0.1 |
 | champ (le) | B | *field* | Dans une dataclass, variable de classe dotée d'un type hint qui devient un attribut géré par `@dataclass` ; dans un fichier texte (`cut`, `awk`), morceau d'une ligne découpée selon un séparateur (`$1`, `$2`…) | — | 0.1 |
 | cherry-pick (le) | A | picorage, sélection de commit | Commande Git (`git cherry-pick <hash>`) qui reprend le changement d'un commit précis et l'enregistre comme un nouveau commit, avec un nouveau hash, sur la branche courante | « tché-ri pik » | 0.2 |
+| CI (la) | A | intégration continue, *continuous integration* | Habitude d'envoyer souvent son code dans un dépôt partagé et de le vérifier automatiquement à chaque envoi | « si-aï » | 0.2 |
 | classe (la) | B | *class* | Modèle qui définit un nouveau type d'objet en Python en regroupant ses données et ses méthodes | — | 0.1 |
 | classe abstraite (la) | B | *abstract class*, *abstract base class*, `ABC` | Modèle incomplet héritant de `abc.ABC` qui définit un contrat de méthodes obligatoires et ne peut pas être instancié tant qu'il reste au moins une méthode abstraite non redéfinie | — | 0.1 |
 | classe parente (la) | B | *parent class*, *base class* | Classe dont une autre classe hérite des attributs et des méthodes | — | 0.1 |
@@ -203,6 +206,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | Counter (le) | A | compteur (`collections.Counter`) | Sous-classe de dictionnaire du module `collections` qui compte les occurrences d'objets hachables et renvoie `0` pour toute clé absente | « kaoun-teur » | 0.1 |
 | court-circuit (le) | B | *short-circuit* | Évaluation paresseuse de `and` et `or` : Python s'arrête dès que le premier opérande suffit à déterminer le résultat | — | 0.1 |
 | `CSV` (le) | A | *Comma-Separated Values* | Format de fichier texte qui stocke un tableau dont les colonnes sont séparées par un caractère (virgule ou point-virgule) | « cé-èss-vé » | 0.1 |
+| Dependabot | A | — | Robot de GitHub qui signale les dépendances à risque et ouvre des pull requests pour les mettre à jour | « di-pènn-da-bott » | 0.2 |
 | DVCS (le) | A | *Distributed Version Control System* | Gestionnaire de versions distribué (comme Git) où chaque PC garde une copie complète du dépôt | « dé-vé-cé-ès » | 0.2 |
 | `EAFP` | A | *Easier to Ask for Forgiveness than Permission* | Style Python consistant à exécuter directement une opération et à attraper l'exception (`try` / `except`) si elle échoue | « i-a-èf-pi » | 0.1 |
 | early return (l', m.) | A | retour anticipé | Technique qui consiste à quitter tôt une fonction avec `return` dès qu'une condition particulière ou d'erreur est vérifiée, afin d'éviter les blocs imbriqués | « eur-li ri-teurne » | 0.1 |
@@ -246,6 +250,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | flux (le) | B | *stream* | Suite de données traitées élément par élément au fil de l'eau, sans tout charger en mémoire | — | 0.1 |
 | f-string (la) | A | *formatted string literal* | Chaîne préfixée par `f` ou `F` qui insère directement des expressions Python entre accolades `{...}` | « èf-string » | 0.1 |
 | éditeur de code (l', m.) | B | *code editor* | Programme fait pour écrire du code : couleurs, parenthèses, indentation (VS Code) | — | 0.0 |
+| event (l', m.) | A | événement, déclencheur | Dans GitHub Actions, activité du dépôt (un push, une pull request) qui lance un workflow, écrite sous `on:` | « i-vènt » | 0.2 |
+| faille de sécurité (la) | B | *vulnerability* | Défaut d'un logiciel qu'une personne malveillante peut exploiter | « veul-neu-ra-bi-li-ti » | 0.2 |
 | fonction (la) | B | *function* | Bloc de code nommé qu'on peut appeler plusieurs fois | — | 0.1 |
 | fonction anonyme (la) | B | *anonymous function* | Petite fonction sans nom définie en une seule expression avec `lambda`, souvent passée en argument | — | 0.1 |
 | fonction d'ordre supérieur (la) | B | *higher-order function* | Fonction qui reçoit une autre fonction en paramètre ou renvoie une fonction en résultat | — | 0.1 |
@@ -263,9 +269,12 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | framework (le) | A | cadriciel (rare) | Ensemble d'outils qui impose une structure pour construire une application | « frème-weurk » | 4.2 |
 | garde (la) | B | *guard* | Condition `if` placée après un motif dans un `case` pour affiner la correspondance | — | 0.1 |
 | gestion de version (la) | B | *version control*, VCS | Enregistrement de l'évolution des fichiers pour revenir à une version antérieure (Git) | — | 0.0 |
+| gestion sémantique de version (la) | B | *semantic versioning*, SemVer | Convention de numéros `MAJEUR.MINEUR.CORRECTIF` qui annonce le risque d'une mise à jour | « sèm-vèr » | 0.2 |
 | Git | A | — | Outil libre de gestion de version : il garde l'historique du code et sert à récupérer la formation | « guit » | 0.0 |
 | GitHub Discussions | A | — | Forum collaboratif intégré à un dépôt GitHub pour poser des questions et partager des solutions | « guit-heub dis-keu-cheunz » | 0.0 |
 | `getter` (le) | A | accesseur, fonction de lecture | Méthode décorée par `@property` appelée automatiquement lors de la lecture d'un attribut | « gué-teur » | 0.1 |
+| GitHub Actions | A | — | Service de GitHub qui exécute des workflows quand un event se produit dans un dépôt | « guit-heub ak-cheunz » | 0.2 |
+| GitHub Pages | A | Pages | Service de GitHub qui publie en site statique les fichiers d'un dépôt, à l'adresse `https://<compte>.github.io/<depot>/` | « guit-heub pè-djiz » | 0.2 |
 | `glob` | A | *glob pattern*, motif glob | Langage de motifs utilisant des jokers (comme `*`) pour filtrer des noms de fichiers ou de dossiers | « glob » | 0.1 |
 | globbing (le) | A | *filename expansion*, expansion des noms de fichiers | Remplacement automatique d'un motif avec jokers (`*.md`) par les noms de fichiers correspondants par le shell | « glo-bing » | 0.2 |
 | `grep` | A | — | Commande du terminal qui filtre les lignes d'un fichier ou d'un flux selon un motif | « grèp » | 0.2 |
@@ -303,6 +312,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | itérable (l', m.) | B | *iterable* | Objet capable de fournir ses éléments un par un dans une boucle `for` (chaîne, liste, tuple, `range`) | — | 0.1 |
 | itérateur (l', m.) | B | *iterator* | Objet qui produit les éléments d'un flux un par un à la demande et s'épuise après un seul parcours | — | 0.1 |
 | itération (l', f.) | B | *iteration* | Un tour complet d'exécution du bloc d'une boucle, pour un élément donné | — | 0.1 |
+| job (le) | A | — | Dans GitHub Actions, groupe de steps exécutés sur le même runner. À ne pas confondre avec les tâches du shell affichées par `jobs` | « djob » | 0.2 |
 | joker (le) | B | *wildcard* | Caractère spécial (`*`, `?`, `[...]`) utilisé dans le shell pour représenter un ou plusieurs caractères dans un nom de fichier | — | 0.2 |
 | `JSON` | A | *JavaScript Object Notation* | Format texte structuré qui représente des données sous forme d'objets `{...}` et de tableaux `[...]` | « dji-zone » | 0.2 |
 | key (la), clé de tri | A | *key function*, clé de tri | Fonction passée en argument à `sorted()` (ou `.sort()`) pour calculer la valeur sur laquelle comparer chaque élément (`key=len`, `key=str.lower`) | « ki » | 0.1 |
@@ -410,6 +420,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `PYTHONPATH` | A | — | Variable d'environnement qui ajoute des dossiers à `sys.path` après le dossier de départ | « païe-tone-pass » | 0.1 |
 | pull request (la) | A | PR | Demande d'intégrer une branche (`compare`) dans une autre (`base`), avec discussion et relecture avant la fusion | « poul ri-kouest » | 0.2 |
 | push (le) | A | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » | 0.2 |
+| push protection (la) | A | — | Protection de GitHub qui bloque un push quand elle y reconnaît un secret ; active par défaut pour les dépôts publics | « pouch pro-tèk-cheune » | 0.2 |
 | quantile (le) | B | *quantile* | Valeur seuil qui découpe une série ordonnée en intervalles de même probabilité (comme les quartiles avec `quantiles(data, n=4)`) | — | 0.1 |
 | `quantize` | A | — | Méthode d'un objet `Decimal` qui l'arrondit à un exposant fixe défini par un modèle (par exemple `Decimal("0.01")`) selon un mode d'arrondi donné | « kouane-taïz » | 0.1 |
 | quantificateur (le) | B | *quantifier* | Symbole placé après un élément d'une regex (`*`, `+`, `?`, `{m,n}`) pour préciser son nombre de répétitions | — | 0.1 |
@@ -436,6 +447,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | return (le) | A | — | Mot-clé Python qui évalue une expression, quitte immédiatement la fonction en cours et transmet la valeur obtenue au code appelant | « ri-teurne » | 0.1 |
 | revert (le) | A | annulation par commit inverse | Commande Git (`git revert`) qui annule un commit passé en créant un nouveau commit inverse, sans réécrire l'historique | « ri-veurt » | 0.2 |
 | ruff | A | — | Linter Python rapide qui repère les erreurs de style et les règles enfreintes (`ruff check`) | « reuf » | 0.0 |
+| runner (le) | A | exécuteur | Machine qui exécute les jobs d'un workflow ; GitHub en prête une neuve à chaque job | « reu-neur » | 0.2 |
 | RuntimeError (la) | A | erreur d'exécution | Exception levée par Python quand une erreur survient pendant l'exécution d'une opération impossible, par exemple modifier la taille d'un dictionnaire pendant son parcours | « reune-taïm-è-reur » | 0.1 |
 | saisie utilisateur (la) | B | *user input* | Donnée tapée au clavier par la personne qui utilise le programme, lue avec `input()` | — | 0.1 |
 | saut de ligne (le) | B | *newline* | Caractère invisible qui fait passer à la ligne suivante ; `print` en ajoute un à la fin | « niou-laïne » | 0.1 |
@@ -450,6 +462,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `setter` (le) | A | mutateur, fonction d'écriture | Méthode décorée par `@nom.setter` appelée automatiquement lors de l'affectation d'un attribut pour valider ou transformer la valeur | « sé-teur » | 0.1 |
 | signature (la) | B | *signature* | Liste officielle du nom d'une fonction, de ses paramètres et de leurs valeurs par défaut | — | 0.1 |
 | singleton (le) | A | — | Objet dont il n'existe qu'une seule instance en mémoire dans tout le programme (`None`) | « sin-gle-tonne » | 0.1 |
+| site statique (le) | B | *static site* | Site fait de fichiers prêts d'avance (HTML, images), envoyés tels quels à tous les visiteurs, sans programme exécuté à chaque visite | « sta-tik saït » | 0.2 |
 | `site-packages` (le) | A | — | Dossier d'un environnement Python (ou d'un `.venv`) où `pip` installe les packages tiers | « saït-pa-ki-djiz » | 0.1 |
 | slicing (le) | A | découpage par tranches | Extraction d'une partie d'une séquence (`liste[debut:fin:pas]`) qui renvoie une nouvelle séquence | « slaï-sing » | 0.1 |
 | snake_case (le) | A | — | Convention de nommage PEP 8 en minuscules avec des tirets bas entre les mots (`unit_price`) | « snèïk-kèïss » | 0.1 |
@@ -461,9 +474,11 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | squash (le) | A | — | Réunir plusieurs commits en un seul ; sur GitHub, « Squash and merge » réunit les commits d'une pull request en un seul commit sur la branche de base | « skouach » | 0.2 |
 | `src layout` (le) | A | — | Organisation de projet qui place les packages Python importables dans un sous-dossier `src/` séparé de la racine pour éviter les imports accidentels depuis le dossier courant | « ès-èr-cé lè-aout » | 0.1 |
 | stash (le) | A | remisage, remise (Pro Git en français) ; *stash entry* : entrée du stash | Pile où Git met de côté les modifications des fichiers suivis non enregistrées dans un commit (`git stash push`), pour les réappliquer plus tard (`git stash pop`, `git stash apply`) | « stach » | 0.2 |
+| status check (le) | A | contrôle, *check* | Résultat d'un contrôle automatique (job de GitHub Actions, par exemple) attaché à un commit ; on peut l'exiger avant une fusion | « sta-teuss tchèk » | 0.2 |
 | `stderr` | A | *standard error* | Flux de sortie réservé aux messages d'erreur et diagnostics (`sys.stderr`), séparé de la sortie normale (`sys.stdout`) | « ès-té-dé-è-reur » | 0.1 |
 | `stdin` | A | *standard input*, entrée standard | Flux d'entrée par défaut d'un programme (descripteur `0`), relié au clavier | « ès-té-dé-inn » | 0.2 |
 | `stdout` | A | *standard output*, sortie standard | Flux de sortie normale d'un programme (descripteur `1`), relié à l'écran | « ès-té-dé-aout » | 0.2 |
+| step (le) | A | étape | Élément d'un job, exécuté dans l'ordre : une commande (`run`) ou une action (`uses`) | « stèp » | 0.2 |
 | StopIteration (la) | A | — | Exception levée par un itérateur lorsqu'il n'a plus d'élément à fournir | « stop i-té-ré-cheune » | 0.1 |
 | str | A | — | Type des chaînes de caractères (texte) en Python, immuables et entourées de guillemets | « ès-té-èr » | 0.1 |
 | `stream editor` (le) | A | éditeur de flux | Programme (`sed`) qui modifie un flux de texte ligne par ligne au fil de la lecture | « strim é-di-tor » | 0.2 |
@@ -519,6 +534,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | VS Code | A | Visual Studio Code | Éditeur de code gratuit de Microsoft, avec un terminal intégré et des extensions | « vi-èss code » | 0.0 |
 | vue (de dictionnaire) (la) | B | *dictionary view*, *view object* | Objet dynamique renvoyé par `keys()`, `values()` ou `items()` qui reflète en direct le contenu du dictionnaire sans le copier | — | 0.1 |
 | `with` | A | — | Mot-clé Python qui exécute un bloc de code sous le contrôle d'un context manager pour garantir le nettoyage (comme la fermeture d'un fichier) | « ouiss » | 0.1 |
+| YAML (le) | A | — | Format de texte à base de clés, de listes et de retraits par espaces, courant pour les fichiers de configuration | « ya-meul » | 0.2 |
 | workflow (le) | A | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche ; pour les branches, la règle commune d'une équipe | « weurk-flo » | 0.2 |
 | working tree (le) | A | répertoire de travail, *working directory* | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » | 0.2 |
 | wrapper (le) | A | enveloppe, fonction enveloppe | Fonction imbriquée définie à l'intérieur d'un décorateur pour encadrer l'appel de la fonction d'origine (`*args`, `**kwargs`) | « ra-peur » | 0.1 |
@@ -559,7 +575,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | substitution de commande (la) | B | *command substitution* | Syntaxe `$(commande)` qui exécute une commande et remplace l'expression par sa sortie standard | — | 0.2 |
 | word splitting (le) | A | découpage en mots | Opération par laquelle bash découpe le résultat d'une expansion non protégée sur les caractères de `$IFS` (espaces, tabulations, sauts de ligne) | « weurd spli-ting » | 0.2 |
 | backtick (le) | A | accent grave | Caractère `` ` `` utilisé en Markdown pour délimiter du code en ligne ou des blocs de code clôturés | « bak-tik » | 0.2 |
-| badge (le) | A | indicateur | Lettre (`M`, `U`, `D`) ou pastille chiffrée affichée par VS Code pour signaler l'état des fichiers Git | « badj » | 0.2 |
+| badge (le) | A | indicateur | 1. Lettre (`M`, `U`, `D`) ou pastille chiffrée affichée par VS Code pour signaler l'état des fichiers Git. 2. Sur GitHub, petite image qui dit si un workflow passe ou échoue (badge d'état, *status badge*) | « badj » | 0.2 |
 | Command Palette (la) | A | palette de commandes | Barre de recherche ouverte avec `Ctrl+Shift+P` (`Cmd+Shift+P`) pour lancer n'importe quelle action de VS Code et voir son raccourci | « ko-mand pa-lèt » | 0.2 |
 | espace de travail (l', m.) | B | *workspace* | Dossier d'un projet ouvert dans VS Code, où sont enregistrés les réglages propres au projet (`.vscode/settings.json`) | « weurk-spèïss » | 0.2 |
 | Explorer (l', m.) | A | explorateur de fichiers | Panneau latéral de VS Code qui affiche les dossiers et fichiers du projet ouvert | « èks-plo-reur » | 0.2 |
