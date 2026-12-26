@@ -194,7 +194,9 @@ def controler_page(navigateur, rapport: Rapport, captures: Path, cible: dict) ->
             rapport.bloquant("page-absente", f"{adresse} répond {reponse.status if reponse else 'rien'}", lieu)
             page.close()
             continue
-        if cible["titre"] and cible["titre"] not in page.inner_text("body"):
+        # La plateforme met des espaces insécables (typographie française) : on les compare comme des espaces.
+        texte_page = page.inner_text("body").replace("\u00a0", " ").replace("\u202f", " ")
+        if cible["titre"] and cible["titre"] not in texte_page:
             rapport.bloquant("page-inattendue", f"la page servie ne contient pas le titre « {cible['titre']} »", lieu)
             page.close()
             continue

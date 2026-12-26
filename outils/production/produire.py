@@ -736,6 +736,7 @@ def assembler(fiche: Fiche, numero: int, rapport: Rapport) -> Path | None:
         rapport.bloquant("repere-absent", "le repère {/* NOTIONS */} manque dans cadre.mdx")
         return None
     motif_def = re.compile(r"^\[\^([^\]\s]+)\]:.*$", re.M)
+    motif_vocabulaire = re.compile(r"\n*^<Vocabulaire>.*?^</Vocabulaire>[ \t]*\n*", re.M | re.S)
     definitions: dict[str, str] = {}
 
     def extraire(texte: str, origine: str) -> str:
@@ -752,7 +753,9 @@ def assembler(fiche: Fiche, numero: int, rapport: Rapport) -> Path | None:
         if not f.exists():
             rapport.bloquant("lecon-absente", f"la leçon « {n.id} » n'est pas écrite")
             continue
-        blocs.append(extraire(f.read_text(encoding="utf-8"), n.id))
+        # Le cadre porte le seul <Vocabulaire> du chapitre : celui de chaque leçon est retiré.
+        lecon = motif_vocabulaire.sub("\n\n", extraire(f.read_text(encoding="utf-8"), n.id)).strip()
+        blocs.append(lecon)
     corps = extraire(cadre, "cadre.mdx").replace("{/* NOTIONS */}", "\n\n".join(blocs))
     texte = corps.rstrip() + "\n\n" + "\n\n".join(definitions.values()) + "\n"
     cible = fiche.module / "cours" / f"{fiche.chapitre(numero).slug}.mdx"
