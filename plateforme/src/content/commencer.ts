@@ -220,11 +220,12 @@ export const consolidations: Record<number, string> = {
 /** Nombre de modules d'une étape, capstone non compris. */
 export const countModules = (etape: Etape) => etape.modules.filter((m) => !m.capstone).length;
 
-/** Partie du parcours sans fiche de module : modules transversaux et spécialisations. */
-export type Complement = { slug: string; label: string; title: string; intro: string; modules: Module[] };
+/** Modules transversaux et spécialisations. `n` : numéro du dossier (10-transversaux, 11-specialisations). */
+export type Complement = { n: number; slug: string; label: string; title: string; intro: string; modules: Module[] };
 
 export const complements: Complement[] = [
   {
+    n: 10,
     slug: "transversaux",
     label: "Tout au long du parcours",
     title: "Modules transversaux",
@@ -237,6 +238,7 @@ export const complements: Complement[] = [
     ],
   },
   {
+    n: 11,
     slug: "specialisation",
     label: "Après l'étape 4",
     title: "Spécialisation",

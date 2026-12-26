@@ -2,7 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
-import { etapes, grandesSections } from "@/content/commencer";
+import { complements, etapes, grandesSections } from "@/content/commencer";
 import { ETAPES } from "./content";
 import { slugify } from "./slug";
 import { typo } from "./typo";
@@ -41,7 +41,8 @@ export type Fiche = {
   slug: string;
   /** Dossier dans le dépôt, depuis sa racine : « 00-fondations/01-python ». */
   folder: string;
-  etape: { n: number; title: string };
+  /** `anchor` : section de la page « Par où commencer » qui liste le module. */
+  etape: { n: number; title: string; anchor: string };
   title: string;
   promise: string;
   skipQuestion: string;
@@ -181,7 +182,10 @@ function bullet(section: string | undefined, label: string): string | null {
   return m ? m[1].trim() : null;
 }
 
-const toutesEtapes = [...etapes, ...grandesSections];
+const toutesEtapes = [
+  ...[...etapes, ...grandesSections].map((e) => ({ ...e, anchor: `etape-${e.n}` })),
+  ...complements.map((c) => ({ n: c.n, title: c.title, project: "", modules: c.modules, anchor: c.slug })),
+];
 const allModules = toutesEtapes.flatMap((e) => e.modules.map((m) => ({ ...m, etape: e })));
 
 function readFiche(file: string, folder: string, etapeN: number): Fiche {
@@ -296,7 +300,7 @@ function readFiche(file: string, folder: string, etapeN: number): Fiche {
     id,
     slug,
     folder,
-    etape: { n: etape.n, title: etape.title },
+    etape: { n: etape.n, title: etape.title, anchor: etape.anchor },
     title: typo(need("titre")),
     promise: typo(need("promesse")),
     skipQuestion: typo(need("question_saut")),
@@ -322,7 +326,7 @@ let cache: Fiche[] | null = null;
 export function getFiches(): Fiche[] {
   if (cache) return cache;
   const fiches: Fiche[] = [];
-  // Les 7 étapes du parcours (0 à 6), puis les grandes sections : collecte (7), no code (8), grands projets (9).
+  // Les 7 étapes du parcours (0 à 6), les grandes sections (7 à 9), puis les transversaux (10) et les spécialisations (11).
   [...ETAPES.map((e) => e.dir), ...SECTIONS_DIRS].forEach((dir, n) => {
     const root = path.join(REPO_ROOT, dir);
     if (!fs.existsSync(root)) return;
@@ -344,7 +348,7 @@ export function getFiches(): Fiche[] {
   return fiches;
 }
 
-const SECTIONS_DIRS = ["07-collecte-automatisation", "08-automatisation-no-code", "09-projets"];
+const SECTIONS_DIRS = ["07-collecte-automatisation", "08-automatisation-no-code", "09-projets", "10-transversaux", "11-specialisations"];
 
 function resolveLecon(fiches: Fiche[], ref: string, where: string): LeconRef {
   const fail = (msg: string): never => {

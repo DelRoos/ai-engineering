@@ -120,22 +120,7 @@ export default function CommencerPage() {
                         >
                           <span className="font-display text-lg font-bold text-accent-1 tabular-nums">{m.id}</span>
                           <div>
-                            {slugOf(m.id) ? (
-                              <h3 className="text-lg font-semibold">
-                                <Link
-                                  href={`/modules/${slugOf(m.id)}`}
-                                  className="group inline-flex items-center gap-2 text-fg transition-colors duration-200 hover:text-accent-1"
-                                >
-                                  {m.title}
-                                  <ArrowRight
-                                    className="size-4 text-accent transition-transform duration-200 group-hover:translate-x-1"
-                                    aria-hidden="true"
-                                  />
-                                </Link>
-                              </h3>
-                            ) : (
-                              <h3 className="text-lg font-semibold text-fg">{m.title}</h3>
-                            )}
+                            <ModuleTitle id={m.id} title={m.title} />
                             <p className="mt-1 leading-relaxed text-fg-muted">{m.content}</p>
                           </div>
                         </li>
@@ -170,7 +155,27 @@ export default function CommencerPage() {
   );
 }
 
-/** Modules transversaux et spécialisations : une liste simple, sans page de module. */
+/** Titre d'un module, avec un lien vers sa page dès que sa fiche existe. */
+function ModuleTitle({ id, title }: { id: string; title: string }) {
+  const slug = slugOf(id);
+  if (!slug) return <h3 className="text-lg font-semibold text-fg">{title}</h3>;
+  return (
+    <h3 className="text-lg font-semibold">
+      <Link
+        href={`/modules/${slug}`}
+        className="group inline-flex items-center gap-2 text-fg transition-colors duration-200 hover:text-accent-1"
+      >
+        {title}
+        <ArrowRight
+          className="size-4 text-accent transition-transform duration-200 group-hover:translate-x-1"
+          aria-hidden="true"
+        />
+      </Link>
+    </h3>
+  );
+}
+
+/** Modules transversaux et spécialisations. */
 function ComplementSection({ complement: c }: { complement: Complement }) {
   return (
     <section id={c.slug} aria-labelledby={`titre-${c.slug}`} className="scroll-mt-24 pt-14">
@@ -189,7 +194,7 @@ function ComplementSection({ complement: c }: { complement: Complement }) {
           >
             <span className="font-display text-lg font-bold text-accent-1">{m.id}</span>
             <div>
-              <h3 className="text-lg font-semibold text-fg">{m.title}</h3>
+              <ModuleTitle id={m.id} title={m.title} />
               <p className="mt-1 leading-relaxed text-fg-muted">{m.content}</p>
             </div>
           </li>

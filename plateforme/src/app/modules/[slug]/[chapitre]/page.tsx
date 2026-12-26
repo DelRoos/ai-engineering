@@ -38,6 +38,7 @@ export default async function ChapitrePage({ params }: PageProps<"/modules/[slug
   const { fiche: m, chapitre: c, prev, next } = found;
   const objectives = chapterObjectives(m, c);
   const isProjet = m.nature === "projets";
+  const isInstallation = m.id === "0.0";
   const applications = isProjet ? [] : projectsUsingChapter(m, c);
   const cours = isProjet ? undefined : getCourseChapter(m.id, c.n);
 
@@ -102,7 +103,7 @@ export default async function ChapitrePage({ params }: PageProps<"/modules/[slug
                 <li>
                   <span className="text-3xl font-bold tracking-tight text-fg">{c.exercises}</span>
                   <span className="ml-1.5 text-fg-muted">
-                    {m.hasQcm ? plural(c.exercises, "exercice", "exercices") : plural(c.exercises, "vérification", "vérifications")}
+                    {!isInstallation ? plural(c.exercises, "exercice", "exercices") : plural(c.exercises, "vérification", "vérifications")}
                   </span>
                 </li>
               )}
@@ -197,17 +198,19 @@ export default async function ChapitrePage({ params }: PageProps<"/modules/[slug
                   <article className="rounded-3xl border border-line bg-surface p-6 sm:p-7">
                     <FlaskConical className="size-7 text-accent" strokeWidth={1.75} aria-hidden="true" />
                     <h2 id="titre-pratiquer" className="mt-5 text-xl font-bold text-fg">
-                      {m.hasQcm
+                      {!isInstallation
                         ? `Puis ${c.exercises} ${plural(c.exercises, "exercice", "exercices")} sur ton PC`
                         : "Puis la vérification de ton installation"}
                     </h2>
                     <p className="mt-2 leading-relaxed text-fg-muted">
-                      {m.hasQcm
-                        ? "Ils sont corrigés automatiquement par des tests, et chacun a des indices à dévoiler un par un si tu bloques."
+                      {!isInstallation
+                        ? !m.hasQcm
+                          ? "Le code est vérifié par des tests, les autres livrables par la grille de l'agent correcteur. Chaque exercice a des indices à dévoiler un par un si tu bloques."
+                          : "Ils sont corrigés automatiquement par des tests, et chacun a des indices à dévoiler un par un si tu bloques."
                         : "Ouvre l’énoncé dans exercices/01-verification-installation. Lance le diagnostic et complète observations.txt avant la vérification."}
                     </p>
                     <p className="mt-5 mb-2 text-sm text-fg-subtle">
-                      {m.hasQcm ? "Pour vérifier tes exercices :" : "Pour lancer la vérification :"}
+                      {isInstallation ? "Pour lancer la vérification :" : "Pour vérifier tes exercices :"}
                     </p>
                     <CopyCommand command={`python outils/check.py ${m.folder} --chapitre ${c.n}`} />
                     {c.quizReady && (

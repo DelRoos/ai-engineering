@@ -437,6 +437,29 @@ Même méthode en parallèle. Traces dans `fabrication/00-fondations/02-outils/1
 - **Outil** : `outils/contenu.py` ignore les images montrées dans du code (accord du mainteneur), avec un test.
 - **Consignes** : défauts 25 à 28 de `redaction.md`, ajouts dans `exercice.md` et `qcm.md`.
 
+## Les 17 fiches manquantes : écrites et relues (26 décembre 2026), à valider par le mainteneur
+
+Demande du mainteneur : créer toutes les fiches manquantes pour que chaque titre de `/commencer` soit cliquable. Tous les modules du programme ont maintenant une fiche.
+
+- **Fiches** : 2.6, 3.12, 3.13, 5.4, 5.5, 5.6, 6.1, 6.4, T.1 à T.4 (`10-transversaux/`), tracks A à E (`11-specialisations/`). Chacune a été relue par un `relecteur-expert` indépendant, puis corrigée par son auteur. Liens vérifiés ; `contenu.py` 0 bloquant.
+- **État** : `statut: brouillon`, case 1 du circuit non cochée. Aucune production (exercices, leçons) ne commence avant la validation du mainteneur.
+- **Rien n'a été exécuté** : mémoire, durées et tailles sont des valeurs visées ou lues sur des pages, à mesurer à l'étape 2.
+- **Plateforme** : `fiches.ts` lit `10-transversaux` et `11-specialisations` ; T et A à E ont un lien ; 6.1, T et A à E n'ont pas de QCM de module. Contrôlé sur un build complet : 108 modules cliquables, aucun lien mort, rien ne déborde sur téléphone. Le serveur `npm run dev` garde les fiches en mémoire : le relancer après l'ajout d'une fiche.
+
+Décisions à prendre par le mainteneur (le détail est dans « Points à vérifier » de chaque fiche) :
+
+1. **Track B** : le SLO « P95 < 500 ms » vise-t-il la réponse entière (lecture retenue) ou le premier token ?
+2. **Track C** : il demande 5.1, 5.4 et 5.5, alors que le programme ouvre les tracks après l'étape 4.
+3. **T.1** : la contribution majeure de la consolidation 2 compte-t-elle pour l'étape 4 ? Le correctif du projet 5 compte-t-il pour l'étape 5 ?
+4. **T.2** : le programme utilise `reviews/` pour les relectures écrites par l'apprenant et pour les revues humaines reçues.
+5. **T.3** : nombre de synthèses et de présentations demandées (minimum proposé dans la fiche).
+6. **5.4 et 5.5** : le mini-projet qui permet de sauter ces modules n'est pas décrit dans le programme.
+7. **6.1** : si l'utilisateur réel abandonne, refaire deux semaines d'usage (règle ajoutée). Le README de l'étape 6 place le capstone dans `projet/`, la fiche dans `01-projet-capstone/`.
+8. **5.6** : sens de « moins de 5 % de perte » et de la quantification dans le TP.
+9. **3.12** : environ 2,1 Go de téléchargements pour l'exercice clé, sur deux semaines.
+10. **Recoupements** : 2.6 et 2.7 ; D et 5.6 ; C avec 5.4 et 5.5. Fiches 3.6 et 9.2 à relire avec la version 2026-07-28 de MCP ; 5.1 avec l'édition 2026 de l'OWASP LLM Top 10.
+11. **Glossaire** : ajouter les termes des 17 fiches avant d'écrire les cours ; trancher « modèle vision-langage » (A ou B).
+
 ## Tâche suivante
 
 1. **Mainteneur** : relire le chapitre 10 sur la plateforme, puis valider le module 0.2 (étape finale du circuit).
@@ -445,6 +468,7 @@ Même méthode en parallèle. Traces dans `fabrication/00-fondations/02-outils/1
 4. Renforcer les tests de `0.2-ex24` et `0.2-ex26` (75 % et 78 % de mutants détectés).
 5. Module suivant de l'étape 0, d'après `docs/programme.md` : fiche d'abord, à faire valider.
 6. Validation des modules 0.0 et 0.1 par le mainteneur (inchangé).
+7. Validation des 17 nouvelles fiches par le mainteneur (section ci-dessus).
 
 ## Aperçu sur la plateforme
 
@@ -464,7 +488,7 @@ Même méthode en parallèle. Traces dans `fabrication/00-fondations/02-outils/1
 - Chapitre 8 de 0.2 : sur téléphone, le titre « l'option -L » se coupe entre « - » et « L » (cosmétique, non corrigé).
 - Chapitre 6 de 0.2 : décorations `(HEAD -> main)` absentes de certaines sorties, domaine d'apparence réelle `kara-karite.tg` dans les exemples et dans l'e-mail de `ex26` (les chapitres suivants utilisent `@example.com`).
 - Module 0.1 : les sorties du cours sont celles de Python 3.14 (corrigées le 26 décembre 2026) ; sous une autre version, `contenu.py --executer` signale encore des différences. Contrôler avec Python 3.14, sans environnement virtuel pour le chapitre 19.
-- Workflow « Vérifier le contenu » (26 décembre 2026) : Python 3.14, actions en `@v7`, exercices répartis sur 8 machines en parallèle ; une étape rouge n'arrête plus les suivantes.
+- Workflow « Vérifier le contenu » (26 décembre 2026) : Python 3.14, actions en `@v7`, exercices répartis sur 8 machines en parallèle ; une étape rouge n'arrête plus les suivantes. `0.2-ex33` accepte la sortie de `git bisect` d'avant et d'après Git 2.55 (commit `21d4c8a`).
 - **Non commité** (26 décembre 2026) : les nouvelles pages de `fabrication/pages/`, qui attendent la décision de licence, et `package-lock.json` à la racine.
 - **Chapitre 10 de 0.2, points signalés et non traités :**
   - module 0.1, chapitre 19, vers la ligne 905 : « Par défaut, Ruff vérifie surtout `E` et `F` » est faux avec Ruff 0.17.6 ;

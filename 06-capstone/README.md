@@ -16,7 +16,7 @@ statut: brouillon
 | 6.1 Projet capstone | `projet/` | Cadrage, prototype, industrialisation, usage réel, itération, livraison |
 | 6.2 Produit et entrepreneuriat | `02-produit-entrepreneuriat/` | Choisir un problème (ou dire « pas besoin d'IA »), UX d'un produit d'IA, coût de revient et prix, retour sur investissement, financements et modèles économiques |
 | 6.3 Carrière | `03-carriere/` | Portfolio, anglais technique, entretiens techniques, visibilité, stratégies d'emploi, réseau |
-| 6.4 Cartographie des frontières 2026–2036 | à créer | AI for science, robotique, calcul confidentiel, AI economics, systèmes d'exploitation pour l'IA, réglementation, recherche ouverte |
+| 6.4 Cartographie des frontières 2026–2036 | `04-frontieres/` | AI for science, robotique, calcul confidentiel, AI economics, systèmes d'exploitation pour l'IA, réglementation, recherche ouverte |
 
 ## 6.1 Projet capstone (`projet/`)
 
@@ -46,4 +46,4 @@ Un script génère ta page de portfolio : étapes validées, lien vers chaque pr
 
 ## État
 
-La fiche du module 6.4 est à écrire. Les fiches des modules 6.2 et 6.3 sont écrites (`fiche.md`, statut brouillon, à valider par le mainteneur) : objectifs, chapitres et leçons. Aucun cours n'est encore rédigé. La plateforme affiche chaque fiche sur `/modules/<slug>`. Prévu aussi dans ce dossier : la liste des cas réalistes pour le capstone et le modèle de fiche de cadrage.
+Les fiches 6.1 (`01-projet-capstone/`) et 6.4 sont écrites depuis le 26 décembre 2026, à valider par le mainteneur. Les fiches des modules 6.2 et 6.3 sont écrites (`fiche.md`, statut brouillon, à valider par le mainteneur) : objectifs, chapitres et leçons. Aucun cours n'est encore rédigé. La plateforme affiche chaque fiche sur `/modules/<slug>`. Prévu aussi dans ce dossier : la liste des cas réalistes pour le capstone et le modèle de fiche de cadrage.

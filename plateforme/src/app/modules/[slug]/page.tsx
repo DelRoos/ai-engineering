@@ -50,6 +50,8 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
   const totalLessons = m.chapters.reduce((s, c) => s + c.lessons.length, 0);
   const single = m.chapters.length === 1;
   const isProjet = m.nature === "projets";
+  // 0.0 n'a qu'une vérification d'installation ; les autres modules sans QCM se valident par leurs livrables.
+  const isInstallation = m.id === "0.0";
   const lisibles = isProjet ? [] : m.chapters.filter((c) => getCourseChapter(m.id, c.n)).map((c) => c.n);
 
   const stats = isProjet
@@ -62,8 +64,8 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
     : [
     { value: String(m.chapters.length), unit: plural(m.chapters.length, "chapitre", "chapitres"), detail: "un thème chacun" },
     { value: String(totalLessons), unit: "leçons", detail: "explication, exemple, mini-exercice" },
-    m.hasQcm
-      ? { value: String(m.exerciseCount), unit: "exercices", detail: "corrigés par des tests" }
+    !isInstallation
+      ? { value: String(m.exerciseCount), unit: "exercices", detail: m.hasQcm ? "corrigés par des tests" : "tests et livrables" }
       : { value: String(m.exerciseCount), unit: plural(m.exerciseCount, "vérification", "vérifications"), detail: "automatique, en une commande" },
     m.hasQcm
       ? { value: String(m.qcm.threshold), unit: "% au QCM", detail: "tirage par chapitre" }
@@ -98,8 +100,9 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                   {m.etape.title}
                 </Link>
               ) : (
-                <Link href={`/commencer#etape-${m.etape.n}`} className="transition-colors duration-200 hover:text-fg">
-                  Étape {m.etape.n}&nbsp;: {m.etape.title}
+                <Link href={`/commencer#${m.etape.anchor}`} className="transition-colors duration-200 hover:text-fg">
+                  {m.etape.n < 10 && <>Étape {m.etape.n}&nbsp;: </>}
+                  {m.etape.title}
                 </Link>
               )}
               <ChevronRight className="size-4" aria-hidden="true" />
@@ -304,7 +307,7 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                                   <span className="flex items-center gap-1.5">
                                     <FlaskConical className="size-4" aria-hidden="true" />
                                     {c.exercises}{" "}
-                                    {m.hasQcm
+                                    {!isInstallation
                                       ? plural(c.exercises, "exercice", "exercices")
                                       : plural(c.exercises, "vérification", "vérifications")}
                                   </span>
@@ -339,8 +342,8 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                                 <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-baseline gap-x-2.5 border-t border-line pt-3 sm:grid-cols-[2.25rem_minmax(0,1fr)] sm:gap-x-3">
                                   <FlaskConical className="size-4 translate-y-0.5 text-accent" aria-hidden="true" />
                                   <span className="text-fg-muted">
-                                    {m.hasQcm
-                                      ? `Puis ${c.exercises} ${plural(c.exercises, "exercice", "exercices")} sur ton PC, ${plural(c.exercises, "corrigé", "corrigés")} par des tests`
+                                    {!isInstallation
+                                      ? `Puis ${c.exercises} ${plural(c.exercises, "exercice", "exercices")} sur ton PC${m.hasQcm ? `, ${plural(c.exercises, "corrigé", "corrigés")} par des tests` : ""}`
                                       : "Puis la vérification automatique de ton installation"}
                                   </span>
                                 </li>
@@ -399,18 +402,20 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                 <p className="mt-4 max-w-2xl leading-relaxed text-fg-muted">
                   {m.hasQcm
                     ? "Les exercices et le QCM se font dans le dépôt de la formation, sur ton ordinateur. Ils sont corrigés automatiquement."
+                    : !isInstallation
+                    ? "Ce module n'a pas de QCM. Il se valide par ses exercices et par les livrables de l'exercice clé, que tu gardes dans ton dépôt."
                     : "Ouvre exercices/01-verification-installation/ENONCE.md dans le module. Lance le diagnostic puis complète le fichier texte."}
                 </p>
                 <div className="mt-8 grid gap-4">
                   <article className="flex flex-col rounded-3xl border border-line bg-surface p-6 sm:p-7">
                     <FlaskConical className="size-7 text-accent" strokeWidth={1.75} aria-hidden="true" />
-                    <h3 className="mt-5 text-xl font-bold text-fg">{m.hasQcm ? "Les exercices" : "La vérification"}</h3>
+                    <h3 className="mt-5 text-xl font-bold text-fg">{isInstallation ? "La vérification" : "Les exercices"}</h3>
                     <p className="mt-2 flex-1 leading-relaxed text-fg-muted">
                       <span className="font-semibold text-fg">Exercice clé&nbsp;: </span>
-                      {m.keyExercise}.{m.hasQcm && " Chaque exercice a des indices à dévoiler un par un si tu bloques."}
+                      {m.keyExercise}.{!isInstallation && " Chaque exercice a des indices à dévoiler un par un si tu bloques."}
                     </p>
                     <p className="mt-5 mb-2 text-sm text-fg-subtle">
-                      {m.hasQcm ? "Pour vérifier tes exercices :" : "Pour lancer la vérification :"}
+                      {isInstallation ? "Pour lancer la vérification :" : "Pour vérifier tes exercices :"}
                     </p>
                     {m.chapters.some((c) => c.exercisesReady) ? (
                       <CopyCommand command={`python outils/check.py ${m.folder}`} />
@@ -571,6 +576,8 @@ export default async function ModulePage({ params }: PageProps<"/modules/[slug]"
                       ? "Passe le QCM et l'exercice clé, puis réalise un mini-projet. S'ils sont réussis, passe directement au module suivant."
                       : m.hasQcm
                       ? "Passe le QCM et l'exercice clé. S'ils sont réussis, passe directement au module suivant."
+                      : !isInstallation
+                      ? "Ce module n'a pas de QCM : il se valide par les livrables de son exercice clé."
                       : "Lance la vérification. Si tout est au vert, passe directement au module suivant."}
                   </p>
                 </div>
