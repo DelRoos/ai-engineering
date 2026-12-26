@@ -232,6 +232,7 @@ mise_a_jour: 2026-11-25
 | 2026-12-26 | 5 et 8 (QCM, chapitre 10) | `qcm/10-automatiser-avec-github.yaml` (`audits/relecture-qcm-expert.md`) | 0 bloquant, 4 majeurs (q148 d, q156, q159, q163), 6 mineurs | Tout appliqué, preuves revues après les corrections d'Awa ; `qcm.py --valider` 0 bloquant, 0 alerte |
 | 2026-12-26 | 2 et 4 (exercices, chapitre 10) | `exercices/40` à `43` | `check.py --production` : 1,1 / 1,3 / 1,0 / 11,2 s ; mutants détectés 100 %, 100 %, 97 %, 95 % | 3 survivants équivalents, notés dans `journal-ex42.md` et `journal-ex43.md` ; rien n'a été essayé sur GitHub |
 | 2026-12-26 | outil | `outils/contenu.py` | Une image montrée dans du code (badge) comptée comme une image du cours | Le code est ignoré (accord du mainteneur) ; test `outils/tests/test_contenu.py` |
+| 2026-12-26 | 2 et 4 (exercice 33) | `exercices/33-trouver-le-commit-fautif` | Rouge sur GitHub : depuis Git 2.55, `git bisect run` écrit « is the first 'bad' commit » | Solution, énoncé et indices acceptent les deux formes ; 11 tests au vert avec chacune |
 
 ## Points à vérifier
 

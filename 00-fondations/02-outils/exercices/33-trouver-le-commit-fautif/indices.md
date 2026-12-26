@@ -28,7 +28,7 @@ Dans l'ordre :
 <details>
 <summary>Indice 3 — Presque la solution</summary>
 
-Pour lire le résultat, découpe la sortie de `git bisect run` en lignes avec la méthode `.splitlines()`. Parcours ces lignes avec une boucle. Pour chaque ligne, teste sa fin avec la méthode `.endswith()` et le texte `" is the first bad commit"`.
+Pour lire le résultat, découpe la sortie de `git bisect run` en lignes avec la méthode `.splitlines()`. Parcours ces lignes avec une boucle. Pour chaque ligne, teste sa fin avec la méthode `.endswith()` et le texte `" is the first bad commit"`. Fais de même pour l'autre forme, avec `'bad'` entre guillemets.
 
 Sur la bonne ligne, la méthode `.split()` donne la liste des mots : le hash est le premier. Si la boucle se termine sans rien trouver, lève `ValueError` après elle.
 

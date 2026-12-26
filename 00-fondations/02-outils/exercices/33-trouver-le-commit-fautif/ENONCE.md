@@ -58,7 +58,7 @@ La fonction suit ces étapes, dans l'ordre :
 4. Fais ces trois vérifications **avant** `git bisect start` : en cas de refus, rien ne bouge.
 5. **L'enquête.** Lance `git bisect start` avec le mauvais commit, puis le bon. Lance ensuite `git bisect run` avec le chemin complet du script.
 6. **Le ménage.** Lance toujours `git bisect reset` à la fin, que l'enquête ait réussi ou non. Mets-le dans un bloc `finally`.
-7. **Le résultat.** Dans la sortie de `git bisect run`, cherche la ligne qui se termine par `is the first bad commit`. Son premier mot est le hash complet du premier mauvais commit : renvoie-le. Si aucune ligne ne correspond, lève `ValueError`.
+7. **Le résultat.** Dans la sortie de `git bisect run`, cherche la ligne qui se termine par `is the first bad commit`. Depuis Git 2.55, le mot est entre guillemets : `is the first 'bad' commit`. Accepte les deux formes, pour que ton code marche avec toute version de Git. Son premier mot est le hash complet du premier mauvais commit : renvoie-le. Si aucune ligne ne correspond, lève `ValueError`.
 
 Quand Git refuse ou échoue, `_run_git` lève déjà `ValueError`. Laisse cette erreur remonter, sans l'attraper avec `except` : le bloc `finally` ferme quand même la session. Voici les cas d'échec à connaître :
 

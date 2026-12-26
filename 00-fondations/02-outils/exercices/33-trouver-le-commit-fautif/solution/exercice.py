@@ -66,9 +66,9 @@ def find_first_bad_commit(
         # Qu'il y ait une erreur ou non, on ferme la session et on revient sur la branche.
         _run_git(repo_path, ["bisect", "reset"])
 
-    # Git annonce le résultat par la ligne « <hash> is the first bad commit ».
+    # Git annonce « <hash> is the first bad commit » ; depuis Git 2.55, « bad » est entre guillemets.
     for line in output.splitlines():
-        if line.endswith(" is the first bad commit"):
+        if line.endswith((" is the first bad commit", " is the first 'bad' commit")):
             return line.split()[0]
 
     raise ValueError(
