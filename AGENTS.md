@@ -186,7 +186,15 @@ Le contenu (leçons, cadres de chapitre, exercices, QCM) est **écrit par Claude
 - **Relectures indépendantes** : l'étape 8 (expert) sur chaque leçon, partant de `audits/tableau-faits.md` (`outils/production/tableau_faits.py`) ; l'étape 7 (élève) sur le chapitre entier, lu dans l'ordre comme une apprenante. Les corrections sont appliquées, puis vérifiées par un nouveau passage des contrôles, sans nouvelle relecture complète.
 - **Une session par chapitre** : à la fin d'un chapitre, l'état est écrit dans `REPRISE.md` de `fabrication/`, et le chapitre suivant commence dans une conversation neuve.
 - **Trace** : sources lues, `sources.yaml`, `plan.yaml`, versions successives, rapports et relectures sont gardés dans le dossier `fabrication/` du dépôt.
-- **Ordre dans un module**, chapitre par chapitre : leçons, puis relecture expert de chaque leçon (étape 8), puis cadre du chapitre et assemblage dans `cours/`, puis relecture élève du chapitre (étape 7), puis exercices du chapitre (solution et tests d'abord, puis starter, énoncé, indices), puis QCM du chapitre. Les cases du circuit d'un module sont cochées quand tous ses chapitres ont franchi l'étape. Le code des exemples du cours est exécuté par les contrôles : il n'a pas besoin d'être écrit avant le cours.
+- **Ordre dans un module**, chapitre par chapitre :
+  1. les leçons ;
+  2. la relecture expert de chaque leçon (étape 8) et ses corrections ;
+  3. ensuite, deux voies menées en même temps :
+     - le cadre du chapitre, l'assemblage dans `cours/`, puis la relecture élève du chapitre (étape 7) et ses corrections ;
+     - les exercices du chapitre (solution et tests d'abord, puis starter, énoncé, indices) et le QCM du chapitre ;
+  4. après les corrections de la relecture élève, la relecture expert du QCM et les contrôles de production des exercices. Si une correction a changé une commande, une sortie ou un fait, l'exercice ou la question qui s'en servent sont revus.
+
+  Ce découpage date du 26 décembre 2026 et a été décidé par le mainteneur. Les cases du circuit d'un module sont cochées quand tous ses chapitres ont franchi l'étape. Le code des exemples du cours est exécuté par les contrôles : il n'a pas besoin d'être écrit avant le cours.
 - **Le mainteneur** valide les fiches avant toute production, et chaque module à la fin, en le lisant sur la plateforme.
 - Les leçons déjà rédigées par Gemini (pilote `outils/production/produire.py`, traces dans `fabrication/`) restent valables ; elles suivent les mêmes contrôles et relectures.
 

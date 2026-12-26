@@ -21,6 +21,24 @@ Format : `templates/qcm.yaml` et `templates/qcm.schema.json`. Règles : `docs/gu
 - Varie la place de la bonne réponse et sa longueur : elle ne doit pas être souvent la plus longue.
 - Aucun fait absent des leçons.
 
+Défauts relevés par les relectures expert (module 0.2, décembre 2026) :
+
+- **Sortie retouchée à la main** : une sortie montrée vient d'un relevé, tel quel. Pour changer
+  un nom, rejoue le relevé. Un hash dépend du message, de l'auteur et de la date : il ne survit
+  pas à une retouche.
+- **Scénario copié** : ne reprends ni un exemple ni un mini-exercice des leçons, même avec
+  d'autres noms ou des rôles inversés. Pose une autre question sur la même sortie, ou prends une
+  autre situation.
+- **Indice trop faible** : un code de sortie seul, un message coupé ou un symptôme partagé par
+  plusieurs causes ne permet pas de conclure. L'énoncé donne ce qu'il faut pour une seule
+  réponse défendable.
+- **Choix éliminé par la forme** : un distracteur qui ne peut pas convenir à l'énoncé, par
+  exemple une commande qui affiche toujours quelque chose alors qu'on demande « aucune ligne »,
+  ne teste rien.
+- **Longueur des choix** : la bonne réponse n'est ni la plus longue, ni nettement la plus courte.
+- **Explication déduite** : une explication qui ne vient pas d'une leçon s'appuie sur une règle
+  du cours que tu cites, ou elle se reformule avec les faits des leçons.
+
 ## Après toi
 
 Le pilote valide le fichier (`python outils/qcm.py <<fichier_qcm>> --valider`). Ajoute la partie « QCM chapitre <<chapitre>> » à `<<journal>>`.

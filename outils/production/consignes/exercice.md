@@ -29,6 +29,24 @@ Modèle à copier : `templates/exercice/`. Règles : `docs/guide-pedagogique.md`
 
 Les tests tournent sans réseau, en moins de 30 secondes et sous 1 Go de mémoire.
 
+## Défauts trouvés au contrôle de production (module 0.2, décembre 2026)
+
+- **L'outil n'échoue jamais pour de vrai** : si aucun test ne fait refuser une commande à l'outil
+  (Git refuse un push, un commit vide, une fusion), une solution qui avale ses erreurs passe tout.
+  Prévois au moins un cas où l'outil refuse vraiment, et vérifie que la fonction lève l'erreur
+  annoncée.
+- **Refus sans vérification de l'état** : après chaque refus, vérifie que rien n'a bougé
+  (branches, `HEAD`, fichiers, dépôt distant).
+- **Texte des messages testé** : ne tue jamais un mutant en testant le texte d'un message.
+  Un mutant équivalent (deux vérifications qui se couvrent) se note au journal, avec sa raison.
+- **Scène refaite à chaque test** : construis la scène une fois par session (par exemple avec
+  `git fast-import`), puis copie-la pour chaque test. Compte les appels à l'outil : sur la machine
+  de contrôle, chacun coûte environ 0,1 s.
+- **Commande absente de la leçon** : si l'exercice en demande une, l'énoncé l'explique dans un
+  tableau. Tout test qui l'exige doit pouvoir réussir avec ce tableau et la leçon.
+- **Durée mesurée sous forte charge** : une durée prise sur une machine chargée est fausse. Note
+  la charge avec la mesure ; le contrôle de production fait foi.
+
 ## Après toi
 
 Tu ne peux pas lancer les tests : le pilote le fait (`python outils/check.py <<dossier_exercice>> --production`).

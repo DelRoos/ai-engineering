@@ -149,7 +149,9 @@ dans la plateforme.
    forfait.
 7. **Jargon non défini** : chaque terme est défini **avant ou à** sa première apparition, pas
    après.
-8. **Longueur** : 1 200 à 2 000 mots (le pilote mesure, et c'est bloquant). Trop court : le
+8. **Longueur** : 1 200 à 2 000 mots (le pilote mesure, et c'est bloquant). Au premier jet, vise
+   1 700 à 1 800 mots : les relecteurs demandent souvent des ajouts, et cette marge évite de
+   couper ailleurs à chaque correction. Trop court : le
    mécanisme n'est pas expliqué, ou il manque un exemple réaliste. Trop long : la notion traite
    deux sujets ; écris au journal qu'il faut la couper. Ne compresse jamais en style
    télégraphique.
@@ -184,6 +186,25 @@ Défauts relevés sur les cinq leçons de novembre 2026 (relectures 2) :
 18. **Mini-exercice ambigu** : relis chaque cas en cherchant une deuxième réponse défendable ;
     s'il y en a une, ajoute la précision qui la ferme. Au moins un mini-exercice fait écrire
     ou modifier du code quand la leçon en contient.
+
+Défauts relevés sur les chapitres 7 à 9 du module 0.2 (décembre 2026) :
+
+19. **Doc de la dernière version** : les pages générales d'un outil décrivent sa dernière
+    version. Cite la page de la version de l'apprenante (par exemple `/docs/<cmd>/2.53.0` pour
+    Git), ou la plus proche, et dis laquelle.
+20. **Bloc à taper qui agit chez Awa avec les données d'un personnage** : un bloc qui vise le
+    dépôt, l'adresse ou le compte du fil rouge se lit sans le taper, et la leçon le dit. Sinon,
+    il agit sur les fichiers d'Awa. Si elle l'a tapé quand même, dis comment revenir en arrière.
+21. **Valeur propre au relevé** : un hash, une empreinte, un numéro de processus ou une date
+    seront différents chez Awa. Dis-le près du bloc, et ne lui fais jamais taper ces valeurs.
+22. **Avertissement sans issue** : chaque « sinon, ça échouera » de la leçon a sa sortie relevée
+    et la façon de s'en sortir. Vérifie aussi que la recette générale (« push refusé : pull,
+    puis push ») marche dans les cas que la leçon crée elle-même ; sinon, donne la variante.
+23. **Action dans une interface sans chemin** : pour chaque clic, dis où se trouve le bouton
+    (menu, onglet, sous quel titre), d'après la doc. Si aucune page lue ne le dit, ne décris pas
+    l'aspect : donne le libellé exact.
+24. **Chaîne longue dans une phrase** : une empreinte, un hash complet ou une longue URL en code
+    dans une phrase fait défiler l'écran du téléphone. Mets-la dans un bloc `text`.
 
 ## Table des affirmations (obligatoire dans le journal)
 

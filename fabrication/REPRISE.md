@@ -10,6 +10,16 @@ Mis à jour le 26 décembre 2026 (module 0.0 complet ; module 0.1 complet — ch
 - **Circuit d'une leçon** : sources lues (`lire_page.py`) → `sources.yaml` avec citations exactes → `plan.yaml` → `lecon.mdx` et schéma → relire contre la liste des défauts de `outils/production/consignes/redaction.md` → `contenu.py --lecon … --executer` et `sources.py` à 0 bloquant → `tableau_faits.py` → relecture expert (sous-agent) → corrections → contrôles.
 - **Relecture élève (Awa, modèle Sonnet)** : sur le chapitre assemblé, lu dans l'ordre. L'expert reste sur le modèle le plus fort, leçon par leçon.
 - **Production en parallèle** (pilote du chapitre 7 de 0.2, 25–26 décembre 2026) : un sous-agent `redacteur-lecon` par leçon, lancés ensemble ; règles communes du chapitre dans `fabrication/<module>/<chapitre>/regles-communes.md` (fil rouge, versions, sorties relevées, interdits) ; puis un `relecteur-expert` par leçon ; corrections renvoyées au rédacteur qui a gardé son contexte (SendMessage). Le cadre, l'assemblage, la relecture Awa du chapitre, les exercices (un agent par exercice, règles dans `consignes-exercices.md`) et le QCM suivent dans l'ordre du § 9 bis. Les contrôles de production (`check.py --production`) se lancent **un par un, machine peu chargée** : sous forte charge, les durées sont fausses et des mutants « meurent » par délai dépassé.
+- **Pour aller plus vite sans perdre en qualité** (décidé par le mainteneur le 26 décembre 2026, après le chapitre 9 : environ 3 h 05 pour 8 leçons, 5 exercices et un QCM) :
+  1. **Règles communes vérifiées avant de lancer les rédacteurs.** Chaque règle qui porte un fait (type de clé, libellé, version, comportement d'une commande) cite la page lue qui la prouve. Au chapitre 9, deux règles écrites de mémoire ont dû être corrigées dans les 8 leçons.
+  2. **Premier jet à 1 700 ou 1 800 mots** (`consignes/redaction.md`, défaut 8), pour que les corrections n'obligent pas à couper ailleurs.
+  3. **4 ou 5 agents à la fois au plus**, en lançant le suivant dès qu'un agent finit. Au-delà, la charge monte jusqu'à 60, les exercices prennent 2 à 3 fois plus de temps et leurs durées sont fausses.
+  4. **Listes de défauts tenues à jour** après chaque chapitre : `redaction.md` (défauts 19 à 24), `exercice.md` et `qcm.md` (nouvelles sections). Chaque défaut trouvé par un relecteur y entre.
+  5. **Nouvel ordre du § 9 bis d'AGENTS.md.** Après la relecture expert des leçons, deux voies avancent en même temps :
+     - le cadre, l'assemblage et Awa ;
+     - les exercices et le QCM.
+
+     La relecture expert du QCM et les contrôles de production viennent après les corrections d'Awa.
 - **Une session par chapitre** : mettre ce fichier à jour à la fin de chaque chapitre, puis repartir dans une conversation neuve.
 - **Traces de fabrication** : depuis le 25 décembre 2026 (commit `96afee1`), elles vivent dans le dossier `fabrication/` du dépôt `ai-engineering` (plus de dépôt séparé `ai-engineer-fabrication`). Les outils y écrivent par défaut (`dossier_fabrication()` dans `outils/_commun.py`). Les fichiers lourds ou bruts (`visuel/`, `traces/`, `logs/`, `*.jsonl`, `*.log`, `*.db`) sont ignorés par `.gitignore`.
 
