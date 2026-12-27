@@ -81,8 +81,16 @@ function readFrontMatter(source: string): { data: Record<string, unknown>; body:
   return { data, body: source.slice(match[0].length) };
 }
 
+const CODE_BLOCK = /^[ \t]*(`{3,}|~{3,})[^`\n]*\n[\s\S]*?^[ \t]*\1[`~]*[ \t]*$/gm;
+
+/** Efface les blocs de code sans déplacer le reste : un « ### » écrit dans un exemple n'est pas un titre. */
+function blankCodeBlocks(body: string): string {
+  return body.replace(CODE_BLOCK, (block) => block.replace(/[^\n]/g, " "));
+}
+
 /** Sommaire de droite : les notions, puis les titres « ## », le résumé et le vocabulaire, dans l'ordre du fichier. */
-function buildToc(body: string): TocItem[] {
+function buildToc(source: string): TocItem[] {
+  const body = blankCodeBlocks(source);
   const items: { index: number; item: TocItem }[] = [];
   for (const m of body.matchAll(/<Notion\s+id="([^"]+)"\s+titre="([^"]+)"/g)) {
     items.push({ index: m.index ?? 0, item: { id: m[1], label: typo(m[2]) } });
@@ -109,7 +117,8 @@ function withFootnotes(part: string, defs: Map<string, string>): string {
 }
 
 /** Sommaire d'une leçon : ses titres « ### », l'exemple, le mini-exercice, puis les sources. */
-function buildLessonToc(body: string): TocItem[] {
+function buildLessonToc(source: string): TocItem[] {
+  const body = blankCodeBlocks(source);
   const items: { index: number; item: TocItem }[] = [];
   for (const m of body.matchAll(/^###\s+(.+)$/gm)) {
     const label = m[1].trim();

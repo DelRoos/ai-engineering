@@ -181,7 +181,7 @@ Un calcul d'argent faux fait du tort à de vraies personnes : la notion `pourquo
 
 ## Circuit
 
-- [ ] 1. Fiche validée par le mainteneur — date :
+- [x] 1. Fiche validée par le mainteneur — date : 2026-12-27
 - [ ] 2. Solution et tests (passent sur solution, échouent sur starter) — date :
 - [ ] 3. Cours — date :
 - [ ] 4. Exercices (énoncés, indices, starters) — date :
