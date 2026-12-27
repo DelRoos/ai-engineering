@@ -56,7 +56,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | partition (la) | B | *partition* | Zone séparée d'un disque | — | 0.0 |
 | apt | A | APT (*Advanced Packaging Tool*) | Outil d'Ubuntu qui installe et met à jour les logiciels en ligne de commande (`sudo apt update`, `sudo apt upgrade`) | « a-pé-té » | 0.0 |
 | bash | A | — | Le shell d'Ubuntu et de la plupart des Linux ; son invite ressemble à `awa@pc:~$` | « bache » | 0.0 |
-| dépendance (la) | B | *dependency* | Paquet ou bibliothèque dont un autre a besoin pour marcher ; apt ou pip l'installent avec lui | — | 0.0 |
+| dépendance (la) | B | *dependency* | Paquet ou bibliothèque dont un autre a besoin pour marcher ; apt ou pip l'installent avec lui. Au sens large, tout ce dont une fonction a besoin pour donner son résultat : date, réglage, autre fonction (0.3) | — | 0.0 |
 | index des paquets (l', m.) | B | *package index* | Liste des paquets disponibles et de leurs versions, gardée sur ton disque par apt ; `apt update` la rafraîchit | — | 0.0 |
 | paquet (le) | B | *package* (Linux) | Fichier qui contient un logiciel prêt à installer avec apt. Pour le code Python installé avec pip, voir « package » | — | 0.0 |
 | PPA (le) | A | *Personal Package Archive* | Source de logiciels pour Ubuntu tenue par un particulier, non vérifiée par Canonical | « pé-pé-a » | 0.0 |
@@ -138,6 +138,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | build (le) | A | — | Étape qui prépare le code pour qu'il puisse être lancé ou livré. Pour le numéro de version de Windows, voir « build de Windows » | « bild » | 0.2 |
 | `bytes` | A | — | Type Python immuable représentant une suite brute d'octets (`0` à `255`), obtenu avec `str.encode()` ou en mode binaire | « baïts » | 0.1 |
 | callback (le) | A | fonction de rappel | Fonction passée en argument à une autre fonction pour que celle-ci l'appelle au moment voulu | « kôl-bak » | 0.1 |
+| `capsys` | A | — | Fixture fournie par pytest qui donne au test le texte affiché sur `stdout` et `stderr`, à lire avec `capsys.readouterr()` | « kap-sis » | 0.3 |
 | `CapWords` | A | *PascalCase*, *CamelCase* | Convention de nommage PEP 8 qui met une majuscule au début de chaque mot sans tiret bas, utilisée pour les noms de classes et d'exceptions (`InsufficientBalanceError`) | « kap-weurdz » | 0.1 |
 | caractère d'échappement (le) | B | *escape character* | Caractère (souvent l'antislash `\` en bash) qui retire au caractère suivant son sens spécial pour le faire lire littéralement | — | 0.2 |
 | casse (la) | B | *case* | Distinction entre lettres majuscules et minuscules dans un nom ou un texte | — | 0.1 |
@@ -169,6 +170,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | constructeur alternatif (le) | B | *alternate constructor* | Méthode de classe (`@classmethod`, souvent nommée `from_...`) qui fabrique et renvoie une instance à partir d'un autre format que `__init__` | — | 0.1 |
 | `context manager` (le) | A | gestionnaire de contexte | Objet qui implémente `__enter__()` et `__exit__()` pour encadrer l'exécution d'un bloc `with` et libérer automatiquement une ressource à la sortie | « kon-tèkst ma-na-djeur » | 0.1 |
 | Conventional Commits (la convention) | A | Commits Conventionnels | Convention qui place un type (`feat`, `fix`, `docs`…) devant le titre d'un message de commit, pour l'équipe et les outils automatiques | « kon-vèn-cheu-neul ko-mits » | 0.2 |
+| couverture des branches (la) | B | *branch coverage* | Mesure qui compte aussi les chemins possibles après chaque condition (`if` vrai, `if` faux), et pas seulement les lignes. Rien à voir avec une branche Git | — | 0.3 |
+| coverage (la) | A | couverture de tests, *test coverage*, *code coverage* | Part du code exécutée pendant les tests, en pourcentage ; elle montre les lignes oubliées, sans prouver que le résultat des autres est juste | « keu-veu-ridj » | 0.3 |
 | `dataclass` (la) | A | classe de données, *data class* | Classe décorée avec `@dataclass` qui génère automatiquement `__init__()`, `__repr__()` et `__eq__()` à partir de ses champs typés | « da-ta-klass » | 0.1 |
 | debug (le), débugger | A | débogage, déboguer | Chercher et corriger un bug. « Débugger » est le seul verbe francisé admis | « di-beug » | 0.3 |
 | `Decimal` | A | — | Type du module `decimal` qui représente et calcule les nombres décimaux exactement en base 10, avec une précision réglable (28 chiffres par défaut) | « dé-si-meul » | 0.1 |
@@ -187,6 +190,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | différence symétrique (la) | B | *symmetric difference* | Opération sur deux ensembles (`^` ou `.symmetric_difference()`) qui garde les éléments présents dans un seul des deux, mais pas dans les deux | — | 0.1 |
 | division entière (la) | B | *floor division* | Division qui renvoie le quotient entier arrondi vers moins l'infini (`//`), par exemple `7 // 2` donne `3` | — | 0.1 |
 | docstring (la) | A | *documentation string*, chaîne de documentation | Chaîne littérale placée en première instruction d'une fonction, d'une classe ou d'un module, stockée dans `__doc__` | « dok-string » | 0.1 |
+| doctest (le) | A | — | Module de Python qui lance les exemples écrits après `>>>` dans les docstrings et compare ce qui s'affiche au texte attendu ; aussi, un de ces exemples | « dok-test » | 0.3 |
 | documentation (la) | B | *documentation*, *docs* | Manuel officiel qui décrit le fonctionnement, les paramètres et les exemples d'un langage ou d'un outil | — | 0.1 |
 | donnée imbriquée (la) | B | *nested data* | Collection placée à l'intérieur d'une autre collection (par exemple une liste de dictionnaires) | — | 0.1 |
 | dotfile (le) | A | fichier caché | Fichier ou dossier Linux dont le nom commence par un point (`.gitignore`, `.bashrc`), masqué par défaut par `ls` | « dot-faïl » | 0.2 |
@@ -332,6 +336,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `locale` (la) | A | réglage régional | Paramètre système qui fixe la langue, l'encodage et les règles de tri des caractères | « lo-kal » | 0.2 |
 | logique métier (la) | B | *business logic* | Ensemble des règles, calculs et validations propres au problème traité, indépendants de l'affichage ou du stockage | — | 0.1 |
 | `LookupError` (la) | A | erreur de recherche | Exception de base dont héritent `KeyError` et `IndexError` quand une clé ou un indice est introuvable | « louk-eup-è-reur » | 0.1 |
+| marqueur (de test) (le) | B | *marker*, *mark* | Étiquette `@pytest.mark.nom` posée au-dessus d'un test, qui dit à pytest comment le traiter ou sert à le choisir avec `-m`. À ne pas confondre avec un marqueur de conflit de Git | — | 0.3 |
 | marqueur de conflit (le), marqueurs de conflit (les) | B | *conflict marker* | Ligne spéciale (`<<<<<<<`, `=======`, `>>>>>>>`) que Git écrit dans un fichier en conflit pour encadrer les deux versions | — | 0.2 |
 | masquage (le) | B | *shadowing* | Fait qu'un fichier, un dossier ou une variable locale portant le même nom qu'un module ou d'une fonction intégrée empêche Python d'y accéder | — | 0.1 |
 | médiane (la) | B | *median* | Valeur centrale d'une série triée (ou moyenne des deux valeurs centrales si l'effectif est pair), moins sensible aux valeurs extrêmes que la moyenne | — | 0.1 |
@@ -346,12 +351,14 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | méthode de classe (la) | B | *class method* | Méthode décorée par `@classmethod` qui reçoit la classe (`cls`) comme premier argument implicite, qu'elle soit appelée sur la classe ou sur une instance | — | 0.1 |
 | méthode spéciale (la) | B | *special method*, *dunder method* | Méthode au nom entouré de deux tirets bas (`__str__`, `__eq__`, `__len__`) appelée automatiquement par Python via une syntaxe ou une fonction intégrée (`print()`, `==`, `len()`) | — | 0.1 |
 | méthode statique (la) | B | *static method* | Méthode décorée par `@staticmethod` qui ne reçoit aucun argument implicite (`self` ni `cls`) et sert de fonction utilitaire rattachée à une classe | — | 0.1 |
+| mock (le) | A | double de test, *test double* | Remplaçant d'un vrai morceau du programme, utilisé seulement pendant un test, qui donne une réponse choisie. Au sens strict, un mock vérifie aussi les appels reçus | « mok » | 0.3 |
 | mode d'ouverture (le) | B | *file mode* | Chaîne passée en second argument à `open()` pour indiquer l'opération autorisée (`"r"` lecture, `"w"` écriture avec effacement, `"a"` ajout en fin de fichier, `"x"` création exclusive) | — | 0.1 |
 | mode interactif (le) | B | *interactive mode* | Mode dans lequel l'interpréteur Python lit et exécute tes instructions ligne par ligne après l'invite `>>>` | — | 0.1 |
 | modularité (la) | B | *modularity* | Découpage d'un programme en petites fonctions indépendantes qui ont chacune un rôle précis | — | 0.1 |
 | modifiable | B | *mutable* | Qui peut être modifié sur place après sa création, comme une liste en Python (contraire d'immuable) | — | 0.1 |
 | `ModuleNotFoundError` (la) | A | erreur de module introuvable | Exception (sous-classe d'`ImportError`) levée quand Python ne trouve pas le module ou package demandé | « mo-dioul-not-faound-è-reur » | 0.1 |
 | modulo (le) | B | *modulo*, *remainder* | Reste de la division entière, calculé avec `%` (par exemple `7 % 2` donne `1`) | — | 0.1 |
+| `monkeypatch` | A | — | Fixture fournie par pytest qui remplace une fonction, un attribut ou une variable d'environnement pendant un test, puis annule le changement | « monn-ki-patch » | 0.3 |
 | mot-clé de fermeture (le) | B | *closing keyword* | Mot que GitHub lit devant un numéro d'issue (`close`, `fix`, `resolve` et leurs formes, comme `Fixes #12`) dans la description d'une pull request ou un message de commit, pour fermer l'issue quand le code arrive dans la branche par défaut ; rien à voir avec les mots-clés de Python | — | 0.2 |
 | motif (le) | B | *pattern* (« pa-teurne ») | Texte que l'on cherche avec `grep`, `git grep` ou une regex : un mot simple (`karité`) ou une forme plus générale (`r"\d{4}"`, quatre chiffres) | — | 0.1 |
 | multiset (le) | A | multi-ensemble (*bag*) | Collection proche d'un ensemble où un même élément peut apparaître plusieurs fois avec un effectif positif | « meul-ti-sèt » | 0.1 |
@@ -423,6 +430,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `pyproject.toml` (le) | A | — | Fichier de configuration standardisé à la racine d'un projet Python qui décrit les métadonnées du paquet (`[project]`) et son système de construction (`[build-system]`) | « paï-pro-djekt-point-to-meul » | 0.1 |
 | `PyPI` | A | *Python Package Index* | Catalogue officiel en ligne des packages Python, d'où `pip` télécharge les bibliothèques par défaut | « paï-pi-aï » | 0.1 |
 | pytest | A | — | Outil qui lance les tests automatiques en Python et vérifie que ton code répond comme attendu | « paï-test » | 0.0 |
+| pytest-cov | A | — | Plugin de pytest qui mesure la couverture avec l'outil `coverage`, grâce à l'option `--cov` | « paï-test kov » | 0.3 |
 | Python | A | — | Langage de programmation de la formation, et programme (l'interpréteur) qui exécute ce langage | « païe-tone » | 0.0 |
 | `PYTHONPATH` | A | — | Variable d'environnement qui ajoute des dossiers à `sys.path` après le dossier de départ | « païe-tone-pass » | 0.1 |
 | pull request (la) | A | PR | Demande d'intégrer une branche (`compare`) dans une autre (`base`), avec discussion et relecture avant la fusion | « poul ri-kouest » | 0.2 |
@@ -444,6 +452,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `RecursionError` (la) | A | erreur de récursion | Exception (sous-classe de `RuntimeError`) levée lorsque l'interpréteur dépasse la profondeur maximale d'appels récursifs | « ri-keur-cheune-è-reur » | 0.1 |
 | redéfinition (la) | B | *overriding* | Réécriture dans une sous-classe d'une méthode déjà définie dans sa classe parente pour en adapter le comportement | — | 0.1 |
 | redirection (la) | B | *redirection* | Opération du shell qui détourne l'entrée ou la sortie d'une commande vers un fichier ou un autre flux (`>`, `>>`, `2>`, `<`) | — | 0.2 |
+| refactoring (le) | A | refactoriser, *refactor* | Modification de l'intérieur d'un code pour le rendre plus facile à lire et à changer, sans modifier ce qu'il fait vu de l'extérieur | « ri-fak-to-ring » | 0.3 |
 | référence (la) | B | *reference* | Lien entre un nom de variable et un objet en mémoire | — | 0.1 |
 | reflog (le) | A | journal des références (Pro Git en français), *reference log* | Journal local où Git note chaque mise à jour de `HEAD` et des branches ; `git reflog` l'affiche et `HEAD@{n}` désigne la n-ième position précédente. Ses entrées expirent | « ref-log » | 0.2 |
 | `regex` (la) | A | expression régulière (*regular expression*) | Petit langage de motifs qui décrit la forme d'un texte pour chercher, valider, extraire ou remplacer | « rè-guèks » | 0.1 |
@@ -475,6 +484,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | singleton (le) | A | — | Objet dont il n'existe qu'une seule instance en mémoire dans tout le programme (`None`) | « sin-gle-tonne » | 0.1 |
 | site statique (le) | B | *static site* | Site fait de fichiers prêts d'avance (HTML, images), envoyés tels quels à tous les visiteurs, sans programme exécuté à chaque visite | « sta-tik saït » | 0.2 |
 | `site-packages` (le) | A | — | Dossier d'un environnement Python (ou d'un `.venv`) où `pip` installe les packages tiers | « saït-pa-ki-djiz » | 0.1 |
+| `skip` | A | sauter un test | Marqueur de pytest qui empêche de lancer un test ; `skipif` le fait seulement si une condition est vraie | « skip » | 0.3 |
 | slicing (le) | A | découpage par tranches | Extraction d'une partie d'une séquence (`liste[debut:fin:pas]`) qui renvoie une nouvelle séquence | « slaï-sing » | 0.1 |
 | snake_case (le) | A | — | Convention de nommage PEP 8 en minuscules avec des tirets bas entre les mots (`unit_price`) | « snèïk-kèïss » | 0.1 |
 | somme de contrôle (la) | B | *checksum*, empreinte | Signature unique (SHA-1 dans Git) calculée d'après le contenu d'un fichier pour détecter toute altération | « tchèk-seum » | 0.2 |
@@ -504,9 +514,12 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | tag (le) | A | étiquette | Repère fixe et nommé posé sur un commit précis de l'historique Git (léger ou annoté) | « tag » | 0.2 |
 | tag annoté (le) | B | *annotated tag* | Objet Git complet qui pointe vers un commit et stocke auteur, date et message | — | 0.2 |
 | tag léger (le) | B | *lightweight tag* | Simple pointeur nommé vers un commit, sans métadonnée propre | — | 0.2 |
+| TDD (le) | A | *test-driven development*, développement piloté par les tests | Façon de programmer qui part d'une liste de cas, puis avance un test à la fois : écrire un test qui échoue, le faire réussir, ranger le code | « té-dé-dé » | 0.3 |
 | test (le) | B | *test*, test automatique (*automated test*) | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
 | test d'appartenance (le) | B | *membership test* | Opération qui vérifie avec `in` ou `not in` si une valeur appartient à un conteneur ou apparaît comme sous-chaîne dans un texte | — | 0.1 |
+| test d'intégration (le) | B | *integration test* | Test qui vérifie que plusieurs parties du code, écrites séparément, marchent une fois reliées ; certaines équipes le réservent aux tests avec de vrais services | — | 0.3 |
 | test unitaire (le) | B | *unit test* | Test qui vérifie le comportement d'une seule fonction isolée à partir d'entrées choisies | — | 0.1 |
+| `tmp_path` (la) | A | *temporary path* | Fixture fournie par pytest qui donne à chaque test un dossier temporaire neuf, sous la forme d'un objet `pathlib.Path` | « tèmp pass » | 0.3 |
 | TOTP (le) | A | *time-based one-time password*, mot de passe à usage unique basé sur le temps | Code à usage unique calculé par une application à partir de l'heure ; pour GitHub, 6 chiffres renouvelés toutes les 30 secondes | « té-o-té-pé » | 0.2 |
 | traceback (le) | A | trace d'appels | Liste des appels de fonctions affichée par Python juste avant une erreur, à lire de bas en haut | « trèïss-bak » | 0.0 |
 | tri en place (le) | B | *in-place sort* | Tri qui modifie directement la liste existante en mémoire sans en créer une nouvelle, comme `list.sort()` qui renvoie `None` | — | 0.1 |
@@ -545,6 +558,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | VS Code | A | Visual Studio Code | Éditeur de code gratuit de Microsoft, avec un terminal intégré et des extensions | « vi-èss code » | 0.0 |
 | vue (de dictionnaire) (la) | B | *dictionary view*, *view object* | Objet dynamique renvoyé par `keys()`, `values()` ou `items()` qui reflète en direct le contenu du dictionnaire sans le copier | — | 0.1 |
 | `with` | A | — | Mot-clé Python qui exécute un bloc de code sous le contrôle d'un context manager pour garantir le nettoyage (comme la fermeture d'un fichier) | « ouiss » | 0.1 |
+| `xfail` | A | échec attendu (*expected failure*) | Marqueur de pytest pour un test qui doit échouer pour l'instant, par exemple à cause d'un bug connu ; le test est lancé quand même | « ex-féïl » | 0.3 |
 | YAML (le) | A | — | Format de texte à base de clés, de listes et de retraits par espaces, courant pour les fichiers de configuration | « ya-meul » | 0.2 |
 | workflow (le) | A | flux de travail | Suite d'étapes automatisées ou habituelles pour accomplir une tâche ; pour les branches, la règle commune d'une équipe | « weurk-flo » | 0.2 |
 | working tree (le) | A | répertoire de travail, *working directory* | Ensemble des fichiers visibles et modifiables sur ton disque dans le dossier du dépôt | « weur-king tri » | 0.2 |

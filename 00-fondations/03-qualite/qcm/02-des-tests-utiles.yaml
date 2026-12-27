@@ -1,0 +1,645 @@
+# yaml-language-server: $schema=../../../templates/qcm.schema.json
+
+version_format: 1
+module: "0.3"
+chapitre: 2
+titre: "Un code de qualité : des tests utiles"
+statut: relu
+mise_a_jour: "2026-12-27"
+tirage: 5
+seuil: 0.8
+
+questions:
+  - id: "0.3-q19"
+    objectif: O2
+    notion: couverture
+    type: unique
+    difficulte: 2
+    question: |
+      À Ziguinchor, Aïssatou calcule les frais d'une école (règles inventées). La ligne 7 de `school.py` est le premier `if` :
+
+      ```python
+      """Frais d'inscription (règles inventées)."""
+
+
+      def school_fee(level, siblings):
+          """Renvoie les frais, en FCFA."""
+          fee = 30_000
+          if siblings >= 2:
+              fee = fee - 5_000
+          if level == "terminale":
+              fee = fee + 10_000
+          return fee
+      ```
+
+      Ses deux tests essaient `school_fee("terminale", 3)` et `school_fee("seconde", 2)`. Elle mesure la couverture avec `--cov-branch` :
+
+      ```text
+      Name        Stmts   Miss Branch BrPart  Cover   Missing
+      -------------------------------------------------------
+      school.py       7      0      4      1    91%   7->9
+      ```
+
+      Que lui dit `7->9` ?
+    choix:
+      - id: a
+        texte: "Les lignes 7, 8 et 9 n'ont été exécutées par aucun test"
+        explication: "Faux. `Miss` vaut 0 : toutes les lignes ont tourné. La flèche montre un chemin entre deux lignes, pas une suite de lignes."
+      - id: b
+        texte: "Aucun test n'essaie un élève avec moins de deux frères et sœurs"
+        explication: "Juste. Pour aller de la ligne 7 à la ligne 9, la condition doit être fausse. Un test avec `school_fee(\"seconde\", 1) == 30_000` prend ce chemin."
+      - id: c
+        texte: "Aucun test n'essaie un élève qui a droit à la remise"
+        explication: "Faux. C'est l'inverse : les deux tests ont la remise. Ils vont de la ligne 7 à la ligne 8."
+      - id: d
+        texte: "Aucun test n'essaie un élève d'une autre classe que la terminale"
+        explication: "Faux. Le second test essaie la seconde. Ce chemin oublié partirait de la ligne 9, le `if` de la terminale."
+    bonnes_reponses: [b]
+
+  - id: "0.3-q20"
+    objectif: O2
+    notion: couverture
+    type: unique
+    difficulte: 3
+    question: |
+      À Kisangani, Junior vend des billets de pirogue. Règle inventée : gratuit avant 5 ans, 300 francs congolais (FC) de 5 à 11 ans, 600 FC à partir de 12 ans. Voici son code et ses deux tests :
+
+      ```python
+      def ticket_price(age):
+          """Renvoie le prix du billet, en FC."""
+          if age < 12:
+              return 300
+          return 600
+      ```
+
+      ```python
+      def test_child():
+          assert ticket_price(11) == 300
+
+
+      def test_adult():
+          assert ticket_price(12) == 600
+      ```
+
+      Avec `--cov-branch`, la couverture est de 100 %. Pourtant, un enfant de 3 ans paie 300 FC. Pourquoi le rapport n'a-t-il rien signalé ?
+    choix:
+      - id: a
+        texte: "Il s'est trompé : sans test pour 3 ans, il devait afficher moins de 100 %"
+        explication: "Faux. Il mesure les lignes et les chemins du fichier, et les deux tests les prennent tous. Il ne connaît pas la règle."
+      - id: b
+        texte: "Il ne signale un oubli que si la commande contient aussi `--cov-fail-under=100`"
+        explication: "Faux. Cette option compare le total à un seuil. Ici, le total est déjà de 100 %, donc rien ne changerait."
+      - id: c
+        texte: "Un des deux tests est faux : à 11 ans, il fallait attendre 0 FC"
+        explication: "Faux. De 5 à 11 ans, le billet coûte bien 300 FC. Les deux résultats attendus suivent la règle."
+      - id: d
+        texte: "La gratuité n'est écrite nulle part dans le code : aucune ligne ne peut manquer"
+        explication: "Juste. L'outil part du code écrit, pas de la règle. Un test tiré de la règle, `ticket_price(3) == 0`, montre l'oubli."
+    bonnes_reponses: [d]
+
+  - id: "0.3-q21"
+    objectif: O2
+    notion: couverture
+    type: unique
+    difficulte: 2
+    question: |
+      À Kpalimé, Edem calcule le prix de ses commandes de briques. Son fichier `bricks.py` contient six constantes et une seule fonction, `order_total`, écrite à la fin. Il mesure la couverture :
+
+      ```text
+      Name        Stmts   Miss  Cover   Missing
+      -----------------------------------------
+      bricks.py       9      2    78%   13-14
+      ```
+
+      Les lignes 13 et 14 sont tout le calcul de `order_total`. Que doit-il comprendre ?
+    choix:
+      - id: a
+        texte: "Presque tout est vérifié : seulement deux détails restent à tester"
+        explication: "Faux. Ces deux lignes sont tout le calcul du fichier. Les 78 % viennent de l'import, qui exécute les constantes et la ligne `def`."
+      - id: b
+        texte: "Aucun test n'appelle `order_total` : l'import du fichier donne déjà 78 %"
+        explication: "Juste. L'import exécute les constantes et la ligne `def`, soit 7 instructions sur 9. Il faut lire `Missing`, pas seulement `Cover`."
+      - id: c
+        texte: "Les lignes 13 et 14 donnent un résultat faux : il faut les corriger"
+        explication: "Faux. L'outil ne juge aucun résultat. Il dit seulement que ces lignes n'ont pas été exécutées pendant les tests."
+      - id: d
+        texte: "Les tests n'importent pas `bricks` : il manque un `import` dans leur fichier"
+        explication: "Faux. Sans import, aucune ligne n'aurait tourné. Ici, 7 instructions sur 9 ont été exécutées."
+    bonnes_reponses: [b]
+
+  - id: "0.3-q22"
+    objectif: O2
+    notion: couverture
+    type: unique
+    difficulte: 2
+    question: |
+      À Maroua, Hadja loue des chaises pour les fêtes. Son projet exige 80 % de couverture. Elle lit :
+
+      ```text
+      Name        Stmts   Miss Branch BrPart  Cover   Missing
+      -------------------------------------------------------
+      chairs.py       7      2      4      2    64%   7, 10
+      -------------------------------------------------------
+      TOTAL           7      2      4      2    64%
+      FAIL Required test coverage of 80% not reached. Total coverage: 63.64%
+      ```
+
+      La ligne 7 refuse une location de 0 chaise. La ligne 10 applique une remise à partir de 7 jours. Hadja ajoute un seul test : elle loue 10 chaises pour 7 jours, et compare le prix à la règle. Il est vert. Le total monte à 82 %, et la ligne `FAIL` disparaît. Que sait-elle maintenant ?
+    choix:
+      - id: a
+        texte: "Aucun test ne lance encore le refus d'une location de 0 chaise"
+        explication: "Juste. Son test passe par la ligne 10, pas par la ligne 7. Le seuil est atteint, mais `Missing` montre encore `7`."
+      - id: b
+        texte: "Le refus de 0 chaise est testé aussi, sinon `FAIL` serait resté"
+        explication: "Faux. `FAIL` compare seulement le total à 80 %. Il ne dit pas quelles lignes manquent."
+      - id: c
+        texte: "Toutes les règles sont vérifiées, car le projet demande 80 %"
+        explication: "Faux. Le seuil est un plancher. Une règle entière, le refus, peut manquer au-dessus de 80 %."
+      - id: d
+        texte: "Les 18 % qui manquent sont du code faux, à corriger avant de livrer"
+        explication: "Faux. L'outil ne juge aucun résultat. Ce code n'a pas été lancé par les tests : il peut être juste ou faux."
+    bonnes_reponses: [a]
+
+  - id: "0.3-q23"
+    objectif: O1
+    notion: tester-fichiers
+    type: unique
+    difficulte: 2
+    question: |
+      À Ségou, Kadiatou enregistre les commandes de son atelier de couture :
+
+      ```python
+      def save_orders(orders):
+          """Écrit une commande par ligne."""
+          with open("orders.txt", "w", encoding="utf-8") as file:
+              for order in orders:
+                  file.write(f"{order}\n")
+      ```
+
+      ```python
+      def test_save_orders(tmp_path):
+          save_orders(["pagne", "boubou"])
+          text = (tmp_path / "orders.txt").read_text(encoding="utf-8")
+          assert text == "pagne\nboubou\n"
+      ```
+
+      Le test s'arrête sur `FileNotFoundError`, à la ligne de `read_text`. Quelle correction le rend vert, sans que le test écrive hors de son dossier temporaire ?
+    choix:
+      - id: a
+        texte: "Créer d'abord un fichier `orders.txt` vide dans `tmp_path`"
+        explication: "Faux. L'erreur disparaît, mais le test lit ce fichier vide. `save_orders` écrit toujours ailleurs, et le test reste rouge."
+      - id: b
+        texte: "Lire `Path(\"orders.txt\")` au lieu de `tmp_path / \"orders.txt\"`"
+        explication: "Faux. Le test serait vert, mais il écrirait dans le dossier où pytest est lancé. Il pourrait écraser les vraies commandes."
+      - id: c
+        texte: "Donner le chemin à `save_orders`, avec un paramètre de plus"
+        explication: "Juste. Le nom du fichier est écrit dans la fonction : elle ignore `tmp_path`. Avec un paramètre, le test lui donne `tmp_path / \"orders.txt\"`."
+      - id: d
+        texte: "Importer `tmp_path` en haut du fichier, avec `from pytest import tmp_path`"
+        explication: "Faux. Une fixture de pytest ne s'importe pas : son nom en paramètre suffit. Cet import donne une `ImportError`."
+    bonnes_reponses: [c]
+
+  - id: "0.3-q24"
+    objectif: O1
+    notion: tester-fichiers
+    type: unique
+    difficulte: 2
+    question: |
+      À Sikasso, Oumar lit les noms des membres d'une association, dans un CSV :
+
+      ```python
+      def read_members(path):
+          """Renvoie la liste des noms des membres."""
+          with open(path, encoding="utf-8", newline="") as file:
+              return [row["name"] for row in csv.DictReader(file)]
+      ```
+
+      ```python
+      def test_read_members(tmp_path):
+          path = tmp_path / "members.csv"
+          path.write_text("Aminata,Sikasso\nOumar,Mopti\n", encoding="utf-8")
+          assert read_members(path) == ["Aminata", "Oumar"]
+      ```
+
+      Avec le vrai fichier de l'association, la fonction marche. Mais le test s'arrête sur `KeyError: 'name'`. Quelle est la cause ?
+    choix:
+      - id: a
+        texte: "La fonction est fausse : elle doit lire `row[0]`, pas `row[\"name\"]`"
+        explication: "Faux. `DictReader` donne des dictionnaires, avec des noms de colonnes. La fonction marche d'ailleurs avec le vrai fichier."
+      - id: b
+        texte: "Le fichier est vide : `write_text` n'a pas encore enregistré le texte"
+        explication: "Faux. `write_text` écrit tout de suite. Un fichier vide donnerait une liste vide, sans `KeyError`."
+      - id: c
+        texte: "`tmp_path` a changé de dossier entre l'écriture et la lecture"
+        explication: "Faux. Un test garde le même dossier jusqu'à la fin. Sinon, l'erreur serait `FileNotFoundError`."
+      - id: d
+        texte: "Le fichier du test n'a pas d'en-tête avec les noms des colonnes"
+        explication: "Juste. `DictReader` prend la première ligne comme en-tête : les colonnes s'appellent ici `Aminata` et `Sikasso`. Il manque `name,city\\n` au début."
+    bonnes_reponses: [d]
+
+  - id: "0.3-q25"
+    objectif: O1
+    notion: capsys
+    type: unique
+    difficulte: 1
+    question: |
+      À N'Djamena, Hawa affiche les personnes qui attendent dans un centre de santé :
+
+      ```python
+      def show_queue(names):
+          """Affiche les personnes qui attendent."""
+          for name in names:
+              print(name)
+          print("Total :", len(names))
+      ```
+
+      ```python
+      def test_show_queue(capsys):
+          show_queue(["Hawa", "Idriss"])
+          assert capsys.readouterr().out == expected
+      ```
+
+      Quelle valeur de `expected` rend ce test vert ?
+    choix:
+      - id: a
+        texte: "`\"Hawa\\nIdriss\\nTotal : 2\\n\"`"
+        explication: "Juste. La capture est un seul texte, et chaque `print` y ajoute un `\\n`, le dernier aussi."
+      - id: b
+        texte: "`\"Hawa\\nIdriss\\nTotal : 2\"`"
+        explication: "Faux. Il manque le `\\n` du dernier `print`. Le rapport montrerait deux lignes qui semblent identiques."
+      - id: c
+        texte: "`[\"Hawa\", \"Idriss\", \"Total : 2\"]`"
+        explication: "Faux. `.out` est un texte, pas une liste. Les lignes y sont séparées par des `\\n`."
+      - id: d
+        texte: "`\"Total : 2\\n\"`"
+        explication: "Faux. La lecture donne tout ce qui a été affiché depuis le début du test, pas seulement le dernier `print`."
+    bonnes_reponses: [a]
+
+  - id: "0.3-q26"
+    objectif: O1
+    notion: capsys
+    type: unique
+    difficulte: 2
+    question: |
+      À Sfax, Amine range le code d'un écran d'appel. Voici la fonction après son passage, et son test :
+
+      ```python
+      def show_next(number):
+          """Affiche le prochain numéro appelé."""
+          text = f"Prochain : {number}"
+          return text
+      ```
+
+      ```python
+      def test_show_next(capsys):
+          show_next(12)
+          captured = capsys.readouterr()
+          assert captured.out == "Prochain : 12\n"
+      ```
+
+      ```text
+      E       AssertionError: assert '' == 'Prochain : 12\n'
+      ```
+
+      Pourquoi `captured.out` est-il vide ?
+    choix:
+      - id: a
+        texte: "Une première lecture a déjà vidé la capture"
+        explication: "Faux. Le test appelle `readouterr()` une seule fois, après la fonction. Rien n'a été lu avant."
+      - id: b
+        texte: "Il manque l'option `-s`, qui montre les `print`"
+        explication: "Faux. `capsys` n'a pas besoin de `-s`. Et cette option ne ferait pas afficher un texte que la fonction n'affiche pas."
+      - id: c
+        texte: "La fonction renvoie le texte, mais ne l'affiche plus"
+        explication: "Juste. `capsys` garde ce qui est affiché, pas ce qui est renvoyé. Le test a raison : l'écran serait vide. Il faut remettre un `print`."
+      - id: d
+        texte: "Le texte est parti sur `stderr`, donc dans `captured.err`"
+        explication: "Faux. Il faudrait un `print` avec `file=sys.stderr`. Ici, il n'y a aucun `print` : les deux textes sont vides."
+    bonnes_reponses: [c]
+
+  - id: "0.3-q27"
+    objectif: O1
+    notion: monkeypatch
+    type: unique
+    difficulte: 3
+    question: |
+      Près de Garoua, Bouba décide s'il faut arroser un champ. Voici `watering.py` :
+
+      ```python
+      import weather
+
+
+      def needs_water(city):
+          """Renvoie True s'il faut arroser le champ."""
+          return weather.get_rain(city) < 5
+      ```
+
+      `weather.get_rain` interroge un service en ligne. Le test importe `watering` et `weather`, puis appelle `watering.needs_water("Maroua")`. Quelle ligne, placée avant cet appel, simule 12 mm de pluie ?
+    choix:
+      - id: a
+        texte: "`monkeypatch.setattr(watering, \"get_rain\", lambda city: 12)`"
+        explication: "Faux. `watering.py` contient `import weather` : le nom `get_rain` n'existe pas dans `watering`. pytest donne une `AttributeError`."
+      - id: b
+        texte: "`monkeypatch.setattr(weather, \"get_rain\", lambda city: 12)`"
+        explication: "Juste. Le code cherche `get_rain` dans `weather`, donc on le remplace là. Le double reçoit une ville, comme la vraie fonction."
+      - id: c
+        texte: "`monkeypatch.setattr(weather, \"get_rain\", lambda: 12)`"
+        explication: "Faux. Le code appelle `get_rain(city)`, avec un argument. Ce double n'en accepte aucun : Python lève une `TypeError`."
+      - id: d
+        texte: "`monkeypatch.setattr(weather, \"get_rain\", 12)`"
+        explication: "Faux. 12 est un nombre, pas une fonction. L'appel `get_rain(city)` donne `'int' object is not callable`."
+    bonnes_reponses: [b]
+
+  - id: "0.3-q28"
+    objectif: O1
+    notion: monkeypatch
+    type: unique
+    difficulte: 3
+    question: |
+      À Conakry, Mariama teste `get_currency`. Cette fonction lit la variable d'environnement `SHOP_CURRENCY`, et répond `"XOF"` si elle est absente. La variable n'existe pas sur son PC.
+
+      ```python
+      def test_chosen_currency():
+          os.environ["SHOP_CURRENCY"] = "GNF"
+          assert get_currency() == "GNF"
+
+
+      def test_default_currency():
+          assert get_currency() == "XOF"
+      ```
+
+      Elle lance tout : le second test est rouge, avec `assert 'GNF' == 'XOF'`. Elle lance le second test seul : il est vert. Quelle correction règle la cause ?
+    choix:
+      - id: a
+        texte: "Attendre `\"GNF\"` dans le second test, puisque c'est la valeur obtenue"
+        explication: "Faux. Sans la variable, la règle dit `\"XOF\"`. Ce test serait vert en groupe, puis rouge quand on le lance seul."
+      - id: b
+        texte: "Lancer toujours les deux tests séparément, avec leur node id"
+        explication: "Faux. Le problème reste caché. Un test ne doit pas dépendre de ceux qui tournent avant lui."
+      - id: c
+        texte: "Remplacer `\"XOF\"` par `\"GNF\"` dans le code de `get_currency`"
+        explication: "Faux. Le code est juste : le second test est vert quand il est seul. C'est le premier test qui laisse une trace."
+      - id: d
+        texte: "Écrire `monkeypatch.setenv(\"SHOP_CURRENCY\", \"GNF\")` dans le premier test"
+        explication: "Juste. La ligne avec `os.environ` change la variable, et rien ne la remet. Avec `monkeypatch`, pytest annule le changement après le test."
+    bonnes_reponses: [d]
+
+  - id: "0.3-q29"
+    objectif: O1
+    notion: marqueurs
+    type: unique
+    difficulte: 2
+    question: |
+      À Nouakchott, Sidi teste un programme qui lit des plaques de voiture. Il a déclaré le marqueur `slow` dans `pytest.toml`. Il lance `python -m pytest -m "not slow"` :
+
+      ```text
+      collected 7 items / 1 deselected / 6 selected
+
+      test_plates.py ...sx.                                                    [100%]
+
+      ============ 4 passed, 1 skipped, 1 deselected, 1 xfailed in 0.22s =============
+      ```
+
+      Combien de tests pytest a-t-il vraiment exécutés ?
+    choix:
+      - id: a
+        texte: "7 : tous les tests trouvés"
+        explication: "Faux. `collected` compte les tests trouvés. Le test `slow` est écarté, et le test marqué `skip` est sauté."
+      - id: b
+        texte: "6 : tous les tests choisis"
+        explication: "Faux. Parmi les six tests choisis, un affiche `s`. pytest le saute : son code n'a pas tourné."
+      - id: c
+        texte: "5 : les réussis et le `x`"
+        explication: "Juste. Un test `xfail` est exécuté, même si son échec est attendu. Le test sauté et le test écarté ne le sont pas."
+      - id: d
+        texte: "4 : les réussis seulement"
+        explication: "Faux. Le test `x` a tourné aussi. pytest doit le lancer pour savoir s'il échoue."
+    bonnes_reponses: [c]
+
+  - id: "0.3-q30"
+    objectif: O1
+    notion: marqueurs
+    type: unique
+    difficulte: 2
+    question: |
+      À Libreville, Ornella calcule des moyennes. Une liste vide provoque une `ZeroDivisionError`, un bug connu :
+
+      ```python
+      @pytest.mark.xfail(
+          reason="bug connu : liste de notes vide",
+          raises=ZeroDivisionError,
+      )
+      def test_no_grades():
+          assert average([]) == 0
+      ```
+
+      Jusqu'ici, ce test affiche `x`. Le bug n'est pas réparé. Ornella ajoute un second paramètre obligatoire à `average`, sans changer le test. L'appel lève maintenant une `TypeError`. Qu'affiche pytest ?
+    choix:
+      - id: a
+        texte: "`x` : le test échoue encore, comme prévu"
+        explication: "Faux. Ce serait vrai sans `raises`. Avec cette option, seule une `ZeroDivisionError` est acceptée."
+      - id: b
+        texte: "`F` : ce n'est pas l'erreur annoncée"
+        explication: "Juste. Une autre exception compte comme un échec ordinaire. Ornella voit donc que son test appelle mal la fonction."
+      - id: c
+        texte: "`X` : l'ancienne erreur a disparu, donc le test réussit"
+        explication: "Faux. `X` marque un test qui réussit. Ici, l'appel lève une exception : le test échoue, pour une autre raison."
+      - id: d
+        texte: "`s` : pytest saute un test qui ne peut pas tourner"
+        explication: "Faux. Un test `xfail` est toujours lancé. Seuls `skip` et `skipif` demandent à pytest de sauter un test."
+    bonnes_reponses: [b]
+
+  - id: "0.3-q31"
+    objectif: O1
+    notion: doctest
+    type: unique
+    difficulte: 2
+    question: |
+      À Koudougou, Adama affiche la carte d'un membre, avec une ligne vide au milieu :
+
+      ```python
+      def show_card(name, city):
+          """Affiche la carte d'un membre.
+
+          >>> show_card("Adama", "Kaya")
+          Adama
+
+          Kaya
+          """
+          print(name)
+          print()
+          print(city)
+      ```
+
+      L'affichage est correct. Pourtant, `python -m doctest card.py` signale un échec. Que montre le rapport sous `Expected` ?
+    choix:
+      - id: a
+        texte: "`Adama`, une ligne vide, puis `Kaya`"
+        explication: "Faux. Avec ce texte attendu, l'exemple réussirait. Il faut écrire `<BLANKLINE>` à la place de la ligne vide pour l'obtenir."
+      - id: b
+        texte: "`Adama`, puis `Kaya` juste en dessous"
+        explication: "Faux. doctest ne retire pas la ligne vide pour continuer plus bas. Il arrête le texte attendu à cet endroit."
+      - id: c
+        texte: "`Adama`, sans la suite de la carte"
+        explication: "Juste. La première ligne vide termine le texte attendu. Avec `<BLANKLINE>` à sa place, doctest attend la carte entière."
+      - id: d
+        texte: "`'Adama'`, entre guillemets simples"
+        explication: "Faux. `Expected` recopie le texte de la docstring, sans rien ajouter. Et `print` affiche un texte sans guillemets."
+    bonnes_reponses: [c]
+
+  - id: "0.3-q32"
+    objectif: O1
+    notion: doctest
+    type: unique
+    difficulte: 3
+    question: |
+      À Toamasina, Voahangy calcule des loyers. Son dossier contient deux fichiers :
+
+      - `rent.py`, avec trois fonctions. La docstring de `yearly_rent` a deux exemples `>>>`. Celle de `late_fee` en a trois. Celle de `deposit` n'en a aucun ;
+      - `test_rent.py`, avec deux tests.
+
+      Quel nombre lit-elle après `collected`, avec `python -m pytest --doctest-modules` ?
+    choix:
+      - id: a
+        texte: "2 : pytest ne compte que les fonctions `test_…`"
+        explication: "Faux. C'est le résultat sans l'option. `--doctest-modules` ajoute les exemples des docstrings."
+      - id: b
+        texte: "4 : les deux docstrings avec des exemples, et les deux tests"
+        explication: "Juste. Pour pytest, une docstring compte pour un seul test, même avec trois exemples. Sans exemple, elle ne compte pas."
+      - id: c
+        texte: "5 : une docstring par fonction, et les deux tests"
+        explication: "Faux. La docstring de `deposit` n'a aucun exemple `>>>`. Il n'y a rien à lancer, donc pytest ne la compte pas."
+      - id: d
+        texte: "7 : les cinq exemples, et les deux tests"
+        explication: "Faux. pytest regroupe les exemples d'une même docstring en un seul test. C'est `python -m doctest -v` qui les compte un par un."
+    bonnes_reponses: [b]
+
+  - id: "0.3-q33"
+    objectif: O1
+    notion: organiser-tests
+    type: unique
+    difficulte: 2
+    question: |
+      À Goma, Espérance compte des sacs avec `count_bags`, dans `stock.py`. Trois tests vérifient cette fonction : un total, une liste vide et une quantité illisible. Un quatrième vérifie `split_line`, une petite fonction que seule `count_bags` utilise.
+
+      Un collègue réécrit `count_bags` en une seule ligne et supprime `split_line`. Espérance lance les tests :
+
+      ```text
+      E       AttributeError: module 'stock' has no attribute 'split_line'
+      ========================= 1 failed, 3 passed in 0.17s ==========================
+      ```
+
+      Que fait-elle ?
+    choix:
+      - id: a
+        texte: "Elle remet `split_line` dans `stock.py`, pour que son test soit vert"
+        explication: "Faux. Plus rien n'utilise cette fonction. Elle garderait du code inutile, seulement pour un test."
+      - id: b
+        texte: "Elle annule la réécriture, car `count_bags` ne marche plus"
+        explication: "Faux. Les trois tests de `count_bags` sont verts. Le rouge vient d'un détail interne qui a disparu."
+      - id: c
+        texte: "Elle marque ce test `xfail`, car `split_line` est un bug connu"
+        explication: "Faux. Il n'y a aucun bug à réparer. Ce test échouerait pour toujours."
+      - id: d
+        texte: "Elle supprime ce test, car les trois autres vérifient le résultat"
+        explication: "Juste. Ce test vérifiait un détail interne. Le résultat visible, celui de `count_bags`, reste testé."
+    bonnes_reponses: [d]
+
+  - id: "0.3-q34"
+    objectif: O1
+    notion: organiser-tests
+    type: unique
+    difficulte: 3
+    question: |
+      À Oujda, Salma facture des colis, avec trois modules et un fichier de tests par module :
+
+      - `tariff.py` : `parcel_price(weight)` donne le prix d'un colis ;
+      - `parcels_file.py` : `read_parcels(path)` lit les poids dans un CSV ;
+      - `invoice.py` : `invoice_total(path)` se sert des deux autres.
+
+      Règle inventée : jusqu'à 10 kg **inclus**, un colis coûte 15 dirhams. Au-delà, il en coûte 40. Dans `tariff.py`, elle a écrit `weight < LIGHT_LIMIT` au lieu de `<=`. Quel test montre ce bug **et** désigne le module fautif ?
+    choix:
+      - id: a
+        texte: "Dans `test_tariff.py` : `parcel_price(10)` vaut 15 dirhams"
+        explication: "Juste. Ce test unitaire essaie la limite avec un seul module, sans fichier à préparer. S'il est rouge, la faute est dans `tariff.py`."
+      - id: b
+        texte: "Dans `test_tariff.py` : la constante `LIGHT_LIMIT` vaut 10"
+        explication: "Faux. La constante est juste, donc ce test est vert. Le bug est dans la comparaison, que ce test ne lance pas."
+      - id: c
+        texte: "Dans `test_invoice.py` : la facture d'un CSV avec un colis de 10 kg est juste"
+        explication: "Faux. Il serait rouge, mais il traverse trois modules : la faute pourrait être dans chacun. Il demande aussi un CSV."
+      - id: d
+        texte: "Dans `test_parcels_file.py` : un poids de 10 est bien lu dans un CSV"
+        explication: "Faux. La lecture est juste, donc ce test est vert. Il ne calcule aucun prix."
+    bonnes_reponses: [a]
+
+  - id: "0.3-q35"
+    objectif: O1
+    notion: tdd
+    type: unique
+    difficulte: 2
+    question: |
+      À Natitingou, Rachidatou écrit en TDD la réservation d'un minibus de 8 places. Sa fonction est encore vide, et voici son premier test :
+
+      ```python
+      def test_too_many_seats():
+          with pytest.raises(ValueError):
+              book_seats(9)
+      ```
+
+      Elle le lance :
+
+      ```text
+      E           TypeError: book_seats() takes 0 positional arguments but 1 was given
+      ```
+
+      Que fait-elle maintenant ?
+    choix:
+      - id: a
+        texte: "Elle écrit le refus au-delà de 8 places, car le test est rouge"
+        explication: "Faux. Ce n'est pas encore le bon rouge : l'appel échoue avant d'entrer dans la fonction. La règle ne serait même pas lancée."
+      - id: b
+        texte: "Elle écrit `book_seats()` dans le test, sans le nombre de places"
+        explication: "Faux. Le test ne dirait plus combien de places on réserve. C'est la fonction qui doit s'adapter au test."
+      - id: c
+        texte: "Elle ajoute un paramètre à la fonction, puis relance le test"
+        explication: "Juste. La fonction accepte alors l'appel, et le test affiche `DID NOT RAISE`. Voilà le bon rouge : il manque seulement la règle."
+      - id: d
+        texte: "Elle remplace `ValueError` par `TypeError` dans le test"
+        explication: "Faux. Le test serait vert sans aucune règle. Il accepterait une erreur d'appel au lieu du refus voulu."
+    bonnes_reponses: [c]
+
+  - id: "0.3-q36"
+    objectif: O1
+    notion: tdd
+    type: unique
+    difficulte: 3
+    question: |
+      À Bangui, Prisca calcule le prix d'une lessive. Règle inventée : 1 000 FCFA jusqu'à 5 kg inclus, puis 150 FCFA par kilo en plus. Son code est juste, et ses tests sont verts :
+
+      ```python
+      INCLUDED = 5  # kilos compris dans le prix de base
+
+
+      def wash_price(weight):
+          """Renvoie le prix d'une lessive, en FCFA."""
+          if weight <= INCLUDED:
+              return 1_000
+          return 1_000 + (weight - INCLUDED) * 150
+      ```
+
+      Elle veut refactoriser : remplacer les trois dernières lignes par une seule. Quelle ligne convient ?
+    choix:
+      - id: a
+        texte: "`return 1_000 + max(0, weight - INCLUDED) * 150`"
+        explication: "Juste. Jusqu'à 5 kg, `max` donne 0, donc le prix reste 1 000 FCFA. Au-delà, le calcul est le même qu'avant. Aucun résultat ne change."
+      - id: b
+        texte: "`return 1_000 + (weight - INCLUDED) * 150`"
+        explication: "Faux. Pour 3 kg, le calcul retire 300 FCFA : le prix devient 700 au lieu de 1 000."
+      - id: c
+        texte: "`return max(1_000, weight * 150)`"
+        explication: "Faux. Pour 8 kg, le prix devient 1 200 au lieu de 1 450. Les petites lessives, elles, coûtent toujours 1 000 FCFA."
+      - id: d
+        texte: "`return max(1_000, 1_000 + weight - INCLUDED * 150)`"
+        explication: "Faux. Sans parenthèses, Python multiplie d'abord 5 par 150. Pour 8 kg, le prix devient 1 000 au lieu de 1 450."
+    bonnes_reponses: [a]

@@ -197,6 +197,9 @@ Un calcul d'argent faux fait du tort à de vraies personnes : la notion `pourquo
 | 2026-12-27 | 8 (expert), chapitre 1 | les 8 leçons | 0 bloquant ; faits à préciser, sorties et tournures | Corrigé par les rédacteurs, rapports dans `fabrication/` |
 | 2026-12-27 | 7 (élève), chapitre 1 | `cours/01-tester-avec-pytest.mdx` | 0 bloquant, 3 gênants, 7 points de confort | Corrigé, sauf un point refusé (voir le journal du chapitre) |
 | 2026-12-27 | 8 (expert), chapitre 1 | `qcm/01-tester-avec-pytest.yaml` | 0 bloquant, 3 importants, 5 mineurs | 2 questions remplacées, 5 retouchées, 1 gardée |
+| 2026-12-27 | 8 (expert), chapitre 2 | les 8 leçons | 0 bloquant ; règles mal suivies, nuances et sorties à préciser | Corrigé, rapports dans `fabrication/` |
+| 2026-12-27 | 7 (élève), chapitre 2 | `cours/02-des-tests-utiles.mdx` | 0 bloquant, 3 gênants, 6 mineurs | Corrigé, sauf la répétition de la préparation, gardée (voir le journal du chapitre) |
+| 2026-12-27 | 8 (expert), chapitre 2 | `qcm/02-des-tests-utiles.yaml` | 0 bloquant, 6 importants, 1 mineur | 6 questions réécrites, 1 retouchée |
 
 ## Points à vérifier
 

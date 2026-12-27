@@ -1,0 +1,390 @@
+<Notion id="marqueurs" titre="Marquer, sauter et accepter un échec : mark, skip, xfail">
+
+Mireille lance ses tests vingt fois par jour. Trois d'entre eux la gênent, chacun pour une raison différente.
+
+- Le premier essaie tous les montants, un par un. Il est juste, mais plus long que les autres.
+- Le deuxième vérifie un chemin de fichier Windows. Sur son PC sous Ubuntu, il ne peut pas réussir.
+- Le troisième montre un vrai bug, connu, qu'elle réparera la semaine prochaine.
+
+Elle pourrait effacer ces tests. Elle perdrait alors trois vérifications utiles. Elle pourrait aussi les laisser rouges. Mais à force de voir du rouge, on ne le regarde plus, et un nouveau bug passe inaperçu. Il lui faut un moyen de dire à pytest : « ce test est à part, et voici pourquoi ».
+
+### Préparer le dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-marqueurs
+cd ~/frais-marqueurs
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+### Une étiquette collée sur le test
+
+Un **marqueur** (*marker*) est une étiquette que tu colles sur un test. Il s'écrit juste au-dessus de la fonction, avec `@pytest.mark.` suivi d'un nom. Tu en connais déjà un : `@pytest.mark.parametrize`.
+
+Pense à l'étiquette d'un colis. Elle ne change pas le contenu, mais elle dit comment le traiter : fragile, à livrer plus tard. De même, le marqueur ne change pas le code du test. Il change ce que pytest en fait. L'image s'arrête là : un livreur peut ignorer une étiquette, alors que pytest applique celles qu'il connaît.
+
+pytest fournit plusieurs marqueurs tout prêts[^pytest-mark]. Trois servent à cette leçon :
+
+- **`skip`** (en français : sauter) : pytest ne lance pas le test.
+- `skipif` : pytest saute le test seulement si une condition est vraie.
+- **`xfail`** (de l'anglais *expected failure*, échec attendu) : pytest lance le test, mais s'attend à le voir échouer.
+
+La différence entre sauter et accepter un échec est importante. Un test sauté n'apprend rien : son code n'a pas tourné. Un test `xfail` est exécuté à chaque fois. Il peut donc te prévenir le jour où le bug disparaît.
+
+Tu peux aussi inventer ton propre marqueur, par exemple `slow` (lent). Seul, il n'a aucun effet. Il te sert à choisir les tests à lancer.
+
+![Schéma en trois lignes. Ligne 1, skip : le test n'est pas lancé, lettre s. Ligne 2, xfail : le test est lancé ; s'il échoue, lettre x ; s'il réussit, lettre X, ou F avec strict=True. Ligne 3, slow : le test est lancé normalement, ou écarté avec -m "not slow".](./assets/marqueurs-schema.svg)
+
+<Exemple titre="Exemple 1 : sauter un test, accepter un échec">
+
+Le guichet a deux petits outils. L'un lit le montant tapé par l'agent, l'autre tire la date du nom d'un fichier de caisse. Crée `desk.py` :
+
+```python title="desk.py"
+"""Petits outils du guichet."""
+
+from pathlib import Path
+
+
+def parse_amount(text):
+    """Transforme le texte tapé au guichet en nombre entier."""
+    return int(text)
+
+
+def day_name(path):
+    """Renvoie le nom d'un fichier de caisse, sans son extension."""
+    return Path(path).stem
+```
+
+`.stem` donne le nom d'un fichier sans son extension : `2026-12-27` pour `2026-12-27.csv`. Crée ensuite `test_desk.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_desk.py"
+import sys
+
+import pytest
+
+from desk import day_name, parse_amount
+
+
+def test_plain_amount():
+    assert parse_amount("20000") == 20_000
+
+
+@pytest.mark.skip(reason="accepter le F final : pas encore décidé")
+def test_amount_with_f():
+    assert parse_amount("20000 F") == 20_000
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="chemin Windows")
+def test_windows_path():
+    assert day_name(r"C:\caisse\2026-12-27.csv") == "2026-12-27"
+
+
+@pytest.mark.xfail(reason="bug connu : espace refusé dans le montant")
+def test_amount_with_space():
+    assert parse_amount("20 000") == 20_000
+```
+
+- Le test du `F` attend une décision de l'équipe. Le résultat attendu n'est pas encore fixé : il n'y a rien à vérifier.
+- `sys.platform` vaut `"win32"` sous Windows. Ailleurs, la condition est vraie, donc pytest saute le test. En effet, `Path` suit les règles du système où il tourne[^python-pathlib], et Ubuntu ne sépare pas les dossiers avec `\`.
+- « 20 000 » avec une espace est un montant normal, mais `int` le refuse avec une `ValueError`. C'est le bug connu.
+
+Lance les tests avec l'option `-ra` :
+
+```bash
+python -m pytest -ra
+```
+
+Extrait de la sortie, relevée le 27 décembre 2026 :
+
+```text
+collected 4 items
+
+test_desk.py .ssx                                                        [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] test_desk.py:12: accepter le F final : pas encore décidé
+SKIPPED [1] test_desk.py:17: chemin Windows
+XFAIL test_desk.py::test_amount_with_space - bug connu : espace refusé dans le montant
+=================== 1 passed, 2 skipped, 1 xfailed in 0.05s ====================
+```
+
+Lis la ligne `.ssx` : un test réussi, deux sautés, un échec attendu. Rien n'est rouge, et le code de sortie est `0`.
+
+</Exemple>
+
+Sans `-ra`, tu verrais les lettres et les totaux, sans les raisons. Par défaut, pytest ne les montre pas, pour garder une sortie courte[^pytest-skipping]. L'option `-r` ajoute un résumé, et la lettre `a` demande tous les tests sauf les réussis[^pytest-output].
+
+Écris donc toujours une `reason`. Elle est facultative pour `skip`. Pour un `skipif` comme celui-ci, pytest signale une erreur si elle manque. Dans trois mois, c'est elle qui dira si le marqueur est encore utile.
+
+### Le jour où le bug est réparé
+
+La semaine suivante, Mireille répare `parse_amount`. Que devient le test marqué `xfail` ? Il réussit, alors que pytest attendait un échec. Ce cas a un nom : `XPASS`, une réussite inattendue. Par défaut, il ne rend pas le lancement rouge[^pytest-skipping]. Tu risques donc de ne pas le voir.
+
+L'option `strict=True` change cela : une réussite inattendue devient un échec[^pytest-skipping]. L'idée peut surprendre. Pourtant, ce rouge apporte une bonne nouvelle : le bug a disparu, il faut retirer le marqueur.
+
+<Exemple titre="Exemple 2 : être prévenu quand le bug disparaît">
+
+Dans `desk.py`, répare la dernière ligne de `parse_amount`. `replace` enlève les espaces avant la conversion :
+
+{/* ne pas exécuter : une seule ligne, à placer dans parse_amount */}
+
+```python
+    return int(text.replace(" ", ""))
+```
+
+Lance `python -m pytest`. Extrait de la sortie, relevée le 27 décembre 2026 :
+
+```text
+test_desk.py .ssX                                                        [100%]
+
+=================== 1 passed, 2 skipped, 1 xpassed in 0.03s ====================
+```
+
+Seul le `X` majuscule signale la réparation. Maintenant, remplace le marqueur `xfail` de `test_desk.py` par celui-ci :
+
+{/* ne pas exécuter : un décorateur seul, à placer au-dessus du test */}
+
+```python
+@pytest.mark.xfail(
+    reason="bug connu : espace refusé dans le montant",
+    strict=True,
+    raises=ValueError,
+)
+```
+
+Relance `python -m pytest`. Extrait, relevé le même jour :
+
+```text
+test_desk.py .ssF                                                        [100%]
+
+=================================== FAILURES ===================================
+____________________________ test_amount_with_space ____________________________
+[XPASS(strict)] bug connu : espace refusé dans le montant
+```
+
+Cette fois, impossible de le manquer. Supprime les cinq lignes du marqueur, puis relance : tu lis `2 passed, 2 skipped`. Le test reste en place. Si le bug revient, il sera rouge pour de bon.
+
+</Exemple>
+
+Tu as aussi ajouté `raises=ValueError`. Cette option dit **quelle** erreur tu attends. Si le test échoue avec une autre exception, pytest le compte comme un échec ordinaire[^pytest-skipping]. Tu verras plus bas pourquoi c'est utile.
+
+### Ton propre marqueur, et le fichier `pytest.toml`
+
+Reste le test long. Il est juste : Mireille veut le garder, mais pas l'attendre à chaque essai. Elle le marque `slow`, puis choisit ses tests avec l'option `-m`. La leçon 1.3 t'a montré `-k`, qui cherche dans les noms. `-m` regarde les marqueurs[^pytest-reference].
+
+pytest ne connaît pas `slow`. Il pourrait s'agir d'une faute de frappe, alors il affiche un avertissement[^pytest-mark]. Pour le faire taire, tu déclares le marqueur dans un fichier de configuration.
+
+<Exemple titre="Exemple 3 : écarter un test long">
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Crée `test_fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_usual_transfer():
+    assert compute_fee(20_000) == 220
+
+
+@pytest.mark.slow
+def test_never_one_franc_too_many():
+    for amount in range(500, 500_001):
+        fee = compute_fee(amount)
+        # Avec 1 FCFA de moins, on passerait sous 1,1 % du montant.
+        assert fee == 50 or (fee - 1) * 1000 < amount * 11
+```
+
+Le second test essaie 499 501 montants. Il vérifie qu'aucun client ne paie 1 FCFA de trop. Lance `python -m pytest test_fees.py`. Tu lis `2 passed, 1 warning`, avec cet avertissement (extrait relevé le 27 décembre 2026, dossier adapté à Ubuntu) :
+
+```text
+  /home/awa/frais-marqueurs/test_fees.py:10: PytestUnknownMarkWarning: Unknown pytest.mark.slow - is this a typo? …
+```
+
+Crée maintenant un fichier nommé exactement `pytest.toml`, dans `~/frais-marqueurs`, à côté de `test_fees.py` :
+
+```toml title="pytest.toml"
+[pytest]
+markers = [
+    "slow: test long, à écarter pendant le travail",
+]
+strict_markers = true
+```
+
+Lance tout, sauf les tests lents :
+
+```bash
+python -m pytest -m "not slow"
+```
+
+Extrait, relevé le même jour (dossier adapté à Ubuntu) :
+
+```text
+rootdir: /home/awa/frais-marqueurs
+configfile: pytest.toml
+```
+
+```text
+collected 6 items / 1 deselected / 5 selected
+
+test_desk.py .ss.                                                        [ 80%]
+test_fees.py .                                                           [100%]
+
+================== 3 passed, 2 skipped, 1 deselected in 0.04s ==================
+```
+
+L'avertissement a disparu. Un test est écarté (*deselected*) : pytest ne l'a pas lancé, et il n'a pas de lettre.
+
+</Exemple>
+
+Le fichier `pytest.toml` règle pytest pour tout le projet. Ce nom est accepté depuis pytest 9.0[^pytest-config]. Il utilise le format TOML, comme le `pyproject.toml` du module 0.1. Voici chaque ligne :
+
+- `[pytest]` ouvre la section des réglages de pytest. Sans elle, `slow` reste inconnu et l'avertissement revient.
+- `markers = [` commence la liste de tes marqueurs. Chaque élément est un texte entre guillemets, suivi d'une virgule.
+- `"slow: …"` donne le nom, puis une description facultative après les deux-points[^pytest-mark].
+- `strict_markers = true` transforme un marqueur non déclaré en erreur[^pytest-reference]. En TOML, `true` s'écrit sans majuscule, contrairement à Python. Avec `True`, pytest s'arrête sur `Invalid value` et donne le numéro de la ligne.
+
+Par convention, ce fichier se place à la racine du dépôt[^pytest-config]. Ici, la racine est ton dossier `~/frais-marqueurs`. La ligne `configfile: pytest.toml` prouve que pytest l'a trouvé. La leçon 2.7 ajoutera d'autres réglages.
+
+Pendant le travail, tu écartes les tests lents. Avant un push, lance `python -m pytest` sans `-m` : tout tourne. Sur le PC du relevé, le test long prend environ 0,2 seconde. L'attente est petite ici, mais le geste est le même pour un test de dix minutes.
+
+<Attention>
+
+Ne marque jamais un test `skip` ou `xfail` juste pour retrouver du vert. Le client, lui, paie toujours les mauvais frais. Si un test devient rouge après ta modification, répare le code. Un marqueur se pose sur un problème compris, avec sa raison écrite.
+
+</Attention>
+
+<Erreur titre="Le test reste x alors que le bug est réparé">
+
+**Symptôme :** tu as réparé `parse_amount`, mais le test marqué `xfail` affiche toujours `x`, même avec `strict=True`.
+
+**Cause :** le test échoue pour une autre raison. Par exemple, tu as écrit `parse_amout` dans le test. Python lève une `NameError`. Or `xfail` constate que le test échoue, pas forcément pourquoi[^ganssle-xfail].
+
+**Correction :** ajoute `raises=ValueError`. Le test devient rouge et montre la vraie cause (message relevé le 27 décembre 2026) :
+
+```text
+E       NameError: name 'parse_amout' is not defined
+```
+
+Corrige le nom dans le test, puis relance.
+
+</Erreur>
+
+<Erreur titre="'slwo' not found in `markers` configuration option">
+
+**Symptôme :** pytest s'arrête pendant la collecte, avec ce message (relevé le 27 décembre 2026) :
+
+```text
+'slwo' not found in `markers` configuration option
+```
+
+**Cause :** `strict_markers` est actif, et ce nom n'est pas dans la liste `markers`. Ici, `slow` est mal écrit.
+
+**Correction :** corrige le nom au-dessus du test. Si le marqueur est nouveau, ajoute-le à la liste. Si le nom est juste et déjà déclaré, cherche la ligne `configfile: pytest.toml` : sans elle, pytest n'a pas lu ton fichier. Vérifie alors son nom et son dossier.
+
+Attention, `strict_markers` ne surveille pas ta commande. Avec `-m slwo`, pytest écarte tous les tests sans signaler la faute : lis le nombre de tests choisis.
+
+</Erreur>
+
+<MiniExercice id="marqueurs-1">
+
+Pour chaque test, choisis : `skip`, `skipif`, `xfail`, `slow`, ou aucun marqueur. Donne la raison que tu écrirais.
+
+1. Le test vérifie un son joué par le PC du guichet. Il ne marche que sous Windows.
+2. Le test relit les 10 000 transferts du mois. Il réussit, en deux minutes.
+3. Les frais de 7 000 FCFA sortent à 78 au lieu de 77. Le test est rouge depuis ta modification de ce matin.
+4. `day_name` devrait refuser un fichier sans date. L'équipe l'a décidé, mais personne ne l'a encore programmé.
+
+<Solution>
+
+1. `skipif`, avec la condition `sys.platform != "win32"` et la raison « son : Windows seulement ». Un `skip` simple le sauterait aussi sous Windows.
+2. `slow`. Le test est bon : tu l'écartes pendant le travail, et tu le lances avant un push.
+3. Aucun marqueur. Ta modification a créé une régression : répare le code.
+4. `xfail`, avec `strict=True` et la raison « refus des noms sans date : à programmer ». Le résultat attendu est connu, donc le test a un sens. `strict=True` te préviendra quand le code sera prêt.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="marqueurs-2">
+
+Pars des fichiers de la leçon, avec `parse_amount` réparé. Certains agents tapent « 20.000 », avec un point entre les milliers. Le FCFA n'a pas de centimes : ce point ne sépare jamais des décimales ici.
+
+1. Ajoute à `test_desk.py` un test `test_amount_with_dot`, marqué comme bug connu. Il doit te prévenir le jour de la réparation, et n'accepter que la `ValueError`.
+2. Lance `python -m pytest test_desk.py -ra`. Quelle lettre attends-tu ?
+3. Répare `parse_amount`, relance, puis fais ce que pytest te demande.
+
+<Solution>
+
+{/* ne pas exécuter : test à ajouter dans test_desk.py */}
+
+```python
+@pytest.mark.xfail(
+    reason="bug connu : point refusé dans le montant",
+    strict=True,
+    raises=ValueError,
+)
+def test_amount_with_dot():
+    assert parse_amount("20.000") == 20_000
+```
+
+Le premier lancement affiche `.ss.x` : `int("20.000")` lève bien une `ValueError`. Le bilan est `2 passed, 2 skipped, 1 xfailed`.
+
+Pour réparer, enlève aussi les points :
+
+{/* ne pas exécuter : une seule ligne, à placer dans parse_amount */}
+
+```python
+    return int(text.replace(" ", "").replace(".", ""))
+```
+
+Le lancement suivant affiche `F`, avec `[XPASS(strict)]`. Le bug a disparu : supprime le marqueur et garde le test. Tu termines avec `3 passed, 2 skipped`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `skip` et `skipif` ne lancent pas le test ; `xfail` le lance et attend un échec.
+- `strict=True` te prévient quand le bug est réparé ; `raises=` précise l'erreur attendue.
+- `-m "not slow"` écarte les tests que tu as marqués `slow`.
+- `pytest.toml`, à la racine du projet, déclare tes marqueurs.
+- Un marqueur a toujours une raison, et ne sert jamais à cacher un test rouge.
+
+</Notion>
+
+[^pytest-mark]: pytest, [« How to mark test functions with attributes »](https://docs.pytest.org/en/9.0.x/how-to/mark.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-skipping]: pytest, [« How to use skip and xfail to deal with tests that cannot succeed »](https://docs.pytest.org/en/9.0.x/how-to/skipping.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-output]: pytest, [« Managing pytest’s output »](https://docs.pytest.org/en/9.0.x/how-to/output.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-reference]: pytest, [« API Reference »](https://docs.pytest.org/en/9.0.x/reference/reference.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-config]: pytest, [« Configuration »](https://docs.pytest.org/en/9.0.x/reference/customize.html) (anglais), consultée le 27 décembre 2026.
+[^python-pathlib]: Python Software Foundation, [« pathlib — Object-oriented filesystem paths »](https://docs.python.org/3.14/library/pathlib.html) (anglais), consultée le 27 décembre 2026.
+[^ganssle-xfail]: Paul Ganssle, [« How and why I use pytest's xfail »](https://blog.ganssle.io/articles/2021/11/pytest-xfail.html) (anglais), consultée le 27 décembre 2026.

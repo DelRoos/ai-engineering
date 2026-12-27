@@ -1,0 +1,3602 @@
+---
+id: "0.3"
+chapitre: 2
+titre: "Des tests utiles"
+parcours: "00-fondations"
+objectifs: [O1, O2]
+prerequis: ["0.1", "0.2"]
+statut: relu
+version: 1
+mise_a_jour: 2026-12-27
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O1** — Écrire des tests pytest qui couvrent les cas normaux, les cas limites et les erreurs. Tu sais aussi tester un code qui lit des fichiers, affiche du texte ou dépend de la date.
+- **O2** — Mesurer la couverture de tests d'un module, et dire ce qu'elle ne prouve pas.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 1 de ce module : tu écris et tu lances des tests, avec `pytest.raises`, des fixtures et `parametrize`.
+- Le module 0.1 : tu lis et tu écris des fichiers, dont le CSV. Tu connais `pathlib`, les dates et les docstrings.
+- Le `.venv` de la formation, créé au module 0.0. La leçon 2.1 y ajoute un petit outil, `pytest-cov` : environ 290 Ko, une seule fois.
+
+</Prerequis>
+
+<Pourquoi>
+
+Les tests de Mireille passent tous. Pourtant, une question la gêne : quelles parties du code ne sont jamais testées ? Et son programme ne fait plus seulement des calculs. Il lit le fichier de la journée, affiche un message au guichet, et change ses frais le dimanche. Comment tester tout cela, sans vrai fichier et sans attendre dimanche ?
+
+Ce chapitre répond en huit leçons :
+
+- leçon 2.1 : trouver les lignes qu'aucun test ne lance ;
+- leçons 2.2 et 2.3 : tester un code qui lit des fichiers, puis un code qui affiche du texte ;
+- leçon 2.4 : remplacer la date du jour pendant un test ;
+- leçon 2.5 : mettre à part un test lent, ou un bug connu ;
+- leçon 2.6 : vérifier les exemples écrits dans la documentation du code ;
+- leçon 2.7 : ranger tes tests quand ils deviennent nombreux ;
+- leçon 2.8 : écrire le test avant le code.
+
+Avance d'une ou deux leçons par séance. Chaque ligne de cette liste est un bon endroit pour t'arrêter.
+
+Dans les cinq exercices, tu écris encore des tests, jugés sur un code juste et sur des codes faux. Dans le dernier, tu écris les tests, puis le code.
+
+</Pourquoi>
+
+<Note>
+
+**Les règles sont inventées.** C'est toujours la grille du chapitre 1 : 1,1 % du montant, arrondi au FCFA supérieur, avec 50 FCFA au minimum. Le programme accepte de 500 à 500 000 FCFA. La promotion du dimanche et la fidélité sont inventées aussi.
+
+**Un dossier par leçon.** Chaque leçon crée son dossier et redonne ses fichiers. Si `fees.py` change, la leçon le dit juste avant le code.
+
+**Les sorties montrées.** Elles ont été relevées le 27 décembre 2026 avec Python 3.14 et pytest 9.0.3, sur un Mac. Chez toi, les durées et les chemins seront différents.
+
+**Une ligne de plus.** Après la leçon 2.1, l'en-tête de pytest contient `plugins: cov-7.1.0`. C'est normal.
+
+</Note>
+
+<Notion id="couverture" titre="Mesurer la couverture de tests">
+
+À Yaoundé, Mireille a écrit deux tests pour `fees.py`, le calcul des frais de transfert. Les deux sont verts. Elle s'apprête à livrer. Mais une question la gêne : son code contient-il des lignes qu'**aucun test ne lance** ?
+
+Un rapport vert ne le dit pas. Il montre les tests que tu as écrits, jamais ceux que tu as oubliés. Sur quinze lignes, on peut chercher à l'œil. Sur mille, il faut un outil.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-couverture
+cd ~/frais-couverture
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+### Installe pytest-cov, une seule fois
+
+pytest ne mesure pas les lignes lancées. Il faut lui ajouter **pytest-cov**, un plugin : une extension qui lui donne de nouvelles options[^pytest-cov-config]. Vérifie que `(.venv)` est affiché au début de la ligne, puis tape :
+
+```bash
+python -m pip install pytest-cov==7.1.0
+```
+
+Le téléchargement pèse environ 290 Ko, moins qu'une photo (relevé le 27 décembre 2026). Tu ne le feras qu'une fois. Garde-le : les exercices sur la couverture et l'exercice clé du module s'en servent. Les autres leçons du chapitre s'en passent. La commande finit par cette ligne (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+Successfully installed coverage-7.18.1 pytest-cov-7.1.0
+```
+
+Deux outils sont arrivés. `coverage` fait la mesure, et `pytest-cov` le relie à pytest. Le numéro de `coverage` peut être plus récent chez toi. Si une ligne `[notice]` propose de mettre `pip` à jour, tu peux l'ignorer.
+
+Pas de connexion aujourd'hui ? Lis la leçon quand même : toutes les sorties y sont. Tu joueras les commandes plus tard.
+
+### L'idée : noter les lignes qui passent
+
+L'outil travaille en trois temps[^coverage-howitworks] :
+
+1. **Il observe.** Pendant les tests, il note chaque ligne exécutée.
+2. **Il analyse.** Il lit ton fichier et liste les lignes qui auraient pu être exécutées. Les docstrings n'en font pas partie.
+3. **Il compare.** Les lignes de la deuxième liste absentes de la première sont celles que rien n'a lancées.
+
+Le résultat s'appelle la **coverage** (en français : couverture de tests), comme l'outil `coverage`. C'est la part du code que tes tests exécutent, en pourcentage.
+
+Pense à un surligneur. Tu relis ton cours et tu surlignes chaque ligne lue. À la fin, les lignes blanches sautent aux yeux : tu les as oubliées. Mais une ligne surlignée est une ligne **lue**, pas une ligne **comprise**. La couverture a la même limite, et tu vas la voir en vrai. L'image s'arrête là : toi, tu choisis ce que tu lis. Dans un programme, ce sont les valeurs données par le test qui décident des lignes exécutées.
+
+<Exemple titre="Exemple 1 : trouver la ligne oubliée">
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Puis les deux tests de Mireille :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+from fees import compute_fee
+
+
+def test_fee_follows_rate():
+    assert compute_fee(20_000) == 220
+
+
+def test_fee_has_a_minimum():
+    assert compute_fee(1_000) == 50
+```
+
+L'option `--cov=fees` demande de mesurer le module `fees`. Écris son nom comme dans `import`, sans `.py`.
+
+```bash
+python -m pytest test_fees.py --cov=fees
+```
+
+Après la ligne des tests, un tableau apparaît (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+Name      Stmts   Miss  Cover
+-----------------------------
+fees.py       9      1    89%
+-----------------------------
+TOTAL         9      1    89%
+============================== 2 passed in 0.06s ===============================
+```
+
+- `Stmts` (*statements*, instructions) : 9 instructions peuvent être exécutées.
+- `Miss` (manquées) : 1 ne l'a pas été.
+- `Cover` : 8 sur 9, soit 89 %[^coverage-report].
+
+Il reste à savoir laquelle. Demande un rapport avec les lignes manquantes :
+
+```bash
+python -m pytest test_fees.py --cov=fees --cov-report=term-missing
+```
+
+Le tableau gagne une colonne (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+Name      Stmts   Miss  Cover   Missing
+---------------------------------------
+fees.py       9      1    89%   12
+```
+
+Regarde la ligne 12 dans VS Code : c'est le `raise`. Les deux tests envoient des montants acceptés, donc le refus n'est jamais lancé. Tu sais tester une erreur depuis la leçon 1.5. Ajoute `import pytest` et une ligne vide en haut du fichier, puis ce test à la fin :
+
+{/* ne pas exécuter : test à ajouter à test_fees.py */}
+
+```python
+def test_fee_refuses_small_amount():
+    with pytest.raises(ValueError, match="hors limites"):
+        compute_fee(499)
+```
+
+Relance la dernière commande : `Miss` passe à 0, `Cover` à `100%`, et `Missing` est vide.
+
+</Exemple>
+
+Voilà le bon usage de l'outil. Il montre un oubli, tu ouvres le fichier, puis tu te demandes quel **comportement** manque. Ici, c'était le refus d'un montant.
+
+Un détail surprend souvent : un test qui importe `fees` sans appeler `compute_fee` donne déjà 56 %. En effet, l'import exécute les quatre constantes et la ligne `def`. Un pourcentage moyen peut donc cacher une fonction jamais appelée. Lis toujours `Missing`, pas seulement `Cover`.
+
+### 100 % ne veut pas dire « juste »
+
+Tout est couvert, donc tout est bon ? Vérifions sur un code que tu sais faux.
+
+<Exemple titre="Exemple 2 : un code faux, couvert à 100 %">
+
+Reprends la première version du calcul, celle qui faisait payer 1 FCFA de trop à Salif. Donne-lui un autre nom, pour garder ton `fees.py` :
+
+```python title="old_fees.py"
+"""Calcul des frais de transfert (ancienne version, avec un bug)."""
+
+import math
+
+MIN_FEE = 50
+RATE_PERCENT = 1.1
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    fee = math.ceil(amount * RATE_PERCENT / 100)
+    return max(MIN_FEE, fee)
+```
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_old_fees.py"
+from old_fees import compute_fee
+
+
+def test_fee_follows_rate():
+    assert compute_fee(20_000) == 220
+```
+
+```bash
+python -m pytest test_old_fees.py --cov=old_fees --cov-report=term-missing
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+Name          Stmts   Miss  Cover   Missing
+-------------------------------------------
+old_fees.py       6      0   100%
+-------------------------------------------
+TOTAL             6      0   100%
+============================== 1 passed in 0.05s ===============================
+```
+
+Un seul test, 100 %, tout est vert. Ajoute maintenant, à la fin de `test_old_fees.py`, le test du transfert de Salif :
+
+{/* ne pas exécuter : test à ajouter à test_old_fees.py */}
+
+```python
+def test_fee_of_21000():
+    assert compute_fee(21_000) == 231
+```
+
+Relance la commande. Le tableau affiche toujours `100%`, mais le test est rouge (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+FAILED test_old_fees.py::test_fee_of_21000 - assert 232 == 231
+========================= 1 failed, 1 passed in 0.06s ==========================
+```
+
+</Exemple>
+
+Le bug était là depuis le début, sur une ligne déjà couverte. Cette ligne est juste pour 20 000 et fausse pour 21 000. L'outil note qu'elle a été exécutée. Il ne sait ni avec quelles valeurs, ni si le résultat est bon.
+
+Retiens donc le sens de chaque réponse :
+
+- Une ligne **non couverte** est une information utile : pendant ces tests, l'outil ne l'a pas vue passer.
+- Une ligne **couverte** ne prouve presque rien : elle a tourné au moins une fois.
+
+Martin Fowler, auteur connu en génie logiciel, l'écrivait en 2012. La couverture aide à trouver le code non testé. Comme chiffre, elle dit peu de chose sur la qualité des tests[^fowler-coverage]. C'est un détecteur d'oublis, pas une note.
+
+### Un oubli sans ligne manquante : les branches
+
+Il existe un oubli que ce tableau ne voit pas. Mireille ajoute une remise inventée : les agents du guichet paient la moitié des frais. Crée ces deux fichiers :
+
+```python title="discount.py"
+"""Remise."""
+
+
+def apply_discount(fee, is_agent):
+    """Renvoie les frais après la remise."""
+    if is_agent:
+        fee = fee // 2
+    return fee
+```
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_discount.py"
+from discount import apply_discount
+
+
+def test_agent_pays_half():
+    assert apply_discount(220, True) == 110
+```
+
+Avec `--cov=discount`, tu obtiens 100 % : ce test traverse toutes les lignes. Pourtant, personne n'a testé le client ordinaire, celui qui n'est pas agent !
+
+Regarde les chemins. La ligne 6, le `if`, peut mener à deux endroits. Si la condition est vraie, Python va à la ligne 7. Si elle est fausse, il saute à la ligne 8. Chaque destination est une **branche**. Rien à voir avec les branches de Git.
+
+![Schéma de haut en bas : la ligne 6 pose la condition is_agent. Chemin vrai, trait plein : vers la ligne 7, la remise, puis la ligne 8, le résultat ; il est testé. Chemin faux, trait en pointillés : de la ligne 6 directement à la ligne 8 ; il n'est jamais testé.](./assets/couverture-schema.svg)
+
+L'option `--cov-branch` mesure aussi ces chemins. C'est la **couverture des branches** (*branch coverage*).
+
+```bash
+python -m pytest test_discount.py --cov=discount --cov-branch --cov-report=term-missing
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+Name          Stmts   Miss Branch BrPart  Cover   Missing
+---------------------------------------------------------
+discount.py       4      0      2      1    83%   6->8
+```
+
+`Branch` compte 2 branches. `BrPart` (*partial*, partielle) compte les lignes exécutées dont une suite au moins n'a pas été prise : ici, le `if`. `6->8` donne le chemin oublié : de la ligne 6 à la ligne 8[^coverage-report]. Le pourcentage additionne maintenant les lignes et les branches[^coverage-branch] : 4 lignes et 1 branche sur 6 possibilités, soit 83 %.
+
+Ajoute le client ordinaire à la fin de `test_discount.py` :
+
+{/* ne pas exécuter : test à ajouter à test_discount.py */}
+
+```python
+def test_client_pays_full_fee():
+    assert apply_discount(220, False) == 220
+```
+
+Relance la commande : le tableau remonte à 100 %.
+
+Prends l'habitude d'écrire `--cov-branch` : sans elle, un `if` sans `else` peut cacher un oubli.
+
+### Exiger un minimum
+
+Dans une équipe, on fixe parfois un seuil. L'option `--cov-fail-under` fait échouer la commande si le total est plus bas[^pytest-cov-config]. Essaie un seuil de 90. Ici, `-k` ne garde que le test de l'agent, pour retrouver les 83 % :
+
+```bash
+python -m pytest test_discount.py -k agent_pays_half --cov=discount --cov-branch --cov-fail-under=90
+```
+
+Extrait, sortie relevée le 27 décembre 2026. Une ligne `ERROR: Coverage failure` apparaît aussi plus haut : elle dit la même chose.
+
+```text
+FAIL Required test coverage of 90% not reached. Total coverage: 83.33%
+======================= 1 passed, 1 deselected in 0.20s ========================
+```
+
+Le test est réussi, et pourtant `echo $?` affiche `1`. Un programme qui lit ce code de sortie comprend donc que la vérification a échoué. Avec `--cov-fail-under=80`, le code de sortie est `0`.
+
+L'exercice clé de ce module demande 80 %. Prends ce chiffre comme un plancher, pas comme un but. Quand le pourcentage devient l'objectif, on écrit des tests faciles pour le faire monter. Fowler dit d'ailleurs se méfier d'un chiffre comme 100 %[^fowler-coverage].
+
+### Les fichiers que l'outil laisse
+
+Tape `ls -a` : un fichier `.coverage` est apparu. L'outil y écrit ses mesures[^coverage-howitworks]. Dans un dépôt Git, ajoute une ligne `.coverage` à ton `.gitignore` : ce fichier se recrée tout seul.
+
+Le même rapport existe en page web. Garde encore le seul test de l'agent, pour revoir l'oubli :
+
+```bash
+python -m pytest test_discount.py -k agent_pays_half --cov=discount --cov-branch --cov-report=html
+```
+
+Un dossier `htmlcov` apparaît. Tape `explorer.exe .`, comme au module 0.0, ouvre le dossier `htmlcov`, puis double-clique sur `index.html`. Clique sur `discount.py` : la ligne 6 est signalée, car un de ses chemins n'a pas été pris.
+
+<Erreur titre="No data to report : le tableau n'apparaît pas">
+
+**Symptôme :** les tests sont verts, mais le tableau est remplacé par des avertissements. En voici deux morceaux (messages raccourcis, sortie relevée le 27 décembre 2026) :
+
+```text
+CoverageWarning: Module fees.py was never imported.
+WARNING: Failed to generate report: No data to report.
+```
+
+**Cause :** l'outil a cherché un module qui n'existe pas. Le nom est dans le premier message. Ici, la commande contenait `--cov=fees.py`. Avec une faute de frappe, comme `--cov=fee`, le résultat est le même.
+
+Autre forme du piège : `python -m pytest --cov test_fees.py`. Sans signe `=`, `--cov` prend le mot suivant comme module à mesurer[^pytest-cov-config]. Aucun fichier de tests n'est alors choisi, donc pytest lance tous ceux du dossier. Le test rouge de `test_old_fees.py` revient alors aussi.
+
+**Correction :** écris toujours `--cov=` collé au nom du module, sans `.py` : `--cov=fees`.
+
+</Erreur>
+
+<Erreur titre="unrecognized arguments: --cov=fees">
+
+**Symptôme :** pytest s'arrête avant de lancer les tests (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+python -m pytest: error: unrecognized arguments: --cov=fees
+```
+
+**Cause :** ce Python n'a pas pytest-cov, donc pytest ne connaît pas l'option.
+
+**Correction :** vérifie que `(.venv)` est affiché, sinon relance la commande `source`. S'il est affiché, relance la commande d'installation du début.
+
+</Erreur>
+
+<MiniExercice id="couverture-1">
+
+Crée `test_no_assert.py` à côté de `fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_no_assert.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_fee_runs():
+    compute_fee(20_000)
+
+
+def test_fee_refuses_small_amount():
+    with pytest.raises(ValueError):
+        compute_fee(499)
+```
+
+Avant de lancer, prédis la couverture de `fees.py`. Prédis aussi le résultat si tu remplaces `RATE_PER_THOUSAND = 11` par `12`. Vérifie avec pytest, puis remets `11`.
+
+<Solution>
+
+```bash
+python -m pytest test_no_assert.py --cov=fees --cov-report=term-missing
+```
+
+La couverture est de 100 % : les deux tests traversent toutes les lignes. Avec le taux 12, le résultat ne change pas : 2 tests verts et 100 %. Pourtant, chaque client paierait trop cher dès que le minimum est dépassé.
+
+Raisonnement : `test_fee_runs` appelle la fonction sans comparer le résultat. La ligne est exécutée, jamais vérifiée. Il manque `assert compute_fee(20_000) == 220`. Supprime ensuite ce fichier dans VS Code.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="couverture-2">
+
+Mireille écrit les frais de retrait, avec des règles inventées. Un retrait coûte 100 FCFA. Au-dessus de 50 000 FCFA, il coûte 250 FCFA. La nuit, on ajoute 50 FCFA.
+
+```python title="withdrawal.py"
+"""Frais de retrait au guichet (règles fictives)."""
+
+
+def compute_withdrawal_fee(amount, at_night):
+    """Renvoie les frais, en FCFA, pour un retrait de amount FCFA."""
+    if amount <= 0:
+        raise ValueError(f"montant invalide : {amount} FCFA")
+    fee = 100
+    if amount > 50_000:
+        fee = 250
+    if at_night:
+        fee = fee + 50
+    return fee
+```
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_withdrawal.py"
+from withdrawal import compute_withdrawal_fee
+
+
+def test_small_withdrawal_by_day():
+    assert compute_withdrawal_fee(10_000, at_night=False) == 100
+```
+
+1. Mesure la couverture avec les branches. Quelles lignes manquent, et que font-elles ?
+2. Ajoute des tests pour atteindre 100 %.
+3. Relis la règle des 250 FCFA. Quel montant, écrit dans cette règle, reste sans test malgré les 100 % ?
+
+<Solution>
+
+**1.** La commande est la suivante :
+
+```bash
+python -m pytest test_withdrawal.py --cov=withdrawal --cov-branch --cov-report=term-missing
+```
+
+Elle affiche 60 %, avec `7, 10, 12` : le refus, le grand retrait et le supplément de nuit. Le calcul : 6 lignes sur 9 et 3 branches sur 6, soit 9 sur 15. `BrPart` vaut 3, mais aucune flèche n'apparaît : chaque chemin oublié mène à une ligne déjà listée.
+
+**2.** Un test par comportement manquant :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_withdrawal.py"
+import pytest
+
+from withdrawal import compute_withdrawal_fee
+
+
+def test_small_withdrawal_by_day():
+    assert compute_withdrawal_fee(10_000, at_night=False) == 100
+
+
+def test_large_withdrawal_by_day():
+    assert compute_withdrawal_fee(60_000, at_night=False) == 250
+
+
+def test_small_withdrawal_at_night():
+    assert compute_withdrawal_fee(10_000, at_night=True) == 150
+
+
+def test_zero_is_refused():
+    with pytest.raises(ValueError, match="montant invalide"):
+        compute_withdrawal_fee(0, at_night=False)
+```
+
+**3.** Le cas limite de 50 000 FCFA. Remplace `>` par `>=` : les quatre tests restent verts, à 100 %. Pourtant, ce client paierait 250 FCFA au lieu de 100. Remets `>`, puis ajoute un test avec `compute_withdrawal_fee(50_000, at_night=False) == 100`. Même idée pour 1 FCFA, juste après le refus de 0. L'outil trouve les lignes oubliées. Les cas limites, c'est toi qui les trouves, depuis la règle.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `python -m pytest --cov=fees --cov-branch --cov-report=term-missing` montre ce qu'aucun test ne lance.
+- Lis d'abord `Missing` : `12` est une ligne oubliée, `6->8` un chemin oublié.
+- Une ligne couverte a été exécutée, pas vérifiée : un code faux peut être couvert à 100 %.
+- `--cov-fail-under=80` fait échouer la commande sous 80 %. C'est un plancher, pas une note.
+- Écris `--cov=nom_du_module`, avec le signe `=` et sans `.py`.
+
+</Notion>
+
+<Notion id="tester-fichiers" titre="Tester du code qui lit des fichiers">
+
+Chaque soir, le guichet de Yaoundé enregistre ses transferts dans un fichier, `day.csv`. Mireille a écrit une fonction qui lit ce fichier, et un premier test. Lis ce code sans le taper :
+
+{/* ne pas exécuter : extrait à lire, dépend d'un fichier du guichet */}
+
+```python
+def read_transfers():
+    with open("day.csv", encoding="utf-8", newline="") as file:
+        ...
+
+
+def test_read_transfers():
+    assert len(read_transfers()) == 2
+```
+
+Lundi, le guichet a fait deux transferts, et le test est vert. Mardi, il en fait cinq. Le test devient rouge, alors que personne n'a touché au code.
+
+Une autre fonction écrit le bilan du jour dans `summary.txt`. Là, c'est plus grave. Le test lance la fonction avec des clients inventés, et leur bilan **remplace** celui du guichet. Un test ne doit jamais abîmer de vraies données.
+
+Il faut donc un fichier qui ne sert qu'au test, dans un dossier qui ne sert qu'au test.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-tester-fichiers
+cd ~/frais-tester-fichiers
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+### D'abord, donner le chemin à la fonction
+
+Le premier défaut est dans le code, pas dans le test. Le nom `"day.csv"` est écrit **dans** la fonction. Le test ne peut donc pas lui faire lire un autre fichier.
+
+La correction est simple : la fonction reçoit le chemin en paramètre. Le programme du guichet lui donne le vrai fichier, et le test lui donne un fichier à lui. Crée `transfers_file.py` :
+
+```python title="transfers_file.py"
+"""Lecture et écriture des transferts d'une journée."""
+
+import csv
+
+
+def read_transfers(path):
+    """Lit un fichier CSV et renvoie la liste des transferts."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            amount = int(row["amount"])
+            transfers.append({"client": row["client"], "amount": amount})
+    return transfers
+
+
+def write_summary(path, transfers):
+    """Écrit le nombre de transferts et leur total."""
+    total = sum(transfer["amount"] for transfer in transfers)
+    text = f"Transferts : {len(transfers)}\nTotal : {total} FCFA\n"
+    path.write_text(text, encoding="utf-8")
+```
+
+Tu connais `csv.DictReader` depuis le module 0.1. Par défaut, il prend la première ligne du fichier comme noms de colonnes. Elle ne compte pas dans les résultats[^python-csv]. `write_summary` attend un objet `Path`, car elle appelle sa méthode `write_text`.
+
+Le test peut maintenant choisir le fichier. Où le mettre ?
+
+### L'idée : un dossier neuf, prêté par pytest
+
+Dans la leçon 1.6, tu as créé un fichier dans ton dossier de travail. Une fixture le supprimait ensuite avec `yield` et `unlink`. Cela marche, mais tu dois choisir un nom libre et écrire le nettoyage.
+
+pytest fournit une fixture qui t'évite ces deux soucis : **`tmp_path`** (*temporary path*, « chemin temporaire »). Elle donne au test un dossier temporaire, différent pour chaque test[^pytest-tmp-path]. Tu ne l'importes pas et tu ne la déclares pas. Tu écris son nom comme paramètre, comme pour tes propres fixtures.
+
+Voici ce qui se passe pour un test écrit `def test_read_transfers(tmp_path):`
+
+1. pytest voit le paramètre `tmp_path` et crée un dossier vide, réservé à ce test.
+2. Il donne au test le chemin de ce dossier. C'est un objet `Path` de `pathlib`[^pytest-tmp-path].
+3. Le test construit un chemin avec `/` : `tmp_path / "day.csv"`. Le fichier n'existe pas encore.
+4. Le test écrit le fichier, puis donne ce chemin à la fonction.
+5. La fonction travaille sur ce fichier, sans savoir que c'est un essai.
+
+Deux tests peuvent donc employer le même nom, `day.csv`, sans se gêner. Leurs fichiers sont dans deux dossiers différents.
+
+![Schéma en deux colonnes. À gauche, le test de lecture reçoit son dossier tmp_path : le test écrit day.csv, puis read_transfers le lit, et le test compare la liste. À droite, le test d'écriture reçoit un autre dossier tmp_path : write_summary écrit summary.txt, puis le test le relit et compare le texte.](./assets/tester-fichiers-schema.svg)
+
+Pense à la feuille de brouillon d'un examen. Chaque candidat reçoit la sienne, vierge, et personne n'écrit sur la copie du voisin. L'image a une limite. Après un examen, on jette souvent les brouillons tout de suite. Avec pytest, les fichiers restent un moment. Tu vas voir que c'est utile.
+
+<Exemple titre="Exemple 1 : préparer un fichier, puis le lire">
+
+Crée `test_transfers_file.py`. Il importe déjà `write_summary`, qui servira à l'exemple 2.
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_transfers_file.py"
+from transfers_file import read_transfers, write_summary
+
+
+def test_read_transfers(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text(
+        "client,amount\nBrice,20000\nFanta,7000\n", encoding="utf-8"
+    )
+
+    transfers = read_transfers(path)
+
+    assert transfers == [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Fanta", "amount": 7_000},
+    ]
+```
+
+```bash
+python -m pytest
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 1 item
+
+test_transfers_file.py .                                                 [100%]
+
+============================== 1 passed in 0.04s ===============================
+```
+
+Le contenu du fichier est écrit dans le test, avec un `\n` à la fin de chaque ligne. Le lecteur voit donc d'un coup d'œil ce qui entre et ce qui sort. Lance `ls` : `day.csv` n'est pas dans ton dossier.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : faire écrire un fichier, puis le relire">
+
+`write_summary` ne renvoie rien. Un `assert` sur son résultat ne servirait pas. Ce qu'il faut vérifier, c'est le fichier. Le test renverse donc l'ordre : la fonction écrit, puis le test lit.
+
+Ajoute ceci **à la fin** de `test_transfers_file.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée avec pytest */}
+
+```python title="test_transfers_file.py (à ajouter à la fin)"
+def test_write_summary(tmp_path):
+    path = tmp_path / "summary.txt"
+    transfers = [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Fanta", "amount": 7_000},
+    ]
+
+    write_summary(path, transfers)
+
+    text = path.read_text(encoding="utf-8")
+    assert text == "Transferts : 2\nTotal : 27000 FCFA\n"
+```
+
+Enregistre et relance : pytest affiche `2 passed`.
+
+Pourquoi relire avec `read_text` et comparer tout le texte ? Vérifier seulement que le fichier existe laisserait passer un total faux.
+
+</Exemple>
+
+### Où sont ces fichiers ?
+
+Vérifie que ce test peut échouer. Dans l'`assert`, remplace `27000` par `28000`, enregistre et relance. Extrait de la sortie relevée le 27 décembre 2026 (dossier adapté à Ubuntu) :
+
+```text
+______________________________ test_write_summary ______________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-awa/pytest-2/test_write_summary0')
+```
+
+Au-dessus du code du test, pytest donne la valeur de `tmp_path`. C'est l'adresse du dossier. `PosixPath` est le nom de l'objet `Path` sous Linux. Chez toi, `awa` est remplacé par ton nom d'utilisateur, et le numéro après `pytest-` peut être différent.
+
+Le fichier est toujours là, même après l'échec. Dans ton rapport, copie le chemin entre les apostrophes. Tape `cat`, une espace, ce chemin, puis `/summary.txt`. Ne tape pas la commande ci-dessous telle quelle : elle contient le dossier de l'exemple. Sa sortie a été relevée le 27 décembre 2026 :
+
+```bash
+cat /tmp/pytest-of-awa/pytest-2/test_write_summary0/summary.txt
+```
+
+```text
+Transferts : 2
+Total : 27000 FCFA
+```
+
+Tu vois ce que la fonction a vraiment écrit : elle a raison, c'est l'`assert` qui est faux. Remets `27000`, enregistre et relance. Puis regarde le dossier qui contient tous les autres. Le shell remplace `$USER` par ton nom :
+
+```bash
+ls /tmp/pytest-of-$USER
+```
+
+```text
+pytest-1
+pytest-2
+pytest-3
+pytest-current
+```
+
+Cette sortie vient du quatrième lancement (relevé du 27 décembre 2026 ; ton terminal peut tout écrire sur une ligne). Le numéro augmente à chaque lancement qui utilise `tmp_path`, et `pytest-0` a disparu. Par défaut, pytest garde les dossiers des **trois derniers lancements**[^pytest-tmp-path]. `pytest-current` est un raccourci vers le plus récent.
+
+Sur Mac, le début du chemin peut être différent, car il dépend du système[^pytest-tmp-path]. Reprends alors celui de ton rapport, jusqu'à `pytest-of-…` compris.
+
+Tu n'as donc rien à supprimer. Mais ne range jamais là un fichier que tu veux garder.
+
+### Dans une fixture, sans nettoyage
+
+Plusieurs tests ont besoin du même fichier ? Une fixture peut demander `tmp_path`, comme n'importe quelle autre fixture :
+
+{/* ne pas exécuter : extrait à lire, repris dans le mini-exercice 1 */}
+
+```python
+@pytest.fixture
+def day_file(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\nBrice,20000\n", encoding="utf-8")
+    return path
+```
+
+Compare avec la leçon 1.6 : `return` suffit, sans `yield` ni `unlink`. pytest s'occupe des anciens dossiers.
+
+<Exemple titre="Exemple 3 : les cas limites et les erreurs">
+
+Un vrai fichier réserve des surprises. Mireille part de la règle, comme en leçon 1.4, et liste quatre cas :
+
+- un jour sans transfert, le fichier contient seulement l'en-tête : la liste est vide ;
+- le nom d'une cliente a un accent : il doit rester intact ;
+- le fichier n'existe pas : `FileNotFoundError`[^python-exceptions] ;
+- un montant est illisible : `ValueError`. Mieux vaut s'arrêter que d'oublier un transfert en silence.
+
+Crée `test_transfers_limits.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_transfers_limits.py"
+import pytest
+
+from transfers_file import read_transfers
+
+
+def test_only_header_gives_empty_list(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\n", encoding="utf-8")
+    assert read_transfers(path) == []
+
+
+def test_accents_are_kept(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\nAïcha,7000\n", encoding="utf-8")
+    assert read_transfers(path)[0]["client"] == "Aïcha"
+
+
+def test_missing_file(tmp_path):
+    path = tmp_path / "absent.csv"
+    with pytest.raises(FileNotFoundError):
+        read_transfers(path)
+
+
+def test_unreadable_amount(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\nBrice,sept mille\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="sept mille"):
+        read_transfers(path)
+```
+
+```bash
+python -m pytest test_transfers_limits.py
+```
+
+pytest affiche `4 passed`. Pour le fichier absent, il n'y a rien à préparer : le dossier est neuf, donc `absent.csv` n'y est pas.
+
+Casse maintenant la lecture. Dans `read_transfers`, remplace `"utf-8"` par `"cp1252"`, un ancien encodage de Windows. Enregistre et relance. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+test_transfers_limits.py .F..                                            [100%]
+…
+E       AssertionError: assert 'AÃ¯cha' == 'Aïcha'
+```
+
+Seul le test de l'accent est rouge. Avec « Brice » et « Fanta », tu n'aurais rien vu. Remets `"utf-8"` et enregistre.
+
+</Exemple>
+
+Pour `write_summary`, le cas limite est la liste vide : le bilan doit annoncer 0 transfert et 0 FCFA.
+
+Écris aussi `encoding="utf-8"` dans le test, pas seulement dans le code. `write_text` ouvre le fichier en mode texte[^python-pathlib], comme `open`. Avec Python 3.14, `open` sans `encoding` choisit un encodage qui dépend du système[^python-open]. Le test pourrait alors réussir sur ton PC et échouer sur un autre.
+
+Remarque enfin le `match="sept mille"`. Sans lui, n'importe quelle `ValueError` suffirait. Or l'erreur d'encodage `UnicodeDecodeError` est aussi une sorte de `ValueError`[^python-exceptions]. Avec un fichier mal encodé, le test serait vert, alors que le montant n'a jamais été lu.
+
+<Erreur titre="No such file or directory: 'day.csv'">
+
+**Symptôme :** le test a créé son fichier, mais la fonction ne le trouve pas. Sortie relevée le 27 décembre 2026 :
+
+```text
+E       FileNotFoundError: [Errno 2] No such file or directory: 'day.csv'
+```
+
+**Cause :** le test appelle `read_transfers("day.csv")`. Ce chemin relatif part du dossier où tu as lancé pytest. `tmp_path` ne change pas ce dossier : il te donne seulement une adresse.
+
+**Correction :** donne le chemin complet, `read_transfers(tmp_path / "day.csv")`. Regarde le message : un nom seul, sans `/tmp/…` devant, montre que `tmp_path` a été oublié.
+
+</Erreur>
+
+<Erreur titre="Le test est vert, mais un fichier apparaît dans ton dossier">
+
+**Symptôme :** après `python -m pytest`, `ls` montre un `summary.txt` que tu n'as pas créé.
+
+**Cause :** le test écrit dans `Path("summary.txt")`. Le fichier tombe dans ton dossier de travail et y reste. S'il y avait un vrai `summary.txt`, il est écrasé.
+
+**Correction :** écris `path = tmp_path / "summary.txt"`. Ouvre ensuite le fichier en trop, et supprime-le seulement s'il vient du test. Si le chemin est écrit dans la fonction elle-même, fais-en d'abord un paramètre.
+
+</Erreur>
+
+<MiniExercice id="tester-fichiers-1">
+
+Un fichier de tests contient la fixture `day_file` vue plus haut, puis ces trois tests. Sans rien lancer, dis lesquels réussissent.
+
+{/* ne pas exécuter : extrait d'un fichier de tests, à lire */}
+
+```python
+def test_a(day_file):
+    day_file.write_text("client,amount\n", encoding="utf-8")
+    assert read_transfers(day_file) == []
+
+
+def test_b(day_file):
+    assert len(read_transfers(day_file)) == 1
+
+
+def test_c(day_file, tmp_path):
+    assert day_file == tmp_path / "day.csv"
+```
+
+<Solution>
+
+**Les trois réussissent.**
+
+- `test_a` vide son fichier : il ne reste que l'en-tête, donc la liste est vide.
+- `test_b` reçoit un autre dossier, et la fixture y écrit un fichier neuf. Le changement de `test_a` ne l'atteint pas.
+- `test_c` demande `day_file` et `tmp_path`. Pendant un même test, une fixture n'est exécutée qu'une fois (leçon 1.6). La fixture et le test parlent donc du même dossier.
+
+Retiens la différence : un même dossier **dans** un test, un dossier neuf **entre** deux tests.
+
+Pour vérifier, mets la fixture et les trois tests dans `test_day_file.py`. Ajoute tout en haut `import pytest` et `from transfers_file import read_transfers`. Lance `python -m pytest test_day_file.py` : pytest affiche `3 passed`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="tester-fichiers-2">
+
+Mireille note les transferts refusés dans un fichier. Chaque refus ajoute une ligne, sans effacer les précédentes. Crée `refusals.py` :
+
+{/* ne pas exécuter : écrit dans le dossier courant, à corriger par l'apprenant */}
+
+```python title="refusals.py"
+"""Liste des transferts refusés au guichet."""
+
+
+def log_refusal(client, amount):
+    """Ajoute une ligne à la fin du fichier des refus."""
+    with open("refusals.txt", "a", encoding="utf-8") as file:
+        file.write(f"{client};{amount}\n")
+```
+
+Rends cette fonction testable. Puis écris dans `test_refusals.py` un test qui prouve que le deuxième refus n'efface pas le premier.
+
+<Solution>
+
+Le chemin est écrit dans la fonction : il devient un paramètre.
+
+{/* ne pas exécuter : module importé par le test ci-dessous */}
+
+```python title="refusals.py (corrigé)"
+"""Liste des transferts refusés au guichet."""
+
+
+def log_refusal(path, client, amount):
+    """Ajoute une ligne à la fin du fichier des refus."""
+    with open(path, "a", encoding="utf-8") as file:
+        file.write(f"{client};{amount}\n")
+```
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_refusals.py"
+from refusals import log_refusal
+
+
+def test_second_refusal_keeps_the_first(tmp_path):
+    path = tmp_path / "refusals.txt"
+
+    log_refusal(path, "Moussa", 400)
+    log_refusal(path, "Clarisse", 600_000)
+
+    text = path.read_text(encoding="utf-8")
+    assert text == "Moussa;400\nClarisse;600000\n"
+```
+
+`python -m pytest test_refusals.py` affiche `1 passed`. Il faut **deux** appels : avec un seul, le test ne verrait pas l'effacement. Vérifie-le : remplace `"a"` par `"w"` dans `refusals.py`. Le test devient rouge, car il ne reste que la ligne de Clarisse. Remets `"a"`.
+
+Tu as gardé une valeur par défaut, `path="refusals.txt"`, en dernier paramètre ? La fonction est testable aussi. Mais un test qui oublie le chemin écrirait dans le vrai fichier, sans aucun message. Un paramètre obligatoire évite ce piège.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une fonction qui lit ou écrit un fichier reçoit son chemin en paramètre. Le test peut alors lui donner le sien.
+- `tmp_path` est une fixture de pytest : un dossier neuf pour chaque test, sous la forme d'un objet `Path`.
+- Pour une lecture, le test écrit le fichier, puis appelle la fonction. Pour une écriture, il appelle la fonction, puis relit le fichier.
+- Teste aussi l'en-tête seul, l'accent, le fichier absent et la valeur illisible.
+- pytest garde les dossiers des trois derniers lancements : tu peux ouvrir le fichier après un échec.
+
+</Notion>
+
+<Notion id="capsys" titre="Tester ce qu'un programme affiche">
+
+Au guichet de Yaoundé, l'employé tape un montant et lit les frais à l'écran. Mireille a écrit pour lui `show_fee`. Cette fonction ne renvoie rien : elle **affiche**. Si une ligne disparaît, ou si le mauvais nombre s'affiche, le client est mal informé, même quand `compute_fee` est juste.
+
+Il faut donc tester l'affichage aussi. Mais un `assert` compare des valeurs, pas ce qu'on voit à l'écran. Comment faire ?
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-capsys
+cd ~/frais-capsys
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Crée ensuite `counter.py`, l'écran du guichet (*counter*). Il affiche les frais sur la sortie normale, `stdout`. Un refus part sur la sortie d'erreur, `stderr`. Tu as vu ces deux flux aux modules 0.1 et 0.2.
+
+{/* ne pas exécuter : importe fees.py */}
+
+```python title="counter.py"
+"""Écran du guichet : affiche les frais d'un transfert."""
+
+import sys
+
+from fees import compute_fee
+
+
+def show_fee(amount):
+    """Affiche le montant et les frais, ou la raison du refus."""
+    try:
+        fee = compute_fee(amount)
+    except ValueError as error:
+        print(f"Refusé : {error}", file=sys.stderr)
+        return
+    print(f"Montant : {amount} FCFA")
+    print(f"Frais : {fee} FCFA")
+```
+
+### Afficher n'est pas renvoyer
+
+Mireille essaie d'abord un test ordinaire. Lis-le sans le taper :
+
+{/* ne pas exécuter : fichier de tests, sortie relevée avec pytest */}
+
+```python
+def test_show_fee():
+    assert show_fee(20_000) == "Frais : 220 FCFA"
+```
+
+Le test échoue. Voici le cœur du rapport (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+>       assert show_fee(20_000) == "Frais : 220 FCFA"
+E       AssertionError: assert None == 'Frais : 220 FCFA'
+E        +  where None = show_fee(20000)
+
+test_counter.py:5: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Montant : 20000 FCFA
+Frais : 220 FCFA
+```
+
+`show_fee` n'a pas de `return` avec une valeur : elle renvoie donc `None`. Le texte, lui, est parti vers `stdout`. L'`assert` ne l'a jamais reçu.
+
+Mais regarde la fin du rapport. Sous `Captured stdout call`, pytest montre le texte affiché. Il l'a donc gardé quelque part ! En effet, pendant chaque test, pytest **capture** `stdout` et `stderr`. Il met le texte de côté au lieu de l'envoyer à l'écran. Si le test échoue, pytest joint en général ce texte au rapport[^pytest-capture]. Si le test réussit, tu ne vois rien.
+
+### L'idée : demander la capture à pytest
+
+pytest sait donc mettre un texte de côté. Il reste à le donner au test. C'est le rôle de **`capsys`**, une fixture fournie par pytest. Elle ouvre une capture réservée à ce test, que le test peut lire[^pytest-capture]. Pour retenir son nom, pense à *capture* et à `sys`, le module qui contient `sys.stdout` et `sys.stderr`. Tu n'as rien à importer : écris `capsys` comme paramètre du test, comme pour tes propres fixtures (leçon 1.6).
+
+Le test suit alors trois temps :
+
+1. **Appeler** la fonction. Ses `print` remplissent la capture.
+2. **Lire** avec `capsys.readouterr()`. *Read out err* veut dire « lire out et err ». Tu reçois un objet avec deux textes : `.out` pour `stdout`, `.err` pour `stderr`[^pytest-reference].
+3. **Comparer** ces textes avec ce que tu attends, avec `assert`.
+
+![Schéma : show_fee affiche. Les print ordinaires vont dans la capture de stdout, ceux avec file=sys.stderr dans la capture de stderr. Puis readouterr lit les deux : le premier texte arrive dans captured.out, le second dans captured.err. Après la lecture, la capture est vide.](./assets/capsys-schema.svg)
+
+Imagine deux bacs sous l'imprimante du guichet : un pour les reçus, un pour les refus. `capsys.readouterr()` ramasse le contenu des deux bacs, qui sont ensuite vides. L'image a une limite : un bac garde des feuilles séparées. La capture, elle, garde un seul long texte par flux. Seuls les sauts de ligne `\n` y séparent les lignes. Or `print` en ajoute un à la fin de chaque appel[^python-functions]. Ton texte attendu doit les contenir.
+
+<Exemple titre="Exemple 1 : vérifier les deux lignes affichées">
+
+Pour 20 000 FCFA, les frais sont de 220 FCFA. Crée `test_counter.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_counter.py"
+from counter import show_fee
+
+
+def test_show_fee(capsys):
+    show_fee(20_000)
+    captured = capsys.readouterr()
+    assert captured.out == "Montant : 20000 FCFA\nFrais : 220 FCFA\n"
+```
+
+```bash
+python -m pytest
+```
+
+Le rapport finit par `1 passed`. Vérifie maintenant que ce test sait échouer. Dans la dernière ligne de `counter.py`, remplace `{fee}` par `{amount}`, enregistre et relance. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+E           Montant : 20000 FCFA
+E         - Frais : 220 FCFA
+E         ?         -
+E         + Frais : 20000 FCFA
+E         ?           +++
+```
+
+La ligne sans signe est la même des deux côtés. Le `-` marque la ligne que le test attendait, le `+` celle qui a été affichée. Les lignes `?` pointent les caractères différents. Un test de `compute_fee` n'aurait rien vu : le calcul est juste, c'est l'affichage qui ment. Remets `{fee}`, enregistre et vérifie que le test redevient vert.
+
+</Exemple>
+
+### Vérifier aussi `stderr`
+
+Un refus ne doit pas se mélanger aux résultats. Si l'employé redirige la sortie normale vers un fichier avec `>`, un refus écrit sur `stdout` finirait dans ce fichier. Le test doit donc vérifier **où** part le message, pas seulement son texte.
+
+<Exemple titre="Exemple 2 : le refus part au bon endroit">
+
+Ajoute ce second test à la fin de `test_counter.py`, après deux lignes vides :
+
+{/* ne pas exécuter : test à ajouter au fichier, lancé avec pytest */}
+
+```python
+def test_show_fee_refused(capsys):
+    show_fee(499)
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "montant hors limites" in captured.err
+```
+
+Relance `python -m pytest` : tu lis `2 passed`. La ligne `captured.out == ""` compte autant que l'autre. Elle prouve que rien n'est parti sur la sortie normale. Pour le voir, enlève `, file=sys.stderr` dans `counter.py`, enregistre et relance. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+>       assert captured.out == ""
+E       AssertionError: assert 'Refusé : mon... : 499 FCFA\n' == ''
+E         
+E         + Refusé : montant hors limites : 499 FCFA
+```
+
+Le message est correct, mais au mauvais endroit : sans `file`, `print` écrit sur `sys.stdout`[^python-functions]. Remets `, file=sys.stderr` et enregistre.
+
+</Exemple>
+
+### Tout le texte, ou un morceau ?
+
+L'exemple 1 compare le texte entier avec `==`. L'exemple 2 cherche un morceau avec `in`. Chaque choix a son prix.
+
+- **`==` est précis.** Il voit une ligne en trop, une ligne absente ou un espace changé. Mais il échoue aussi quand quelqu'un change seulement un mot du message. Garde-le pour un affichage court, dont chaque ligne compte.
+- **`in` est souple.** Il résiste aux petits changements de texte. Mais il ne voit pas ce qui entoure le morceau.
+
+Avec `in`, choisis un morceau assez long. `"220" in captured.out` serait vrai aussi pour `Frais : 2200 FCFA`. Écris plutôt `"Frais : 220 FCFA"`.
+
+### Lire vide la capture
+
+`readouterr()` donne ce qui a été affiché **jusqu'ici**, puis la capture continue[^pytest-capture]. La lecture vide la capture : la suivante ne contient que le texte affiché depuis[^pytest-reference]. Regarde ton écran à l'exemple 1 : le rapport rouge n'avait pas de partie `Captured stdout call`. Ton test avait déjà lu le texte.
+
+Cette règle est pratique pour contrôler deux clients l'un après l'autre. Lis ce test sans le taper :
+
+{/* ne pas exécuter : test lancé avec pytest */}
+
+```python
+def test_two_clients(capsys):
+    show_fee(20_000)
+    first = capsys.readouterr()
+    show_fee(7_000)
+    second = capsys.readouterr()
+    assert "Frais : 220 FCFA" in first.out
+    assert "Frais : 77 FCFA" in second.out
+```
+
+`second.out` ne contient que le texte du second client. Mais cette règle cache aussi un piège, que tu verras plus bas : lire deux fois le même texte.
+
+### Afficher moins pour tester mieux
+
+Comparer du texte affiché reste délicat. Le meilleur remède est dans le code : une fonction **construit** le texte et le renvoie, une autre l'**affiche**. La première se teste avec un `assert` ordinaire, sans `capsys`.
+
+<Exemple titre="Exemple 3 : séparer le texte et son affichage">
+
+Remplace le contenu de `counter.py`. `format_fee` est nouvelle, et `show_fee` s'en sert :
+
+{/* ne pas exécuter : importe fees.py */}
+
+```python title="counter.py"
+"""Écran du guichet : affiche les frais d'un transfert."""
+
+import sys
+
+from fees import compute_fee
+
+
+def format_fee(amount):
+    """Renvoie le texte à afficher pour un transfert de amount FCFA."""
+    fee = compute_fee(amount)
+    return f"Montant : {amount} FCFA\nFrais : {fee} FCFA"
+
+
+def show_fee(amount):
+    """Affiche le montant et les frais, ou la raison du refus."""
+    try:
+        text = format_fee(amount)
+    except ValueError as error:
+        print(f"Refusé : {error}", file=sys.stderr)
+        return
+    print(text)
+```
+
+Crée `test_format.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_format.py"
+from counter import format_fee
+
+
+def test_format_fee():
+    assert format_fee(20_000) == "Montant : 20000 FCFA\nFrais : 220 FCFA"
+
+
+def test_format_fee_minimum():
+    assert format_fee(1_000) == "Montant : 1000 FCFA\nFrais : 50 FCFA"
+```
+
+Lance `python -m pytest`. Extrait, sortie relevée le 27 décembre 2026 (la durée changera chez toi) :
+
+```text
+collected 4 items
+
+test_counter.py ..                                                       [ 50%]
+test_format.py ..                                                        [100%]
+
+============================== 4 passed in 0.04s ===============================
+```
+
+Les deux tests de `test_counter.py` passent sans changement : l'écran du guichet affiche toujours la même chose. Les nouveaux tests n'ont pas de `\n` final, car aucun `print` n'est passé par là. Pour un autre montant, ajoute un cas dans `test_format.py`. Les deux tests avec `capsys` suffisent pour les deux chemins de `show_fee` : l'affichage et le refus.
+
+</Exemple>
+
+### Voir les `print` pendant un test
+
+Tu ajoutes parfois un `print` pour chercher une erreur, et rien n'apparaît. C'est normal : le test est vert, donc pytest garde le texte pour lui. L'option `-s` arrête cette capture[^pytest-capture] :
+
+```bash
+python -m pytest -s
+```
+
+Essaie : ajoute `print("essai")` au début de `test_format_fee`, puis lance cette commande. Le mot `essai` apparaît à côté de `test_format.py`. Retire ensuite ce `print`.
+
+En revanche, tu ne vois pas le texte de `test_counter.py`. Un test qui demande `capsys` a sa propre capture. Elle reste active, même avec `-s`[^pytest-capture].
+
+Dernière limite : `capsys` voit ce qui passe par `sys.stdout` et `sys.stderr`. Si ton code lance un autre programme, le texte de ce programme lui échappe. Demande plutôt `capfd`, une autre fixture de pytest, qui s'emploie de la même façon[^pytest-capture].
+
+<Erreur titre="Les deux textes semblent identiques, mais le test échoue">
+
+**Symptôme :** le rapport montre deux fois la même ligne (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+E           Montant : 20000 FCFA
+E         - Frais : 220 FCFA
+E         + Frais : 220 FCFA
+E         ?                 +
+```
+
+**Cause :** le `+` tout seul, après la fin du texte, désigne un caractère invisible en trop. C'est le `\n` ajouté par `print`. Le texte attendu finissait par `220 FCFA"`.
+
+**Correction :** termine le texte attendu par `\n` : `"Montant : 20000 FCFA\nFrais : 220 FCFA\n"`.
+
+</Erreur>
+
+<Erreur titre="Le texte a disparu à la seconde lecture">
+
+**Symptôme :** le premier `assert` passe, le second trouve un texte vide.
+
+{/* ne pas exécuter : extrait d'un test, sortie relevée avec pytest */}
+
+```python
+show_fee(20_000)
+assert "Montant : 20000 FCFA" in capsys.readouterr().out
+assert "Frais : 220 FCFA" in capsys.readouterr().out
+```
+
+```text
+E       AssertionError: assert 'Frais : 220 FCFA' in ''
+```
+
+(Extrait, sortie relevée le 27 décembre 2026.)
+
+**Cause :** la première lecture a tout emporté. Rien n'a été affiché depuis, donc la seconde est vide. Une lecture emporte **les deux flux** : lire `.out`, puis `.err` dans un second appel, donne aussi un texte vide.
+
+**Correction :** lis une seule fois, et garde le résultat dans une variable :
+
+{/* ne pas exécuter : extrait d'un test, lancé avec pytest */}
+
+```python
+show_fee(20_000)
+captured = capsys.readouterr()
+assert "Montant : 20000 FCFA" in captured.out
+assert "Frais : 220 FCFA" in captured.out
+```
+
+</Erreur>
+
+<MiniExercice id="capsys-1">
+
+Avec le `counter.py` de l'exemple 3, dis pour chaque bloc si le test est vert ou rouge, et pourquoi. Réponds d'abord sur papier. Pour vérifier, crée `test_quiz.py` avec le même import que `test_counter.py`. Mets chaque bloc dans sa propre fonction, comme `def test_a(capsys):`, puis lance `python -m pytest test_quiz.py`. Des tests rouges sont voulus : supprime ensuite ce fichier dans VS Code.
+
+{/* ne pas exécuter : quatre extraits de tests à analyser */}
+
+```python
+# Bloc A
+show_fee(1_000)
+assert capsys.readouterr().out == "Frais : 50 FCFA\n"
+
+# Bloc B
+show_fee(499)
+assert "Refusé" in capsys.readouterr().out
+
+# Bloc C
+show_fee(7_000)
+capsys.readouterr()
+show_fee(20_000)
+assert "Frais : 220 FCFA" in capsys.readouterr().out
+
+# Bloc D
+captured = capsys.readouterr()
+show_fee(20_000)
+assert "Frais : 220 FCFA" in captured.out
+```
+
+<Solution>
+
+- **A : rouge.** `==` compare tout le texte, et il manque la ligne `Montant : 1000 FCFA`. Avec `in`, le test serait vert.
+- **B : rouge.** Le refus part sur `stderr`, donc `.out` est vide. Il fallait lire `.err`.
+- **C : vert.** La première lecture emporte le texte des 7 000 FCFA. La seconde contient celui des 20 000 FCFA.
+- **D : rouge.** La lecture arrive avant l'appel : `captured.out` est vide. `captured` ne se remplit pas après coup.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="capsys-2">
+
+Le soir, Mireille veut afficher le bilan du guichet. Crée `day_total.py` :
+
+{/* ne pas exécuter : importe fees.py */}
+
+```python title="day_total.py"
+"""Bilan du soir au guichet."""
+
+import sys
+
+from fees import compute_fee
+
+
+def show_day_total(amounts):
+    """Affiche le nombre de transferts et le total des frais."""
+    if not amounts:
+        print("Aucun transfert aujourd'hui", file=sys.stderr)
+        return
+    total = sum(compute_fee(amount) for amount in amounts)
+    print(f"Transferts : {len(amounts)}")
+    print(f"Frais du jour : {total} FCFA")
+```
+
+Écris `test_day_total.py` avec deux tests. Le premier vérifie tout le bilan pour 20 000, 7 000 et 1 000 FCFA. Calcule le total à la main. Le second vérifie une journée sans transfert. Contrôle les deux flux dans chaque test.
+
+<Solution>
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_day_total.py"
+from day_total import show_day_total
+
+
+def test_show_day_total(capsys):
+    show_day_total([20_000, 7_000, 1_000])
+    captured = capsys.readouterr()
+    assert captured.out == "Transferts : 3\nFrais du jour : 347 FCFA\n"
+    assert captured.err == ""
+
+
+def test_show_day_total_empty(capsys):
+    show_day_total([])
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "Aucun transfert" in captured.err
+```
+
+`python -m pytest test_day_total.py` affiche `2 passed`. Raisonnement : les frais sont 220, 77 et 50, soit 347 FCFA. Deux `print` donnent deux `\n`, dont un à la fin. La liste vide est un cas limite : le message doit arriver sur `stderr`, et `stdout` doit rester vide.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `print` affiche un texte, mais ne le renvoie pas : `assert` ne peut pas le comparer directement.
+- Demande `capsys` en paramètre, appelle la fonction, puis lis avec `capsys.readouterr()`.
+- Lis une seule fois après l'appel et garde le résultat : chaque lecture vide la capture.
+- Résultats dans `.out`, erreurs dans `.err` : vérifie aussi que l'autre flux est vide.
+- Construis le texte dans une fonction qui le renvoie : tu la testeras sans `capsys`.
+
+</Notion>
+
+<Notion id="monkeypatch" titre="Remplacer une dépendance pendant un test">
+
+Le service de Yaoundé lance une promotion, inventée pour ce cours. Le dimanche, chaque client paie la moitié de ses frais habituels. Mireille écrit la fonction et son test. Tout est vert du lundi au samedi. Le dimanche, le même test devient rouge, alors que personne n'a touché au code.
+
+Le résultat ne dépend pas seulement du montant. Il dépend aussi du **jour** où le test est lancé. Comment tester un dimanche quand on est mardi ?
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-monkeypatch
+cd ~/frais-monkeypatch
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Puis crée `promo.py`, dans le même dossier :
+
+{/* ne pas exécuter : importe fees.py, créé juste au-dessus */}
+```python title="promo.py"
+"""Frais avec la promotion du dimanche (inventée)."""
+
+from datetime import date
+
+from fees import compute_fee
+
+
+def get_today():
+    """Renvoie la date du jour, lue sur le PC."""
+    return date.today()
+
+
+def compute_promo_fee(amount):
+    """Renvoie les frais, divisés par deux le dimanche."""
+    fee = compute_fee(amount)
+    # weekday() : 0 pour lundi, 6 pour dimanche
+    if get_today().weekday() == 6:
+        fee = fee // 2
+    return fee
+```
+
+La méthode `weekday()` donne le numéro du jour de la semaine, de 0 pour lundi à 6 pour dimanche[^python-datetime]. Remarque aussi que Mireille a mis la lecture de la date dans une petite fonction à part, `get_today`. Ce choix va beaucoup nous aider.
+
+<Exemple titre="Exemple 1 : un test qui dépend du jour">
+
+Pour 20 000 FCFA, les frais habituels sont de 220 FCFA. Crée `test_promo.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_promo.py"
+from promo import compute_promo_fee
+
+
+def test_normal_fee():
+    assert compute_promo_fee(20_000) == 220
+```
+
+```bash
+python -m pytest
+```
+
+Voici un extrait relevé le 27 décembre 2026, un **dimanche** :
+
+```text
+collected 1 item
+
+test_promo.py F                                                          [100%]
+
+=================================== FAILURES ===================================
+_______________________________ test_normal_fee ________________________________
+
+    def test_normal_fee():
+>       assert compute_promo_fee(20_000) == 220
+E       assert 110 == 220
+E        +  where 110 = compute_promo_fee(20000)
+
+test_promo.py:5: AssertionError
+```
+
+Chez toi, le test est rouge si tu le lances un dimanche. Les autres jours, il est vert : c'est normal, continue. Le problème est là, même si tu ne le vois pas aujourd'hui.
+
+</Exemple>
+
+Remplacer 220 par 110 ne répare rien : le test serait alors rouge les six autres jours. Le code est juste. C'est le test qui ne contrôle pas tout ce dont le résultat dépend.
+
+### L'idée : décider du jour, le temps du test
+
+Une fonction a besoin de certaines choses pour donner son résultat. Chacune est une **dépendance** (*dependency*). Au module 0.0, ce mot désignait un paquet à installer. Ici, le sens est plus large : `compute_promo_fee` dépend de `get_today`, qui dépend de l'horloge du PC.
+
+Tu ne vas pas changer l'heure de ton PC. Tu vas remplacer `get_today`, seulement pendant le test, par une fonction qui répond toujours « dimanche 27 décembre 2026 ». Le reste du code ne change pas, et c'est lui que tu testes.
+
+Cette fonction de remplacement est un **mock** (en français : double de test, *test double*). On appelle double de test tout ce qui remplace un vrai morceau du programme pour un test. Certains auteurs réservent *mock* aux doubles qui vérifient aussi les appels reçus[^fowler-test-double]. Dans la doc de pytest, comme dans cette leçon, le mot s'emploie plus largement[^pytest-monkeypatch].
+
+Pense à la doublure d'un acteur, au cinéma. Elle prend sa place pour une scène, puis l'acteur revient. L'image a une limite. Une doublure imite l'acteur, alors que ton double n'imite pas un calendrier : il donne une seule réponse, choisie par toi.
+
+### Comment `monkeypatch` fait l'échange
+
+Dans `promo.py`, `get_today` est un **nom** attaché au module. Il désigne une fonction. À chaque appel, `compute_promo_fee` cherche ce nom dans `promo` et lance la fonction qu'il trouve. Si le nom désigne une autre fonction, c'est l'autre qui est lancée.
+
+pytest fournit une fixture pour faire cet échange : **`monkeypatch`**. Tu la demandes par le nom d'un paramètre, comme en leçon 1.6. Voici ce qui se passe :
+
+1. **Avant** : le nom `get_today` désigne la vraie fonction.
+2. **Pendant le test** : `monkeypatch.setattr` (*set attribute*) fait désigner ton double par ce nom. Il faut l'écrire **avant** l'appel que tu testes[^pytest-monkeypatch].
+3. **Après** : pytest annule le changement quand le test est fini[^pytest-monkeypatch]. Le test suivant retrouve la vraie fonction.
+
+![Schéma en trois étapes. 1, avant le test : le nom get_today désigne la vraie fonction, qui lit le jour du PC. 2, pendant le test : le nom get_today désigne le double, qui répond toujours dimanche 27. 3, après le test : le nom get_today désigne de nouveau la vraie fonction.](./assets/monkeypatch-schema.svg)
+
+La troisième étape compte beaucoup. Si tu écrivais toi-même `promo.get_today = …` dans le test, rien ne remettrait la vraie fonction. Dans le même lancement, les tests suivants resteraient bloqués sur ton dimanche.
+
+<Exemple titre="Exemple 2 : tester dimanche et lundi, n'importe quel jour">
+
+Remplace **tout** le contenu de `test_promo.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_promo.py"
+from datetime import date
+
+import promo
+
+
+def test_half_fee_on_sunday(monkeypatch):
+    monkeypatch.setattr(promo, "get_today", lambda: date(2026, 12, 27))
+    assert promo.compute_promo_fee(20_000) == 110
+
+
+def test_normal_fee_on_monday(monkeypatch):
+    monkeypatch.setattr(promo, "get_today", lambda: date(2026, 12, 28))
+    assert promo.compute_promo_fee(20_000) == 220
+```
+
+`setattr` reçoit trois choses : le module, le nom à remplacer entre guillemets, puis la fonction de remplacement. C'est pourquoi le fichier importe tout le module, avec `import promo`.
+
+Tu connais `lambda` depuis le module 0.1. Ici, rien n'est écrit entre `lambda` et les deux-points, car `get_today()` ne reçoit aucun argument. Le double doit accepter les mêmes arguments que la vraie fonction : ici, aucun.
+
+Enregistre et relance `python -m pytest`. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 2 items
+
+test_promo.py ..                                                         [100%]
+
+============================== 2 passed in 0.03s ===============================
+```
+
+Le test du lundi est vert, alors que ce relevé date d'un dimanche. Chaque test a choisi son jour.
+
+</Exemple>
+
+### Pourquoi ne pas remplacer `date.today` directement ?
+
+Ce serait logique, mais Python refuse. Ne tape pas cette ligne, lis seulement le résultat. `monkeypatch.setattr(date, "today", …)` donne ce message (relevé le 27 décembre 2026) :
+
+```text
+TypeError: cannot set 'today' attribute of immutable type 'datetime.date'
+```
+
+Si tu l'as essayée, pytest affiche aussi `ERROR at teardown` : il n'arrive pas non plus à annuler le changement. Retire la ligne, et tout redevient normal.
+
+`date` est un type fourni par Python, et ce message dit qu'on ne peut pas le modifier. Voilà l'intérêt de `get_today` : une petite fonction à toi, que tu peux échanger. Quand ton code lit l'heure, isole cette lecture de la même façon.
+
+### Souvent plus simple : un paramètre
+
+Avant de remplacer quoi que ce soit, pose-toi une question : la fonction pourrait-elle **recevoir** la date ? Avec `def compute_promo_fee(amount, day):`, le test n'aurait rien à remplacer. Ne tape pas cette ligne, compare-la seulement :
+
+{/* ne pas exécuter : variante à lire, avec un paramètre day */}
+```python
+assert compute_promo_fee(20_000, date(2026, 12, 27)) == 110
+```
+
+Si tu écris une fonction neuve, préfère un paramètre : tout ce dont elle dépend se voit alors dans ses parenthèses. Si la fonction est déjà appelée partout sans date, garde ses paramètres et utilise `monkeypatch`.
+
+<Exemple titre="Exemple 3 : choisir une variable d'environnement">
+
+Le même programme tourne à Yaoundé et à Garoua. Il lit le nom de l'agence dans une variable d'environnement, vue au module 0.1. Crée `agency.py` :
+
+{/* ne pas exécuter : module importé par le test qui suit */}
+```python title="agency.py"
+"""Agence où tourne le programme."""
+
+import os
+
+
+def get_agency():
+    """Renvoie l'agence, lue dans la variable AGENCY."""
+    return os.getenv("AGENCY", "Yaoundé")
+```
+
+Le résultat dépend cette fois des réglages du PC. `monkeypatch` a deux méthodes pour cela : `setenv` donne une valeur, `delenv` retire la variable[^pytest-monkeypatch]. Crée `test_agency.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_agency.py"
+from agency import get_agency
+
+
+def test_agency_from_variable(monkeypatch):
+    monkeypatch.setenv("AGENCY", "Garoua")
+    assert get_agency() == "Garoua"
+
+
+def test_default_agency(monkeypatch):
+    monkeypatch.delenv("AGENCY", raising=False)
+    assert get_agency() == "Yaoundé"
+```
+
+Lance `python -m pytest test_agency.py` : pytest affiche `2 passed`. Dans le second test, `raising=False` veut dire « pas d'erreur si la variable n'existe pas déjà ». Sans lui, `delenv` s'arrête sur `KeyError: 'AGENCY'` quand la variable est absente[^pytest-monkeypatch].
+
+Pourquoi retirer une variable que tu n'as pas ? Parce qu'un collègue l'a peut-être sur son PC. Le test doit donner le même résultat chez lui.
+
+</Exemple>
+
+### Répondre à `input` sans clavier
+
+Un test ne peut pas attendre que quelqu'un tape une réponse. Tu peux donc aussi remplacer `input`. Crée `test_ask.py`, qui réunit une fonction et son test pour faire court :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_ask.py"
+def ask_amount():
+    """Demande un montant au guichet."""
+    return int(input("Montant en FCFA : "))
+
+
+def test_ask_amount(monkeypatch):
+    monkeypatch.setattr("builtins.input", lambda message: "20000")
+    assert ask_amount() == 20_000
+```
+
+`python -m pytest test_ask.py` affiche `1 passed`, sans rien te demander. `builtins` est le module où Python range ses fonctions intégrées : tu l'as vu au module 0.1, avec `help(print)`. Ici, le module et le nom tiennent dans un seul texte, séparés par un point. Le double reçoit `message`, car `input` reçoit la question. Il renvoie du texte, comme le vrai `input`.
+
+N'étends pas cette idée à `open` ou à `compile`. La doc le déconseille, car cela peut casser pytest lui-même[^pytest-monkeypatch].
+
+### Ne remplace que le minimum
+
+Un double cache le vrai code. Tes deux tests ne disent donc rien sur la vraie fonction `get_today`. C'est acceptable, car elle tient en une ligne. C'est aussi pourquoi elle doit rester aussi courte.
+
+Remplace ce que tu ne contrôles pas : la date, l'heure, un réglage du PC, un service en ligne. Garde le vrai calcul. Si tu remplaces aussi `compute_fee`, un bug dans les frais ne fera plus échouer ce test.
+
+Python fournit aussi un module entier pour créer des mocks, `unittest.mock`[^python-mock]. Tu n'en as pas besoin ici.
+
+<Erreur titre="Le remplacement n'a aucun effet">
+
+**Symptôme :** Mireille ajoute `kiosk.py`, qui affiche un titre au guichet. Crée les deux fichiers :
+
+{/* ne pas exécuter : importe promo.py */}
+```python title="kiosk.py"
+"""Titre affiché au guichet."""
+
+from promo import get_today
+
+
+def build_title():
+    """Renvoie le titre du jour."""
+    return f"Guichet du {get_today().isoformat()}"
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_kiosk.py"
+from datetime import date
+
+import kiosk
+import promo
+
+
+def test_title(monkeypatch):
+    monkeypatch.setattr(promo, "get_today", lambda: date(2026, 12, 20))
+    assert kiosk.build_title() == "Guichet du 2026-12-20"
+```
+
+Lance `python -m pytest test_kiosk.py`. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+E       AssertionError: assert 'Guichet du 2026-12-27' == 'Guichet du 2026-12-20'
+```
+
+À gauche, tu verras la date de ton jour : la vraie fonction a répondu.
+
+**Cause :** `from promo import get_today` crée un **deuxième nom**, dans `kiosk`, qui désigne la même fonction. Tu as changé le nom de `promo`. Mais `build_title` cherche `get_today` dans `kiosk`, et ce nom-là désigne toujours la vraie fonction.
+
+**Correction :** remplace le nom là où il est **utilisé**, pas là où la fonction est écrite[^python-mock]. Écris `kiosk` à la place de `promo` dans `setattr`, puis retire `import promo`, devenu inutile. Le test passe.
+
+Pour trouver le bon module, ouvre le fichier du code testé et lis ses imports :
+
+- `from promo import get_today` dans `kiosk.py` : vise `kiosk` ;
+- `import promo`, puis `promo.get_today()` : vise `promo`.
+
+</Erreur>
+
+<Erreur titre="'datetime.date' object is not callable">
+
+**Symptôme :** le test s'arrête dans `promo.py`, sur la ligne qui appelle `get_today()` (sortie relevée le 27 décembre 2026) :
+
+```text
+E       TypeError: 'datetime.date' object is not callable
+```
+
+**Cause :** tu as donné une date à la place d'une fonction : `setattr(promo, "get_today", date(2026, 12, 27))`. Le code écrit `get_today()`, avec des parenthèses. Il essaie donc d'appeler une date.
+
+**Correction :** ajoute `lambda:` devant la date.
+
+Si tu lis plutôt `AttributeError: … has no attribute 'get_todai'`, le nom entre guillemets n'existe pas dans le module. Corrige la faute de frappe.
+
+</Erreur>
+
+<MiniExercice id="monkeypatch-1">
+
+Un collègue de Mireille propose ce test. Lis-le sans le lancer :
+
+{/* ne pas exécuter : test à lire, il ne prouve rien */}
+```python
+def test_half_fee_on_sunday(monkeypatch):
+    monkeypatch.setattr(promo, "compute_promo_fee", lambda amount: 110)
+    assert promo.compute_promo_fee(20_000) == 110
+```
+
+1. Est-il vert ou rouge ?
+2. Mireille écrit par erreur `fee // 1` au lieu de `fee // 2`. Ce test le voit-il ? Et celui de l'exemple 2 ?
+
+<Solution>
+
+1. Il est **vert**, tous les jours.
+2. Il ne voit **rien**. Il remplace la fonction qu'il devait tester : il vérifie seulement que son propre double renvoie 110. Le test de l'exemple 2 devient rouge, avec `assert 220 == 110`, car il lance le vrai calcul.
+
+La règle : remplace la dépendance, jamais la fonction testée.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="monkeypatch-2">
+
+Le guichet est ouvert de 8 h à 18 h. À 18 h pile, il est fermé. Crée ces deux fichiers :
+
+{/* ne pas exécuter : module importé par opening.py */}
+```python title="clock.py"
+"""Lecture de l'heure du PC."""
+
+from datetime import datetime
+
+
+def get_hour():
+    """Renvoie l'heure actuelle, de 0 à 23."""
+    return datetime.now().hour
+```
+
+{/* ne pas exécuter : importe clock.py */}
+```python title="opening.py"
+"""Horaires du guichet."""
+
+from clock import get_hour
+
+
+def is_open():
+    """Renvoie True si le guichet est ouvert."""
+    return 8 <= get_hour() < 18
+```
+
+Écris `test_opening.py`. Teste les quatre heures autour des limites, avec `parametrize` (leçon 1.8). Le test doit être vert à toute heure.
+
+<Solution>
+
+Les cas limites sont 7 et 8, puis 17 et 18.
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_opening.py"
+import pytest
+
+import opening
+
+
+@pytest.mark.parametrize(
+    "hour, expected",
+    [(7, False), (8, True), (17, True), (18, False)],
+)
+def test_is_open(monkeypatch, hour, expected):
+    monkeypatch.setattr(opening, "get_hour", lambda: hour)
+    assert opening.is_open() == expected
+```
+
+`python -m pytest test_opening.py` affiche `4 passed`. Le double renvoie `hour`, la valeur de la ligne en cours.
+
+Il fallait viser `opening`, et non `clock` : `opening.py` contient `from clock import get_hour`. Si tu as visé `clock`, la vraie heure est utilisée, et deux cas sur quatre sont rouges.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un test qui dépend du jour ou du PC peut changer de résultat sans que le code change.
+- Un mock (double de test) remplace une dépendance et donne la réponse que tu as choisie.
+- `monkeypatch.setattr(module, "nom", fonction)` fait l'échange, et pytest l'annule après le test.
+- Remplace le nom dans le module qui l'utilise, et donne une fonction, pas une valeur.
+- Ne remplace jamais ce que tu testes. Pour une fonction neuve, un paramètre est souvent plus simple.
+
+</Notion>
+
+<Notion id="marqueurs" titre="Marquer, sauter et accepter un échec : mark, skip, xfail">
+
+Mireille lance ses tests vingt fois par jour. Trois d'entre eux la gênent, chacun pour une raison différente.
+
+- Le premier essaie tous les montants, un par un. Il est juste, mais plus long que les autres.
+- Le deuxième vérifie un chemin de fichier Windows. Sur son PC sous Ubuntu, il ne peut pas réussir.
+- Le troisième montre un vrai bug, connu, qu'elle réparera la semaine prochaine.
+
+Elle pourrait effacer ces tests. Elle perdrait alors trois vérifications utiles. Elle pourrait aussi les laisser rouges. Mais à force de voir du rouge, on ne le regarde plus, et un nouveau bug passe inaperçu. Il lui faut un moyen de dire à pytest : « ce test est à part, et voici pourquoi ».
+
+### Préparer le dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-marqueurs
+cd ~/frais-marqueurs
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+### Une étiquette collée sur le test
+
+Un **marqueur** (*marker*) est une étiquette que tu colles sur un test. Il s'écrit juste au-dessus de la fonction, avec `@pytest.mark.` suivi d'un nom. Tu en connais déjà un : `@pytest.mark.parametrize`.
+
+Pense à l'étiquette d'un colis. Elle ne change pas le contenu, mais elle dit comment le traiter : fragile, à livrer plus tard. De même, le marqueur ne change pas le code du test. Il change ce que pytest en fait. L'image s'arrête là : un livreur peut ignorer une étiquette, alors que pytest applique celles qu'il connaît.
+
+pytest fournit plusieurs marqueurs tout prêts[^pytest-mark]. Trois servent à cette leçon :
+
+- **`skip`** (en français : sauter) : pytest ne lance pas le test.
+- `skipif` : pytest saute le test seulement si une condition est vraie.
+- **`xfail`** (de l'anglais *expected failure*, échec attendu) : pytest lance le test, mais s'attend à le voir échouer. La cause est souvent un bug connu, ou une fonction pas encore écrite[^pytest-skipping].
+
+La différence entre sauter et accepter un échec est importante. Un test sauté n'apprend rien : son code n'a pas tourné. Un test `xfail` est exécuté à chaque fois. Il peut donc te prévenir le jour où le bug disparaît.
+
+Tu peux aussi inventer ton propre marqueur, par exemple `slow` (lent). Seul, il n'a aucun effet. Il te sert à choisir les tests à lancer.
+
+![Schéma en trois lignes. Ligne 1, skip : le test n'est pas lancé, lettre s. Ligne 2, xfail : le test est lancé ; s'il échoue, lettre x ; s'il réussit, lettre X, ou F avec strict=True. Ligne 3, slow : le test est lancé normalement, ou écarté avec -m "not slow".](./assets/marqueurs-schema.svg)
+
+<Exemple titre="Exemple 1 : sauter un test, accepter un échec">
+
+Le guichet a deux petits outils. L'un lit le montant tapé par l'agent, l'autre tire la date du nom d'un fichier de caisse. Crée `desk.py` :
+
+```python title="desk.py"
+"""Petits outils du guichet."""
+
+from pathlib import Path
+
+
+def parse_amount(text):
+    """Transforme le texte tapé au guichet en nombre entier."""
+    return int(text)
+
+
+def day_name(path):
+    """Renvoie le nom d'un fichier de caisse, sans son extension."""
+    return Path(path).stem
+```
+
+`.stem` donne le nom d'un fichier sans son extension : `2026-12-27` pour `2026-12-27.csv`. Crée ensuite `test_desk.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_desk.py"
+import sys
+
+import pytest
+
+from desk import day_name, parse_amount
+
+
+def test_plain_amount():
+    assert parse_amount("20000") == 20_000
+
+
+@pytest.mark.skip(reason="accepter le F final : pas encore décidé")
+def test_amount_with_f():
+    assert parse_amount("20000 F") == 20_000
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="chemin Windows")
+def test_windows_path():
+    assert day_name(r"C:\caisse\2026-12-27.csv") == "2026-12-27"
+
+
+@pytest.mark.xfail(reason="bug connu : espace refusée dans le montant")
+def test_amount_with_space():
+    assert parse_amount("20 000") == 20_000
+```
+
+- Le test du `F` attend une décision de l'équipe. Le résultat attendu n'est pas encore fixé : il n'y a rien à vérifier.
+- Le module `sys` renseigne sur Python et son système. `sys.platform` vaut `"win32"` quand Python tourne directement sous Windows, et `"linux"` sous Linux[^python-sys]. Dans ton terminal Ubuntu, c'est donc `"linux"`, même si ton PC est sous Windows. La condition est vraie, et pytest saute le test.
+- Pourquoi le sauter ? `Path` suit les règles du système où il tourne[^python-pathlib], et Ubuntu ne sépare pas les dossiers avec `\`.
+- « 20 000 » avec une espace est un montant normal, mais `int` le refuse avec une `ValueError`. C'est le bug connu.
+
+Lance les tests avec l'option `-ra` :
+
+```bash
+python -m pytest -ra
+```
+
+Extrait de la sortie, relevée le 27 décembre 2026 :
+
+```text
+collected 4 items
+
+test_desk.py .ssx                                                        [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] test_desk.py:12: accepter le F final : pas encore décidé
+SKIPPED [1] test_desk.py:17: chemin Windows
+XFAIL test_desk.py::test_amount_with_space - bug connu : espace refusée dans le montant
+=================== 1 passed, 2 skipped, 1 xfailed in 0.23s ====================
+```
+
+Lis la ligne `.ssx` : un test réussi, deux sautés, un échec attendu. Rien n'est rouge, et le code de sortie est `0`.
+
+</Exemple>
+
+Sans `-ra`, tu verrais les lettres et les totaux, sans les raisons. Par défaut, pytest ne les montre pas, pour garder une sortie courte[^pytest-skipping]. L'option `-r` ajoute un résumé, et la lettre `a` demande tous les tests sauf les réussis[^pytest-output].
+
+Écris donc toujours une `reason`. Elle est facultative pour `skip`. Pour un `skipif` comme celui-ci, pytest signale une erreur si elle manque. Dans trois mois, c'est elle qui dira si le marqueur est encore utile.
+
+### Le jour où le bug est réparé
+
+La semaine suivante, Mireille répare `parse_amount`. Que devient le test marqué `xfail` ? Il réussit, alors que pytest attendait un échec. Ce cas a un nom : `XPASS`, une réussite inattendue. Par défaut, il ne rend pas le lancement rouge[^pytest-skipping]. Tu risques donc de ne pas le voir.
+
+L'option `strict=True` change cela : une réussite inattendue devient un échec[^pytest-skipping]. L'idée peut surprendre. Pourtant, ce rouge apporte une bonne nouvelle : le bug a disparu, il faut retirer le marqueur.
+
+<Exemple titre="Exemple 2 : être prévenu quand le bug disparaît">
+
+Dans `desk.py`, répare la dernière ligne de `parse_amount`. `replace` enlève les espaces avant la conversion :
+
+{/* ne pas exécuter : une seule ligne, à placer dans parse_amount */}
+
+```python
+    return int(text.replace(" ", ""))
+```
+
+Lance `python -m pytest`. Extrait de la sortie, relevée le 27 décembre 2026 :
+
+```text
+test_desk.py .ssX                                                        [100%]
+
+=================== 1 passed, 2 skipped, 1 xpassed in 0.09s ====================
+```
+
+Deux signes discrets signalent la réparation : le `X` majuscule et le mot `xpassed`. Rien n'est rouge. Maintenant, remplace le marqueur `xfail` de `test_desk.py` par celui-ci :
+
+{/* ne pas exécuter : un décorateur seul, à placer au-dessus du test */}
+
+```python
+@pytest.mark.xfail(
+    reason="bug connu : espace refusée dans le montant",
+    strict=True,
+    raises=ValueError,
+)
+```
+
+Relance `python -m pytest`. Extrait, relevé le même jour :
+
+```text
+test_desk.py .ssF                                                        [100%]
+
+=================================== FAILURES ===================================
+____________________________ test_amount_with_space ____________________________
+[XPASS(strict)] bug connu : espace refusée dans le montant
+```
+
+Cette fois, impossible de le manquer. Supprime les cinq lignes du marqueur, puis relance : tu lis `2 passed, 2 skipped`. Le test reste en place. Si le bug revient, il sera rouge pour de bon.
+
+</Exemple>
+
+Tu as aussi ajouté `raises=ValueError`. Cette option dit **quelle** erreur tu attends. Si le test échoue avec une autre exception, pytest le compte comme un échec ordinaire[^pytest-skipping]. Tu verras plus bas pourquoi c'est utile.
+
+### Ton propre marqueur, et le fichier `pytest.toml`
+
+Reste le test long. Il est juste : Mireille veut le garder, mais pas l'attendre à chaque essai. Elle le marque `slow`, puis choisit ses tests avec l'option `-m`. La leçon 1.3 t'a montré `-k`, qui cherche dans les noms. `-m` regarde les marqueurs[^pytest-reference].
+
+pytest ne connaît pas `slow`. Il pourrait s'agir d'une faute de frappe, alors il affiche un avertissement[^pytest-mark]. Pour le faire taire, tu déclares le marqueur dans un fichier de configuration.
+
+<Exemple titre="Exemple 3 : écarter un test long">
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Crée `test_fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_usual_transfer():
+    assert compute_fee(20_000) == 220
+
+
+@pytest.mark.slow
+def test_never_one_franc_too_many():
+    for amount in range(500, 500_001):
+        fee = compute_fee(amount)
+        # Avec 1 FCFA de moins, on passerait sous 1,1 % du montant.
+        assert fee == 50 or (fee - 1) * 1000 < amount * 11
+```
+
+Le second test essaie 499 501 montants. Il vérifie qu'aucun client ne paie 1 FCFA de trop. Lance `python -m pytest test_fees.py`. Tu lis `2 passed, 1 warning`, avec cet avertissement (extrait relevé le 27 décembre 2026, dossier adapté à Ubuntu) :
+
+```text
+  /home/awa/frais-marqueurs/test_fees.py:10: PytestUnknownMarkWarning: Unknown pytest.mark.slow - is this a typo? …
+```
+
+Crée maintenant un fichier nommé exactement `pytest.toml`, dans `~/frais-marqueurs`, à côté de `test_fees.py` :
+
+```toml title="pytest.toml"
+[pytest]
+markers = [
+    "slow: test long, à écarter pendant le travail",
+]
+strict_markers = true
+```
+
+Lance tout, sauf les tests lents :
+
+```bash
+python -m pytest -m "not slow"
+```
+
+Extrait, relevé le même jour (dossier adapté à Ubuntu) :
+
+```text
+rootdir: /home/awa/frais-marqueurs
+configfile: pytest.toml
+```
+
+```text
+collected 6 items / 1 deselected / 5 selected
+
+test_desk.py .ss.                                                        [ 80%]
+test_fees.py .                                                           [100%]
+
+================== 3 passed, 2 skipped, 1 deselected in 0.14s ==================
+```
+
+L'avertissement a disparu. Un test est écarté (*deselected*) : pytest ne l'a pas lancé, et il n'a pas de lettre.
+
+</Exemple>
+
+Le fichier `pytest.toml` règle pytest pour tout le projet. Ce nom est accepté depuis pytest 9.0[^pytest-config]. Il utilise le format TOML, comme le `pyproject.toml` du module 0.1. Voici chaque ligne :
+
+- `[pytest]` ouvre la section des réglages de pytest. Sans elle, `slow` reste inconnu et l'avertissement revient.
+- `markers = [` commence la liste de tes marqueurs. Chaque élément est un texte entre guillemets, suivi d'une virgule.
+- `"slow: …"` donne le nom, puis une description facultative après les deux-points[^pytest-mark].
+- `strict_markers = true` transforme un marqueur non déclaré en erreur[^pytest-reference]. En TOML, `true` s'écrit sans majuscule, contrairement à Python. Avec `True`, pytest s'arrête sur `Invalid value` et donne le numéro de la ligne.
+
+Par convention, ce fichier se place à la racine du dépôt[^pytest-config]. Ici, la racine est ton dossier `~/frais-marqueurs`. La ligne `configfile: pytest.toml` prouve que pytest l'a trouvé. La leçon 2.7 ajoutera d'autres réglages.
+
+Pendant le travail, tu écartes les tests lents. Avant un push, lance `python -m pytest` sans `-m` : les tests lents tournent aussi. Sur le PC du relevé, le test long prend moins d'une seconde ; sur le tien, peut-être plus. Le geste est le même pour un test de dix minutes.
+
+<Attention>
+
+Ne marque jamais un test `skip` ou `xfail` juste pour retrouver du vert. Le client, lui, paie toujours les mauvais frais. Si un test devient rouge après ta modification, répare le code. Ces marqueurs se posent sur un problème compris, avec sa raison écrite.
+
+</Attention>
+
+<Erreur titre="Le test reste x alors que le bug est réparé">
+
+**Symptôme :** tu as réparé `parse_amount`, mais le test marqué `xfail` affiche toujours `x`, même avec `strict=True`.
+
+**Cause :** le test échoue pour une autre raison. Par exemple, tu as écrit `parse_amout` dans le test. Python lève une `NameError`. Or `xfail` constate que le test échoue, pas forcément pourquoi[^ganssle-xfail].
+
+**Correction :** ajoute `raises=ValueError`. Le test devient rouge et montre la vraie cause (message relevé le 27 décembre 2026) :
+
+```text
+E       NameError: name 'parse_amout' is not defined
+```
+
+Corrige le nom dans le test, puis relance.
+
+</Erreur>
+
+<Erreur titre="'slwo' not found in `markers` configuration option">
+
+**Symptôme :** pytest s'arrête pendant la collecte, avec ce message (relevé le 27 décembre 2026) :
+
+```text
+'slwo' not found in `markers` configuration option
+```
+
+**Cause :** `strict_markers` est actif, et ce nom n'est pas dans la liste `markers`. Ici, `slow` est mal écrit.
+
+**Correction :** corrige le nom au-dessus du test, ou dans la liste `markers` si la faute est là. Si le marqueur est nouveau, ajoute-le à la liste.
+
+**Autre cas :** tu lis encore l'avertissement `PytestUnknownMarkWarning`, sans cette erreur. Cherche la ligne `configfile: pytest.toml`. Si elle manque, pytest n'a pas lu ton fichier : vérifie son nom et son dossier. Si elle est là, vérifie la ligne `[pytest]`.
+
+Attention, `strict_markers` ne surveille pas ta commande. Avec `-m slwo`, pytest écarte tous les tests sans signaler la faute. Avec `-m "not slwo"`, c'est l'inverse : tout tourne, même le test lent. Lis donc le nombre de tests écartés.
+
+</Erreur>
+
+<MiniExercice id="marqueurs-1">
+
+Pour chaque test, choisis : `skip`, `skipif`, `xfail`, `slow`, ou aucun marqueur. Pour `skip`, `skipif` et `xfail`, donne la raison que tu écrirais.
+
+1. Le test vérifie un son joué par le PC du guichet. Il ne marche que sous Windows.
+2. Le test relit les 10 000 transferts du mois. Il réussit, en deux minutes.
+3. Les frais de 7 000 FCFA sortent à 78 au lieu de 77. Le test est rouge depuis ta modification de ce matin.
+4. `day_name` devrait refuser un fichier sans date. L'équipe l'a décidé, mais personne ne l'a encore programmé.
+
+<Solution>
+
+1. `skipif`, avec la condition `sys.platform != "win32"` et la raison « son : Windows seulement ». Un `skip` simple le sauterait aussi sous Windows.
+2. `slow`. Le test est bon : tu l'écartes pendant le travail, et tu le lances avant un push.
+3. Aucun marqueur. Ta modification a créé une régression : répare le code.
+4. `xfail`, avec `strict=True` et la raison « refus des noms sans date : à programmer ». Le résultat attendu est connu, donc le test a un sens. `strict=True` te préviendra quand le code sera prêt.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="marqueurs-2">
+
+Pars des fichiers de la leçon, avec `parse_amount` réparé et l'ancien marqueur `xfail` supprimé. Certains agents tapent « 20.000 », avec un point entre les milliers. Le FCFA n'a pas de centimes : ce point ne sépare jamais des décimales ici.
+
+1. Ajoute à `test_desk.py` un test `test_amount_with_dot`, marqué comme bug connu. Il doit te prévenir le jour de la réparation, et n'accepter que la `ValueError`.
+2. Lance `python -m pytest test_desk.py -ra`. Quelle lettre attends-tu ?
+3. Répare `parse_amount`, relance, puis fais ce que pytest te demande.
+
+<Solution>
+
+{/* ne pas exécuter : test à ajouter dans test_desk.py */}
+
+```python
+@pytest.mark.xfail(
+    reason="bug connu : point refusé dans le montant",
+    strict=True,
+    raises=ValueError,
+)
+def test_amount_with_dot():
+    assert parse_amount("20.000") == 20_000
+```
+
+Le premier lancement affiche `.ss.x` : `int("20.000")` lève bien une `ValueError`. Le bilan est `2 passed, 2 skipped, 1 xfailed`.
+
+Pour réparer, enlève aussi les points :
+
+{/* ne pas exécuter : une seule ligne, à placer dans parse_amount */}
+
+```python
+    return int(text.replace(" ", "").replace(".", ""))
+```
+
+Le lancement suivant affiche `F`, avec `[XPASS(strict)]`. Le bug a disparu : supprime le marqueur et garde le test. Tu termines avec `3 passed, 2 skipped`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `skip` et `skipif` ne lancent pas le test ; `xfail` le lance et attend un échec.
+- `strict=True` te prévient quand le bug est réparé ; `raises=` précise l'erreur attendue.
+- `-m "not slow"` écarte les tests que tu as marqués `slow`.
+- `pytest.toml`, à la racine du projet, déclare tes marqueurs.
+- Un `skip`, un `skipif` ou un `xfail` a toujours sa raison écrite. Il ne sert jamais à cacher un test rouge.
+
+</Notion>
+
+<Notion id="doctest" titre="Des exemples qui sont aussi des tests : doctest">
+
+À Yaoundé, Moussa rejoint l'équipe de Mireille. Pour savoir comment appeler `compute_fee`, il lit sa docstring. Un exemple y dit que 21 000 FCFA coûtent 232 FCFA de frais. Il lance la fonction et obtient 231. Qui se trompe : le programme ou l'exemple ?
+
+C'est l'exemple. Il date d'avant la correction du bug de Salif. Mireille a corrigé le calcul, ses tests sont verts, mais personne n'a relu la docstring. Tu l'as vu au module 0.1 : Python ne vérifie jamais qu'une docstring dit encore vrai. Comment être prévenu quand un exemple devient faux ?
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-doctest
+cd ~/frais-doctest
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée. Seule la docstring de `compute_fee` change : elle contient deux exemples, dont celui qui est faux.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA.
+
+    >>> compute_fee(20_000)
+    220
+    >>> compute_fee(21_000)
+    232
+    """
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+### L'idée : rejouer l'exemple
+
+Les exemples de cette docstring ont une forme connue. Les trois chevrons `>>>` sont l'invite du mode interactif de Python. La ligne suivante montre ce que Python répond. On dirait une séance copiée depuis le terminal.
+
+Cette forme suffit à un programme pour relire l'exemple. Il sait quoi lancer : le code après `>>>`. Il sait aussi quoi attendre : le texte juste en dessous. C'est le travail de **doctest**, un module fourni avec Python. Il cherche ces morceaux de séance, les exécute et vérifie qu'ils donnent exactement ce qui est écrit[^python-doctest]. Il n'y a rien à installer.
+
+Voici ce qu'il fait, dans l'ordre :
+
+1. **Chercher.** Il lit la docstring du fichier et celles de ses fonctions, classes et méthodes[^python-doctest]. Chaque ligne `>>>` commence un exemple.
+2. **Lancer.** Il exécute le code de l'exemple. Les noms du fichier sont déjà disponibles, donc `compute_fee` se passe d'import[^python-doctest]. Il l'exécute pour de vrai : ne montre jamais un exemple qui supprime un fichier ou envoie un message.
+3. **Comparer.** Il prend le texte obtenu et le compare au texte attendu. Celui-ci s'arrête au prochain `>>>` ou à la première ligne vide[^python-doctest]. Sinon, il va jusqu'à la fin de la docstring.
+4. **Répondre.** Si les textes sont identiques, il ne dit rien. Sinon, il montre les deux.
+
+![Schéma vertical en quatre étapes. 1, chercher les lignes qui commencent par trois chevrons dans les docstrings. 2, lancer le code de l'exemple. 3, comparer le texte obtenu au texte attendu. 4, répondre : si les textes sont identiques, doctest reste silencieux ; s'ils sont différents, il affiche Expected et Got.](./assets/doctest-schema.svg)
+
+Pense à une recette écrite dans un cahier. Pour savoir si elle est encore bonne, tu la refais étape par étape. Puis tu compares le plat à la description. L'image a une limite. Un cuisinier accepte un plat « presque pareil ». doctest, lui, refuse un seul caractère de différence[^python-doctest].
+
+<Exemple titre="Exemple 1 : trouver l'exemple devenu faux">
+
+Lance doctest sur le fichier :
+
+```bash
+python -m doctest fees.py
+```
+
+Sortie relevée le 27 décembre 2026 (dossier adapté à Ubuntu ; ton terminal peut ajouter des couleurs) :
+
+```text
+**********************************************************************
+File "/home/awa/frais-doctest/fees.py", line 14, in fees.compute_fee
+Failed example:
+    compute_fee(21_000)
+Expected:
+    232
+Got:
+    231
+**********************************************************************
+1 item had failures:
+   1 of   2 in fees.compute_fee
+***Test Failed*** 1 failure.
+```
+
+`Expected` est le texte attendu, celui de la docstring. `Got` est le texte obtenu. Le bilan dit qu'un exemple sur deux a échoué (un Python plus ancien peut écrire `1 items`). `File` et `line 14` te mènent à la ligne à relire.
+
+doctest ne sait pas **qui** a tort. Il signale seulement un désaccord. Reviens donc à la règle : 21 tranches de 11 FCFA font 231. Le code est juste. Dans la docstring, remplace `232` par `231`, enregistre et relance.
+
+Cette fois, rien ne s'affiche. C'est normal : le silence veut dire qu'aucun exemple n'a échoué[^python-doctest]. Vérifie avec le code de sortie, juste après la commande :
+
+```bash
+echo $?
+```
+
+Tu lis `0`. Avant la correction, c'était `1`.
+
+</Exemple>
+
+### Le silence ne dit pas combien d'exemples ont tourné
+
+Une docstring sans exemple donne aussi un silence. Comment faire la différence ? Ajoute `-v` : doctest détaille alors chaque essai et finit par un bilan[^python-doctest].
+
+```bash
+python -m doctest -v fees.py
+```
+
+Voici la fin (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+1 item had no tests:
+    fees
+1 item passed all tests:
+   2 tests in fees.compute_fee
+2 tests in 2 items.
+2 passed.
+Test passed.
+```
+
+Un *item* est ici un endroit qui peut porter une docstring : le fichier `fees`, puis la fonction `compute_fee`. Le fichier n'a pas d'exemple, la fonction en a deux. Quand tu écris un nouvel exemple, vérifie avec `-v` que ce nombre augmente.
+
+### Montrer une erreur
+
+Le refus d'un montant mérite aussi un exemple. Mais une trace d'erreur contient des chemins et des numéros de ligne, qui changent souvent. doctest ignore donc cette partie. Il vérifie la première ligne de la trace, puis le type et le message de l'erreur[^python-doctest]. Entre les deux, trois points suffisent.
+
+Ajoute ces quatre lignes à la fin de la docstring, sous `231`, avec le même retrait que les autres exemples :
+
+```text
+    >>> compute_fee(499)
+    Traceback (most recent call last):
+        ...
+    ValueError: montant hors limites : 499 FCFA
+```
+
+Relance avec `-v` : le bilan annonce `3 passed`. Le message compte, comme avec `match` en leçon 1.5, mais ici il doit être complet. Si tu écris `montant refusé`, l'exemple échoue.
+
+### doctest compare du texte, pas des valeurs
+
+Dans `assert a == b`, Python compare deux valeurs. doctest compare ce qui **s'affiche**. En mode interactif, Python affiche le `repr()` du résultat, sauf si c'est `None`[^python-sys]. Tu connais cette fonction : elle garde les guillemets d'un texte. Deux valeurs égales peuvent donc s'écrire de deux façons, et l'exemple échoue.
+
+<Exemple titre="Exemple 2 : deux exemples justes, mais rouges">
+
+Mireille ajoute deux petites fonctions. Crée `clients.py` :
+
+```python title="clients.py"
+"""Outils pour la liste des clients (exemple fictif)."""
+
+
+def split_name(full_name):
+    """Renvoie la liste des mots d'un nom.
+
+    >>> split_name("Brice Kamga")
+    ["Brice", "Kamga"]
+    """
+    return full_name.split()
+
+
+def list_cities(cities):
+    """Renvoie les villes sans doublon, dans un ensemble.
+
+    >>> list_cities(["Douala", "Garoua", "Douala"])
+    {'Douala', 'Garoua'}
+    """
+    return set(cities)
+```
+
+Lance `python -m doctest clients.py`. Tu verras un ou deux échecs, et la suite explique pourquoi. Voici les deux (extraits, sortie relevée le 27 décembre 2026) :
+
+```text
+Failed example:
+    list_cities(["Douala", "Garoua", "Douala"])
+Expected:
+    {'Douala', 'Garoua'}
+Got:
+    {'Garoua', 'Douala'}
+```
+
+```text
+Failed example:
+    split_name("Brice Kamga")
+Expected:
+    ["Brice", "Kamga"]
+Got:
+    ['Brice', 'Kamga']
+```
+
+Les fonctions sont justes. Pour `split_name`, seuls les guillemets diffèrent : Python affiche ici des guillemets simples.
+
+Le cas de `list_cities` est plus gênant. Python ne garantit pas l'ordre d'affichage d'un ensemble[^python-doctest]. Relance la commande plusieurs fois : cet exemple passe parfois, et échoue parfois. Un test qui change d'avis sans raison ne sert à rien.
+
+Corrige les deux exemples. Pour `split_name`, copie la réponse de Python. Pour `list_cities`, trie les villes :
+
+```text
+    >>> split_name("Brice Kamga")
+    ['Brice', 'Kamga']
+```
+
+```text
+    >>> sorted(list_cities(["Douala", "Garoua", "Douala"]))
+    ['Douala', 'Garoua']
+```
+
+Relance : le silence revient, à chaque fois.
+
+</Exemple>
+
+Voici les pièges de texte les plus courants :
+
+| Le code affiche | Pourquoi l'exemple échoue | Quoi écrire |
+| --- | --- | --- |
+| `['B', 'F']` | Tu as écrit `["B", "F"]` ou `['B','F']` | La réponse exacte de Python, espaces compris |
+| Un ensemble | L'ordre peut changer | `sorted(…)`, ou une comparaison `==` qui donne `True` |
+| `0.09999999999999999` | Tu attendais `0.1` | `round(…, 2)` dans l'exemple |
+| Une ligne vide | Elle termine le texte attendu | `<BLANKLINE>` à la place de la ligne vide[^python-doctest] |
+
+Le plus sûr est de lancer le code en mode interactif, puis de copier la réponse. Mais vérifie-la d'abord avec la règle. Sinon, tu recopies peut-être un bug.
+
+Il existe aussi des options, comme `ELLIPSIS`, qui accepte `...` à la place d'un morceau de texte. Garde-les pour les cas où une partie de l'affichage change toujours.
+
+### Lancer les exemples avec pytest
+
+Mireille lance déjà ses tests avec pytest. Crée `test_fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+from fees import compute_fee
+
+
+def test_normal_amount():
+    assert compute_fee(20_000) == 220
+
+
+def test_minimum_fee():
+    assert compute_fee(1_000) == 50
+```
+
+`python -m pytest` affiche `2 passed` : les exemples des docstrings ne sont pas lancés. Ajoute l'option `--doctest-modules`, qui les cherche dans les fichiers Python[^pytest-doctest] :
+
+```bash
+python -m pytest --doctest-modules
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 5 items
+
+clients.py ..                                                            [ 40%]
+fees.py .                                                                [ 60%]
+test_fees.py ..                                                          [100%]
+
+============================== 5 passed in 0.09s ===============================
+```
+
+Compte bien : `fees.py` contient trois exemples, mais un seul point. Pour pytest, **une docstring avec des exemples compte pour un seul test**. En cas d'échec, il ne montre par défaut que le premier exemple faux de chaque docstring[^pytest-doctest]. `python -m doctest` les montre tous.
+
+Une seule commande vérifie maintenant le code et ses exemples.
+
+### Expliquer avec doctest, couvrir avec pytest
+
+Faut-il alors tout tester dans les docstrings ? Non. Les auteurs de doctest préviennent : une docstring remplie de cas obscurs devient une mauvaise documentation[^python-doctest]. Moussa veut voir en dix secondes comment appeler la fonction. Dix cas limites le ralentissent.
+
+Partage donc le travail :
+
+- **Dans la docstring** : deux ou trois exemples qui expliquent. Un cas normal, un cas surprenant, parfois une erreur.
+- **Dans `test_fees.py`** : tous les cas de la leçon 1.4, avec `parametrize`, des fixtures et des noms parlants.
+
+<Erreur titre="Ma phrase se retrouve dans Expected">
+
+**Symptôme :** l'exemple semble juste, mais `Expected` contient aussi ta phrase. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+Expected:
+    50
+    Le minimum est de 50 FCFA.
+Got:
+    50
+```
+
+**Cause :** la phrase est collée sous le résultat. Or le texte attendu continue jusqu'à une ligne vide ou un nouveau `>>>`.
+
+**Correction :** laisse une ligne vide entre le résultat et la phrase.
+
+</Erreur>
+
+<Erreur titre="doctest ne dit rien, alors que l'exemple est faux">
+
+**Symptôme :** tu écris exprès un mauvais résultat, et la commande reste silencieuse. Avec `-v`, tu lis `0 tests`, ou un nombre plus petit que prévu.
+
+**Cause :** doctest n'a pas reconnu l'exemple. Tu as peut-être écrit `>>` au lieu de `>>>`. Placé juste sous un autre exemple, `>>` se colle à son résultat, et c'est cet exemple-là qui échoue. Autre cause possible : ton propre fichier s'appelle `doctest.py`. Python lance alors ce fichier à la place du vrai module, et même `-v` n'affiche rien.
+
+**Correction :** écris trois chevrons, puis un espace. Sans cet espace, doctest s'arrête sur une longue trace. Sa dernière ligne contient `lacks blank after >>>` (« il manque un espace après `>>>` »). Et donne un autre nom à ton fichier.
+
+</Erreur>
+
+<MiniExercice id="doctest-1">
+
+Crée `quiz.py`, à côté de `fees.py`. Ses exemples sont dans la docstring du fichier. L'import est nécessaire, car `compute_fee` vient d'un autre fichier. Ne lance rien pour l'instant. Pour A, B, C et D, dis si l'exemple réussit ou échoue, et pourquoi.
+
+{/* ne pas exécuter : importe fees.py, sortie relevée avec doctest */}
+
+```python title="quiz.py"
+"""Quatre exemples à juger.
+
+>>> from fees import compute_fee
+
+Exemple A
+
+>>> [compute_fee(20_000), compute_fee(7_000)]
+[220,77]
+
+Exemple B
+
+>>> print("Frais :", compute_fee(1_000))
+Frais : 50
+
+Exemple C
+
+>>> str(compute_fee(1_000))
+"50"
+
+Exemple D
+
+>>> compute_fee(499)
+Traceback (most recent call last):
+    ...
+ValueError: montant hors limites
+"""
+```
+
+Vérifie ensuite avec `python -m doctest quiz.py`. Puis supprime ce fichier dans VS Code : ses exemples faux resteraient rouges avec `--doctest-modules`.
+
+<Solution>
+
+- **A échoue.** Les nombres sont bons, mais Python affiche `[220, 77]`, avec un espace après la virgule.
+- **B réussit.** `print` affiche le texte sans guillemets, exactement comme dans l'exemple.
+- **C échoue.** Le résultat est un texte, affiché avec des guillemets simples : `'50'`.
+- **D échoue.** Le type est bon, mais le message est incomplet. Il manque ` : 499 FCFA`. Avec `match`, ce morceau aurait suffi.
+
+Le bilan le confirme : `3 of   5 in quiz`. Le cinquième exemple est la ligne d'import. Elle n'affiche rien et n'attend rien, donc elle réussit.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="doctest-2">
+
+Fanta, au guichet, veut les frais moyens de sa journée. Crée `average.py` :
+
+```python title="average.py"
+"""Frais moyens d'une journée (exemple fictif)."""
+
+
+def average_fee(total, count):
+    """Renvoie les frais moyens, en FCFA, pour count transferts."""
+    if count == 0:
+        raise ValueError("aucun transfert")
+    return total / count
+```
+
+Complète la docstring avec trois exemples : 440 FCFA pour 2 transferts, 347 FCFA pour 3, et une journée sans transfert. Calcule d'abord les résultats à la main. Vérifie que les trois exemples tournent. Enfin, casse la fonction pour voir un exemple échouer.
+
+<Solution>
+
+```python title="average.py"
+"""Frais moyens d'une journée (exemple fictif)."""
+
+
+def average_fee(total, count):
+    """Renvoie les frais moyens, en FCFA, pour count transferts.
+
+    >>> average_fee(440, 2)
+    220.0
+    >>> round(average_fee(347, 3), 2)
+    115.67
+    >>> average_fee(0, 0)
+    Traceback (most recent call last):
+        ...
+    ValueError: aucun transfert
+    """
+    if count == 0:
+        raise ValueError("aucun transfert")
+    return total / count
+```
+
+`python -m doctest -v average.py` finit par `3 passed`. Raisonnement :
+
+- La division `/` donne toujours un `float` avec des entiers. Python affiche donc `220.0`, pas `220`.
+- 347 / 3 ne tombe pas juste. `round(…, 2)` évite de recopier une longue suite de chiffres, difficile à lire.
+- Le troisième exemple montre l'erreur, avec son message complet.
+
+Pour casser la fonction, remplace `/` par `//`, enregistre et relance. Les deux premiers exemples échouent, avec `220` et `115`. Remets ensuite `/`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- doctest lance le code écrit après `>>>` dans une docstring et compare l'affichage au texte placé dessous.
+- `python -m doctest fees.py` reste silencieux si rien n'échoue ; `-v` montre combien d'exemples ont tourné.
+- La comparaison porte sur le texte exact : guillemets, espaces, ordre et décimales comptent.
+- `python -m pytest --doctest-modules` lance les exemples avec les autres tests.
+- La docstring explique avec deux ou trois exemples ; les tests pytest couvrent tous les cas.
+
+</Notion>
+
+<Notion id="organiser-tests" titre="Organiser ses tests">
+
+Au début, Mireille avait trois tests dans un seul fichier, `test_all.py`. Elle en a maintenant quarante. Les frais, la lecture des fichiers et le bilan du soir y sont mélangés.
+
+Ce matin, elle modifie la grille de frais. Où sont les tests des frais ? Un peu partout. Le cas de 500 FCFA est-il déjà vérifié ? Elle fait défiler tout le fichier pour le savoir. Et quand un test devient rouge, le rapport dit seulement `test_all.py` : rien n'indique quelle partie du code est touchée.
+
+Les tests sont bons, mais mal rangés. Peu à peu, l'équipe écrit deux fois le même.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-organiser-tests
+cd ~/frais-organiser-tests
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Le projet a trois modules, tous à la racine. Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+`transfers_file.py` est le même qu'en leçon 2.2 :
+
+```python title="transfers_file.py"
+"""Lecture et écriture des transferts d'une journée."""
+
+import csv
+
+
+def read_transfers(path):
+    """Lit un fichier CSV et renvoie la liste des transferts."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            amount = int(row["amount"])
+            transfers.append({"client": row["client"], "amount": amount})
+    return transfers
+
+
+def write_summary(path, transfers):
+    """Écrit le nombre de transferts et leur total."""
+    total = sum(transfer["amount"] for transfer in transfers)
+    text = f"Transferts : {len(transfers)}\nTotal : {total} FCFA\n"
+    path.write_text(text, encoding="utf-8")
+```
+
+Le troisième est nouveau. Il se sert des deux autres :
+
+{/* ne pas exécuter : importe fees.py et transfers_file.py, absents quand le bloc tourne seul */}
+
+```python title="day_report.py"
+"""Bilan des frais d'une journée."""
+
+from fees import compute_fee
+from transfers_file import read_transfers
+
+
+def total_day_fees(path):
+    """Renvoie la somme des frais des transferts du fichier."""
+    transfers = read_transfers(path)
+    return sum(compute_fee(transfer["amount"]) for transfer in transfers)
+```
+
+### Un module, un fichier de tests
+
+L'idée est de rendre l'emplacement prévisible. Tu ne dois pas chercher un test : le nom du module te dit où il est.
+
+1. Les tests vont dans un dossier à part, `tests/`. C'est souvent une bonne idée[^pytest-pratiques] : le code du guichet reste seul à la racine.
+2. Chaque module a son fichier, nommé `test_` suivi du nom du module. Les tests de `fees.py` sont dans `tests/test_fees.py`.
+3. Dans un fichier, garde toujours le même ordre : cas normaux, cas limites, erreurs. Un cas oublié se voit alors d'un coup d'œil.
+4. Ce que plusieurs fichiers partagent va dans `tests/conftest.py` (leçon 1.7).
+
+![Schéma en deux colonnes. À gauche, la racine contient pytest.toml et trois modules : fees.py, transfers_file.py et day_report.py. À droite, le dossier tests/ contient conftest.py et trois fichiers de tests : test_fees.py, test_transfers_file.py et test_day_report.py. Une flèche pleine relie chaque fichier de tests au module qu'il vérifie. Deux flèches en pointillés montrent que day_report.py se sert de transfers_file.py et de fees.py.](./assets/organiser-tests-schema.svg)
+
+Pense aux casiers du guichet. Chaque agent a le sien, avec son nom dessus : personne n'ouvre tous les casiers pour trouver un reçu. L'image a une limite. Un reçu va dans un seul casier, alors qu'un test peut concerner plusieurs modules. Tu verras où le ranger.
+
+<Exemple titre="Exemple 1 : trois modules, trois fichiers de tests">
+
+Crée le dossier des tests :
+
+```bash
+mkdir tests
+```
+
+Le titre de chaque bloc donne l'emplacement du fichier. Commence par la donnée commune :
+
+{/* ne pas exécuter : fichier de fixtures, lu par pytest */}
+
+```python title="tests/conftest.py"
+"""Fixtures partagées par tous les tests."""
+
+import pytest
+
+
+@pytest.fixture
+def day_file(tmp_path):
+    """Un fichier de trois transferts."""
+    path = tmp_path / "day.csv"
+    path.write_text(
+        "client,amount\nBrice,20000\nFanta,7000\nNadia,1000\n",
+        encoding="utf-8",
+    )
+    return path
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_fees.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_usual_transfer():
+    assert compute_fee(20_000) == 220
+
+
+@pytest.mark.parametrize(
+    "amount, expected",
+    [(500, 50), (4_545, 50), (4_546, 51), (500_000, 5_500)],
+)
+def test_fee_at_limits(amount, expected):
+    assert compute_fee(amount) == expected
+
+
+@pytest.mark.parametrize("amount", [499, 500_001])
+def test_amount_out_of_range(amount):
+    with pytest.raises(ValueError, match="hors limites"):
+        compute_fee(amount)
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_transfers_file.py"
+import pytest
+
+from transfers_file import read_transfers
+
+
+def test_read_transfers(day_file):
+    transfers = read_transfers(day_file)
+    assert len(transfers) == 3
+    assert transfers[0] == {"client": "Brice", "amount": 20_000}
+
+
+def test_only_header_gives_empty_list(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\n", encoding="utf-8")
+    assert read_transfers(path) == []
+
+
+def test_unreadable_amount(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\nBrice,sept mille\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="sept mille"):
+        read_transfers(path)
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_day_report.py"
+from day_report import total_day_fees
+
+
+def test_total_day_fees(day_file):
+    # 220 + 77 + 50
+    assert total_day_fees(day_file) == 347
+```
+
+Reste à la racine et lance tout :
+
+```bash
+python -m pytest
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 11 items
+
+tests/test_day_report.py .                                               [  9%]
+tests/test_fees.py .......                                               [ 72%]
+tests/test_transfers_file.py ...                                         [100%]
+
+============================== 11 passed in 0.05s ==============================
+```
+
+Chaque ligne porte maintenant le nom d'un module. Un `F` sur la deuxième ligne t'enverrait tout de suite vers `fees.py`. Et après une modification des frais, tu peux lancer `tests/test_fees.py` seul.
+
+</Exemple>
+
+Tu as déjà un gros fichier à découper ? Note d'abord le nombre de tests réussis. Déplace ensuite un groupe à la fois, avec ses `import`, et relance. Le nombre doit rester le même. S'il baisse, un test s'est perdu en route, ou deux fonctions portent le même nom.
+
+Donne aussi un nom unique à chaque fichier de tests, même dans deux sous-dossiers. C'est obligatoire dans un projet rangé comme le tien[^pytest-pratiques]. Sinon, pytest s'arrête sur `import file mismatch`, comme en leçon 1.7.
+
+### Deux sortes de tests
+
+`test_fees.py` vérifie une fonction seule : ce sont des tests unitaires. `test_day_report.py` fait travailler trois modules ensemble. C'est un **test d'intégration** (*integration test*) : il vérifie que des parties écrites séparément marchent une fois reliées[^fowler-integration].
+
+Le mot n'a pas le même sens dans toutes les équipes[^fowler-integration]. Certaines le réservent aux tests avec de vrais services et un réseau. Ici, il veut dire « plusieurs de nos modules ensemble ».
+
+Pourquoi en faut-il, si chaque module est déjà testé ? Parce qu'une erreur peut se cacher **entre** deux modules.
+
+<Exemple titre="Exemple 2 : chaque module est juste, l'ensemble est faux">
+
+Un collègue de Mireille préfère le mot `value`. Fais comme lui, en deux gestes :
+
+1. Dans `transfers_file.py`, à la ligne `transfers.append(…)`, remplace la clé `"amount":` par `"value":`. Ne touche pas à `row["amount"]`.
+2. Dans `tests/test_transfers_file.py`, remplace `"amount": 20_000` par `"value": 20_000`.
+
+Relance `python -m pytest`. Extraits de la sortie relevée le 27 décembre 2026 :
+
+```text
+tests/test_day_report.py F                                               [  9%]
+tests/test_fees.py .......                                               [ 72%]
+tests/test_transfers_file.py ...                                         [100%]
+…
+FAILED tests/test_day_report.py::test_total_day_fees - KeyError: 'amount'
+========================= 1 failed, 10 passed in 0.08s =========================
+```
+
+Les dix tests unitaires sont verts. Le calcul est juste, la lecture aussi. Mais `day_report.py` cherche encore la clé `"amount"`. Le bilan du soir serait donc en panne, et seul le test d'intégration le montre.
+
+Remets `"amount"` aux deux endroits et relance : tu retrouves `11 passed`.
+
+</Exemple>
+
+Alors, pourquoi ne pas écrire seulement des tests d'intégration ? Pour deux raisons.
+
+- **Ils disent moins bien où est l'erreur.** Si le total est faux, la faute peut être dans trois fichiers. Un test unitaire n'en désigne qu'un.
+- **Ils coûtent plus cher.** Il faut préparer un fichier, parfois davantage. Vérifier ainsi chaque limite de la grille demanderait un CSV par cas.
+
+La règle courante est donc d'écrire beaucoup de petits tests rapides. Plus un test couvre de code, moins il en faut[^vocke-pyramide]. Google vise, comme ordre de grandeur « très approximatif », environ 80 % de tests unitaires[^google-tests]. Ce n'est pas un quota à atteindre.
+
+En pratique, les limites 499 et 500 restent dans `test_fees.py`. `test_day_report.py` vérifie seulement ce que les autres ne peuvent pas voir : le lien entre les modules.
+
+### Des tests indépendants
+
+Un bon rangement suppose que chaque test peut tourner seul. Il ne doit pas compter sur l'ordre des tests[^google-tests], ni sur un fichier laissé par le précédent. Sinon, lancer un seul fichier donne un autre résultat que tout lancer.
+
+Ici, `day_file` crée un CSV neuf pour chaque test. En cas de doute, lance un fichier seul :
+
+```bash
+python -m pytest tests/test_day_report.py
+```
+
+Il affiche `1 passed` : le même résultat qu'en groupe. Deux tests du même fichier peuvent aussi dépendre l'un de l'autre. Pour le savoir, lance un seul test, avec son node id (leçon 1.3).
+
+### Ce qu'il ne faut pas tester
+
+Quarante tests utiles valent mieux que cent tests inutiles. Chaque test se lit, se corrige et prend du temps[^vocke-pyramide]. N'en écris pas pour :
+
+- **une bibliothèque.** `csv.DictReader` a déjà ses propres tests. Vérifie ta fonction `read_transfers`, pas la lecture des CSV par Python ;
+- **du code sans calcul ni condition**[^vocke-pyramide]. Un test `assert MIN_FEE == 50` recopie le code. Le cas 500 → 50 de `test_fees.py` vérifie déjà ce minimum, par son effet ;
+- **un détail interne.** Ne vérifie pas que `total_day_fees` appelle `sum`. Avec une boucle à la place, le total serait le même, mais le test deviendrait rouge. Vérifie le résultat visible[^vocke-pyramide].
+
+### Écrire les réglages une fois : `pytest.toml`
+
+Il reste à dire à pytest où sont les tests. La leçon 2.5 a présenté `pytest.toml`, le fichier de réglages placé à la racine.
+
+<Exemple titre="Exemple 3 : trois réglages et un test long">
+
+Mireille a laissé un brouillon à la racine. Il est faux : pour 3 000 FCFA, elle a oublié le minimum de 50 FCFA. Crée-le :
+
+{/* ne pas exécuter : brouillon de test, lancé par pytest */}
+
+```python title="test_draft.py"
+from fees import compute_fee
+
+
+def test_draft():
+    assert compute_fee(3_000) == 33
+```
+
+`python -m pytest` affiche `1 failed, 11 passed` : pytest cherche dans tout le dossier. Crée maintenant ce fichier à la racine :
+
+```toml title="pytest.toml"
+[pytest]
+testpaths = ["tests"]
+addopts = ["-ra"]
+strict = true
+```
+
+- `testpaths` donne les dossiers où chercher les tests. Il sert quand tu lances la commande depuis la racine, sans nommer de fichier[^pytest-reference].
+- `addopts` ajoute des options à chaque lancement, comme si tu les tapais[^pytest-reference]. Ici, `-ra` donne la raison des tests sautés (leçon 2.5).
+- `strict = true` active le mode strict, nouveau dans pytest 9.0[^pytest-pratiques].
+
+Le mode strict rend rouges quatre problèmes discrets[^pytest-reference]. Tu en connais deux : le marqueur non déclaré, et le test `xfail` qui réussit. Plus besoin d'écrire `strict=True` sur chacun. Le troisième est un réglage mal écrit dans `pytest.toml`. Le dernier est un identifiant en double dans `parametrize`, par exemple une ligne copiée deux fois.
+
+Une version future de pytest pourra ajouter d'autres contrôles à ce mode. La documentation le conseille donc seulement si la version de pytest est fixée, ou si tu acceptes ces futurs contrôles[^pytest-pratiques]. Dans cette formation, la version est fixée.
+
+Ajoute enfin un test plus long à `tests/test_fees.py`. Il vérifie que les frais ne baissent jamais quand le montant monte. C'est un cas normal : colle-le juste avant le test des refus, au-dessus du `@pytest.mark.parametrize` qui contient `499`.
+
+{/* ne pas exécuter : test à ajouter à tests/test_fees.py */}
+
+```python title="tests/test_fees.py (à ajouter avant les refus)"
+def test_fee_never_decreases():
+    fees = [compute_fee(amount) for amount in range(500, 500_001)]
+    assert fees == sorted(fees)
+```
+
+Demande à pytest les cinq étapes les plus lentes[^pytest-reference] :
+
+```bash
+python -m pytest --durations=5
+```
+
+Extrait de la sortie relevée le 27 décembre 2026. Tes durées seront différentes.
+
+```text
+testpaths: tests
+…
+collected 12 items
+…
+============================= slowest 5 durations ==============================
+0.18s call     tests/test_fees.py::test_fee_never_decreases
+0.01s setup    tests/test_day_report.py::test_total_day_fees
+
+(3 durations < 0.005s hidden.  Use -vv to show these durations.)
+============================== 12 passed in 0.25s ==============================
+```
+
+Le brouillon n'est plus lancé : 12 tests, tous dans `tests/`. Attention, un bon test oublié à la racine ne tournerait plus non plus. De même, les exemples doctest d'un module placé à la racine se lancent alors à part, avec `python -m doctest`. Supprime donc `test_draft.py`, ou corrige-le et range-le dans `tests/test_fees.py`.
+
+Lis ensuite les durées. `call` est le test lui-même, et `setup` sa préparation par les fixtures. Tu n'en vois que deux : pytest cache celles de moins de 0,005 seconde. Sur ton PC, ce nombre peut changer. Un seul test prend presque tout le temps.
+
+</Exemple>
+
+Que faire d'un test lent ? S'il gêne ton travail, marque-le `slow` et écarte-le avec `-m "not slow"` (leçon 2.5). Déclare alors `slow` dans `markers`, car le mode strict l'exige. Ici, 0,18 seconde ne gêne personne : garde-le tel quel.
+
+<Erreur titre="No module named 'fees'">
+
+**Symptôme :** tout était vert, et pytest ne trouve plus ton code. Tu vois trois erreurs de ce genre, une par fichier de tests. Extrait relevé le 27 décembre 2026 :
+
+```text
+E   ModuleNotFoundError: No module named 'fees'
+```
+
+**Cause :** tu as lancé la commande depuis `tests/`. `python -m pytest` ajoute le dossier **courant** aux endroits où Python cherche les modules[^pytest-imports]. Or `fees.py` est un étage plus haut. Les trois réglages de ton `pytest.toml` n'y changent rien, même si pytest trouve le fichier.
+
+**Correction :** remonte avec `cd ..`, vérifie avec `ls` que tu vois `fees.py`, puis relance.
+
+</Erreur>
+
+<Erreur titre="Unknown config option: testpath">
+
+**Symptôme :** aucun test ne tourne. Extrait relevé le 27 décembre 2026 :
+
+```text
+ERROR: Unknown config option: testpath
+```
+
+**Cause :** il manque le `s` de `testpaths`. Le mode strict arrête tout. Sans lui, pytest donne un simple avertissement, ignore la ligne et cherche dans tout le dossier.
+
+**Correction :** corrige le nom dans `pytest.toml`. Si c'est le nom du **dossier** qui est faux, comme `["test"]`, tu n'as qu'un avertissement : `No files were found in testpaths`. pytest cherche alors partout. Tes tests peuvent rester verts : lis cet avertissement.
+
+</Erreur>
+
+<MiniExercice id="organiser-tests-1">
+
+Mireille propose cinq tests. Pour chacun, donne le fichier où tu le rangerais, ou dis de ne pas l'écrire.
+
+1. Un transfert de 7 000 FCFA coûte 77 FCFA.
+2. Un fichier avec deux transferts de 500 FCFA donne 100 FCFA de frais dans le bilan.
+3. `int("7000")` renvoie bien 7 000.
+4. Le nom « Aïcha » garde son accent après la lecture du CSV.
+5. `compute_fee` utilise une variable nommée `fee`.
+
+Lequel est un test d'intégration ?
+
+<Solution>
+
+1. `tests/test_fees.py` : le calcul seul est en jeu.
+2. `tests/test_day_report.py`. C'est le test d'intégration : il faut lire le fichier **et** calculer les frais.
+3. À ne pas écrire : `int` appartient à Python.
+4. `tests/test_transfers_file.py` : seule la lecture est en jeu.
+5. À ne pas écrire : c'est un détail interne. Renommer la variable ne change rien pour le client.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="organiser-tests-2">
+
+Une cliente demande combien elle a payé de frais aujourd'hui. Crée ce module à la racine :
+
+{/* ne pas exécuter : importe fees.py et transfers_file.py, absents quand le bloc tourne seul */}
+
+```python title="client_report.py"
+"""Frais payés par un client dans la journée."""
+
+from fees import compute_fee
+from transfers_file import read_transfers
+
+
+def client_fees(path, client):
+    """Renvoie la somme des frais d'un seul client."""
+    total = 0
+    for transfer in read_transfers(path):
+        if transfer["client"] == client:
+            total += compute_fee(transfer["amount"])
+    return total
+```
+
+1. Crée son fichier de tests, au bon endroit et avec le bon nom.
+2. Écris deux tests : les frais de Fanta, et ceux d'un client absent du fichier. N'écris aucun CSV.
+3. Prévois le nombre total de tests, puis lance tout.
+
+<Solution>
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_client_report.py"
+from client_report import client_fees
+
+
+def test_fees_of_one_client(day_file):
+    assert client_fees(day_file, "Fanta") == 77
+
+
+def test_unknown_client_pays_nothing(day_file):
+    assert client_fees(day_file, "Moussa") == 0
+```
+
+Tu lis `14 passed` : les 12 tests de l'exemple 3, plus deux. Si tu as rangé le brouillon corrigé dans `tests/`, tu en as 15.
+
+Le CSV vient de `day_file`, dans `tests/conftest.py`, sans import. Ce sont deux tests d'intégration, car ils traversent trois modules. Inutile d'y vérifier 499 ou 500 FCFA : `test_fees.py` le fait déjà.
+
+Pour voir ces tests échouer, remplace la condition du `if` par `True`. Les deux deviennent rouges, car tout le monde paie 347. Remets la condition.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Range les tests dans `tests/`, avec un fichier `test_<module>.py` par module.
+- Écris beaucoup de tests unitaires, et quelques tests d'intégration pour vérifier le lien entre les modules.
+- Chaque test doit réussir seul, dans n'importe quel ordre.
+- Ne teste ni une bibliothèque, ni un détail interne.
+- `pytest.toml` garde tes réglages : `testpaths`, `addopts`, `strict`. Lance la commande depuis la racine.
+
+</Notion>
+
+<Notion id="tdd" titre="Écrire le test avant le code">
+
+Le service de Yaoundé crée une règle de fidélité, inventée pour ce cours : **chaque dixième transfert du mois est gratuit**. Un collègue de Mireille écrit d'abord le code, avec `if rank == 10`. La variable `rank` est le numéro du transfert dans le mois.
+
+Il écrit ensuite un test pour le vingtième transfert. Il ne sait plus quoi attendre, alors il lance son code. Le programme répond 220 FCFA, et il recopie 220 dans le test. Tout est vert. Pourtant, le vingtième transfert devait être gratuit.
+
+Son test ne vérifie pas la règle : il répète ce que fait le code. Recopier la valeur calculée supprime la double vérification[^beck-canon]. Et si tu écrivais le test **avant**, quand seule la règle existe ?
+
+### L'idée : le test d'abord, un cas à la fois
+
+Un tailleur note les mesures du client avant de couper le tissu. S'il mesurait le boubou fini, il apprendrait seulement la taille du boubou, pas s'il va au client. Le test joue le rôle des mesures : il dit ce qu'on veut, pas ce qu'on a. L'image a une limite. Le tailleur prend toutes ses mesures d'un coup, alors que tu vas écrire un seul test à la fois.
+
+Cette façon de travailler s'appelle le **TDD** (*test-driven development*, en français : développement piloté par les tests). Tu commences par une liste de cas. Pour chaque cas, tu fais ensuite un tour, avec trois gestes nommés rouge, vert et refactoriser[^fowler-tdd] :
+
+1. **Choisir un cas** : tu commences par le plus simple. Ensuite, tu prends un cas qui oblige ton code à avancer.
+2. **Rouge** : tu écris un seul test, tu le lances et tu le vois échouer.
+3. **Vert** : tu écris juste assez de code pour qu'il réussisse. Les tests précédents doivent réussir aussi[^beck-canon].
+4. **Refactoriser** : tu ranges le code, sans changer ses résultats.
+
+Le dernier geste s'appelle le **refactoring**. Le verbe est « refactoriser ». Tu modifies l'intérieur du code pour le rendre plus facile à lire et à changer. Vu de l'extérieur, il fait toujours la même chose[^fowler-refactoring]. Il est facultatif à chaque tour[^beck-canon]. Mais si tu ne le fais jamais, tu finis avec un tas de morceaux mal rangés[^fowler-tdd]. Le chapitre 8 lui est consacré.
+
+![Schéma vertical en quatre étapes. Étape 1 : choisir un cas de la liste. Étape 2, rouge : écrire un test, qui échoue. Étape 3, vert : écrire juste assez de code pour que tout soit vert. Étape 4, refactoriser : ranger si besoin, avec des tests toujours verts. Une flèche en pointillés remonte de l'étape 4 à l'étape 1, tant qu'il reste un cas.](./assets/tdd-schema.svg)
+
+Pourquoi dans cet ordre ? Chaque geste répond à une question différente :
+
+- Le rouge prouve que ton test sait échouer. Il montre aussi que le comportement manque encore.
+- Le vert montre que le cas marche, et que rien d'ancien n'est cassé.
+- Le rangement vient en dernier, car les tests verts te préviennent si tu casses un cas testé.
+
+### La liste de cas, avant tout le reste
+
+Relis la règle, sans penser au code. Choisis les cas comme en leçon 1.4 : normaux, limites, erreurs. Tous les transferts sont de 20 000 FCFA. Leurs frais habituels sont donc de 220 FCFA.
+
+| Transfert du mois (`rank`) | Résultat attendu | Pourquoi ce cas |
+| --- | --- | --- |
+| 1 | 220 | le cas normal, le plus simple |
+| 10 | 0 | le premier transfert gratuit |
+| 20 | 0 | « chaque dixième », pas seulement le dixième |
+| 9 et 11 | 220 | les voisins du premier gratuit |
+| 0 | refus (`ValueError`) | ce numéro n'existe pas |
+
+Aucun code n'existe, donc tu n'as rien à recopier : chaque résultat vient de la règle. Garde cette liste sur papier. Barre un cas quand son test est vert, et ajoute ceux qui te viennent en route[^beck-canon].
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-tdd
+cd ~/frais-tdd
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Ne crée pas encore `loyalty.py` : le test passe en premier.
+
+<Exemple titre="Exemple 1 : premier tour, le cas le plus simple">
+
+**Rouge.** Crée `test_loyalty.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_loyalty.py"
+from loyalty import compute_loyal_fee
+
+
+def test_first_transfer_pays_the_normal_fee():
+    assert compute_loyal_fee(20_000, 1) == 220
+```
+
+Tu viens déjà de prendre des décisions : le nom du module, celui de la fonction, et l'ordre de ses paramètres. Écrire le test d'abord t'oblige à penser à la façon dont on appellera ton code[^fowler-tdd]. Lance `python -m pytest`. Extrait relevé le 27 décembre 2026 :
+
+```text
+E   ModuleNotFoundError: No module named 'loyalty'
+=========================== short test summary info ============================
+ERROR test_loyalty.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+```
+
+C'est rouge, mais pas pour la bonne raison. Le module `loyalty` n'existe pas, donc ton `assert` n'a même pas été lancé. Crée `loyalty.py` avec une fonction vide :
+
+{/* ne pas exécuter : importe fees.py, créé plus haut */}
+```python title="loyalty.py"
+"""Frais avec la fidélité (règle fictive)."""
+
+from fees import compute_fee
+
+
+def compute_loyal_fee(amount, rank):
+    """Renvoie les frais du transfert numéro rank dans le mois."""
+```
+
+La docstring suffit comme contenu : Python accepte cette fonction, qui renvoie `None`. Relance. Extrait relevé le 27 décembre 2026 :
+
+```text
+>       assert compute_loyal_fee(20_000, 1) == 220
+E       assert None == 220
+E        +  where None = compute_loyal_fee(20000, 1)
+```
+
+Voilà le bon rouge : la fonction est appelée, et sa réponse est fausse.
+
+**Vert.** Ajoute une ligne à la fin de `loyalty.py`, avec quatre espaces devant :
+
+{/* ne pas exécuter : une seule ligne, à placer dans compute_loyal_fee */}
+```python title="loyalty.py (à ajouter à la fin)"
+    return compute_fee(amount)
+```
+
+Relance : `1 passed`. Le paramètre `rank` ne sert pas encore.
+
+**Refactoriser.** Rien à ranger. Barre le cas 1.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : deuxième tour, juste assez de code">
+
+**Rouge.** Ajoute ce test à la fin de `test_loyalty.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_loyalty.py (à ajouter à la fin)"
+
+
+def test_tenth_transfer_is_free():
+    assert compute_loyal_fee(20_000, 10) == 0
+```
+
+Relance. Extrait relevé le 27 décembre 2026 :
+
+```text
+E       assert 220 == 0
+E        +  where 220 = compute_loyal_fee(20000, 10)
+```
+
+La raison est bonne : le client paie 220 FCFA, alors qu'il ne devrait rien payer.
+
+**Vert.** Ajoute deux lignes **avant** le `return` de la fonction, qui devient :
+
+{/* ne pas exécuter : importe fees.py, créé plus haut */}
+```python title="loyalty.py"
+"""Frais avec la fidélité (règle fictive)."""
+
+from fees import compute_fee
+
+
+def compute_loyal_fee(amount, rank):
+    """Renvoie les frais du transfert numéro rank dans le mois."""
+    if rank == 10:
+        return 0
+    return compute_fee(amount)
+```
+
+Relance : `2 passed`. Rien à ranger. Barre le cas 10.
+
+</Exemple>
+
+Tu l'as reconnu : `rank == 10` est le code du collègue. Il est incomplet, et tu le sais. Pourquoi l'écrire ? Parce que tes tests ne demandent encore rien de plus. La différence est dans ta liste : le cas 20 attend toujours, avec son résultat déjà écrit. Tu risques moins de l'oublier, et tu n'as pas besoin de lancer le code pour savoir quoi attendre.
+
+<Exemple titre="Exemple 3 : troisième tour, un deuxième exemple fait voir la règle">
+
+**Rouge.** Ajoute le cas suivant à la fin de `test_loyalty.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_loyalty.py (à ajouter à la fin)"
+
+
+def test_twentieth_transfer_is_free():
+    assert compute_loyal_fee(20_000, 20) == 0
+```
+
+Extrait relevé le 27 décembre 2026 :
+
+```text
+FAILED test_loyalty.py::test_twentieth_transfer_is_free - assert 220 == 0
+========================= 1 failed, 2 passed in 0.07s ==========================
+```
+
+**Vert.** Ajouter `or rank == 20` rendrait aussi le test vert. Mais il faudrait recommencer pour 30, puis pour 40. « Juste assez de code » veut dire suivre la règle simplement, pas ajouter un cas particulier par test.
+
+Avec deux exemples, la règle se voit. 10 et 20 ont le même reste dans la division par 10 : zéro. Tu connais l'opérateur `%` depuis le module 0.1. Dans `loyalty.py`, change la ligne du `if` :
+
+{/* ne pas exécuter : une seule ligne extraite de loyalty.py */}
+```python title="loyalty.py (ligne modifiée)"
+    if rank % 10 == 0:
+```
+
+Relance : `3 passed`.
+
+**Refactoriser.** Que veut dire `10` pour quelqu'un qui découvre le code ? Donne-lui un nom. Le calcul ne change pas :
+
+{/* ne pas exécuter : importe fees.py, créé plus haut */}
+```python title="loyalty.py"
+"""Frais avec la fidélité (règle fictive)."""
+
+from fees import compute_fee
+
+FREE_EVERY = 10  # un transfert gratuit tous les dix
+
+
+def compute_loyal_fee(amount, rank):
+    """Renvoie les frais du transfert numéro rank dans le mois."""
+    if rank % FREE_EVERY == 0:
+        return 0
+    return compute_fee(amount)
+```
+
+Relance encore : toujours `3 passed`. Barre le cas 20.
+
+</Exemple>
+
+Pendant le rangement, n'ajoute aucun comportement. Un nouveau cas va dans la liste. Si un test devient rouge, ton rangement a changé un résultat, ou contient une faute de frappe. Annule avec `Ctrl+Z` et enregistre.
+
+### Un test vert dès le premier lancement
+
+Il reste les voisins, 9 et 11. Ajoute-les à la fin de `test_loyalty.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_loyalty.py (à ajouter à la fin)"
+
+
+def test_ninth_transfer_pays_the_normal_fee():
+    assert compute_loyal_fee(20_000, 9) == 220
+
+
+def test_eleventh_transfer_pays_the_normal_fee():
+    assert compute_loyal_fee(20_000, 11) == 220
+```
+
+Relance : `5 passed`, sans passer par le rouge. Ton code traitait déjà ces cas. Mais tu n'as pas vu ces tests échouer. Casse donc le code exprès, comme en leçon 1.4. Remplace la ligne du `if` par `if rank >= FREE_EVERY:`, puis relance. Extrait relevé le 27 décembre 2026 :
+
+```text
+FAILED test_loyalty.py::test_eleventh_transfer_pays_the_normal_fee - assert 0...
+========================= 1 failed, 4 passed in 0.15s ==========================
+```
+
+Le test du onzième attrape l'erreur « gratuit à partir de dix ». Celui du neuvième reste vert. Essaie `if rank >= 9:` : les tests du neuvième et du onzième deviennent rouges. Remets ensuite `if rank % FREE_EVERY == 0:` et vérifie que tu lis `5 passed`. Barre les cas 9 et 11.
+
+### Corriger un bug en commençant par le test
+
+Quand un client signale un bug, écris d'abord un test qui le montre, puis corrige. Garde ce test : il t'avertira si le bug revient[^fowler-self-testing].
+
+### Quand t'en servir, et quand t'en passer
+
+Le TDD aide surtout quand la règle est claire : tu peux écrire le résultat attendu avant le code. Il aide moins dans deux situations :
+
+- **Tu fais un essai jetable**, par exemple pour voir comment marche une bibliothèque. Tu n'as pas besoin de tests pour un fichier que tu vas supprimer.
+- **Tu ne connais pas encore la règle.** Explore d'abord, ou demande-la. Quand elle est claire, repars de la liste.
+
+Tous les développeurs ne travaillent pas en TDD[^openclassrooms-tdd]. On peut aussi écrire de bons tests après le code. L'important est de les avoir, et qu'ils réussissent, avant de dire que c'est fini[^fowler-self-testing]. Dans ce cas, calcule toujours le résultat depuis la règle.
+
+Le TDD ne garantit pas non plus un code sans bug. Un cas oublié dans la liste peut rester faux dans le code, sans qu'aucun test ne te prévienne.
+
+<Erreur titre="Le test est rouge, mais pas pour la bonne raison">
+
+**Symptôme :** (lis ce cas sans le taper) tu vois du rouge, et tu passes au code sans lire la raison. Tu écris la bonne formule, et pytest affiche toujours `ERROR`. Extrait relevé le 27 décembre 2026 :
+
+```text
+E   ImportError: cannot import name 'compute_loyal_fees' from 'loyalty' (/home/awa/frais-tdd/loyalty.py). Did you mean: 'compute_loyal_fee'?
+```
+
+(Dossier adapté à Ubuntu.)
+
+**Cause :** le test demande `compute_loyal_fees`, avec un `s` de trop. Depuis Python 3.12, le message propose même le bon nom[^python-312].
+
+**Correction :** lis la ligne `E` avant d'écrire du code. Tu dois y voir un résultat faux, comme `assert 220 == 0`, ou `DID NOT RAISE` pour un refus. Sinon :
+
+- pour `ModuleNotFoundError` ou `ImportError`, crée d'abord le fichier ou la fonction vide, ou corrige son nom ;
+- pour `NameError` ou `SyntaxError`, corrige la faute.
+
+Relance jusqu'à voir un résultat faux.
+
+</Erreur>
+
+<Erreur titre="Tous les tests écrits d'un coup">
+
+**Symptôme :** tu as transformé toute la liste en tests avant de coder. Tout est rouge, et tu ne sais pas par où commencer.
+
+**Cause :** la **liste** se fait en entier au début, mais les **tests** s'écrivent un par un. Le premier cas peut te faire changer d'avis, par exemple sur les paramètres. Tu devrais alors réécrire tous les tests suivants[^beck-canon].
+
+**Correction :** garde le test le plus simple. Remets les autres dans ta liste et fais un tour complet.
+
+</Erreur>
+
+<MiniExercice id="tdd-1">
+
+Il reste un cas dans ta liste : le numéro 0 doit être refusé, avec une `ValueError`. Fais un tour complet. Le message d'erreur contiendra le mot « rang ». Quel résultat donnait le code avant ta correction ?
+
+<Solution>
+
+**Rouge.** Ajoute `import pytest` et une ligne vide tout en haut de `test_loyalty.py`, puis ce test à la fin :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_loyalty.py (à ajouter à la fin)"
+
+
+def test_rank_zero_is_refused():
+    with pytest.raises(ValueError, match="rang"):
+        compute_loyal_fee(20_000, 0)
+```
+
+pytest affiche `Failed: DID NOT RAISE <class 'ValueError'>`. C'est la bonne raison : la fonction a répondu au lieu de refuser. Elle donnait 0, donc un transfert **gratuit**, car le reste de 0 divisé par 10 vaut 0.
+
+**Vert.** Ajoute ces deux lignes juste après la docstring de la fonction :
+
+{/* ne pas exécuter : deux lignes à placer dans compute_loyal_fee */}
+```python title="loyalty.py (à ajouter après la docstring)"
+    if rank < 1:
+        raise ValueError(f"rang invalide : {rank}")
+```
+
+Tu lis `6 passed`. Avec `< 1`, les numéros négatifs sont refusés aussi, mais aucun test ne le vérifie encore. Ajoute le cas -1 à ta liste, pour plus tard.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="tdd-2">
+
+Continue avec les fichiers du premier exercice. Au guichet, Brice veut envoyer 600 000 FCFA. C'est son dixième transfert du mois. Le programme annonce 0 FCFA de frais. Or la grille refuse tout montant au-dessus de 500 000 FCFA, même pour un transfert gratuit.
+
+Corrige ce bug en commençant par le test.
+
+<Solution>
+
+**Rouge.** Le message de `compute_fee` contient « montant » :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_loyalty.py (à ajouter à la fin)"
+
+
+def test_free_transfer_still_checks_the_amount():
+    with pytest.raises(ValueError, match="montant"):
+        compute_loyal_fee(600_000, 10)
+```
+
+pytest affiche `DID NOT RAISE` : le bug est reproduit.
+
+**Vert.** La cause est l'ordre des lignes. `return 0` arrive avant `compute_fee`, qui contrôle le montant. Appelle donc `compute_fee` d'abord :
+
+{/* ne pas exécuter : importe fees.py, créé plus haut */}
+```python title="loyalty.py"
+"""Frais avec la fidélité (règle fictive)."""
+
+from fees import compute_fee
+
+FREE_EVERY = 10  # un transfert gratuit tous les dix
+
+
+def compute_loyal_fee(amount, rank):
+    """Renvoie les frais du transfert numéro rank dans le mois."""
+    if rank < 1:
+        raise ValueError(f"rang invalide : {rank}")
+    fee = compute_fee(amount)  # refuse aussi un montant hors limites
+    if rank % FREE_EVERY == 0:
+        return 0
+    return fee
+```
+
+Tu lis `7 passed`. Le cas manquait dans la liste : une nouvelle règle doit aussi respecter les anciennes. Ajoute cette question à tes prochaines listes.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le TDD part d'une liste de cas tirée de la règle, puis avance un test à la fois.
+- Rouge : le test échoue, et tu lis pourquoi. Vert : juste assez de code. Refactoriser : ranger, sans changer les résultats.
+- Un bon rouge montre un résultat faux, pas une faute de nom ou d'import.
+- Un test vert dès le premier lancement se vérifie en cassant le code.
+- Pour corriger un bug, écris d'abord le test qui le montre.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="100 % de couverture, mais le résultat est faux">
+
+**Symptôme :** Le tableau affiche 100 %, tous les tests sont verts, et un client signale quand même une erreur.
+
+**Cause :** La couverture dit qu'une ligne a été lancée. Elle ne dit pas que son résultat est juste, ni que tous les cas ont été essayés.
+
+**Correction :** Relis la règle, trouve le cas qui manque et écris un test avec un résultat calculé à la main. Garde la couverture pour trouver les oublis.
+
+**À relire :**
+
+- la leçon 2.1 « Mesurer la couverture de tests » (exemple 2).
+
+</Erreur>
+
+<Erreur titre="Un test est vert chez toi, et rouge un autre jour ou sur un autre PC">
+
+**Symptôme :** Tu n'as rien changé, mais le résultat du test change.
+
+**Cause :** Le test dépend d'une chose que tu ne contrôles pas. Par exemple : la date du jour, une variable d'environnement, un vrai fichier.
+
+**Correction :** Donne-lui sa propre donnée : `tmp_path` pour un fichier, `monkeypatch` ou un paramètre pour la date.
+
+**À relire :**
+
+- la leçon 2.2 « Tester du code qui lit des fichiers » ;
+- la leçon 2.4 « Remplacer une dépendance pendant un test » (exemple 1).
+
+</Erreur>
+
+<Erreur titre="Le remplacement ne change rien">
+
+**Symptôme :** Tu as écrit `monkeypatch.setattr(…)`, mais le code testé utilise toujours la vraie fonction.
+
+**Cause :** Tu as remplacé le nom dans le module où il est défini. Le code testé, lui, en a sa propre copie, créée par `from … import …`.
+
+**Correction :** Remplace le nom dans le module qui l'utilise.
+
+**À relire :**
+
+- la leçon 2.4 « Remplacer une dépendance pendant un test » (la première erreur).
+
+</Erreur>
+
+<Erreur titre="Le texte affiché est vide, ou différent d'un seul signe">
+
+**Symptôme :** `readouterr()` donne `''`, ou la comparaison échoue alors que les deux textes se ressemblent.
+
+**Cause :** Tu as déjà lu ce texte : une lecture vide la capture. Ou bien il te manque le `\n` que `print` ajoute à la fin.
+
+**Correction :** Lis une seule fois, dans une variable, puis fais tous tes `assert`. Ajoute le `\n` attendu.
+
+**À relire :**
+
+- la leçon 2.3 « Tester ce qu'un programme affiche ».
+
+</Erreur>
+
+<Erreur titre="Tout est vert, mais des tests n'ont pas tourné">
+
+**Symptôme :** Le bilan contient `skipped`, `xfailed`, `xpassed` ou `deselected`.
+
+**Cause :** Un marqueur saute ces tests, accepte leur échec, ou les écarte.
+
+**Correction :** Lance `python -m pytest -ra` et lis chaque raison. Un `skip` ne sert jamais à cacher un test rouge.
+
+**À relire :**
+
+- la leçon 2.5 « Marquer, sauter et accepter un échec : mark, skip, xfail ».
+
+</Erreur>
+
+<Resume>
+
+- `python -m pytest --cov=fees --cov-report=term-missing` donne la part du code lancée par les tests, et les lignes oubliées. 100 % ne prouve pas que le code est juste.
+- `--cov-branch` compte aussi les chemins d'un `if`.
+- `tmp_path` donne à chaque test un dossier neuf. Ta fonction reçoit le chemin du fichier, au lieu de le garder écrit dans son code.
+- `capsys.readouterr()` donne le texte affiché (`.out`) et les messages d'erreur (`.err`). Sépare le calcul de l'affichage pour avoir moins de texte à tester.
+- `monkeypatch` remplace une fonction ou une variable d'environnement pendant un test, puis remet tout en place. Remplace le nom là où il est utilisé.
+- `skip` ne lance pas un test, `xfail` accepte un échec connu. Écris toujours la raison.
+- Tes propres marqueurs se déclarent dans `pytest.toml`. `-m "not slow"` écarte les tests lents.
+- doctest vérifie les exemples `>>>` d'une docstring, en comparant du texte.
+- Range les tests dans `tests/`, avec un fichier par module. Écris beaucoup de tests rapides, et quelques tests qui vérifient l'ensemble.
+- En TDD, tu écris un test qui échoue, puis le code qui le fait réussir, puis tu ranges le code.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **`capsys`** | — | Fixture fournie par pytest qui donne au test le texte affiché sur `stdout` et `stderr`, à lire avec `capsys.readouterr()` | « kap-sis » |
+| **couverture des branches** | *branch coverage* | Mesure qui compte aussi les chemins possibles après chaque condition (`if` vrai, `if` faux), et pas seulement les lignes. Rien à voir avec une branche Git | — |
+| **coverage** | couverture de tests, *test coverage*, *code coverage* | Part du code exécutée pendant les tests, en pourcentage ; elle montre les lignes oubliées, sans prouver que le résultat des autres est juste | « keu-veu-ridj » |
+| **doctest** | — | Module de Python qui lance les exemples écrits après `>>>` dans les docstrings et compare ce qui s'affiche au texte attendu ; aussi, un de ces exemples | « dok-test » |
+| **marqueur (de test)** | *marker*, *mark* | Étiquette `@pytest.mark.nom` posée au-dessus d'un test, qui dit à pytest comment le traiter ou sert à le choisir avec `-m`. À ne pas confondre avec un marqueur de conflit de Git | — |
+| **mock** | double de test, *test double* | Remplaçant d'un vrai morceau du programme, utilisé seulement pendant un test, qui donne une réponse choisie. Au sens strict, un mock vérifie aussi les appels reçus | « mok » |
+| **`monkeypatch`** | — | Fixture fournie par pytest qui remplace une fonction, un attribut ou une variable d'environnement pendant un test, puis annule le changement | « monn-ki-patch » |
+| **pytest-cov** | — | Plugin de pytest qui mesure la couverture avec l'outil `coverage`, grâce à l'option `--cov` | « paï-test kov » |
+| **refactoring** | refactoriser, *refactor* | Modification de l'intérieur d'un code pour le rendre plus facile à lire et à changer, sans modifier ce qu'il fait vu de l'extérieur | « ri-fak-to-ring » |
+| **`skip`** | sauter un test | Marqueur de pytest qui empêche de lancer un test ; `skipif` le fait seulement si une condition est vraie | « skip » |
+| **TDD** | *test-driven development*, développement piloté par les tests | Façon de programmer qui part d'une liste de cas, puis avance un test à la fois : écrire un test qui échoue, le faire réussir, ranger le code | « té-dé-dé » |
+| **test d'intégration** | *integration test* | Test qui vérifie que plusieurs parties du code, écrites séparément, marchent une fois reliées ; certaines équipes le réservent aux tests avec de vrais services | — |
+| **`tmp_path`** | *temporary path* | Fixture fournie par pytest qui donne à chaque test un dossier temporaire neuf, sous la forme d'un objet `pathlib.Path` | « tèmp pass » |
+| **`xfail`** | échec attendu (*expected failure*) | Marqueur de pytest pour un test qui doit échouer pour l'instant, par exemple à cause d'un bug connu ; le test est lancé quand même | « ex-féïl » |
+
+</Vocabulaire>
+
+[^pytest-cov-config]: pytest-cov, [« Configuration »](https://pytest-cov.readthedocs.io/en/latest/config.html) (anglais), consultée le 27 décembre 2026.
+
+[^coverage-howitworks]: Ned Batchelder, [« How coverage.py works »](https://coverage.readthedocs.io/en/7.18.1/howitworks.html) (anglais), consultée le 27 décembre 2026.
+
+[^coverage-report]: Ned Batchelder, [« Coverage summary: coverage report »](https://coverage.readthedocs.io/en/7.18.1/commands/cmd_report.html) (anglais), consultée le 27 décembre 2026.
+
+[^coverage-branch]: Ned Batchelder, [« Branch coverage measurement »](https://coverage.readthedocs.io/en/7.18.1/branch.html) (anglais), consultée le 27 décembre 2026.
+
+[^fowler-coverage]: Martin Fowler, [« Test Coverage »](https://martinfowler.com/bliki/TestCoverage.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-tmp-path]: pytest, [« How to use temporary directories and files in tests »](https://docs.pytest.org/en/9.0.x/how-to/tmp_path.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-csv]: Python Software Foundation, [« csv — CSV File Reading and Writing »](https://docs.python.org/3.14/library/csv.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-exceptions]: Python Software Foundation, [« Built-in Exceptions »](https://docs.python.org/3.14/library/exceptions.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-pathlib]: Python Software Foundation, [« pathlib — Object-oriented filesystem paths »](https://docs.python.org/3.14/library/pathlib.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-open]: Python Software Foundation, [« Built-in Functions »](https://docs.python.org/3.14/library/functions.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-capture]: pytest, [« How to capture stdout/stderr output »](https://docs.pytest.org/en/9.0.x/how-to/capture-stdout-stderr.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-reference]: pytest, [« API Reference »](https://docs.pytest.org/en/9.0.x/reference/reference.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-functions]: Python Software Foundation, [« Built-in Functions »](https://docs.python.org/3.14/library/functions.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-datetime]: Python Software Foundation, [« datetime — Basic date and time types »](https://docs.python.org/3.14/library/datetime.html) (anglais), consultée le 27 décembre 2026.
+
+[^fowler-test-double]: Martin Fowler, [« Test Double »](https://martinfowler.com/bliki/TestDouble.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-monkeypatch]: pytest, [« How to monkeypatch/mock modules and environments »](https://docs.pytest.org/en/9.0.x/how-to/monkeypatch.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-mock]: Python Software Foundation, [« unittest.mock — mock object library »](https://docs.python.org/3.14/library/unittest.mock.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-mark]: pytest, [« How to mark test functions with attributes »](https://docs.pytest.org/en/9.0.x/how-to/mark.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-skipping]: pytest, [« How to use skip and xfail to deal with tests that cannot succeed »](https://docs.pytest.org/en/9.0.x/how-to/skipping.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-output]: pytest, [« Managing pytest’s output »](https://docs.pytest.org/en/9.0.x/how-to/output.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-config]: pytest, [« Configuration »](https://docs.pytest.org/en/9.0.x/reference/customize.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-sys]: Python Software Foundation, [« sys — System-specific parameters and functions »](https://docs.python.org/3.14/library/sys.html) (anglais), consultée le 27 décembre 2026.
+
+[^ganssle-xfail]: Paul Ganssle, [« How and why I use pytest's xfail »](https://blog.ganssle.io/articles/2021/11/pytest-xfail.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-doctest]: Python Software Foundation, [« doctest — Test interactive Python examples »](https://docs.python.org/3.14/library/doctest.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-doctest]: pytest, [« How to run doctests »](https://docs.pytest.org/en/9.0.x/how-to/doctest.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-pratiques]: pytest, [« Good Integration Practices »](https://docs.pytest.org/en/9.0.x/explanation/goodpractices.html) (anglais), consultée le 27 décembre 2026.
+
+[^fowler-integration]: Martin Fowler, [« Integration Test »](https://martinfowler.com/bliki/IntegrationTest.html) (anglais), consultée le 27 décembre 2026.
+
+[^vocke-pyramide]: Ham Vocke, [« The Practical Test Pyramid »](https://martinfowler.com/articles/practical-test-pyramid.html) (anglais), consultée le 27 décembre 2026.
+
+[^google-tests]: Google, [« Software Engineering at Google », chapitre 11](https://abseil.io/resources/swe-book/html/ch11.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-imports]: pytest, [« pytest import mechanisms and sys.path/PYTHONPATH »](https://docs.pytest.org/en/9.0.x/explanation/pythonpath.html) (anglais), consultée le 27 décembre 2026.
+
+[^fowler-tdd]: Martin Fowler, [« Test Driven Development »](https://martinfowler.com/bliki/TestDrivenDevelopment.html) (anglais), consultée le 27 décembre 2026.
+
+[^beck-canon]: Kent Beck, [« Canon TDD »](https://newsletter.kentbeck.com/p/canon-tdd) (anglais), consultée le 27 décembre 2026.
+
+[^fowler-refactoring]: Martin Fowler, [« Definition Of Refactoring »](https://martinfowler.com/bliki/DefinitionOfRefactoring.html) (anglais), consultée le 27 décembre 2026.
+
+[^fowler-self-testing]: Martin Fowler, [« Self Testing Code »](https://martinfowler.com/bliki/SelfTestingCode.html) (anglais), consultée le 27 décembre 2026.
+
+[^openclassrooms-tdd]: OpenClassrooms, [« Découvrez le Test-Driven Development »](https://openclassrooms.com/fr/courses/7155841-testez-votre-projet-python/7414251-decouvrez-le-test-driven-development) (français), consultée le 27 décembre 2026.
+
+[^python-312]: Python Software Foundation, [« What's New In Python 3.12 »](https://docs.python.org/3.14/whatsnew/3.12.html) (anglais), consultée le 27 décembre 2026.

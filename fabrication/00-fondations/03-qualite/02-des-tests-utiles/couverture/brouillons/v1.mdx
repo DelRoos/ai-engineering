@@ -1,0 +1,443 @@
+<Notion id="couverture" titre="Mesurer la couverture de tests">
+
+À Yaoundé, Mireille a écrit deux tests pour `fees.py`, le calcul des frais de transfert. Les deux sont verts. Elle s'apprête à livrer. Mais une question la gêne : son code contient-il des lignes qu'**aucun test ne lance** ?
+
+Un rapport vert ne le dit pas. Il montre les tests que tu as écrits, jamais ceux que tu as oubliés. Sur quinze lignes, on peut chercher à l'œil. Sur mille, il faut un outil.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-couverture
+cd ~/frais-couverture
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+### Installe pytest-cov, une seule fois
+
+pytest ne mesure pas les lignes lancées. Il faut lui ajouter **pytest-cov**, un plugin : une extension qui lui donne de nouvelles options[^pytest-cov-config]. Vérifie que `(.venv)` est affiché au début de la ligne, puis tape :
+
+```bash
+python -m pip install pytest-cov==7.1.0
+```
+
+Le téléchargement pèse environ 290 Ko, moins qu'une photo (relevé le 27 décembre 2026). Tu ne le feras qu'une fois, et seule cette leçon en a besoin. La commande finit par cette ligne (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+Successfully installed coverage-7.18.1 pytest-cov-7.1.0
+```
+
+Deux outils sont arrivés. `coverage` fait la mesure, et `pytest-cov` le relie à pytest. Le numéro de `coverage` peut être plus récent chez toi. Si une ligne `[notice]` propose de mettre `pip` à jour, tu peux l'ignorer.
+
+Pas de connexion aujourd'hui ? Lis la leçon quand même : toutes les sorties y sont. Tu joueras les commandes plus tard.
+
+### L'idée : noter les lignes qui passent
+
+L'outil travaille en trois temps[^coverage-howitworks] :
+
+1. **Il observe.** Pendant les tests, il note chaque ligne exécutée.
+2. **Il analyse.** Il lit ton fichier et liste les lignes qui auraient pu être exécutées. Les docstrings n'en font pas partie.
+3. **Il compare.** Les lignes de la deuxième liste absentes de la première sont celles que rien n'a lancées.
+
+Le résultat s'appelle la **coverage** (en français : couverture de tests). C'est la part du code que tes tests exécutent, en pourcentage.
+
+Pense à un surligneur. Tu relis ton cours et tu surlignes chaque ligne lue. À la fin, les lignes blanches sautent aux yeux : tu les as oubliées. Mais une ligne surlignée est une ligne **lue**, pas une ligne **comprise**. La couverture a la même limite, et tu vas la voir en vrai. L'image s'arrête là : toi, tu choisis ce que tu lis. Dans un programme, ce sont les valeurs données par le test qui décident des lignes exécutées.
+
+<Exemple titre="Exemple 1 : trouver la ligne oubliée">
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Puis les deux tests de Mireille :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+from fees import compute_fee
+
+
+def test_fee_follows_rate():
+    assert compute_fee(20_000) == 220
+
+
+def test_fee_has_a_minimum():
+    assert compute_fee(1_000) == 50
+```
+
+L'option `--cov=fees` demande de mesurer le module `fees`. Écris son nom comme dans `import`, sans `.py`.
+
+```bash
+python -m pytest test_fees.py --cov=fees
+```
+
+Après la ligne des tests, un tableau apparaît (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+Name      Stmts   Miss  Cover
+-----------------------------
+fees.py       9      1    89%
+-----------------------------
+TOTAL         9      1    89%
+============================== 2 passed in 0.06s ===============================
+```
+
+- `Stmts` (*statements*, instructions) : 9 instructions peuvent être exécutées.
+- `Miss` (manquées) : 1 ne l'a pas été.
+- `Cover` : 8 sur 9, soit 89 %[^coverage-report].
+
+Il reste à savoir laquelle. Demande un rapport avec les lignes manquantes :
+
+```bash
+python -m pytest test_fees.py --cov=fees --cov-report=term-missing
+```
+
+Le tableau gagne une colonne (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+Name      Stmts   Miss  Cover   Missing
+---------------------------------------
+fees.py       9      1    89%   12
+```
+
+Regarde la ligne 12 dans VS Code : c'est le `raise`. Les deux tests envoient des montants acceptés, donc le refus n'est jamais lancé. Tu sais tester une erreur depuis la leçon 1.5. Ajoute `import pytest` et une ligne vide en haut du fichier, puis ce test à la fin :
+
+{/* ne pas exécuter : test à ajouter à test_fees.py */}
+
+```python
+def test_fee_refuses_small_amount():
+    with pytest.raises(ValueError, match="hors limites"):
+        compute_fee(499)
+```
+
+Relance la dernière commande : `Miss` passe à 0, `Cover` à `100%`, et `Missing` est vide.
+
+</Exemple>
+
+Voilà le bon usage de l'outil. Il montre un oubli, tu ouvres le fichier, puis tu te demandes quel **comportement** manque. Ici, c'était le refus d'un montant.
+
+Un détail surprend souvent : un test qui importe `fees` sans appeler `compute_fee` donne déjà 56 %. En effet, l'import exécute les quatre constantes et la ligne `def`. Un pourcentage moyen peut donc cacher une fonction jamais appelée. Lis toujours `Missing`, pas seulement `Cover`.
+
+### 100 % ne veut pas dire « juste »
+
+Tout est couvert, donc tout est bon ? Vérifions sur un code que tu sais faux.
+
+<Exemple titre="Exemple 2 : un code faux, couvert à 100 %">
+
+Reprends la première version du calcul, celle qui faisait payer 1 FCFA de trop à Salif. Donne-lui un autre nom, pour garder ton `fees.py` :
+
+```python title="old_fees.py"
+"""Calcul des frais de transfert (ancienne version, avec un bug)."""
+
+import math
+
+MIN_FEE = 50
+RATE_PERCENT = 1.1
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    fee = math.ceil(amount * RATE_PERCENT / 100)
+    return max(MIN_FEE, fee)
+```
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_old_fees.py"
+from old_fees import compute_fee
+
+
+def test_fee_follows_rate():
+    assert compute_fee(20_000) == 220
+```
+
+```bash
+python -m pytest test_old_fees.py --cov=old_fees --cov-report=term-missing
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+Name          Stmts   Miss  Cover   Missing
+-------------------------------------------
+old_fees.py       6      0   100%
+-------------------------------------------
+TOTAL             6      0   100%
+============================== 1 passed in 0.05s ===============================
+```
+
+Un seul test, 100 %, tout est vert. Ajoute maintenant le transfert de Salif :
+
+{/* ne pas exécuter : test à ajouter à test_old_fees.py */}
+
+```python
+def test_fee_of_21000():
+    assert compute_fee(21_000) == 231
+```
+
+Relance la commande. Le tableau affiche toujours `100%`, mais le test est rouge (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+FAILED test_old_fees.py::test_fee_of_21000 - assert 232 == 231
+========================= 1 failed, 1 passed in 0.06s ==========================
+```
+
+</Exemple>
+
+Le bug était là depuis le début, sur une ligne déjà couverte. Cette ligne est juste pour 20 000 et fausse pour 21 000. L'outil note qu'elle a été exécutée. Il ne sait ni avec quelles valeurs, ni si le résultat est bon.
+
+Retiens donc le sens de chaque réponse :
+
+- Une ligne **non couverte** est une information solide : aucun des tests lancés ne l'exécute.
+- Une ligne **couverte** ne prouve presque rien : elle a tourné au moins une fois.
+
+Martin Fowler, auteur connu en génie logiciel, l'écrivait en 2012. La couverture aide à trouver le code non testé. Comme chiffre, elle dit peu de chose sur la qualité des tests[^fowler-coverage]. C'est un détecteur d'oublis, pas une note.
+
+### Un oubli sans ligne manquante : les branches
+
+Il existe un oubli que ce tableau ne voit pas. Mireille ajoute une remise inventée : les agents du guichet paient la moitié des frais. Crée ces deux fichiers :
+
+```python title="discount.py"
+"""Remise."""
+
+
+def apply_discount(fee, is_agent):
+    """Renvoie les frais après la remise."""
+    if is_agent:
+        fee = fee // 2
+    return fee
+```
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_discount.py"
+from discount import apply_discount
+
+
+def test_agent_pays_half():
+    assert apply_discount(220, True) == 110
+```
+
+Avec `--cov=discount`, tu obtiens 100 % : ce test traverse toutes les lignes. Pourtant, personne n'a testé le client ordinaire, celui qui n'est pas agent !
+
+Regarde les chemins. La ligne 6, le `if`, peut mener à deux endroits. Si la condition est vraie, Python va à la ligne 7. Si elle est fausse, il saute à la ligne 8. Chaque destination est une **branche**. Rien à voir avec les branches de Git.
+
+![Schéma de haut en bas : la ligne 6 pose la condition is_agent. Chemin vrai, trait plein : vers la ligne 7, la remise, puis la ligne 8, le résultat ; il est testé. Chemin faux, trait en pointillés : de la ligne 6 directement à la ligne 8 ; il n'est jamais testé.](./assets/couverture-schema.svg)
+
+L'option `--cov-branch` mesure aussi ces chemins. C'est la **couverture des branches** (*branch coverage*).
+
+```bash
+python -m pytest test_discount.py --cov=discount --cov-branch --cov-report=term-missing
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+Name          Stmts   Miss Branch BrPart  Cover   Missing
+---------------------------------------------------------
+discount.py       4      0      2      1    83%   6->8
+```
+
+`Branch` compte 2 branches. `BrPart` (*partial*, partielle) compte les lignes dont les suites n'ont pas toutes été prises : ici, le `if`. `6->8` donne le chemin oublié : de la ligne 6 à la ligne 8[^coverage-report]. Le pourcentage additionne maintenant les lignes et les branches[^coverage-branch] : 4 lignes et 1 branche sur 6 possibilités, soit 83 %.
+
+Pour le client ordinaire, ajoute un test avec `assert apply_discount(220, False) == 220`. Le tableau remonte à 100 %.
+
+Prends l'habitude d'écrire `--cov-branch` : sans elle, un `if` sans `else` peut cacher un oubli.
+
+### Exiger un minimum
+
+Dans une équipe, on fixe parfois un seuil. L'option `--cov-fail-under` fait échouer la commande si le total est plus bas[^pytest-cov-config]. Mireille a essayé `--cov-fail-under=90` avec le seul test de l'agent, donc 83 %. Lis le résultat sans le taper (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+FAIL Required test coverage of 90% not reached. Total coverage: 83.33%
+============================== 1 passed in 0.05s ===============================
+```
+
+Le test est réussi, et pourtant `echo $?` affiche `1`. Un programme qui lit ce code de sortie comprend donc que la vérification a échoué. Avec `--cov-fail-under=80`, le code de sortie est `0`.
+
+L'exercice clé de ce module demande 80 %. Prends ce chiffre comme un plancher, pas comme un but. Quand le pourcentage devient l'objectif, on écrit des tests faciles pour le faire monter. Fowler dit d'ailleurs se méfier d'un chiffre comme 100 %[^fowler-coverage].
+
+### Les fichiers que l'outil laisse
+
+Tape `ls -a` : un fichier `.coverage` est apparu. L'outil y écrit ses mesures[^coverage-howitworks]. Dans un dépôt Git, ajoute une ligne `.coverage` à ton `.gitignore` : ce fichier se recrée tout seul.
+
+Avec `--cov-report=html`, tu obtiens un dossier `htmlcov`. Tape `explorer.exe .`, comme au module 0.0, puis ouvre `index.html` dans ce dossier. Clique sur `fees.py` : ton code apparaît, avec les lignes manquées signalées.
+
+<Erreur titre="No data to report : le tableau n'apparaît pas">
+
+**Symptôme :** les tests sont verts, mais le tableau est remplacé par des avertissements. En voici deux morceaux (messages raccourcis, sortie relevée le 27 décembre 2026) :
+
+```text
+CoverageWarning: Module fees.py was never imported.
+WARNING: Failed to generate report: No data to report.
+```
+
+**Cause :** l'outil a cherché un module qui n'existe pas. Le nom est dans le premier message. Ici, la commande contenait `--cov=fees.py`. Avec une faute de frappe, comme `--cov=fee`, le résultat est le même.
+
+Autre forme du piège : `python -m pytest --cov test_fees.py`. Sans signe `=`, `--cov` prend le mot suivant comme module à mesurer[^pytest-cov-config]. Aucun fichier de tests n'est alors choisi, donc pytest lance tous ceux du dossier.
+
+**Correction :** écris toujours `--cov=` collé au nom du module, sans `.py` : `--cov=fees`.
+
+</Erreur>
+
+<Erreur titre="unrecognized arguments: --cov=fees">
+
+**Symptôme :** pytest s'arrête avant de lancer les tests (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+python -m pytest: error: unrecognized arguments: --cov=fees
+```
+
+**Cause :** ce Python n'a pas pytest-cov, donc pytest ne connaît pas l'option.
+
+**Correction :** vérifie que `(.venv)` est affiché, sinon relance la commande `source`. S'il est affiché, relance la commande d'installation du début.
+
+</Erreur>
+
+<MiniExercice id="couverture-1">
+
+Crée `test_no_assert.py` à côté de `fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_no_assert.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_fee_runs():
+    compute_fee(20_000)
+
+
+def test_fee_refuses_small_amount():
+    with pytest.raises(ValueError):
+        compute_fee(499)
+```
+
+Avant de lancer, prédis la couverture de `fees.py`. Prédis aussi le résultat si tu remplaces `RATE_PER_THOUSAND = 11` par `12`. Vérifie avec pytest, puis remets `11`.
+
+<Solution>
+
+```bash
+python -m pytest test_no_assert.py --cov=fees --cov-report=term-missing
+```
+
+La couverture est de 100 % : les deux tests traversent toutes les lignes. Avec le taux 12, le résultat ne change pas : 2 tests verts et 100 %. Pourtant, chaque client paierait trop cher dès que le minimum est dépassé.
+
+Raisonnement : `test_fee_runs` appelle la fonction sans comparer le résultat. La ligne est exécutée, jamais vérifiée. Il manque `assert compute_fee(20_000) == 220`. Supprime ensuite ce fichier dans VS Code.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="couverture-2">
+
+Mireille écrit les frais de retrait, avec des règles inventées. Un retrait coûte 100 FCFA. Au-dessus de 50 000 FCFA, il coûte 250 FCFA. La nuit, on ajoute 50 FCFA.
+
+```python title="withdrawal.py"
+"""Frais de retrait au guichet (règles fictives)."""
+
+
+def compute_withdrawal_fee(amount, at_night):
+    """Renvoie les frais, en FCFA, pour un retrait de amount FCFA."""
+    if amount <= 0:
+        raise ValueError(f"montant invalide : {amount} FCFA")
+    fee = 100
+    if amount > 50_000:
+        fee = 250
+    if at_night:
+        fee = fee + 50
+    return fee
+```
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_withdrawal.py"
+from withdrawal import compute_withdrawal_fee
+
+
+def test_small_withdrawal_by_day():
+    assert compute_withdrawal_fee(10_000, at_night=False) == 100
+```
+
+1. Mesure la couverture avec les branches. Quelles lignes manquent, et que font-elles ?
+2. Ajoute des tests pour atteindre 100 %.
+3. Quel montant important reste sans test, malgré les 100 % ?
+
+<Solution>
+
+**1.** La commande est la suivante :
+
+```bash
+python -m pytest test_withdrawal.py --cov=withdrawal --cov-branch --cov-report=term-missing
+```
+
+Elle affiche 60 %, avec `7, 10, 12` : le refus, le grand retrait et le supplément de nuit.
+
+**2.** Un test par comportement manquant :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_withdrawal.py"
+import pytest
+
+from withdrawal import compute_withdrawal_fee
+
+
+def test_small_withdrawal_by_day():
+    assert compute_withdrawal_fee(10_000, at_night=False) == 100
+
+
+def test_large_withdrawal_by_day():
+    assert compute_withdrawal_fee(60_000, at_night=False) == 250
+
+
+def test_small_withdrawal_at_night():
+    assert compute_withdrawal_fee(10_000, at_night=True) == 150
+
+
+def test_zero_is_refused():
+    with pytest.raises(ValueError, match="montant invalide"):
+        compute_withdrawal_fee(0, at_night=False)
+```
+
+**3.** Le cas limite de 50 000 FCFA. Remplace `>` par `>=` : les quatre tests restent verts, à 100 %. Pourtant, ce client paierait 250 FCFA au lieu de 100. Remets `>`, puis ajoute un test avec `compute_withdrawal_fee(50_000, at_night=False) == 100`. L'outil trouve les lignes oubliées. Les cas limites, c'est toi qui les trouves, depuis la règle.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `python -m pytest --cov=fees --cov-branch --cov-report=term-missing` montre ce qu'aucun test ne lance.
+- Lis d'abord `Missing` : `12` est une ligne oubliée, `6->8` un chemin oublié.
+- Une ligne couverte a été exécutée, pas vérifiée : un code faux peut être couvert à 100 %.
+- `--cov-fail-under=80` fait échouer la commande sous 80 %. C'est un plancher, pas une note.
+- Écris `--cov=nom_du_module`, avec le signe `=` et sans `.py`.
+
+</Notion>
+
+[^pytest-cov-config]: pytest-cov, [« Configuration »](https://pytest-cov.readthedocs.io/en/latest/config.html) (anglais), consultée le 27 décembre 2026.
+[^coverage-howitworks]: Ned Batchelder, [« How coverage.py works »](https://coverage.readthedocs.io/en/7.18.1/howitworks.html) (anglais), consultée le 27 décembre 2026.
+[^coverage-report]: Ned Batchelder, [« Coverage summary: coverage report »](https://coverage.readthedocs.io/en/7.18.1/commands/cmd_report.html) (anglais), consultée le 27 décembre 2026.
+[^coverage-branch]: Ned Batchelder, [« Branch coverage measurement »](https://coverage.readthedocs.io/en/7.18.1/branch.html) (anglais), consultée le 27 décembre 2026.
+[^fowler-coverage]: Martin Fowler, [« Test Coverage »](https://martinfowler.com/bliki/TestCoverage.html) (anglais), consultée le 27 décembre 2026.

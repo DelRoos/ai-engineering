@@ -1,0 +1,411 @@
+<Notion id="doctest" titre="Des exemples qui sont aussi des tests : doctest">
+
+À Yaoundé, Moussa rejoint l'équipe de Mireille. Pour savoir comment appeler `compute_fee`, il lit sa docstring. Un exemple y dit que 21 000 FCFA coûtent 232 FCFA de frais. Il lance la fonction et obtient 231. Qui se trompe : le programme ou l'exemple ?
+
+C'est l'exemple. Il date d'avant la correction du bug de Salif. Mireille a corrigé le calcul, ses tests sont verts, mais personne n'a relu la docstring. Tu l'as vu au module 0.1 : Python ne vérifie jamais qu'une docstring dit encore vrai. Comment être prévenu quand un exemple devient faux ?
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-doctest
+cd ~/frais-doctest
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée. Seule la docstring de `compute_fee` change : elle contient deux exemples, dont celui qui est faux.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA.
+
+    >>> compute_fee(20_000)
+    220
+    >>> compute_fee(21_000)
+    232
+    """
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+### L'idée : rejouer l'exemple
+
+Les exemples de cette docstring ont une forme connue. Les trois chevrons `>>>` sont l'invite du mode interactif de Python. La ligne suivante montre ce que Python répond. On dirait une séance copiée depuis le terminal.
+
+Cette forme suffit à un programme pour relire l'exemple. Il sait quoi lancer : le code après `>>>`. Il sait aussi quoi attendre : le texte juste en dessous. C'est le travail de **doctest**, un module fourni avec Python. Il cherche ces morceaux de séance, les exécute et vérifie qu'ils donnent exactement ce qui est écrit[^python-doctest]. Il n'y a rien à installer.
+
+Voici ce qu'il fait, dans l'ordre :
+
+1. **Chercher.** Il lit la docstring du fichier et celles de ses fonctions, classes et méthodes[^python-doctest]. Chaque ligne `>>>` commence un exemple.
+2. **Lancer.** Il exécute le code de l'exemple. Les noms du fichier sont déjà disponibles, donc `compute_fee` se passe d'import[^python-doctest].
+3. **Comparer.** Il prend le texte obtenu et le compare au texte attendu. Celui-ci s'arrête au prochain `>>>` ou à la première ligne vide[^python-doctest].
+4. **Répondre.** Si les textes sont identiques, il ne dit rien. Sinon, il montre les deux.
+
+![Schéma vertical en quatre étapes. 1, chercher les lignes qui commencent par trois chevrons dans les docstrings. 2, lancer le code de l'exemple. 3, comparer le texte obtenu au texte attendu. 4, répondre : si les textes sont identiques, doctest reste silencieux ; s'ils sont différents, il affiche Expected et Got.](./assets/doctest-schema.svg)
+
+Pense à une recette écrite dans un cahier. Pour savoir si elle est encore bonne, tu la refais étape par étape. Puis tu compares le plat à la description. L'image a une limite. Un cuisinier accepte un plat « presque pareil ». doctest, lui, refuse un seul caractère de différence[^python-doctest].
+
+<Exemple titre="Exemple 1 : trouver l'exemple devenu faux">
+
+Lance doctest sur le fichier :
+
+```bash
+python -m doctest fees.py
+```
+
+Sortie relevée le 27 décembre 2026 (dossier adapté à Ubuntu ; ton terminal peut ajouter des couleurs) :
+
+```text
+**********************************************************************
+File "/home/awa/frais-doctest/fees.py", line 14, in fees.compute_fee
+Failed example:
+    compute_fee(21_000)
+Expected:
+    232
+Got:
+    231
+**********************************************************************
+1 item had failures:
+   1 of   2 in fees.compute_fee
+***Test Failed*** 1 failure.
+```
+
+`Expected` est le texte attendu, celui de la docstring. `Got` est le texte obtenu. Le bilan dit qu'un exemple sur deux a échoué (un Python plus ancien peut écrire `1 items`). `File` et `line 14` te mènent à la ligne à relire.
+
+doctest ne sait pas **qui** a tort. Il signale seulement un désaccord. Reviens donc à la règle : 21 tranches de 11 FCFA font 231. Le code est juste. Dans la docstring, remplace `232` par `231`, enregistre et relance.
+
+Cette fois, rien ne s'affiche. C'est normal : le silence veut dire qu'aucun exemple n'a échoué[^python-doctest]. Vérifie avec le code de sortie, juste après la commande :
+
+```bash
+echo $?
+```
+
+Tu lis `0`. Avant la correction, c'était `1`.
+
+</Exemple>
+
+### Le silence ne dit pas combien d'exemples ont tourné
+
+Une docstring sans exemple donne aussi un silence. Comment faire la différence ? Ajoute `-v` : doctest détaille alors chaque essai et finit par un bilan[^python-doctest].
+
+```bash
+python -m doctest -v fees.py
+```
+
+Voici la fin (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+1 item had no tests:
+    fees
+1 item passed all tests:
+   2 tests in fees.compute_fee
+2 tests in 2 items.
+2 passed.
+Test passed.
+```
+
+Un *item* est ici un endroit qui peut porter une docstring : le fichier `fees`, puis la fonction `compute_fee`. Le fichier n'a pas d'exemple, la fonction en a deux. Quand tu écris un nouvel exemple, vérifie avec `-v` que ce nombre augmente.
+
+### Montrer une erreur
+
+Le refus d'un montant mérite aussi un exemple. Mais une trace d'erreur contient des chemins et des numéros de ligne, qui changent souvent. doctest ignore donc cette partie. Il vérifie la première ligne de la trace, puis le type et le message de l'erreur[^python-doctest]. Entre les deux, trois points suffisent.
+
+Ajoute ces quatre lignes à la fin de la docstring, sous `231`, avec le même retrait que les autres exemples :
+
+```text
+    >>> compute_fee(499)
+    Traceback (most recent call last):
+        ...
+    ValueError: montant hors limites : 499 FCFA
+```
+
+Relance avec `-v` : le bilan annonce `3 passed`. Le message compte, comme avec `match` en leçon 1.5, mais ici il doit être complet. Si tu écris `montant refusé`, l'exemple échoue.
+
+### doctest compare du texte, pas des valeurs
+
+Un `assert` compare deux valeurs avec `==`. doctest compare ce qui **s'affiche**. En mode interactif, Python affiche le `repr()` du résultat[^python-sys]. Tu connais cette fonction : elle garde les guillemets d'un texte. Deux valeurs égales peuvent donc s'écrire de deux façons, et l'exemple échoue.
+
+<Exemple titre="Exemple 2 : deux exemples justes, mais rouges">
+
+Mireille ajoute deux petites fonctions. Crée `clients.py` :
+
+```python title="clients.py"
+"""Outils pour la liste des clients (exemple fictif)."""
+
+
+def split_name(full_name):
+    """Renvoie la liste des mots d'un nom.
+
+    >>> split_name("Brice Kamga")
+    ["Brice", "Kamga"]
+    """
+    return full_name.split()
+
+
+def list_cities(cities):
+    """Renvoie les villes sans doublon, dans un ensemble.
+
+    >>> list_cities(["Douala", "Garoua", "Douala"])
+    {'Douala', 'Garoua'}
+    """
+    return set(cities)
+```
+
+Lance `python -m doctest clients.py`. Tu verras un ou deux échecs, et la suite explique pourquoi. Voici les deux (extraits, sortie relevée le 27 décembre 2026) :
+
+```text
+Failed example:
+    list_cities(["Douala", "Garoua", "Douala"])
+Expected:
+    {'Douala', 'Garoua'}
+Got:
+    {'Garoua', 'Douala'}
+```
+
+```text
+Failed example:
+    split_name("Brice Kamga")
+Expected:
+    ["Brice", "Kamga"]
+Got:
+    ['Brice', 'Kamga']
+```
+
+Les fonctions sont justes. Pour `split_name`, seuls les guillemets diffèrent : Python affiche ici des guillemets simples.
+
+Le cas de `list_cities` est plus gênant. Python ne garantit pas l'ordre d'affichage d'un ensemble[^python-doctest]. Relance la commande plusieurs fois : cet exemple passe parfois, et échoue parfois. Un test qui change d'avis sans raison ne sert à rien.
+
+Corrige les deux exemples. Copie la réponse de Python pour le premier, et trie les villes pour le second :
+
+```text
+    >>> split_name("Brice Kamga")
+    ['Brice', 'Kamga']
+```
+
+```text
+    >>> sorted(list_cities(["Douala", "Garoua", "Douala"]))
+    ['Douala', 'Garoua']
+```
+
+Relance : le silence revient, à chaque fois.
+
+</Exemple>
+
+Voici les pièges de texte les plus courants :
+
+| Le code affiche | Pourquoi l'exemple échoue | Quoi écrire |
+| --- | --- | --- |
+| `['B', 'F']` | Tu as écrit `["B", "F"]` ou `['B','F']` | La réponse exacte de Python, espaces compris |
+| Un ensemble | L'ordre peut changer | `sorted(…)`, ou une comparaison `==` qui donne `True` |
+| `0.09999999999999999` | Tu attendais `0.1` | `round(…, 2)` dans l'exemple |
+| Une ligne vide | Elle termine le texte attendu | `<BLANKLINE>` à la place de la ligne vide[^python-doctest] |
+
+Le plus sûr est de lancer le code en mode interactif, puis de copier la réponse. Mais vérifie-la d'abord avec la règle. Sinon, tu recopies peut-être un bug.
+
+Il existe aussi des options, comme `ELLIPSIS`, qui accepte `...` à la place d'un morceau de texte. Garde-les pour les cas où une partie de l'affichage change toujours.
+
+### Lancer les exemples avec pytest
+
+Mireille lance déjà ses tests avec pytest. Crée `test_fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+from fees import compute_fee
+
+
+def test_normal_amount():
+    assert compute_fee(20_000) == 220
+
+
+def test_minimum_fee():
+    assert compute_fee(1_000) == 50
+```
+
+`python -m pytest` affiche `2 passed` : les exemples des docstrings ne sont pas lancés. Ajoute l'option `--doctest-modules`, qui les cherche dans les fichiers Python[^pytest-doctest] :
+
+```bash
+python -m pytest --doctest-modules
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 5 items
+
+clients.py ..                                                            [ 40%]
+fees.py .                                                                [ 60%]
+test_fees.py ..                                                          [100%]
+
+============================== 5 passed in 0.42s ===============================
+```
+
+Compte bien : `fees.py` contient trois exemples, mais un seul point. Pour pytest, **une docstring est un test**. En cas d'échec, il ne montre que le premier exemple faux de chaque docstring[^pytest-doctest]. `python -m doctest` les montre tous.
+
+Une seule commande vérifie maintenant le code et ses exemples. Il est aussi possible de vérifier un fichier de texte, comme un README, avec `python -m doctest README.md`[^python-doctest].
+
+### Expliquer avec doctest, couvrir avec pytest
+
+Faut-il alors tout tester dans les docstrings ? Non. Les auteurs de doctest préviennent : une docstring remplie de cas obscurs devient une mauvaise documentation[^python-doctest]. Moussa veut voir en dix secondes comment appeler la fonction. Dix cas limites le ralentissent.
+
+Partage donc le travail :
+
+- **Dans la docstring** : deux ou trois exemples qui expliquent. Un cas normal, un cas surprenant, parfois une erreur.
+- **Dans `test_fees.py`** : tous les cas de la leçon 1.4, avec `parametrize`, des fixtures et des noms parlants.
+
+<Erreur titre="Ma phrase se retrouve dans Expected">
+
+**Symptôme :** l'exemple semble juste, mais `Expected` contient aussi ta phrase. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+Expected:
+    50
+    Le minimum est de 50 FCFA.
+Got:
+    50
+```
+
+**Cause :** la phrase est collée sous le résultat. Or le texte attendu continue jusqu'à une ligne vide ou un nouveau `>>>`.
+
+**Correction :** laisse une ligne vide entre le résultat et la phrase.
+
+</Erreur>
+
+<Erreur titre="doctest ne dit rien, alors que l'exemple est faux">
+
+**Symptôme :** tu écris exprès un mauvais résultat, et la commande reste silencieuse. Avec `-v`, tu lis `0 tests`.
+
+**Cause :** doctest n'a pas reconnu l'exemple. Tu as peut-être écrit `>>` au lieu de `>>>`. Autre cause possible : ton propre fichier s'appelle `doctest.py`. Python lance alors ce fichier à la place du vrai module, et même `-v` n'affiche rien.
+
+**Correction :** écris trois chevrons, puis un espace. Sans cet espace, doctest s'arrête sur une longue trace, qui finit par `lacks blank after >>>` (« il manque un espace après `>>>` »). Et donne un autre nom à ton fichier.
+
+</Erreur>
+
+<MiniExercice id="doctest-1">
+
+Crée `quiz.py`, à côté de `fees.py`. Ses exemples sont dans la docstring du fichier. L'import est nécessaire, car `compute_fee` vient d'un autre fichier. Ne lance rien pour l'instant. Pour A, B, C et D, dis si l'exemple réussit ou échoue, et pourquoi.
+
+{/* ne pas exécuter : importe fees.py, sortie relevée avec doctest */}
+
+```python title="quiz.py"
+"""Quatre exemples à juger.
+
+>>> from fees import compute_fee
+
+Exemple A
+
+>>> [compute_fee(20_000), compute_fee(7_000)]
+[220,77]
+
+Exemple B
+
+>>> print("Frais :", compute_fee(1_000))
+Frais : 50
+
+Exemple C
+
+>>> str(compute_fee(1_000))
+"50"
+
+Exemple D
+
+>>> compute_fee(499)
+Traceback (most recent call last):
+    ...
+ValueError: montant hors limites
+"""
+```
+
+Vérifie ensuite avec `python -m doctest quiz.py`. Puis supprime ce fichier dans VS Code : ses exemples faux resteraient rouges avec `--doctest-modules`.
+
+<Solution>
+
+- **A échoue.** Les nombres sont bons, mais Python affiche `[220, 77]`, avec un espace après la virgule.
+- **B réussit.** `print` affiche le texte sans guillemets, exactement comme dans l'exemple.
+- **C échoue.** Le résultat est un texte, affiché avec des guillemets simples : `'50'`.
+- **D échoue.** Le type est bon, mais le message est incomplet. Il manque ` : 499 FCFA`. Avec `match`, ce morceau aurait suffi.
+
+Le bilan le confirme : `3 of   5 in quiz`. Le cinquième exemple est la ligne d'import. Elle n'affiche rien et n'attend rien, donc elle réussit.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="doctest-2">
+
+Fanta, au guichet, veut les frais moyens de sa journée. Crée `average.py` :
+
+```python title="average.py"
+"""Frais moyens d'une journée (exemple fictif)."""
+
+
+def average_fee(total, count):
+    """Renvoie les frais moyens, en FCFA, pour count transferts."""
+    if count == 0:
+        raise ValueError("aucun transfert")
+    return total / count
+```
+
+Complète la docstring avec trois exemples : 440 FCFA pour 2 transferts, 347 FCFA pour 3, et une journée sans transfert. Calcule d'abord les résultats à la main. Vérifie que les trois exemples tournent. Enfin, casse la fonction pour voir un exemple échouer.
+
+<Solution>
+
+```python title="average.py"
+"""Frais moyens d'une journée (exemple fictif)."""
+
+
+def average_fee(total, count):
+    """Renvoie les frais moyens, en FCFA, pour count transferts.
+
+    >>> average_fee(440, 2)
+    220.0
+    >>> round(average_fee(347, 3), 2)
+    115.67
+    >>> average_fee(0, 0)
+    Traceback (most recent call last):
+        ...
+    ValueError: aucun transfert
+    """
+    if count == 0:
+        raise ValueError("aucun transfert")
+    return total / count
+```
+
+`python -m doctest -v average.py` finit par `3 passed`. Raisonnement :
+
+- La division `/` donne toujours un `float` avec des entiers. Python affiche donc `220.0`, pas `220`.
+- 347 / 3 ne tombe pas juste. `round(…, 2)` évite de recopier une longue suite de chiffres, difficile à lire.
+- Le troisième exemple montre l'erreur, avec son message complet.
+
+Pour casser la fonction, remplace `/` par `//`, enregistre et relance. Les deux premiers exemples échouent, avec `220` et `115`. Remets ensuite `/`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- doctest lance le code écrit après `>>>` dans une docstring et compare l'affichage au texte placé dessous.
+- `python -m doctest fees.py` reste silencieux si rien n'échoue ; `-v` montre combien d'exemples ont tourné.
+- La comparaison porte sur le texte exact : guillemets, espaces, ordre et décimales comptent.
+- `python -m pytest --doctest-modules` lance les exemples avec les autres tests.
+- La docstring explique avec deux ou trois exemples ; les tests pytest couvrent tous les cas.
+
+</Notion>
+
+[^python-doctest]: Python Software Foundation, [« doctest — Test interactive Python examples »](https://docs.python.org/3.14/library/doctest.html) (anglais), consultée le 27 décembre 2026.
+[^python-sys]: Python Software Foundation, [« sys — System-specific parameters and functions »](https://docs.python.org/3.14/library/sys.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-doctest]: pytest, [« How to run doctests »](https://docs.pytest.org/en/9.0.x/how-to/doctest.html) (anglais), consultée le 27 décembre 2026.

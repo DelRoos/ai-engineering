@@ -1,7 +1,7 @@
 # Reprise du travail (pour une nouvelle discussion avec Claude Code)
 
 Dis simplement à Claude : « Lis `fabrication/REPRISE.md` et continue. »
-Mis à jour le 27 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : 10 chapitres sur 10 — 65 leçons, 43 exercices, 10 QCM ; module 0.3 : chapitre 1 — 8 leçons, 5 exercices, 1 QCM).
+Mis à jour le 27 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : 10 chapitres sur 10 — 65 leçons, 43 exercices, 10 QCM ; module 0.3 : chapitres 1 et 2 — 16 leçons, 10 exercices, 2 QCM).
 
 ## Règles en vigueur
 
@@ -485,10 +485,28 @@ Décisions à prendre par le mainteneur (le détail est dans « Points à vérif
 - Rien n'a été essayé sous Ubuntu : relevés faits sur un Mac, Python 3.14 et pytest 9.0.3.
 - Pour le chapitre 2 : reprendre `regles-communes.md` (fil rouge, version B de `fees.py`), et la préparation courte des leçons 1.3 à 1.8.
 
+## Module 0.3, chapitre 2 (« Des tests utiles ») : complet (27 décembre 2026), en attente du mainteneur
+
+- 8 leçons (2.1 à 2.8), cadre, 8 schémas, 5 exercices, QCM de 18 questions (q19 à q36). Traces, journaux et relectures : `fabrication/00-fondations/03-qualite/02-des-tests-utiles/`.
+- Expert : 0 bloquant sur les 8 leçons et sur le QCM (6 questions réécrites). Awa : 0 bloquant, 3 gênants, 6 mineurs ; corrigés, sauf la préparation répétée, gardée.
+- `pytest-cov` 7.1.0 est installé par l'apprenante en leçon 2.1 (≈ 290 Ko). Aucun test d'exercice ne s'en sert. L'ajouter ou non à `outils/requirements.txt` : décision du mainteneur, utile pour l'exercice clé ex33.
+- Contrôle de production (lanceur de session, aucun dépassement de temps) :
+
+| Exercice | Durée de la solution | Versions fausses détectées | Réponses bidon acceptées |
+| --- | --- | --- | --- |
+| ex06 | 6,9 s | 37 / 44 (7 équivalentes) | 0 / 67 |
+| ex07 | 4,4 s | 22 / 22 | 0 / 96 |
+| ex08 | 3,5 s | 37 / 43 (6 équivalentes) | 0 / 71 |
+| ex09 | 4,2 s | 18 / 18 | 0 / 68 |
+| ex10 | 3,2 s | 45 / 58 (13 équivalentes) | 0 / 36 |
+
+- Awa n'a pas fait les exercices 06 à 10 : ils étaient encore en écriture.
+- Rien n'a été essayé à la main sous WSL : relevés faits sur un Mac.
+
 ## Tâche suivante
 
-1. **Mainteneur** : relire le chapitre 1 du module 0.3 sur la plateforme.
-2. **Lancer le chapitre 2 du module 0.3**, dans une conversation neuve.
+1. **Mainteneur** : relire les chapitres 1 et 2 du module 0.3 sur la plateforme.
+2. **Chapitre 3 du module 0.3** : demandé par le mainteneur le 27 décembre 2026, à lancer après le chapitre 2.
 3. **Mainteneur** : relire et valider le module 0.2 (étape finale du circuit). Sa fiche reste en brouillon tant que son vocabulaire n'est pas complété.
 4. **Essayer `0.2-ex43` en vrai** : fork, activation d'Actions, push, badge. Personne ne l'a fait.
 5. **`outils/check.py`, avec l'accord du mainteneur** : compter les dépassements de temps à part (aujourd'hui, ils passent pour des versions fausses détectées), et jouer les versions fausses trois à la fois. Pour les exercices du 0.3, cela ramène le contrôle de plus de 18 minutes à 3 à 8 minutes. Sans cela, le workflow sera long pour ces cinq exercices.

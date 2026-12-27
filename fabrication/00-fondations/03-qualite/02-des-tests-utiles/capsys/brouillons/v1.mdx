@@ -1,0 +1,430 @@
+<Notion id="capsys" titre="Tester ce qu'un programme affiche">
+
+Au guichet de Yaoundé, l'employé tape un montant et lit les frais à l'écran. Mireille a écrit pour lui `show_fee`. Cette fonction ne renvoie rien : elle **affiche**. Si une ligne disparaît, ou si le mauvais nombre s'affiche, le client est mal informé, même quand `compute_fee` est juste.
+
+Il faut donc tester l'affichage aussi. Mais un `assert` compare des valeurs, pas ce qu'on voit à l'écran. Comment faire ?
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-capsys
+cd ~/frais-capsys
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Crée ensuite `counter.py`, l'écran du guichet (*counter*). Il affiche les frais sur la sortie normale, `stdout`. Un refus part sur la sortie d'erreur, `stderr`. Tu as vu ces deux flux aux modules 0.1 et 0.2.
+
+{/* ne pas exécuter : importe fees.py */}
+
+```python title="counter.py"
+"""Écran du guichet : affiche les frais d'un transfert."""
+
+import sys
+
+from fees import compute_fee
+
+
+def show_fee(amount):
+    """Affiche le montant et les frais, ou la raison du refus."""
+    try:
+        fee = compute_fee(amount)
+    except ValueError as error:
+        print(f"Refusé : {error}", file=sys.stderr)
+        return
+    print(f"Montant : {amount} FCFA")
+    print(f"Frais : {fee} FCFA")
+```
+
+### Afficher n'est pas renvoyer
+
+Mireille essaie d'abord un test ordinaire. Lis-le sans le taper :
+
+{/* ne pas exécuter : fichier de tests, sortie relevée avec pytest */}
+
+```python
+def test_show_fee():
+    assert show_fee(20_000) == "Frais : 220 FCFA"
+```
+
+Le test échoue. Voici le cœur du rapport (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+>       assert show_fee(20_000) == "Frais : 220 FCFA"
+E       AssertionError: assert None == 'Frais : 220 FCFA'
+E        +  where None = show_fee(20000)
+
+test_counter.py:5: AssertionError
+----------------------------- Captured stdout call -----------------------------
+Montant : 20000 FCFA
+Frais : 220 FCFA
+```
+
+`show_fee` n'a pas de `return` avec une valeur : elle renvoie donc `None`. Le texte, lui, est parti vers `stdout`. Le `assert` ne l'a jamais reçu.
+
+Mais regarde la fin du rapport. Sous `Captured stdout call`, pytest montre le texte affiché. Il l'a donc gardé quelque part ! En effet, pendant chaque test, pytest **capture** `stdout` et `stderr`. Il met le texte de côté au lieu de l'envoyer à l'écran. Si le test échoue, il le joint en général au rapport[^pytest-capture]. S'il réussit, tu ne vois rien.
+
+### L'idée : demander la capture à pytest
+
+Le texte est déjà mis de côté. Il suffit de le donner au test. C'est le rôle de **`capsys`**, une fixture fournie par pytest. Pour retenir son nom, pense à *capture* et à `sys`, le module qui contient `sys.stdout` et `sys.stderr`. Tu n'as rien à importer : écris `capsys` comme paramètre du test, comme pour tes propres fixtures (leçon 1.6).
+
+Le test suit alors trois temps :
+
+1. **Appeler** la fonction. Ses `print` remplissent la capture.
+2. **Lire** avec `capsys.readouterr()`. *Read out err* veut dire « lire out et err ». Tu reçois un objet avec deux textes : `.out` pour `stdout`, `.err` pour `stderr`[^pytest-reference].
+3. **Comparer** ces textes avec ce que tu attends, avec `assert`.
+
+![Schéma : show_fee affiche. Les print ordinaires vont dans la capture de stdout, ceux avec file=sys.stderr dans la capture de stderr. Puis readouterr lit les deux : le premier texte arrive dans captured.out, le second dans captured.err. Après la lecture, la capture est vide.](./assets/capsys-schema.svg)
+
+Imagine deux bacs sous l'imprimante du guichet : un pour les reçus, un pour les refus. `capsys.readouterr()` ramasse le contenu des deux bacs, qui sont ensuite vides. L'image a une limite : un bac garde des feuilles séparées. La capture, elle, garde un seul long texte par flux. Seuls les sauts de ligne `\n` y séparent les lignes. Or `print` en ajoute un à la fin de chaque appel[^python-functions]. Ton texte attendu doit les contenir.
+
+<Exemple titre="Exemple 1 : vérifier les deux lignes affichées">
+
+Pour 20 000 FCFA, les frais sont de 220 FCFA. Crée `test_counter.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_counter.py"
+from counter import show_fee
+
+
+def test_show_fee(capsys):
+    show_fee(20_000)
+    captured = capsys.readouterr()
+    assert captured.out == "Montant : 20000 FCFA\nFrais : 220 FCFA\n"
+```
+
+```bash
+python -m pytest
+```
+
+Le rapport finit par `1 passed`. Vérifie maintenant que ce test sait échouer. Dans la dernière ligne de `counter.py`, remplace `{fee}` par `{amount}`, enregistre et relance. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+E           Montant : 20000 FCFA
+E         - Frais : 220 FCFA
+E         ?         -
+E         + Frais : 20000 FCFA
+E         ?           +++
+```
+
+La ligne sans signe est la même des deux côtés. Le `-` marque la ligne que le test attendait, le `+` celle qui a été affichée. Les lignes `?` pointent les caractères différents. Un test de `compute_fee` n'aurait rien vu : le calcul est juste, c'est l'affichage qui ment. Remets `{fee}`, enregistre et vérifie que le test redevient vert.
+
+</Exemple>
+
+### Vérifier aussi `stderr`
+
+Un refus ne doit pas se mélanger aux résultats. Si l'employé redirige la sortie normale vers un fichier avec `>`, un refus écrit sur `stdout` finirait dans ce fichier. Le test doit donc vérifier **où** part le message, pas seulement son texte.
+
+<Exemple titre="Exemple 2 : le refus part au bon endroit">
+
+Ajoute ce second test à la fin de `test_counter.py`, après deux lignes vides :
+
+{/* ne pas exécuter : test à ajouter au fichier, lancé avec pytest */}
+
+```python
+def test_show_fee_refused(capsys):
+    show_fee(499)
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "montant hors limites" in captured.err
+```
+
+Relance `python -m pytest` : tu lis `2 passed`. La ligne `captured.out == ""` compte autant que l'autre. Elle prouve que rien n'est parti sur la sortie normale. Pour le voir, enlève `, file=sys.stderr` dans `counter.py`, enregistre et relance. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+>       assert captured.out == ""
+E       AssertionError: assert 'Refusé : mon... : 499 FCFA\n' == ''
+E         
+E         + Refusé : montant hors limites : 499 FCFA
+```
+
+Le message est correct, mais au mauvais endroit : sans `file`, `print` écrit sur `sys.stdout`[^python-functions]. Remets `, file=sys.stderr` et enregistre.
+
+</Exemple>
+
+### Tout le texte, ou un morceau ?
+
+L'exemple 1 compare le texte entier avec `==`. L'exemple 2 cherche un morceau avec `in`. Chaque choix a son prix.
+
+- **`==` est précis.** Il voit une ligne en trop, une ligne absente ou un espace changé. Mais il échoue aussi quand quelqu'un améliore une simple formule. Garde-le pour un affichage court, dont chaque ligne compte.
+- **`in` est souple.** Il résiste aux petits changements de texte. Mais il ne voit pas ce qui entoure le morceau.
+
+Avec `in`, choisis un morceau assez long. `"220" in captured.out` serait vrai aussi pour `Frais : 2200 FCFA`. Écris plutôt `"Frais : 220 FCFA"`.
+
+### Lire vide la capture
+
+`readouterr()` donne ce qui a été affiché **jusqu'ici**, puis la capture continue[^pytest-capture]. La lecture suivante ne contient que le texte affiché depuis. C'est aussi pourquoi le rapport de l'exemple 1 n'a pas de partie `Captured stdout call` : ton test avait déjà lu le texte.
+
+Cette règle est pratique pour contrôler deux clients l'un après l'autre. Lis ce test sans le taper :
+
+{/* ne pas exécuter : test lancé avec pytest */}
+
+```python
+def test_two_clients(capsys):
+    show_fee(20_000)
+    first = capsys.readouterr()
+    show_fee(7_000)
+    second = capsys.readouterr()
+    assert "Frais : 220 FCFA" in first.out
+    assert "Frais : 77 FCFA" in second.out
+```
+
+`second.out` ne contient que le texte du second client. Mais cette règle cache aussi un piège, que tu verras plus bas : lire deux fois le même texte.
+
+### Afficher moins pour tester mieux
+
+Comparer du texte affiché reste délicat. Le meilleur remède est dans le code : une fonction **construit** le texte et le renvoie, une autre l'**affiche**. La première se teste avec un `assert` ordinaire, sans `capsys`.
+
+<Exemple titre="Exemple 3 : séparer le texte et son affichage">
+
+Remplace le contenu de `counter.py`. `format_fee` est nouvelle, et `show_fee` s'en sert :
+
+{/* ne pas exécuter : importe fees.py */}
+
+```python title="counter.py"
+"""Écran du guichet : affiche les frais d'un transfert."""
+
+import sys
+
+from fees import compute_fee
+
+
+def format_fee(amount):
+    """Renvoie le texte à afficher pour un transfert de amount FCFA."""
+    fee = compute_fee(amount)
+    return f"Montant : {amount} FCFA\nFrais : {fee} FCFA"
+
+
+def show_fee(amount):
+    """Affiche le montant et les frais, ou la raison du refus."""
+    try:
+        text = format_fee(amount)
+    except ValueError as error:
+        print(f"Refusé : {error}", file=sys.stderr)
+        return
+    print(text)
+```
+
+Crée `test_format.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_format.py"
+from counter import format_fee
+
+
+def test_format_fee():
+    assert format_fee(20_000) == "Montant : 20000 FCFA\nFrais : 220 FCFA"
+
+
+def test_format_fee_minimum():
+    assert format_fee(1_000) == "Montant : 1000 FCFA\nFrais : 50 FCFA"
+```
+
+Lance `python -m pytest`. Extrait, sortie relevée le 27 décembre 2026 (la durée changera chez toi) :
+
+```text
+collected 4 items
+
+test_counter.py ..                                                       [ 50%]
+test_format.py ..                                                        [100%]
+
+============================== 4 passed in 0.04s ===============================
+```
+
+Les deux tests de `test_counter.py` passent sans changement : l'écran du guichet affiche toujours la même chose. Les nouveaux tests n'ont pas de `\n` final, car aucun `print` n'est passé par là. Pour un autre montant, ajoute un cas dans `test_format.py`. Les deux tests avec `capsys` suffisent pour les deux chemins de `show_fee` : l'affichage et le refus.
+
+</Exemple>
+
+### Voir les `print` pendant un test
+
+Tu ajoutes parfois un `print` pour chercher une erreur, et rien n'apparaît. C'est normal : le test est vert, donc pytest garde le texte pour lui. L'option `-s` arrête cette capture[^pytest-capture] :
+
+```bash
+python -m pytest -s
+```
+
+Essaie : ajoute `print("essai")` au début de `test_format_fee`, puis lance cette commande. Le mot `essai` apparaît à côté de `test_format.py`. Retire ensuite ce `print`.
+
+En revanche, tu ne vois pas le texte de `test_counter.py`. Dans un test qui demande `capsys`, la capture reste active, même avec `-s`[^pytest-capture].
+
+Dernière limite : `capsys` voit ce qui passe par `sys.stdout` et `sys.stderr`. Si ton code lance un autre programme, utilise `capfd`, qui s'emploie de la même façon[^pytest-capture].
+
+<Erreur titre="Les deux textes semblent identiques, mais le test échoue">
+
+**Symptôme :** le rapport montre deux fois la même ligne (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+E           Montant : 20000 FCFA
+E         - Frais : 220 FCFA
+E         + Frais : 220 FCFA
+E         ?                 +
+```
+
+**Cause :** le `+` tout seul, après la fin du texte, désigne un caractère invisible en trop. C'est le `\n` ajouté par `print`. Le texte attendu finissait par `220 FCFA"`.
+
+**Correction :** termine le texte attendu par `\n` : `"Montant : 20000 FCFA\nFrais : 220 FCFA\n"`.
+
+</Erreur>
+
+<Erreur titre="assert '220' in '' : le texte a disparu">
+
+**Symptôme :** le premier `assert` passe, le second trouve un texte vide.
+
+{/* ne pas exécuter : extrait d'un test, sortie relevée avec pytest */}
+
+```python
+show_fee(20_000)
+assert "20000" in capsys.readouterr().out
+assert "220" in capsys.readouterr().out
+```
+
+```text
+E       AssertionError: assert '220' in ''
+```
+
+(Extrait, sortie relevée le 27 décembre 2026.)
+
+**Cause :** la première lecture a tout emporté. Rien n'a été affiché depuis, donc la seconde est vide.
+
+**Correction :** lis une seule fois, et garde le résultat dans une variable :
+
+{/* ne pas exécuter : extrait d'un test, lancé avec pytest */}
+
+```python
+show_fee(20_000)
+captured = capsys.readouterr()
+assert "20000" in captured.out
+assert "220" in captured.out
+```
+
+</Erreur>
+
+<MiniExercice id="capsys-1">
+
+Avec le `counter.py` de l'exemple 3, dis pour chaque bloc si le test est vert ou rouge, et pourquoi. Réponds d'abord sur papier. Pour vérifier, crée `test_quiz.py` avec le même import que `test_counter.py`. Mets chaque bloc dans sa propre fonction, comme `def test_a(capsys):`, puis lance `python -m pytest test_quiz.py`. Des tests rouges sont voulus : supprime ensuite ce fichier dans VS Code.
+
+{/* ne pas exécuter : quatre extraits de tests à analyser */}
+
+```python
+# Bloc A
+show_fee(1_000)
+assert capsys.readouterr().out == "Frais : 50 FCFA\n"
+
+# Bloc B
+show_fee(499)
+assert "Refusé" in capsys.readouterr().out
+
+# Bloc C
+show_fee(7_000)
+capsys.readouterr()
+show_fee(20_000)
+assert "Frais : 220 FCFA" in capsys.readouterr().out
+
+# Bloc D
+captured = capsys.readouterr()
+show_fee(20_000)
+assert "Frais : 220 FCFA" in captured.out
+```
+
+<Solution>
+
+- **A : rouge.** `==` compare tout le texte, et il manque la ligne `Montant : 1000 FCFA`. Avec `in`, le test serait vert.
+- **B : rouge.** Le refus part sur `stderr`, donc `.out` est vide. Il fallait lire `.err`.
+- **C : vert.** La première lecture emporte le texte des 7 000 FCFA. La seconde contient celui des 20 000 FCFA.
+- **D : rouge.** La lecture arrive avant l'appel : `captured.out` est vide. `captured` ne se remplit pas après coup.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="capsys-2">
+
+Le soir, Mireille veut afficher le bilan du guichet. Crée `day_total.py` :
+
+{/* ne pas exécuter : importe fees.py */}
+
+```python title="day_total.py"
+"""Bilan du soir au guichet."""
+
+import sys
+
+from fees import compute_fee
+
+
+def show_day_total(amounts):
+    """Affiche le nombre de transferts et le total des frais."""
+    if not amounts:
+        print("Aucun transfert aujourd'hui", file=sys.stderr)
+        return
+    total = sum(compute_fee(amount) for amount in amounts)
+    print(f"Transferts : {len(amounts)}")
+    print(f"Frais du jour : {total} FCFA")
+```
+
+Écris `test_day_total.py` avec deux tests. Le premier vérifie tout le bilan pour 20 000, 7 000 et 1 000 FCFA. Calcule le total à la main. Le second vérifie une journée sans transfert, sur les deux flux.
+
+<Solution>
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_day_total.py"
+from day_total import show_day_total
+
+
+def test_show_day_total(capsys):
+    show_day_total([20_000, 7_000, 1_000])
+    captured = capsys.readouterr()
+    assert captured.out == "Transferts : 3\nFrais du jour : 347 FCFA\n"
+    assert captured.err == ""
+
+
+def test_show_day_total_empty(capsys):
+    show_day_total([])
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "Aucun transfert" in captured.err
+```
+
+`python -m pytest test_day_total.py` affiche `2 passed`. Raisonnement : les frais sont 220, 77 et 50, soit 347 FCFA. Deux `print` donnent deux `\n`, dont un à la fin. La liste vide est un cas limite : le message doit arriver sur `stderr`, et `stdout` doit rester vide.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `print` affiche un texte, mais ne le renvoie pas : `assert` ne peut pas le comparer directement.
+- Demande `capsys` en paramètre, appelle la fonction, puis lis avec `capsys.readouterr()`.
+- Lis une seule fois après l'appel et garde le résultat : chaque lecture vide la capture.
+- Résultats dans `.out`, erreurs dans `.err` : vérifie aussi que l'autre flux est vide.
+- Construis le texte dans une fonction qui le renvoie : tu la testeras sans `capsys`.
+
+</Notion>
+
+[^pytest-capture]: pytest, [« How to capture stdout/stderr output »](https://docs.pytest.org/en/9.0.x/how-to/capture-stdout-stderr.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-reference]: pytest, [« API Reference »](https://docs.pytest.org/en/9.0.x/reference/reference.html) (anglais), consultée le 27 décembre 2026.
+[^python-functions]: Python Software Foundation, [« Built-in Functions »](https://docs.python.org/3.14/library/functions.html) (anglais), consultée le 27 décembre 2026.

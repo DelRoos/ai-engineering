@@ -227,6 +227,12 @@ Défauts relevés sur le chapitre 1 du module 0.3 (décembre 2026) :
     ce qui est relancé, pas ce qui est réparé.
 31. **Commande longue dans une phrase** : un node id entier déborde sur un téléphone. Même règle
     que le défaut 24 : bloc `bash`.
+32. **Ajout sans adresse** : « ajoute un test » dit toujours dans quel fichier, à quel endroit, et
+    donne la fonction entière. Un commentaire MDX ne se voit pas à l'écran.
+33. **« Le premier », « le second »** : l'ordre des fichiers et l'ordre des sorties diffèrent souvent.
+    Nomme la fonction ou le fichier.
+34. **Règle posée, puis non suivie** : relis chaque exemple avec la règle que tu viens d'écrire
+    (« choisis le cas le plus simple », « écris juste assez de code »).
 
 ## Table des affirmations (obligatoire dans le journal)
 

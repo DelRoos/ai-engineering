@@ -1,0 +1,391 @@
+<Notion id="tdd" titre="Écrire le test avant le code">
+
+Le service de Yaoundé crée une règle de fidélité, inventée pour ce cours : **chaque dixième transfert du mois est gratuit**. Un collègue de Mireille écrit d'abord le code, avec `if rank == 10`. La variable `rank` est le numéro du transfert dans le mois.
+
+Il écrit ensuite un test pour le vingtième transfert. Il ne sait plus quoi attendre, alors il lance son code. Le programme répond 220 FCFA, et il recopie 220 dans le test. Tout est vert. Pourtant, le vingtième transfert devait être gratuit.
+
+Son test ne vérifie pas la règle : il répète ce que fait le code. Recopier la valeur calculée supprime la double vérification[^beck-canon]. Le piège est naturel. Une fois le code écrit, on regarde le code. Et si tu écrivais le test **avant**, quand seule la règle existe ?
+
+### L'idée : le test d'abord, un cas à la fois
+
+Un tailleur note les mesures du client avant de couper le tissu. S'il mesurait le boubou fini, il apprendrait seulement la taille du boubou, pas s'il va au client. Le test écrit avant joue le rôle des mesures : il dit ce qu'on veut, sans regarder ce qu'on a. L'image a une limite. Le tailleur prend toutes ses mesures d'un coup, alors que tu vas écrire un seul test à la fois.
+
+Cette façon de travailler s'appelle le **TDD** (*test-driven development*, en français : développement piloté par les tests). Tu commences par une liste de cas. Pour chaque cas, tu fais ensuite un tour, avec trois gestes nommés rouge, vert et refactoriser[^fowler-tdd] :
+
+1. **Choisir un cas** : tu prends dans la liste le plus simple de ceux qui restent.
+2. **Rouge** : tu écris un seul test, tu le lances et tu le vois échouer.
+3. **Vert** : tu écris juste assez de code pour qu'il réussisse. Les tests précédents doivent réussir aussi[^beck-canon].
+4. **Refactoriser** : tu ranges le code, sans changer ses résultats.
+
+Le dernier geste est le **refactoring** (en français : on dit « refactoriser »). Tu modifies l'intérieur du code pour le rendre plus facile à lire et à changer. Vu de l'extérieur, il fait toujours la même chose[^fowler-refactoring]. Il est facultatif à chaque tour[^beck-canon]. Mais si tu ne le fais jamais, tu finis avec un tas de morceaux mal rangés[^fowler-tdd]. Le chapitre 8 lui est consacré.
+
+![Schéma vertical en quatre étapes. Étape 1 : choisir un cas de la liste. Étape 2, rouge : écrire un test, qui échoue. Étape 3, vert : écrire juste assez de code pour que tous les tests réussissent. Étape 4, refactoriser : ranger le code, et les tests restent verts. Une flèche en pointillés remonte de l'étape 4 à l'étape 1, tant qu'il reste un cas.](./assets/tdd-schema.svg)
+
+Pourquoi dans cet ordre ? Chaque geste répond à une question différente :
+
+- Le rouge prouve que ton test sait échouer. Il montre aussi que le comportement manque encore.
+- Le vert montre que le cas marche, et que rien d'ancien n'est cassé.
+- Le rangement vient en dernier, car les tests verts te préviennent si tu casses un cas testé.
+
+### La liste de cas, avant tout le reste
+
+Relis la règle, sans penser au code. Choisis les cas comme en leçon 1.4 : normaux, limites, erreurs. Tous les transferts sont de 20 000 FCFA. Leurs frais habituels sont donc de 220 FCFA.
+
+| Transfert du mois (`rank`) | Résultat attendu | Pourquoi ce cas |
+| --- | --- | --- |
+| 1 | 220 | le cas normal, le plus simple |
+| 10 | 0 | le premier transfert gratuit |
+| 20 | 0 | « chaque dixième », pas seulement le dixième |
+| 9 et 11 | 220 | les voisins du premier gratuit |
+| 0 | refus (`ValueError`) | ce numéro n'existe pas |
+
+Aucun code n'existe, donc tu n'as rien à recopier : chaque résultat vient de la règle. Garde cette liste sur papier. Barre un cas quand son test est vert, et ajoute ceux qui te viennent en route[^beck-canon].
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-tdd
+cd ~/frais-tdd
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Ne crée pas encore le fichier de la fidélité. Le test passe en premier.
+
+<Exemple titre="Exemple 1 : premier tour, le cas le plus simple">
+
+**Rouge.** Crée `test_loyalty.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_loyalty.py"
+from loyalty import compute_loyal_fee
+
+
+def test_first_transfer_pays_the_normal_fee():
+    assert compute_loyal_fee(20_000, 1) == 220
+```
+
+Tu viens déjà de prendre des décisions : le nom du module, celui de la fonction, et l'ordre de ses paramètres. Écrire le test d'abord t'oblige à penser à la façon dont on appellera ton code[^fowler-tdd]. Lance `python -m pytest`. Extrait relevé le 27 décembre 2026 :
+
+```text
+E   ModuleNotFoundError: No module named 'loyalty'
+=========================== short test summary info ============================
+ERROR test_loyalty.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+```
+
+C'est rouge, mais pas pour la bonne raison. Le module `loyalty` n'existe pas, donc ton `assert` n'a même pas été lancé. Crée `loyalty.py` avec une fonction vide :
+
+{/* ne pas exécuter : importe fees.py, créé plus haut */}
+```python title="loyalty.py"
+"""Frais avec la fidélité (règle fictive)."""
+
+from fees import compute_fee
+
+
+def compute_loyal_fee(amount, rank):
+    """Renvoie les frais du transfert numéro rank dans le mois."""
+```
+
+La docstring suffit comme contenu : Python accepte cette fonction, qui renvoie `None`. Relance. Extrait relevé le 27 décembre 2026 :
+
+```text
+>       assert compute_loyal_fee(20_000, 1) == 220
+E       assert None == 220
+E        +  where None = compute_loyal_fee(20000, 1)
+```
+
+Voilà le bon rouge : la fonction est appelée, et sa réponse est fausse.
+
+**Vert.** Ajoute une ligne à la fin de `loyalty.py`, avec quatre espaces devant :
+
+{/* ne pas exécuter : une seule ligne, à placer dans compute_loyal_fee */}
+```python title="loyalty.py (à ajouter à la fin)"
+    return compute_fee(amount)
+```
+
+Relance : `1 passed`. Le paramètre `rank` ne sert pas encore. C'est normal, aucun test ne l'exige.
+
+**Refactoriser.** Il n'y a rien à ranger dans une ligne. Barre le cas 1.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : deuxième tour, juste assez de code">
+
+**Rouge.** Ajoute ce test à la fin de `test_loyalty.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_loyalty.py (à ajouter à la fin)"
+
+
+def test_tenth_transfer_is_free():
+    assert compute_loyal_fee(20_000, 10) == 0
+```
+
+Relance. Extrait relevé le 27 décembre 2026 :
+
+```text
+E       assert 220 == 0
+E        +  where 220 = compute_loyal_fee(20000, 10)
+```
+
+La raison est bonne : le client paie 220 FCFA, alors qu'il ne devrait rien payer.
+
+**Vert.** Ajoute deux lignes **avant** le `return` de la fonction, qui devient :
+
+{/* ne pas exécuter : importe fees.py, créé plus haut */}
+```python title="loyalty.py"
+"""Frais avec la fidélité (règle fictive)."""
+
+from fees import compute_fee
+
+
+def compute_loyal_fee(amount, rank):
+    """Renvoie les frais du transfert numéro rank dans le mois."""
+    if rank == 10:
+        return 0
+    return compute_fee(amount)
+```
+
+Relance : `2 passed`. Rien à ranger. Barre le cas 10.
+
+</Exemple>
+
+Tu l'as reconnu : `rank == 10` est le code du collègue. Il est incomplet, et tu le sais. Pourquoi l'écrire ? Parce que tes tests ne demandent encore rien de plus. La différence est dans ta liste : le cas 20 attend toujours, avec son résultat déjà écrit. Tu ne peux pas l'oublier, ni recopier 220.
+
+<Exemple titre="Exemple 3 : troisième tour, le test oblige à généraliser">
+
+**Rouge.** Ajoute le cas suivant à la fin de `test_loyalty.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_loyalty.py (à ajouter à la fin)"
+
+
+def test_twentieth_transfer_is_free():
+    assert compute_loyal_fee(20_000, 20) == 0
+```
+
+Extrait relevé le 27 décembre 2026 :
+
+```text
+FAILED test_loyalty.py::test_twentieth_transfer_is_free - assert 220 == 0
+========================= 1 failed, 2 passed in 0.07s ==========================
+```
+
+**Vert.** Tu pourrais ajouter `or rank == 20`. Mais le trentième transfert serait encore faux. Ce que 10, 20 et 30 ont en commun, c'est leur reste dans la division par 10 : il vaut 0. Tu connais l'opérateur `%` depuis le module 0.1. Dans `loyalty.py`, change la ligne du `if` :
+
+{/* ne pas exécuter : une seule ligne extraite de loyalty.py */}
+```python title="loyalty.py (ligne modifiée)"
+    if rank % 10 == 0:
+```
+
+Relance : `3 passed`.
+
+**Refactoriser.** Cette fois, il y a quelque chose à ranger. Que veut dire `10` pour quelqu'un qui découvre le code ? Donne-lui un nom. Le calcul ne change pas :
+
+{/* ne pas exécuter : importe fees.py, créé plus haut */}
+```python title="loyalty.py"
+"""Frais avec la fidélité (règle fictive)."""
+
+from fees import compute_fee
+
+FREE_EVERY = 10  # un transfert gratuit tous les dix
+
+
+def compute_loyal_fee(amount, rank):
+    """Renvoie les frais du transfert numéro rank dans le mois."""
+    if rank % FREE_EVERY == 0:
+        return 0
+    return compute_fee(amount)
+```
+
+Relance encore : `3 passed`. Les tests étaient verts avant le rangement, et ils le sont après. Barre le cas 20.
+
+</Exemple>
+
+Pendant le rangement, n'ajoute aucun comportement. Si un nouveau cas te vient à l'esprit, écris-le dans la liste et continue. Si un test devient rouge, annule avec `Ctrl+Z` et enregistre : tu viens de changer un résultat, pas seulement la forme.
+
+### Un test vert dès le premier lancement
+
+Il reste les voisins, 9 et 11. Ajoute-les à la fin de `test_loyalty.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_loyalty.py (à ajouter à la fin)"
+
+
+def test_ninth_transfer_pays_the_normal_fee():
+    assert compute_loyal_fee(20_000, 9) == 220
+
+
+def test_eleventh_transfer_pays_the_normal_fee():
+    assert compute_loyal_fee(20_000, 11) == 220
+```
+
+Relance : `5 passed`, sans passer par le rouge. Ce n'est pas une faute : ton code traitait déjà ces cas. Mais tu n'as pas vu ces deux tests échouer. Casse donc le code exprès, comme en leçon 1.4. Remplace la ligne du `if` par `if rank >= FREE_EVERY:`, puis relance. Extrait relevé le 27 décembre 2026 :
+
+```text
+FAILED test_loyalty.py::test_eleventh_transfer_pays_the_normal_fee - assert 0...
+========================= 1 failed, 4 passed in 0.15s ==========================
+```
+
+Le test du onzième attrape l'erreur « gratuit à partir de dix ». Celui du neuvième reste vert. Essaie `if rank >= 9:` : les tests du neuvième et du onzième deviennent rouges. Remets ensuite `if rank % FREE_EVERY == 0:` et vérifie que tu lis `5 passed`.
+
+### Corriger un bug en commençant par le test
+
+Le même ordre sert quand un client signale un bug. Écris d'abord un test qui montre le bug, puis corrige. Ce test reste ensuite dans le projet, et il t'avertira si le bug revient[^fowler-self-testing]. Tu vas le faire dans le second mini-exercice.
+
+### Quand t'en servir, et quand t'en passer
+
+Le TDD aide surtout quand la règle est claire : tu peux écrire le résultat attendu avant le code. Il aide moins dans deux situations :
+
+- **Tu fais un essai jetable**, par exemple pour voir comment marche une bibliothèque. Tu n'as pas besoin de tests pour un fichier que tu vas supprimer.
+- **Tu ne connais pas encore la règle.** Explore d'abord, ou demande-la. Quand elle est claire, repars de la liste.
+
+Tous les développeurs ne travaillent pas en TDD[^openclassrooms-tdd]. On peut aussi écrire de bons tests après le code. L'important est de les avoir[^fowler-self-testing]. Dans ce cas, calcule toujours le résultat depuis la règle.
+
+Le TDD ne garantit pas non plus un code sans bug. Il vérifie les cas de ta liste, et rien d'autre. Un cas oublié dans la liste reste oublié dans le code.
+
+<Erreur titre="Le test est rouge, mais pas pour la bonne raison">
+
+**Symptôme :** tu attends un échec, et tu en as un. Tu passes au code sans lire la raison. Tu écris la bonne formule, et le test reste rouge. Extrait relevé le 27 décembre 2026 :
+
+```text
+E   ImportError: cannot import name 'compute_loyal_fees' from 'loyalty' (/home/awa/frais-tdd/loyalty.py). Did you mean: 'compute_loyal_fee'?
+```
+
+(Dossier adapté à Ubuntu.)
+
+**Cause :** le test demande `compute_loyal_fees`, avec un `s` de trop. Python propose même le bon nom, à la fin de la ligne. Le rouge venait de cette faute, pas du calcul.
+
+**Correction :** lis la ligne `E` avant d'écrire du code. Tu dois y voir un résultat faux, comme `assert 220 == 0`, ou `DID NOT RAISE` pour un refus. Si tu y vois `ModuleNotFoundError`, `ImportError`, `NameError` ou `SyntaxError`, corrige d'abord les noms ou le test.
+
+</Erreur>
+
+<Erreur titre="Tous les tests écrits d'un coup">
+
+**Symptôme :** tu as transformé toute la liste en tests avant de coder. Tout est rouge, et tu ne sais pas par où commencer.
+
+**Cause :** la **liste** se fait en entier au début, mais les **tests** s'écrivent un par un. Le premier cas peut te faire changer d'avis, par exemple sur les paramètres. Tu devrais alors réécrire tous les tests suivants[^beck-canon].
+
+**Correction :** garde le test le plus simple. Remets les autres dans ta liste et fais un tour complet.
+
+</Erreur>
+
+<MiniExercice id="tdd-1">
+
+Il reste un cas dans ta liste : le numéro 0 doit être refusé, avec une `ValueError`. Fais un tour complet. Le message d'erreur contiendra le mot « rang ». Quel résultat donnait le code avant ta correction ?
+
+<Solution>
+
+**Rouge.** Ajoute `import pytest` et une ligne vide tout en haut de `test_loyalty.py`, puis ce test à la fin :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_loyalty.py (à ajouter à la fin)"
+
+
+def test_rank_zero_is_refused():
+    with pytest.raises(ValueError, match="rang"):
+        compute_loyal_fee(20_000, 0)
+```
+
+pytest affiche `Failed: DID NOT RAISE <class 'ValueError'>`. C'est la bonne raison : la fonction a répondu au lieu de refuser. Elle donnait 0, donc un transfert **gratuit**, car le reste de 0 divisé par 10 vaut 0.
+
+**Vert.** Ajoute ces deux lignes juste après la docstring de la fonction :
+
+{/* ne pas exécuter : deux lignes à placer dans compute_loyal_fee */}
+```python title="loyalty.py (à ajouter après la docstring)"
+    if rank < 1:
+        raise ValueError(f"rang invalide : {rank}")
+```
+
+Tu lis `6 passed`. Avec `< 1`, les numéros négatifs sont refusés aussi. Il n'y a rien à ranger.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="tdd-2">
+
+Continue avec les fichiers du premier exercice. Au guichet, Brice veut envoyer 600 000 FCFA. C'est son dixième transfert du mois. Le programme annonce 0 FCFA de frais. Or la grille refuse tout montant au-dessus de 500 000 FCFA, même pour un transfert gratuit.
+
+Corrige ce bug en commençant par le test.
+
+<Solution>
+
+**Rouge.** Le test décrit ce que la règle demande. Le message de `compute_fee` contient « montant » :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_loyalty.py (à ajouter à la fin)"
+
+
+def test_free_transfer_still_checks_the_amount():
+    with pytest.raises(ValueError, match="montant"):
+        compute_loyal_fee(600_000, 10)
+```
+
+pytest affiche `DID NOT RAISE` : le bug est reproduit.
+
+**Vert.** La cause est l'ordre des lignes. `return 0` arrive avant `compute_fee`, qui contrôle le montant. Appelle donc `compute_fee` d'abord :
+
+{/* ne pas exécuter : importe fees.py, créé plus haut */}
+```python title="loyalty.py"
+"""Frais avec la fidélité (règle fictive)."""
+
+from fees import compute_fee
+
+FREE_EVERY = 10  # un transfert gratuit tous les dix
+
+
+def compute_loyal_fee(amount, rank):
+    """Renvoie les frais du transfert numéro rank dans le mois."""
+    if rank < 1:
+        raise ValueError(f"rang invalide : {rank}")
+    fee = compute_fee(amount)  # refuse aussi un montant hors limites
+    if rank % FREE_EVERY == 0:
+        return 0
+    return fee
+```
+
+Tu lis `7 passed`. Tu avais pourtant suivi les trois gestes à chaque tour. Le cas manquait dans la liste : une nouvelle règle doit aussi respecter les anciennes. Ajoute cette question à tes prochaines listes.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le TDD part d'une liste de cas tirée de la règle, puis avance un test à la fois.
+- Rouge : le test échoue, et tu lis pourquoi. Vert : juste assez de code. Refactoriser : ranger, sans changer les résultats.
+- Un bon rouge montre un résultat faux, pas une faute de nom ou d'import.
+- Un test vert dès le premier lancement se vérifie en cassant le code.
+- Pour corriger un bug, écris d'abord le test qui le montre.
+
+</Notion>
+
+[^fowler-tdd]: Martin Fowler, [« Test Driven Development »](https://martinfowler.com/bliki/TestDrivenDevelopment.html) (anglais), consultée le 27 décembre 2026.
+[^beck-canon]: Kent Beck, [« Canon TDD »](https://newsletter.kentbeck.com/p/canon-tdd) (anglais), consultée le 27 décembre 2026.
+[^fowler-refactoring]: Martin Fowler, [« Definition Of Refactoring »](https://martinfowler.com/bliki/DefinitionOfRefactoring.html) (anglais), consultée le 27 décembre 2026.
+[^fowler-self-testing]: Martin Fowler, [« Self Testing Code »](https://martinfowler.com/bliki/SelfTestingCode.html) (anglais), consultée le 27 décembre 2026.
+[^openclassrooms-tdd]: OpenClassrooms, [« Découvrez le Test-Driven Development »](https://openclassrooms.com/fr/courses/7155841-testez-votre-projet-python/7414251-decouvrez-le-test-driven-development) (français), consultée le 27 décembre 2026.

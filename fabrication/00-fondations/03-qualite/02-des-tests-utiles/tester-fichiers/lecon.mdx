@@ -1,0 +1,415 @@
+<Notion id="tester-fichiers" titre="Tester du code qui lit des fichiers">
+
+Chaque soir, le guichet de Yaoundé enregistre ses transferts dans un fichier, `day.csv`. Mireille a écrit une fonction qui lit ce fichier, et un premier test. Lis ce code sans le taper :
+
+{/* ne pas exécuter : extrait à lire, dépend d'un fichier du guichet */}
+
+```python
+def read_transfers():
+    with open("day.csv", encoding="utf-8", newline="") as file:
+        ...
+
+
+def test_read_transfers():
+    assert len(read_transfers()) == 2
+```
+
+Lundi, le guichet a fait deux transferts, et le test est vert. Mardi, il en fait cinq. Le test devient rouge, alors que personne n'a touché au code.
+
+Une autre fonction écrit le bilan du jour dans `summary.txt`. Là, c'est plus grave. Le test lance la fonction avec des clients inventés, et leur bilan **remplace** celui du guichet. Un test ne doit jamais abîmer de vraies données.
+
+Il faut donc un fichier qui ne sert qu'au test, dans un dossier qui ne sert qu'au test.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-tester-fichiers
+cd ~/frais-tester-fichiers
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+### D'abord, donner le chemin à la fonction
+
+Le premier défaut est dans le code, pas dans le test. Le nom `"day.csv"` est écrit **dans** la fonction. Le test ne peut donc pas lui faire lire un autre fichier.
+
+La correction est simple : la fonction reçoit le chemin en paramètre. Le programme du guichet lui donne le vrai fichier, et le test lui donne un fichier à lui. Crée `transfers_file.py` :
+
+```python title="transfers_file.py"
+"""Lecture et écriture des transferts d'une journée."""
+
+import csv
+
+
+def read_transfers(path):
+    """Lit un fichier CSV et renvoie la liste des transferts."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            amount = int(row["amount"])
+            transfers.append({"client": row["client"], "amount": amount})
+    return transfers
+
+
+def write_summary(path, transfers):
+    """Écrit le nombre de transferts et leur total."""
+    total = sum(transfer["amount"] for transfer in transfers)
+    text = f"Transferts : {len(transfers)}\nTotal : {total} FCFA\n"
+    path.write_text(text, encoding="utf-8")
+```
+
+Tu connais `csv.DictReader` depuis le module 0.1. Par défaut, il prend la première ligne du fichier comme noms de colonnes. Elle ne compte pas dans les résultats[^python-csv]. `write_summary` attend un objet `Path`, car elle appelle sa méthode `write_text`.
+
+Le test peut maintenant choisir le fichier. Où le mettre ?
+
+### L'idée : un dossier neuf, prêté par pytest
+
+Dans la leçon 1.6, tu as créé un fichier dans ton dossier de travail. Une fixture le supprimait ensuite avec `yield` et `unlink`. Cela marche, mais tu dois choisir un nom libre et écrire le nettoyage.
+
+pytest fournit une fixture qui t'évite ces deux soucis : **`tmp_path`** (*temporary path*, « chemin temporaire »). Elle donne au test un dossier temporaire, différent pour chaque test[^pytest-tmp-path]. Tu ne l'importes pas et tu ne la déclares pas. Tu écris son nom comme paramètre, comme pour tes propres fixtures.
+
+Voici ce qui se passe pour un test écrit `def test_read_transfers(tmp_path):`
+
+1. pytest voit le paramètre `tmp_path` et crée un dossier vide, réservé à ce test.
+2. Il donne au test le chemin de ce dossier. C'est un objet `Path` de `pathlib`[^pytest-tmp-path].
+3. Le test construit un chemin avec `/` : `tmp_path / "day.csv"`. Le fichier n'existe pas encore.
+4. Le test écrit le fichier, puis donne ce chemin à la fonction.
+5. La fonction travaille sur ce fichier, sans savoir que c'est un essai.
+
+Deux tests peuvent donc employer le même nom, `day.csv`, sans se gêner. Leurs fichiers sont dans deux dossiers différents.
+
+![Schéma en deux colonnes. À gauche, le test de lecture reçoit son dossier tmp_path : le test écrit day.csv, puis read_transfers le lit, et le test compare la liste. À droite, le test d'écriture reçoit un autre dossier tmp_path : write_summary écrit summary.txt, puis le test le relit et compare le texte.](./assets/tester-fichiers-schema.svg)
+
+Pense à la feuille de brouillon d'un examen. Chaque candidat reçoit la sienne, vierge, et personne n'écrit sur la copie du voisin. L'image a une limite. Après un examen, on jette souvent les brouillons tout de suite. Avec pytest, les fichiers restent un moment. Tu vas voir que c'est utile.
+
+<Exemple titre="Exemple 1 : préparer un fichier, puis le lire">
+
+Crée `test_transfers_file.py`. Il importe déjà `write_summary`, qui servira à l'exemple 2.
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_transfers_file.py"
+from transfers_file import read_transfers, write_summary
+
+
+def test_read_transfers(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text(
+        "client,amount\nBrice,20000\nFanta,7000\n", encoding="utf-8"
+    )
+
+    transfers = read_transfers(path)
+
+    assert transfers == [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Fanta", "amount": 7_000},
+    ]
+```
+
+```bash
+python -m pytest
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 1 item
+
+test_transfers_file.py .                                                 [100%]
+
+============================== 1 passed in 0.04s ===============================
+```
+
+Le contenu du fichier est écrit dans le test, avec un `\n` à la fin de chaque ligne. Le lecteur voit donc d'un coup d'œil ce qui entre et ce qui sort. Lance `ls` : `day.csv` n'est pas dans ton dossier.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : faire écrire un fichier, puis le relire">
+
+`write_summary` ne renvoie rien. Un `assert` sur son résultat ne servirait pas. Ce qu'il faut vérifier, c'est le fichier. Le test renverse donc l'ordre : la fonction écrit, puis le test lit.
+
+Ajoute ceci **à la fin** de `test_transfers_file.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée avec pytest */}
+
+```python title="test_transfers_file.py (à ajouter à la fin)"
+def test_write_summary(tmp_path):
+    path = tmp_path / "summary.txt"
+    transfers = [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Fanta", "amount": 7_000},
+    ]
+
+    write_summary(path, transfers)
+
+    text = path.read_text(encoding="utf-8")
+    assert text == "Transferts : 2\nTotal : 27000 FCFA\n"
+```
+
+Enregistre et relance : pytest affiche `2 passed`.
+
+Pourquoi relire avec `read_text` et comparer tout le texte ? Vérifier seulement que le fichier existe laisserait passer un total faux.
+
+</Exemple>
+
+### Où sont ces fichiers ?
+
+Vérifie que ce test peut échouer. Dans l'`assert`, remplace `27000` par `28000`, enregistre et relance. Extrait de la sortie relevée le 27 décembre 2026 (dossier adapté à Ubuntu) :
+
+```text
+______________________________ test_write_summary ______________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-awa/pytest-2/test_write_summary0')
+```
+
+Au-dessus du code du test, pytest donne la valeur de `tmp_path`. C'est l'adresse du dossier. `PosixPath` est le nom de l'objet `Path` sous Linux. Chez toi, `awa` est remplacé par ton nom d'utilisateur, et le numéro après `pytest-` peut être différent.
+
+Le fichier est toujours là, même après l'échec. Dans ton rapport, copie le chemin entre les apostrophes. Tape `cat`, une espace, ce chemin, puis `/summary.txt`. Ne tape pas la commande ci-dessous telle quelle : elle contient le dossier de l'exemple. Sa sortie a été relevée le 27 décembre 2026 :
+
+```bash
+cat /tmp/pytest-of-awa/pytest-2/test_write_summary0/summary.txt
+```
+
+```text
+Transferts : 2
+Total : 27000 FCFA
+```
+
+Tu vois ce que la fonction a vraiment écrit : elle a raison, c'est l'`assert` qui est faux. Remets `27000`, enregistre et relance. Puis regarde le dossier qui contient tous les autres. Le shell remplace `$USER` par ton nom :
+
+```bash
+ls /tmp/pytest-of-$USER
+```
+
+```text
+pytest-1
+pytest-2
+pytest-3
+pytest-current
+```
+
+Cette sortie vient du quatrième lancement (relevé du 27 décembre 2026 ; ton terminal peut tout écrire sur une ligne). Le numéro augmente à chaque lancement qui utilise `tmp_path`, et `pytest-0` a disparu. Par défaut, pytest garde les dossiers des **trois derniers lancements**[^pytest-tmp-path]. `pytest-current` est un raccourci vers le plus récent.
+
+Sur Mac, le début du chemin peut être différent, car il dépend du système[^pytest-tmp-path]. Reprends alors celui de ton rapport, jusqu'à `pytest-of-…` compris.
+
+Tu n'as donc rien à supprimer. Mais ne range jamais là un fichier que tu veux garder.
+
+### Dans une fixture, sans nettoyage
+
+Plusieurs tests ont besoin du même fichier ? Une fixture peut demander `tmp_path`, comme n'importe quelle autre fixture :
+
+{/* ne pas exécuter : extrait à lire, repris dans le mini-exercice 1 */}
+
+```python
+@pytest.fixture
+def day_file(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\nBrice,20000\n", encoding="utf-8")
+    return path
+```
+
+Compare avec la leçon 1.6 : `return` suffit, sans `yield` ni `unlink`. pytest s'occupe des anciens dossiers.
+
+<Exemple titre="Exemple 3 : les cas limites et les erreurs">
+
+Un vrai fichier réserve des surprises. Mireille part de la règle, comme en leçon 1.4, et liste quatre cas :
+
+- un jour sans transfert, le fichier contient seulement l'en-tête : la liste est vide ;
+- le nom d'une cliente a un accent : il doit rester intact ;
+- le fichier n'existe pas : `FileNotFoundError`[^python-exceptions] ;
+- un montant est illisible : `ValueError`. Mieux vaut s'arrêter que d'oublier un transfert en silence.
+
+Crée `test_transfers_limits.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_transfers_limits.py"
+import pytest
+
+from transfers_file import read_transfers
+
+
+def test_only_header_gives_empty_list(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\n", encoding="utf-8")
+    assert read_transfers(path) == []
+
+
+def test_accents_are_kept(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\nAïcha,7000\n", encoding="utf-8")
+    assert read_transfers(path)[0]["client"] == "Aïcha"
+
+
+def test_missing_file(tmp_path):
+    path = tmp_path / "absent.csv"
+    with pytest.raises(FileNotFoundError):
+        read_transfers(path)
+
+
+def test_unreadable_amount(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\nBrice,sept mille\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="sept mille"):
+        read_transfers(path)
+```
+
+```bash
+python -m pytest test_transfers_limits.py
+```
+
+pytest affiche `4 passed`. Pour le fichier absent, il n'y a rien à préparer : le dossier est neuf, donc `absent.csv` n'y est pas.
+
+Casse maintenant la lecture. Dans `read_transfers`, remplace `"utf-8"` par `"cp1252"`, un ancien encodage de Windows. Enregistre et relance. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+test_transfers_limits.py .F..                                            [100%]
+…
+E       AssertionError: assert 'AÃ¯cha' == 'Aïcha'
+```
+
+Seul le test de l'accent est rouge. Avec « Brice » et « Fanta », tu n'aurais rien vu. Remets `"utf-8"` et enregistre.
+
+</Exemple>
+
+Pour `write_summary`, le cas limite est la liste vide : le bilan doit annoncer 0 transfert et 0 FCFA.
+
+Écris aussi `encoding="utf-8"` dans le test, pas seulement dans le code. `write_text` ouvre le fichier en mode texte[^python-pathlib], comme `open`. Avec Python 3.14, `open` sans `encoding` choisit un encodage qui dépend du système[^python-open]. Le test pourrait alors réussir sur ton PC et échouer sur un autre.
+
+Remarque enfin le `match="sept mille"`. Sans lui, n'importe quelle `ValueError` suffirait. Or l'erreur d'encodage `UnicodeDecodeError` est aussi une sorte de `ValueError`[^python-exceptions]. Avec un fichier mal encodé, le test serait vert, alors que le montant n'a jamais été lu.
+
+<Erreur titre="No such file or directory: 'day.csv'">
+
+**Symptôme :** le test a créé son fichier, mais la fonction ne le trouve pas. Sortie relevée le 27 décembre 2026 :
+
+```text
+E       FileNotFoundError: [Errno 2] No such file or directory: 'day.csv'
+```
+
+**Cause :** le test appelle `read_transfers("day.csv")`. Ce chemin relatif part du dossier où tu as lancé pytest. `tmp_path` ne change pas ce dossier : il te donne seulement une adresse.
+
+**Correction :** donne le chemin complet, `read_transfers(tmp_path / "day.csv")`. Regarde le message : un nom seul, sans `/tmp/…` devant, montre que `tmp_path` a été oublié.
+
+</Erreur>
+
+<Erreur titre="Le test est vert, mais un fichier apparaît dans ton dossier">
+
+**Symptôme :** après `python -m pytest`, `ls` montre un `summary.txt` que tu n'as pas créé.
+
+**Cause :** le test écrit dans `Path("summary.txt")`. Le fichier tombe dans ton dossier de travail et y reste. S'il y avait un vrai `summary.txt`, il est écrasé.
+
+**Correction :** écris `path = tmp_path / "summary.txt"`. Ouvre ensuite le fichier en trop, et supprime-le seulement s'il vient du test. Si le chemin est écrit dans la fonction elle-même, fais-en d'abord un paramètre.
+
+</Erreur>
+
+<MiniExercice id="tester-fichiers-1">
+
+Un fichier de tests contient la fixture `day_file` vue plus haut, puis ces trois tests. Sans rien lancer, dis lesquels réussissent.
+
+{/* ne pas exécuter : extrait d'un fichier de tests, à lire */}
+
+```python
+def test_a(day_file):
+    day_file.write_text("client,amount\n", encoding="utf-8")
+    assert read_transfers(day_file) == []
+
+
+def test_b(day_file):
+    assert len(read_transfers(day_file)) == 1
+
+
+def test_c(day_file, tmp_path):
+    assert day_file == tmp_path / "day.csv"
+```
+
+<Solution>
+
+**Les trois réussissent.**
+
+- `test_a` vide son fichier : il ne reste que l'en-tête, donc la liste est vide.
+- `test_b` reçoit un autre dossier, et la fixture y écrit un fichier neuf. Le changement de `test_a` ne l'atteint pas.
+- `test_c` demande `day_file` et `tmp_path`. Pendant un même test, une fixture n'est exécutée qu'une fois (leçon 1.6). La fixture et le test parlent donc du même dossier.
+
+Retiens la différence : un même dossier **dans** un test, un dossier neuf **entre** deux tests.
+
+Pour vérifier, mets la fixture et les trois tests dans `test_day_file.py`. Ajoute tout en haut `import pytest` et `from transfers_file import read_transfers`. Lance `python -m pytest test_day_file.py` : pytest affiche `3 passed`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="tester-fichiers-2">
+
+Mireille note les transferts refusés dans un fichier. Chaque refus ajoute une ligne, sans effacer les précédentes. Crée `refusals.py` :
+
+{/* ne pas exécuter : écrit dans le dossier courant, à corriger par l'apprenant */}
+
+```python title="refusals.py"
+"""Liste des transferts refusés au guichet."""
+
+
+def log_refusal(client, amount):
+    """Ajoute une ligne à la fin du fichier des refus."""
+    with open("refusals.txt", "a", encoding="utf-8") as file:
+        file.write(f"{client};{amount}\n")
+```
+
+Rends cette fonction testable. Puis écris dans `test_refusals.py` un test qui prouve que le deuxième refus n'efface pas le premier.
+
+<Solution>
+
+Le chemin est écrit dans la fonction : il devient un paramètre.
+
+{/* ne pas exécuter : module importé par le test ci-dessous */}
+
+```python title="refusals.py (corrigé)"
+"""Liste des transferts refusés au guichet."""
+
+
+def log_refusal(path, client, amount):
+    """Ajoute une ligne à la fin du fichier des refus."""
+    with open(path, "a", encoding="utf-8") as file:
+        file.write(f"{client};{amount}\n")
+```
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_refusals.py"
+from refusals import log_refusal
+
+
+def test_second_refusal_keeps_the_first(tmp_path):
+    path = tmp_path / "refusals.txt"
+
+    log_refusal(path, "Moussa", 400)
+    log_refusal(path, "Clarisse", 600_000)
+
+    text = path.read_text(encoding="utf-8")
+    assert text == "Moussa;400\nClarisse;600000\n"
+```
+
+`python -m pytest test_refusals.py` affiche `1 passed`. Il faut **deux** appels : avec un seul, le test ne verrait pas l'effacement. Vérifie-le : remplace `"a"` par `"w"` dans `refusals.py`. Le test devient rouge, car il ne reste que la ligne de Clarisse. Remets `"a"`.
+
+Tu as gardé une valeur par défaut, `path="refusals.txt"`, en dernier paramètre ? La fonction est testable aussi. Mais un test qui oublie le chemin écrirait dans le vrai fichier, sans aucun message. Un paramètre obligatoire évite ce piège.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une fonction qui lit ou écrit un fichier reçoit son chemin en paramètre. Le test peut alors lui donner le sien.
+- `tmp_path` est une fixture de pytest : un dossier neuf pour chaque test, sous la forme d'un objet `Path`.
+- Pour une lecture, le test écrit le fichier, puis appelle la fonction. Pour une écriture, il appelle la fonction, puis relit le fichier.
+- Teste aussi l'en-tête seul, l'accent, le fichier absent et la valeur illisible.
+- pytest garde les dossiers des trois derniers lancements : tu peux ouvrir le fichier après un échec.
+
+</Notion>
+
+[^pytest-tmp-path]: pytest, [« How to use temporary directories and files in tests »](https://docs.pytest.org/en/9.0.x/how-to/tmp_path.html) (anglais), consultée le 27 décembre 2026.
+[^python-csv]: Python Software Foundation, [« csv — CSV File Reading and Writing »](https://docs.python.org/3.14/library/csv.html) (anglais), consultée le 27 décembre 2026.
+[^python-exceptions]: Python Software Foundation, [« Built-in Exceptions »](https://docs.python.org/3.14/library/exceptions.html) (anglais), consultée le 27 décembre 2026.
+[^python-pathlib]: Python Software Foundation, [« pathlib — Object-oriented filesystem paths »](https://docs.python.org/3.14/library/pathlib.html) (anglais), consultée le 27 décembre 2026.
+[^python-open]: Python Software Foundation, [« Built-in Functions »](https://docs.python.org/3.14/library/functions.html) (anglais), consultée le 27 décembre 2026.

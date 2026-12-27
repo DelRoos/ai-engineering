@@ -1,0 +1,468 @@
+<Notion id="organiser-tests" titre="Organiser ses tests">
+
+Au début, Mireille avait trois tests dans un seul fichier, `test_all.py`. Elle en a maintenant quarante. Les frais, la lecture des fichiers et le bilan du soir y sont mélangés.
+
+Ce matin, elle modifie la grille de frais. Où sont les tests des frais ? Un peu partout. Le cas de 500 FCFA est-il déjà vérifié ? Elle fait défiler tout le fichier pour le savoir. Et quand un test devient rouge, le rapport dit seulement `test_all.py` : rien n'indique quelle partie du code est touchée.
+
+Les tests sont bons, mais mal rangés. Peu à peu, l'équipe en écrit moins, ou écrit deux fois le même. Voyons comment les ranger.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-organiser-tests
+cd ~/frais-organiser-tests
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Le projet a trois modules, tous à la racine. Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+`transfers_file.py` est le même qu'en leçon 2.2 :
+
+```python title="transfers_file.py"
+"""Lecture et écriture des transferts d'une journée."""
+
+import csv
+
+
+def read_transfers(path):
+    """Lit un fichier CSV et renvoie la liste des transferts."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            amount = int(row["amount"])
+            transfers.append({"client": row["client"], "amount": amount})
+    return transfers
+
+
+def write_summary(path, transfers):
+    """Écrit le nombre de transferts et leur total."""
+    total = sum(transfer["amount"] for transfer in transfers)
+    text = f"Transferts : {len(transfers)}\nTotal : {total} FCFA\n"
+    path.write_text(text, encoding="utf-8")
+```
+
+Le troisième est nouveau. Il se sert des deux autres :
+
+{/* ne pas exécuter : importe fees.py et transfers_file.py, absents quand le bloc tourne seul */}
+
+```python title="day_report.py"
+"""Bilan des frais d'une journée."""
+
+from fees import compute_fee
+from transfers_file import read_transfers
+
+
+def total_day_fees(path):
+    """Renvoie la somme des frais des transferts du fichier."""
+    transfers = read_transfers(path)
+    return sum(compute_fee(transfer["amount"]) for transfer in transfers)
+```
+
+### Un module, un fichier de tests
+
+L'idée est de rendre l'emplacement prévisible. Tu ne dois pas chercher un test : le nom du module te dit où il est.
+
+1. Les tests vont dans un dossier à part, `tests/`. C'est souvent une bonne idée[^pytest-pratiques] : le code du guichet reste seul à la racine.
+2. Chaque module a son fichier, nommé `test_` suivi du nom du module. Les tests de `fees.py` sont dans `tests/test_fees.py`.
+3. Dans un fichier, garde toujours le même ordre : cas normaux, cas limites, erreurs. Un cas oublié se voit alors d'un coup d'œil.
+4. Ce que plusieurs fichiers partagent va dans `tests/conftest.py` (leçon 1.7).
+
+![Schéma en deux colonnes. À gauche, la racine contient pytest.toml et trois modules : fees.py, transfers_file.py et day_report.py. À droite, le dossier tests/ contient conftest.py et trois fichiers de tests : test_fees.py, test_transfers_file.py et test_day_report.py. Une flèche pleine relie chaque fichier de tests au module qu'il vérifie. Deux flèches en pointillés montrent que day_report.py se sert de transfers_file.py et de fees.py.](./assets/organiser-tests-schema.svg)
+
+Pense aux casiers du guichet. Chaque agent a le sien, avec son nom dessus : personne n'ouvre tous les casiers pour trouver un reçu. L'image a une limite. Un reçu va dans un seul casier, alors qu'un test peut concerner plusieurs modules. Tu verras où le ranger.
+
+<Exemple titre="Exemple 1 : trois modules, trois fichiers de tests">
+
+Crée le dossier des tests :
+
+```bash
+mkdir tests
+```
+
+Le titre de chaque bloc donne l'emplacement du fichier. Commence par la donnée commune :
+
+{/* ne pas exécuter : fichier de fixtures, lu par pytest */}
+
+```python title="tests/conftest.py"
+"""Fixtures partagées par tous les tests."""
+
+import pytest
+
+
+@pytest.fixture
+def day_file(tmp_path):
+    """Un fichier de trois transferts."""
+    path = tmp_path / "day.csv"
+    path.write_text(
+        "client,amount\nBrice,20000\nFanta,7000\nNadia,1000\n",
+        encoding="utf-8",
+    )
+    return path
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_fees.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_usual_transfer():
+    assert compute_fee(20_000) == 220
+
+
+@pytest.mark.parametrize(
+    "amount, expected",
+    [(500, 50), (4_545, 50), (4_546, 51), (500_000, 5_500)],
+)
+def test_fee_at_limits(amount, expected):
+    assert compute_fee(amount) == expected
+
+
+@pytest.mark.parametrize("amount", [499, 500_001])
+def test_amount_out_of_range(amount):
+    with pytest.raises(ValueError, match="hors limites"):
+        compute_fee(amount)
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_transfers_file.py"
+import pytest
+
+from transfers_file import read_transfers
+
+
+def test_read_transfers(day_file):
+    transfers = read_transfers(day_file)
+    assert len(transfers) == 3
+    assert transfers[0] == {"client": "Brice", "amount": 20_000}
+
+
+def test_only_header_gives_empty_list(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\n", encoding="utf-8")
+    assert read_transfers(path) == []
+
+
+def test_unreadable_amount(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("client,amount\nBrice,sept mille\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="sept mille"):
+        read_transfers(path)
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_day_report.py"
+from day_report import total_day_fees
+
+
+def test_total_day_fees(day_file):
+    # 220 + 77 + 50
+    assert total_day_fees(day_file) == 347
+```
+
+Reste à la racine et lance tout :
+
+```bash
+python -m pytest
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 11 items
+
+tests/test_day_report.py .                                               [  9%]
+tests/test_fees.py .......                                               [ 72%]
+tests/test_transfers_file.py ...                                         [100%]
+
+============================== 11 passed in 0.05s ==============================
+```
+
+Chaque ligne porte maintenant le nom d'un module. Un `F` sur la deuxième ligne t'enverrait tout de suite vers `fees.py`. Et après une modification des frais, tu peux lancer `tests/test_fees.py` seul.
+
+</Exemple>
+
+Tu as déjà un gros fichier à découper ? Note d'abord le nombre de tests réussis. Déplace ensuite un groupe à la fois, avec ses `import`, et relance. Le nombre doit rester le même. S'il baisse, un test s'est perdu en route, ou deux fonctions portent le même nom.
+
+Donne aussi un nom unique à chaque fichier de tests, même dans deux sous-dossiers. Avec les réglages par défaut, c'est obligatoire[^pytest-pratiques]. Sinon, pytest s'arrête sur `import file mismatch`, comme en leçon 1.7.
+
+### Deux sortes de tests
+
+Regarde encore `test_day_report.py`. Il ne ressemble pas aux autres. `test_fees.py` vérifie une fonction seule : ce sont des tests unitaires. `test_day_report.py` fait travailler trois modules ensemble. C'est un **test d'intégration** (*integration test*) : il vérifie que des parties écrites séparément marchent une fois reliées[^fowler-integration].
+
+Le mot n'a pas le même sens dans toutes les équipes[^fowler-integration]. Certaines le réservent aux tests avec de vrais services et un réseau. Ici, il veut dire « plusieurs de nos modules ensemble ».
+
+Pourquoi en faut-il, si chaque module est déjà testé ? Parce qu'une erreur peut se cacher **entre** deux modules.
+
+<Exemple titre="Exemple 2 : chaque module est juste, l'ensemble est faux">
+
+Un collègue de Mireille préfère le mot `value`. Fais comme lui, en deux gestes :
+
+1. Dans `transfers_file.py`, à la ligne `transfers.append(…)`, remplace la clé `"amount":` par `"value":`. Ne touche pas à `row["amount"]`.
+2. Dans `tests/test_transfers_file.py`, remplace `"amount": 20_000` par `"value": 20_000`.
+
+Relance `python -m pytest`. Extraits de la sortie relevée le 27 décembre 2026 :
+
+```text
+tests/test_day_report.py F                                               [  9%]
+tests/test_fees.py .......                                               [ 72%]
+tests/test_transfers_file.py ...                                         [100%]
+…
+FAILED tests/test_day_report.py::test_total_day_fees - KeyError: 'amount'
+========================= 1 failed, 10 passed in 0.08s =========================
+```
+
+Les dix tests unitaires sont verts. Le calcul est juste, la lecture aussi. Mais `day_report.py` cherche encore la clé `"amount"`. Le bilan du soir serait donc en panne, et seul le test d'intégration le montre.
+
+Remets `"amount"` aux deux endroits et relance : tu retrouves `11 passed`.
+
+</Exemple>
+
+Alors, pourquoi ne pas écrire seulement des tests d'intégration ? Pour deux raisons.
+
+- **Ils disent moins bien où est l'erreur.** Si le total est faux, la faute peut être dans trois fichiers. Un test unitaire n'en désigne qu'un.
+- **Ils coûtent plus cher.** Il faut préparer un fichier, parfois davantage. Vérifier ainsi chaque limite de la grille demanderait un CSV par cas.
+
+La règle courante est donc d'écrire beaucoup de petits tests rapides. Plus un test couvre de code, moins il en faut[^vocke-pyramide]. Chez Google, un ordre de grandeur « très approximatif » est de 80 % de tests unitaires[^google-tests]. Ce n'est pas un quota à atteindre.
+
+En pratique, les limites 499 et 500 restent dans `test_fees.py`. `test_day_report.py` vérifie seulement ce que les autres ne peuvent pas voir : le lien entre les modules.
+
+### Des tests indépendants
+
+Un bon rangement suppose que chaque test peut tourner seul. Il ne doit pas compter sur l'ordre des tests[^google-tests], ni sur un fichier laissé par le précédent. Sinon, lancer un seul fichier donne un autre résultat que tout lancer.
+
+Ici, `day_file` crée un CSV neuf pour chaque test. En cas de doute, lance un fichier seul :
+
+```bash
+python -m pytest tests/test_day_report.py
+```
+
+Il affiche `1 passed` : le même résultat qu'en groupe.
+
+### Ce qu'il ne faut pas tester
+
+Quarante tests utiles valent mieux que cent. Chaque test se lit, se corrige et prend du temps. N'en écris pas pour :
+
+- **une bibliothèque.** `csv.DictReader` a déjà ses propres tests. Vérifie ta fonction `read_transfers`, pas la lecture des CSV par Python ;
+- **du code sans calcul ni condition.** Un test `assert MIN_FEE == 50` recopie le code, sans rien vérifier[^vocke-pyramide] ;
+- **un détail interne.** Ne vérifie pas que `total_day_fees` appelle `sum`. Avec une boucle à la place, le total serait le même, mais le test deviendrait rouge. Vérifie le résultat visible[^vocke-pyramide].
+
+### Écrire les réglages une fois : `pytest.toml`
+
+Le rangement est fait. Il reste à dire à pytest où il se trouve. La leçon 2.5 a présenté `pytest.toml`, le fichier de réglages placé à la racine. Trois lignes de plus le rendent très utile.
+
+<Exemple titre="Exemple 3 : trois réglages et un test long">
+
+Mireille a laissé un brouillon à la racine. Il est faux : pour 3 000 FCFA, elle a oublié le minimum de 50 FCFA. Crée-le :
+
+{/* ne pas exécuter : brouillon de test, lancé par pytest */}
+
+```python title="test_draft.py"
+from fees import compute_fee
+
+
+def test_draft():
+    assert compute_fee(3_000) == 33
+```
+
+`python -m pytest` affiche `1 failed, 11 passed` : pytest cherche dans tout le dossier. Crée maintenant ce fichier à la racine :
+
+```toml title="pytest.toml"
+[pytest]
+testpaths = ["tests"]
+addopts = ["-ra"]
+strict = true
+```
+
+- `testpaths` donne les dossiers où chercher les tests. Il sert quand tu lances la commande depuis la racine, sans nommer de fichier[^pytest-reference].
+- `addopts` ajoute des options à chaque lancement, comme si tu les tapais[^pytest-reference]. Ici, `-ra` donne la raison des tests sautés (leçon 2.5).
+- `strict = true` active le mode strict, nouveau dans pytest 9.0[^pytest-pratiques].
+
+Le mode strict transforme quatre oublis discrets en erreurs[^pytest-reference]. Tu en connais deux : le marqueur non déclaré, et le test `xfail` qui réussit. Les deux autres sont un réglage mal écrit dans `pytest.toml`, et deux cas de `parametrize` avec le même identifiant.
+
+Une version future de pytest pourra ajouter d'autres contrôles à ce mode. La documentation le conseille donc si la version de pytest est fixée[^pytest-pratiques]. C'est le cas dans cette formation.
+
+Ajoute enfin un test plus long **à la fin** de `tests/test_fees.py`. Il vérifie que les frais ne baissent jamais quand le montant monte :
+
+{/* ne pas exécuter : test à ajouter à tests/test_fees.py */}
+
+```python title="tests/test_fees.py (à ajouter à la fin)"
+def test_fee_never_decreases():
+    fees = [compute_fee(amount) for amount in range(500, 500_001)]
+    assert fees == sorted(fees)
+```
+
+Demande à pytest les cinq étapes les plus lentes[^pytest-reference] :
+
+```bash
+python -m pytest --durations=5
+```
+
+Extrait de la sortie relevée le 27 décembre 2026. Tes durées seront différentes.
+
+```text
+testpaths: tests
+…
+collected 12 items
+…
+============================= slowest 5 durations ==============================
+0.18s call     tests/test_fees.py::test_fee_never_decreases
+0.01s setup    tests/test_day_report.py::test_total_day_fees
+
+(3 durations < 0.005s hidden.  Use -vv to show these durations.)
+============================== 12 passed in 0.25s ==============================
+```
+
+Le brouillon n'est plus lancé : 12 tests, tous dans `tests/`. Attention, un bon test oublié à la racine ne tournerait plus non plus. Supprime donc `test_draft.py`, ou corrige-le et range-le dans `tests/test_fees.py`.
+
+Lis ensuite les durées. `call` est le test lui-même, et `setup` sa préparation par les fixtures. Un seul test prend presque tout le temps.
+
+</Exemple>
+
+Que faire d'un test lent ? S'il gêne ton travail, marque-le `slow` et écarte-le avec `-m "not slow"` (leçon 2.5). Déclare alors `slow` dans `markers`, car le mode strict l'exige. Ici, 0,18 seconde ne gêne personne : garde-le tel quel.
+
+<Erreur titre="No module named 'fees'">
+
+**Symptôme :** tout était vert, et pytest ne trouve plus ton code. Extrait relevé le 27 décembre 2026 :
+
+```text
+E   ModuleNotFoundError: No module named 'fees'
+```
+
+**Cause :** tu as lancé la commande depuis `tests/`. `python -m pytest` ajoute le dossier **courant** aux endroits où Python cherche les modules[^pytest-imports]. Or `fees.py` est un étage plus haut. `pytest.toml` n'y change rien, même si pytest le trouve.
+
+**Correction :** remonte avec `cd ..`, vérifie avec `ls` que tu vois `fees.py`, puis relance.
+
+</Erreur>
+
+<Erreur titre="Unknown config option: testpath">
+
+**Symptôme :** aucun test ne tourne. Extrait relevé le 27 décembre 2026 :
+
+```text
+ERROR: Unknown config option: testpath
+```
+
+**Cause :** il manque le `s` de `testpaths`. Le mode strict arrête tout. Sans lui, pytest donne un simple avertissement et relance le brouillon.
+
+**Correction :** corrige le nom dans `pytest.toml`. Si c'est le nom du **dossier** qui est faux, comme `["test"]`, tu n'as qu'un avertissement : `No files were found in testpaths`. pytest cherche alors partout.
+
+</Erreur>
+
+<MiniExercice id="organiser-tests-1">
+
+Mireille propose cinq tests. Pour chacun, donne le fichier où tu le rangerais, ou dis de ne pas l'écrire.
+
+1. Un transfert de 7 000 FCFA coûte 77 FCFA.
+2. Un fichier avec deux transferts de 500 FCFA donne 100 FCFA de frais dans le bilan.
+3. `int("7000")` renvoie bien 7 000.
+4. Le nom « Aïcha » garde son accent après la lecture du CSV.
+5. `compute_fee` utilise une variable nommée `fee`.
+
+Lequel est un test d'intégration ?
+
+<Solution>
+
+1. `tests/test_fees.py` : le calcul seul est en jeu.
+2. `tests/test_day_report.py`. C'est le test d'intégration : il faut lire le fichier **et** calculer les frais.
+3. À ne pas écrire : `int` appartient à Python.
+4. `tests/test_transfers_file.py` : seule la lecture est en jeu.
+5. À ne pas écrire : c'est un détail interne. Renommer la variable ne change rien pour le client.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="organiser-tests-2">
+
+Une cliente demande combien elle a payé de frais aujourd'hui. Crée ce module à la racine :
+
+{/* ne pas exécuter : importe fees.py et transfers_file.py, absents quand le bloc tourne seul */}
+
+```python title="client_report.py"
+"""Frais payés par un client dans la journée."""
+
+from fees import compute_fee
+from transfers_file import read_transfers
+
+
+def client_fees(path, client):
+    """Renvoie la somme des frais d'un seul client."""
+    total = 0
+    for transfer in read_transfers(path):
+        if transfer["client"] == client:
+            total += compute_fee(transfer["amount"])
+    return total
+```
+
+1. Crée son fichier de tests, au bon endroit et avec le bon nom.
+2. Écris deux tests : les frais de Fanta, et ceux d'un client absent du fichier. N'écris aucun CSV.
+3. Prévois le nombre total de tests, puis lance tout.
+
+<Solution>
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_client_report.py"
+from client_report import client_fees
+
+
+def test_fees_of_one_client(day_file):
+    assert client_fees(day_file, "Fanta") == 77
+
+
+def test_unknown_client_pays_nothing(day_file):
+    assert client_fees(day_file, "Moussa") == 0
+```
+
+Tu lis `14 passed` : les 12 tests de l'exemple 3, plus deux. Si tu as rangé le brouillon corrigé dans `tests/`, tu en as 15.
+
+Le CSV vient de `day_file`, dans `tests/conftest.py`, sans import. Ce sont deux tests d'intégration, car ils traversent trois modules. Inutile d'y vérifier 499 ou 500 FCFA : `test_fees.py` le fait déjà.
+
+Pour voir ces tests échouer, remplace la condition du `if` par `True`. Les deux deviennent rouges, car tout le monde paie 347. Remets la condition.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Range les tests dans `tests/`, avec un fichier `test_<module>.py` par module.
+- Écris beaucoup de tests unitaires, et quelques tests d'intégration pour vérifier le lien entre les modules.
+- Chaque test doit réussir seul, dans n'importe quel ordre.
+- Ne teste ni une bibliothèque, ni un détail interne.
+- `pytest.toml` garde tes réglages : `testpaths`, `addopts`, `strict`. Lance la commande depuis la racine.
+
+</Notion>
+
+[^pytest-pratiques]: pytest, [« Good Integration Practices »](https://docs.pytest.org/en/9.0.x/explanation/goodpractices.html) (anglais), consultée le 27 décembre 2026.
+[^fowler-integration]: Martin Fowler, [« Integration Test »](https://martinfowler.com/bliki/IntegrationTest.html) (anglais), consultée le 27 décembre 2026.
+[^vocke-pyramide]: Ham Vocke, [« The Practical Test Pyramid »](https://martinfowler.com/articles/practical-test-pyramid.html) (anglais), consultée le 27 décembre 2026.
+[^google-tests]: Google, [« Software Engineering at Google », chapitre 11](https://abseil.io/resources/swe-book/html/ch11.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-reference]: pytest, [« API Reference »](https://docs.pytest.org/en/9.0.x/reference/reference.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-imports]: pytest, [« pytest import mechanisms and sys.path/PYTHONPATH »](https://docs.pytest.org/en/9.0.x/explanation/pythonpath.html) (anglais), consultée le 27 décembre 2026.

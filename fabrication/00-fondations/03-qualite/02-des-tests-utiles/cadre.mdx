@@ -1,0 +1,172 @@
+---
+id: "0.3"
+chapitre: 2
+titre: "Des tests utiles"
+parcours: "00-fondations"
+objectifs: [O1, O2]
+prerequis: ["0.1", "0.2"]
+statut: relu
+version: 1
+mise_a_jour: 2026-12-27
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O1** — Écrire des tests pytest qui couvrent les cas normaux, les cas limites et les erreurs. Tu sais aussi tester un code qui lit des fichiers, affiche du texte ou dépend de la date.
+- **O2** — Mesurer la couverture de tests d'un module, et dire ce qu'elle ne prouve pas.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le chapitre 1 de ce module : tu écris et tu lances des tests, avec `pytest.raises`, des fixtures et `parametrize`.
+- Le module 0.1 : tu lis et tu écris des fichiers, dont le CSV. Tu connais `pathlib`, les dates et les docstrings.
+- Le `.venv` de la formation, créé au module 0.0. La leçon 2.1 y ajoute un petit outil, `pytest-cov` : environ 290 Ko, une seule fois.
+
+</Prerequis>
+
+<Pourquoi>
+
+Les tests de Mireille passent tous. Pourtant, une question la gêne : quelles parties du code ne sont jamais testées ? Et son programme ne fait plus seulement des calculs. Il lit le fichier de la journée, affiche un message au guichet, et change ses frais le dimanche. Comment tester tout cela, sans vrai fichier et sans attendre dimanche ?
+
+Ce chapitre répond en huit leçons :
+
+- leçon 2.1 : trouver les lignes qu'aucun test ne lance ;
+- leçons 2.2 et 2.3 : tester un code qui lit des fichiers, puis un code qui affiche du texte ;
+- leçon 2.4 : remplacer la date du jour pendant un test ;
+- leçon 2.5 : mettre à part un test lent, ou un bug connu ;
+- leçon 2.6 : vérifier les exemples écrits dans la documentation du code ;
+- leçon 2.7 : ranger tes tests quand ils deviennent nombreux ;
+- leçon 2.8 : écrire le test avant le code.
+
+Avance d'une ou deux leçons par séance. Chaque ligne de cette liste est un bon endroit pour t'arrêter.
+
+Dans les cinq exercices, tu écris encore des tests, jugés sur un code juste et sur des codes faux. Dans le dernier, tu écris les tests, puis le code.
+
+</Pourquoi>
+
+<Note>
+
+**Les règles sont inventées.** C'est toujours la grille du chapitre 1 : 1,1 % du montant, arrondi au FCFA supérieur, avec 50 FCFA au minimum. Le programme accepte de 500 à 500 000 FCFA. La promotion du dimanche et la fidélité sont inventées aussi.
+
+**Un dossier par leçon.** Chaque leçon crée son dossier et redonne ses fichiers. Si `fees.py` change, la leçon le dit juste avant le code.
+
+**Les sorties montrées.** Elles ont été relevées le 27 décembre 2026 avec Python 3.14 et pytest 9.0.3, sur un Mac. Chez toi, les durées et les chemins seront différents.
+
+**Une ligne de plus.** Après la leçon 2.1, l'en-tête de pytest contient `plugins: cov-7.1.0`. C'est normal.
+
+</Note>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="100 % de couverture, mais le résultat est faux">
+
+**Symptôme :** Le tableau affiche 100 %, tous les tests sont verts, et un client signale quand même une erreur.
+
+**Cause :** La couverture dit qu'une ligne a été lancée. Elle ne dit pas que son résultat est juste, ni que tous les cas ont été essayés.
+
+**Correction :** Relis la règle, trouve le cas qui manque et écris un test avec un résultat calculé à la main. Garde la couverture pour trouver les oublis.
+
+**À relire :**
+
+- la leçon 2.1 « Mesurer la couverture de tests » (exemple 2).
+
+</Erreur>
+
+<Erreur titre="Un test est vert chez toi, et rouge un autre jour ou sur un autre PC">
+
+**Symptôme :** Tu n'as rien changé, mais le résultat du test change.
+
+**Cause :** Le test dépend d'une chose que tu ne contrôles pas. Par exemple : la date du jour, une variable d'environnement, un vrai fichier.
+
+**Correction :** Donne-lui sa propre donnée : `tmp_path` pour un fichier, `monkeypatch` ou un paramètre pour la date.
+
+**À relire :**
+
+- la leçon 2.2 « Tester du code qui lit des fichiers » ;
+- la leçon 2.4 « Remplacer une dépendance pendant un test » (exemple 1).
+
+</Erreur>
+
+<Erreur titre="Le remplacement ne change rien">
+
+**Symptôme :** Tu as écrit `monkeypatch.setattr(…)`, mais le code testé utilise toujours la vraie fonction.
+
+**Cause :** Tu as remplacé le nom dans le module où il est défini. Le code testé, lui, en a sa propre copie, créée par `from … import …`.
+
+**Correction :** Remplace le nom dans le module qui l'utilise.
+
+**À relire :**
+
+- la leçon 2.4 « Remplacer une dépendance pendant un test » (la première erreur).
+
+</Erreur>
+
+<Erreur titre="Le texte affiché est vide, ou différent d'un seul signe">
+
+**Symptôme :** `readouterr()` donne `''`, ou la comparaison échoue alors que les deux textes se ressemblent.
+
+**Cause :** Tu as déjà lu ce texte : une lecture vide la capture. Ou bien il te manque le `\n` que `print` ajoute à la fin.
+
+**Correction :** Lis une seule fois, dans une variable, puis fais tous tes `assert`. Ajoute le `\n` attendu.
+
+**À relire :**
+
+- la leçon 2.3 « Tester ce qu'un programme affiche ».
+
+</Erreur>
+
+<Erreur titre="Tout est vert, mais des tests n'ont pas tourné">
+
+**Symptôme :** Le bilan contient `skipped`, `xfailed`, `xpassed` ou `deselected`.
+
+**Cause :** Un marqueur saute ces tests, accepte leur échec, ou les écarte.
+
+**Correction :** Lance `python -m pytest -ra` et lis chaque raison. Un `skip` ne sert jamais à cacher un test rouge.
+
+**À relire :**
+
+- la leçon 2.5 « Marquer, sauter et accepter un échec : mark, skip, xfail ».
+
+</Erreur>
+
+<Resume>
+
+- `python -m pytest --cov=fees --cov-report=term-missing` donne la part du code lancée par les tests, et les lignes oubliées. 100 % ne prouve pas que le code est juste.
+- `--cov-branch` compte aussi les chemins d'un `if`.
+- `tmp_path` donne à chaque test un dossier neuf. Ta fonction reçoit le chemin du fichier, au lieu de le garder écrit dans son code.
+- `capsys.readouterr()` donne le texte affiché (`.out`) et les messages d'erreur (`.err`). Sépare le calcul de l'affichage pour avoir moins de texte à tester.
+- `monkeypatch` remplace une fonction ou une variable d'environnement pendant un test, puis remet tout en place. Remplace le nom là où il est utilisé.
+- `skip` ne lance pas un test, `xfail` accepte un échec connu. Écris toujours la raison.
+- Tes propres marqueurs se déclarent dans `pytest.toml`. `-m "not slow"` écarte les tests lents.
+- doctest vérifie les exemples `>>>` d'une docstring, en comparant du texte.
+- Range les tests dans `tests/`, avec un fichier par module. Écris beaucoup de tests rapides, et quelques tests qui vérifient l'ensemble.
+- En TDD, tu écris un test qui échoue, puis le code qui le fait réussir, puis tu ranges le code.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **`capsys`** | — | Fixture fournie par pytest qui donne au test le texte affiché sur `stdout` et `stderr`, à lire avec `capsys.readouterr()` | « kap-sis » |
+| **couverture des branches** | *branch coverage* | Mesure qui compte aussi les chemins possibles après chaque condition (`if` vrai, `if` faux), et pas seulement les lignes. Rien à voir avec une branche Git | — |
+| **coverage** | couverture de tests, *test coverage*, *code coverage* | Part du code exécutée pendant les tests, en pourcentage ; elle montre les lignes oubliées, sans prouver que le résultat des autres est juste | « keu-veu-ridj » |
+| **doctest** | — | Module de Python qui lance les exemples écrits après `>>>` dans les docstrings et compare ce qui s'affiche au texte attendu ; aussi, un de ces exemples | « dok-test » |
+| **marqueur (de test)** | *marker*, *mark* | Étiquette `@pytest.mark.nom` posée au-dessus d'un test, qui dit à pytest comment le traiter ou sert à le choisir avec `-m`. À ne pas confondre avec un marqueur de conflit de Git | — |
+| **mock** | double de test, *test double* | Remplaçant d'un vrai morceau du programme, utilisé seulement pendant un test, qui donne une réponse choisie. Au sens strict, un mock vérifie aussi les appels reçus | « mok » |
+| **`monkeypatch`** | — | Fixture fournie par pytest qui remplace une fonction, un attribut ou une variable d'environnement pendant un test, puis annule le changement | « monn-ki-patch » |
+| **pytest-cov** | — | Plugin de pytest qui mesure la couverture avec l'outil `coverage`, grâce à l'option `--cov` | « paï-test kov » |
+| **refactoring** | refactoriser, *refactor* | Modification de l'intérieur d'un code pour le rendre plus facile à lire et à changer, sans modifier ce qu'il fait vu de l'extérieur | « ri-fak-to-ring » |
+| **`skip`** | sauter un test | Marqueur de pytest qui empêche de lancer un test ; `skipif` le fait seulement si une condition est vraie | « skip » |
+| **TDD** | *test-driven development*, développement piloté par les tests | Façon de programmer qui part d'une liste de cas, puis avance un test à la fois : écrire un test qui échoue, le faire réussir, ranger le code | « té-dé-dé » |
+| **test d'intégration** | *integration test* | Test qui vérifie que plusieurs parties du code, écrites séparément, marchent une fois reliées ; certaines équipes le réservent aux tests avec de vrais services | — |
+| **`tmp_path`** | *temporary path* | Fixture fournie par pytest qui donne à chaque test un dossier temporaire neuf, sous la forme d'un objet `pathlib.Path` | « tèmp pass » |
+| **`xfail`** | échec attendu (*expected failure*) | Marqueur de pytest pour un test qui doit échouer pour l'instant, par exemple à cause d'un bug connu ; le test est lancé quand même | « ex-féïl » |
+
+</Vocabulaire>

@@ -1,0 +1,419 @@
+<Notion id="monkeypatch" titre="Remplacer une dépendance pendant un test">
+
+Le service de Yaoundé lance une promotion, inventée pour ce cours. Le dimanche, chaque client paie la moitié de ses frais habituels. Mireille écrit la fonction et son test. Tout est vert du lundi au samedi. Le dimanche, le même test devient rouge, alors que personne n'a touché au code.
+
+Le résultat ne dépend pas seulement du montant. Il dépend aussi du **jour** où le test est lancé. Comment tester un dimanche quand on est mardi ?
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-monkeypatch
+cd ~/frais-monkeypatch
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Puis crée `promo.py`, dans le même dossier :
+
+{/* ne pas exécuter : importe fees.py, créé juste au-dessus */}
+```python title="promo.py"
+"""Frais avec la promotion du dimanche (inventée)."""
+
+from datetime import date
+
+from fees import compute_fee
+
+
+def get_today():
+    """Renvoie la date du jour, lue sur le PC."""
+    return date.today()
+
+
+def compute_promo_fee(amount):
+    """Renvoie les frais, divisés par deux le dimanche."""
+    fee = compute_fee(amount)
+    # weekday() : 0 pour lundi, 6 pour dimanche
+    if get_today().weekday() == 6:
+        fee = fee // 2
+    return fee
+```
+
+La méthode `weekday()` donne le numéro du jour de la semaine, de 0 pour lundi à 6 pour dimanche[^python-datetime]. Remarque aussi que Mireille a mis la lecture de la date dans une petite fonction à part, `get_today`. Ce choix va beaucoup nous aider.
+
+<Exemple titre="Exemple 1 : un test qui dépend du jour">
+
+Pour 20 000 FCFA, les frais habituels sont de 220 FCFA. Crée `test_promo.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_promo.py"
+from promo import compute_promo_fee
+
+
+def test_normal_fee():
+    assert compute_promo_fee(20_000) == 220
+```
+
+```bash
+python -m pytest
+```
+
+Voici un extrait relevé le 27 décembre 2026, un **dimanche** :
+
+```text
+collected 1 item
+
+test_promo.py F                                                          [100%]
+
+=================================== FAILURES ===================================
+_______________________________ test_normal_fee ________________________________
+
+    def test_normal_fee():
+>       assert compute_promo_fee(20_000) == 220
+E       assert 110 == 220
+E        +  where 110 = compute_promo_fee(20000)
+
+test_promo.py:5: AssertionError
+```
+
+Chez toi, le test est rouge si tu le lances un dimanche. Les autres jours, il est vert : c'est normal, continue. Le problème est là, même si tu ne le vois pas aujourd'hui.
+
+</Exemple>
+
+Remplacer 220 par 110 ne répare rien : le test serait alors rouge les six autres jours. Le code est juste. C'est le test qui ne contrôle pas tout ce dont le résultat dépend.
+
+### L'idée : décider du jour, le temps du test
+
+Une fonction a besoin de certaines choses pour donner son résultat. Chacune est une **dépendance** (*dependency*). Au module 0.0, ce mot désignait un paquet à installer. Ici, le sens est plus large : `compute_promo_fee` dépend de `get_today`, qui dépend de l'horloge du PC.
+
+Tu ne vas pas changer l'heure de ton PC. Tu vas remplacer `get_today`, seulement pendant le test, par une fonction qui répond toujours « dimanche 27 décembre 2026 ». Le reste du code ne change pas, et c'est lui que tu testes.
+
+Cette fonction de remplacement est un **mock** (en français : double de test, *test double*). On appelle double de test tout ce qui remplace un vrai morceau du programme pour un test. Certains auteurs réservent *mock* aux doubles qui vérifient aussi les appels reçus[^fowler-test-double]. Dans la doc de pytest, comme dans cette leçon, le mot s'emploie plus largement[^pytest-monkeypatch].
+
+Pense à la doublure d'un acteur, au cinéma. Elle prend sa place pour une scène, puis l'acteur revient. L'image a une limite. Une doublure imite l'acteur, alors que ton double n'imite pas un calendrier : il donne une seule réponse, choisie par toi.
+
+### Comment `monkeypatch` fait l'échange
+
+Dans `promo.py`, `get_today` est un **nom** attaché au module. Il désigne une fonction. À chaque appel, `compute_promo_fee` cherche ce nom dans `promo` et lance la fonction qu'il trouve. Si le nom désigne une autre fonction, c'est l'autre qui est lancée.
+
+pytest fournit une fixture pour faire cet échange : **`monkeypatch`**. Tu la demandes par le nom d'un paramètre, comme en leçon 1.6. Voici ce qui se passe :
+
+1. **Avant** : le nom `get_today` désigne la vraie fonction.
+2. **Pendant le test** : `monkeypatch.setattr` (*set attribute*) fait désigner ton double par ce nom. Il faut l'écrire **avant** l'appel que tu testes[^pytest-monkeypatch].
+3. **Après** : pytest annule le changement quand le test est fini[^pytest-monkeypatch]. Le test suivant retrouve la vraie fonction.
+
+![Schéma en trois étapes. 1, avant le test : le nom get_today désigne la vraie fonction, qui lit le jour du PC. 2, pendant le test : le nom get_today désigne le double, qui répond toujours dimanche 27. 3, après le test : le nom get_today désigne de nouveau la vraie fonction.](./assets/monkeypatch-schema.svg)
+
+La troisième étape compte beaucoup. Si tu écrivais toi-même `promo.get_today = …` dans le test, rien ne remettrait la vraie fonction. Dans le même lancement, les tests suivants resteraient bloqués sur ton dimanche.
+
+<Exemple titre="Exemple 2 : tester dimanche et lundi, n'importe quel jour">
+
+Remplace **tout** le contenu de `test_promo.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_promo.py"
+from datetime import date
+
+import promo
+
+
+def test_half_fee_on_sunday(monkeypatch):
+    monkeypatch.setattr(promo, "get_today", lambda: date(2026, 12, 27))
+    assert promo.compute_promo_fee(20_000) == 110
+
+
+def test_normal_fee_on_monday(monkeypatch):
+    monkeypatch.setattr(promo, "get_today", lambda: date(2026, 12, 28))
+    assert promo.compute_promo_fee(20_000) == 220
+```
+
+`setattr` reçoit trois choses : le module, le nom à remplacer entre guillemets, puis la fonction de remplacement. C'est pourquoi le fichier importe tout le module, avec `import promo`.
+
+Tu connais `lambda` depuis le module 0.1. Ici, rien n'est écrit entre `lambda` et les deux-points, car `get_today()` ne reçoit aucun argument. Le double doit accepter les mêmes arguments que la vraie fonction : ici, aucun.
+
+Enregistre et relance `python -m pytest`. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 2 items
+
+test_promo.py ..                                                         [100%]
+
+============================== 2 passed in 0.03s ===============================
+```
+
+Le test du lundi est vert, alors que ce relevé date d'un dimanche. Chaque test a choisi son jour.
+
+</Exemple>
+
+### Pourquoi ne pas remplacer `date.today` directement ?
+
+Ce serait logique, mais Python refuse. Ne tape pas cette ligne, lis seulement le résultat. `monkeypatch.setattr(date, "today", …)` donne ce message (relevé le 27 décembre 2026) :
+
+```text
+TypeError: cannot set 'today' attribute of immutable type 'datetime.date'
+```
+
+Si tu l'as essayée, pytest affiche aussi `ERROR at teardown` : il n'arrive pas non plus à annuler le changement. Retire la ligne, et tout redevient normal.
+
+`date` est un type fourni par Python, et ce message dit qu'on ne peut pas le modifier. Voilà l'intérêt de `get_today` : une petite fonction à toi, que tu peux échanger. Quand ton code lit l'heure, isole cette lecture de la même façon.
+
+### Souvent plus simple : un paramètre
+
+Avant de remplacer quoi que ce soit, pose-toi une question : la fonction pourrait-elle **recevoir** la date ? Avec `def compute_promo_fee(amount, day):`, le test n'aurait rien à remplacer. Ne tape pas cette ligne, compare-la seulement :
+
+{/* ne pas exécuter : variante à lire, avec un paramètre day */}
+```python
+assert compute_promo_fee(20_000, date(2026, 12, 27)) == 110
+```
+
+Si tu écris une fonction neuve, préfère un paramètre : tout ce dont elle dépend se voit alors dans ses parenthèses. Si la fonction est déjà appelée partout sans date, garde ses paramètres et utilise `monkeypatch`.
+
+<Exemple titre="Exemple 3 : choisir une variable d'environnement">
+
+Le même programme tourne à Yaoundé et à Garoua. Il lit le nom de l'agence dans une variable d'environnement, vue au module 0.1. Crée `agency.py` :
+
+{/* ne pas exécuter : module importé par le test qui suit */}
+```python title="agency.py"
+"""Agence où tourne le programme."""
+
+import os
+
+
+def get_agency():
+    """Renvoie l'agence, lue dans la variable AGENCY."""
+    return os.getenv("AGENCY", "Yaoundé")
+```
+
+Le résultat dépend cette fois des réglages du PC. `monkeypatch` a deux méthodes pour cela : `setenv` donne une valeur, `delenv` retire la variable[^pytest-monkeypatch]. Crée `test_agency.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_agency.py"
+from agency import get_agency
+
+
+def test_agency_from_variable(monkeypatch):
+    monkeypatch.setenv("AGENCY", "Garoua")
+    assert get_agency() == "Garoua"
+
+
+def test_default_agency(monkeypatch):
+    monkeypatch.delenv("AGENCY", raising=False)
+    assert get_agency() == "Yaoundé"
+```
+
+Lance `python -m pytest test_agency.py` : pytest affiche `2 passed`. Dans le second test, `raising=False` veut dire « pas d'erreur si la variable n'existe pas déjà ». Sans lui, `delenv` s'arrête sur `KeyError: 'AGENCY'` quand la variable est absente[^pytest-monkeypatch].
+
+Pourquoi retirer une variable que tu n'as pas ? Parce qu'un collègue l'a peut-être sur son PC. Le test doit donner le même résultat chez lui.
+
+</Exemple>
+
+### Répondre à `input` sans clavier
+
+Un test ne peut pas attendre que quelqu'un tape une réponse. Tu peux donc aussi remplacer `input`. Crée `test_ask.py`, qui réunit une fonction et son test pour faire court :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_ask.py"
+def ask_amount():
+    """Demande un montant au guichet."""
+    return int(input("Montant en FCFA : "))
+
+
+def test_ask_amount(monkeypatch):
+    monkeypatch.setattr("builtins.input", lambda message: "20000")
+    assert ask_amount() == 20_000
+```
+
+`python -m pytest test_ask.py` affiche `1 passed`, sans rien te demander. `builtins` est le module où Python range ses fonctions intégrées : tu l'as vu au module 0.1, avec `help(print)`. Ici, le module et le nom tiennent dans un seul texte, séparés par un point. Le double reçoit `message`, car `input` reçoit la question. Il renvoie du texte, comme le vrai `input`.
+
+N'étends pas cette idée à `open` ou à `compile`. La doc le déconseille, car cela peut casser pytest lui-même[^pytest-monkeypatch].
+
+### Ne remplace que le minimum
+
+Un double cache le vrai code. Tes deux tests ne disent donc rien sur la vraie fonction `get_today`. C'est acceptable, car elle tient en une ligne. C'est aussi pourquoi elle doit rester aussi courte.
+
+Remplace ce que tu ne contrôles pas : la date, l'heure, un réglage du PC, un service en ligne. Garde le vrai calcul. Si tu remplaces aussi `compute_fee`, un bug dans les frais ne fera plus échouer ce test.
+
+Python fournit aussi un module entier pour créer des mocks, `unittest.mock`[^python-mock]. Tu n'en as pas besoin ici.
+
+<Erreur titre="Le remplacement n'a aucun effet">
+
+**Symptôme :** Mireille ajoute `kiosk.py`, qui affiche un titre au guichet. Crée les deux fichiers :
+
+{/* ne pas exécuter : importe promo.py */}
+```python title="kiosk.py"
+"""Titre affiché au guichet."""
+
+from promo import get_today
+
+
+def build_title():
+    """Renvoie le titre du jour."""
+    return f"Guichet du {get_today().isoformat()}"
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_kiosk.py"
+from datetime import date
+
+import kiosk
+import promo
+
+
+def test_title(monkeypatch):
+    monkeypatch.setattr(promo, "get_today", lambda: date(2026, 12, 20))
+    assert kiosk.build_title() == "Guichet du 2026-12-20"
+```
+
+Lance `python -m pytest test_kiosk.py`. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+E       AssertionError: assert 'Guichet du 2026-12-27' == 'Guichet du 2026-12-20'
+```
+
+À gauche, tu verras la date de ton jour : la vraie fonction a répondu.
+
+**Cause :** `from promo import get_today` crée un **deuxième nom**, dans `kiosk`, qui désigne la même fonction. Tu as changé le nom de `promo`. Mais `build_title` cherche `get_today` dans `kiosk`, et ce nom-là désigne toujours la vraie fonction.
+
+**Correction :** remplace le nom là où il est **utilisé**, pas là où la fonction est écrite[^python-mock]. Écris `kiosk` à la place de `promo` dans `setattr`, puis retire `import promo`, devenu inutile. Le test passe.
+
+Pour trouver le bon module, ouvre le fichier du code testé et lis ses imports :
+
+- `from promo import get_today` dans `kiosk.py` : vise `kiosk` ;
+- `import promo`, puis `promo.get_today()` : vise `promo`.
+
+</Erreur>
+
+<Erreur titre="'datetime.date' object is not callable">
+
+**Symptôme :** le test s'arrête dans `promo.py`, sur la ligne qui appelle `get_today()` (sortie relevée le 27 décembre 2026) :
+
+```text
+E       TypeError: 'datetime.date' object is not callable
+```
+
+**Cause :** tu as donné une date à la place d'une fonction : `setattr(promo, "get_today", date(2026, 12, 27))`. Le code écrit `get_today()`, avec des parenthèses. Il essaie donc d'appeler une date.
+
+**Correction :** ajoute `lambda:` devant la date.
+
+Si tu lis plutôt `AttributeError: … has no attribute 'get_todai'`, le nom entre guillemets n'existe pas dans le module. Corrige la faute de frappe.
+
+</Erreur>
+
+<MiniExercice id="monkeypatch-1">
+
+Un collègue de Mireille propose ce test. Lis-le sans le lancer :
+
+{/* ne pas exécuter : test à lire, il ne prouve rien */}
+```python
+def test_half_fee_on_sunday(monkeypatch):
+    monkeypatch.setattr(promo, "compute_promo_fee", lambda amount: 110)
+    assert promo.compute_promo_fee(20_000) == 110
+```
+
+1. Est-il vert ou rouge ?
+2. Mireille écrit par erreur `fee // 1` au lieu de `fee // 2`. Ce test le voit-il ? Et celui de l'exemple 2 ?
+
+<Solution>
+
+1. Il est **vert**, tous les jours.
+2. Il ne voit **rien**. Il remplace la fonction qu'il devait tester : il vérifie seulement que son propre double renvoie 110. Le test de l'exemple 2 devient rouge, avec `assert 220 == 110`, car il lance le vrai calcul.
+
+La règle : remplace la dépendance, jamais la fonction testée.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="monkeypatch-2">
+
+Le guichet est ouvert de 8 h à 18 h. À 18 h pile, il est fermé. Crée ces deux fichiers :
+
+{/* ne pas exécuter : module importé par opening.py */}
+```python title="clock.py"
+"""Lecture de l'heure du PC."""
+
+from datetime import datetime
+
+
+def get_hour():
+    """Renvoie l'heure actuelle, de 0 à 23."""
+    return datetime.now().hour
+```
+
+{/* ne pas exécuter : importe clock.py */}
+```python title="opening.py"
+"""Horaires du guichet."""
+
+from clock import get_hour
+
+
+def is_open():
+    """Renvoie True si le guichet est ouvert."""
+    return 8 <= get_hour() < 18
+```
+
+Écris `test_opening.py`. Teste les quatre heures autour des limites, avec `parametrize` (leçon 1.8). Le test doit être vert à toute heure.
+
+<Solution>
+
+Les cas limites sont 7 et 8, puis 17 et 18.
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_opening.py"
+import pytest
+
+import opening
+
+
+@pytest.mark.parametrize(
+    "hour, expected",
+    [(7, False), (8, True), (17, True), (18, False)],
+)
+def test_is_open(monkeypatch, hour, expected):
+    monkeypatch.setattr(opening, "get_hour", lambda: hour)
+    assert opening.is_open() == expected
+```
+
+`python -m pytest test_opening.py` affiche `4 passed`. Le double renvoie `hour`, la valeur de la ligne en cours.
+
+Il fallait viser `opening`, et non `clock` : `opening.py` contient `from clock import get_hour`. Si tu as visé `clock`, la vraie heure est utilisée, et deux cas sur quatre sont rouges.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un test qui dépend du jour ou du PC peut changer de résultat sans que le code change.
+- Un mock (double de test) remplace une dépendance et donne la réponse que tu as choisie.
+- `monkeypatch.setattr(module, "nom", fonction)` fait l'échange, et pytest l'annule après le test.
+- Remplace le nom dans le module qui l'utilise, et donne une fonction, pas une valeur.
+- Ne remplace jamais ce que tu testes. Pour une fonction neuve, un paramètre est souvent plus simple.
+
+</Notion>
+
+[^python-datetime]: Python Software Foundation, [« datetime — Basic date and time types »](https://docs.python.org/3.14/library/datetime.html) (anglais), consultée le 27 décembre 2026.
+[^fowler-test-double]: Martin Fowler, [« Test Double »](https://martinfowler.com/bliki/TestDouble.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-monkeypatch]: pytest, [« How to monkeypatch/mock modules and environments »](https://docs.pytest.org/en/9.0.x/how-to/monkeypatch.html) (anglais), consultée le 27 décembre 2026.
+[^python-mock]: Python Software Foundation, [« unittest.mock — mock object library »](https://docs.python.org/3.14/library/unittest.mock.html) (anglais), consultée le 27 décembre 2026.
