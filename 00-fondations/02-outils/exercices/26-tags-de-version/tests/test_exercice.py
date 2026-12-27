@@ -115,3 +115,44 @@ def test_create_list_and_delete_tags(tmp_path):
         create_release_tag(repo_dir, "tag avec espace")
     with pytest.raises(ValueError):
         delete_local_tag(repo_dir, "inexistant")
+
+
+def _expect_value_error(why, function, *args, **kwargs):
+    """Appelle la fonction et vérifie qu'elle lève ValueError, avec un message clair sinon."""
+    try:
+        result = function(*args, **kwargs)
+    except ValueError:
+        return
+    except (AttributeError, TypeError, OSError) as error:
+        pytest.fail(
+            f"{function.__name__} doit lever ValueError, car {why}. "
+            f"Elle a levé {type(error).__name__} : {error}"
+        )
+    pytest.fail(f"{function.__name__} doit lever ValueError, car {why}. Obtenu : {result!r}")
+
+
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_nom_de_tag_vide_refuse(tmp_path, value):
+    # Un dossier .git vide suffit : la fonction doit refuser avant de lancer Git.
+    (tmp_path / ".git").mkdir()
+    why = f"le nom de tag {value!r} n'est pas une chaîne non vide"
+    _expect_value_error(why, create_release_tag, tmp_path, value)
+    _expect_value_error(why, delete_local_tag, tmp_path, value)
+
+
+def test_dossier_qui_n_est_pas_un_depot(tmp_path):
+    missing = tmp_path / "pas-un-depot"
+    why = "ce dossier n'est pas un dépôt Git"
+    _expect_value_error(why, create_release_tag, missing, "v1.0.0")
+    _expect_value_error(why, list_and_filter_tags, missing)
+    _expect_value_error(why, delete_local_tag, missing, "v1.0.0")
+
+
+@pytest.mark.parametrize("pattern", ["", "   "])
+def test_filtre_vide_refuse(tmp_path, pattern):
+    repo_dir = tmp_path / "filtre-vide"
+    repo_dir.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo_dir, check=True)
+    _expect_value_error(
+        f"le filtre {pattern!r} est vide", list_and_filter_tags, repo_dir, pattern=pattern
+    )

@@ -5,9 +5,9 @@ module: "0.2"
 objectifs: [O3]
 difficulte: 2
 type: exercice
-statut: brouillon
+statut: relu
 version: 1
-mise_a_jour: 2026-12-23
+mise_a_jour: 2026-12-27
 ---
 
 # README Markdown GFM pour la coopérative de Kara
@@ -16,7 +16,7 @@ mise_a_jour: 2026-12-23
 
 ## Contexte
 
-À Lomé, Koffi et Aïcha préparent la page d'accueil `README.md` du dépôt de la coopérative de karité de Kara. La présidente la lira sur GitHub. Pour éviter les erreurs classiques (titre sans espace après `#`, tableau collé sans ligne vide avant, image sans texte alternatif, chemin Windows `C:\...`, bloc de code sans langage), ils créent un validateur et un générateur de `README.md` GFM.
+À Lomé, Koffi et Aïcha préparent la page d'accueil `README.md` du dépôt de la coopérative de karité de Kara. La présidente la lira sur GitHub. Pour éviter les erreurs classiques (titre sans espace après `#`, tableau sans ligne séparateur, image sans texte alternatif, chemin Windows `C:\...`, bloc de code sans langage), ils créent un validateur et un générateur de `README.md` GFM. Ils ajoutent une règle de style : une ligne vide avant chaque tableau, comme le conseille la documentation de GitHub.
 
 ## Ce que tu dois faire
 
@@ -28,7 +28,7 @@ Analyse un document Markdown (lève `ValueError` si `markdown_text` est vide) en
 
 - `"has_h1"` : présence d'au moins un titre `# ` (espace obligatoire après `#`) ;
 - `"has_h2"` : présence d'au moins un titre `## ` ;
-- `"has_table"` : présence d'un tableau GFM (ligne d'en-tête avec `|`, suivie d'une ligne séparateur avec `---`, **précédée d'une ligne vide** ou en tout début de fichier) ;
+- `"has_table"` : présence d'un tableau GFM (ligne d'en-tête avec `|`, suivie d'une ligne séparateur avec `---`, **précédée d'une ligne vide** ou en tout début de fichier). La ligne vide est ici une règle de style : GitHub peut afficher le tableau sans elle, mais ta fonction doit alors renvoyer `False` ;
 - `"images"` : liste de `{"alt": ..., "url": ...}` ; `"missing_alt_images"` : nombre d'images dont `alt.strip() == ""` ;
 - `"links"` : liste de `{"text": ..., "url": ...}` (hors images) ;
 - `"code_blocks"` : liste des langages indiqués après les backticks/tildes d'ouverture (`""` si absent) ; `"unlabeled_code_blocks"` : nombre de blocs sans langage ;

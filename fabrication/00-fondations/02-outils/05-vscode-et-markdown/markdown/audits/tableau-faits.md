@@ -51,10 +51,10 @@ Pour chaque phrase sourcée : les deux faits de la source citée les plus proche
 | | |  | f5 | Pour créer un titre, ajoutez un à six # symboles avant le texte de votre titre. Le nombre d’utilisations # détermine le niveau hiérarchique et la taille de police du titre. | 17% |
 | 25 | ### Prévisualiser dans VS Code et lire sur GitHub VS Code gère les fichiers directement, sans aucune extension à installer. | `vscode-markdown` | f19 | VS Code supports Markdown files out of the box. You just start writing Markdown text, save the file with the .md extension and then you can toggle the visualization of the editor between the code and the preview of the … | 30% |
 | | |  | f21 | VS Code automatically synchronizes the Markdown editor and the preview panes. | 10% |
-| 26 | Tu rédiges ton texte, puis tu vérifies le rendu avec un raccourci : - (Windows et Linux) bascule l'onglet entre le code Markdown et la prévisualisation. | `vscode-markdown` | f19 | VS Code supports Markdown files out of the box. You just start writing Markdown text, save the file with the .md extension and then you can toggle the visualization of the editor between the code and the preview of the … | 50% |
-| | |  | f21 | VS Code automatically synchronizes the Markdown editor and the preview panes. | 29% |
-| 27 | - ( puis ) ouvre la prévisualisation côte à côte avec l'éditeur. | `vscode-markdown` | f20 | You can view the preview side-by-side (⌘K V (Windows, Linux Ctrl+K V)) with the file you are editing and see changes reflected in real-time as you edit. | 80% |
-| | |  | f21 | VS Code automatically synchronizes the Markdown editor and the preview panes. | 40% |
+| 26 | Tu rédiges ton texte, puis tu vérifies le rendu avec un raccourci : - sous Windows et Linux ( sur macOS) bascule l'onglet entre le code Markdown et la prévisualisation. | `vscode-markdown` | f19 | VS Code supports Markdown files out of the box. You just start writing Markdown text, save the file with the .md extension and then you can toggle the visualization of the editor between the code and the preview of the … | 44% |
+| | |  | f21 | VS Code automatically synchronizes the Markdown editor and the preview panes. | 25% |
+| 27 | - , puis , sous Windows et Linux ( , puis , sur macOS) ouvre la prévisualisation côte à côte avec l'éditeur. | `vscode-markdown` | f20 | You can view the preview side-by-side (⌘K V (Windows, Linux Ctrl+K V)) with the file you are editing and see changes reflected in real-time as you edit. | 67% |
+| | |  | f19 | VS Code supports Markdown files out of the box. You just start writing Markdown text, save the file with the .md extension and then you can toggle the visualization of the editor between the code and the preview of the … | 33% |
 | 28 | En mode côte à côte, chaque modification apparaît en temps réel. | `vscode-markdown` | f20 | You can view the preview side-by-side (⌘K V (Windows, Linux Ctrl+K V)) with the file you are editing and see changes reflected in real-time as you edit. | 43% |
 | | |  | f19 | VS Code supports Markdown files out of the box. You just start writing Markdown text, save the file with the .md extension and then you can toggle the visualization of the editor between the code and the preview of the … | 0% |
 | 29 | Quand tu fais défiler l'éditeur, la prévisualisation suit le même mouvement. | `vscode-markdown` | f20 | You can view the preview side-by-side (⌘K V (Windows, Linux Ctrl+K V)) with the file you are editing and see changes reflected in real-time as you edit. | 25% |
@@ -94,8 +94,6 @@ Pour chaque phrase sourcée : les deux faits de la source citée les plus proche
 
 ## Termes en gras absents du glossaire
 
-- Markdown
-- HTML
 - gras
 - coopérative de Kara
 - Beurre brut

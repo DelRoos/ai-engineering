@@ -102,9 +102,6 @@ Pour chaque phrase sourcée : les deux faits de la source citée les plus proche
 
 ## Termes en gras absents du glossaire
 
-- client
-- serveur
-- empreinte
 - majuscule
 - contenu
 

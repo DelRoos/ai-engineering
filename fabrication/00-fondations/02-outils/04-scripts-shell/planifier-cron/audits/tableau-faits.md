@@ -50,8 +50,8 @@ Pour chaque phrase sourcée : les deux faits de la source citée les plus proche
 | | |  | f13 | Each line has five time and date fields, followed by a command, followed by a newline character ('\n'). | 25% |
 | 23 | Ne place jamais de commentaire sur la même ligne qu'une commande. | `man-crontab-5` | f11 | Lines whose first non-space character is a hash-sign (#) are comments, and are ignored. Note that comments are not allowed on the same line as cron commands, since they will be taken to be part of the command. | 29% |
 | | |  | f13 | Each line has five time and date fields, followed by a command, followed by a newline character ('\n'). | 29% |
-| 24 | l'enverrait sinon comme argument à ta commande. | `man-crontab-5` | f19 | cron requires that each entry in a crontab end in a newline character. If the last entry in a crontab is missing a newline (i.e. terminated by EOF), cron will consider the crontab (at least partially) broken. | 40% |
-| | |  | f11 | Lines whose first non-space character is a hash-sign (#) are comments, and are ignored. Note that comments are not allowed on the same line as cron commands, since they will be taken to be part of the command. | 20% |
+| 24 | le prendrait sinon pour une partie de la commande. | `man-crontab-5` | f11 | Lines whose first non-space character is a hash-sign (#) are comments, and are ignored. Note that comments are not allowed on the same line as cron commands, since they will be taken to be part of the command. | 25% |
+| | |  | f13 | Each line has five time and date fields, followed by a command, followed by a newline character ('\n'). | 25% |
 | 25 | Termine aussi toujours ta dernière ligne par un retour à la ligne, sinon juge la crontab invalide. | `man-crontab-5` | f19 | cron requires that each entry in a crontab end in a newline character. If the last entry in a crontab is missing a newline (i.e. terminated by EOF), cron will consider the crontab (at least partially) broken. | 40% |
 | | |  | f13 | Each line has five time and date fields, followed by a command, followed by a newline character ('\n'). | 30% |
 | 26 | Si tu restreins et (sans ), la tâche tourne dès que l'un **ou** l'autre correspond. | `man-crontab-5` | f18 | If both fields are restricted (i.e., don't start with *), the command will be run when either field matches the current time. | 57% |
@@ -113,9 +113,6 @@ Pour chaque phrase sourcée : les deux faits de la source citée les plus proche
 
 ## Termes en gras absents du glossaire
 
-- cron
-- démon
-- crontab
 - et aussi
 
 ## Sorties de commande sans date de relevé

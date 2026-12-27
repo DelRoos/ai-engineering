@@ -141,3 +141,69 @@ def test_revert_commit_safely(tmp_path):
         revert_commit_safely(repo_dir, "")
     with pytest.raises(ValueError):
         revert_commit_safely(tmp_path / "pas-un-depot", "HEAD")
+
+
+@pytest.fixture(scope="module")
+def empty_repo(tmp_path_factory):
+    """Un dépôt vide, créé une seule fois : les fonctions doivent refuser sans rien y changer."""
+    repo_dir = tmp_path_factory.mktemp("depot-vide")
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo_dir, check=True)
+    return repo_dir
+
+
+@pytest.mark.parametrize(
+    "function", [discard_working_changes, unstage_preserving_worktree, revert_commit_safely]
+)
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_valeur_vide_refusee(empty_repo, function, value):
+    try:
+        result = function(empty_repo, value)
+    except ValueError:
+        return
+    except AttributeError as error:
+        pytest.fail(
+            f"{function.__name__}(…, {value!r}) doit lever ValueError, pas AttributeError "
+            f"({error}). Vérifie que la valeur est une chaîne avant d'appeler .strip()."
+        )
+    pytest.fail(f"{function.__name__}(…, {value!r}) doit lever ValueError. Obtenu : {result!r}")
+
+
+def test_fichier_suivi_mais_supprime_du_disque(tmp_path):
+    repo_dir = tmp_path / "fichier-supprime"
+    _setup_kara_repo(repo_dir)
+    (repo_dir / "tarifs.md").unlink()
+
+    try:
+        result = unstage_preserving_worktree(repo_dir, "tarifs.md")
+    except ValueError:
+        return
+    except FileNotFoundError:
+        pytest.fail(
+            "tarifs.md n'est plus sur le disque : vérifie-le avec .exists() "
+            "et lève ValueError, avant de lire le fichier."
+        )
+    pytest.fail(f"tarifs.md n'est plus sur le disque : ValueError attendue, obtenu {result!r}")
+
+
+def test_revert_refuse_si_un_autre_fichier_est_modifie(tmp_path):
+    repo_dir = tmp_path / "autre-fichier"
+    _setup_kara_repo(repo_dir)
+    contact = repo_dir / "contact.md"
+    contact.write_text("Koffi\n", encoding="utf-8")
+    subprocess.run(["git", "add", "contact.md"], cwd=repo_dir, check=True)
+    subprocess.run(["git", "commit", "-m", "Contact"], cwd=repo_dir, check=True)
+    contact.write_text("Koffi et Aïcha\n", encoding="utf-8")
+
+    # HEAD~1 ne touche que tarifs.md : Git accepterait, c'est à la fonction de refuser.
+    try:
+        result = revert_commit_safely(repo_dir, "HEAD~1")
+    except ValueError:
+        pass
+    else:
+        pytest.fail(
+            "contact.md est modifié sans commit : revert_commit_safely doit lever ValueError "
+            f"avant git revert. Obtenu : {result!r}"
+        )
+    assert contact.read_text(encoding="utf-8") == "Koffi et Aïcha\n", (
+        "La modification de contact.md ne doit pas être perdue."
+    )

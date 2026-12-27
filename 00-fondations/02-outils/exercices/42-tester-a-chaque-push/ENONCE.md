@@ -5,7 +5,7 @@ module: "0.2"
 objectifs: [O6]
 difficulte: 3
 type: exercice
-statut: brouillon
+statut: relu
 version: 1
 mise_a_jour: 2026-12-26
 ---

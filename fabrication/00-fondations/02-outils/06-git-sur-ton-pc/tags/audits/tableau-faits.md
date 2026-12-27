@@ -46,8 +46,8 @@ Pour chaque phrase sourcée : les deux faits de la source citée les plus proche
 | | |  | f6 | Les étiquettes annotées, par contre, sont stockées en tant qu’objets à part entière dans la base de données de Git. Elles ont une somme de contrôle, contiennent le nom et l’adresse e-mail du créateur, la date, un messag… | 27% |
 | 21 | - Sur un tag léger, affiche directement le commit, sans information complémentaire. | `pro-git-tags` | f15 | Cette fois-ci, en lançant git show sur l’étiquette, on ne voit plus aucune information complémentaire. La commande ne montre que l’information de validation | 71% |
 | | |  | f14 | Celles-ci se réduisent à stocker la somme de contrôle d’un commit dans un fichier, aucune autre information n’est conservée. | 57% |
-| 22 | Tu peux étiqueter un ancien commit en ajoutant son identifiant en fin de commande : . | `pro-git-tags` | f11 | Pour étiqueter ce commit, vous spécifiez la somme de contrôle du commit (ou une partie) en fin de commande | 75% |
-| | |  | f9 | Cette commande affiche le nom du créateur, la date de création de l’étiquette et le message d’annotation avant de montrer effectivement l’information de validation. | 25% |
+| 22 | Tu peux étiqueter un ancien commit en ajoutant son identifiant après le nom du tag : . | `pro-git-tags` | f11 | Pour étiqueter ce commit, vous spécifiez la somme de contrôle du commit (ou une partie) en fin de commande | 44% |
+| | |  | f9 | Cette commande affiche le nom du créateur, la date de création de l’étiquette et le message d’annotation avant de montrer effectivement l’information de validation. | 33% |
 | 23 | Supprime-le avec (*delete*) : . | `pro-git-tags` | f1 | À l’instar de la plupart des VCS, Git donne la possibilité d’étiqueter un certain état dans l’historique comme important. Généralement, les gens utilisent cette fonctionnalité pour marquer les états de publication (v1.0… | 0% |
 | | |  | f2 | Cette commande liste les étiquettes dans l’ordre alphabétique. L’ordre dans lequel elles apparaissent n’a aucun rapport avec l’historique. | 0% |
 | 24 | Cette commande supprime la référence de tag dans ton dépôt local sans toucher aux commits. | `git-tag-doc` | f4 | Tag objects (created with -a, -s, or -u) are called "annotated" tags; they contain a creation date, the tagger name and e-mail, a tagging message, and an optional cryptographic signature. Whereas a "lightweight" tag is … | 12% |
@@ -79,9 +79,7 @@ Pour chaque phrase sourcée : les deux faits de la source citée les plus proche
 
 ## Termes en gras absents du glossaire
 
-- release
-- tag léger
-- tag annoté
+- aucun
 
 ## Sorties de commande sans date de relevé
 

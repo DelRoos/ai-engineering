@@ -5,7 +5,7 @@ module: "0.2"
 objectifs: [O4]
 difficulte: 2
 type: exercice
-statut: brouillon
+statut: relu
 version: 1
 mise_a_jour: 2026-12-24
 ---
@@ -24,17 +24,20 @@ Ouvre `starter/exercice.py` et complète les trois fonctions suivantes :
 
 ### 1. `create_release_tag(repo_dir, tag_name, message=None, target_commit=None)`
 
-- Valide que `repo_dir` est un dépôt Git et `tag_name` est non vide sans espace (lève `ValueError` sinon).
+- Valide que `repo_dir` est un dépôt Git et `tag_name` est une chaîne non vide sans espace (lève `ValueError` sinon).
 - Si `message` est fourni (`is not None`), valide qu'il est non vide et crée un tag annoté (`git tag -a <tag_name> -m <message> [target_commit]`). Sinon, crée un tag léger (`git tag <tag_name> [target_commit]`).
 - Renvoie `{"tag_name": ..., "annotated": bool, "target_hash": ..., "show_output": ...}` (via `git rev-list -n 1 <tag_name>` et `git show <tag_name>`).
 
 ### 2. `list_and_filter_tags(repo_dir, pattern=None)`
 
 - Renvoie la liste triée des tags locaux (`git tag`, ou `git tag -l <pattern>` si `pattern` est fourni).
+- Si `pattern` est fourni mais vide, lève `ValueError`.
 
 ### 3. `delete_local_tag(repo_dir, tag_name)`
 
 - Supprime le tag local avec `git tag -d <tag_name>` (lève `ValueError` s'il n'existe pas) et renvoie `{"deleted_tag": tag_name, "remaining_tags": [...]}`.
+
+Dans les trois fonctions, un dossier qui n'est pas un dépôt Git lève `ValueError`. Un `tag_name` égal à `None` aussi.
 
 ## Exemples
 

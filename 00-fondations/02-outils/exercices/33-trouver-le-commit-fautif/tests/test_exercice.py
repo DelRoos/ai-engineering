@@ -12,7 +12,7 @@ import sys
 from datetime import UTC, datetime
 
 import pytest
-from exercice import find_first_bad_commit
+from exercice import _run_git, find_first_bad_commit
 
 
 def _isolate(monkeypatch, folder):
@@ -336,11 +336,31 @@ def test_script_qui_arrete_la_recherche(scene, tmp_path):
 
 def test_script_introuvable(scene, tmp_path):
     repo, c, mobile_tip = scene
+    # Git note chaque déplacement de HEAD dans ce journal : c'est ce que montre git reflog.
+    journal = repo / ".git" / "logs" / "HEAD"
+    before = journal.read_text(encoding="utf-8")
 
     _expect_value_error(
         "le script absent.sh n'existe pas", repo, "v2.0", c[6], tmp_path / "absent.sh"
     )
+
+    assert journal.read_text(encoding="utf-8") == before, (
+        "HEAD a bougé alors que le script n'existe pas : vérifie .is_file() "
+        "AVANT git bisect start. En cas de refus, rien ne doit bouger."
+    )
     _assert_out_of_bisect(repo, mobile_tip)
+
+
+def test_run_git_n_a_pas_change(scene):
+    repo, _, _ = scene
+    try:
+        output = _run_git(repo, ["rev-parse", "--verify", "commit-inconnu"])
+    except ValueError:
+        return
+    pytest.fail(
+        "_run_git est fournie : ne la change pas. Quand Git échoue, elle doit lever ValueError. "
+        f"Ici, elle a renvoyé {output!r}."
+    )
 
 
 def test_dossier_de_travail_pas_propre(scene, tmp_path):

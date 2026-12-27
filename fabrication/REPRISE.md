@@ -1,7 +1,7 @@
 # Reprise du travail (pour une nouvelle discussion avec Claude Code)
 
 Dis simplement à Claude : « Lis `fabrication/REPRISE.md` et continue. »
-Mis à jour le 26 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : 10 chapitres sur 10 — 65 leçons, 43 exercices, 10 QCM).
+Mis à jour le 27 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : 10 chapitres sur 10 — 65 leçons, 43 exercices, 10 QCM).
 
 ## Règles en vigueur
 
@@ -460,13 +460,20 @@ Décisions à prendre par le mainteneur (le détail est dans « Points à vérif
 10. **Recoupements** : 2.6 et 2.7 ; D et 5.6 ; C avec 5.4 et 5.5. Fiches 3.6 et 9.2 à relire avec la version 2026-07-28 de MCP ; 5.1 avec l'édition 2026 de l'OWASP LLM Top 10.
 11. **Glossaire** : ajouter les termes des 17 fiches avant d'écrire les cours ; trancher « modèle vision-langage » (A ou B).
 
+## Module 0.2 : étape 8 terminée (27 décembre 2026)
+
+- QCM des chapitres 1 à 6 relus par trois `relecteur-expert`, puis corrigés par d'autres agents. 4 bloquants : q030, q054, q067, q082. Rapports : `audits/relecture-qcm-expert.md` de chaque chapitre.
+- Erreurs corrigées aussi dans les leçons 1 (`find`), 4 (`cron`, `scp`), 5 (tableaux Markdown, réglages, touches Mac) et 6 (tag), et dans l'exercice 21.
+- Leçon pour la suite : un QCM se relit avec le chapitre. Beaucoup de questions reprenaient les exemples du cours, ce que `consignes/qcm.md` interdit.
+- Jamais essayé sous Ubuntu : les commandes ont été rejouées sur un Mac ou vérifiées dans la documentation et le code source.
+
 ## Tâche suivante
 
 1. **Mainteneur** : relire le chapitre 10 sur la plateforme, puis valider le module 0.2 (étape finale du circuit).
 2. **Essayer `0.2-ex43` en vrai** : fork, activation d'Actions, push, badge. Personne ne l'a fait.
-3. **Finir l'étape 8 du module 0.2** : aucune trace de relecture expert pour les QCM des chapitres 1 à 6 ; ensuite, passer les front matter à `relu`.
-4. Renforcer les tests de `0.2-ex24` et `0.2-ex26` (75 % et 78 % de mutants détectés).
-5. Module suivant de l'étape 0, d'après `docs/programme.md` : fiche d'abord, à faire valider.
+3. **Lancer le module 0.3 « Code de qualité », chapitre 1 « Tester avec pytest »** (8 leçons, 5 exercices, QCM), dans une conversation neuve. Fiche validée par le mainteneur le 27 décembre 2026.
+4. Étape 8 du module 0.2 : terminée le 27 décembre 2026 (QCM des chapitres 1 à 6 relus et corrigés, exercices 24, 26 et 33 renforcés). Cours, QCM et exercices sont en `statut: relu`. La fiche reste en brouillon tant que son vocabulaire n'est pas complété (« Points à vérifier »).
+5. `check.py` compte un test arrêté pour dépassement de temps comme une version fausse détectée : sur une machine chargée, le pourcentage est trop optimiste. À corriger dans l'outil, avec l'accord du mainteneur.
 6. Validation des modules 0.0 et 0.1 par le mainteneur (inchangé).
 7. Validation des 17 nouvelles fiches par le mainteneur (section ci-dessus).
 
@@ -480,7 +487,7 @@ Décisions à prendre par le mainteneur (le détail est dans « Points à vérif
 
 - Glossaire : catégories de « modèle » (B) et « injection de prompt » (B) à confirmer.
 - Fiche 0.2 : validée le 25 décembre 2026 ; le journal des relectures ne contient que les chapitres 7 à 10 (chapitres 1 à 6 à y consigner).
-- Fiche 0.1 : les cases 2 à 8 du circuit ne sont pas cochées, bien que le journal montre les étapes faites. Fiche 0.2 : seule la case 8 reste ouverte (voir « Tâche suivante ») ; toutes les leçons restent en `statut: brouillon` au lieu de `relu`.
+- Fiche 0.1 : les cases 2 à 8 du circuit ne sont pas cochées, bien que le journal montre les étapes faites. Fiche 0.2 : toutes les cases sont cochées (27 décembre 2026).
 - Longueur : les chapitres 3 (≈ 16 600 mots), 6 (≈ 17 200 mots), 7 (≈ 19 400 mots), 9 (≈ 17 800 mots) et 10 (≈ 16 500 mots) de 0.2 (le chapitre 8 est à ≈ 12 800) dépassent la limite de 16 000 mots par chapitre. À trancher : accepter, ou limiter à 6–7 notions par chapitre.
 - Licence des textes complets des pages lues dans `fabrication/pages/` : à décider avant de commiter les nouvelles pages (notamment `a39ff069eb51af11.*`, blog GitHub, tous droits réservés, et `c14759effe5f70c9.*`, page d'interface GitHub inutile).
 - Langue des messages de commit écrits par l'apprenant : ajouter une règle à AGENTS.md § 7 ?

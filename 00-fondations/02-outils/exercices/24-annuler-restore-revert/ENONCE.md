@@ -5,7 +5,7 @@ module: "0.2"
 objectifs: [O4]
 difficulte: 2
 type: exercice
-statut: brouillon
+statut: relu
 version: 1
 mise_a_jour: 2026-12-24
 ---
@@ -24,19 +24,21 @@ Ouvre `starter/exercice.py` et complète les trois fonctions suivantes :
 
 ### 1. `discard_working_changes(repo_dir, file_path)`
 
-- Valide que `repo_dir` est un dépôt Git, `file_path` est non vide et est **déjà suivi** (`git ls-files --error-unmatch`).
+- Valide que `repo_dir` est un dépôt Git, `file_path` est une chaîne non vide et est **déjà suivi** (`git ls-files --error-unmatch`).
 - Exécute `git restore -- <file_path>` et renvoie le contenu restauré du fichier.
 
 ### 2. `unstage_preserving_worktree(repo_dir, file_path)`
 
-- Valide que `repo_dir` est un dépôt Git et que `file_path` existe sur le disque.
+- Valide que `repo_dir` est un dépôt Git, que `file_path` est une chaîne non vide et que ce fichier existe sur le disque. Un fichier suivi mais supprimé du disque est donc refusé.
 - Exécute `git restore --staged -- <file_path>`, lit le code d'état à deux caractères via `git status --porcelain -- <file_path>` et le contenu sur disque.
 - Renvoie `{"file": file_path, "status_code": ..., "content_preserved": True, "content": ...}`.
 
 ### 3. `revert_commit_safely(repo_dir, commit_ref="HEAD")`
 
-- Valide que `repo_dir` est un dépôt Git, `commit_ref` est non vide, et que le working tree ne contient aucune modification non enregistrée dans un commit de fichier suivi (`git status --porcelain --untracked-files=no` vide, sinon `ValueError`).
+- Valide que `repo_dir` est un dépôt Git, `commit_ref` est une chaîne non vide, et que le working tree ne contient aucune modification non enregistrée dans un commit de fichier suivi (`git status --porcelain --untracked-files=no` vide, sinon `ValueError`). Fais-le même si le fichier modifié n'est pas touché par le commit à annuler.
 - Compte les commits avant (`git rev-list --count HEAD`), exécute `git revert --no-edit <commit_ref>`, recompte après, et renvoie `{"reverted_ref": ..., "new_commit_hash": ..., "new_commit_subject": ..., "commit_count_before": int, "commit_count_after": int}`.
+
+Dans les trois fonctions, une valeur refusée lève `ValueError`. `None` n'est pas une chaîne : il est refusé aussi.
 
 ## Exemples
 

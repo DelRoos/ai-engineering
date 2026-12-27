@@ -204,7 +204,7 @@ mise_a_jour: 2026-11-25
 - [x] 5. QCM (valide contre le schéma) — date : 2026-12-26
 - [x] 6. Grille — sans objet
 - [x] 7. Relecture élève — date : 2026-12-26
-- [ ] 8. Relecture expert — date :
+- [x] 8. Relecture expert — date : 2026-12-27
 
 ## Journal des relectures
 
@@ -233,11 +233,16 @@ mise_a_jour: 2026-11-25
 | 2026-12-26 | 2 et 4 (exercices, chapitre 10) | `exercices/40` à `43` | `check.py --production` : 1,1 / 1,3 / 1,0 / 11,2 s ; mutants détectés 100 %, 100 %, 97 %, 95 % | 3 survivants équivalents, notés dans `journal-ex42.md` et `journal-ex43.md` ; rien n'a été essayé sur GitHub |
 | 2026-12-26 | outil | `outils/contenu.py` | Une image montrée dans du code (badge) comptée comme une image du cours | Le code est ignoré (accord du mainteneur) ; test `outils/tests/test_contenu.py` |
 | 2026-12-26 | 2 et 4 (exercice 33) | `exercices/33-trouver-le-commit-fautif` | Rouge sur GitHub : depuis Git 2.55, `git bisect run` écrit « is the first 'bad' commit » | Solution, énoncé et indices acceptent les deux formes ; 11 tests au vert avec chacune |
+| 2026-12-27 | 8 (QCM, chapitres 1 et 2) | `qcm/01` et `qcm/02` (`audits/relecture-qcm-expert.md` de chaque chapitre) | 0 bloquant ; presque toutes les questions reprises des leçons ; au chapitre 2, bonne réponse toujours la plus courte ; message de `find` faux dans la leçon 1 | 26 questions remplacées ; leçon corrigée d'après le code source de findutils 4.10.0 |
+| 2026-12-27 | 8 (QCM, chapitres 3 et 4) | `qcm/03` et `qcm/04` (`audits/relecture-qcm-expert.md` de chaque chapitre) | 2 bloquants (q030 a, q054 b), 11 majeurs ; phrases fausses sur `cron` et `scp` dans la leçon 4 | Tout appliqué, sauf deux textes de q054 remplacés car défendables ou hors sujet ; leçon corrigée |
+| 2026-12-27 | 8 (QCM, chapitres 5 et 6) | `qcm/05` et `qcm/06` (`audits/relecture-qcm-expert.md` de chaque chapitre) | 2 bloquants (q067, q082 : réponses marquées fausses), 9 majeurs ; la leçon 5 et l'exercice 21 disaient qu'un tableau sans ligne vide ne s'affiche pas | Tout appliqué ; leçon, cadre et énoncé 21 corrigés d'après la spécification GFM |
+| 2026-12-27 | 2 et 4 (exercices 24, 26, 33) | `tests/`, `ENONCE.md` de 24 et 26 | Versions fausses non repérées : valeurs vides ou `None`, fichier supprimé du disque, revert avec un autre fichier modifié, script absent | Tests ajoutés, énoncés précisés ; versions fausses détectées : 95 % (24), 95 % (26), 88 % (33) ; les restantes ne changent rien au comportement testable |
+| 2026-12-27 | 8 (test visuel, module entier) | leçons 2.2, 2.6, 3.3, 3.7 et 4.6 ; leçon 5.4 | Défilement horizontal sur téléphone (longs textes de code dans une phrase) ; en 5.4, le sommaire de la plateforme prend un titre écrit dans un bloc de code pour un vrai titre (`plateforme/src/lib/content.ts`) | Textes longs mis en blocs de code ; le défaut de la plateforme attend l'accord du mainteneur |
 
 ## Points à vérifier
 
 - Réglé (26/12/2026) : les exercices de terminal et de Git se testent sur des dossiers temporaires et des dépôts nus locaux, sans réseau.
 - Réglé en partie (26/12/2026) : `0.2-ex43` vérifie hors ligne le workflow, l'adresse du badge et l'état du clone. La couleur du badge se contrôle par l'apprenant, avec une liste à cocher.
 - À faire : essayer `0.2-ex43` en entier sur un vrai compte GitHub (fork, activation d'Actions, badge).
-- TODO(vérifier) : licences de Pro Git et de The Missing Semester.
+- Réglé (27/12/2026) : licences lues à la source, CC BY-NC-SA 3.0 pour Pro Git et CC BY-NC-SA 4.0 pour The Missing Semester.
 - TODO(vérifier) : compléter le vocabulaire des notions ajoutées par la seconde passe d'audit (25/11/2026), en vérifiant chaque terme dans docs/glossaire.md.
