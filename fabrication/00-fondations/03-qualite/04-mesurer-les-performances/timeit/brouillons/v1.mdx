@@ -1,0 +1,338 @@
+<Notion id="timeit" titre="Comparer deux versions d'un code : timeit">
+
+Sur les reçus, « 125000 FCFA » se lit mal. Le client préfère « 125 000 FCFA ». Mireille et Moussa ont écrit chacun une fonction pour cela. Moussa affirme que la sienne est plus rapide, et il lance une mesure qui lui donne raison. Mireille échange l'ordre des deux appels : c'est elle qui gagne.
+
+Qui a raison ? Avec `time.perf_counter()`, tu sais mesurer un programme entier (leçon 4.1). Mais ces fonctions sont si courtes qu'une seule mesure ne dit rien. Il faut une autre méthode.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-timeit
+cd ~/frais-timeit
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `labels.py`, avec les deux versions :
+
+```python title="labels.py"
+"""Montants écrits pour les reçus."""
+
+
+def format_loop(amount):
+    """Version de Moussa : ajoute les chiffres un par un."""
+    digits = str(amount)
+    text = ""
+    for position, digit in enumerate(digits):
+        if position > 0 and (len(digits) - position) % 3 == 0:
+            text = text + " "
+        text = text + digit
+    return text + " FCFA"
+
+
+def format_comma(amount):
+    """Version de Mireille : des virgules, remplacées par des espaces."""
+    return f"{amount:,}".replace(",", " ") + " FCFA"
+```
+
+Moussa ajoute une espace quand il reste 3 ou 6 chiffres à écrire. Mireille laisse Python placer des virgules, puis les remplace.
+
+### Un seul appel ne dit rien
+
+Voici la mesure de Moussa. La boucle prend une fonction, la chronomètre une fois, puis passe à l'autre.
+
+{/* ne pas exécuter : importe labels.py, et les durées changent à chaque lancement */}
+```python title="once.py"
+"""Un seul appel de chaque version : trop court pour conclure."""
+
+import time
+
+from labels import format_comma, format_loop
+
+for function in [format_comma, format_loop]:
+    start = time.perf_counter()
+    function(125_000)
+    duration = time.perf_counter() - start
+    print(f"{function.__name__} : {duration * 1_000_000:.1f} microsecondes")
+```
+
+Une **microseconde** est un millionième de seconde. Sorties relevées le 27 décembre 2026 sur notre machine, avec Python 3.14 :
+
+```text
+format_comma : 13.7 microsecondes
+format_loop : 10.3 microsecondes
+```
+
+Mireille écrit `[format_loop, format_comma]` dans la ligne `for`, et relance :
+
+```text
+format_loop : 14.3 microsecondes
+format_comma : 7.3 microsecondes
+```
+
+Le gagnant a changé, pas les fonctions. Ici, la première appelée semble payer une mise en route. Avec Python 3.12, nous avons vu les deux presque à égalité dans le premier ordre. Dans les deux versions de Python, l'ordre des appels change le résultat. Cette mesure ne départage donc personne.
+
+### L'idée : répéter, puis diviser
+
+Imagine que tu veuilles le poids d'un grain de riz, avec une balance de marché. Un seul grain ne fait pas bouger l'aiguille. Tu en pèses 10 000, puis tu divises par 10 000. L'erreur de la balance se partage alors entre tous les grains.
+
+Le module **timeit**, livré avec Python, applique cette idée à de petits morceaux de code[^python-timeit]. L'image a une limite : une balance n'est pas dérangée par les voisins. Ton PC, lui, fait tourner d'autres programmes pendant la mesure. timeit pèse donc **cinq fois**, et garde le meilleur résultat.
+
+<Exemple titre="Exemple 1 : une commande par version">
+
+```bash
+python -m timeit -s "from labels import format_loop" "format_loop(125_000)"
+python -m timeit -s "from labels import format_comma" "format_comma(125_000)"
+```
+
+Chaque commande a deux textes entre guillemets. Celui qui suit `-s` (*setup*) est la **préparation** : ici, l'import. L'autre est le code à chronométrer. Attends quelques secondes. Sortie relevée le 27 décembre 2026, sur notre machine :
+
+```text
+200000 loops, best of 5: 1.24 usec per loop
+500000 loops, best of 5: 537 nsec per loop
+```
+
+Lis la première ligne de gauche à droite :
+
+- `200000 loops` : le code a tourné 200 000 fois dans chaque série. Ce nombre est choisi pour qu'une série dure au moins 0,2 seconde[^python-timeit].
+- `best of 5` : il y a eu cinq séries, et timeit garde la plus rapide.
+- `1.24 usec per loop` : la durée de cette série, divisée par le nombre de tours. C'est la durée d'**un** appel. Notre mesure unique annonçait plus de 10 microsecondes.
+
+Attention aux unités : `537 nsec` est plus petit que `1.24 usec`. Un appel de `format_comma` prend 0,537 microseconde. La version de Mireille est donc environ 2,3 fois plus rapide. Avec Python 3.12, nous trouvons les mêmes ordres de grandeur. Sur un PC plus lent, les durées montent, et le nombre de tours peut baisser.
+
+</Exemple>
+
+| Unité affichée | Nom | Dans une seconde, il y en a |
+| --- | --- | --- |
+| `msec` | milliseconde | mille |
+| `usec` | microseconde | un million |
+| `nsec` | nanoseconde | un milliard |
+
+Pour éviter le piège, ajoute `-u usec` après `timeit` : les deux résultats seront dans la même unité[^python-timeit].
+
+### Pourquoi garder la meilleure série ?
+
+![Schéma en trois étapes. 1 : la préparation, donnée avec -s, tourne avant chaque série et n'est pas comptée. 2 : cinq séries de N tours, dessinées comme cinq barres. Chaque barre a une partie de même longueur, ton code, et une partie rayée de longueur variable, les autres programmes. La quatrième barre n'a pas de partie rayée : c'est la plus courte. 3 : la durée d'un tour est celle de la série la plus courte, divisée par N.](./assets/timeit-schema.svg)
+
+Ton réflexe serait peut-être de faire la moyenne. Mais les erreurs vont surtout dans un seul sens. Un navigateur ouvert peut ralentir ton code, il ne peut pas l'accélérer. Les séries longues viennent en général de ces autres programmes, pas de Python[^python-timeit]. La plus courte est donc la moins dérangée.
+
+La préparation, elle, n'est pas chronométrée[^python-timeit]. Sans `-s`, l'import serait refait à chaque tour, et tu mesurerais aussi son temps.
+
+Le minimum ne répare pas tout. Le même jour, d'autres programmes ont occupé notre PC pendant toute la mesure. `format_loop` est passée à 25 microsecondes, au lieu de 1,24. Si le PC est chargé du début à la fin, les cinq séries sont fausses. Retiens trois habitudes :
+
+- Ferme les programmes inutiles.
+- Mesure les deux versions l'une juste après l'autre, sur le même PC.
+- Lance chaque commande trois fois. Chez nous, `format_comma` a donné 585, 551 puis 537 nanosecondes, soit près de 10 % d'écart. Dans ce cas, un écart de 10 % entre deux versions ne prouve rien.
+
+Si un avertissement contient `likely unreliable`, une série a été bien plus lente que la meilleure. Recommence au calme.
+
+Tous les spécialistes ne choisissent pas le minimum. L'outil pyperf affiche plutôt la moyenne et l'écart entre les mesures[^pyperf-cli]. Pour départager deux petites fonctions, timeit suffit, et tu n'as rien à installer.
+
+<Exemple titre="Exemple 2 : vérifier, puis mesurer dans un script">
+
+Une commande se perd. Un script se garde, se relance, et peut vérifier que les deux versions donnent le **même résultat**.
+
+{/* ne pas exécuter : importe labels.py, et les durées changent à chaque lancement */}
+```python title="compare_labels.py"
+"""Compare deux versions : même résultat d'abord, durée ensuite."""
+
+import timeit
+
+from labels import format_comma, format_loop
+
+for amount in range(500, 500_001, 500):
+    if format_loop(amount) != format_comma(amount):
+        raise ValueError(f"résultats différents pour {amount}")
+print("Mêmes résultats.")
+
+ROUNDS = 100_000
+for name in ["format_loop", "format_comma"]:
+    times = timeit.repeat(f"{name}(125_000)", globals=globals(), number=ROUNDS)
+    print(name, [round(duration, 4) for duration in times])
+    best = min(times) / ROUNDS * 1_000_000
+    print(f"  meilleur : {best:.3f} microseconde par tour")
+```
+
+Lance `python compare_labels.py`. Sortie relevée le 27 décembre 2026 :
+
+```text
+Mêmes résultats.
+format_loop [0.1366, 0.1246, 0.1265, 0.1253, 0.1245]
+  meilleur : 1.245 microseconde par tour
+format_comma [0.055, 0.0575, 0.059, 0.0607, 0.0584]
+  meilleur : 0.550 microseconde par tour
+```
+
+`timeit.repeat` renvoie la liste des durées, une par série, en secondes[^python-timeit]. Trois choses changent par rapport à la commande :
+
+- **Le nombre de tours** : c'est à toi de le donner, avec `number`. Sans lui, chaque série fait un million de tours[^python-timeit].
+- **Les noms** : timeit ne voit pas ceux de ton fichier. `globals()` est une fonction de Python qui les renvoie tous, dans un dictionnaire. Sans ce paramètre, tu obtiens une `NameError`.
+- **Le calcul final** : tu prends toi-même le `min`, puis tu divises par le nombre de tours. Multiplier par un million donne des microsecondes.
+
+Regarde aussi la liste entière. Des valeurs proches rendent la mesure crédible. Des valeurs très dispersées disent de recommencer.
+
+</Exemple>
+
+### Le gain vaut-il la peine ?
+
+Mireille gagne environ 0,7 microseconde par reçu. Un guichet très actif imprime 10 000 reçus. Le gain total est donc de 10 000 × 0,7 microseconde, soit 7 **millisecondes** par jour. Personne ne le verra.
+
+Multiplie toujours le gain par le nombre d'appels. Compare ensuite le total à la durée du programme entier. La documentation de Python donne le même conseil : cherche d'abord l'endroit qui prend du temps[^python-faq]. C'est le travail de `cProfile` (leçon 4.2), et timeit vient après.
+
+Ici, l'équipe garde `format_comma`, mais surtout parce qu'elle tient en une ligne facile à relire. Si la version la plus rapide avait été la plus obscure, Mireille aurait gardé la plus claire.
+
+<Exemple titre="Exemple 3 : le code qui change ses propres données">
+
+Pour trier les montants du jour, Moussa hésite entre `.sort()` et `sorted()`. Tu connais la différence : `.sort()` modifie la liste, `sorted()` en crée une nouvelle (module 0.1, chapitre 6). Crée `amounts.py` :
+
+```python title="amounts.py"
+"""10 000 montants fictifs, dans le désordre, toujours les mêmes."""
+
+import random
+
+random.seed(7)
+AMOUNTS = [random.randrange(5, 5000) * 100 for _ in range(10_000)]
+```
+
+```bash
+python -m timeit -s "from amounts import AMOUNTS" "AMOUNTS.sort()"
+python -m timeit -s "from amounts import AMOUNTS" "sorted(AMOUNTS)"
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+2000 loops, best of 5: 163 usec per loop
+100 loops, best of 5: 2.97 msec per loop
+```
+
+`.sort()` semble 18 fois plus rapide. C'est faux. Au premier tour, il range la liste. À tous les tours suivants, elle est **déjà triée** : il n'a presque plus rien à faire. `sorted()`, lui, repart chaque fois de la liste en désordre.
+
+La préparation ne te protège pas : elle ne tourne pas avant chaque tour. Redonne donc une liste neuve dans le code mesuré :
+
+```bash
+python -m timeit -s "from amounts import AMOUNTS" "AMOUNTS.copy().sort()"
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+100 loops, best of 5: 2.72 msec per loop
+```
+
+L'écart énorme a disparu. La copie est comptée aussi, mais elle pèse peu : mesurée seule, elle prend environ 70 microsecondes.
+
+Le même piège existe avec un code qui vide une liste, comme `.pop()`. Là, au moins, une erreur t'avertit : `IndexError: pop from empty list`.
+
+</Exemple>
+
+Pose-toi donc une question avant chaque mesure : le deuxième tour fait-il le même travail que le premier ?
+
+<Erreur titre="La version la plus rapide donne un résultat faux">
+
+**Symptôme :** Moussa propose une troisième version. timeit la déclare la plus rapide des trois.
+
+{/* ne pas exécuter : fonction à lire, contient un bug volontaire */}
+```python
+def format_split(amount):
+    """Coupe le nombre en deux : milliers, puis reste."""
+    return f"{amount // 1000} {amount % 1000} FCFA"
+```
+
+**Cause :** elle va vite parce qu'elle oublie une partie du travail. Pour 20 000, elle écrit `20 0 FCFA`. Pourtant, elle est juste pour 125 125. timeit mesure une durée, jamais un résultat.
+
+**Correction :** compare les résultats avant les durées, sur beaucoup de valeurs, comme dans `compare_labels.py`. Tes tests pytest font très bien ce travail. Une version fausse n'est pas candidate.
+
+</Erreur>
+
+<Erreur titre="AttributeError : j'ai appelé mon fichier timeit.py">
+
+**Symptôme :** ton script s'appelle `timeit.py` et s'arrête sur ce message, relevé avec Python 3.12 :
+
+```text
+AttributeError: partially initialized module 'timeit' has no attribute 'repeat' (most likely due to a circular import)
+```
+
+**Cause :** `import timeit` cherche d'abord dans ton dossier. Il trouve ton fichier, pas le module de Python. La commande `python -m timeit` échoue aussi dans ce dossier. Avec Python 3.14, le message te conseille de renommer le fichier.
+
+**Correction :** renomme-le.
+
+```bash
+mv timeit.py compare_labels.py
+```
+
+</Erreur>
+
+<MiniExercice id="timeit-1">
+
+Une fonction nettoie le nom d'un client. Deux versions donnent les mêmes résultats. Ces valeurs sont inventées pour l'exercice :
+
+```text
+Version A : 50000 loops, best of 5: 4.1 usec per loop
+Version B : 500000 loops, best of 5: 820 nsec per loop
+```
+
+1. Laquelle est la plus rapide, et combien de fois ?
+2. Combien de temps a duré la meilleure série de la version A ?
+3. Le programme appelle cette fonction 200 fois, une fois par jour. La version B est difficile à relire. Laquelle gardes-tu ?
+
+<Solution>
+
+1. La version B. 4,1 microsecondes font 4 100 nanosecondes, et 4 100 ÷ 820 = 5. Elle est 5 fois plus rapide.
+2. 50 000 × 4,1 microsecondes = 205 000 microsecondes, soit environ 0,2 seconde. C'est la durée que timeit vise pour une série.
+3. La version A. Le gain est de 3,28 microsecondes par appel. Pour 200 appels, cela fait 656 microsecondes par jour, moins d'une milliseconde. Il ne paie pas le temps perdu à relire un code obscur.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="timeit-2">
+
+Mireille veut savoir si un client a déjà été vu. Elle hésite entre une liste et un ensemble. Moussa a mesuré avec 4 clients et conclut : « C'est pareil. »
+
+Voici sa commande pour la liste. Les clients y sont de simples numéros, et on cherche le dernier :
+
+```bash
+python -m timeit -s "seen = list(range(4))" "3 in seen"
+```
+
+Écris les trois autres commandes : l'ensemble avec 4 clients, puis la liste et l'ensemble avec 4 000 clients. Que réponds-tu à Moussa ?
+
+<Solution>
+
+```bash
+python -m timeit -s "seen = set(range(4))" "3 in seen"
+python -m timeit -s "seen = list(range(4000))" "3999 in seen"
+python -m timeit -s "seen = set(range(4000))" "3999 in seen"
+```
+
+Durées relevées le 27 décembre 2026, avec Python 3.14 :
+
+| Clients | Liste | Ensemble |
+| --- | --- | --- |
+| 4 | 86,3 nanosecondes | 26 nanosecondes |
+| 4 000 | 77,1 microsecondes | 53,1 nanosecondes |
+
+Avec 4 clients, l'écart se compte en dizaines de nanosecondes : personne ne le sentira. Avec 4 000, la liste est plus de 1 000 fois plus lente. L'ensemble, lui, a peu changé.
+
+Moussa a mesuré juste, mais sur des données trop petites. Mesure toujours avec la taille réelle. Nous cherchons le dernier client, le pire cas pour la liste. Tu verras au chapitre 7 pourquoi l'ensemble résiste si bien.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un seul appel d'une petite fonction ne se mesure pas : timeit la répète, puis divise.
+- La préparation va dans `-s` ; elle n'est pas comptée. Lis bien l'unité : `usec` ou `nsec`.
+- Garde la meilleure série, relance trois fois, et compare sur le même PC, au même moment.
+- Vérifie d'abord que les deux versions donnent le même résultat, sur des données de taille réelle, neuves à chaque tour.
+- Multiplie le gain par le nombre d'appels. S'il est invisible, garde le code le plus clair.
+
+</Notion>
+
+[^python-timeit]: Python Software Foundation, [« timeit — Measure execution time of small code snippets »](https://docs.python.org/3.14/library/timeit.html) (anglais), consultée le 27 décembre 2026.
+[^python-faq]: Python Software Foundation, [« Programming FAQ »](https://docs.python.org/3.14/faq/programming.html) (anglais), consultée le 27 décembre 2026.
+[^pyperf-cli]: pyperf, [« pyperf commands »](https://pyperf.readthedocs.io/en/latest/cli.html) (anglais), consultée le 27 décembre 2026.

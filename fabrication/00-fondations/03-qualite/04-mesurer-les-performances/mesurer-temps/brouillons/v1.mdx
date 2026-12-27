@@ -1,0 +1,377 @@
+<Notion id="mesurer-temps" titre="Mesurer le temps d'un programme">
+
+Chaque soir, Mireille lance le bilan de la journée. Le fichier compte maintenant 10 000 transferts, et le résultat se fait attendre. « C'est lent », dit-elle.
+
+Moussa accuse le contrôle des identifiants : « Une expression régulière, relancée 10 000 fois ! » Mireille accuse la lecture du fichier. Qui a raison ? Personne ne le sait encore, car « c'est lent » n'est pas une mesure. Il manque deux nombres : combien de temps dure le bilan, et combien dure chaque étape.
+
+Tu vas mesurer les deux, puis décider s'il faut vraiment accélérer. La correction viendra en leçon 4.2.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-mesurer-temps
+cd ~/frais-mesurer-temps
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Ce deuxième fichier fabrique les transferts, tous fictifs. `random.seed(7)` fixe le hasard : tu obtiens les mêmes que nous.
+
+{/* ne pas exécuter : écrit un fichier de 228 Ko */}
+```python title="make_data.py"
+"""Crée transfers.csv : 10 000 transferts fictifs."""
+
+import csv
+import random
+
+random.seed(7)
+
+with open("transfers.csv", "w", encoding="utf-8", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerow(["id", "client", "amount"])
+    for number in range(10_000):
+        client = f"C-{random.randrange(4000):04}"
+        amount = random.randrange(5, 5000) * 100
+        writer.writerow([f"T-{number:05}", client, amount])
+```
+
+Lance `python make_data.py` une seule fois. Il n'affiche rien, mais il crée `transfers.csv`, d'environ 228 Ko. Rien n'est téléchargé.
+
+Voici enfin le bilan. Ses résultats sont justes, mais une de ses quatre étapes est lente. Lis-le, puis **note ton pari** : laquelle ?
+
+{/* ne pas exécuter : importe fees.py et lit transfers.csv */}
+```python title="day_stats.py"
+"""Bilan de la journée d'un guichet."""
+
+import csv
+import re
+
+from fees import compute_fee
+
+
+def read_transfers(path):
+    """Renvoie les transferts du fichier, un dictionnaire par ligne."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            row["amount"] = int(row["amount"])
+            transfers.append(row)
+    return transfers
+
+
+def count_bad_ids(transfers):
+    """Compte les identifiants qui ne suivent pas le modèle T-00000."""
+    bad = 0
+    for transfer in transfers:
+        if re.fullmatch(r"T-\d{5}", transfer["id"]) is None:
+            bad += 1
+    return bad
+
+
+def total_fees(transfers):
+    """Additionne les frais de chaque transfert."""
+    total = 0
+    for transfer in transfers:
+        total += compute_fee(transfer["amount"])
+    return total
+
+
+def count_clients(transfers):
+    """Compte les clients différents."""
+    seen = []
+    for transfer in transfers:
+        if transfer["client"] not in seen:
+            seen.append(transfer["client"])
+    return len(seen)
+
+
+def main():
+    """Lit le fichier du jour et affiche le bilan."""
+    transfers = read_transfers("transfers.csv")
+    print("Transferts :", len(transfers))
+    print("Identifiants invalides :", count_bad_ids(transfers))
+    print("Total des frais :", total_fees(transfers), "FCFA")
+    print("Clients différents :", count_clients(transfers))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+<Exemple titre="Exemple 1 : chronométrer tout le programme">
+
+Écris `time` devant ta commande habituelle :
+
+```bash
+time python day_stats.py
+```
+
+Sortie relevée le 27 décembre 2026 avec Python 3.14, sur notre machine :
+
+```text
+Transferts : 10000
+Identifiants invalides : 0
+Total des frais : 27394570 FCFA
+Clients différents : 3667
+
+real    0m0.665s
+user    0m0.612s
+sys     0m0.047s
+```
+
+Les quatre premières lignes viennent du programme. Les trois dernières viennent de `time`. Tes durées seront différentes, et celles d'un PC modeste seront sans doute plus longues. Sur Mac, le terminal affiche tout sur une ligne, et `total` y remplace `real`.
+
+</Exemple>
+
+### Lire real, user et sys
+
+Dans Bash, le terminal d'Ubuntu, `time` laisse la commande finir, puis affiche trois durées[^bash-pipelines] :
+
+- `real` est le **temps écoulé** (*wall-clock time*) : celui que tu verrais sur une montre, du lancement à la fin ;
+- `user` est le temps pendant lequel le processeur exécute le code du programme lui-même ;
+- `sys` est le temps que le processeur passe, pour ce programme, dans le noyau du système : sa partie centrale[^man-time].
+
+`user` et `sys` forment ensemble le **temps processeur** (*CPU time*). `0m0.5s` se lit « 0 minute et 0,5 seconde ».
+
+Mireille attend `real`. Pourquoi regarder les deux autres ? Essaie `time sleep 2`, une commande qui attend deux secondes sans rien calculer. `real` dépasse un peu 2 s, mais `user` et `sys` restent presque à zéro.
+
+Tu tiens là un premier diagnostic :
+
+- `user` + `sys` est proche de `real` : le programme **calcule** presque tout le temps ;
+- `real` est beaucoup plus grand : le programme **attend**, par exemple une réponse du réseau. Il se peut aussi que d'autres programmes occupent le processeur.
+
+Le bilan est dans le premier cas. Il calcule, mais `time` ne dit pas où.
+
+### Un chronomètre dans le code
+
+Pour mesurer une seule étape, il faut un chronomètre dans le programme. Python fournit `perf_counter`, dans le module `time`. Ce module n'a rien à voir avec la commande `time` du terminal, malgré son nom.
+
+Pense au compteur kilométrique d'une moto. Pour connaître la longueur d'un trajet, tu lis le compteur au départ, puis à l'arrivée, et tu soustrais. `perf_counter()` s'emploie de la même façon : une lecture avant, une lecture après, une soustraction.
+
+L'image s'arrête là. Le total d'une moto a un sens : la distance parcourue depuis sa fabrication. Une valeur de `perf_counter()` seule n'en a aucun, car son point de départ n'est pas défini. Seule la **différence** entre deux lectures compte, en secondes[^python-time].
+
+Tu trouveras aussi du code qui utilise `time.time()`. Cette fonction donne l'heure du système. Or cette heure peut être corrigée pendant ta mesure. Si elle recule, la deuxième lecture peut être plus petite que la première[^python-time], et ta durée devient négative. Dans le Python que tu utilises, `perf_counter` ne peut pas reculer[^python-time]. Garde `time.time()` pour les dates, et `perf_counter()` pour les durées.
+
+<Exemple titre="Exemple 2 : chronométrer chaque étape">
+
+Ce nouveau fichier importe les fonctions de `day_stats.py` et les lance une par une. Grâce à la ligne `if __name__ == "__main__":`, l'import n'affiche pas le bilan.
+
+{/* ne pas exécuter : importe day_stats.py ; durées variables */}
+```python title="time_steps.py"
+"""Chronomètre chaque étape du bilan."""
+
+from time import perf_counter
+
+from day_stats import count_bad_ids, count_clients
+from day_stats import read_transfers, total_fees
+
+start = perf_counter()
+transfers = read_transfers("transfers.csv")
+read_time = perf_counter() - start
+
+start = perf_counter()
+count_bad_ids(transfers)
+ids_time = perf_counter() - start
+
+start = perf_counter()
+total_fees(transfers)
+fees_time = perf_counter() - start
+
+start = perf_counter()
+count_clients(transfers)
+clients_time = perf_counter() - start
+
+print(f"Lecture      : {read_time:.4f} s")
+print(f"Identifiants : {ids_time:.4f} s")
+print(f"Frais        : {fees_time:.4f} s")
+print(f"Clients      : {clients_time:.4f} s")
+```
+
+`:.4f` garde quatre chiffres après le point. Lance `python time_steps.py`. Sortie relevée le 27 décembre 2026, sur notre machine :
+
+```text
+Lecture      : 0.0258 s
+Identifiants : 0.0097 s
+Frais        : 0.0033 s
+Clients      : 0.4443 s
+```
+
+Regarde l'ordre de grandeur, pas le dernier chiffre. Compter les clients prend environ 92 % du total des quatre étapes. Moussa et Mireille se trompaient **tous les deux**. L'expression régulière impressionne, mais ses 10 000 contrôles tiennent en un centième de seconde environ.
+
+La somme de ces lignes est plus petite que `real`. C'est normal : `real` compte aussi le démarrage de Python et le chargement des modules.
+
+</Exemple>
+
+![Schéma en quatre barres horizontales, une par étape du bilan. Lecture du fichier, accusée par Mireille : barre très courte, environ 5 % du temps. Contrôle des identifiants, accusé par Moussa : environ 2 %. Calcul des frais : environ 1 %. Compte des clients : barre presque pleine, environ 92 %, c'est l'étape lente.](./assets/mesurer-temps-schema.svg)
+
+Deux détails du code comptent. `start` est relu **avant chaque étape**, sinon les durées s'additionnent. Et les `print` sont tous à la fin. Entre les deux lectures, ils ajouteraient le temps de l'affichage à la mesure.
+
+### Une seule mesure ne suffit pas
+
+Relance `python time_steps.py` trois fois : les nombres changent à chaque fois. Pour un programme de moins d'une seconde sur un portable, un écart de 5 % dans les deux sens est normal[^algorithmica-noise]. L'écart peut être bien plus grand. Pendant nos relevés, d'autres programmes se sont mis à travailler sur le même PC. Le `real` du bilan est alors monté de 0,67 s à 5,35 s. Le code, lui, n'avait pas changé.
+
+Voici ce qui fausse le plus souvent une mesure :
+
+- **les autres programmes** : navigateur, mise à jour, antivirus. Ferme ce que tu peux ;
+- **le premier lancement** : des données peuvent ne pas être encore dans la mémoire rapide du PC[^algorithmica-noise]. Ne garde pas ce lancement s'il est à part ;
+- **l'affichage** dans la partie mesurée ;
+- **des données trop petites** : mesure avec un fichier proche du vrai[^algorithmica-noise].
+
+Relance donc plusieurs fois, et garde **la plus petite durée**. Pourquoi pas la moyenne ? Les gêneurs ajoutent du temps, ils n'en retirent pas. Les valeurs hautes viennent en général des autres programmes, pas de ton code[^python-timeit]. La plus petite est donc la moins gênée.
+
+Compare seulement des durées prises sur le même PC, dans les mêmes conditions.
+
+<Exemple titre="Exemple 3 : et quand le fichier grandit ?">
+
+Le guichet grandit, et le fichier aussi. Mesure `count_clients` sur 1 000 lignes, puis double trois fois :
+
+{/* ne pas exécuter : importe day_stats.py ; durées variables */}
+```python title="time_sizes.py"
+"""Mesure count_clients sur des fichiers de plus en plus longs."""
+
+from time import perf_counter
+
+from day_stats import count_clients, read_transfers
+
+transfers = read_transfers("transfers.csv")
+
+for size in [1000, 2000, 4000, 8000]:
+    sample = transfers[:size]
+    durations = []
+    for _ in range(5):
+        start = perf_counter()
+        count_clients(sample)
+        durations.append(perf_counter() - start)
+    print(f"{size} lignes : {min(durations):.4f} s")
+```
+
+`transfers[:size]` garde les premières lignes. Le nom `_` indique que le numéro du tour ne sert pas. Chaque taille est mesurée cinq fois, et `min` garde la plus petite durée. Lance `python time_sizes.py` (sortie relevée le 27 décembre 2026, sur notre machine) :
+
+```text
+1000 lignes : 0.0138 s
+2000 lignes : 0.0466 s
+4000 lignes : 0.1453 s
+8000 lignes : 0.4264 s
+```
+
+Avant de lire la suite, compare la première et la dernière ligne. Le fichier est 8 fois plus long, mais la durée est environ 31 fois plus grande. À chaque doublement, la durée fait **plus que doubler**.
+
+C'est un signal d'alerte. Une étape acceptable aujourd'hui peut devenir gênante avec le fichier d'un mois. Tu apprendras au chapitre 6 à prévoir cette croissance en lisant le code. Pour l'instant, constate-la, et mesure à la taille que tu attends vraiment.
+
+</Exemple>
+
+### Faut-il accélérer ?
+
+Pas toujours. Un code très optimisé est souvent plus difficile à comprendre et à maintenir[^pando-optimisation]. Fixe donc **un but chiffré avant** de toucher au code. Sans but, tu ne sauras jamais quand t'arrêter. Voici deux besoins, avec des buts inventés :
+
+| Besoin | But | Décision |
+| --- | --- | --- |
+| Un bilan, une fois par soir | moins de 10 s | But atteint : ne change rien |
+| Un bilan après chaque transfert, au guichet | les quatre étapes en moins de 0,1 s | But manqué : accélère |
+
+Le programme et les mesures sont les mêmes. Seul le besoin change la décision.
+
+Dans le second cas, commence par l'étape la plus longue. Même une lecture de fichier instantanée ne ferait gagner qu'environ 0,03 s. Le but resterait manqué.
+
+<Erreur titre="Ma durée vaut des milliers de secondes">
+
+**Symptôme :** le programme finit en moins d'une seconde, mais il affiche `Clients : 71420.9740 s`.
+
+**Cause :** tu as affiché `perf_counter()` seul. Cette valeur part d'un point inconnu.
+
+**Correction :** soustrais la première lecture : `perf_counter() - start`.
+
+</Erreur>
+
+<Erreur titre="Chaque étape est plus longue que la précédente">
+
+**Symptôme :** les durées ne font que monter, et même le calcul des frais semble plus long que la lecture :
+
+```text
+Lecture      : 0.0506 s
+Identifiants : 0.0678 s
+Frais        : 0.0741 s
+Clients      : 0.9230 s
+```
+
+**Cause :** `start` n'est lu qu'une fois, au début. Chaque ligne contient donc aussi toutes les étapes d'avant. Cette sortie est relevée le 27 décembre 2026, sans les trois autres lignes `start = perf_counter()`.
+
+**Correction :** remets `start = perf_counter()` juste avant chaque étape.
+
+</Erreur>
+
+<MiniExercice id="mesurer-temps-1">
+
+Mesures inventées, prises sur un même PC.
+
+1. Fatou lance trois fois le même script. `real` vaut 0,42 s, puis 0,40 s, puis 1,35 s. Quelle durée garde-t-elle ? Que s'est-il sans doute passé la troisième fois ?
+2. Le script d'Ousmane affiche `real` 8,2 s, `user` 0,3 s et `sys` 0,1 s. Il obtient cela à chaque lancement, même quand aucun autre programme ne travaille. Doit-il accélérer ses calculs ?
+
+<Solution>
+
+1. Elle garde 0,40 s, la plus petite. La troisième fois, un autre programme a sans doute occupé le PC. La moyenne, environ 0,72 s, ne correspond à aucun des trois lancements.
+2. Non. Le processeur travaille 0,4 s sur 8,2 s : le script attend pendant 7,8 s. Même des calculs instantanés lui feraient gagner 0,4 s au plus. Il doit chercher ce que le script attend, par exemple un téléchargement[^pando-optimisation].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="mesurer-temps-2">
+
+`count_clients` fait plus que doubler quand le fichier double. Est-ce aussi le cas de `total_fees` ? Écris ton pari, puis modifie `time_sizes.py` pour le vérifier.
+
+<Solution>
+
+Dans `time_sizes.py`, remplace `count_clients` par `total_fees` à deux endroits : dans la ligne `from day_stats import …` et dans la boucle. Sortie relevée le 27 décembre 2026, sur notre machine :
+
+```text
+1000 lignes : 0.0006 s
+2000 lignes : 0.0011 s
+4000 lignes : 0.0022 s
+8000 lignes : 0.0045 s
+```
+
+Ici, la durée double à peu près quand le fichier double. C'est logique : `total_fees` fait le même petit travail pour chaque ligne. Deux fonctions du même programme peuvent donc grandir très différemment. Sur des durées aussi courtes, le rapport n'est pas exact : la leçon 4.4 montre comment mieux les mesurer.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- « C'est lent » n'est pas une mesure : `time` donne la durée du programme entier.
+- Pour une étape, lis `perf_counter()` avant et après, puis soustrais.
+- Relance plusieurs fois, garde la plus petite durée, et compare sur le même PC.
+- Mesure aussi avec un fichier plus long : la durée peut grandir plus vite que lui.
+- Fixe un but chiffré avant d'accélérer, puis commence par l'étape la plus longue.
+
+</Notion>
+
+[^bash-pipelines]: Free Software Foundation, [« Pipelines (Bash Reference Manual) »](https://www.gnu.org/s/bash/manual/html_node/Pipelines.html) (anglais), consultée le 27 décembre 2026.
+[^man-time]: Linux man-pages project, [« time(1) — Linux manual page »](https://man7.org/linux/man-pages/man1/time.1.html) (anglais), consultée le 27 décembre 2026.
+[^python-time]: Python Software Foundation, [« time — Time access and conversions »](https://docs.python.org/3.14/library/time.html) (anglais), consultée le 27 décembre 2026.
+[^algorithmica-noise]: Sergey Slotin, Algorithmica, [« Getting Accurate Results »](https://en.algorithmica.org/hpc/profiling/noise/) (anglais), consultée le 27 décembre 2026. Ses exemples sont en langage C++.
+[^python-timeit]: Python Software Foundation, [« timeit — Measure execution time of small code snippets »](https://docs.python.org/3.14/library/timeit.html) (anglais), consultée le 27 décembre 2026.
+[^pando-optimisation]: The Carpentries Incubator, [« Introduction to Optimisation »](https://carpentries-incubator.github.io/pando-python/optimisation-introduction.html) (anglais), consultée le 27 décembre 2026.

@@ -1,0 +1,414 @@
+<Notion id="memoire-programme" titre="Mesurer la mémoire d'un programme">
+
+Le bilan de Mireille lit les transferts d'une journée : 10 000 lignes, sans souci. La direction veut le total de l'année, pour dix agences. Moussa lance le même programme sur le gros fichier. Le PC ralentit, puis ne répond plus.
+
+Le fichier pèse environ 830 Mo, et le PC a 8 Go de **RAM**. « Ça devrait tenir », dit Moussa. Pour trancher, Mireille mesure la mémoire sur un **petit** fichier, puis elle calcule.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-memoire-programme
+cd ~/frais-memoire-programme
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+### Compter en octets
+
+La mémoire se compte en **octets** (*bytes*). Une lettre sans accent occupe un octet dans un fichier. Un Ko vaut 1 000 octets, et un Mo 1 000 000 d'octets[^linux-units]. Certains outils affichent plutôt des KiB et des MiB : 1 KiB vaut 1 024 octets.
+
+Au module 0.1, tu as mesuré une liste avec `sys.getsizeof`. Cette fonction a une limite : elle compte l'objet seul, sans les objets vers lesquels il renvoie[^python-sys]. Or une liste ne contient pas ses textes. Elle contient des **références** vers eux, et chaque texte est rangé ailleurs.
+
+Pense à un carnet de contacts. `getsizeof` pèse le carnet, pas les maisons. L'image s'arrête là : quand plus rien ne renvoie à un texte, Python libère sa place. Une maison, elle, reste debout.
+
+Pour tout compter, Python fournit le module `tracemalloc`. Il suit la mémoire que Python réserve pendant que ton code tourne[^python-tracemalloc].
+
+<Exemple titre="Exemple 1 : la liste, puis tout ce qu'elle garde">
+
+Crée `sizes.py` :
+
+{/* ne pas exécuter : valeurs propres à la version de Python, sortie relevée à part */}
+```python title="sizes.py"
+"""Mémoire d'une liste de 5 000 numéros de client."""
+
+import sys
+import tracemalloc
+
+
+def show(label, sizes):
+    """Affiche la mémoire actuelle et le pic, en Ko."""
+    current, peak = sizes
+    print(f"{label} : {current / 1000:.0f} Ko, pic {peak / 1000:.0f} Ko")
+
+
+tracemalloc.start()
+clients = [f"C-{number:04}" for number in range(5000)]
+with_list = tracemalloc.get_traced_memory()
+list_size = sys.getsizeof(clients)
+
+del clients
+without_list = tracemalloc.get_traced_memory()
+
+tracemalloc.reset_peak()
+after_reset = tracemalloc.get_traced_memory()
+tracemalloc.stop()
+
+print(f"getsizeof : {list_size / 1000:.0f} Ko")
+show("avec la liste", with_list)
+show("sans la liste", without_list)
+show("après reset_peak", after_reset)
+```
+
+Les `print` sont à la fin, car afficher réserve aussi un peu de mémoire. Lance `python sizes.py`. Sortie relevée le 27 décembre 2026, identique avec Python 3.12 et 3.14 :
+
+```text
+getsizeof : 42 Ko
+avec la liste : 277 Ko, pic 277 Ko
+sans la liste : 0 Ko, pic 277 Ko
+après reset_peak : 0 Ko, pic 0 Ko
+```
+
+La liste et ses textes occupent 277 Ko, plus de six fois la réponse de `getsizeof`. Après `del`, il reste moins de 1 Ko, affiché `0`.
+
+</Exemple>
+
+### La mémoire actuelle et le pic
+
+`get_traced_memory()` renvoie deux nombres, en octets[^python-tracemalloc] :
+
+- la mémoire **actuelle** : ce qui est gardé à cet instant ;
+- le **pic de mémoire** (*peak*) : la plus grande valeur atteinte depuis le début du suivi.
+
+`del clients` supprime le nom `clients`. Plus rien ne renvoie à la liste, donc Python libère la place. La mémoire actuelle retombe, mais le pic reste.
+
+C'est le pic qui décide si ton programme passe : la RAM doit suffire au **pire** moment.
+
+Trois autres fonctions complètent le module :
+
+- `start()` commence le suivi. Ce que Python avait réservé avant n'est pas compté.
+- `reset_peak()` ramène le pic à la valeur actuelle, pour mesurer une nouvelle étape.
+- `stop()` arrête le suivi et efface les mesures. Lis donc les valeurs **avant** : après, tu obtiens zéro.
+
+### Tout garder, ou une ligne à la fois
+
+Voici les deux façons de lire un fichier. Tu connais déjà les générateurs (module 0.1, chapitre 12) : ils donnent une valeur, puis attendent. Le schéma n'est pas à l'échelle.
+
+![Schéma. Deux courbes montrent la mémoire au cours du temps. Courbe 1, tout dans une liste : la mémoire monte à chaque ligne lue, reste au pic tant que toutes les lignes sont gardées, puis retombe à la fin. Courbe 2, une ligne à la fois : la mémoire reste très basse du début à la fin.](./assets/memoire-programme-schema.svg)
+
+1. **Tout dans une liste.** Chaque ligne lue s'ajoute aux précédentes. Rien n'est libéré avant la fin du calcul. Le pic grandit donc avec le nombre de lignes.
+2. **Une ligne à la fois.** La boucle prend une ligne, ajoute son montant au total, puis passe à la suivante. L'ancienne ligne ne sert plus : Python libère sa place. Le pic dépend d'**une** ligne, pas du fichier.
+
+Pour le vérifier, il faut deux relevés, sur deux tailles de fichier.
+
+<Exemple titre="Exemple 2 : un jour, puis cinq jours">
+
+Crée `make_data.py`, qui fabrique une journée de transferts fictifs. Il est le même dans tout le chapitre.
+
+{/* ne pas exécuter : écrit un fichier */}
+```python title="make_data.py"
+"""Crée transfers.csv : 10 000 transferts fictifs."""
+
+import csv
+import random
+
+random.seed(7)
+
+with open("transfers.csv", "w", encoding="utf-8", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerow(["id", "client", "amount"])
+    for number in range(10_000):
+        client = f"C-{random.randrange(4000):04}"
+        amount = random.randrange(5, 5000) * 100
+        writer.writerow([f"T-{number:05}", client, amount])
+```
+
+Puis `make_five_days.py`. Il recopie cinq fois les lignes, sans l'en-tête :
+
+{/* ne pas exécuter : lit transfers.csv, créé juste au-dessus */}
+```python title="make_five_days.py"
+"""Crée five_days.csv : cinq fois les lignes de transfers.csv."""
+
+with open("transfers.csv", encoding="utf-8", newline="") as file:
+    header = file.readline()
+    rows = file.read()
+
+with open("five_days.csv", "w", encoding="utf-8", newline="") as file:
+    file.write(header)
+    for _ in range(5):
+        file.write(rows)
+```
+
+Enfin `year_total.py`, qui compare les deux façons de lire :
+
+{/* ne pas exécuter : lit les deux fichiers créés juste au-dessus */}
+```python title="year_total.py"
+"""Total des transferts : le pic de deux façons de lire."""
+
+import csv
+import tracemalloc
+
+
+def read_all(path):
+    """Renvoie tous les transferts dans une liste."""
+    with open(path, encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+def read_one_by_one(path):
+    """Donne les transferts un par un."""
+    with open(path, encoding="utf-8", newline="") as file:
+        for transfer in csv.DictReader(file):
+            yield transfer
+
+
+def total_amount(transfers):
+    """Renvoie la somme des montants, en FCFA."""
+    total = 0
+    for transfer in transfers:
+        total += int(transfer["amount"])
+    return total
+
+
+def measure(read, path):
+    """Affiche le total et le pic de mémoire."""
+    tracemalloc.start()
+    total = total_amount(read(path))
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    print(f"{read.__name__} : {total} FCFA, pic {peak / 1_000_000:.2f} Mo")
+
+
+if __name__ == "__main__":
+    for path in ["transfers.csv", "five_days.csv"]:
+        print(path)
+        measure(read_all, path)
+        measure(read_one_by_one, path)
+```
+
+`measure` reçoit la fonction de lecture en argument, et `read.__name__` donne son nom. `_` reçoit la mémoire actuelle, dont on ne se sert pas.
+
+```bash
+python make_data.py
+python make_five_days.py
+python year_total.py
+```
+
+Les deux fichiers pèsent 228 Ko et 1,1 Mo. Le dernier programme peut prendre quelques secondes. Sortie relevée le 27 décembre 2026, avec Python 3.14 :
+
+```text
+transfers.csv
+read_all : 2489835000 FCFA, pic 3.50 Mo
+read_one_by_one : 2489835000 FCFA, pic 0.17 Mo
+five_days.csv
+read_all : 12449175000 FCFA, pic 16.88 Mo
+read_one_by_one : 12449175000 FCFA, pic 0.17 Mo
+```
+
+Les totaux sont égaux. Avec cinq fois plus de lignes, le pic de `read_all` est presque cinq fois plus grand. Celui de `read_one_by_one` n'a pas bougé.
+
+</Exemple>
+
+Avec Python 3.12, nous avons relevé 3,37 puis 16,75 Mo pour la liste. Une ligne à la fois, c'est 0,05 Mo dans les deux cas. D'où vient l'écart entre 0,17 et 0,05 ? Python lit le fichier par blocs, dans une petite zone de mémoire : le buffer (en français : tampon). Il fait en général 128 Ko avec Python 3.14[^python-open-314], et souvent 4 ou 8 Ko avec Python 3.12[^python-open-312]. Retiens donc la **façon dont le pic évolue**, pas sa valeur exacte.
+
+### Répondre à Moussa
+
+Mireille peut maintenant estimer l'année, sans créer le gros fichier. Avec la liste, un jour d'une agence demande environ 3,5 Mo. Elle multiplie par 365 jours, puis par dix agences. Elle trouve près de **12 800 Mo**, donc plus de 12 Go. Avec les 3,37 Mo de Python 3.12, elle trouverait environ 12 300 Mo : la conclusion est la même. Le PC n'a que 8 Go : ça ne tient pas. Ligne par ligne, le pic devrait rester sous 1 Mo.
+
+Pourquoi un fichier de 830 Mo demande-t-il autant ? Une ligne occupe environ 23 octets sur le disque. En mémoire, elle devient un dictionnaire et trois textes. Avec `getsizeof`, nous avons mesuré 184 octets pour le dictionnaire. Chaque texte en prend entre 44 et 48. Au total, une ligne occupe plus de 320 octets en mémoire. C'est environ quatorze fois plus que sur le disque. **La taille du fichier ne dit pas la mémoire nécessaire.**
+
+La liste n'est pas une faute pour autant. Elle permet de relire les lignes ou de les trier. Pour une journée, 3,5 Mo ne gênent personne : garde le code le plus simple.
+
+### Trouver la ligne qui garde le plus
+
+Le pic dit **combien**, pas **où**. Pour le savoir, `take_snapshot()` prend une photo (*snapshot*) de la mémoire gardée à cet instant[^python-tracemalloc].
+
+<Exemple titre="Exemple 3 : trois lignes suspectes">
+
+Crée `find_line.py` dans le même dossier :
+
+{/* ne pas exécuter : lit five_days.csv, créé dans l'exemple 2 */}
+```python title="find_line.py"
+"""Quelle ligne garde le plus de mémoire ?"""
+
+import tracemalloc
+
+tracemalloc.start()
+
+with open("five_days.csv", encoding="utf-8") as file:
+    lines = file.readlines()
+amounts = [int(line.split(",")[2]) for line in lines[1:]]
+clients = {line.split(",")[1] for line in lines[1:]}
+
+snapshot = tracemalloc.take_snapshot()
+tracemalloc.stop()
+
+print(len(clients), "clients,", sum(amounts), "FCFA")
+for stat in snapshot.statistics("lineno")[:3]:
+    line_number = stat.traceback[0].lineno
+    print(f"ligne {line_number} : {stat.size / 1_000_000:.2f} Mo")
+```
+
+`statistics("lineno")` regroupe la mémoire par ligne de code, de la plus grosse à la plus petite. `[:3]` garde les trois premières. `stat.traceback[0].lineno` donne le numéro de la ligne, et `stat.size` sa mémoire en octets. Sortie relevée le 27 décembre 2026, identique avec Python 3.12 et 3.14 :
+
+```text
+3667 clients, 12449175000 FCFA
+ligne 8 : 3.58 Mo
+ligne 9 : 1.84 Mo
+ligne 10 : 0.30 Mo
+```
+
+La ligne 8 garde le plus : c'est `readlines()`. Elle conserve tout le texte du fichier, alors que la suite n'a besoin que des montants et des clients. Une seule boucle sur `file` remplace les lignes 7 à 10 :
+
+{/* ne pas exécuter : extrait de find_line.py */}
+```python
+amounts = []
+clients = set()
+with open("five_days.csv", encoding="utf-8") as file:
+    next(file)  # saute l'en-tête
+    for line in file:
+        parts = line.split(",")
+        amounts.append(int(parts[2]))
+        clients.add(parts[1])
+```
+
+Le résultat ne change pas, et les 3,58 Mo disparaissent. En tête, tu lis maintenant `ligne 13 : 1.84 Mo` : c'est la liste `amounts`, dont le programme a besoin.
+
+</Exemple>
+
+La photo montre seulement ce qui est **encore gardé**. Une grosse liste déjà libérée n'y figure pas. Prends donc la photo au moment où la mémoire est pleine, avant la fin de la fonction.
+
+### Ce que tracemalloc ne te dit pas
+
+`tracemalloc` ne voit que la mémoire réservée par Python, après `start()`. L'interpréteur lui-même prend aussi de la place. Sur notre machine, sous macOS, le programme entier occupait 16 à 17 Mo avant de lire une seule ligne. Une bibliothèque écrite dans un autre langage peut aussi réserver de la mémoire sans le lui dire. Garde donc une marge entre ton estimation et la RAM libre.
+
+Sous Windows, compte avec la RAM d'Ubuntu, pas avec celle du PC. Par défaut, WSL 2 ne lui donne que la moitié de la RAM[^wsl-config]. Un PC de 8 Go laisse donc environ 4 Go à tes programmes. Pour estimer la RAM encore disponible, lance cette commande et lis la colonne `available`[^linux-free] :
+
+```bash
+free -h
+```
+
+Le suivi a aussi un coût. Sur notre machine, la même lecture a duré environ quatre fois plus longtemps avec Python 3.14. Avec Python 3.12, c'était environ sept fois. Ne mesure donc jamais le temps et la mémoire dans le même lancement.
+
+<Erreur titre="Les deux pics sont égaux">
+
+**Symptôme :** Moussa appelle `start()` une seule fois, puis mesure les deux fonctions à la suite. Il lit (extrait relevé le 27 décembre 2026, avec Python 3.14) :
+
+```text
+read_all : 2489835000 FCFA, pic 3.50 Mo
+read_one_by_one : 2489835000 FCFA, pic 3.50 Mo
+```
+
+**Cause :** le pic est un record. La deuxième fonction ne le bat pas, donc il affiche encore celui de la première[^python-tracemalloc].
+
+**Correction :** appelle `tracemalloc.reset_peak()` entre les deux mesures. Ou bien fais `start()` et `stop()` autour de chacune, comme dans `measure`.
+
+</Erreur>
+
+<Erreur titre="Un générateur, et pourtant un pic énorme">
+
+**Symptôme :** la fonction contient `yield`, mais son pic reste énorme. Pour une journée, nous avons relevé 3,49 Mo le 27 décembre 2026, avec Python 3.14. C'est presque autant que `read_all`.
+
+**Cause :** le code écrit `list(read_one_by_one(path))`. `list` réclame toutes les lignes et les garde. `sorted` fait la même chose.
+
+**Correction :** donne le générateur directement à la boucle, à `sum` ou à `max`, qui prennent les valeurs une par une.
+
+</Erreur>
+
+<MiniExercice id="memoire-programme-1">
+
+Voici trois programmes, avec des pics inventés. Il reste 1 Go de RAM libre. Le fichier de l'année compte 365 jours. Lesquels passeront ?
+
+| Programme | Pic pour 1 jour | Pic pour 5 jours |
+| --- | --- | --- |
+| A | 6 Mo | 30 Mo |
+| B | 0,2 Mo | 0,2 Mo |
+| C | 1 Mo | 5 Mo |
+
+<Solution>
+
+- **A ne passe pas.** Son pic suit le nombre de jours. Pour l'année, il faudrait 6 × 365 = 2 190 Mo, plus de 2 Go.
+- **B passe.** Son pic ne dépend pas de la taille du fichier.
+- **C passe**, avec 1 × 365 = 365 Mo. Mais son pic grandit aussi : pour dix agences, il faudrait 3 650 Mo, et il ne passerait plus.
+
+Un seul relevé n'aurait pas suffi pour A. Avec 6 Mo pour un jour, il passe si son pic reste stable, mais pas si son pic grandit. C'est la comparaison des deux tailles qui permet de prévoir.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="memoire-programme-2">
+
+Moussa compte les clients différents. Il emploie le générateur, et son pic grandit quand même. Crée `client_count.py` dans le même dossier :
+
+{/* ne pas exécuter : importe year_total.py, créé dans l'exemple 2 */}
+```python title="client_count.py"
+"""Compte les clients différents."""
+
+import tracemalloc
+
+from year_total import read_one_by_one
+
+
+def count_clients(path):
+    """Renvoie le nombre de clients différents."""
+    names = [transfer["client"] for transfer in read_one_by_one(path)]
+    return len(set(names))
+
+
+if __name__ == "__main__":
+    for path in ["transfers.csv", "five_days.csv"]:
+        tracemalloc.start()
+        count = count_clients(path)
+        _, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+        print(f"{path} : {count} clients, pic {peak / 1_000_000:.2f} Mo")
+```
+
+Lance-le et note les deux pics. Trouve ce qui est gardé pour rien, corrige `count_clients`, puis mesure de nouveau. Le nombre de clients ne doit pas changer.
+
+<Solution>
+
+La liste `names` garde un texte par **transfert**, même quand le client revient. Un ensemble rempli dans la boucle ne garde qu'un texte par **client** :
+
+{/* ne pas exécuter : une fonction de client_count.py */}
+```python
+def count_clients(path):
+    """Renvoie le nombre de clients différents."""
+    names = set()
+    for transfer in read_one_by_one(path):
+        names.add(transfer["client"])
+    return len(names)
+```
+
+Pics relevés le 27 décembre 2026, avec Python 3.14 :
+
+| Version | `transfers.csv` | `five_days.csv` |
+| --- | --- | --- |
+| liste | 0,72 Mo | 2,96 Mo |
+| ensemble | 0,48 Mo | 0,48 Mo |
+
+Avec Python 3.12, l'ensemble donne 0,35 Mo dans les deux cas. Le compte reste 3 667. Le pic ne suit plus le nombre de transferts, mais le nombre de clients. Or ce nombre est le même dans les deux fichiers.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- La RAM doit suffire au **pic**, pas seulement à la mémoire gardée à la fin.
+- `sys.getsizeof` compte l'objet seul. `tracemalloc` compte tout ce que Python réserve après `start()`.
+- Mesure deux tailles de fichier : un pic qui grandit avec les lignes finira par déborder.
+- Un générateur garde une ligne à la fois, tant que rien ne range ses valeurs dans une liste.
+- `take_snapshot()` montre la ligne de code qui garde le plus.
+
+</Notion>
+
+[^linux-units]: Projet Linux man-pages, [« units(7) »](https://man7.org/linux/man-pages/man7/units.7.html) (anglais), consultée le 27 décembre 2026.
+[^python-sys]: Python Software Foundation, [« sys — System-specific parameters and functions »](https://docs.python.org/3.14/library/sys.html) (anglais), consultée le 27 décembre 2026.
+[^python-tracemalloc]: Python Software Foundation, [« tracemalloc — Trace memory allocations »](https://docs.python.org/3.14/library/tracemalloc.html) (anglais), consultée le 27 décembre 2026.
+[^python-open-314]: Python Software Foundation, [« Built-in Functions », Python 3.14](https://docs.python.org/3.14/library/functions.html) (anglais), consultée le 27 décembre 2026.
+[^python-open-312]: Python Software Foundation, [« Built-in Functions », Python 3.12](https://docs.python.org/3.12/library/functions.html) (anglais), consultée le 27 décembre 2026.
+[^wsl-config]: Microsoft, [« Configuration des paramètres avancés dans WSL »](https://learn.microsoft.com/fr-fr/windows/wsl/wsl-config) (français), consultée le 27 décembre 2026.
+[^linux-free]: Projet Linux man-pages, [« free(1) »](https://man7.org/linux/man-pages/man1/free.1.html) (anglais), consultée le 27 décembre 2026.

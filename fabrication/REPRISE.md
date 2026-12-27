@@ -1,7 +1,7 @@
 # Reprise du travail (pour une nouvelle discussion avec Claude Code)
 
 Dis simplement à Claude : « Lis `fabrication/REPRISE.md` et continue. »
-Mis à jour le 27 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : 10 chapitres sur 10 — 65 leçons, 43 exercices, 10 QCM ; module 0.3 : chapitres 1 et 2 — 16 leçons, 10 exercices, 2 QCM).
+Mis à jour le 27 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : 10 chapitres sur 10 — 65 leçons, 43 exercices, 10 QCM ; module 0.3 : chapitres 1 à 4 — 26 leçons, 16 exercices, 4 QCM).
 
 ## Règles en vigueur
 
@@ -512,10 +512,18 @@ Décisions à prendre par le mainteneur (le détail est dans « Points à vérif
 - **L'interface de VS Code n'a pas été essayée** : 15 gestes à faire par le mainteneur, liste dans `debogueur/audits/relecture-1-expert.md` (section « Gestes à essayer »). Rien n'a été essayé sous WSL.
 - Leçons 3.2 et 3.5 : presque aucune marge sous 1 900 mots ; tout ajout demande une coupe.
 
+## Module 0.3, chapitre 4 (« Mesurer les performances ») : complet (27 décembre 2026), en attente du mainteneur
+
+- 5 leçons (4.1 à 4.5), cadre, 5 schémas, 3 exercices (ex14 à ex16), QCM de 15 questions (q52 à q66). Traces, journaux et relectures : `fabrication/00-fondations/03-qualite/04-mesurer-les-performances/`.
+- Expert : 1 bloquant de format en 4.2, corrigé ; 0 bloquant sur le QCM. Awa : 0 bloquant, 1 important, 9 mineurs ; exercices 14 à 16 réussis.
+- Aucun exercice ne juge une durée : ils comptent des lectures et des opérations, donc ne dépendent pas du PC.
+- **Durées** : ce PC se bride après 40 s de calcul. Pour relever une durée, arrêter les agents, attendre une vitesse de 97 % ou plus (`pmset -g therm`), et faire des pauses (modèle : `profiler-code/audits/scripts/releves.py`).
+- Leçons 4.3 et 4.4 : presque aucune marge sous 1 900 mots.
+
 ## Tâche suivante
 
-1. **Mainteneur** : relire les chapitres 1, 2 et 3 du module 0.3 sur la plateforme, et essayer les 15 gestes VS Code de la leçon 3.2.
-2. **Chapitre 4 du module 0.3** (« Mesurer les performances ») : à lancer dans une conversation neuve, sur demande du mainteneur. Reprendre `regles-communes.md` du chapitre 3.
+1. **Mainteneur** : relire les chapitres 1 à 4 du module 0.3 sur la plateforme, et essayer les 15 gestes VS Code de la leçon 3.2.
+2. **Chapitre 5 du module 0.3** (« Un code lisible ») : à lancer dans une conversation neuve, sur demande du mainteneur. Reprendre `regles-communes.md` du chapitre 4.
 3. **Mainteneur** : relire et valider le module 0.2 (étape finale du circuit). Sa fiche reste en brouillon tant que son vocabulaire n'est pas complété.
 4. **Essayer `0.2-ex43` en vrai** : fork, activation d'Actions, push, badge. Personne ne l'a fait.
 5. **`outils/check.py`, avec l'accord du mainteneur** : compter les dépassements de temps à part (aujourd'hui, ils passent pour des versions fausses détectées), et jouer les versions fausses trois à la fois. Pour les exercices du 0.3, cela ramène le contrôle de plus de 18 minutes à 3 à 8 minutes. Sans cela, le workflow sera long pour ces cinq exercices.

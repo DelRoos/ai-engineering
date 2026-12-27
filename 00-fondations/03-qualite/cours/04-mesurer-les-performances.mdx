@@ -1,0 +1,2360 @@
+---
+id: "0.3"
+chapitre: 4
+titre: "Mesurer les performances"
+parcours: "00-fondations"
+objectifs: [O5]
+prerequis: ["0.1", "0.2"]
+statut: relu
+version: 1
+mise_a_jour: 2026-12-27
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O5** (première partie) — Mesurer la durée et la mémoire d'un programme, trouver ce qui le ralentit, et l'accélérer sans changer son résultat. Les chapitres 6 et 7 complètent cet objectif : estimer la complexité, puis choisir la bonne structure de données.
+
+</Objectifs>
+
+<Prerequis>
+
+- Les chapitres 1 à 3 de ce module : tu écris des tests, et tu cherches une cause avec méthode.
+- Le module 0.1 : tu emploies des listes, des dictionnaires, des ensembles et des générateurs, et tu lis un fichier CSV.
+- Le module 0.2 : tu lances des commandes dans le terminal. Rien à télécharger pour ce chapitre.
+
+</Prerequis>
+
+<Pourquoi>
+
+Le bilan de Mireille est juste, mais il se fait attendre. Moussa accuse une ligne, Mireille en accuse une autre. Chacun est prêt à réécrire sa partie du code. Une seule mesure montrera qu'ils se trompent tous les deux.
+
+Devant un programme lent, on devine mal. Ce chapitre t'apprend à mesurer d'abord, puis à changer le moins de code possible :
+
+- leçon 4.1 : mesurer la durée d'un programme, puis de chaque étape, et décider s'il faut accélérer ;
+- leçon 4.2 : trouver la fonction lente avec un profileur ;
+- leçon 4.3 : mesurer la mémoire, et traiter un gros fichier sans tout garder ;
+- leçon 4.4 : comparer deux versions d'une petite fonction ;
+- leçon 4.5 : accélérer une boucle, sans changer son résultat.
+
+Avance d'une leçon par séance, sauf si tu te sens à l'aise. Chaque ligne de cette liste est un bon endroit pour t'arrêter.
+
+Dans les trois exercices, tu reçois un programme juste, mais trop lent ou trop gourmand. À toi de mesurer, puis de l'améliorer. Fais l'exercice 15 après la leçon 4.3, puis les exercices 14 et 16 après la leçon 4.5.
+
+</Pourquoi>
+
+<Note>
+
+**Tes durées seront différentes.** Celles du cours ont été relevées le 27 décembre 2026 sur un Mac, avec Python 3.14. Un autre PC peut être plus rapide ou plus lent. Compare seulement des mesures faites sur la même machine : c'est leur rapport qui compte.
+
+**Avant de mesurer**, ferme les programmes dont tu n'as pas besoin. Un ordinateur portable qui chauffe ralentit aussi : laisse-le refroidir entre deux longues mesures.
+
+**Les données sont inventées.** `make_data.py` crée un fichier de 10 000 transferts fictifs, d'environ 228 Ko. Il donne le même fichier à chaque lancement.
+
+**Un dossier par leçon.** Chaque leçon crée son dossier et redonne ses fichiers.
+
+</Note>
+
+<Notion id="mesurer-temps" titre="Mesurer le temps d'un programme">
+
+Chaque soir, Mireille lance le bilan de la journée. Le fichier compte maintenant 10 000 transferts, et le résultat se fait attendre. « C'est lent », dit-elle.
+
+Moussa accuse le contrôle des identifiants : « Une expression régulière (*regex*), relancée 10 000 fois ! » Mireille accuse la lecture du fichier. Qui a raison ? Personne ne le sait encore, car « c'est lent » n'est pas une mesure. Il manque deux nombres : combien de temps dure le bilan, et combien dure chaque étape.
+
+Tu vas mesurer les deux, puis décider s'il faut vraiment accélérer.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-mesurer-temps
+cd ~/frais-mesurer-temps
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Ce deuxième fichier fabrique les transferts, tous fictifs. `random.seed(7)` fixe le hasard : tu obtiens les mêmes que nous.
+
+{/* ne pas exécuter : écrit un fichier de 228 Ko */}
+```python title="make_data.py"
+"""Crée transfers.csv : 10 000 transferts fictifs."""
+
+import csv
+import random
+
+random.seed(7)
+
+with open("transfers.csv", "w", encoding="utf-8", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerow(["id", "client", "amount"])
+    for number in range(10_000):
+        client = f"C-{random.randrange(4000):04}"
+        amount = random.randrange(5, 5000) * 100
+        writer.writerow([f"T-{number:05}", client, amount])
+```
+
+Lance `python make_data.py` une seule fois. Il n'affiche rien, mais il crée `transfers.csv`, d'environ 228 Ko. Rien n'est téléchargé.
+
+Voici enfin le bilan. Ses résultats sont justes, mais une de ses quatre étapes est lente. Lis-le, puis **note ton pari** : laquelle ?
+
+{/* ne pas exécuter : importe fees.py et lit transfers.csv */}
+```python title="day_stats.py"
+"""Bilan de la journée d'un guichet."""
+
+import csv
+import re
+
+from fees import compute_fee
+
+
+def read_transfers(path):
+    """Renvoie les transferts du fichier, un dictionnaire par ligne."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            row["amount"] = int(row["amount"])
+            transfers.append(row)
+    return transfers
+
+
+def count_bad_ids(transfers):
+    """Compte les identifiants qui ne suivent pas le modèle T-00000."""
+    bad = 0
+    for transfer in transfers:
+        if re.fullmatch(r"T-\d{5}", transfer["id"]) is None:
+            bad += 1
+    return bad
+
+
+def total_fees(transfers):
+    """Additionne les frais de chaque transfert."""
+    total = 0
+    for transfer in transfers:
+        total += compute_fee(transfer["amount"])
+    return total
+
+
+def count_clients(transfers):
+    """Compte les clients différents."""
+    seen = []
+    for transfer in transfers:
+        if transfer["client"] not in seen:
+            seen.append(transfer["client"])
+    return len(seen)
+
+
+def main():
+    """Lit le fichier du jour et affiche le bilan."""
+    transfers = read_transfers("transfers.csv")
+    print("Transferts :", len(transfers))
+    print("Identifiants invalides :", count_bad_ids(transfers))
+    print("Total des frais :", total_fees(transfers), "FCFA")
+    print("Clients différents :", count_clients(transfers))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+<Exemple titre="Exemple 1 : chronométrer tout le programme">
+
+Écris `time` devant ta commande habituelle :
+
+```bash
+time python day_stats.py
+```
+
+Sortie relevée le 27 décembre 2026 avec Python 3.14, sur notre machine :
+
+```text
+Transferts : 10000
+Identifiants invalides : 0
+Total des frais : 27394570 FCFA
+Clients différents : 3667
+
+real    0m0.665s
+user    0m0.612s
+sys     0m0.047s
+```
+
+Les quatre premières lignes viennent du programme. Les trois dernières viennent de `time`. Tes durées seront différentes, et celles d'un PC modeste seront sans doute plus longues. Sur Mac, le terminal affiche tout sur une ligne, et `total` y remplace `real`.
+
+</Exemple>
+
+### Lire real, user et sys
+
+Dans Bash, le shell d'Ubuntu, `time` laisse la commande finir, puis affiche trois durées[^bash-pipelines] :
+
+- `real` est le **temps écoulé** (*wall-clock time*) : celui que tu verrais sur une montre, du lancement à la fin ;
+- `user` est le temps pendant lequel le processeur exécute le code du programme lui-même[^bash-variables] ;
+- `sys` est le temps que le processeur passe, pour ce programme, dans le noyau du système : sa partie centrale[^man-times].
+
+`user` et `sys` forment ensemble le **temps processeur** (*CPU time*). `0m0.5s` se lit « 0 minute et 0,5 seconde ».
+
+Mireille attend `real`. Pourquoi regarder les deux autres ? Essaie `time sleep 2`, une commande qui attend deux secondes sans rien calculer. `real` dépasse un peu 2 s, mais `user` et `sys` restent presque à zéro.
+
+Tu tiens là un premier diagnostic :
+
+- `user` + `sys` est proche de `real` : le programme **calcule** presque tout le temps ;
+- `real` est beaucoup plus grand : le programme **attend**, par exemple une réponse du réseau. Il se peut aussi que d'autres programmes occupent le processeur.
+
+Un programme qui utilise plusieurs cœurs peut même afficher `user` + `sys` plus grand que `real` : les temps des cœurs s'additionnent.
+
+Le bilan est dans le premier cas. Il calcule, mais `time` ne dit pas où.
+
+### Un chronomètre dans le code
+
+Pour mesurer une seule étape, il faut un chronomètre dans le programme. Python fournit `perf_counter`, dans le module `time`. Ce module n'a rien à voir avec la commande `time` du terminal, malgré son nom.
+
+Pense au compteur kilométrique d'une moto. Pour connaître la longueur d'un trajet, tu lis le compteur au départ, puis à l'arrivée, et tu soustrais. `perf_counter()` s'emploie de la même façon : une lecture avant, une lecture après, une soustraction.
+
+L'image s'arrête là. Le total d'une moto a un sens : la distance parcourue depuis sa fabrication. Une valeur de `perf_counter()` seule n'en a aucun, car son point de départ n'est pas défini. Seule la **différence** entre deux lectures compte, en secondes[^python-time].
+
+Tu trouveras aussi du code qui utilise `time.time()`. Cette fonction donne l'heure du système. Or cette heure peut être corrigée pendant ta mesure. Si elle recule, la deuxième lecture peut être plus petite que la première[^python-time], et ta durée devient négative. Dans le Python que tu utilises, `perf_counter` ne peut pas reculer[^python-time]. Garde `time.time()` pour les dates, et `perf_counter()` pour les durées.
+
+<Exemple titre="Exemple 2 : chronométrer chaque étape">
+
+Ce nouveau fichier importe les fonctions de `day_stats.py` et les lance une par une. Grâce à la ligne `if __name__ == "__main__":`, l'import n'affiche pas le bilan.
+
+{/* ne pas exécuter : importe day_stats.py ; durées variables */}
+```python title="time_steps.py"
+"""Chronomètre chaque étape du bilan."""
+
+from time import perf_counter
+
+from day_stats import count_bad_ids, count_clients
+from day_stats import read_transfers, total_fees
+
+start = perf_counter()
+transfers = read_transfers("transfers.csv")
+read_time = perf_counter() - start
+
+start = perf_counter()
+count_bad_ids(transfers)
+ids_time = perf_counter() - start
+
+start = perf_counter()
+total_fees(transfers)
+fees_time = perf_counter() - start
+
+start = perf_counter()
+count_clients(transfers)
+clients_time = perf_counter() - start
+
+print(f"Lecture      : {read_time:.4f} s")
+print(f"Identifiants : {ids_time:.4f} s")
+print(f"Frais        : {fees_time:.4f} s")
+print(f"Clients      : {clients_time:.4f} s")
+```
+
+`:.4f` garde quatre chiffres après le point. Lance `python time_steps.py`. Sortie relevée le 27 décembre 2026, sur notre machine :
+
+```text
+Lecture      : 0.0258 s
+Identifiants : 0.0097 s
+Frais        : 0.0033 s
+Clients      : 0.4443 s
+```
+
+Regarde l'ordre de grandeur, pas le dernier chiffre. Compter les clients prend environ 92 % du total des quatre étapes. Moussa et Mireille se trompaient **tous les deux**. L'expression régulière impressionne, mais ses 10 000 contrôles tiennent en un centième de seconde environ.
+
+La somme de ces lignes est plus petite que `real`. C'est normal : `real` compte aussi le démarrage de Python et le chargement des modules.
+
+</Exemple>
+
+![Schéma en quatre barres horizontales, une par étape du bilan. Lecture du fichier, accusée par Mireille : barre très courte, environ 5 % du temps. Contrôle des identifiants, accusé par Moussa : environ 2 %. Calcul des frais : environ 1 %. Compte des clients : barre presque pleine, environ 92 %, c'est l'étape lente.](./assets/mesurer-temps-schema.svg)
+
+Deux détails du code comptent. `start` est relu **avant chaque étape**, sinon les durées s'additionnent. Et les `print` sont tous à la fin. Entre les deux lectures, ils ajouteraient le temps de l'affichage à la mesure.
+
+### Une seule mesure ne suffit pas
+
+Relance `python time_steps.py` trois fois : les nombres changent à chaque fois. Pour un programme de moins d'une seconde sur un portable, un écart de 5 % dans les deux sens est normal[^algorithmica-noise]. L'écart peut être bien plus grand. Pendant nos relevés, d'autres programmes travaillaient sur le même PC, plus ou moins selon le moment. Le `real` du bilan a varié de 0,67 s à 5,35 s. Le code, lui, n'avait pas changé.
+
+Voici quatre choses qui faussent une mesure :
+
+- **les autres programmes** : ferme le navigateur, par exemple. Ne coupe jamais l'antivirus ni une mise à jour : attends qu'ils aient fini ;
+- **le premier lancement** : Python et tes fichiers sont peut-être encore à lire sur le disque. S'il est bien plus long que les suivants, ne le garde pas ;
+- **l'affichage** dans la partie mesurée ;
+- **des données trop petites** : mesure avec un fichier proche du vrai[^algorithmica-noise].
+
+Relance donc plusieurs fois, et garde **la plus petite durée**. Pourquoi pas la moyenne ? Les gêneurs ajoutent du temps, ils n'en retirent pas. Les valeurs hautes viennent en général des autres programmes, pas de Python lui-même[^python-timeit]. La plus petite est donc la moins gênée.
+
+Compare seulement des durées prises sur le même PC, dans les mêmes conditions.
+
+<Exemple titre="Exemple 3 : et quand le fichier grandit ?">
+
+Le guichet grandit, et le fichier aussi. Mesure `count_clients` sur 1 000 lignes, puis double trois fois :
+
+{/* ne pas exécuter : importe day_stats.py ; durées variables */}
+```python title="time_sizes.py"
+"""Mesure count_clients sur des fichiers de plus en plus longs."""
+
+from time import perf_counter
+
+from day_stats import count_clients, read_transfers
+
+transfers = read_transfers("transfers.csv")
+
+for size in [1000, 2000, 4000, 8000]:
+    sample = transfers[:size]
+    durations = []
+    for _ in range(5):
+        start = perf_counter()
+        count_clients(sample)
+        durations.append(perf_counter() - start)
+    print(f"{size} lignes : {min(durations):.4f} s")
+```
+
+`transfers[:size]` garde les premières lignes. Le nom `_` indique que le numéro du tour ne sert pas. Chaque taille est mesurée cinq fois, et `min` garde la plus petite durée. Lance `python time_sizes.py` (sortie relevée le 27 décembre 2026, sur notre machine) :
+
+```text
+1000 lignes : 0.0138 s
+2000 lignes : 0.0466 s
+4000 lignes : 0.1453 s
+8000 lignes : 0.4264 s
+```
+
+Avant de lire la suite, compare la première et la dernière ligne. Le fichier est 8 fois plus long, mais la durée est environ 31 fois plus grande. À chaque doublement, la durée fait **plus que doubler**.
+
+C'est un signal d'alerte. Une étape acceptable aujourd'hui peut devenir gênante avec le fichier d'un mois. Tu apprendras au chapitre 6 à prévoir cette croissance en lisant le code. Pour l'instant, constate-la, et mesure à la taille que tu attends vraiment.
+
+</Exemple>
+
+### Faut-il accélérer ?
+
+Pas toujours. Un code très optimisé est souvent plus difficile à comprendre et à maintenir[^pando-optimisation]. Fixe donc **un but chiffré avant** de toucher au code. Sans but, tu ne sauras jamais quand t'arrêter. Voici deux besoins, avec des buts inventés :
+
+| Besoin | But | Décision |
+| --- | --- | --- |
+| Un bilan, une fois par soir | moins de 10 s | But atteint : ne change rien |
+| Un bilan après chaque transfert, au guichet | les quatre étapes en moins de 0,1 s | But manqué : accélère |
+
+Le programme et les mesures sont les mêmes. Seul le besoin change la décision.
+
+Pour le bilan du soir de Mireille, 0,67 s suffit largement : « c'est lent » était une impression. Mais le guichet demande maintenant un bilan après chaque transfert. C'est pour ce second besoin que la leçon 4.2 corrigera l'étape lente. Ce but porte sur la somme des quatre étapes, pas sur `real`, qui compte aussi le démarrage de Python.
+
+Commence par l'étape la plus longue. Même une lecture de fichier instantanée ne ferait gagner qu'environ 0,03 s. Le but resterait manqué.
+
+<Erreur titre="Ma durée est beaucoup trop grande">
+
+**Symptôme :** le programme finit en moins d'une seconde, mais il affiche `Clients : 71420.9740 s`.
+
+**Cause :** tu as affiché `perf_counter()` seul. Cette valeur part d'un point inconnu : chez toi, le nombre sera différent, peut-être plus petit.
+
+**Correction :** soustrais la première lecture : `perf_counter() - start`.
+
+</Erreur>
+
+<Erreur titre="Chaque étape est plus longue que la précédente">
+
+**Symptôme :** les durées ne font que monter, et même le calcul des frais semble plus long que la lecture :
+
+```text
+Lecture      : 0.0506 s
+Identifiants : 0.0678 s
+Frais        : 0.0741 s
+Clients      : 0.9230 s
+```
+
+**Cause :** `start` n'est lu qu'une fois, au début. Chaque ligne contient donc aussi toutes les étapes d'avant. Cette sortie est relevée le 27 décembre 2026, sans les trois autres lignes `start = perf_counter()`.
+
+**Correction :** remets `start = perf_counter()` juste avant chaque étape.
+
+</Erreur>
+
+<MiniExercice id="mesurer-temps-1">
+
+Mesures inventées, prises sur un même PC.
+
+1. Fatou lance trois fois le même script. `real` vaut 0,42 s, puis 0,40 s, puis 1,35 s. Quelle durée garde-t-elle ? Que s'est-il sans doute passé la troisième fois ?
+2. Le script d'Ousmane affiche `real` 8,2 s, `user` 0,3 s et `sys` 0,1 s. Il obtient cela à chaque lancement, même quand aucun autre programme ne travaille. Doit-il accélérer ses calculs ?
+
+<Solution>
+
+1. Elle garde 0,40 s, la plus petite. La troisième fois, un autre programme a sans doute occupé le PC. La moyenne, environ 0,72 s, ne correspond à aucun des trois lancements.
+2. Non. Le processeur travaille 0,4 s sur 8,2 s : le script attend pendant 7,8 s. Même des calculs instantanés lui feraient gagner 0,4 s au plus. Il doit chercher ce que le script attend, par exemple un téléchargement[^pando-optimisation].
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="mesurer-temps-2">
+
+`count_clients` fait plus que doubler quand le fichier double. Est-ce aussi le cas de `total_fees` ? Écris ton pari, puis modifie `time_sizes.py` pour le vérifier.
+
+<Solution>
+
+Dans `time_sizes.py`, remplace `count_clients` par `total_fees` à deux endroits : dans la ligne `from day_stats import …` et dans la boucle. Sortie relevée le 27 décembre 2026, sur notre machine :
+
+```text
+1000 lignes : 0.0006 s
+2000 lignes : 0.0011 s
+4000 lignes : 0.0022 s
+8000 lignes : 0.0045 s
+```
+
+Ici, la durée double à peu près quand le fichier double. C'est logique : `total_fees` fait le même petit travail pour chaque ligne. Deux fonctions du même programme peuvent donc grandir très différemment. Sur des durées aussi courtes, le rapport n'est pas exact : la leçon 4.4 montre comment mieux les mesurer.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- « C'est lent » n'est pas une mesure : `time` donne la durée du programme entier.
+- Pour une étape, lis `perf_counter()` avant et après, puis soustrais.
+- Relance plusieurs fois, garde la plus petite durée, et compare sur le même PC.
+- Mesure aussi avec un fichier plus long : la durée peut grandir plus vite que lui.
+- Fixe un but chiffré avant d'accélérer, puis commence par l'étape la plus longue.
+
+</Notion>
+
+<Notion id="profiler-code" titre="Trouver ce qui ralentit : cProfile">
+
+Le guichet demande un bilan après chaque transfert. En leçon 4.1, tu as fixé le but : les quatre étapes en moins de 0,1 s au total. Il est manqué. Moussa accusait le contrôle des identifiants, Mireille la lecture du fichier. Le chronomètre leur a donné tort à tous les deux : `count_clients` prend presque tout le temps.
+
+Pour le savoir, il a fallu écrire un autre programme, avec un `perf_counter()` avant et après chaque étape. Cela va pour quatre étapes. Mais un vrai programme a trente fonctions, qui s'appellent les unes les autres. Où poser les chronomètres ?
+
+Python peut les poser à ta place, sur toutes les fonctions à la fois. Tu ne changes pas une ligne de ton code.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-profiler-code
+cd ~/frais-profiler-code
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Il te faut d'abord trois fichiers, les mêmes qu'en leçon 4.1. Le premier fabrique les données.
+
+{/* ne pas exécuter : écrit un fichier dans le dossier */}
+```python title="make_data.py"
+"""Crée transfers.csv : 10 000 transferts fictifs."""
+
+import csv
+import random
+
+random.seed(7)
+
+with open("transfers.csv", "w", encoding="utf-8", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerow(["id", "client", "amount"])
+    for number in range(10_000):
+        client = f"C-{random.randrange(4000):04}"
+        amount = random.randrange(5, 5000) * 100
+        writer.writerow([f"T-{number:05}", client, amount])
+```
+
+Le deuxième calcule les frais, avec la grille inventée de la leçon 1.3.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Le troisième est le bilan de la journée.
+
+{/* ne pas exécuter : importe fees.py et lit transfers.csv */}
+```python title="day_stats.py"
+"""Bilan de la journée d'un guichet."""
+
+import csv
+import re
+
+from fees import compute_fee
+
+
+def read_transfers(path):
+    """Renvoie les transferts du fichier, un dictionnaire par ligne."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            row["amount"] = int(row["amount"])
+            transfers.append(row)
+    return transfers
+
+
+def count_bad_ids(transfers):
+    """Compte les identifiants qui ne suivent pas le modèle T-00000."""
+    bad = 0
+    for transfer in transfers:
+        if re.fullmatch(r"T-\d{5}", transfer["id"]) is None:
+            bad += 1
+    return bad
+
+
+def total_fees(transfers):
+    """Additionne les frais de chaque transfert."""
+    total = 0
+    for transfer in transfers:
+        total += compute_fee(transfer["amount"])
+    return total
+
+
+def count_clients(transfers):
+    """Compte les clients différents."""
+    seen = []
+    for transfer in transfers:
+        if transfer["client"] not in seen:
+            seen.append(transfer["client"])
+    return len(seen)
+
+
+def main():
+    """Lit le fichier du jour et affiche le bilan."""
+    transfers = read_transfers("transfers.csv")
+    print("Transferts :", len(transfers))
+    print("Identifiants invalides :", count_bad_ids(transfers))
+    print("Total des frais :", total_fees(transfers), "FCFA")
+    print("Clients différents :", count_clients(transfers))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Lance `python make_data.py`, puis `python day_stats.py`. Garde le bilan affiché : il servira de référence (sortie relevée le 27 décembre 2026).
+
+```text
+Transferts : 10000
+Identifiants invalides : 0
+Total des frais : 27394570 FCFA
+Clients différents : 3667
+```
+
+### L'idée : noter chaque entrée et chaque sortie
+
+Imagine le gérant d'une agence où le service traîne. Il se place dans le couloir avec un cahier. Chaque fois qu'un employé entre dans un bureau ou en sort, il note l'heure. Le soir, il sait combien de fois chaque bureau a servi, et pendant combien de temps.
+
+Un **profileur** (*profiler*) fait ce travail pour un programme. Il compte combien de fois chaque partie a tourné, et pendant combien de temps[^python-profile]. Celui de Python s'appelle `cProfile`, et il est fourni avec le langage. Son cahier contient les appels de fonctions et leurs retours[^python-profile].
+
+L'image a deux limites. Depuis le couloir, le gérant ne voit pas ce qui se passe **dans** le bureau. Et noter prend un peu de temps, donc ralentit tout le monde.
+
+<Exemple titre="Exemple 1 : le profil du bilan">
+
+L'option `-m` lance un module de Python, comme avec pytest. `-s cumtime` choisit l'ordre du tableau. `head` garde le début du tableau.
+
+```bash
+python -m cProfile -s cumtime day_stats.py | head -25
+```
+
+Si les lignes se cassent, élargis la fenêtre du terminal. Voici un extrait, relevé le 27 décembre 2026 avec Python 3.14. Des lignes ont été retirées aux endroits marqués `…`.
+
+```text
+…
+Clients différents : 3667
+         134563 function calls (134551 primitive calls) in 0.418 seconds
+
+   Ordered by: cumulative time
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+…
+        1    0.001    0.001    0.418    0.418 day_stats.py:1(<module>)
+        1    0.000    0.000    0.414    0.414 day_stats.py:45(main)
+        1    0.338    0.338    0.338    0.338 day_stats.py:36(count_clients)
+        1    0.008    0.008    0.047    0.047 day_stats.py:9(read_transfers)
+    10001    0.024    0.000    0.037    0.000 csv.py:173(__next__)
+        1    0.003    0.003    0.021    0.021 day_stats.py:19(count_bad_ids)
+…
+        1    0.003    0.003    0.008    0.008 day_stats.py:28(total_fees)
+…
+    10000    0.004    0.000    0.005    0.000 fees.py:9(compute_fee)
+```
+
+Le programme affiche d'abord son bilan, puis vient le tableau. Chaque ligne est une fonction :
+
+| Colonne | Ce qu'elle compte |
+| --- | --- |
+| `ncalls` | le nombre d'appels |
+| `tottime` | le temps passé **dans la fonction elle-même**, en secondes, sans celles qu'elle appelle |
+| `cumtime` | le temps passé dans la fonction **et** dans toutes celles qu'elle appelle |
+| `percall` | la durée moyenne d'un appel, pour la colonne située juste à gauche |
+| `filename:lineno(function)` | le fichier, la ligne du `def` et le nom |
+
+Ces définitions sont celles de la documentation[^python-profile]. `day_stats.py:36(count_clients)` se lit donc : la fonction `count_clients`, ligne 36 de `day_stats.py`.
+
+</Exemple>
+
+Tes durées seront différentes, et elles changent à chaque lancement. Les nombres d'appels de nos fonctions, eux, ne bougent pas. Ceux des fonctions de Python, et leurs numéros de ligne, changent un peu selon la version. Avec 10 000 transferts, `compute_fee` est appelée 10 000 fois.
+
+Tu verras aussi des lignes que tu n'as pas écrites. `csv.py` et `__init__.py` sont des fichiers de Python. Les noms entre accolades, comme `{method 'append' of 'list' objects}`, sont des fonctions fournies par Python. Une fonction qui s'appelle elle-même porte deux nombres, comme `3/1`[^python-profile]. Tu peux passer ces lignes.
+
+### Qui travaille, et qui attend ?
+
+Regarde `main`. Son `cumtime` est presque égal à la durée totale. Est-elle lente ? Non : son `tottime` vaut 0.000. Elle appelle les autres et les attend.
+
+`read_transfers` est entre les deux. Une petite part du temps est à elle. Le reste est passé dans `csv.py`, qui découpe les lignes pour elle.
+
+Pour `count_clients`, les deux nombres sont presque égaux. Elle n'attend presque personne : c'est elle qui travaille.
+
+![Schéma. Trois barres, une par fonction. Chaque barre est le cumtime de la fonction. main : toute la barre est du temps passé dans les fonctions appelées. read_transfers : une petite part de temps propre, le reste dans les fonctions appelées. count_clients : presque toute la barre est du temps propre.](./assets/profiler-code-schema.svg)
+
+De là vient la façon de lire un profil, en deux questions :
+
+1. **De quel côté part le temps ?** Trie par `cumtime`, et descends de `main` vers les fonctions qu'elle appelle.
+2. **Quelle fonction travaille vraiment ?** Trie par `tottime`, et cherche la première ligne qui porte le nom d'un de tes fichiers.
+
+La fonction qui prend l'essentiel du temps est le **goulot d'étranglement** (*bottleneck*)[^scientific-python]. Dans une bouteille, c'est le col qui fixe le débit : élargir le fond ne change rien. Ici, supposons la lecture du fichier dix fois plus rapide. Le bilan resterait presque aussi long.
+
+<Exemple titre="Exemple 2 : garder le profil et ne voir que tes fonctions">
+
+Relancer le programme pour chaque tri est long. L'option `-o` écrit le profil dans un fichier au lieu de l'afficher[^python-profile] :
+
+```bash
+python -m cProfile -o day.prof day_stats.py
+```
+
+Ce fichier n'est pas du texte : ne l'ouvre pas dans VS Code. C'est le module `pstats` qui le lit.
+
+{/* ne pas exécuter : lit day.prof, créé par la commande précédente */}
+```python title="show_profile.py"
+"""Relit day.prof et montre seulement les fonctions de day_stats.py."""
+
+from pstats import Stats
+
+stats = Stats("day.prof")
+stats.strip_dirs()
+stats.sort_stats("tottime")
+stats.print_stats("day_stats")
+```
+
+`strip_dirs` retire les dossiers devant les noms de fichiers. `print_stats` accepte un texte : seules les lignes qui le contiennent sont affichées[^python-profile]. `python show_profile.py` donne, à partir de `Ordered by` (extrait relevé le 27 décembre 2026) :
+
+```text
+   Ordered by: internal time
+   List reduced from 180 to 6 due to restriction <'day_stats'>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.342    0.342    0.342    0.342 day_stats.py:36(count_clients)
+        1    0.008    0.008    0.047    0.047 day_stats.py:9(read_transfers)
+        1    0.003    0.003    0.022    0.022 day_stats.py:19(count_bad_ids)
+        1    0.003    0.003    0.008    0.008 day_stats.py:28(total_fees)
+        1    0.001    0.001    0.423    0.423 day_stats.py:1(<module>)
+        1    0.000    0.000    0.420    0.420 day_stats.py:45(main)
+```
+
+Six lignes au lieu de 180 : le coupable est en haut. `internal time` est l'autre nom de `tottime`. La ligne `<module>` est le code du fichier hors des fonctions, avec ses `import`.
+
+Relis ce fichier sur le PC qui l'a créé, avec le même Python : la compatibilité n'est pas garantie ailleurs[^python-profile]. Dans un dépôt Git, ajoute `*.prof` au `.gitignore` : ce fichier n'a pas sa place dans un commit.
+
+</Exemple>
+
+### Du nom de la fonction à la ligne
+
+Le profil donne une fonction, pas une ligne. Il existe des outils qui mesurent chaque ligne[^mit-missing]. Pour une fonction courte, tu peux t'en passer. Lis son corps en te demandant : **qu'est-ce qui se répète ?**
+
+`count_clients` a une boucle de 10 000 tours. À chaque tour, `not in seen` cherche le client dans une **liste**. Python compare alors les éléments un par un (module 0.1, chapitre 7). Une fois la liste remplie, une seule recherche peut demander 3 667 comparaisons. Un petit script de comptage en a trouvé près de 16 millions pour ce fichier.
+
+Pourquoi le tableau ne montre-t-il pas ces recherches ? Parce que `not in` n'est pas un appel de fonction. Son temps est compté dans le `tottime` de la fonction qui l'emploie.
+
+<Exemple titre="Exemple 3 : corriger, puis vérifier">
+
+Un bilan rapide mais faux ne sert à rien. Avant de toucher au code, écris donc un test. La documentation de Python conseille aussi de bien couvrir le code avant de l'accélérer[^python-faq].
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_day_stats.py"
+"""Tests du bilan de la journée."""
+
+from day_stats import count_clients
+
+
+def test_same_client_counted_once():
+    transfers = [
+        {"client": "C-0001"},
+        {"client": "C-0002"},
+        {"client": "C-0001"},
+    ]
+    assert count_clients(transfers) == 2
+```
+
+`python -m pytest` doit afficher `1 passed` **avant** la correction.
+
+Mesure aussi le point de départ. Ce fichier est celui de la leçon 4.1, avec une ligne `Total` en plus :
+
+{/* ne pas exécuter : importe day_stats.py ; durées variables */}
+```python title="time_steps.py"
+"""Chronomètre chaque étape du bilan."""
+
+from time import perf_counter
+
+from day_stats import count_bad_ids, count_clients
+from day_stats import read_transfers, total_fees
+
+start = perf_counter()
+transfers = read_transfers("transfers.csv")
+read_time = perf_counter() - start
+
+start = perf_counter()
+count_bad_ids(transfers)
+ids_time = perf_counter() - start
+
+start = perf_counter()
+total_fees(transfers)
+fees_time = perf_counter() - start
+
+start = perf_counter()
+count_clients(transfers)
+clients_time = perf_counter() - start
+
+total_time = read_time + ids_time + fees_time + clients_time
+
+print(f"Lecture      : {read_time:.4f} s")
+print(f"Identifiants : {ids_time:.4f} s")
+print(f"Frais        : {fees_time:.4f} s")
+print(f"Clients      : {clients_time:.4f} s")
+print(f"Total        : {total_time:.4f} s")
+```
+
+Lance `python time_steps.py` cinq fois et note le plus petit total.
+
+Dans `day_stats.py`, remplace ensuite toute la fonction `count_clients` :
+
+{/* ne pas exécuter : fonction à remplacer dans day_stats.py */}
+```python
+def count_clients(transfers):
+    """Compte les clients différents."""
+    seen = set()
+    for transfer in transfers:
+        seen.add(transfer["client"])
+    return len(seen)
+```
+
+La liste devient un ensemble. Le `if` disparaît, car un ensemble ignore les doublons. Le chapitre 7 expliquera pourquoi il répond si vite.
+
+Relance le test : `1 passed`. Relance le bilan : les quatre lignes sont les mêmes, avec 3667 clients. Relance enfin `python time_steps.py`, cinq fois. Voici notre meilleur passage avant et après, relevé le 27 décembre 2026 sur notre machine, avec Python 3.14 :
+
+| Étape | Avec la liste | Avec l'ensemble |
+| --- | --- | --- |
+| Lecture | 0,019 s | 0,020 s |
+| Identifiants | 0,007 s | 0,007 s |
+| Frais | 0,003 s | 0,003 s |
+| Clients | 0,339 s | 0,001 s |
+| **Total** | 0,368 s | 0,031 s |
+
+Avec Python 3.12, le total passe de 0,282 s à 0,030 s. Dans les deux versions, `Clients` ne pèse presque plus rien.
+
+Regarde maintenant ton total. S'il est sous 0,1 s, arrête-toi là. S'il dépasse, ferme les autres programmes et remesure. Il dépasse encore ? Ta correction est quand même réussie : le plus gros du temps a disparu. Refais le profil de l'exemple 2 : `read_transfers` est en tête. Ce serait la prochaine étape, mais cette leçon ne te demande pas de l'accélérer.
+
+</Exemple>
+
+### Le profileur trouve, le chronomètre mesure
+
+Pourquoi reprendre le chronomètre, alors que le profil donne déjà des secondes ? Parce que noter chaque appel prend du temps. Une fonction appelée très souvent, ou qui en appelle beaucoup, accumule en général ce retard[^python-profile].
+
+Nous avons chronométré deux fonctions, sans puis avec le profileur, le même jour avec Python 3.14 :
+
+| Fonction | Appels qu'elle fait | Sans | Avec |
+| --- | --- | --- | --- |
+| `total_fees` | 10 000 fois `compute_fee` | 0,003 s | 0,008 s |
+| `count_clients`, avec la liste | moins de 4 000 | 0,339 s | 0,354 s |
+
+`total_fees` paraît environ trois fois plus lente qu'en vrai. `count_clients` change bien moins. Le profil déforme donc les petites fonctions très appelées. Le coupable reste facile à voir, mais n'annonce jamais « j'ai gagné tant » à partir d'un profil. D'après sa documentation, il n'est pas fait pour comparer des vitesses[^python-profile].
+
+<Erreur titre="J'ai demandé tottime, et le tableau reste trié par cumtime">
+
+**Symptôme :** le tableau affiche `Ordered by: cumulative time`, alors que tu as écrit :
+
+```bash
+python -m cProfile day_stats.py -s tottime
+```
+
+**Cause :** ce qui suit le nom du fichier est donné à **ton** programme, pas à `cProfile`. Ton programme ignore ces mots, sans message.
+
+**Correction :** écris les options avant le fichier.
+
+```bash
+python -m cProfile -s tottime day_stats.py
+```
+
+</Erreur>
+
+<Erreur titre="module 'profile' has no attribute 'run'">
+
+**Symptôme :** `cProfile` s'arrête avant de lancer ton programme, avec cette erreur. Python 3.14 ajoute, à la suite, le chemin du fichier en cause. Début de la ligne, relevé le 27 décembre 2026 :
+
+```text
+AttributeError: module 'profile' has no attribute 'run'
+```
+
+**Cause :** un fichier de ton dossier s'appelle `profile.py`. `cProfile` a besoin du module `profile` de Python, et trouve le tien à la place.
+
+**Correction :** renomme ton fichier, par exemple en `client_profile.py`. Si tu l'importes ailleurs, change aussi ces `import`.
+
+</Erreur>
+
+<MiniExercice id="profiler-code-1">
+
+Un autre programme prépare 8 000 reçus et masque les numéros de téléphone. `main` appelle `build_receipts`, qui appelle `format_receipt` pour chaque reçu, qui appelle `mask_phone`. Voici un extrait de son profil, trié par `tottime` et relevé le 27 décembre 2026. Il n'y a rien à taper.
+
+```text
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     8000    0.049    0.000    0.077    0.000 receipts.py:8(mask_phone)
+…
+   104004    0.013    0.000    0.013    0.000 {built-in method builtins.len}
+     8000    0.007    0.000    0.089    0.000 receipts.py:19(format_receipt)
+        1    0.004    0.004    0.094    0.094 receipts.py:24(build_receipts)
+```
+
+1. Quelle fonction du programme lis-tu en premier pour l'accélérer ?
+2. `build_receipts` a un grand `cumtime`. Faut-il réécrire sa boucle ?
+3. Le `percall` de `mask_phone` vaut 0.000. Est-elle donc innocente ?
+
+<Solution>
+
+1. `mask_phone` : elle a le plus grand `tottime`.
+2. Non. Son `tottime` est très petit : elle attend `format_receipt`, qui attend `mask_phone`.
+3. Non. Le tableau arrondit à trois chiffres après la virgule. Un appel est très court, mais il y en a 8 000. C'est le total qui compte.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="profiler-code-2">
+
+Ce programme calcule la part de chaque transfert dans le total du jour. Il est lent pour 3 000 montants. Crée-le :
+
+```python title="shares.py"
+"""Part de chaque transfert dans le total du jour, en pour cent."""
+
+import random
+
+random.seed(7)
+AMOUNTS = [random.randrange(5, 5000) * 100 for _ in range(3000)]
+
+
+def day_total(amounts):
+    """Additionne tous les montants."""
+    total = 0
+    for amount in amounts:
+        total += amount
+    return total
+
+
+def compute_share(amount, total):
+    """Renvoie la part de amount dans total, en pour cent."""
+    return round(100 * amount / total, 3)
+
+
+def compute_shares(amounts):
+    """Renvoie la liste des parts."""
+    shares = []
+    for amount in amounts:
+        shares.append(compute_share(amount, day_total(amounts)))
+    return shares
+
+
+if __name__ == "__main__":
+    print("Plus grande part :", max(compute_shares(AMOUNTS)), "%")
+```
+
+Profile-le. Quel nombre d'appels te surprend ? Corrige `compute_shares`, puis vérifie que le programme affiche toujours `0.068 %`.
+
+<Solution>
+
+```bash
+python -m cProfile -s tottime shares.py | head -15
+```
+
+Extrait relevé le 27 décembre 2026 :
+
+```text
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     3000    0.276    0.000    0.276    0.000 shares.py:9(day_total)
+…
+        1    0.002    0.002    0.282    0.282 shares.py:22(compute_shares)
+```
+
+`day_total` est appelée 3 000 fois. Or le total du jour ne change pas : un seul appel suffirait. Un nombre d'appels surprenant peut signaler une erreur dans le code[^python-profile]. Ici, l'appel est caché **dans** la boucle, au milieu d'une autre ligne. Il faut le sortir :
+
+{/* ne pas exécuter : fonction à remplacer dans shares.py */}
+```python
+def compute_shares(amounts):
+    """Renvoie la liste des parts."""
+    shares = []
+    total = day_total(amounts)
+    for amount in amounts:
+        shares.append(compute_share(amount, total))
+    return shares
+```
+
+Le programme affiche encore `0.068 %`. Dans le nouveau profil, `day_total` est trop bas pour `head -15`. Cherche sa ligne :
+
+```bash
+python -m cProfile shares.py | grep day_total
+```
+
+Son `ncalls` vaut maintenant 1.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Profile avant de corriger, avec `-m cProfile -s tottime` écrit avant le nom du fichier.
+- `tottime` est le temps de la fonction elle-même ; `cumtime` ajoute les fonctions qu'elle appelle.
+- Un grand `cumtime` avec un petit `tottime` désigne une fonction qui attend. Cherche dans celles qu'elle appelle.
+- Le profil trouve le coupable ; la durée gagnée se mesure sans lui.
+- Une correction est finie quand le test passe, avec le même résultat et une nouvelle durée mesurée.
+
+</Notion>
+
+<Notion id="memoire-programme" titre="Mesurer la mémoire d'un programme">
+
+Le bilan de Mireille lit les transferts d'une journée : 10 000 lignes, sans souci. La direction veut le total de l'année, pour dix agences. Moussa lance le même programme sur le gros fichier. Le PC ralentit, puis ne répond plus.
+
+Le fichier pèse environ 830 Mo, et le PC a 8 Go de **RAM**. « Ça devrait tenir », dit Moussa. Pour trancher, Mireille mesure la mémoire sur un **petit** fichier, puis elle calcule.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-memoire-programme
+cd ~/frais-memoire-programme
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+### Compter en octets
+
+La mémoire se compte en **octets** (*bytes*). Une lettre sans accent occupe un octet dans un fichier. Un Ko vaut 1 000 octets, et un Mo 1 000 000 d'octets[^linux-units]. Certains outils affichent plutôt des KiB et des MiB : 1 KiB vaut 1 024 octets.
+
+Au module 0.1, tu as mesuré une liste avec `sys.getsizeof`. Cette fonction a une limite : elle compte l'objet seul, sans les objets vers lesquels il renvoie[^python-sys]. Or une liste ne contient pas ses textes. Elle contient des **références** vers eux, et chaque texte est rangé ailleurs.
+
+Pense à un carnet de contacts. `getsizeof` pèse le carnet, pas les maisons. L'image s'arrête là : quand plus rien ne renvoie à un texte, Python libère sa place. Une maison, elle, reste debout.
+
+Pour tout compter, Python fournit le module `tracemalloc`. Il suit la mémoire que Python réserve pendant que ton code tourne[^python-tracemalloc].
+
+<Exemple titre="Exemple 1 : la liste, puis tout ce qu'elle garde">
+
+Crée `sizes.py` :
+
+{/* ne pas exécuter : valeurs propres à la version de Python, sortie relevée à part */}
+```python title="sizes.py"
+"""Mémoire d'une liste de 5 000 numéros de client."""
+
+import sys
+import tracemalloc
+
+
+def show(label, sizes):
+    """Affiche la mémoire actuelle et le pic, en Ko."""
+    current, peak = sizes
+    print(f"{label} : {current / 1000:.0f} Ko, pic {peak / 1000:.0f} Ko")
+
+
+tracemalloc.start()
+clients = [f"C-{number:04}" for number in range(5000)]
+with_list = tracemalloc.get_traced_memory()
+list_size = sys.getsizeof(clients)
+
+del clients
+without_list = tracemalloc.get_traced_memory()
+
+tracemalloc.reset_peak()
+after_reset = tracemalloc.get_traced_memory()
+tracemalloc.stop()
+
+print(f"getsizeof : {list_size / 1000:.0f} Ko")
+show("avec la liste", with_list)
+show("sans la liste", without_list)
+show("après reset_peak", after_reset)
+```
+
+Les `print` sont à la fin, car afficher réserve aussi un peu de mémoire. Lance `python sizes.py`. Sortie relevée le 27 décembre 2026, identique avec Python 3.12 et 3.14 :
+
+```text
+getsizeof : 42 Ko
+avec la liste : 277 Ko, pic 277 Ko
+sans la liste : 0 Ko, pic 277 Ko
+après reset_peak : 0 Ko, pic 0 Ko
+```
+
+La liste et ses textes occupent 277 Ko, plus de six fois la réponse de `getsizeof`. Après `del`, il reste moins de 1 Ko, affiché `0`.
+
+</Exemple>
+
+### La mémoire actuelle et le pic
+
+`get_traced_memory()` renvoie deux nombres, en octets[^python-tracemalloc] :
+
+- la mémoire **actuelle** : ce qui est gardé à cet instant ;
+- le **pic de mémoire** (*peak*) : la plus grande valeur atteinte depuis le début du suivi.
+
+`del clients` supprime le nom `clients`. Plus rien ne renvoie à la liste, donc Python libère la place. La mémoire actuelle retombe, mais le pic reste.
+
+C'est le pic qui décide si ton programme passe : la RAM doit suffire au **pire** moment.
+
+Trois autres fonctions complètent le module :
+
+- `start()` commence le suivi. Ce que Python avait réservé avant n'est pas compté.
+- `reset_peak()` ramène le pic à la valeur actuelle, pour mesurer une nouvelle étape.
+- `stop()` arrête le suivi et efface les mesures. Lis donc les valeurs **avant** : après, tu obtiens zéro.
+
+### Tout garder, ou une ligne à la fois
+
+Voici les deux façons de lire un fichier. Tu connais déjà les générateurs (module 0.1, chapitre 12) : ils donnent une valeur, puis attendent. Le schéma n'est pas à l'échelle.
+
+![Schéma. Deux courbes montrent la mémoire au cours du temps. Courbe 1, tout dans une liste : la mémoire monte à chaque ligne lue, reste au pic tant que toutes les lignes sont gardées, puis retombe à la fin. Courbe 2, une ligne à la fois : la mémoire reste très basse du début à la fin.](./assets/memoire-programme-schema.svg)
+
+1. **Tout dans une liste.** Chaque ligne lue s'ajoute aux précédentes. Rien n'est libéré avant la fin du calcul. Le pic grandit donc avec le nombre de lignes.
+2. **Une ligne à la fois.** La boucle prend une ligne, ajoute son montant au total, puis passe à la suivante. L'ancienne ligne ne sert plus : Python libère sa place. Le pic dépend d'**une** ligne, pas du fichier.
+
+Pour le vérifier, il faut deux relevés, sur deux tailles de fichier.
+
+<Exemple titre="Exemple 2 : un jour, puis cinq jours">
+
+Crée `make_data.py`, qui fabrique une journée de transferts fictifs. Il est le même dans tout le chapitre.
+
+{/* ne pas exécuter : écrit un fichier */}
+```python title="make_data.py"
+"""Crée transfers.csv : 10 000 transferts fictifs."""
+
+import csv
+import random
+
+random.seed(7)
+
+with open("transfers.csv", "w", encoding="utf-8", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerow(["id", "client", "amount"])
+    for number in range(10_000):
+        client = f"C-{random.randrange(4000):04}"
+        amount = random.randrange(5, 5000) * 100
+        writer.writerow([f"T-{number:05}", client, amount])
+```
+
+Puis `make_five_days.py`. Il recopie cinq fois les lignes, sans l'en-tête :
+
+{/* ne pas exécuter : lit transfers.csv, créé juste au-dessus */}
+```python title="make_five_days.py"
+"""Crée five_days.csv : cinq fois les lignes de transfers.csv."""
+
+with open("transfers.csv", encoding="utf-8", newline="") as file:
+    header = file.readline()
+    rows = file.read()
+
+with open("five_days.csv", "w", encoding="utf-8", newline="") as file:
+    file.write(header)
+    for _ in range(5):
+        file.write(rows)
+```
+
+Enfin `year_total.py`, qui compare les deux façons de lire :
+
+{/* ne pas exécuter : lit les deux fichiers créés juste au-dessus */}
+```python title="year_total.py"
+"""Total des transferts : le pic de deux façons de lire."""
+
+import csv
+import tracemalloc
+
+
+def read_all(path):
+    """Renvoie tous les transferts dans une liste."""
+    with open(path, encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+def read_one_by_one(path):
+    """Donne les transferts un par un."""
+    with open(path, encoding="utf-8", newline="") as file:
+        for transfer in csv.DictReader(file):
+            yield transfer
+
+
+def total_amount(transfers):
+    """Renvoie la somme des montants, en FCFA."""
+    total = 0
+    for transfer in transfers:
+        total += int(transfer["amount"])
+    return total
+
+
+def measure(read, path):
+    """Affiche le total et le pic de mémoire."""
+    tracemalloc.start()
+    total = total_amount(read(path))
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    print(f"{read.__name__} : {total} FCFA, pic {peak / 1_000_000:.2f} Mo")
+
+
+if __name__ == "__main__":
+    for path in ["transfers.csv", "five_days.csv"]:
+        print(path)
+        measure(read_all, path)
+        measure(read_one_by_one, path)
+```
+
+`measure` reçoit la fonction de lecture en argument, et `read.__name__` donne son nom. `_` reçoit la mémoire actuelle, dont on ne se sert pas.
+
+```bash
+python make_data.py
+python make_five_days.py
+python year_total.py
+```
+
+Les deux fichiers pèsent 228 Ko et 1,1 Mo. Le dernier programme peut prendre quelques secondes. Sortie relevée le 27 décembre 2026, avec Python 3.14 :
+
+```text
+transfers.csv
+read_all : 2489835000 FCFA, pic 3.50 Mo
+read_one_by_one : 2489835000 FCFA, pic 0.17 Mo
+five_days.csv
+read_all : 12449175000 FCFA, pic 16.88 Mo
+read_one_by_one : 12449175000 FCFA, pic 0.17 Mo
+```
+
+Les totaux sont égaux. Avec cinq fois plus de lignes, le pic de `read_all` est presque cinq fois plus grand. Celui de `read_one_by_one` n'a pas bougé.
+
+</Exemple>
+
+Avec Python 3.12, nous avons relevé 3,37 puis 16,75 Mo pour la liste. Une ligne à la fois, c'est 0,05 Mo dans les deux cas. D'où vient l'écart entre 0,17 et 0,05 ? Python lit le fichier par blocs, dans une petite zone de mémoire : le buffer (en français : tampon). Il fait en général 128 Ko avec Python 3.14[^python-open-314], et souvent 4 ou 8 Ko avec Python 3.12[^python-open-312]. Retiens donc la **façon dont le pic évolue**, pas sa valeur exacte.
+
+### Répondre à Moussa
+
+Mireille peut maintenant estimer l'année, sans créer le gros fichier. Avec la liste, un jour d'une agence demande environ 3,5 Mo. Elle multiplie par 365 jours, puis par dix agences. Elle trouve près de **12 800 Mo**, donc plus de 12 Go. Avec les 3,37 Mo de Python 3.12, elle trouverait environ 12 300 Mo : la conclusion est la même. Le PC n'a que 8 Go : ça ne tient pas. Ligne par ligne, le pic devrait rester sous 1 Mo.
+
+Pourquoi un fichier de 830 Mo demande-t-il autant ? Une ligne occupe environ 23 octets sur le disque. En mémoire, elle devient un dictionnaire et trois textes. Avec `getsizeof`, nous avons mesuré 184 octets pour le dictionnaire. Chaque texte en prend entre 44 et 48. Au total, une ligne occupe plus de 320 octets en mémoire. C'est environ quatorze fois plus que sur le disque. **La taille du fichier ne dit pas la mémoire nécessaire.**
+
+La liste n'est pas une faute pour autant. Elle permet de relire les lignes ou de les trier. Pour une journée, 3,5 Mo ne gênent personne : garde le code le plus simple.
+
+### Trouver la ligne qui garde le plus
+
+Le pic dit **combien**, pas **où**. Pour le savoir, `take_snapshot()` prend une photo (*snapshot*) de la mémoire gardée à cet instant[^python-tracemalloc].
+
+<Exemple titre="Exemple 3 : trois lignes suspectes">
+
+Crée `find_line.py` dans le même dossier :
+
+{/* ne pas exécuter : lit five_days.csv, créé dans l'exemple 2 */}
+```python title="find_line.py"
+"""Quelle ligne garde le plus de mémoire ?"""
+
+import tracemalloc
+
+tracemalloc.start()
+
+with open("five_days.csv", encoding="utf-8") as file:
+    lines = file.readlines()
+amounts = [int(line.split(",")[2]) for line in lines[1:]]
+clients = {line.split(",")[1] for line in lines[1:]}
+
+snapshot = tracemalloc.take_snapshot()
+tracemalloc.stop()
+
+print(len(clients), "clients,", sum(amounts), "FCFA")
+for stat in snapshot.statistics("lineno")[:3]:
+    line_number = stat.traceback[0].lineno
+    print(f"ligne {line_number} : {stat.size / 1_000_000:.2f} Mo")
+```
+
+`statistics("lineno")` regroupe la mémoire par ligne de code, de la plus grosse à la plus petite. `[:3]` garde les trois premières. `stat.traceback[0].lineno` donne le numéro de la ligne, et `stat.size` sa mémoire en octets. Sortie relevée le 27 décembre 2026, identique avec Python 3.12 et 3.14 :
+
+```text
+3667 clients, 12449175000 FCFA
+ligne 8 : 3.58 Mo
+ligne 9 : 1.84 Mo
+ligne 10 : 0.30 Mo
+```
+
+La ligne 8 garde le plus : c'est `readlines()`. Elle conserve tout le texte du fichier, alors que la suite n'a besoin que des montants et des clients. Une seule boucle sur `file` remplace les lignes 7 à 10 :
+
+{/* ne pas exécuter : extrait de find_line.py */}
+```python
+amounts = []
+clients = set()
+with open("five_days.csv", encoding="utf-8") as file:
+    next(file)  # saute l'en-tête
+    for line in file:
+        parts = line.split(",")
+        amounts.append(int(parts[2]))
+        clients.add(parts[1])
+```
+
+Le résultat ne change pas, et les 3,58 Mo disparaissent. En tête, tu lis maintenant `ligne 13 : 1.84 Mo` : c'est la liste `amounts`, dont le programme a besoin.
+
+</Exemple>
+
+La photo montre seulement ce qui est **encore gardé**. Une grosse liste déjà libérée n'y figure pas. Prends donc la photo au moment où la mémoire est pleine, avant la fin de la fonction.
+
+### Ce que tracemalloc ne te dit pas
+
+`tracemalloc` ne voit que la mémoire réservée par Python, après `start()`. L'interpréteur lui-même prend aussi de la place. Sur notre machine, sous macOS, le programme entier occupait 16 à 17 Mo avant de lire une seule ligne. Une bibliothèque écrite dans un autre langage peut aussi réserver de la mémoire sans le lui dire. Garde donc une marge entre ton estimation et la RAM libre.
+
+Sous Windows, compte avec la RAM d'Ubuntu, pas avec celle du PC. Par défaut, WSL 2 ne lui donne que la moitié de la RAM[^wsl-config]. Un PC de 8 Go laisse donc environ 4 Go à tes programmes. Pour estimer la RAM encore disponible, lance cette commande et lis la colonne `available`[^linux-free] :
+
+```bash
+free -h
+```
+
+Le suivi a aussi un coût. Sur notre machine, la même lecture a duré environ quatre fois plus longtemps avec Python 3.14. Avec Python 3.12, c'était environ sept fois. Ne mesure donc jamais le temps et la mémoire dans le même lancement.
+
+<Erreur titre="Les deux pics sont égaux">
+
+**Symptôme :** Moussa appelle `start()` une seule fois, puis mesure les deux fonctions à la suite. Il lit (extrait relevé le 27 décembre 2026, avec Python 3.14) :
+
+```text
+read_all : 2489835000 FCFA, pic 3.50 Mo
+read_one_by_one : 2489835000 FCFA, pic 3.50 Mo
+```
+
+**Cause :** le pic est un record. La deuxième fonction ne le bat pas, donc il affiche encore celui de la première[^python-tracemalloc].
+
+**Correction :** appelle `tracemalloc.reset_peak()` entre les deux mesures. Ou bien fais `start()` et `stop()` autour de chacune, comme dans `measure`.
+
+</Erreur>
+
+<Erreur titre="Un générateur, et pourtant un pic énorme">
+
+**Symptôme :** la fonction contient `yield`, mais son pic reste énorme. Pour une journée, nous avons relevé 3,49 Mo le 27 décembre 2026, avec Python 3.14. C'est presque autant que `read_all`.
+
+**Cause :** le code écrit `list(read_one_by_one(path))`. `list` réclame toutes les lignes et les garde. `sorted` fait la même chose.
+
+**Correction :** donne le générateur directement à la boucle, à `sum` ou à `max`, qui prennent les valeurs une par une.
+
+</Erreur>
+
+<MiniExercice id="memoire-programme-1">
+
+Voici trois programmes, avec des pics inventés. Il reste 1 Go de RAM libre. Le fichier de l'année compte 365 jours. Lesquels passeront ?
+
+| Programme | Pic pour 1 jour | Pic pour 5 jours |
+| --- | --- | --- |
+| A | 6 Mo | 30 Mo |
+| B | 0,2 Mo | 0,2 Mo |
+| C | 1 Mo | 5 Mo |
+
+<Solution>
+
+- **A ne passe pas.** Son pic suit le nombre de jours. Pour l'année, il faudrait 6 × 365 = 2 190 Mo, plus de 2 Go.
+- **B passe.** Son pic ne dépend pas de la taille du fichier.
+- **C passe**, avec 1 × 365 = 365 Mo. Mais son pic grandit aussi : pour dix agences, il faudrait 3 650 Mo, et il ne passerait plus.
+
+Un seul relevé n'aurait pas suffi pour A. Avec 6 Mo pour un jour, il passe si son pic reste stable, mais pas si son pic grandit. C'est la comparaison des deux tailles qui permet de prévoir.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="memoire-programme-2">
+
+Moussa compte les clients différents. Il emploie le générateur, et son pic grandit quand même. Crée `client_count.py` dans le même dossier :
+
+{/* ne pas exécuter : importe year_total.py, créé dans l'exemple 2 */}
+```python title="client_count.py"
+"""Compte les clients différents."""
+
+import tracemalloc
+
+from year_total import read_one_by_one
+
+
+def count_clients(path):
+    """Renvoie le nombre de clients différents."""
+    names = [transfer["client"] for transfer in read_one_by_one(path)]
+    return len(set(names))
+
+
+if __name__ == "__main__":
+    for path in ["transfers.csv", "five_days.csv"]:
+        tracemalloc.start()
+        count = count_clients(path)
+        _, peak = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+        print(f"{path} : {count} clients, pic {peak / 1_000_000:.2f} Mo")
+```
+
+Lance-le et note les deux pics. Trouve ce qui est gardé pour rien, corrige `count_clients`, puis mesure de nouveau. Le nombre de clients ne doit pas changer.
+
+<Solution>
+
+La liste `names` garde un texte par **transfert**, même quand le client revient. Un ensemble rempli dans la boucle ne garde qu'un texte par **client** :
+
+{/* ne pas exécuter : une fonction de client_count.py */}
+```python
+def count_clients(path):
+    """Renvoie le nombre de clients différents."""
+    names = set()
+    for transfer in read_one_by_one(path):
+        names.add(transfer["client"])
+    return len(names)
+```
+
+Pics relevés le 27 décembre 2026, avec Python 3.14 :
+
+| Version | `transfers.csv` | `five_days.csv` |
+| --- | --- | --- |
+| liste | 0,72 Mo | 2,96 Mo |
+| ensemble | 0,48 Mo | 0,48 Mo |
+
+Avec Python 3.12, l'ensemble donne 0,35 Mo dans les deux cas. Le compte reste 3 667. Le pic ne suit plus le nombre de transferts, mais le nombre de clients. Or ce nombre est le même dans les deux fichiers.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- La RAM doit suffire au **pic**, pas seulement à la mémoire gardée à la fin.
+- `sys.getsizeof` compte l'objet seul. `tracemalloc` compte tout ce que Python réserve après `start()`.
+- Mesure deux tailles de fichier : un pic qui grandit avec les lignes finira par déborder.
+- Un générateur garde une ligne à la fois, tant que rien ne range ses valeurs dans une liste.
+- `take_snapshot()` montre la ligne de code qui garde le plus.
+
+</Notion>
+
+<Notion id="timeit" titre="Comparer deux versions d'un code : timeit">
+
+Sur les reçus, « 125000 FCFA » se lit mal. Le client préfère « 125 000 FCFA ». Mireille et Moussa ont écrit chacun une fonction pour cela. Moussa affirme que la sienne est plus rapide, et il lance une mesure qui lui donne raison. Sur le même PC, Mireille échange l'ordre des deux appels : cette fois, c'est elle qui gagne.
+
+Qui a raison ? Avec `time.perf_counter()`, tu sais mesurer un programme entier (leçon 4.1). Mais ces fonctions sont si courtes qu'une seule mesure ne dit rien. Il faut une autre méthode.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-timeit
+cd ~/frais-timeit
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `labels.py`, avec les deux versions :
+
+```python title="labels.py"
+"""Montants écrits pour les reçus."""
+
+
+def format_loop(amount):
+    """Version de Moussa : ajoute les chiffres un par un."""
+    digits = str(amount)
+    text = ""
+    for position, digit in enumerate(digits):
+        if position > 0 and (len(digits) - position) % 3 == 0:
+            text = text + " "
+        text = text + digit
+    return text + " FCFA"
+
+
+def format_comma(amount):
+    """Version de Mireille : des virgules, remplacées par des espaces."""
+    return f"{amount:,}".replace(",", " ") + " FCFA"
+```
+
+Moussa ajoute une espace quand il reste 3 ou 6 chiffres à écrire. Mireille laisse Python placer des virgules, puis les remplace.
+
+### Un seul appel ne dit rien
+
+Voici la mesure de Moussa. La boucle prend une fonction, la chronomètre une fois, puis passe à l'autre.
+
+{/* ne pas exécuter : importe labels.py, et les durées changent à chaque lancement */}
+```python title="once.py"
+"""Un seul appel de chaque version : trop court pour conclure."""
+
+import time
+
+from labels import format_comma, format_loop
+
+for function in [format_comma, format_loop]:
+    start = time.perf_counter()
+    function(125_000)
+    duration = time.perf_counter() - start
+    print(f"{function.__name__} : {duration * 1_000_000:.1f} microsecondes")
+```
+
+Une **microseconde** est un millionième de seconde. Sorties relevées le 27 décembre 2026 sur notre machine, avec Python 3.14 :
+
+```text
+format_comma : 13.7 microsecondes
+format_loop : 10.3 microsecondes
+```
+
+Mireille écrit `[format_loop, format_comma]` dans la ligne `for`, et relance :
+
+```text
+format_loop : 14.3 microsecondes
+format_comma : 7.3 microsecondes
+```
+
+Ici, avec Python 3.14, le gagnant a changé, pas les fonctions. La première appelée semble payer une mise en route.
+
+Avec Python 3.12, celui d'Ubuntu 24.04, tu verras peut-être `format_comma` gagner dans les deux ordres. Mais son avance dépend de l'ordre. Chez nous, elle était le plus souvent presque nulle dans le premier, et de plus d'un tiers dans l'autre. Dans les deux versions de Python, l'ordre des appels change donc le résultat. Cette mesure ne départage personne.
+
+### L'idée : répéter, puis diviser
+
+Imagine que tu veuilles le poids d'un grain de riz, avec une balance de marché. Un seul grain ne fait pas bouger l'aiguille. Tu en pèses 10 000, puis tu divises par 10 000. L'erreur de la balance se partage alors entre tous les grains.
+
+Le module **timeit**, livré avec Python, applique cette idée à de petits morceaux de code[^python-timeit]. L'image a une limite : une balance n'est pas dérangée par les voisins. Ton PC, lui, fait tourner d'autres programmes pendant la mesure. timeit pèse donc **cinq fois**, et garde le meilleur résultat.
+
+<Exemple titre="Exemple 1 : une commande par version">
+
+```bash
+python -m timeit -s "from labels import format_loop" "format_loop(125_000)"
+python -m timeit -s "from labels import format_comma" "format_comma(125_000)"
+```
+
+Chaque commande a deux textes entre guillemets. Celui qui suit `-s` (*setup*) est la **préparation** : ici, l'import. L'autre est le code à chronométrer. Attends quelques secondes. Sortie relevée le 27 décembre 2026, sur notre machine :
+
+```text
+200000 loops, best of 5: 1.24 usec per loop
+500000 loops, best of 5: 537 nsec per loop
+```
+
+Lis la première ligne de gauche à droite :
+
+- `200000 loops` : le code a tourné 200 000 fois dans chaque série. Ce nombre est choisi pour qu'une série dure au moins 0,2 seconde[^python-timeit].
+- `best of 5` : il y a eu cinq séries, et timeit garde la plus rapide.
+- `1.24 usec per loop` : la durée de cette série, divisée par le nombre de tours. C'est la durée d'**un** appel. Notre mesure unique annonçait plus de 10 microsecondes.
+
+Attention aux unités : `537 nsec` est plus petit que `1.24 usec`. Un appel de `format_comma` prend 0,537 microseconde. La version de Mireille est donc environ 2,3 fois plus rapide. Avec Python 3.12, nous trouvons les mêmes ordres de grandeur. Sur un PC plus lent, les durées montent, et le nombre de tours peut baisser.
+
+</Exemple>
+
+| Unité affichée | Nom | Dans une seconde, il y en a |
+| --- | --- | --- |
+| `msec` | milliseconde | mille |
+| `usec` | microseconde | un million |
+| `nsec` | nanoseconde | un milliard |
+
+Pour éviter le piège, ajoute `-u usec` après `timeit` : les deux résultats seront dans la même unité[^python-timeit].
+
+### Pourquoi garder la meilleure série ?
+
+![Schéma en trois étapes. 1 : la préparation, donnée avec -s, tourne avant chaque série et n'est pas comptée. 2 : cinq séries de N tours, dessinées comme cinq barres. Chaque barre a une partie de même longueur, ton code, et une partie rayée de longueur variable, les autres programmes. La quatrième barre a la plus petite partie rayée : c'est la plus courte. 3 : la durée d'un tour est celle de la série la plus courte, divisée par N.](./assets/timeit-schema.svg)
+
+C'est la règle de la leçon 4.1 : garde la plus petite durée, pas la moyenne. Un navigateur ouvert peut ralentir ton code, il ne peut pas l'accélérer. Les séries longues viennent en général de ces autres programmes, pas de Python[^python-timeit]. timeit applique cette règle pour toi.
+
+La préparation, elle, n'est pas chronométrée[^python-timeit]. Sans `-s`, l'import serait refait à chaque tour, et tu mesurerais aussi son temps.
+
+Le minimum ne répare pas tout. Le même jour, notre PC est resté très chargé, et peut-être ralenti par la chaleur, pendant toute la mesure. `format_loop` est passée à 25 microsecondes, au lieu de 1,24. Si le PC est chargé du début à la fin, les cinq séries sont fausses. Retiens trois habitudes :
+
+- Ferme les programmes inutiles.
+- Mesure les deux versions l'une juste après l'autre, sur le même PC.
+- Lance chaque commande trois fois. Chez nous, `format_comma` a donné 585, 551 puis 537 nanosecondes, soit près de 10 % d'écart. Dans ce cas, un écart de 10 % entre deux versions ne prouve rien.
+
+Si un avertissement contient `likely unreliable`, une série a été bien plus lente que la meilleure. Recommence au calme.
+
+Tous les spécialistes ne choisissent pas le minimum. L'outil pyperf affiche plutôt la moyenne et l'écart entre les mesures[^pyperf-cli]. Pour départager deux petites fonctions, timeit suffit, et tu n'as rien à installer.
+
+<Exemple titre="Exemple 2 : vérifier, puis mesurer dans un script">
+
+Une commande se perd. Un script se garde, se relance, et peut vérifier que les deux versions donnent le **même résultat**.
+
+{/* ne pas exécuter : importe labels.py, et les durées changent à chaque lancement */}
+```python title="compare_labels.py"
+"""Compare deux versions : même résultat d'abord, durée ensuite."""
+
+import timeit
+
+from labels import format_comma, format_loop
+
+for amount in range(500, 500_001, 500):
+    if format_loop(amount) != format_comma(amount):
+        raise ValueError(f"résultats différents pour {amount}")
+print("Mêmes résultats.")
+
+ROUNDS = 100_000
+for name in ["format_loop", "format_comma"]:
+    times = timeit.repeat(f"{name}(125_000)", globals=globals(), number=ROUNDS)
+    print(name, [round(duration, 4) for duration in times])
+    best = min(times) / ROUNDS * 1_000_000
+    print(f"  meilleur : {best:.3f} microseconde par tour")
+```
+
+Lance `python compare_labels.py`. Sortie relevée le 27 décembre 2026 :
+
+```text
+Mêmes résultats.
+format_loop [0.1366, 0.1246, 0.1265, 0.1253, 0.1245]
+  meilleur : 1.245 microseconde par tour
+format_comma [0.055, 0.0575, 0.059, 0.0607, 0.0584]
+  meilleur : 0.550 microseconde par tour
+```
+
+`timeit.repeat` renvoie la liste des durées, une par série, en secondes[^python-timeit]. Trois choses changent par rapport à la commande :
+
+- **Le nombre de tours** : c'est à toi de le donner, avec `number`. Sans lui, chaque série fait un million de tours[^python-timeit]. Ici, 100 000 tours gardent le script rapide. Si les durées de la liste varient beaucoup, augmente ce nombre.
+- **Les noms** : le code à mesurer est un texte, comme `"format_loop(125_000)"`. timeit ne voit pas les noms de ton fichier. `globals()` est une fonction de Python qui les renvoie tous, dans un dictionnaire. Sans ce paramètre, tu obtiens une `NameError`.
+- **Le calcul final** : tu prends toi-même le `min`, puis tu divises par le nombre de tours. Multiplier par un million donne des microsecondes.
+
+Regarde aussi la liste entière. Des valeurs proches rendent la mesure crédible. Des valeurs très dispersées disent de recommencer.
+
+</Exemple>
+
+### Le gain vaut-il la peine ?
+
+Mireille gagne environ 0,7 microseconde par reçu. Un guichet très actif imprime 10 000 reçus. Le gain total est donc de 10 000 × 0,7 microseconde, soit 7 millisecondes par jour. Personne ne le verra.
+
+Multiplie toujours le gain par le nombre d'appels. Compare ensuite le total à la durée du programme entier. La documentation de Python conseille de chercher d'abord l'endroit qui prend du temps[^python-faq]. C'est le travail de `cProfile` (leçon 4.2), et timeit vient après.
+
+Ici, l'équipe garde `format_comma`, mais surtout parce qu'elle tient en une ligne facile à relire. Si la version la plus rapide avait été la plus obscure, Mireille aurait gardé la plus claire.
+
+<Exemple titre="Exemple 3 : le code qui change ses propres données">
+
+Pour trier les montants du jour, Moussa hésite entre `.sort()` et `sorted()`. Tu connais la différence : `.sort()` modifie la liste, `sorted()` en crée une nouvelle (module 0.1, chapitre 6). Crée `amounts.py` :
+
+```python title="amounts.py"
+"""10 000 montants fictifs, dans le désordre, toujours les mêmes."""
+
+import random
+
+random.seed(7)
+AMOUNTS = [random.randrange(5, 5000) * 100 for _ in range(10_000)]
+```
+
+```bash
+python -m timeit -s "from amounts import AMOUNTS" "AMOUNTS.sort()"
+python -m timeit -s "from amounts import AMOUNTS" "sorted(AMOUNTS)"
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+2000 loops, best of 5: 163 usec per loop
+100 loops, best of 5: 2.97 msec per loop
+```
+
+`.sort()` semble 18 fois plus rapide. C'est faux. Au premier tour, il range la liste. À tous les tours suivants, elle est **déjà triée** : il n'a presque plus rien à faire. `sorted()`, lui, repart chaque fois de la liste en désordre.
+
+La préparation ne te protège pas : elle ne tourne pas avant chaque tour. Redonne donc une liste neuve dans le code mesuré :
+
+```bash
+python -m timeit -s "from amounts import AMOUNTS" "AMOUNTS.copy().sort()"
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+100 loops, best of 5: 2.72 msec per loop
+```
+
+L'écart énorme a disparu. La copie est comptée aussi, mais elle pèse peu : mesurée seule, elle prend environ 70 microsecondes.
+
+Le même piège existe avec un code qui vide une liste, comme `.pop()`. Là, au moins, une erreur t'avertit : `IndexError: pop from empty list`.
+
+</Exemple>
+
+Pose-toi donc une question avant chaque mesure : le deuxième tour fait-il le même travail que le premier ?
+
+<Erreur titre="La version la plus rapide donne un résultat faux">
+
+**Symptôme :** Moussa propose une troisième version. timeit la déclare la plus rapide des trois.
+
+{/* ne pas exécuter : fonction à lire, contient un bug volontaire */}
+```python
+def format_split(amount):
+    """Coupe le nombre en deux : milliers, puis reste."""
+    return f"{amount // 1000} {amount % 1000} FCFA"
+```
+
+**Cause :** elle va vite parce qu'elle oublie une partie du travail. Pour 20 000, elle écrit `20 0 FCFA`. Pourtant, elle est juste pour 125 125. timeit mesure une durée, jamais un résultat.
+
+**Correction :** compare les résultats avant les durées, sur beaucoup de valeurs, comme dans `compare_labels.py`. Tes tests pytest font très bien ce travail. Une version fausse n'est pas candidate.
+
+</Erreur>
+
+<Erreur titre="AttributeError : j'ai appelé mon fichier timeit.py">
+
+**Symptôme :** ton script s'appelle `timeit.py` et s'arrête sur ce message, relevé le 27 décembre 2026 avec Python 3.12 :
+
+```text
+AttributeError: partially initialized module 'timeit' has no attribute 'repeat' (most likely due to a circular import)
+```
+
+**Cause :** `import timeit` cherche d'abord dans ton dossier. Il trouve ton fichier, pas le module de Python. La commande `python -m timeit` échoue aussi dans ce dossier. Avec Python 3.14, le message te conseille de renommer le fichier.
+
+**Correction :** renomme-le, avec un nom qui n'existe pas encore dans le dossier. Sinon, `mv` remplace l'autre fichier sans prévenir.
+
+```bash
+mv timeit.py my_timing.py
+```
+
+</Erreur>
+
+<MiniExercice id="timeit-1">
+
+Une fonction nettoie le nom d'un client. Deux versions donnent les mêmes résultats. Ces valeurs sont inventées pour l'exercice :
+
+```text
+Version A : 50000 loops, best of 5: 4.1 usec per loop
+Version B : 500000 loops, best of 5: 820 nsec per loop
+```
+
+1. Laquelle est la plus rapide, et combien de fois ?
+2. Combien de temps a duré la meilleure série de la version A ?
+3. Le programme appelle cette fonction 200 fois, une fois par jour. La version B est difficile à relire. Laquelle gardes-tu ?
+
+<Solution>
+
+1. La version B. 4,1 microsecondes font 4 100 nanosecondes, et 4 100 ÷ 820 = 5. Elle est 5 fois plus rapide.
+2. 50 000 × 4,1 microsecondes = 205 000 microsecondes, soit environ 0,2 seconde. C'est la durée que timeit vise pour une série.
+3. La version A. Le gain est de 3,28 microsecondes par appel. Pour 200 appels, cela fait 656 microsecondes par jour, moins d'une milliseconde. Il ne paie pas le temps perdu à relire un code obscur.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="timeit-2">
+
+Mireille veut savoir si un client a déjà été vu. Elle hésite entre une liste et un ensemble. Moussa a mesuré avec 4 clients et conclut : « C'est pareil. »
+
+Voici sa commande pour la liste. Les clients y sont de simples numéros, et on cherche le dernier :
+
+```bash
+python -m timeit -s "seen = list(range(4))" "3 in seen"
+```
+
+Écris les trois autres commandes : l'ensemble avec 4 clients, puis la liste et l'ensemble avec 4 000 clients. Que réponds-tu à Moussa ?
+
+<Solution>
+
+```bash
+python -m timeit -s "seen = set(range(4))" "3 in seen"
+python -m timeit -s "seen = list(range(4000))" "3999 in seen"
+python -m timeit -s "seen = set(range(4000))" "3999 in seen"
+```
+
+Durées relevées le 27 décembre 2026, avec Python 3.14 :
+
+| Clients | Liste | Ensemble |
+| --- | --- | --- |
+| 4 | 86,3 nanosecondes | 26 nanosecondes |
+| 4 000 | 77,1 microsecondes | 53,1 nanosecondes |
+
+Avec 4 clients, l'écart se compte en dizaines de nanosecondes : personne ne le sentira. Avec 4 000, la liste est plus de 1 000 fois plus lente. L'ensemble, lui, n'a fait que doubler, pour 1 000 fois plus de clients.
+
+Avec 4 clients, Moussa pouvait dire « l'écart ne compte pas ». Mais ses données étaient trop petites pour conclure. Mesure toujours avec la taille réelle. Nous cherchons le dernier client, le pire cas pour la liste. Tu verras au chapitre 7 de ce module pourquoi l'ensemble résiste si bien.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un seul appel d'une petite fonction ne se mesure pas : timeit la répète, puis divise.
+- La préparation va dans `-s` ; elle n'est pas comptée. Lis bien l'unité : `usec` ou `nsec`.
+- Garde la meilleure série, relance trois fois, et compare sur le même PC, au même moment.
+- Vérifie d'abord que les deux versions donnent le même résultat, sur des données de taille réelle, neuves à chaque tour.
+- Multiplie le gain par le nombre d'appels. S'il est invisible, garde le code le plus clair.
+
+</Notion>
+
+<Notion id="optimiser-boucles" titre="Accélérer une boucle : les bons réflexes">
+
+Au guichet de Yaoundé, Mireille veut un autre bilan après chaque transfert. Il donne le total envoyé par chaque client, et sa part dans le total du jour. Avec 500 transferts, le programme répond vite. Avec les 10 000 transferts de la journée, elle attend plusieurs minutes.
+
+Moussa a déjà trouvé le coupable avec `cProfile` (leçon 4.2) : la fonction `build_report`, dans `client_report.py`. Elle est faite de boucles. Il propose de renommer les variables en plus court. Mireille répond : « Une boucle ne ralentit pas à cause de ses noms. Elle ralentit à cause de ce qu'elle refait. »
+
+### L'idée : faire moins souvent
+
+**Optimiser** (*to optimize*) un code, c'est le rendre plus rapide, ou moins gourmand en mémoire. Son résultat ne change pas. Le temps d'une boucle dépend de deux choses :
+
+> temps de la boucle ≈ nombre de tours × travail d'un tour
+
+Tu as donc deux voies : accélérer ce qui est lent, ou le faire moins souvent[^fowler-optim]. La deuxième voie est souvent la plus simple.
+
+Imagine une caissière qui retourne au dépôt relire la liste des prix pour chaque client. Inutile de courir plus vite : il suffit de rapporter la liste une fois. L'image a une limite. La caissière finit par retenir les prix. Python, lui, refait à chaque tour tout ce que tu as écrit dans la boucle.
+
+### L'ordre des gestes
+
+Une optimisation peut casser un résultat juste. Avant d'y toucher, la documentation de Python recommande donc de bons tests[^python-faq]. Suis cet ordre :
+
+1. **Fixer un but.** Ici, la même durée qu'en leçon 4.1 : moins de 0,1 s pour 10 000 transferts. Le démarrage de Python ne compte pas.
+2. **Avoir des tests verts**, avant la première modification.
+3. **Mesurer.**
+4. **Changer une seule chose.**
+5. **Relancer les tests, puis mesurer.** Test rouge ou aucun gain : annule. Sinon, garde.
+6. **S'arrêter** si le but est atteint. Sinon, reviens à l'étape 4.
+
+![Schéma vertical en six étapes. 1, fixer un but. 2, tests verts. 3, mesurer. 4, changer une seule chose. 5, tests puis mesure : garder ou annuler. Une flèche en pointillés remonte de l'étape 5 à l'étape 4 tant que le but n'est pas atteint. 6, but atteint : s'arrêter.](./assets/optimiser-boucles-schema.svg)
+
+Pourquoi mesurer aussi **après** ? Parce qu'une optimisation a souvent peu d'effet, et parfois un effet négatif. Sans cette mesure, tu sais seulement que ton code est plus difficile à lire[^fowler-optim].
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-optimiser-boucles
+cd ~/frais-optimiser-boucles
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `make_data.py`, le même qu'en leçon 4.1. Il fabrique des transferts fictifs.
+
+{/* ne pas exécuter : écrit un fichier */}
+```python title="make_data.py"
+"""Crée transfers.csv : 10 000 transferts fictifs."""
+
+import csv
+import random
+
+random.seed(7)
+
+with open("transfers.csv", "w", encoding="utf-8", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerow(["id", "client", "amount"])
+    for number in range(10_000):
+        client = f"C-{random.randrange(4000):04}"
+        amount = random.randrange(5, 5000) * 100
+        writer.writerow([f"T-{number:05}", client, amount])
+```
+
+La version lente est trop longue sur le fichier entier. Garde donc aussi un petit fichier : l'en-tête et 500 transferts.
+
+```bash
+python make_data.py
+head -n 501 transfers.csv > small.csv
+```
+
+Puis crée `client_report.py`. **Il est juste, mais lent.**
+
+{/* ne pas exécuter : lit un fichier */}
+```python title="client_report.py"
+"""Bilan par client : total envoyé et part du total."""
+
+import csv
+import sys
+import time
+
+
+def read_transfers(path):
+    """Renvoie la liste des couples (client, montant)."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            transfers.append((row["client"], int(row["amount"])))
+    return transfers
+
+
+def build_report(path):
+    """Renvoie une liste de triplets (client, total, part en %)."""
+    clients = []
+    for client, amount in read_transfers(path):
+        if client not in clients:
+            clients.append(client)
+
+    report = []
+    for client in clients:
+        transfers = read_transfers(path)
+        grand_total = sum(amount for name, amount in transfers)
+        total = 0
+        for name, amount in transfers:
+            if name == client:
+                total += amount
+        report.append((client, total, round(100 * total / grand_total, 2)))
+    return report
+
+
+if __name__ == "__main__":
+    start = time.perf_counter()
+    report = build_report(sys.argv[1])
+    duration = time.perf_counter() - start
+    print(f"{len(report)} clients, premier : {report[0]}")
+    print(f"durée : {duration:.4f} s")
+```
+
+Enfin, crée `test_client_report.py`. Les résultats attendus sont calculés à la main : le total du jour vaut 100 000 FCFA.
+
+{/* ne pas exécuter : pytest */}
+```python title="test_client_report.py"
+from client_report import build_report
+
+
+def test_report_keeps_order_and_adds_amounts(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text(
+        "id,client,amount\n"
+        "T-1,Brice,20000\n"
+        "T-2,Nadège,50000\n"
+        "T-3,Brice,5000\n"
+        "T-4,Idriss,25000\n",
+        encoding="utf-8",
+    )
+    assert build_report(path) == [
+        ("Brice", 25_000, 25.0),
+        ("Nadège", 50_000, 50.0),
+        ("Idriss", 25_000, 25.0),
+    ]
+
+
+def test_no_transfer_gives_empty_report(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("id,client,amount\n", encoding="utf-8")
+    assert build_report(path) == []
+```
+
+`python -m pytest` affiche `2 passed`. Tu peux commencer.
+
+<Exemple titre="Exemple 1 : sortir de la boucle ce qui ne change pas">
+
+**Mesurer.** Lance trois fois cette commande et garde la plus petite durée (leçon 4.1) :
+
+```bash
+python client_report.py small.csv
+```
+
+```text
+469 clients, premier : ('C-1326', 124000, 0.1)
+durée : 0.5456 s
+```
+
+Toutes les sorties sont relevées le 27 décembre 2026, sur notre machine, avec Python 3.14.8. D'autres programmes y tournaient : nous avons mesuré vingt fois, et gardé la plus petite durée. Les tiennes seront différentes. Compare-les entre elles, pas aux nôtres.
+
+Où passe ce temps ? `cProfile` répond (leçon 4.2) :
+
+```bash
+python -m cProfile -s cumtime client_report.py small.csv | head -20
+```
+
+Voici un extrait. Des lignes ont été retirées à l'endroit marqué `…`.
+
+```text
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+…
+        1    0.064    0.064    3.466    3.466 client_report.py:17(build_report)
+      470    0.602    0.001    3.190    0.007 client_report.py:8(read_transfers)
+```
+
+Le profileur ralentit le programme, et notre PC était plus chargé à ce moment. Ne compare donc pas ces durées à la précédente. Regarde la proportion. Presque tout le temps de `build_report` passe dans `read_transfers`. Le nombre d'appels, lui, est stable : 470 lectures du fichier. C'est une pour la première boucle, puis une par client. Or le fichier ne change pas entre deux tours.
+
+**Changer une chose.** Lis le fichier une seule fois, avant les boucles. Remplace `build_report` par :
+
+{/* ne pas exécuter : extrait */}
+```python title="client_report.py (build_report, version 1)"
+def build_report(path):
+    """Renvoie une liste de triplets (client, total, part en %)."""
+    transfers = read_transfers(path)
+    clients = []
+    for client, amount in transfers:
+        if client not in clients:
+            clients.append(client)
+
+    report = []
+    for client in clients:
+        grand_total = sum(amount for name, amount in transfers)
+        total = 0
+        for name, amount in transfers:
+            if name == client:
+                total += amount
+        report.append((client, total, round(100 * total / grand_total, 2)))
+    return report
+```
+
+**Tests, puis mesure.** `2 passed`, et la meilleure durée devient :
+
+```text
+469 clients, premier : ('C-1326', 124000, 0.1)
+durée : 0.0246 s
+```
+
+C'est environ vingt fois plus rapide : on garde. La première ligne n'a pas bougé, mais elle ne montre qu'un seul client. Ce sont les tests qui vérifient les autres.
+
+**Recommencer.** `grand_total` est aussi le même à chaque tour, comme le total du jour en leçon 4.2. Déplace sa ligne juste au-dessus de `report = []`, avec quatre espaces devant. C'est la version 2. `2 passed`, puis :
+
+```text
+469 clients, premier : ('C-1326', 124000, 0.1)
+durée : 0.0143 s
+```
+
+C'est presque deux fois plus rapide. On garde encore.
+
+</Exemple>
+
+Avant de sortir une ligne, pose-toi cette question : **sa valeur change-t-elle d'un tour à l'autre ?** Si oui, elle reste dedans.
+
+Le but est-il atteint ? Pas besoin de lancer le fichier entier : chez nous, il demande encore environ 3 secondes, dans le meilleur cas. Le but est de 0,1 seconde, donc on continue.
+
+### Un seul passage au lieu de boucles imbriquées
+
+Regarde les deux boucles restantes. Pour **chaque** client, Python relit **tous** les transferts. Le fichier entier compte 3 667 clients et 10 000 transferts : la ligne `if name == client` est lancée 36 670 000 fois.
+
+Fais plutôt comme au guichet, avec un cahier. Tu lis les transferts une seule fois. À chaque transfert, tu ajoutes le montant sur la ligne du bon client. En Python, ce cahier est un dictionnaire : la clé est le client, la valeur est son total.
+
+<Exemple titre="Exemple 2 : un dictionnaire et un seul passage">
+
+**Changer une chose.** Remplace encore `build_report` :
+
+{/* ne pas exécuter : extrait */}
+```python title="client_report.py (build_report, version 3)"
+def build_report(path):
+    """Renvoie une liste de triplets (client, total, part en %)."""
+    totals = {}
+    for client, amount in read_transfers(path):
+        totals[client] = totals.get(client, 0) + amount
+
+    grand_total = sum(totals.values())
+    report = []
+    for client, total in totals.items():
+        report.append((client, total, round(100 * total / grand_total, 2)))
+    return report
+```
+
+`totals.get(client, 0)` donne le total déjà noté, ou 0 pour un nouveau client. La liste `clients` disparaît, et sa recherche lente avec elle (leçon 4.2). Ce changement retire donc deux lenteurs à la fois, car le même dictionnaire remplace les deux. La plus grande part du gain vient des boucles imbriquées. L'ordre des clients reste celui de leur arrivée : un dictionnaire garde l'ordre d'insertion (module 0.1).
+
+**Tests, puis mesure.** `2 passed`. Sur `small.csv` :
+
+```text
+469 clients, premier : ('C-1326', 124000, 0.1)
+durée : 0.0022 s
+```
+
+Lance maintenant la commande sur le fichier entier :
+
+```bash
+python client_report.py transfers.csv
+```
+
+```text
+3667 clients, premier : ('C-1326', 2419800, 0.1)
+durée : 0.0321 s
+```
+
+</Exemple>
+
+Voici le chemin parcouru sur `small.csv` :
+
+| Version | Durée | Lectures du fichier |
+| --- | --- | --- |
+| Départ | 0,5456 s | 470 |
+| Version 1 : une seule lecture | 0,0246 s | 1 |
+| Version 2 : un seul grand total | 0,0143 s | 1 |
+| Version 3 : un seul passage | 0,0022 s | 1 |
+
+Dans la version finale, 10 000 transferts donnent 10 000 mises à jour du cahier. Retrouver une clé dans un dictionnaire est en général beaucoup plus rapide que de chercher dans une liste[^pando-structures]. Le chapitre 7 expliquera pourquoi.
+
+Le but est atteint chez nous, et le code est plus court qu'au départ. **Mireille s'arrête là.**
+
+Chez toi, la durée dépasse 0,1 s ? Ferme les autres programmes et remesure. Elle dépasse encore ? Refais le profil. Si `read_transfers` et `csv.py` sont en tête, ta correction est réussie : arrête-toi là. Cette leçon ne te demande pas d'accélérer la lecture.
+
+### Deux réflexes au gain moins sûr
+
+- **S'arrêter dès qu'on a trouvé**, avec `break`, `return` ou `any` (module 0.1).
+- **Employer un outil fourni par Python**, comme `sum` ou `Counter`. Il a des chances d'être plus rapide que ta version, sans garantie[^python-faq]. Les fonctions intégrées comme `sum` évitent en général une partie du travail de l'interpréteur[^pando-builtins].
+
+« Sans garantie » : vérifions.
+
+<Exemple titre="Exemple 3 : mesurer les petits gains">
+
+Crée `gains.py`. Il compare plusieurs versions avec `timeit` (leçon 4.4) :
+
+{/* ne pas exécuter : import local */}
+```python title="gains.py"
+import timeit
+from collections import Counter
+
+from client_report import read_transfers
+
+transfers = read_transfers("transfers.csv")
+amounts = [amount for client, amount in transfers]
+
+
+def has_big_full(limit):
+    found = False
+    for amount in amounts:
+        if amount >= limit:
+            found = True
+    return found
+
+
+def has_big_stop(limit):
+    for amount in amounts:
+        if amount >= limit:
+            return True
+    return False
+
+
+def sum_loop():
+    total = 0
+    for amount in amounts:
+        total += amount
+    return total
+
+
+def totals_dict():
+    totals = {}
+    for client, amount in transfers:
+        totals[client] = totals.get(client, 0) + amount
+    return totals
+
+
+def totals_counter():
+    totals = Counter()
+    for client, amount in transfers:
+        totals[client] += amount
+    return totals
+
+
+for limit in [490_000, 500_000]:
+    assert has_big_full(limit) == has_big_stop(limit)
+assert sum_loop() == sum(amounts)
+assert totals_dict() == totals_counter()
+
+
+def show(label, function):
+    best = min(timeit.repeat(function, number=20, repeat=5)) / 20
+    print(f"{label:<22} {best * 1000:.3f} ms")
+
+
+show("présent, tout lire", lambda: has_big_full(490_000))
+show("présent, s'arrêter", lambda: has_big_stop(490_000))
+show("absent, tout lire", lambda: has_big_full(500_000))
+show("absent, s'arrêter", lambda: has_big_stop(500_000))
+show("somme, boucle", sum_loop)
+show("somme, sum", lambda: sum(amounts))
+show("totaux, dictionnaire", totals_dict)
+show("totaux, Counter", totals_counter)
+```
+
+En leçon 4.4, tu donnais à `timeit.repeat` le code en texte. `repeat=5` demande cinq séries. Tu peux aussi lui donner une fonction, sans parenthèses : il l'appelle lui-même à chaque tour. `lambda:` crée une petite fonction sans paramètre, utile quand l'appel contient une valeur. Les `assert` vérifient d'abord que les versions sont d'accord. Lance `python gains.py` :
+
+```text
+présent, tout lire     0.227 ms
+présent, s'arrêter     0.001 ms
+absent, tout lire      0.225 ms
+absent, s'arrêter      0.227 ms
+somme, boucle          0.546 ms
+somme, sum             0.106 ms
+totaux, dictionnaire   2.049 ms
+totaux, Counter        4.021 ms
+```
+
+- **S'arrêter** gagne beaucoup si la réponse arrive tôt : ici, au 43e transfert. Si elle est absente, il faut tout lire, et le gain est nul.
+- **`sum`** est environ cinq fois plus rapide que la boucle. Mais le gain est inférieur à une milliseconde.
+- **`Counter`** est environ deux fois plus **lent** que le dictionnaire simple. Ici, on y ajoute les montants un par un. Pour seulement compter, `Counter(liste)` était au contraire plus rapide que la boucle, chez nous.
+
+</Exemple>
+
+Ces écarts ne changeraient rien au bilan de Mireille. Écris `sum` parce que c'est plus clair ; la vitesse vient en plus.
+
+### Quand s'arrêter ?
+
+Arrête-toi quand le but est atteint. Une optimisation poussée rend souvent le code plus difficile à comprendre[^pando-optim]. Pose-toi alors deux questions :
+
+1. Quelqu'un remarquera-t-il la différence ? Une étape qui prend 1 % du temps mérite-t-elle ton effort[^pando-optim] ?
+2. Le code reste-t-il facile à lire ? Sinon, le gain doit en valoir la peine.
+
+Dans un vrai projet, fais un commit après chaque étape gardée. Si la suivante échoue, tu reviens facilement en arrière.
+
+<Erreur titre="C'est plus rapide, mais le résultat est faux">
+
+**Symptôme :** Moussa sort aussi `total = 0` de la boucle. Les totaux grossissent de client en client. Pourtant, la ligne affichée par le programme reste la même, car le premier client est juste. Lis ce cas sans le taper :
+
+```python
+transfers = [("Brice", 20_000), ("Nadège", 50_000), ("Brice", 5_000)]
+total = 0
+for client in ["Brice", "Nadège"]:
+    for name, amount in transfers:
+        if name == client:
+            total += amount
+    print(client, total)
+```
+
+```text
+Brice 25000
+Nadège 75000
+```
+
+**Cause :** Nadège a envoyé 50 000 FCFA. Mais `total` garde les 25 000 de Brice. Cette valeur change pendant la boucle : elle doit repartir de zéro à chaque client.
+
+**Correction :** remets `total = 0` au début de la boucle des clients. Le premier test du bilan attrape cette faute, car il contient plusieurs clients.
+
+</Erreur>
+
+<Erreur titre="Tout est juste, mais rien n'est plus rapide">
+
+**Symptôme :** tu as modifié trois lignes, les tests sont verts, et la durée est la même.
+
+**Cause :** ces lignes ne prenaient presque pas de temps. Ou bien l'écart est plus petit que les variations entre deux lancements.
+
+**Correction :** annule. Relance `cProfile`, puis cherche ce qui est répété le plus souvent.
+
+</Erreur>
+
+<MiniExercice id="optimiser-boucles-1">
+
+`RATES` est une liste de taux qui ne change jamais. Le fichier `limits.csv` ne change pas non plus. Quelles lignes peux-tu sortir de la boucle ? Par laquelle commences-tu ?
+
+{/* ne pas exécuter : extrait à lire */}
+```python
+for client, amount in transfers:
+    count += 1                         # A
+    best_rate = min(RATES)             # B
+    fee = amount * best_rate // 1000   # C
+    limits = read_limits("limits.csv") # D
+```
+
+<Solution>
+
+- **B et D** peuvent sortir : leur valeur est la même à chaque tour.
+- **A** reste : `count` change à chaque tour. Tu pourrais la remplacer par `len(transfers)`, mais ce n'est pas la sortir telle quelle.
+- **C** reste : `fee` dépend de `amount`.
+
+Commence sans doute par D : relire un fichier coûte bien plus qu'un `min` sur une petite liste. C'est une hypothèse, donc mesure avant et après.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="optimiser-boucles-2">
+
+Ce programme cherche la ville de chaque code d'agence. Chaque code est présent une seule fois dans `agencies`. Crée `cities.py` :
+
+{/* ne pas exécuter : durée variable */}
+```python title="cities.py"
+"""Ville de chaque agence (données fictives)."""
+
+import time
+
+
+def find_cities(codes, agencies):
+    """Renvoie la ville de chaque code, dans le même ordre."""
+    cities = []
+    for code in codes:
+        for agency_code, city in agencies:
+            if agency_code == code:
+                cities.append(city)
+    return cities
+
+
+if __name__ == "__main__":
+    agencies = [(f"A-{n}", f"Ville {n}") for n in range(2_000)]
+    codes = [f"A-{n}" for n in range(2_000)]
+    start = time.perf_counter()
+    cities = find_cities(codes, agencies)
+    duration = time.perf_counter() - start
+    print(f"{len(cities)} villes, dernière : {cities[-1]}")
+    print(f"durée : {duration:.4f} s")
+```
+
+Lance `python cities.py` et note la durée. Avant de modifier le code, écris un test dans `test_cities.py`, avec deux agences et un code demandé deux fois. Puis accélère `find_cities`. N'oublie pas le cas d'un code inconnu : aujourd'hui, il est ignoré.
+
+<Solution>
+
+Crée `test_cities.py`. Les deux tests sont verts avant toute modification :
+
+{/* ne pas exécuter : pytest */}
+```python title="test_cities.py"
+from cities import find_cities
+
+AGENCIES = [("A-1", "Bouaké"), ("A-2", "Thiès")]
+
+
+def test_cities_follow_the_codes():
+    assert find_cities(["A-2", "A-1", "A-2"], AGENCIES) == ["Thiès", "Bouaké", "Thiès"]
+
+
+def test_unknown_code_is_ignored():
+    assert find_cities(["A-9", "A-1"], AGENCIES) == ["Bouaké"]
+```
+
+La boucle intérieure cherche dans une liste. Prépare un dictionnaire, **une seule fois**, avant la boucle :
+
+{/* ne pas exécuter : extrait */}
+```python title="cities.py (find_cities)"
+def find_cities(codes, agencies):
+    """Renvoie la ville de chaque code, dans le même ordre."""
+    city_by_code = dict(agencies)
+    cities = []
+    for code in codes:
+        if code in city_by_code:
+            cities.append(city_by_code[code])
+    return cities
+```
+
+`dict(agencies)` transforme la liste de couples en dictionnaire. Les tests restent verts. Chez nous, la durée passe de 0,1220 s à 0,0005 s.
+
+Si tu écris `dict(agencies)` **dans** la boucle, tu le reconstruis à chaque tour. Nous avons mesuré 0,3319 s : c'est juste, mais plus lent que la version de départ.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le temps d'une boucle dépend du nombre de tours et du travail d'un tour. Cherche d'abord ce qui est refait pour rien.
+- Tests verts, mesure, une seule modification, tests, mesure : garde ou annule.
+- Sors de la boucle ce qui ne change pas d'un tour à l'autre : une lecture de fichier, un total.
+- Un dictionnaire rempli en un seul passage remplace souvent deux boucles imbriquées.
+- Arrête-toi quand le but est atteint et que le code reste lisible.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="La durée change à chaque lancement">
+
+**Symptôme :** Tu mesures trois fois le même code, et tu obtiens trois durées.
+
+**Cause :** Ton PC fait tourner d'autres programmes en même temps.
+
+**Correction :** Relance plusieurs fois et garde la plus petite durée. Un petit écart entre deux versions ne prouve rien.
+
+**À relire :**
+
+- la leçon 4.1 « Mesurer le temps d'un programme ».
+- la leçon 4.4 « Comparer deux versions d'un code : timeit ».
+
+</Erreur>
+
+<Erreur titre="Tu as réécrit une fonction, et le programme est toujours aussi lent">
+
+**Symptôme :** Ta nouvelle version est plus courte ou plus savante, mais la durée totale ne bouge pas.
+
+**Cause :** Cette fonction prenait une toute petite part du temps.
+
+**Correction :** Profile le programme, et commence par la fonction qui prend le plus de temps elle-même.
+
+**À relire :**
+
+- la leçon 4.2 « Trouver ce qui ralentit : cProfile ».
+
+</Erreur>
+
+<Erreur titre="Le programme prend toute la mémoire avec un gros fichier">
+
+**Symptôme :** Tout va bien sur le petit fichier. Avec le gros, le PC ralentit, ou le programme s'arrête.
+
+**Cause :** Le programme garde toutes les lignes en même temps.
+
+**Correction :** Traite une ligne à la fois, et garde seulement le résultat. Compare les pics avec deux tailles de fichier.
+
+**À relire :**
+
+- la leçon 4.3 « Mesurer la mémoire d'un programme ».
+
+</Erreur>
+
+<Erreur titre="Le programme est rapide, mais son résultat a changé">
+
+**Symptôme :** La durée est belle, et un total est faux.
+
+**Cause :** Une ligne sortie de la boucle devait être refaite à chaque tour, ou un cas a été oublié.
+
+**Correction :** Annule la modification. Écris le test qui montre l'écart, puis recommence.
+
+**À relire :**
+
+- la leçon 4.5 « Accélérer une boucle : les bons réflexes ».
+
+</Erreur>
+
+<Resume>
+
+- « C'est lent » n'est pas une mesure. Fixe un but chiffré, puis mesure.
+- `time` donne la durée du programme entier. `perf_counter()` mesure une étape, par différence.
+- Relance plusieurs fois, garde la plus petite durée, et compare sur le même PC.
+- `cProfile` montre la fonction qui travaille le plus. Il sert à trouver, pas à chronométrer.
+- `tracemalloc` donne le pic de mémoire. Un pic qui grandit avec le fichier finira par déborder.
+- `timeit` répète un petit code pour comparer deux versions. Vérifie d'abord qu'elles donnent le même résultat.
+- Dans une boucle, cherche ce qui est refait pour rien : une lecture de fichier, un calcul qui ne change pas, une recherche dans une liste.
+- Garde les tests verts, change une seule chose à la fois, et arrête-toi quand le but est atteint.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **goulot d'étranglement** | *bottleneck* | Partie d'un programme qui prend l'essentiel du temps : accélérer le reste ne change presque rien | « botol-nèk » |
+| **microseconde** | *microsecond* | Un millionième de seconde ; s'écrit `usec` dans la sortie de timeit | — |
+| **octet** | *byte* | Unité qui sert à compter la mémoire et la taille des fichiers ; un Ko vaut 1 000 octets, un Mo 1 000 000 d'octets | « baït » |
+| **optimiser** | *to optimize* | Rendre un code plus rapide, ou moins gourmand en mémoire, sans changer son résultat | — |
+| **pic de mémoire** | *peak* | Plus grande quantité de mémoire occupée par un programme pendant une mesure ; la RAM doit pouvoir la contenir | « pik » |
+| **préparation (d'une mesure)** | *setup* | Code lancé avant une mesure pour créer ce dont elle a besoin, sans être chronométré | — |
+| **profileur** | *profiler* | Outil qui compte les appels de chaque fonction d'un programme et le temps passé dedans, pour trouver ce qui ralentit | « pro-faï-leur » |
+| **temps écoulé** | *wall-clock time* | Durée vue sur une montre, du lancement à la fin d'un programme, attentes comprises | « ouol klok taïm » |
+| **temps processeur** | *CPU time* | Temps pendant lequel le processeur travaille pour un programme, sans compter les attentes | « si-pi-you taïm » |
+| **timeit** | — | Module livré avec Python qui répète un petit code de nombreuses fois pour mesurer la durée d'un seul tour | « taïm-it » |
+
+</Vocabulaire>
+
+[^bash-pipelines]: Free Software Foundation, [« Pipelines (Bash Reference Manual) »](https://www.gnu.org/s/bash/manual/html_node/Pipelines.html) (anglais), consultée le 27 décembre 2026.
+
+[^bash-variables]: Free Software Foundation, [« Bash Reference Manual »](https://www.gnu.org/software/bash/manual/bash.html) (anglais, très longue page), partie « Bash Variables », entrée `TIMEFORMAT`, consultée le 18 décembre 2026.
+
+[^man-times]: Linux man-pages project, [« times(2) — Linux manual page »](https://man7.org/linux/man-pages/man2/times.2.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-time]: Python Software Foundation, [« time — Time access and conversions »](https://docs.python.org/3.14/library/time.html) (anglais), consultée le 27 décembre 2026. La page décrit Python 3.14 ; en 3.12, sous Linux et macOS, `perf_counter` lit aussi une horloge qui ne recule pas.
+
+[^algorithmica-noise]: Sergey Slotin, Algorithmica, [« Getting Accurate Results »](https://en.algorithmica.org/hpc/profiling/noise/) (anglais), consultée le 27 décembre 2026. Ses exemples sont en langage C++.
+
+[^python-timeit]: Python Software Foundation, [« timeit — Measure execution time of small code snippets »](https://docs.python.org/3.14/library/timeit.html) (anglais), consultée le 27 décembre 2026.
+
+[^pando-optimisation]: The Carpentries Incubator, [« Introduction to Optimisation »](https://carpentries-incubator.github.io/pando-python/optimisation-introduction.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-profile]: Python Software Foundation, [« The Python Profilers »](https://docs.python.org/3.14/library/profile.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-faq]: Python Software Foundation, [« Programming FAQ »](https://docs.python.org/3.14/faq/programming.html) (anglais), consultée le 27 décembre 2026.
+
+[^scientific-python]: Scientific Python Lectures, [« Optimizing code »](https://lectures.scientific-python.org/advanced/optimizing/index.html) (anglais), consultée le 27 décembre 2026.
+
+[^mit-missing]: MIT, The Missing Semester, [« Debugging and Profiling »](https://missing.csail.mit.edu/2020/debugging-profiling/) (anglais), consultée le 27 décembre 2026.
+
+[^linux-units]: Projet Linux man-pages, [« units(7) »](https://man7.org/linux/man-pages/man7/units.7.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-sys]: Python Software Foundation, [« sys — System-specific parameters and functions »](https://docs.python.org/3.14/library/sys.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-tracemalloc]: Python Software Foundation, [« tracemalloc — Trace memory allocations »](https://docs.python.org/3.14/library/tracemalloc.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-open-314]: Python Software Foundation, [« Built-in Functions », Python 3.14](https://docs.python.org/3.14/library/functions.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-open-312]: Python Software Foundation, [« Built-in Functions », Python 3.12](https://docs.python.org/3.12/library/functions.html) (anglais), consultée le 27 décembre 2026.
+
+[^wsl-config]: Microsoft, [« Configuration des paramètres avancés dans WSL »](https://learn.microsoft.com/fr-fr/windows/wsl/wsl-config) (français), consultée le 27 décembre 2026.
+
+[^linux-free]: Projet Linux man-pages, [« free(1) »](https://man7.org/linux/man-pages/man1/free.1.html) (anglais), consultée le 27 décembre 2026.
+
+[^pyperf-cli]: pyperf, [« pyperf commands »](https://pyperf.readthedocs.io/en/latest/cli.html) (anglais), consultée le 27 décembre 2026.
+
+[^fowler-optim]: Martin Fowler, [« Yet Another Optimization Article »](https://www.martinfowler.com/ieeeSoftware/yetOptimization.pdf) (anglais), IEEE Software, 2002, consultée le 27 décembre 2026.
+
+[^pando-structures]: The Carpentries Incubator, [« Data Structures & Algorithms »](https://carpentries-incubator.github.io/pando-python/optimisation-data-structures-algorithms.html) (anglais), consultée le 27 décembre 2026.
+
+[^pando-builtins]: The Carpentries Incubator, [« Using Python Language Features and the Standard Library »](https://carpentries-incubator.github.io/pando-python/optimisation-using-python.html) (anglais), consultée le 27 décembre 2026.
+
+[^pando-optim]: The Carpentries Incubator, [« Introduction to Optimisation »](https://carpentries-incubator.github.io/pando-python/optimisation-introduction.html) (anglais), consultée le 27 décembre 2026.

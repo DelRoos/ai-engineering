@@ -239,6 +239,15 @@ Défauts relevés sur le chapitre 1 du module 0.3 (décembre 2026) :
     de source, pas dans la phrase du cours.
 37. **Réglage nommé, jamais montré** : pour un réglage de VS Code, donne la ligne exacte à écrire
     et l'endroit, virgule comprise.
+38. **Durée relevée sur un PC chargé ou chaud** : note la charge et la vitesse du processeur avec
+    chaque mesure, garde la plus petite, et n'écris une conclusion que si elle tient aussi sur un
+    PC lent. Dis quoi faire quand le but chiffré est manqué.
+39. **Un but chiffré, deux sens** : si une leçon reprend le but d'une autre, vérifie que c'est la
+    même mesure. Sinon, écris « la même durée », pas « le même but ».
+40. **« Changer une seule chose » non respecté** : quand la leçon pose cette règle, chaque étape de
+    son exemple n'en change qu'une.
+41. **Sortie annoncée, jamais montrée** : après un code à remplacer, donne la ligne que l'apprenant
+    doit lire.
 
 ## Table des affirmations (obligatoire dans le journal)
 

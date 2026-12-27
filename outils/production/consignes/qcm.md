@@ -49,6 +49,10 @@ Défauts relevés par les relectures expert (module 0.2, décembre 2026) :
 - **Choix juste à la lettre** : relis l'énoncé avec chaque distracteur. S'il remplit la condition
   écrite, ajoute à l'énoncé la condition qui l'exclut.
 - **Bilan identique à celui du cours** : change les nombres, sinon on reconnaît la réponse.
+- **Écart et rapport confondus** : dans une explication chiffrée, refais le calcul. Un écart en
+  secondes peut grandir pendant que le rapport se réduit.
+- **Outil absent des cours** : cherche chaque méthode dans les cours (`grep`). Si elle n'y est pas,
+  explique-la dans l'énoncé, ou dis qu'il n'est pas nécessaire de la comprendre.
 
 ## Après toi
 

@@ -1,0 +1,532 @@
+<Notion id="optimiser-boucles" titre="Accélérer une boucle : les bons réflexes">
+
+Chaque soir, le service de transfert de Yaoundé établit un bilan par client. Il donne le total envoyé, et sa part dans le total du jour. Avec 500 transferts, le programme répond vite. Avec les 10 000 transferts de la journée, Mireille attend plusieurs minutes.
+
+Moussa a déjà trouvé le coupable avec `cProfile` (leçon 4.2) : une boucle de `client_report.py`. Il propose de renommer les variables en plus court. Mireille répond : « Une boucle ne ralentit pas à cause de ses noms. Elle ralentit à cause de ce qu'elle refait. »
+
+### L'idée : faire moins souvent
+
+**Optimiser** (*to optimize*) un code, c'est le rendre plus rapide, ou moins gourmand en mémoire, sans changer son résultat. Le temps d'une boucle dépend de deux choses :
+
+> temps de la boucle ≈ nombre de tours × travail d'un tour
+
+Tu as donc deux voies : accélérer ce qui est lent, ou le faire moins souvent[^fowler-optim]. La deuxième voie est souvent la plus simple.
+
+Imagine une caissière qui retourne au dépôt relire la liste des prix pour chaque client. Inutile de courir plus vite : il suffit de rapporter la liste une fois. L'image a une limite. La caissière finit par retenir les prix. Python, lui, refait à chaque tour tout ce que tu as écrit dans la boucle.
+
+### L'ordre des gestes
+
+Une optimisation peut casser un résultat juste. Avant d'y toucher, la documentation de Python recommande donc de bons tests[^python-faq]. Suis cet ordre :
+
+1. **Fixer un but.** Ici : moins d'une seconde pour 10 000 transferts.
+2. **Avoir des tests verts**, avant la première modification.
+3. **Mesurer.**
+4. **Changer une seule chose.**
+5. **Relancer les tests, puis mesurer.** Test rouge ou aucun gain : annule. Sinon, garde.
+6. **S'arrêter** si le but est atteint. Sinon, reviens à l'étape 4.
+
+![Schéma vertical en six étapes. 1, fixer un but. 2, tests verts. 3, mesurer. 4, changer une seule chose. 5, tests puis mesure : garder ou annuler. Une flèche en pointillés remonte de l'étape 5 à l'étape 4 tant que le but n'est pas atteint. 6, but atteint : s'arrêter.](./assets/optimiser-boucles-schema.svg)
+
+Pourquoi mesurer aussi **après** ? Parce qu'une optimisation a souvent peu d'effet, et parfois un effet négatif. Sans cette mesure, tu sais seulement que ton code est plus difficile à lire[^fowler-optim].
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-optimiser-boucles
+cd ~/frais-optimiser-boucles
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `make_data.py`, le même qu'en leçon 4.1. Il fabrique des transferts fictifs.
+
+{/* ne pas exécuter : écrit un fichier */}
+```python title="make_data.py"
+"""Crée transfers.csv : 10 000 transferts fictifs."""
+
+import csv
+import random
+
+random.seed(7)
+
+with open("transfers.csv", "w", encoding="utf-8", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerow(["id", "client", "amount"])
+    for number in range(10_000):
+        client = f"C-{random.randrange(4000):04}"
+        amount = random.randrange(5, 5000) * 100
+        writer.writerow([f"T-{number:05}", client, amount])
+```
+
+La version lente est trop longue sur le fichier entier. Garde donc aussi un petit fichier : l'en-tête et 500 transferts.
+
+```bash
+python make_data.py
+head -n 501 transfers.csv > small.csv
+```
+
+Puis crée `client_report.py`. **Il est juste, mais lent.**
+
+{/* ne pas exécuter : lit un fichier */}
+```python title="client_report.py"
+"""Bilan par client : total envoyé et part du total."""
+
+import csv
+import sys
+import time
+
+
+def read_transfers(path):
+    """Renvoie la liste des couples (client, montant)."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            transfers.append((row["client"], int(row["amount"])))
+    return transfers
+
+
+def build_report(path):
+    """Renvoie une liste de triplets (client, total, part en %)."""
+    clients = []
+    for client, amount in read_transfers(path):
+        if client not in clients:
+            clients.append(client)
+
+    report = []
+    for client in clients:
+        transfers = read_transfers(path)
+        grand_total = sum(amount for name, amount in transfers)
+        total = 0
+        for name, amount in transfers:
+            if name == client:
+                total += amount
+        report.append((client, total, round(100 * total / grand_total, 2)))
+    return report
+
+
+if __name__ == "__main__":
+    start = time.perf_counter()
+    report = build_report(sys.argv[1])
+    duration = time.perf_counter() - start
+    print(f"{len(report)} clients, premier : {report[0]}")
+    print(f"durée : {duration:.4f} s")
+```
+
+Enfin, crée `test_client_report.py`. Les résultats attendus sont calculés à la main : le total du jour vaut 100 000 FCFA.
+
+{/* ne pas exécuter : pytest */}
+```python title="test_client_report.py"
+from client_report import build_report
+
+
+def test_report_keeps_order_and_adds_amounts(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text(
+        "id,client,amount\n"
+        "T-1,Brice,20000\n"
+        "T-2,Nadège,50000\n"
+        "T-3,Brice,5000\n"
+        "T-4,Idriss,25000\n",
+        encoding="utf-8",
+    )
+    assert build_report(path) == [
+        ("Brice", 25_000, 25.0),
+        ("Nadège", 50_000, 50.0),
+        ("Idriss", 25_000, 25.0),
+    ]
+
+
+def test_no_transfer_gives_empty_report(tmp_path):
+    path = tmp_path / "day.csv"
+    path.write_text("id,client,amount\n", encoding="utf-8")
+    assert build_report(path) == []
+```
+
+`python -m pytest` affiche `2 passed`. Tu peux commencer.
+
+<Exemple titre="Exemple 1 : sortir de la boucle ce qui ne change pas">
+
+**Mesurer.** Lance trois fois cette commande et garde la plus petite durée (leçon 4.1) :
+
+```bash
+python client_report.py small.csv
+```
+
+```text
+469 clients, premier : ('C-1326', 124000, 0.1)
+durée : 0.5456 s
+```
+
+Toutes les sorties sont relevées le 27 décembre 2026, sur notre machine, avec Python 3.14.8. D'autres programmes y tournaient : nous avons mesuré vingt fois, et gardé la plus petite durée. Les tiennes seront différentes. Compare-les entre elles, pas aux nôtres.
+
+Où passe ce temps ? `cProfile` répond (leçon 4.2) :
+
+```bash
+python -m cProfile -s cumtime client_report.py small.csv
+```
+
+Voici un extrait :
+
+```text
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.064    0.064    3.466    3.466 client_report.py:17(build_report)
+      470    0.602    0.001    3.190    0.007 client_report.py:8(read_transfers)
+```
+
+Le profileur ralentit beaucoup le programme : ne compare pas ces durées à la précédente. Regarde la proportion. Presque tout le temps de `build_report` passe dans `read_transfers`. Le nombre d'appels, lui, est stable : 470 lectures du fichier. C'est une pour la première boucle, puis une par client. Or le fichier ne change pas entre deux tours.
+
+**Changer une chose.** Lis le fichier une seule fois, avant les boucles. Remplace `build_report` par :
+
+{/* ne pas exécuter : extrait */}
+```python title="client_report.py (build_report, étape 1)"
+def build_report(path):
+    """Renvoie une liste de triplets (client, total, part en %)."""
+    transfers = read_transfers(path)
+    clients = []
+    for client, amount in transfers:
+        if client not in clients:
+            clients.append(client)
+
+    report = []
+    for client in clients:
+        grand_total = sum(amount for name, amount in transfers)
+        total = 0
+        for name, amount in transfers:
+            if name == client:
+                total += amount
+        report.append((client, total, round(100 * total / grand_total, 2)))
+    return report
+```
+
+**Tests, puis mesure.** `2 passed`, et la meilleure durée devient :
+
+```text
+469 clients, premier : ('C-1326', 124000, 0.1)
+durée : 0.0246 s
+```
+
+La première ligne n'a pas bougé. C'est environ vingt fois plus rapide : on garde.
+
+**Recommencer.** `grand_total` est aussi le même à chaque tour. Déplace sa ligne juste au-dessus de `report = []`, avec quatre espaces devant. `2 passed`, puis :
+
+```text
+469 clients, premier : ('C-1326', 124000, 0.1)
+durée : 0.0143 s
+```
+
+C'est presque deux fois plus rapide. On garde encore.
+
+</Exemple>
+
+Avant de sortir une ligne, pose-toi cette question : **sa valeur change-t-elle d'un tour à l'autre ?** Si oui, elle reste dedans.
+
+Le but est-il atteint ? Pas besoin de lancer le fichier entier : chez nous, il demande encore environ 2 secondes, dans le meilleur cas. Le but est d'une seconde, donc on continue.
+
+### Un seul passage au lieu de boucles imbriquées
+
+Regarde les deux boucles restantes. Pour **chaque** client, Python relit **tous** les transferts. Le fichier entier compte 3 667 clients et 10 000 transferts : la ligne `if name == client` est lancée 36 670 000 fois.
+
+Fais plutôt comme au guichet, avec un cahier. Tu lis les transferts une seule fois. À chaque transfert, tu ajoutes le montant sur la ligne du bon client. En Python, ce cahier est un dictionnaire : la clé est le client, la valeur est son total.
+
+<Exemple titre="Exemple 2 : un dictionnaire et un seul passage">
+
+**Changer une chose.** Remplace encore `build_report` :
+
+{/* ne pas exécuter : extrait */}
+```python title="client_report.py (build_report, étape 3)"
+def build_report(path):
+    """Renvoie une liste de triplets (client, total, part en %)."""
+    totals = {}
+    for client, amount in read_transfers(path):
+        totals[client] = totals.get(client, 0) + amount
+
+    grand_total = sum(totals.values())
+    report = []
+    for client, total in totals.items():
+        report.append((client, total, round(100 * total / grand_total, 2)))
+    return report
+```
+
+`totals.get(client, 0)` donne le total déjà noté, ou 0 pour un nouveau client. La liste `clients` disparaît, et sa recherche lente avec elle (leçon 4.2). L'ordre des clients reste celui de leur arrivée : un dictionnaire garde l'ordre d'insertion (module 0.1).
+
+**Tests, puis mesure.** `2 passed`. Sur `small.csv` :
+
+```text
+469 clients, premier : ('C-1326', 124000, 0.1)
+durée : 0.0022 s
+```
+
+Et sur `transfers.csv`, le fichier entier :
+
+```text
+3667 clients, premier : ('C-1326', 2419800, 0.1)
+durée : 0.0321 s
+```
+
+</Exemple>
+
+Voici le chemin parcouru sur `small.csv` :
+
+| Version | Durée | Lectures du fichier |
+| --- | --- | --- |
+| Départ | 0,5456 s | 470 |
+| Étape 1 : une seule lecture | 0,0246 s | 1 |
+| Étape 2 : un seul grand total | 0,0143 s | 1 |
+| Étape 3 : un seul passage | 0,0022 s | 1 |
+
+Dans la version finale, 10 000 transferts donnent 10 000 mises à jour du cahier. Retrouver une clé dans un dictionnaire est en général beaucoup plus rapide que de chercher dans une liste[^pando-structures]. Le chapitre 7 explique pourquoi.
+
+Le but est atteint, et le code est plus court qu'au départ. **Mireille s'arrête là.**
+
+### Deux réflexes au gain moins sûr
+
+- **S'arrêter dès qu'on a trouvé**, avec `break`, `return` ou `any` (module 0.1).
+- **Employer une fonction fournie**, comme `sum` ou `Counter`. Elle a des chances d'être plus rapide que ta version, sans garantie[^python-faq]. Les fonctions intégrées comme `sum` évitent en général une partie du travail de l'interpréteur[^pando-builtins].
+
+« Sans garantie » : vérifions.
+
+<Exemple titre="Exemple 3 : mesurer les petits gains">
+
+Crée `gains.py`. Il compare plusieurs versions avec `timeit` (leçon 4.4) :
+
+{/* ne pas exécuter : import local */}
+```python title="gains.py"
+import timeit
+from collections import Counter
+
+from client_report import read_transfers
+
+transfers = read_transfers("transfers.csv")
+amounts = [amount for client, amount in transfers]
+
+
+def has_big_full(limit):
+    found = False
+    for amount in amounts:
+        if amount >= limit:
+            found = True
+    return found
+
+
+def has_big_stop(limit):
+    for amount in amounts:
+        if amount >= limit:
+            return True
+    return False
+
+
+def sum_loop():
+    total = 0
+    for amount in amounts:
+        total += amount
+    return total
+
+
+def totals_dict():
+    totals = {}
+    for client, amount in transfers:
+        totals[client] = totals.get(client, 0) + amount
+    return totals
+
+
+def totals_counter():
+    totals = Counter()
+    for client, amount in transfers:
+        totals[client] += amount
+    return totals
+
+
+def show(label, function):
+    best = min(timeit.repeat(function, number=20, repeat=5)) / 20
+    print(f"{label:<22} {best * 1000:.3f} ms")
+
+
+show("présent, tout lire", lambda: has_big_full(490_000))
+show("présent, s'arrêter", lambda: has_big_stop(490_000))
+show("absent, tout lire", lambda: has_big_full(500_000))
+show("absent, s'arrêter", lambda: has_big_stop(500_000))
+show("somme, boucle", sum_loop)
+show("somme, sum", lambda: sum(amounts))
+show("totaux, dictionnaire", totals_dict)
+show("totaux, Counter", totals_counter)
+```
+
+```text
+présent, tout lire     0.227 ms
+présent, s'arrêter     0.001 ms
+absent, tout lire      0.225 ms
+absent, s'arrêter      0.227 ms
+somme, boucle          0.546 ms
+somme, sum             0.106 ms
+totaux, dictionnaire   2.049 ms
+totaux, Counter        4.021 ms
+```
+
+- **S'arrêter** gagne beaucoup si la réponse arrive tôt : ici, au 43e transfert. Si elle est absente, il faut tout lire, et le gain est nul.
+- **`sum`** est environ cinq fois plus rapide que la boucle. Mais le gain est inférieur à une milliseconde.
+- **`Counter`** est ici environ deux fois plus **lent** que le dictionnaire simple. Il reste pratique pour compter. Pour ce calcul de totaux, il n'accélère rien.
+
+</Exemple>
+
+Ces écarts ne changeraient rien au bilan de Mireille. Écris `sum` parce que c'est plus clair ; la vitesse vient en plus.
+
+### Quand s'arrêter ?
+
+Arrête-toi quand le but est atteint. Une optimisation poussée rend souvent le code plus difficile à comprendre[^pando-optim]. Pose-toi alors deux questions :
+
+1. Quelqu'un remarquera-t-il la différence ? Une étape qui prend 1 % du temps mérite-t-elle ton effort[^pando-optim] ?
+2. Le code reste-t-il facile à lire ? Sinon, le gain doit en valoir la peine.
+
+Dans un vrai projet, fais un commit après chaque étape gardée. Si la suivante échoue, tu reviens facilement en arrière.
+
+<Erreur titre="C'est plus rapide, mais le résultat est faux">
+
+**Symptôme :** Moussa sort aussi `total = 0` de la boucle. Les totaux grossissent de client en client. Lis ce cas sans le taper :
+
+```python
+transfers = [("Brice", 20_000), ("Nadège", 50_000), ("Brice", 5_000)]
+total = 0
+for client in ["Brice", "Nadège"]:
+    for name, amount in transfers:
+        if name == client:
+            total += amount
+    print(client, total)
+```
+
+```text
+Brice 25000
+Nadège 75000
+```
+
+**Cause :** Nadège a envoyé 50 000 FCFA. Mais `total` garde les 25 000 de Brice. Cette valeur change pendant la boucle : elle doit repartir de zéro à chaque client.
+
+**Correction :** remets `total = 0` au début de la boucle des clients. Le premier test du bilan attrape cette faute, car il contient plusieurs clients.
+
+</Erreur>
+
+<Erreur titre="Tout est juste, mais rien n'est plus rapide">
+
+**Symptôme :** tu as modifié trois lignes, les tests sont verts, et la durée est la même.
+
+**Cause :** ces lignes ne prenaient presque pas de temps. Ou bien l'écart est plus petit que les variations entre deux lancements.
+
+**Correction :** annule. Relance `cProfile`, puis cherche ce qui est répété le plus souvent.
+
+</Erreur>
+
+<MiniExercice id="optimiser-boucles-1">
+
+`RATES` est une liste de taux qui ne change jamais. Le fichier `limits.csv` ne change pas non plus. Quelles lignes peux-tu sortir de la boucle ? Par laquelle commences-tu ?
+
+{/* ne pas exécuter : extrait à lire */}
+```python
+for client, amount in transfers:
+    count += 1                         # A
+    best_rate = min(RATES)             # B
+    fee = amount * best_rate // 1000   # C
+    limits = read_limits("limits.csv") # D
+```
+
+<Solution>
+
+- **B et D** peuvent sortir : leur valeur est la même à chaque tour.
+- **A** reste : `count` change à chaque tour.
+- **C** reste : `fee` dépend de `amount`.
+
+Commence sans doute par D : relire un fichier coûte bien plus qu'un `min` sur une petite liste. C'est une hypothèse, donc mesure avant et après.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="optimiser-boucles-2">
+
+Ce programme cherche la ville de chaque code d'agence. Chaque code est présent une seule fois dans `agencies`. Crée `cities.py` :
+
+{/* ne pas exécuter : durée variable */}
+```python title="cities.py"
+"""Ville de chaque agence (données fictives)."""
+
+import time
+
+
+def find_cities(codes, agencies):
+    """Renvoie la ville de chaque code, dans le même ordre."""
+    cities = []
+    for code in codes:
+        for agency_code, city in agencies:
+            if agency_code == code:
+                cities.append(city)
+    return cities
+
+
+if __name__ == "__main__":
+    agencies = [(f"A-{n}", f"Ville {n}") for n in range(2_000)]
+    codes = [f"A-{n}" for n in range(2_000)]
+    start = time.perf_counter()
+    cities = find_cities(codes, agencies)
+    duration = time.perf_counter() - start
+    print(f"{len(cities)} villes, dernière : {cities[-1]}")
+    print(f"durée : {duration:.4f} s")
+```
+
+Écris d'abord un test, avec deux agences et un code demandé deux fois. Puis accélère `find_cities`. N'oublie pas le cas d'un code inconnu : aujourd'hui, il est ignoré.
+
+<Solution>
+
+Crée `test_cities.py`. Les deux tests sont verts avant toute modification :
+
+{/* ne pas exécuter : pytest */}
+```python title="test_cities.py"
+from cities import find_cities
+
+AGENCIES = [("A-1", "Bouaké"), ("A-2", "Thiès")]
+
+
+def test_cities_follow_the_codes():
+    assert find_cities(["A-2", "A-1", "A-2"], AGENCIES) == ["Thiès", "Bouaké", "Thiès"]
+
+
+def test_unknown_code_is_ignored():
+    assert find_cities(["A-9", "A-1"], AGENCIES) == ["Bouaké"]
+```
+
+La boucle intérieure cherche dans une liste. Prépare un dictionnaire, **une seule fois**, avant la boucle :
+
+{/* ne pas exécuter : extrait */}
+```python title="cities.py (find_cities)"
+def find_cities(codes, agencies):
+    """Renvoie la ville de chaque code, dans le même ordre."""
+    city_by_code = dict(agencies)
+    cities = []
+    for code in codes:
+        if code in city_by_code:
+            cities.append(city_by_code[code])
+    return cities
+```
+
+`dict(agencies)` transforme la liste de couples en dictionnaire. Les tests restent verts. Chez nous, la durée passe de 0,1220 s à 0,0005 s.
+
+Si tu écris `dict(agencies)` **dans** la boucle, tu le reconstruis à chaque tour. Nous avons mesuré 0,3319 s : c'est juste, mais plus lent que la version de départ.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le temps d'une boucle dépend du nombre de tours et du travail d'un tour. Cherche d'abord ce qui est refait pour rien.
+- Tests verts, mesure, une seule modification, tests, mesure : garde ou annule.
+- Sors de la boucle ce qui ne change pas d'un tour à l'autre : une lecture de fichier, un total.
+- Un dictionnaire rempli en un seul passage remplace souvent deux boucles imbriquées.
+- Arrête-toi quand le but est atteint et que le code reste lisible.
+
+</Notion>
+
+[^fowler-optim]: Martin Fowler, [« Yet Another Optimization Article »](https://www.martinfowler.com/ieeeSoftware/yetOptimization.pdf) (anglais), IEEE Software, 2002, consultée le 27 décembre 2026.
+[^python-faq]: Python Software Foundation, [« Programming FAQ »](https://docs.python.org/3.14/faq/programming.html) (anglais), consultée le 27 décembre 2026.
+[^pando-structures]: The Carpentries Incubator, [« Data Structures & Algorithms »](https://carpentries-incubator.github.io/pando-python/optimisation-data-structures-algorithms.html) (anglais), consultée le 27 décembre 2026.
+[^pando-builtins]: The Carpentries Incubator, [« Using Python Language Features and the Standard Library »](https://carpentries-incubator.github.io/pando-python/optimisation-using-python.html) (anglais), consultée le 27 décembre 2026.
+[^pando-optim]: The Carpentries Incubator, [« Introduction to Optimisation »](https://carpentries-incubator.github.io/pando-python/optimisation-introduction.html) (anglais), consultée le 27 décembre 2026.

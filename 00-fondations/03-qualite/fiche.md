@@ -203,6 +203,9 @@ Un calcul d'argent faux fait du tort à de vraies personnes : la notion `pourquo
 | 2026-12-27 | 8 (expert), chapitre 3 | les 5 leçons | 0 bloquant ; différences avec Python 3.12, gestes et nuances à préciser | Corrigé, rapports dans `fabrication/` |
 | 2026-12-27 | 7 (élève), chapitre 3 | `cours/03-deboguer.mdx`, ex11 à ex13 | 0 bloquant, 1 important, 8 mineurs | Tout est corrigé |
 | 2026-12-27 | 8 (expert), chapitre 3 | `qcm/03-deboguer.yaml` | 0 bloquant, 2 importants, 5 mineurs | 3 questions réécrites, 3 retouchées |
+| 2026-12-27 | 8 (expert), chapitre 4 | les 5 leçons | 1 bloquant (code en ligne trop long pour un téléphone) ; but chiffré, durées et différences avec Python 3.12 à préciser | Corrigé, rapports dans `fabrication/` |
+| 2026-12-27 | 7 (élève), chapitre 4 | `cours/04-mesurer-les-performances.mdx`, ex14 et ex15 | 0 bloquant, 1 important, 9 mineurs | Corrigé, sauf deux mots déjà expliqués dans le texte |
+| 2026-12-27 | 8 (expert), chapitre 4 | `qcm/04-mesurer-les-performances.yaml` | 0 bloquant, 3 importants, 4 mineurs | Tout est corrigé |
 
 ## Points à vérifier
 

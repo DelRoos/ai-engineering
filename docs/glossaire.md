@@ -286,6 +286,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | GitHub Pages | A | Pages | Service de GitHub qui publie en site statique les fichiers d'un dépôt, à l'adresse `https://<compte>.github.io/<depot>/` | « guit-heub pè-djiz » | 0.2 |
 | `glob` | A | *glob pattern*, motif glob | Langage de motifs utilisant des jokers (comme `*`) pour filtrer des noms de fichiers ou de dossiers | « glob » | 0.1 |
 | globbing (le) | A | *filename expansion*, expansion des noms de fichiers | Remplacement automatique d'un motif avec jokers (`*.md`) par les noms de fichiers correspondants par le shell | « glo-bing » | 0.2 |
+| goulot d'étranglement (le) | B | *bottleneck* | Partie d'un programme qui prend l'essentiel du temps : accélérer le reste ne change presque rien | « botol-nèk » | 0.3 |
 | `grep` | A | — | Commande du terminal qui filtre les lignes d'un fichier ou d'un flux selon un motif | « grèp » | 0.2 |
 | groupe de capture (le) | B | *capturing group* | Sous-partie d'un motif entourée de parenthèses `(...)` dont le texte correspondant est récupérable avec `.group()` | — | 0.1 |
 | hachable | B | *hashable* | Se dit d'un objet dont l'empreinte numérique calculée par `hash()` ne change pas pendant sa vie, ce qui l'autorise comme clé de dictionnaire ou élément d'ensemble (`str`, `int`, `tuple` d'immuables) | — | 0.1 |
@@ -354,6 +355,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | méthode de classe (la) | B | *class method* | Méthode décorée par `@classmethod` qui reçoit la classe (`cls`) comme premier argument implicite, qu'elle soit appelée sur la classe ou sur une instance | — | 0.1 |
 | méthode spéciale (la) | B | *special method*, *dunder method* | Méthode au nom entouré de deux tirets bas (`__str__`, `__eq__`, `__len__`) appelée automatiquement par Python via une syntaxe ou une fonction intégrée (`print()`, `==`, `len()`) | — | 0.1 |
 | méthode statique (la) | B | *static method* | Méthode décorée par `@staticmethod` qui ne reçoit aucun argument implicite (`self` ni `cls`) et sert de fonction utilitaire rattachée à une classe | — | 0.1 |
+| microseconde (la) | B | *microsecond* | Un millionième de seconde ; s'écrit `usec` dans la sortie de timeit | — | 0.3 |
 | mock (le) | A | double de test, *test double* | Remplaçant d'un vrai morceau du programme, utilisé seulement pendant un test, qui donne une réponse choisie. Au sens strict, un mock vérifie aussi les appels reçus | « mok » | 0.3 |
 | mode d'ouverture (le) | B | *file mode* | Chaîne passée en second argument à `open()` pour indiquer l'opération autorisée (`"r"` lecture, `"w"` écriture avec effacement, `"a"` ajout en fin de fichier, `"x"` création exclusive) | — | 0.1 |
 | mode interactif (le) | B | *interactive mode* | Mode dans lequel l'interpréteur Python lit et exécute tes instructions ligne par ligne après l'invite `>>>` | — | 0.1 |
@@ -386,8 +388,10 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | node id (le) | A | identifiant de nœud | Adresse d'un test pour pytest : le fichier, `::`, puis la fonction (`test_fees.py::test_minimum`) | « nôd aï-di » | 0.3 |
 | objet (l', m.) | B | *object* | Donnée manipulée par Python, dotée d'une identité, d'un type et d'une valeur | — | 0.1 |
 | objet fichier (l', m.) | B | *file object* | Objet renvoyé par `open()` qui sert d'intermédiaire vers le fichier sur disque et maintient la position du curseur de lecture | — | 0.1 |
+| octet (l', m.) | B | *byte* | Unité qui sert à compter la mémoire et la taille des fichiers ; un Ko vaut 1 000 octets, un Mo 1 000 000 d'octets | « baït » | 0.3 |
 | opérande (l', m.) | B | *operand* | Valeur sur laquelle agit un opérateur (`10` et `3` dans `10 + 3`) | — | 0.1 |
 | opérateur (l', m.) | B | *operator* | Symbole qui réalise une opération sur une ou plusieurs valeurs (`+`, `-`, `*`, `/`, `//`, `%`, `**`) | — | 0.1 |
+| optimiser | B | *to optimize*, optimisation (*optimization*) | Rendre un code plus rapide, ou moins gourmand en mémoire, sans changer son résultat | — | 0.3 |
 | option (l', f.) | B | *option* | Argument facultatif de ligne de commande préfixé par `-` (forme courte) ou `--` (forme longue) | — | 0.1 |
 | ordre lexicographique (l', m.) | B | *lexicographical order* | Méthode de comparaison des séquences élément par élément de gauche à droite, qui s'arrête dès la première différence (ou classe la plus courte en premier) | — | 0.1 |
 | Optional | A | `X \| None` | Ancienne annotation du module `typing` (`Optional[int]`) indiquant qu'une valeur peut être de type `X` ou valoir `None`, remplacée depuis Python 3.10 par `X \| None` | « op-cheu-neul » | 0.1 |
@@ -411,6 +415,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | PEP 8 | A | — | Guide de style officiel du code Python (espaces, noms, commentaires, lisibilité) | « pèp huit » | 0.1 |
 | `PermissionError` (la) | A | erreur de permission | Exception (sous-classe d'`OSError`) levée lorsqu'une opération échoue faute de droits d'accès suffisants (par exemple sur un fichier ou dossier) | « peur-mi-cheune-è-reur » | 0.1 |
 | personal access token (le) | A | PAT | Long code créé par GitHub, à coller à la place du mot de passe quand Git le demande en HTTPS ; à ne pas confondre avec le token d'un LLM | « peur-so-nal ak-sès to-keun » | 0.2 |
+| pic de mémoire (le) | B | *peak* | Plus grande quantité de mémoire occupée par un programme pendant une mesure ; la RAM doit pouvoir la contenir | « pik » | 0.3 |
 | pickaxe (la) | A | la pioche, l'option `-S` | Surnom de l'option `-S` de `git log`, qui trouve les commits qui ajoutent ou retirent un texte donné ; la doc de Git emploie aussi le mot pour `-G` | « pik-aks » | 0.2 |
 | pile d'appels (la) | B | *call stack* | Suite ordonnée des appels de fonctions en cours d'exécution, affichée dans un traceback de l'appel le plus ancien (en haut) au plus récent (en bas) | — | 0.1 |
 | `pinning` (le) | A | épinglage de version | Pratique consistant à fixer la version exacte d'un package avec `==` dans `requirements.txt` pour garantir des installations reproductibles | « pi-ning » | 0.1 |
@@ -428,9 +433,11 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | prédicat (le) | B | *predicate* | Fonction d'un seul argument qui renvoie un booléen (`True` ou `False`) pour tester une condition, par exemple avec `filter()` | — | 0.1 |
 | préfixe (le) | B | *prefix* | Morceau de texte placé tout au début d'une chaîne de caractères | — | 0.1 |
 | premier mauvais commit (le) | B | *first bad commit* | Commit qui introduit le comportement cherché : il l'a, et le commit juste avant lui ne l'a pas ; c'est celui que `git bisect` désigne à la fin (il peut y en avoir plusieurs dans un historique) | — | 0.2 |
+| préparation (d'une mesure) (la) | B | *setup* | Code lancé avant une mesure pour créer ce dont elle a besoin, sans être chronométré | — | 0.3 |
 | `pretty-print` (le) | A | affichage mis en forme | Présentation d'un texte structuré avec des retours à la ligne et une indentation pour le rendre lisible | « pri-ti-printe » | 0.2 |
 | priorité des opérateurs (la) | B | *operator precedence* | Ordre dans lequel Python calcule les opérations d'une même expression (`()`, `**`, `* / // %`, `+ -`) | — | 0.1 |
 | produit cartésien (le) | B | *cartesian product* | Ensemble de toutes les combinaisons possibles obtenues en associant chaque élément d'une collection avec chaque élément des autres (`itertools.product()`) | — | 0.1 |
+| profileur (le) | B | *profiler* ; verbe : profiler | Outil qui compte les appels de chaque fonction d'un programme et le temps passé dedans, pour trouver ce qui ralentit | « pro-faï-leur » | 0.3 |
 | programme (le) | B | *program* | Suite d'ordres écrits dans un langage de programmation, que l'ordinateur exécute | — | 0.1 |
 | `property` (la) | A | propriété gérée | Attribut géré par des méthodes de lecture (`@property`), d'écriture (`@nom.setter`) ou de suppression (`@nom.deleter`) via une syntaxe d'attribut simple | « pro-peur-ti » | 0.1 |
 | `Protocol` (le) | A | protocole structurel | Classe de base du module `typing` qui décrit une interface structurelle vérifiée par un type checker sans imposer d'héritage | « pro-to-kol » | 0.1 |
@@ -526,10 +533,13 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | tag annoté (le) | B | *annotated tag* | Objet Git complet qui pointe vers un commit et stocke auteur, date et message | — | 0.2 |
 | tag léger (le) | B | *lightweight tag* | Simple pointeur nommé vers un commit, sans métadonnée propre | — | 0.2 |
 | TDD (le) | A | *test-driven development*, développement piloté par les tests | Façon de programmer qui part d'une liste de cas, puis avance un test à la fois : écrire un test qui échoue, le faire réussir, ranger le code | « té-dé-dé » | 0.3 |
+| temps écoulé (le) | B | *wall-clock time*, *elapsed time*, `real` | Durée vue sur une montre, du lancement à la fin d'un programme, attentes comprises | « ouol klok taïm » | 0.3 |
+| temps processeur (le) | B | *CPU time*, `user` + `sys` | Temps pendant lequel le processeur travaille pour un programme, sans compter les attentes | « si-pi-you taïm » | 0.3 |
 | test (le) | B | *test*, test automatique (*automated test*) | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
 | test d'appartenance (le) | B | *membership test* | Opération qui vérifie avec `in` ou `not in` si une valeur appartient à un conteneur ou apparaît comme sous-chaîne dans un texte | — | 0.1 |
 | test d'intégration (le) | B | *integration test* | Test qui vérifie que plusieurs parties du code, écrites séparément, marchent une fois reliées ; certaines équipes le réservent aux tests avec de vrais services | — | 0.3 |
 | test unitaire (le) | B | *unit test* | Test qui vérifie le comportement d'une seule fonction isolée à partir d'entrées choisies | — | 0.1 |
+| timeit | A | — | Module livré avec Python qui répète un petit code de nombreuses fois pour mesurer la durée d'un seul tour | « taïm-it » | 0.3 |
 | `tmp_path` (la) | A | *temporary path* | Fixture fournie par pytest qui donne à chaque test un dossier temporaire neuf, sous la forme d'un objet `pathlib.Path` | « tèmp pass » | 0.3 |
 | TOTP (le) | A | *time-based one-time password*, mot de passe à usage unique basé sur le temps | Code à usage unique calculé par une application à partir de l'heure ; pour GitHub, 6 chiffres renouvelés toutes les 30 secondes | « té-o-té-pé » | 0.2 |
 | traceback (le) | A | trace d'appels | Liste des appels de fonctions affichée par Python juste avant une erreur, à lire de bas en haut | « trèïss-bak » | 0.0 |
@@ -579,7 +589,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | ZeroDivisionError (la) | A | division par zéro | Exception levée par Python quand on tente de diviser par zéro (`/`, `//` ou `%`) | « zi-ro di-vi-jeun è-reur » | 0.1 |
 | zip | A | — | Fonction intégrée qui parcourt plusieurs itérables en parallèle élément par élément (avec `strict=True` depuis Python 3.10) | « zip » | 0.1 |
 | archive (l', f.) | B | *archive* | Fichier unique qui regroupe plusieurs fichiers et dossiers en conservant leur structure, souvent avec compression | — | 0.2 |
-| `buffer` (le) | A | tampon | Zone de mémoire temporaire où un éditeur comme `nano` garde le texte avant de l'enregistrer sur le disque | « beu-feur » | 0.2 |
+| `buffer` (le) | A | tampon | Petite zone de mémoire où un programme garde des données en attente : le texte d'un éditeur comme `nano` avant l'enregistrement, ou le bloc d'un fichier en cours de lecture | « beu-feur » | 0.2 |
 | `builtin` (le) | A | commande interne | Commande intégrée directement dans le shell (`cd`, `echo`, `export`), exécutée sans chercher de fichier dans `$PATH` | « bil-tinn » | 0.2 |
 | `chmod` | A | *change mode* | Commande Linux qui modifie les droits d'accès (`rwx`) d'un fichier ou d'un dossier, en mode symbolique ou octal | « cé-ach-mod » | 0.2 |
 | `chown` | A | *change owner* | Commande Linux qui modifie l'utilisateur propriétaire ou le groupe associé à un fichier ou un dossier | « cé-ach-ôwn » | 0.2 |

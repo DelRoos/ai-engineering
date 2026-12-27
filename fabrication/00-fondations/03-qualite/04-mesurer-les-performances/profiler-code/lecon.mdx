@@ -1,0 +1,510 @@
+<Notion id="profiler-code" titre="Trouver ce qui ralentit : cProfile">
+
+Le guichet demande un bilan après chaque transfert. En leçon 4.1, tu as fixé le but : les quatre étapes en moins de 0,1 s au total. Il est manqué. Moussa accusait le contrôle des identifiants, Mireille la lecture du fichier. Le chronomètre leur a donné tort à tous les deux : `count_clients` prend presque tout le temps.
+
+Pour le savoir, il a fallu écrire un autre programme, avec un `perf_counter()` avant et après chaque étape. Cela va pour quatre étapes. Mais un vrai programme a trente fonctions, qui s'appellent les unes les autres. Où poser les chronomètres ?
+
+Python peut les poser à ta place, sur toutes les fonctions à la fois. Tu ne changes pas une ligne de ton code.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-profiler-code
+cd ~/frais-profiler-code
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Il te faut d'abord trois fichiers, les mêmes qu'en leçon 4.1. Le premier fabrique les données.
+
+{/* ne pas exécuter : écrit un fichier dans le dossier */}
+```python title="make_data.py"
+"""Crée transfers.csv : 10 000 transferts fictifs."""
+
+import csv
+import random
+
+random.seed(7)
+
+with open("transfers.csv", "w", encoding="utf-8", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerow(["id", "client", "amount"])
+    for number in range(10_000):
+        client = f"C-{random.randrange(4000):04}"
+        amount = random.randrange(5, 5000) * 100
+        writer.writerow([f"T-{number:05}", client, amount])
+```
+
+Le deuxième calcule les frais, avec la grille inventée de la leçon 1.3.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Le troisième est le bilan de la journée.
+
+{/* ne pas exécuter : importe fees.py et lit transfers.csv */}
+```python title="day_stats.py"
+"""Bilan de la journée d'un guichet."""
+
+import csv
+import re
+
+from fees import compute_fee
+
+
+def read_transfers(path):
+    """Renvoie les transferts du fichier, un dictionnaire par ligne."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            row["amount"] = int(row["amount"])
+            transfers.append(row)
+    return transfers
+
+
+def count_bad_ids(transfers):
+    """Compte les identifiants qui ne suivent pas le modèle T-00000."""
+    bad = 0
+    for transfer in transfers:
+        if re.fullmatch(r"T-\d{5}", transfer["id"]) is None:
+            bad += 1
+    return bad
+
+
+def total_fees(transfers):
+    """Additionne les frais de chaque transfert."""
+    total = 0
+    for transfer in transfers:
+        total += compute_fee(transfer["amount"])
+    return total
+
+
+def count_clients(transfers):
+    """Compte les clients différents."""
+    seen = []
+    for transfer in transfers:
+        if transfer["client"] not in seen:
+            seen.append(transfer["client"])
+    return len(seen)
+
+
+def main():
+    """Lit le fichier du jour et affiche le bilan."""
+    transfers = read_transfers("transfers.csv")
+    print("Transferts :", len(transfers))
+    print("Identifiants invalides :", count_bad_ids(transfers))
+    print("Total des frais :", total_fees(transfers), "FCFA")
+    print("Clients différents :", count_clients(transfers))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Lance `python make_data.py`, puis `python day_stats.py`. Garde le bilan affiché : il servira de référence (sortie relevée le 27 décembre 2026).
+
+```text
+Transferts : 10000
+Identifiants invalides : 0
+Total des frais : 27394570 FCFA
+Clients différents : 3667
+```
+
+### L'idée : noter chaque entrée et chaque sortie
+
+Imagine le gérant d'une agence où le service traîne. Il se place dans le couloir avec un cahier. Chaque fois qu'un employé entre dans un bureau ou en sort, il note l'heure. Le soir, il sait combien de fois chaque bureau a servi, et pendant combien de temps.
+
+Un **profileur** (*profiler*) fait ce travail pour un programme. Il compte combien de fois chaque partie a tourné, et pendant combien de temps[^python-profile]. Celui de Python s'appelle `cProfile`, et il est fourni avec le langage. Son cahier contient les appels de fonctions et leurs retours[^python-profile].
+
+L'image a deux limites. Depuis le couloir, le gérant ne voit pas ce qui se passe **dans** le bureau. Et noter prend un peu de temps, donc ralentit tout le monde.
+
+<Exemple titre="Exemple 1 : le profil du bilan">
+
+L'option `-m` lance un module de Python, comme avec pytest. `-s cumtime` choisit l'ordre du tableau. `head` garde le début du tableau.
+
+```bash
+python -m cProfile -s cumtime day_stats.py | head -25
+```
+
+Si les lignes se cassent, élargis la fenêtre du terminal. Voici un extrait, relevé le 27 décembre 2026 avec Python 3.14. Des lignes ont été retirées aux endroits marqués `…`.
+
+```text
+…
+Clients différents : 3667
+         134563 function calls (134551 primitive calls) in 0.418 seconds
+
+   Ordered by: cumulative time
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+…
+        1    0.001    0.001    0.418    0.418 day_stats.py:1(<module>)
+        1    0.000    0.000    0.414    0.414 day_stats.py:45(main)
+        1    0.338    0.338    0.338    0.338 day_stats.py:36(count_clients)
+        1    0.008    0.008    0.047    0.047 day_stats.py:9(read_transfers)
+    10001    0.024    0.000    0.037    0.000 csv.py:173(__next__)
+        1    0.003    0.003    0.021    0.021 day_stats.py:19(count_bad_ids)
+…
+        1    0.003    0.003    0.008    0.008 day_stats.py:28(total_fees)
+…
+    10000    0.004    0.000    0.005    0.000 fees.py:9(compute_fee)
+```
+
+Le programme affiche d'abord son bilan, puis vient le tableau. Chaque ligne est une fonction :
+
+| Colonne | Ce qu'elle compte |
+| --- | --- |
+| `ncalls` | le nombre d'appels |
+| `tottime` | le temps passé **dans la fonction elle-même**, en secondes, sans celles qu'elle appelle |
+| `cumtime` | le temps passé dans la fonction **et** dans toutes celles qu'elle appelle |
+| `percall` | la durée moyenne d'un appel, pour la colonne située juste à gauche |
+| `filename:lineno(function)` | le fichier, la ligne du `def` et le nom |
+
+Ces définitions sont celles de la documentation[^python-profile]. `day_stats.py:36(count_clients)` se lit donc : la fonction `count_clients`, ligne 36 de `day_stats.py`.
+
+</Exemple>
+
+Tes durées seront différentes, et elles changent à chaque lancement. Les nombres d'appels de nos fonctions, eux, ne bougent pas. Ceux des fonctions de Python, et leurs numéros de ligne, changent un peu selon la version. Avec 10 000 transferts, `compute_fee` est appelée 10 000 fois.
+
+Tu verras aussi des lignes que tu n'as pas écrites. `csv.py` et `__init__.py` sont des fichiers de Python. Les noms entre accolades, comme `{method 'append' of 'list' objects}`, sont des fonctions fournies par Python. Une fonction qui s'appelle elle-même porte deux nombres, comme `3/1`[^python-profile]. Tu peux passer ces lignes.
+
+### Qui travaille, et qui attend ?
+
+Regarde `main`. Son `cumtime` est presque égal à la durée totale. Est-elle lente ? Non : son `tottime` vaut 0.000. Elle appelle les autres et les attend.
+
+`read_transfers` est entre les deux. Une petite part du temps est à elle. Le reste est passé dans `csv.py`, qui découpe les lignes pour elle.
+
+Pour `count_clients`, les deux nombres sont presque égaux. Elle n'attend presque personne : c'est elle qui travaille.
+
+![Schéma. Trois barres, une par fonction. Chaque barre est le cumtime de la fonction. main : toute la barre est du temps passé dans les fonctions appelées. read_transfers : une petite part de temps propre, le reste dans les fonctions appelées. count_clients : presque toute la barre est du temps propre.](./assets/profiler-code-schema.svg)
+
+De là vient la façon de lire un profil, en deux questions :
+
+1. **De quel côté part le temps ?** Trie par `cumtime`, et descends de `main` vers les fonctions qu'elle appelle.
+2. **Quelle fonction travaille vraiment ?** Trie par `tottime`, et cherche la première ligne qui porte le nom d'un de tes fichiers.
+
+La fonction qui prend l'essentiel du temps est le **goulot d'étranglement** (*bottleneck*)[^scientific-python]. Dans une bouteille, c'est le col qui fixe le débit : élargir le fond ne change rien. Ici, supposons la lecture du fichier dix fois plus rapide. Le bilan resterait presque aussi long.
+
+<Exemple titre="Exemple 2 : garder le profil et ne voir que tes fonctions">
+
+Relancer le programme pour chaque tri est long. L'option `-o` écrit le profil dans un fichier au lieu de l'afficher[^python-profile] :
+
+```bash
+python -m cProfile -o day.prof day_stats.py
+```
+
+Ce fichier n'est pas du texte : ne l'ouvre pas dans VS Code. C'est le module `pstats` qui le lit.
+
+{/* ne pas exécuter : lit day.prof, créé par la commande précédente */}
+```python title="show_profile.py"
+"""Relit day.prof et montre seulement les fonctions de day_stats.py."""
+
+from pstats import Stats
+
+stats = Stats("day.prof")
+stats.strip_dirs()
+stats.sort_stats("tottime")
+stats.print_stats("day_stats")
+```
+
+`strip_dirs` retire les dossiers devant les noms de fichiers. `print_stats` accepte un texte : seules les lignes qui le contiennent sont affichées[^python-profile]. `python show_profile.py` donne, à partir de `Ordered by` (extrait relevé le 27 décembre 2026) :
+
+```text
+   Ordered by: internal time
+   List reduced from 180 to 6 due to restriction <'day_stats'>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.342    0.342    0.342    0.342 day_stats.py:36(count_clients)
+        1    0.008    0.008    0.047    0.047 day_stats.py:9(read_transfers)
+        1    0.003    0.003    0.022    0.022 day_stats.py:19(count_bad_ids)
+        1    0.003    0.003    0.008    0.008 day_stats.py:28(total_fees)
+        1    0.001    0.001    0.423    0.423 day_stats.py:1(<module>)
+        1    0.000    0.000    0.420    0.420 day_stats.py:45(main)
+```
+
+Six lignes au lieu de 180 : le coupable est en haut. `internal time` est l'autre nom de `tottime`. La ligne `<module>` est le code du fichier hors des fonctions, avec ses `import`.
+
+Relis ce fichier sur le PC qui l'a créé, avec le même Python : la compatibilité n'est pas garantie ailleurs[^python-profile]. Dans un dépôt Git, ajoute `*.prof` au `.gitignore` : ce fichier n'a pas sa place dans un commit.
+
+</Exemple>
+
+### Du nom de la fonction à la ligne
+
+Le profil donne une fonction, pas une ligne. Il existe des outils qui mesurent chaque ligne[^mit-missing]. Pour une fonction courte, tu peux t'en passer. Lis son corps en te demandant : **qu'est-ce qui se répète ?**
+
+`count_clients` a une boucle de 10 000 tours. À chaque tour, `not in seen` cherche le client dans une **liste**. Python compare alors les éléments un par un (module 0.1, chapitre 7). Une fois la liste remplie, une seule recherche peut demander 3 667 comparaisons. Un petit script de comptage en a trouvé près de 16 millions pour ce fichier.
+
+Pourquoi le tableau ne montre-t-il pas ces recherches ? Parce que `not in` n'est pas un appel de fonction. Son temps est compté dans le `tottime` de la fonction qui l'emploie.
+
+<Exemple titre="Exemple 3 : corriger, puis vérifier">
+
+Un bilan rapide mais faux ne sert à rien. Avant de toucher au code, écris donc un test. La documentation de Python conseille aussi de bien couvrir le code avant de l'accélérer[^python-faq].
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_day_stats.py"
+"""Tests du bilan de la journée."""
+
+from day_stats import count_clients
+
+
+def test_same_client_counted_once():
+    transfers = [
+        {"client": "C-0001"},
+        {"client": "C-0002"},
+        {"client": "C-0001"},
+    ]
+    assert count_clients(transfers) == 2
+```
+
+`python -m pytest` doit afficher `1 passed` **avant** la correction.
+
+Mesure aussi le point de départ. Ce fichier est celui de la leçon 4.1, avec une ligne `Total` en plus :
+
+{/* ne pas exécuter : importe day_stats.py ; durées variables */}
+```python title="time_steps.py"
+"""Chronomètre chaque étape du bilan."""
+
+from time import perf_counter
+
+from day_stats import count_bad_ids, count_clients
+from day_stats import read_transfers, total_fees
+
+start = perf_counter()
+transfers = read_transfers("transfers.csv")
+read_time = perf_counter() - start
+
+start = perf_counter()
+count_bad_ids(transfers)
+ids_time = perf_counter() - start
+
+start = perf_counter()
+total_fees(transfers)
+fees_time = perf_counter() - start
+
+start = perf_counter()
+count_clients(transfers)
+clients_time = perf_counter() - start
+
+total_time = read_time + ids_time + fees_time + clients_time
+
+print(f"Lecture      : {read_time:.4f} s")
+print(f"Identifiants : {ids_time:.4f} s")
+print(f"Frais        : {fees_time:.4f} s")
+print(f"Clients      : {clients_time:.4f} s")
+print(f"Total        : {total_time:.4f} s")
+```
+
+Lance `python time_steps.py` cinq fois et note le plus petit total.
+
+Dans `day_stats.py`, remplace ensuite toute la fonction `count_clients` :
+
+{/* ne pas exécuter : fonction à remplacer dans day_stats.py */}
+```python
+def count_clients(transfers):
+    """Compte les clients différents."""
+    seen = set()
+    for transfer in transfers:
+        seen.add(transfer["client"])
+    return len(seen)
+```
+
+La liste devient un ensemble. Le `if` disparaît, car un ensemble ignore les doublons. Le chapitre 7 expliquera pourquoi il répond si vite.
+
+Relance le test : `1 passed`. Relance le bilan : les quatre lignes sont les mêmes, avec 3667 clients. Relance enfin `python time_steps.py`, cinq fois. Voici notre meilleur passage avant et après, relevé le 27 décembre 2026 sur notre machine, avec Python 3.14 :
+
+| Étape | Avec la liste | Avec l'ensemble |
+| --- | --- | --- |
+| Lecture | 0,019 s | 0,020 s |
+| Identifiants | 0,007 s | 0,007 s |
+| Frais | 0,003 s | 0,003 s |
+| Clients | 0,339 s | 0,001 s |
+| **Total** | 0,368 s | 0,031 s |
+
+Avec Python 3.12, le total passe de 0,282 s à 0,030 s. Dans les deux versions, `Clients` ne pèse presque plus rien.
+
+Regarde maintenant ton total. S'il est sous 0,1 s, arrête-toi là. S'il dépasse, ferme les autres programmes et remesure. Il dépasse encore ? Ta correction est quand même réussie : le plus gros du temps a disparu. Refais le profil de l'exemple 2 : `read_transfers` est en tête. Ce serait la prochaine étape, mais cette leçon ne te demande pas de l'accélérer.
+
+</Exemple>
+
+### Le profileur trouve, le chronomètre mesure
+
+Pourquoi reprendre le chronomètre, alors que le profil donne déjà des secondes ? Parce que noter chaque appel prend du temps. Une fonction appelée très souvent, ou qui en appelle beaucoup, accumule en général ce retard[^python-profile].
+
+Nous avons chronométré deux fonctions, sans puis avec le profileur, le même jour avec Python 3.14 :
+
+| Fonction | Appels qu'elle fait | Sans | Avec |
+| --- | --- | --- | --- |
+| `total_fees` | 10 000 fois `compute_fee` | 0,003 s | 0,008 s |
+| `count_clients`, avec la liste | moins de 4 000 | 0,339 s | 0,354 s |
+
+`total_fees` paraît environ trois fois plus lente qu'en vrai. `count_clients` change bien moins. Le profil déforme donc les petites fonctions très appelées. Le coupable reste facile à voir, mais n'annonce jamais « j'ai gagné tant » à partir d'un profil. D'après sa documentation, il n'est pas fait pour comparer des vitesses[^python-profile].
+
+<Erreur titre="J'ai demandé tottime, et le tableau reste trié par cumtime">
+
+**Symptôme :** le tableau affiche `Ordered by: cumulative time`, alors que tu as écrit :
+
+```bash
+python -m cProfile day_stats.py -s tottime
+```
+
+**Cause :** ce qui suit le nom du fichier est donné à **ton** programme, pas à `cProfile`. Ton programme ignore ces mots, sans message.
+
+**Correction :** écris les options avant le fichier.
+
+```bash
+python -m cProfile -s tottime day_stats.py
+```
+
+</Erreur>
+
+<Erreur titre="module 'profile' has no attribute 'run'">
+
+**Symptôme :** `cProfile` s'arrête avant de lancer ton programme, avec cette erreur. Python 3.14 ajoute, à la suite, le chemin du fichier en cause. Début de la ligne, relevé le 27 décembre 2026 :
+
+```text
+AttributeError: module 'profile' has no attribute 'run'
+```
+
+**Cause :** un fichier de ton dossier s'appelle `profile.py`. `cProfile` a besoin du module `profile` de Python, et trouve le tien à la place.
+
+**Correction :** renomme ton fichier, par exemple en `client_profile.py`. Si tu l'importes ailleurs, change aussi ces `import`.
+
+</Erreur>
+
+<MiniExercice id="profiler-code-1">
+
+Un autre programme prépare 8 000 reçus et masque les numéros de téléphone. `main` appelle `build_receipts`, qui appelle `format_receipt` pour chaque reçu, qui appelle `mask_phone`. Voici un extrait de son profil, trié par `tottime` et relevé le 27 décembre 2026. Il n'y a rien à taper.
+
+```text
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     8000    0.049    0.000    0.077    0.000 receipts.py:8(mask_phone)
+…
+   104004    0.013    0.000    0.013    0.000 {built-in method builtins.len}
+     8000    0.007    0.000    0.089    0.000 receipts.py:19(format_receipt)
+        1    0.004    0.004    0.094    0.094 receipts.py:24(build_receipts)
+```
+
+1. Quelle fonction du programme lis-tu en premier pour l'accélérer ?
+2. `build_receipts` a un grand `cumtime`. Faut-il réécrire sa boucle ?
+3. Le `percall` de `mask_phone` vaut 0.000. Est-elle donc innocente ?
+
+<Solution>
+
+1. `mask_phone` : elle a le plus grand `tottime`.
+2. Non. Son `tottime` est très petit : elle attend `format_receipt`, qui attend `mask_phone`.
+3. Non. Le tableau arrondit à trois chiffres après la virgule. Un appel est très court, mais il y en a 8 000. C'est le total qui compte.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="profiler-code-2">
+
+Ce programme calcule la part de chaque transfert dans le total du jour. Il est lent pour 3 000 montants. Crée-le :
+
+```python title="shares.py"
+"""Part de chaque transfert dans le total du jour, en pour cent."""
+
+import random
+
+random.seed(7)
+AMOUNTS = [random.randrange(5, 5000) * 100 for _ in range(3000)]
+
+
+def day_total(amounts):
+    """Additionne tous les montants."""
+    total = 0
+    for amount in amounts:
+        total += amount
+    return total
+
+
+def compute_share(amount, total):
+    """Renvoie la part de amount dans total, en pour cent."""
+    return round(100 * amount / total, 3)
+
+
+def compute_shares(amounts):
+    """Renvoie la liste des parts."""
+    shares = []
+    for amount in amounts:
+        shares.append(compute_share(amount, day_total(amounts)))
+    return shares
+
+
+if __name__ == "__main__":
+    print("Plus grande part :", max(compute_shares(AMOUNTS)), "%")
+```
+
+Profile-le. Quel nombre d'appels te surprend ? Corrige `compute_shares`, puis vérifie que le programme affiche toujours `0.068 %`.
+
+<Solution>
+
+```bash
+python -m cProfile -s tottime shares.py | head -15
+```
+
+Extrait relevé le 27 décembre 2026 :
+
+```text
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     3000    0.276    0.000    0.276    0.000 shares.py:9(day_total)
+…
+        1    0.002    0.002    0.282    0.282 shares.py:22(compute_shares)
+```
+
+`day_total` est appelée 3 000 fois. Or le total du jour ne change pas : un seul appel suffirait. Un nombre d'appels surprenant peut signaler une erreur dans le code[^python-profile]. Ici, l'appel est caché **dans** la boucle, au milieu d'une autre ligne. Il faut le sortir :
+
+{/* ne pas exécuter : fonction à remplacer dans shares.py */}
+```python
+def compute_shares(amounts):
+    """Renvoie la liste des parts."""
+    shares = []
+    total = day_total(amounts)
+    for amount in amounts:
+        shares.append(compute_share(amount, total))
+    return shares
+```
+
+Le programme affiche encore `0.068 %`. Dans le nouveau profil, `day_total` est trop bas pour `head -15`. Cherche sa ligne :
+
+```bash
+python -m cProfile shares.py | grep day_total
+```
+
+Son `ncalls` vaut maintenant 1.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Profile avant de corriger, avec `-m cProfile -s tottime` écrit avant le nom du fichier.
+- `tottime` est le temps de la fonction elle-même ; `cumtime` ajoute les fonctions qu'elle appelle.
+- Un grand `cumtime` avec un petit `tottime` désigne une fonction qui attend. Cherche dans celles qu'elle appelle.
+- Le profil trouve le coupable ; la durée gagnée se mesure sans lui.
+- Une correction est finie quand le test passe, avec le même résultat et une nouvelle durée mesurée.
+
+</Notion>
+
+[^python-profile]: Python Software Foundation, [« The Python Profilers »](https://docs.python.org/3.14/library/profile.html) (anglais), consultée le 27 décembre 2026.
+[^python-faq]: Python Software Foundation, [« Programming FAQ »](https://docs.python.org/3.14/faq/programming.html) (anglais), consultée le 27 décembre 2026.
+[^scientific-python]: Scientific Python Lectures, [« Optimizing code »](https://lectures.scientific-python.org/advanced/optimizing/index.html) (anglais), consultée le 27 décembre 2026.
+[^mit-missing]: MIT, The Missing Semester, [« Debugging and Profiling »](https://missing.csail.mit.edu/2020/debugging-profiling/) (anglais), consultée le 27 décembre 2026.
