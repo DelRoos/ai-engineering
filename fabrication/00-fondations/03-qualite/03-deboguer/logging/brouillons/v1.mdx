@@ -1,0 +1,405 @@
+<Notion id="logging" titre="Garder une trace avec logging">
+
+Chaque nuit, vers 2 h, un programme calcule les frais des transferts de la journée. Personne n'est devant l'écran. Ce matin, le total semble trop bas, et Mireille veut savoir ce qui s'est passé.
+
+Elle avait bien mis des `print`. Mais les messages lus par personne sont perdus. Même gardés dans un fichier, ils ne disent ni l'**heure**, ni si le message est **grave**. Il lui faut une trace qu'elle pourra relire le matin.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-logging
+cd ~/frais-logging
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+N'appelle aucun fichier `logging.py` : Python l'importerait à la place de son propre module.
+
+### L'idée : un cahier de garde
+
+Pense au cahier de garde d'une pharmacie de nuit. Pour chaque événement, on note l'heure, ce qui s'est passé et si c'est urgent. Le matin, l'équipe relit le cahier. L'image a une limite : la personne de garde note ce qui l'étonne. Ton programme, lui, n'écrit que les lignes que tu as prévues.
+
+Chaque ligne de ce cahier est un **log** (en français : journal). On donne aussi ce nom au fichier entier. Python fournit un module pour écrire des logs : **logging**. Il n'y a rien à installer.
+
+Chaque message reçoit un **niveau de log** (*log level*), qui dit son importance. Il y en a cinq, du moins grave au plus grave[^python-logging-guide] :
+
+| Niveau | Quand l'employer | Exemple dans le service |
+| --- | --- | --- |
+| `DEBUG` | Un détail, utile pour chercher un problème | le montant lu |
+| `INFO` | Tout se passe comme prévu | le traitement est fini |
+| `WARNING` | Une surprise, mais le programme marche encore | le disque est presque plein |
+| `ERROR` | Une tâche n'a pas pu être faite | un transfert n'est pas traité |
+| `CRITICAL` | Le programme lui-même risque de s'arrêter | le fichier du jour est introuvable |
+
+<Exemple titre="Exemple 1 : cinq messages, trois affichés">
+
+Crée `levels.py` :
+
+{/* ne pas exécuter : écrit sur stderr, sortie relevée à part */}
+```python title="levels.py"
+"""Essai des cinq niveaux de log."""
+
+import logging
+
+logging.basicConfig()
+logger = logging.getLogger(__name__)
+
+logger.debug("montant lu : 20000")
+logger.info("traitement terminé")
+logger.warning("disque presque plein")
+logger.error("transfert T-103 non traité")
+logger.critical("fichier du jour introuvable")
+```
+
+Lance `python levels.py`. Sortie relevée le 27 décembre 2026 :
+
+```text
+WARNING:__main__:disque presque plein
+ERROR:__main__:transfert T-103 non traité
+CRITICAL:__main__:fichier du jour introuvable
+```
+
+Les deux premiers messages manquent. Remplace maintenant `logging.basicConfig()` par `logging.basicConfig(level=logging.DEBUG)`, puis relance : les cinq lignes apparaissent.
+
+</Exemple>
+
+### Comment un message passe, ou ne passe pas
+
+Il y a trois étapes entre ton code et la trace :
+
+1. **Le message part.** `logger.info("…")` crée un message de niveau `INFO`.
+2. **Le seuil trie.** Python compare ce niveau au seuil. Un message moins grave que le seuil n'est pas produit. Par défaut, le seuil est `WARNING`[^python-logging-guide].
+3. **La sortie écrit.** Un message accepté va à l'écran, ou dans un fichier si tu en as donné un.
+
+Dans ce schéma, le seuil est réglé sur `INFO`, comme tu le feras dans l'exemple 2.
+
+![Schéma. En haut, une case night.log. Quatre niveaux y entrent, du plus grave au moins grave : CRITICAL, ERROR, WARNING, INFO. Un trait en pointillés marque le seuil, level égale INFO. Sous le trait, le niveau DEBUG est ignoré.](./assets/logging-schema.svg)
+
+Le seuil est l'intérêt principal de ce système. Les messages `DEBUG` restent dans le code, sans encombrer le fichier. Le jour où tu cherches un bug, tu changes **un mot**, et les détails reviennent. Avec des `print`, il faudrait les ajouter, puis les retirer.
+
+Dans l'exemple 1, `getLogger` donne un **logger** : l'objet qui reçoit tes messages. Son nom est `__name__`, donc le nom du module. Chaque ligne dit ainsi de quel fichier elle vient[^python-logging-guide]. Le fichier que tu lances s'appelle `__main__`, comme tu l'as vu au module 0.1.
+
+`basicConfig` règle le seuil et la sortie pour tout le programme. On l'appelle **une seule fois**, dans le fichier lancé, avant le premier message. Les autres modules créent seulement leur logger.
+
+Pourquoi une seule fois ? Le premier réglage gagne, et les suivants sont ignorés[^python-logging]. Si deux fichiers appelaient `basicConfig`, le résultat dépendrait de l'ordre des imports. Et si personne ne l'appelle, tu perds l'heure, le niveau et tous les messages `INFO`.
+
+<Exemple titre="Exemple 2 : le traitement de nuit">
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Puis `night_batch.py`. Le troisième montant est mal saisi : c'est voulu.
+
+{/* ne pas exécuter : importe fees.py, créé juste au-dessus */}
+```python title="night_batch.py"
+"""Traitement des transferts, lancé chaque nuit."""
+
+import logging
+
+from fees import compute_fee
+
+logger = logging.getLogger(__name__)
+
+LARGE_AMOUNT = 400_000
+TRANSFERS = [
+    {"id": "T-101", "amount": "20000"},
+    {"id": "T-102", "amount": "480000"},
+    {"id": "T-103", "amount": "7 mille"},
+    {"id": "T-104", "amount": "7000"},
+]
+
+
+def total_fees(transfers):
+    """Renvoie le total des frais, sans les transferts illisibles."""
+    total = 0
+    for transfer in transfers:
+        logger.debug("%s : montant lu %s", transfer["id"], transfer["amount"])
+        try:
+            amount = int(transfer["amount"])
+            total += compute_fee(amount)
+        except ValueError:
+            logger.exception("%s : non traité", transfer["id"])
+            continue
+        if amount >= LARGE_AMOUNT:
+            logger.warning("%s : gros montant, %s FCFA", transfer["id"], amount)
+    return total
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        filename="night.log",
+        encoding="utf-8",
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s : %(message)s",
+    )
+    logger.info("début : %s transferts", len(TRANSFERS))
+    total = total_fees(TRANSFERS)
+    logger.info("fin : %s FCFA de frais", total)
+```
+
+`format` décrit une ligne : la date et l'heure, le niveau, le nom du logger, puis le message. Lance le programme, puis lis le fichier :
+
+```bash
+python night_batch.py
+cat night.log
+```
+
+La première commande n'affiche rien : tout est parti dans `night.log`. Sortie relevée le 27 décembre 2026 (dossier adapté à Ubuntu). Tes dates et tes heures seront différentes :
+
+```text
+2026-12-27 15:18:59,704 INFO __main__ : début : 4 transferts
+2026-12-27 15:18:59,705 WARNING __main__ : T-102 : gros montant, 480000 FCFA
+2026-12-27 15:18:59,705 ERROR __main__ : T-103 : non traité
+Traceback (most recent call last):
+  File "/home/awa/frais-logging/night_batch.py", line 24, in total_fees
+    amount = int(transfer["amount"])
+ValueError: invalid literal for int() with base 10: '7 mille'
+2026-12-27 15:18:59,705 INFO __main__ : fin : 5577 FCFA de frais
+```
+
+Mireille a sa réponse : le transfert T-103 manque dans le total. Elle sait aussi pourquoi, et le transfert suivant a quand même été traité. Avec Python 3.11 ou 3.12, une ligne de repères `^` peut s'ajouter sous `amount = …`.
+
+</Exemple>
+
+Dans un `except`, `logger.exception` écrit un message de niveau `ERROR` et y ajoute le traceback[^python-logging-guide]. N'écris pas `except ValueError: pass` : l'erreur disparaîtrait sans trace.
+
+Change maintenant `level=logging.INFO` en `level=logging.DEBUG`, relance, puis relis le fichier. Les anciennes lignes sont toujours là : par défaut, chaque lancement écrit **à la suite**[^python-logging-guide]. Les nouvelles contiennent en plus une ligne `DEBUG` par transfert. Avec `logging.WARNING`, il n'y aurait ni début, ni fin.
+
+Et si `fees.py` écrivait aussi des logs ? Il créerait son logger avec la même ligne, sans `basicConfig`. Ses messages iraient dans le même `night.log`, avec `fees` à la place de `__main__`. Tu saurais donc tout de suite quel fichier ouvrir.
+
+### Pourquoi `%s`, et pas une f-string ?
+
+Tu as vu `logger.info("fin : %s FCFA de frais", total)`. Chaque `%s` est une place vide. Les valeurs suivent, dans le même ordre, et logging les met à leur place.
+
+Une f-string marcherait aussi. Mais Python construit son texte **avant** d'appeler `logger.debug`, même si le message est ensuite ignoré. Avec `%s`, logging attend le dernier moment pour assembler le texte[^python-logging-guide]. Un message ignoré n'est donc jamais assemblé. Pour quatre transferts, tu ne verras aucune différence. Pour des millions de messages `DEBUG` cachés, c'est du travail en moins.
+
+`%s` vaut pour le message. Un appel de fonction écrit dans les arguments est, lui, toujours exécuté.
+
+### Ce qu'un log ne doit jamais contenir
+
+Un fichier de log se copie, s'envoie à un collègue et reste longtemps sur le disque. Tout ce que tu y écris peut donc être lu par d'autres.
+
+L'OWASP est une organisation connue pour ses guides de sécurité. En général, dit-elle, un mot de passe ou des données bancaires ne s'écrivent pas tels quels dans un log. Les noms et les numéros de téléphone peuvent aussi demander un traitement spécial[^owasp-logging]. Notre règle, dans cette formation :
+
+- **jamais** de code PIN, de mot de passe ou de clé d'API, même en `DEBUG` ;
+- jamais de numéro de téléphone complet : masque-le ;
+- de préférence, un identifiant comme `T-103` plutôt qu'un nom.
+
+<Exemple titre="Exemple 3 : masquer un numéro">
+
+Crée `mask.py`. Le numéro est inventé.
+
+```python title="mask.py"
+"""Masque un numéro avant de l'écrire dans un log."""
+
+
+def mask_phone(phone):
+    """Garde seulement les deux derniers chiffres."""
+    return "*" * (len(phone) - 2) + phone[-2:]
+
+
+if __name__ == "__main__":
+    print(mask_phone("000000034"))
+```
+
+```text
+*******34
+```
+
+Deux chiffres suffisent souvent pour reconnaître une ligne, avec l'identifiant du transfert.
+
+</Exemple>
+
+<Attention>
+
+Un traceback peut aussi révéler une donnée. Dans l'exemple 2, il montre `'7 mille'`, la valeur reçue. Si tu convertis un code PIN avec `int`, un code mal saisi s'écrirait en clair. Pour une donnée secrète, écris `logger.error` avec un message à toi, sans `logger.exception`.
+
+</Attention>
+
+Un log ne va pas non plus dans le dépôt Git. Dans un projet suivi par Git, ajoute la ligne `*.log` au fichier `.gitignore`, comme au module 0.2.
+
+### Quand le programme tourne avec cron
+
+Avec un nom seul, `night.log` est créé dans le dossier d'où part la commande. Tu as vu au module 0.2 que cron part de ton dossier personnel. Donne donc un chemin complet à `filename`.
+
+Garde aussi la redirection `>> … 2>&1` dans ta crontab. Une erreur que tu n'attrapes pas arrête le programme, et son traceback part vers la sortie d'erreur, pas dans `night.log`.
+
+`print` reste le bon choix pour le résultat attendu par la personne qui lance la commande[^python-logging-guide]. Le module sait faire plus : plusieurs sorties, ou un nouveau fichier chaque jour. Tu n'en as pas besoin ici. Dans un test, la fixture `caplog` de pytest donne accès aux logs[^pytest-logging].
+
+<Erreur titre="Le fichier de log n'est pas créé">
+
+**Symptôme :** Mireille ajoute une ligne `logging.info("lancement")` juste avant `logging.basicConfig(…)`. Le fichier `night.log` n'est pas créé, ou ne reçoit rien de neuf. À l'écran, elle lit (extrait relevé le 27 décembre 2026) :
+
+```text
+WARNING:__main__:T-102 : gros montant, 480000 FCFA
+ERROR:__main__:T-103 : non traité
+```
+
+**Cause :** `logging.info`, écrit avec le nom du **module**, règle lui-même la sortie sur l'écran si rien n'est encore réglé. Quand ton `basicConfig` arrive, une sortie existe déjà : il ne fait rien, sans te prévenir[^python-logging].
+
+**Correction :** retire la ligne ajoutée, ou place-la après `basicConfig`. Et écris toujours `logger.info`, avec ton logger, jamais `logging.info`.
+
+</Erreur>
+
+<Erreur titre="--- Logging error ---">
+
+**Symptôme :** un long traceback commence par `--- Logging error ---`. Vers la fin, tu lis (extrait relevé le 27 décembre 2026) :
+
+```text
+TypeError: not all arguments converted during string formatting
+```
+
+**Cause :** le nombre de `%s` ne correspond pas au nombre de valeurs, comme dans `logger.info("fin", total)`. Le programme continue, mais ce message est perdu.
+
+**Correction :** compte les `%s` : un par valeur. Ici, `logger.info("fin : %s", total)`.
+
+</Erreur>
+
+<MiniExercice id="logging-1">
+
+Choisis le niveau de chaque message. Le seuil est `INFO` : lesquels arrivent dans le fichier ?
+
+1. « T-207 : frais calculés, 77 » (écrit pour chaque transfert, utile seulement pour chercher un bug)
+2. « sauvegarde terminée »
+3. « T-208 : montant illisible, non traité » (les autres transferts continuent)
+4. « il reste 2 % de place sur le disque » (tout marche encore)
+5. « liste des transferts introuvable, arrêt du programme »
+
+<Solution>
+
+1. `DEBUG` : c'est un détail. Il est le **seul** à ne pas arriver dans le fichier.
+2. `INFO` : tout s'est passé comme prévu.
+3. `ERROR` : une tâche n'a pas été faite.
+4. `WARNING` : rien n'est cassé, mais il faut agir bientôt.
+5. `CRITICAL` : le programme ne peut pas continuer.
+
+Pose-toi deux questions. Une tâche a-t-elle échoué ? Si oui, `ERROR` ou plus. Sinon, quelqu'un doit-il s'en occuper ? Si oui, `WARNING`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="logging-2">
+
+Ce programme de remboursement tourne aussi la nuit. Crée `refunds.py` :
+
+```python title="refunds.py"
+"""Remboursements de la nuit (données inventées)."""
+
+REFUNDS = [
+    {"id": "R-1", "phone": "000000034", "pin": "0000", "amount": "5000"},
+    {"id": "R-2", "phone": "000000078", "pin": "0000", "amount": "5 mille"},
+]
+
+
+def total_refunds(refunds):
+    """Renvoie la somme des montants lisibles."""
+    total = 0
+    for refund in refunds:
+        print("reçu :", refund)
+        try:
+            total += int(refund["amount"])
+        except ValueError:
+            print("erreur !")
+    return total
+
+
+if __name__ == "__main__":
+    print("total :", total_refunds(REFUNDS))
+```
+
+Remplace les trois `print` par des logs, dans `refunds.log`, avec le seuil `DEBUG`. Le détail de chaque remboursement montre l'identifiant et le numéro masqué. Quelle donnée ne doit apparaître nulle part ?
+
+<Solution>
+
+Le code PIN. `print("reçu :", refund)` l'écrivait en clair, car il affichait tout le dictionnaire.
+
+{/* ne pas exécuter : importe mask.py, créé dans l'exemple 3 */}
+```python title="refunds.py"
+"""Remboursements de la nuit (données inventées)."""
+
+import logging
+
+from mask import mask_phone
+
+logger = logging.getLogger(__name__)
+
+REFUNDS = [
+    {"id": "R-1", "phone": "000000034", "pin": "0000", "amount": "5000"},
+    {"id": "R-2", "phone": "000000078", "pin": "0000", "amount": "5 mille"},
+]
+
+
+def total_refunds(refunds):
+    """Renvoie la somme des montants lisibles."""
+    total = 0
+    for refund in refunds:
+        logger.debug("%s : reçu, %s", refund["id"], mask_phone(refund["phone"]))
+        try:
+            total += int(refund["amount"])
+        except ValueError:
+            logger.exception("%s : non remboursé", refund["id"])
+    return total
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        filename="refunds.log",
+        encoding="utf-8",
+        level=logging.DEBUG,
+        format="%(asctime)s %(levelname)s %(name)s : %(message)s",
+    )
+    logger.info("total : %s FCFA", total_refunds(REFUNDS))
+```
+
+Vérifie avec `cat refunds.log`. Extrait relevé le 27 décembre 2026, tes heures changeront :
+
+```text
+2026-12-27 15:19:01,652 DEBUG __main__ : R-1 : reçu, *******34
+2026-12-27 15:19:01,652 DEBUG __main__ : R-2 : reçu, *******78
+2026-12-27 15:19:01,652 ERROR __main__ : R-2 : non remboursé
+Traceback (most recent call last):
+…
+ValueError: invalid literal for int() with base 10: '5 mille'
+2026-12-27 15:19:01,653 INFO __main__ : total : 5000 FCFA
+```
+
+Ici, `logger.exception` ne pose pas de problème : la valeur illisible est un montant, pas un secret.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un log garde l'heure, le niveau et le message, même quand personne ne regarde l'écran.
+- Le seuil choisit ce qui est écrit. Par défaut, `DEBUG` et `INFO` sont ignorés.
+- `logger = logging.getLogger(__name__)` dans chaque module ; `basicConfig` une seule fois, avant tout message.
+- `logger.exception`, dans un `except`, garde le traceback.
+- Jamais de code PIN, de mot de passe ni de numéro complet dans un log.
+
+</Notion>
+
+[^python-logging-guide]: Python Software Foundation, [« Logging guide »](https://docs.python.org/3.14/howto/logging.html) (anglais), consultée le 27 décembre 2026.
+[^python-logging]: Python Software Foundation, [« logging — Logging facility for Python »](https://docs.python.org/3.14/library/logging.html) (anglais), consultée le 27 décembre 2026.
+[^owasp-logging]: OWASP, [« Logging Cheat Sheet »](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-logging]: pytest, [« How to manage logging »](https://docs.pytest.org/en/9.0.x/how-to/logging.html) (anglais), consultée le 27 décembre 2026.

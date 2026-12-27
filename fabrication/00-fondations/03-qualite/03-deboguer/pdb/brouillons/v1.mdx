@@ -1,0 +1,421 @@
+<Notion id="pdb" titre="Déboguer dans le terminal : pdb et breakpoint()">
+
+À la fermeture du guichet, un programme calcule les espèces attendues dans la caisse. Ce soir, il annonce 48 220 FCFA. Ibrahim, le caissier, a compté deux fois : il a 68 330 FCFA. Le programme n'affiche aucune erreur.
+
+Il tourne sur un serveur, que Mireille ouvre avec `ssh`. Là-bas, elle n'a ni VS Code ni bouton : seulement un terminal. Comment arrêter le programme au bon endroit et regarder ses variables ?
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-pdb
+cd ~/frais-pdb
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+VS Code te sert seulement à écrire les fichiers. Tu chercheras le bug dans le terminal, comme sur le serveur.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Crée ensuite `cash.py`. Pour un envoi, le client donne le montant et les frais : la caisse augmente. Pour un retrait, elle diminue. **Ce programme contient un bug.** Recopie-le exactement, espaces compris.
+
+{/* ne pas exécuter : importe fees.py, créé juste au-dessus */}
+```python title="cash.py"
+"""Espèces attendues dans la caisse, à la fermeture."""
+
+from fees import compute_fee
+
+LINES = ["envoi;20000", "retrait;7000", "envoi ;10000", "retrait;5000"]
+
+
+def cash_change(kind, amount):
+    """Renvoie ce qui entre dans la caisse, ou en sort (négatif)."""
+    if kind == "envoi":
+        return amount + compute_fee(amount)
+    return -amount
+
+
+def closing_cash(opening, lines):
+    """Renvoie les espèces attendues en fin de journée."""
+    cash = opening
+    for n, line in enumerate(lines, start=1):
+        kind, amount = line.split(";")
+        change = cash_change(kind, int(amount))
+        cash = cash + change
+    return cash
+
+
+if __name__ == "__main__":
+    print(closing_cash(50_000, LINES), "FCFA")
+```
+
+Au guichet, ces lignes viennent d'un fichier de plusieurs centaines d'opérations. Ici, quatre suffisent. `python cash.py` affiche `48220 FCFA`.
+
+### L'idée : poser des questions à un programme arrêté
+
+Python est livré avec un débogueur qui se commande au clavier : **pdb** (*Python debugger*)[^python-pdb]. Il fait le même travail que celui de la leçon 3.2. Le programme se met en pause à un point d'arrêt, tu regardes ses variables, puis tu le fais avancer.
+
+La différence, c'est le dialogue. Pense à un appel téléphonique avec un collègue du guichet. Tu ne vois pas la caisse. Tu demandes « combien de billets ? », il répond, puis tu dis « continue ». L'image a une limite : un collègue te signalerait de lui-même une chose bizarre. pdb répond seulement à ta question.
+
+Pour ouvrir ce dialogue, écris `breakpoint()` à l'endroit voulu. C'est une fonction intégrée : il n'y a rien à importer. Quand Python arrive sur cette ligne, il s'arrête et affiche `(Pdb)`. Cette invite veut dire « j'attends ta commande »[^python-pdb].
+
+<Exemple titre="Exemple 1 : s'arrêter dans la boucle">
+
+Mireille soupçonne un des mouvements. Dans `cash.py`, ajoute cette ligne juste **sous** `change = cash_change(kind, int(amount))`, avec le même décalage :
+
+{/* ne pas exécuter : ligne à ajouter dans la boucle de cash.py */}
+```python
+        breakpoint()
+```
+
+Lance `python cash.py`. À chaque `(Pdb)`, tape ce qui suit l'invite, puis Entrée. `p` affiche une valeur, `c` continue jusqu'au prochain arrêt. Sortie relevée le 27 décembre 2026 avec Python 3.14 (dossier adapté à Ubuntu) :
+
+```text
+> /home/awa/frais-pdb/cash.py(21)closing_cash()
+-> breakpoint()
+(Pdb) p n, kind, amount, change
+(1, 'envoi', '20000', 20220)
+(Pdb) c
+> /home/awa/frais-pdb/cash.py(21)closing_cash()
+-> breakpoint()
+(Pdb) p n, kind, amount, change
+(2, 'retrait', '7000', -7000)
+(Pdb) c
+> /home/awa/frais-pdb/cash.py(21)closing_cash()
+-> breakpoint()
+(Pdb) p n, kind, amount, change
+(3, 'envoi ', '10000', -10000)
+```
+
+La ligne `>` donne le fichier, le numéro de ligne et la fonction. La ligne `->` montre le code où le programme est arrêté. Avec Python 3.12 ou plus ancien, elle peut montrer la ligne suivante, `cash = cash + change`[^python-pdb]. Les valeurs sont les mêmes.
+
+Au troisième tour, un **envoi** fait **sortir** 10 000 FCFA. Regarde bien le texte : `'envoi '`, avec une espace avant le guillemet. `print` ne l'aurait pas montrée, car il affiche le texte sans guillemets.
+
+Tape `q` pour quitter. Python 3.14 demande `Quit anyway? [y/n]` : réponds `y`. Les versions plus anciennes ne demandent rien[^python-pdb]. Elles affichent un traceback qui finit par `bdb.BdbQuit` : c'est normal, tu as coupé le programme.
+
+</Exemple>
+
+**Retire maintenant la ligne `breakpoint()`** et enregistre.
+
+Avant chaque `p`, dis-toi la valeur que tu attends. Pour un envoi de 10 000 FCFA, tu attends `10110`, un nombre positif. Or `change` vaut `-10000` : l'écart se voit tout de suite. Sans attente précise, une valeur fausse ressemble à une valeur normale.
+
+### Les commandes utiles
+
+Une lettre suffit pour chaque commande[^python-pdb] :
+
+| Commande | Nom entier | Effet |
+| --- | --- | --- |
+| `p x` | *print* | affiche la valeur de `x` |
+| `n` | *next* | exécute la ligne, sans entrer dans les fonctions appelées |
+| `s` | *step* | exécute la ligne, mais s'arrête dans la fonction appelée |
+| `c` | *continue* | repart jusqu'au prochain point d'arrêt |
+| `l` | *list* | montre le code autour de la ligne |
+| `b 20` | *break* | pose un point d'arrêt à la ligne 20 |
+| `w` | *where* | montre la pile d'appels |
+| `u`, `d` | *up*, *down* | va vers la fonction qui appelle, ou en revient |
+| `q` | *quit* | quitte et arrête le programme |
+
+Entrée sur une ligne vide répète la dernière commande[^python-pdb]. C'est pratique après `n`. Après `c`, en revanche, tu sautes un arrêt sans le vouloir.
+
+![Schéma. Le programme est arrêté ligne 20 de closing_cash, sur l'appel de cash_change. Trois flèches partent de là. s entre dans la fonction cash_change. n va à la ligne 21, juste après l'appel. c va au prochain point d'arrêt.](./assets/pdb-schema.svg)
+
+<Exemple titre="Exemple 2 : suivre l'appel, sans modifier le fichier">
+
+Tu sais **quel** tour est faux. Reste à voir **pourquoi**. Sur un serveur, mieux vaut ne pas toucher au fichier. Lance donc le programme sous le contrôle de pdb :
+
+```bash
+python -m pdb cash.py
+```
+
+pdb s'arrête sur la première ligne du fichier. `b 20, n == 3` pose un point d'arrêt à la ligne 20, seulement au troisième tour. Sortie relevée le 27 décembre 2026 (dossier adapté) :
+
+```text
+> /home/awa/frais-pdb/cash.py(1)<module>()
+-> """Espèces attendues dans la caisse, à la fermeture."""
+(Pdb) b 20, n == 3
+Breakpoint 1 at /home/awa/frais-pdb/cash.py:20
+(Pdb) c
+> /home/awa/frais-pdb/cash.py(20)closing_cash()
+-> change = cash_change(kind, int(amount))
+(Pdb) s
+--Call--
+> /home/awa/frais-pdb/cash.py(8)cash_change()
+-> def cash_change(kind, amount):
+(Pdb) n
+> /home/awa/frais-pdb/cash.py(10)cash_change()
+-> if kind == "envoi":
+(Pdb) n
+> /home/awa/frais-pdb/cash.py(12)cash_change()
+-> return -amount
+(Pdb) l
+  7  	
+  8  	def cash_change(kind, amount):
+  9  	    """Renvoie ce qui entre dans la caisse, ou en sort (négatif)."""
+ 10  	    if kind == "envoi":
+ 11  	        return amount + compute_fee(amount)
+ 12  ->	    return -amount
+ 13  	
+ 14  	
+ 15  	def closing_cash(opening, lines):
+ 16  	    """Renvoie les espèces attendues en fin de journée."""
+ 17  	    cash = opening
+```
+
+`s` est entré dans `cash_change`. Puis deux `n` ont mené à la ligne 12. `l` montre le code autour, avec une flèche à l'endroit de l'arrêt : c'est utile quand tu n'as pas d'éditeur ouvert. La ligne 11, elle, n'a pas été exécutée. `'envoi '` n'est pas égal à `"envoi"`, donc l'opération est traitée comme un retrait.
+
+Tape `c` : le programme finit, puis pdb le recharge et attend. C'est prévu[^python-pdb]. Tape `q` pour sortir.
+
+</Exemple>
+
+Il y a deux choses à corriger. L'espace doit être retirée. Et tout ce qui n'est pas un envoi ne doit plus passer pour un retrait. Ce choix silencieux a caché l'erreur. Dans `cash.py`, remplace toute la fonction `cash_change` :
+
+{/* ne pas exécuter : fonction à remplacer dans cash.py */}
+```python
+def cash_change(kind, amount):
+    """Renvoie ce qui entre dans la caisse, ou en sort (négatif)."""
+    if kind == "envoi":
+        return amount + compute_fee(amount)
+    if kind == "retrait":
+        return -amount
+    raise ValueError(f"opération inconnue : {kind}")
+```
+
+Puis, dans `closing_cash`, écris `kind.strip()` à la place de `kind` dans l'appel :
+
+{/* ne pas exécuter : ligne à remplacer dans cash.py */}
+```python
+        change = cash_change(kind.strip(), int(amount))
+```
+
+`python cash.py` affiche `68330 FCFA`, le compte d'Ibrahim.
+
+### Après un plantage : le post-mortem
+
+Quand un programme plante, ses variables disparaissent avec lui. Avec pdb, la scène reste en place. Il s'ouvre à l'endroit de l'erreur, avec les valeurs du moment[^python-pdb]. C'est le débogage **post-mortem** (« après la mort » du programme).
+
+<Exemple titre="Exemple 3 : trouver l'opération qui fait tout planter">
+
+Le lendemain, le programme s'arrête sur `ValueError: montant hors limites : 300 FCFA`. Mais quelle opération faut-il vérifier ? Dans `cash.py`, remplace la ligne `LINES` :
+
+{/* ne pas exécuter : ligne à remplacer dans cash.py */}
+```python
+LINES = ["envoi;8000", "retrait;3000", "envoi;300", "retrait;2000"]
+```
+
+```bash
+python -m pdb -c continue cash.py
+```
+
+`-c continue` donne la première commande à ta place : le programme part tout de suite. Le traceback s'affiche, puis pdb s'ouvre. Extrait relevé le 27 décembre 2026 (dossier adapté) :
+
+```text
+ValueError: montant hors limites : 300 FCFA
+Uncaught exception. Entering post mortem debugging
+Running 'cont' or 'step' will restart the program
+> /home/awa/frais-pdb/fees.py(12)compute_fee()
+-> raise ValueError(f"montant hors limites : {amount} FCFA")
+(Pdb) w
+…
+  /home/awa/frais-pdb/cash.py(28)<module>()
+-> print(closing_cash(50_000, LINES), "FCFA")
+  /home/awa/frais-pdb/cash.py(22)closing_cash()
+-> change = cash_change(kind.strip(), int(amount))
+  /home/awa/frais-pdb/cash.py(11)cash_change()
+-> return amount + compute_fee(amount)
+> /home/awa/frais-pdb/fees.py(12)compute_fee()
+-> raise ValueError(f"montant hors limites : {amount} FCFA")
+(Pdb) u
+> /home/awa/frais-pdb/cash.py(11)cash_change()
+-> return amount + compute_fee(amount)
+(Pdb) u
+> /home/awa/frais-pdb/cash.py(22)closing_cash()
+-> change = cash_change(kind.strip(), int(amount))
+(Pdb) p n, line
+(3, 'envoi;300')
+```
+
+`w` affiche la pile d'appels, comme un traceback : l'endroit où tu es se trouve en bas, marqué par `>`. Les `…` remplacent des lignes internes à Python, que tu peux ignorer.
+
+Dans `compute_fee`, les variables `n` et `line` n'existent pas. Elles vivent dans `closing_cash`, deux étages plus haut. Chaque `u` remonte d'un étage. Après deux `u`, `p n, line` répond : c'est la troisième opération. `d` ferait le chemin inverse.
+
+Le code est juste, cette fois : Ibrahim doit vérifier sa saisie. Tape `q`. Si `(Pdb)` revient, pdb a rechargé le programme : tape encore `q`.
+
+</Exemple>
+
+### Depuis un test
+
+pytest fait la même chose avec `--pdb` : il ouvre pdb à chaque test qui échoue[^pytest-failures]. Crée `test_cash.py`, pour un caissier qui tape une majuscule :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_cash.py"
+from cash import closing_cash
+
+
+def test_capital_letter():
+    assert closing_cash(50_000, ["Envoi;10000"]) == 60_110
+```
+
+```bash
+python -m pytest --pdb
+```
+
+Le test échoue et pdb s'ouvre dans `cash_change`. Extrait relevé le 27 décembre 2026 (dossier adapté) :
+
+```text
+> /home/awa/frais-pdb/cash.py(14)cash_change()
+-> raise ValueError(f"opération inconnue : {kind}")
+(Pdb) p kind
+'Envoi'
+```
+
+Tape `q`, puis écris `kind.strip().lower()` dans `closing_cash` : le test passe.
+
+Le post-mortem a une limite. Si l'échec est un simple `assert` faux, la fonction testée a déjà rendu son résultat, et ses variables n'existent plus. Dans ce cas, mets un `breakpoint()` dans la fonction, puis lance pytest normalement.
+
+<Attention>
+
+Un programme arrêté par pdb ne sert plus personne. Ne fais jamais cela sur le programme que les clients utilisent : travaille sur une copie, avec des données d'essai.
+
+</Attention>
+
+<Erreur titre="Je tape n pour voir la variable n, et le programme avance">
+
+**Symptôme :** `cash.py` a une variable `n`. Tu tapes `n`, et pdb affiche la ligne suivante au lieu d'un nombre.
+
+**Cause :** `n` est d'abord une commande de pdb. Le piège est le même avec `c`, `s`, `l` ou `b`.
+
+**Correction :** tape toujours `p` devant le nom : `p n`. Si la valeur cherchée est déjà passée, quitte avec `q` et relance.
+
+</Erreur>
+
+<Erreur titre="Le programme de nuit n'a rien calculé : un breakpoint() est resté">
+
+**Symptôme :** le programme s'arrête sur `(Pdb)`. La nuit, sans personne au clavier, il est interrompu et le total n'est jamais affiché.
+
+**Cause :** un `breakpoint()` oublié est parti dans le commit.
+
+**Correction :** avant chaque commit, cherche-le dans le dossier du projet :
+
+```bash
+grep -rn "breakpoint()" --include="*.py" .
+```
+
+Chaque ligne affichée donne un fichier et un numéro. Si rien ne s'affiche, il n'en reste aucun.
+
+Pour lancer un programme sans s'arrêter, en attendant de le corriger, règle une variable d'environnement. À `0`, elle rend `breakpoint()` sans effet[^python-sys] :
+
+```bash
+PYTHONBREAKPOINT=0 python cash.py
+```
+
+C'est un dépannage : retire quand même la ligne.
+
+</Erreur>
+
+<MiniExercice id="pdb-1">
+
+Le programme est arrêté sur cette ligne de `cash.py` :
+
+{/* ne pas exécuter : ligne à lire */}
+```python
+        change = cash_change(kind, int(amount))
+```
+
+Quelle commande tapes-tu pour :
+
+1. connaître `change` juste après cette ligne, sans visiter `cash_change` ;
+2. entrer dans `cash_change` ;
+3. voir une variable nommée `c` ;
+4. savoir quelles fonctions ont mené jusqu'ici ?
+
+<Solution>
+
+1. `n`, puis `p change`. Avant `n`, la ligne n'est pas exécutée : `change` n'existe pas encore, ou garde la valeur du tour précédent.
+2. `s`.
+3. `p c`. Avec `c` seul, le programme repartirait.
+4. `w`. La fonction où tu es se trouve en bas, marquée par `>`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pdb-2">
+
+Pour un retrait, le guichet donne le moins de billets possible. Pour 17 500 FCFA, il en faut 4 : 10 000, 5 000, 2 000 et 500. Ce programme répond `5 billets`. Crée-le :
+
+{/* ne pas exécuter : contient un bug à chercher avec pdb */}
+```python title="notes.py"
+"""Nombre de billets à donner pour un retrait."""
+
+NOTES = [10_000, 5_000, 2_000, 1_000, 500]
+
+
+def count_notes(amount):
+    """Renvoie le plus petit nombre de billets pour amount FCFA."""
+    count = 0
+    rest = amount
+    for note in NOTES:
+        count = count + rest // note
+        rest = amount % note
+    return count
+
+
+if __name__ == "__main__":
+    print(count_notes(17_500), "billets")
+```
+
+Sans corriger tout de suite, écris sur papier le reste attendu après chaque billet. Place un `breakpoint()`, puis trouve le premier tour où `rest` est faux.
+
+<Solution>
+
+Restes attendus : 7 500 après le billet de 10 000, puis 2 500, puis 500.
+
+Place `breakpoint()` à la fin de la boucle, sous `rest = amount % note`. Tape `p note, count, rest`, puis `c`, à chaque arrêt. Les réponses, relevées le 27 décembre 2026 :
+
+```text
+(10000, 1, 7500)
+(5000, 2, 2500)
+(2000, 3, 1500)
+```
+
+Le troisième tour est faux : 1 500 au lieu de 500. Le code calcule le reste depuis `amount`, le montant de départ, et non depuis ce qui reste à donner. Les deux premiers tours étaient justes par chance.
+
+La correction est `rest = rest % note`. Retire le `breakpoint()` : le programme affiche `4 billets`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `breakpoint()` arrête le programme et ouvre pdb dans le terminal, même sans VS Code.
+- `p` montre une valeur, `n` avance, `s` entre dans une fonction, `c` repart, `q` quitte.
+- `python -m pdb -c continue fichier.py` et `python -m pytest --pdb` s'ouvrent à l'endroit du plantage ; `u` remonte vers l'appelant.
+- Tape `p` devant un nom de variable : `n` ou `c` seuls sont des commandes.
+- Avant un commit, `grep` cherche les `breakpoint()` oubliés.
+
+</Notion>
+
+[^python-pdb]: Python Software Foundation, [« pdb — The Python Debugger »](https://docs.python.org/3.14/library/pdb.html) (anglais), consultée le 27 décembre 2026.
+[^python-sys]: Python Software Foundation, [« sys — System-specific parameters and functions »](https://docs.python.org/3.14/library/sys.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-failures]: pytest, [« How to handle test failures »](https://docs.pytest.org/en/9.0.x/how-to/failures.html) (anglais), consultée le 27 décembre 2026.

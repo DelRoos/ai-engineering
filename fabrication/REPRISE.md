@@ -503,10 +503,19 @@ Décisions à prendre par le mainteneur (le détail est dans « Points à vérif
 - Awa n'a pas fait les exercices 06 à 10 : ils étaient encore en écriture.
 - Rien n'a été essayé à la main sous WSL : relevés faits sur un Mac.
 
+## Module 0.3, chapitre 3 (« Déboguer ») : complet (27 décembre 2026), en attente du mainteneur
+
+- 5 leçons (3.1 à 3.5), cadre, 5 schémas, 3 exercices (ex11 à ex13), QCM de 15 questions (q37 à q51). Traces, journaux et relectures : `fabrication/00-fondations/03-qualite/03-deboguer/`.
+- Expert : 0 bloquant sur les 5 leçons et sur le QCM. Awa : 0 bloquant, 1 important, 8 mineurs, tous corrigés ; exercices 11 à 13 réussis.
+- Contrôle de production : ex11 24 / 24, ex12 21 / 21, ex13 32 / 32 versions fausses détectées ; 0 réponse bidon acceptée sur 212.
+- Sorties rejouées en Python 3.14 et 3.12 (la version d'Ubuntu 24.04).
+- **L'interface de VS Code n'a pas été essayée** : 15 gestes à faire par le mainteneur, liste dans `debogueur/audits/relecture-1-expert.md` (section « Gestes à essayer »). Rien n'a été essayé sous WSL.
+- Leçons 3.2 et 3.5 : presque aucune marge sous 1 900 mots ; tout ajout demande une coupe.
+
 ## Tâche suivante
 
-1. **Mainteneur** : relire les chapitres 1 et 2 du module 0.3 sur la plateforme.
-2. **Chapitre 3 du module 0.3** : demandé par le mainteneur le 27 décembre 2026, à lancer après le chapitre 2.
+1. **Mainteneur** : relire les chapitres 1, 2 et 3 du module 0.3 sur la plateforme, et essayer les 15 gestes VS Code de la leçon 3.2.
+2. **Chapitre 4 du module 0.3** (« Mesurer les performances ») : à lancer dans une conversation neuve, sur demande du mainteneur. Reprendre `regles-communes.md` du chapitre 3.
 3. **Mainteneur** : relire et valider le module 0.2 (étape finale du circuit). Sa fiche reste en brouillon tant que son vocabulaire n'est pas complété.
 4. **Essayer `0.2-ex43` en vrai** : fork, activation d'Actions, push, badge. Personne ne l'a fait.
 5. **`outils/check.py`, avec l'accord du mainteneur** : compter les dépassements de temps à part (aujourd'hui, ils passent pour des versions fausses détectées), et jouer les versions fausses trois à la fois. Pour les exercices du 0.3, cela ramène le contrôle de plus de 18 minutes à 3 à 8 minutes. Sans cela, le workflow sera long pour ces cinq exercices.

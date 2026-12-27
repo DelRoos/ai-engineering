@@ -200,6 +200,9 @@ Un calcul d'argent faux fait du tort à de vraies personnes : la notion `pourquo
 | 2026-12-27 | 8 (expert), chapitre 2 | les 8 leçons | 0 bloquant ; règles mal suivies, nuances et sorties à préciser | Corrigé, rapports dans `fabrication/` |
 | 2026-12-27 | 7 (élève), chapitre 2 | `cours/02-des-tests-utiles.mdx` | 0 bloquant, 3 gênants, 6 mineurs | Corrigé, sauf la répétition de la préparation, gardée (voir le journal du chapitre) |
 | 2026-12-27 | 8 (expert), chapitre 2 | `qcm/02-des-tests-utiles.yaml` | 0 bloquant, 6 importants, 1 mineur | 6 questions réécrites, 1 retouchée |
+| 2026-12-27 | 8 (expert), chapitre 3 | les 5 leçons | 0 bloquant ; différences avec Python 3.12, gestes et nuances à préciser | Corrigé, rapports dans `fabrication/` |
+| 2026-12-27 | 7 (élève), chapitre 3 | `cours/03-deboguer.mdx`, ex11 à ex13 | 0 bloquant, 1 important, 8 mineurs | Tout est corrigé |
+| 2026-12-27 | 8 (expert), chapitre 3 | `qcm/03-deboguer.yaml` | 0 bloquant, 2 importants, 5 mineurs | 3 questions réécrites, 3 retouchées |
 
 ## Points à vérifier
 

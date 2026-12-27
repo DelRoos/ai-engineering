@@ -1,0 +1,343 @@
+<Notion id="debogueur" titre="Le débogueur de VS Code : points d'arrêt et pas à pas">
+
+Le soir, Mireille additionne les frais de la journée. Trois transferts : 220, 77 et 50 FCFA. Elle attend 347. Le programme affiche 50, sans aucune erreur.
+
+En leçon 3.1, un `print` bien placé suffisait. Ici, les valeurs changent à chaque tour de boucle. Mireille voudrait arrêter le programme au milieu de la boucle, et regarder.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+**N'ouvre pas encore VS Code** : il lui faut d'abord un réglage.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-debogueur
+cd ~/frais-debogueur
+mkdir .vscode
+cat <<EOF > .vscode/settings.json
+{
+  "python.defaultInterpreterPath": "$HOME/projets/ai-engineering/.venv/bin/python",
+  "python.testing.pytestEnabled": true
+}
+EOF
+code .
+```
+
+Pourquoi ce réglage ? `source` choisit le Python de ton terminal. Le débogueur, lui, emploie l'interpréteur choisi dans VS Code[^vscode-python-debug]. Or VS Code cherche les `.venv` dans le dossier ouvert[^vscode-environnements], et celui-ci n'en contient pas.
+
+Le fichier `settings.json` contient les réglages de ce dossier. Le premier donne l'interpréteur à employer à la première ouverture[^vscode-reglages-python]. Le second active pytest[^vscode-tests]. `EOF` est sans guillemets, pour que le shell remplace `$HOME` par ton dossier personnel.
+
+Au module 0.2, tu as vu que VS Code ignore ici certains chemins de programmes, comme `git.path`. Celui de Python est accepté, une fois le dossier approuvé.
+
+VS Code te demande si tu fais confiance aux auteurs du dossier. C'est le tien : clique sur « Yes, I trust the authors ». Sinon, VS Code bloque ou limite le débogage et ces réglages[^vscode-confiance].
+
+Crée maintenant `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+**Vérifie avant de continuer.** Garde `fees.py` affiché et regarde la barre d'état, en bas : elle doit mentionner `.venv`. Si oui, passe à la suite. Sinon :
+
+1. Tape `Ctrl+Maj+P`, puis lance `Python: Select Interpreter`.
+2. Choisis le `.venv` de la formation.
+3. S'il n'est pas dans la liste, cette commande permet aussi de donner un chemin[^vscode-wiki-reglages]. Copie celui qu'affiche `cat .vscode/settings.json` dans ton terminal, sans les guillemets.
+4. Regarde de nouveau la barre d'état.
+
+Si VS Code propose d'installer pytest, refuse : il est déjà dans ton `.venv`. C'est le signe que VS Code emploie un autre Python.
+
+Puis crée `day_total.py`. **Ce fichier contient un bug.** Ne le corrige pas encore.
+
+{/* ne pas exécuter : importe fees.py, créé juste au-dessus */}
+```python title="day_total.py"
+"""Total des frais de la journée."""
+
+from fees import compute_fee
+
+
+def total_fees(amounts):
+    """Additionne les frais de chaque transfert."""
+    total = 0
+    for amount in amounts:
+        fee = compute_fee(amount)
+        total = fee
+    return total
+
+
+if __name__ == "__main__":
+    print(total_fees([20_000, 7_000, 1_000]))
+```
+
+Enregistre les deux fichiers.
+
+### L'idée : arrêter le temps
+
+Un **débogueur** (*debugger*) est un outil qui lance ton programme et peut le mettre en pause. Pendant la pause, tu peux lire toutes les variables, sans l'avoir prévu d'avance.
+
+Tu dis où t'arrêter avec un **point d'arrêt** (*breakpoint*), posé sur une ligne. Python exécute tout jusqu'à elle, puis attend. Ensuite, tu avances ligne par ligne : c'est le **pas à pas** (*step*).
+
+Pense à la vidéo d'un but de football. Tu la mets en pause, puis tu avances image par image pour voir la faute. L'image a une limite : ici, tu ne peux pas revenir en arrière. Si tu es allé trop loin, tu relances.
+
+**La ligne surlignée n'est pas encore exécutée** : c'est la prochaine[^vscode-debug]. Si elle donne une valeur à `fee`, tu ne verras cette valeur qu'après avoir avancé.
+
+### Les zones de l'écran
+
+![Schéma simplifié de VS Code pendant une pause. En haut, 1, la barre de débogage, avec les boutons pour avancer. À gauche, la vue Run and Debug : 2, VARIABLES, les valeurs ; 3, WATCH, tes expressions ; 4, CALL STACK, les appels en cours. À droite, 5, l'éditeur : un rond marque le point d'arrêt et une ligne surlignée est la prochaine exécutée. Dessous, 6, la Debug Console, pour poser une question.](./assets/debogueur-schema.svg)
+
+1. **La barre de débogage** apparaît au lancement, avec les boutons pour avancer.
+2. **VARIABLES** montre les variables de la fonction choisie dans CALL STACK, et les variables globales.
+3. **WATCH** recalcule tes propres expressions à chaque pause. Le bouton `+` en ajoute une. Tant qu'une variable n'existe pas, tu y lis une erreur : c'est normal.
+4. **CALL STACK** est la pile d'appels, que tu connais par les tracebacks. Clique sur une fonction pour la choisir.
+5. **L'éditeur** montre le point d'arrêt et la ligne surlignée.
+6. **Debug Console** calcule une expression que tu tapes, puis valides avec Entrée.
+
+Les zones 2 à 4 forment la vue *Run and Debug*. Si tu ne la vois pas, tape `Ctrl+Maj+D`. Pour la Debug Console, tape `Ctrl+Maj+Y`[^vscode-debug].
+
+Et voici les gestes, avec leur touche sous Windows et Linux[^vscode-debug] :
+
+| Touche | Bouton | Ce que fait le programme |
+| --- | --- | --- |
+| `F9` | (marge de l'éditeur) | Pose ou retire un point d'arrêt |
+| `F5` | Start Debugging, puis Continue | Lance le débogueur. Pendant une pause, avance jusqu'au prochain point d'arrêt, ou jusqu'à la fin |
+| `F10` | Step Over | Exécute la ligne, sans entrer dans les fonctions appelées |
+| `F11` | Step Into | Entre dans la fonction appelée sur la ligne |
+| `Maj+F11` | Step Out | Finit la fonction, puis s'arrête dans celle qui l'a appelée |
+| `Maj+F5` | Stop | Arrête tout |
+
+Sur certains PC portables, ces touches peuvent régler le son ou la lumière. Essaie alors avec `Fn`, ou clique sur les boutons. Si `F11` passe en plein écran[^vscode-ecran], aucun débogage n'est en cours. Retape `F11`, puis lance avec `F5`.
+
+<Exemple titre="Exemple 1 : voir le total se tromper">
+
+1. Ouvre `day_total.py` et clique sur la ligne 10, `fee = compute_fee(amount)`.
+2. Tape `F9`. Un rond rouge apparaît dans la marge.
+3. Tape `F5`. Si VS Code demande un débogueur, choisis **Python Debugger**. Dans le menu suivant, choisis **Python File** : il lance le fichier affiché[^vscode-python-debug].
+
+Rien à installer : l'extension Python Debugger vient avec l'extension Python[^vscode-python-debug]. Ce menu peut revenir à chaque lancement. Un fichier `.vscode/launch.json` permet de l'éviter : inutile ici.
+
+Le programme s'arrête sur la ligne 10. Tape `F10`, plusieurs fois, en regardant VARIABLES. Voici les valeurs, relevées le 27 décembre 2026 avec Python 3.14 (identiques avec 3.12) :
+
+| Pause | Ligne surlignée | `amount` | `fee` | `total` |
+| --- | --- | --- | --- | --- |
+| Départ | 10, `fee = …` | 20000 | absente | 0 |
+| après `F10` | 11, `total = fee` | 20000 | 220 | 0 |
+| après `F10` | 9, `for …` | 20000 | 220 | 220 |
+| après `F10` | 10, `fee = …` | 7000 | 220 | 220 |
+| après `F10` | 11, `total = fee` | 7000 | 77 | 220 |
+| après `F10` | 9, `for …` | 7000 | 77 | **77** |
+
+Au départ, `fee` n'existe pas : la ligne 10 attend. Au premier tour, tout semble juste. Au deuxième, `total` passe de 220 à 77, alors qu'il devrait monter à 297. Entre ces deux pauses, seule la ligne 11 a été exécutée. Le bug est là.
+
+Elle **remplace** le total au lieu d'y ajouter les frais. Arrête avec `Maj+F5`, écris `total += fee` à la ligne 11, enregistre et relance avec `F5`. Retire le point d'arrêt avec `F9` et tape `F5` pour finir : le terminal affiche 347.
+
+</Exemple>
+
+Avant chaque `F10`, Mireille **prédit** la valeur suivante. Le bug se montre quand l'écran la contredit.
+
+Avec WATCH, elle aurait pu comparer plus tôt. Sur la ligne 11 du deuxième tour, l'expression `total + fee` y vaut 297 : c'est le total attendu.
+
+<Exemple titre="Exemple 2 : entrer dans une fonction, puis en sortir">
+
+`F10` a traversé `compute_fee` sans la montrer. Elle est juste : entre dedans une fois, pour apprendre le geste.
+
+Remets le point d'arrêt sur la ligne 10 et tape `F5`. À la pause, tape `F11`. VS Code ouvre `fees.py`, sur la ligne `if amount < MIN_AMOUNT …`. CALL STACK montre maintenant, de haut en bas :
+
+```text
+compute_fee
+total_fees
+<module>
+```
+
+`compute_fee` est en cours. `total_fees` attend sa réponse, et `<module>` est le fichier lancé lui-même. Clique sur `total_fees` : VARIABLES montre de nouveau `amounts` et `total`.
+
+Tape `F10` deux fois : `fee` vaut 220. Le calcul est bon, sors avec `Maj+F11`. Tu reviens sur la ligne 10, encore surlignée : la réponse est prête, mais `fee` ne l'a pas encore reçue. Un `F10` de plus, et `fee` vaut 220 dans `total_fees`. Arrête avec `Maj+F5`.
+
+</Exemple>
+
+Prends `F10` par défaut, et `F11` seulement si la fonction reçoit de bonnes valeurs et rend un mauvais résultat. Par défaut, le débogueur ne s'arrête que dans ton code[^vscode-python-debug].
+
+<Exemple titre="Exemple 3 : s'arrêter seulement sur les gros montants">
+
+Une remise de 10 % arrive pour les transferts de plus de 100 000 FCFA (règle inventée). Le soir, Mireille compte à la main 5 012 FCFA de frais. Le programme en affiche 1 932. Remplace tout `day_total.py`. **Ce fichier contient un nouveau bug.**
+
+{/* ne pas exécuter : importe fees.py */}
+```python title="day_total.py"
+"""Total des frais de la journée, avec remise."""
+
+from fees import compute_fee
+
+DAY = [5_000, 20_000, 7_000, 1_000, 200_000, 12_000,
+       3_000, 45_000, 150_000, 8_000, 30_000, 2_000]
+
+
+def total_fees(amounts):
+    """Additionne les frais ; remise de 10 % au-dessus de 100 000 FCFA."""
+    total = 0
+    for amount in amounts:
+        fee = compute_fee(amount)
+        if amount > 100_000:
+            fee = fee // 10
+        total += fee
+    return total
+
+
+if __name__ == "__main__":
+    print(total_fees(DAY))
+```
+
+La boucle fait douze tours. Mireille soupçonne les gros montants. Un **point d'arrêt conditionnel** (*conditional breakpoint*) ne met en pause que si une condition est vraie[^vscode-debug].
+
+Retire l'ancien point d'arrêt : la section BREAKPOINTS de la vue *Run and Debug* permet de le faire[^vscode-debug]. Fais ensuite un clic droit dans la marge, à gauche de la ligne 13, `fee = compute_fee(amount)`. Choisis « Add Conditional Breakpoint ». Si un type de condition est demandé, prends l'expression (*Expression*). Tape `amount > 100_000`, puis Entrée. Lance avec `F5`.
+
+La première pause arrive au cinquième tour : `amount` vaut 200000 et `total` vaut 402. `fee` vaut 50 : c'est le reste du tour précédent. Prédis la suite : 2 200 FCFA de frais, moins 220 de remise, donc 1 980.
+
+Tape `F10`. `fee` vaut 2200, comme prévu. Encore deux `F10`, et `fee` vaut **220**. La ligne 15 garde les 10 % au lieu de les retirer. `F5` saute directement à 150 000 FCFA, le seul autre gros montant.
+
+</Exemple>
+
+### Déboguer un test
+
+Dans l'exemple 1, nous avons corrigé tout de suite, pour apprendre les gestes. Dans un vrai projet, commence par le test, comme en leçon 2.8. Arrête le débogueur, puis crée `test_day_total.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_day_total.py"
+from day_total import total_fees
+
+
+def test_discount():
+    assert total_fees([200_000]) == 1_980
+```
+
+Dans le terminal, `python -m pytest` affiche `assert 220 == 1980`.
+
+Enregistre le fichier : « Debug Test » ne le fait pas pour toi. VS Code affiche une icône dans la marge, à côté de `def test_discount`. Fais un clic droit dessus et choisis « Debug Test »[^vscode-tests]. Sinon, place le curseur dans le test, ouvre la palette avec `Ctrl+Maj+P` et lance `Test: Debug Test at Cursor`.
+
+La pause arrive sur ton point d'arrêt, dans `day_total.py`. Dans CALL STACK, `total_fees` est maintenant appelée par `test_discount`. Corrige enfin la ligne 15 :
+
+{/* ne pas exécuter : une seule ligne, à placer dans la boucle */}
+```python
+            fee = fee - fee // 10
+```
+
+Arrête, enregistre, relance `python -m pytest` : `1 passed`. Le programme affiche 5012.
+
+<Erreur titre="Le programme finit sans aucune pause">
+
+**Symptôme :** le résultat s'affiche, mais rien ne s'arrête.
+
+**Cause et correction**, dans l'ordre à vérifier :
+
+- Tu as tapé `python day_total.py` dans le terminal, ou choisi « Run Without Debugging ». Les points d'arrêt ne servent alors à rien : utilise `F5`.
+- `fees.py` était affiché. `F5` a lancé ce fichier, qui ne fait que définir une fonction. Reviens sur `day_total.py`.
+- Le rond est gris, et non rouge. Plein, il est désactivé. Vide, VS Code n'a pas pu le placer : passe la souris dessus pour lire pourquoi[^vscode-debug].
+- La condition n'est jamais vraie, ou la ligne n'est jamais atteinte.
+
+</Erreur>
+
+<Erreur titre="Le test ne démarre pas, ou ne s'arrête pas">
+
+**Symptôme 1 :** `No module named pytest`, ou aucune icône de test.
+
+**Cause :** VS Code emploie un autre Python.
+
+**Correction :** choisis `.venv`, comme au début de la leçon.
+
+**Symptôme 2 :** le test se lance, mais ignore le point d'arrêt.
+
+**Correction :** vérifie d'abord que le rond est rouge, dans `day_total.py`, et que sa condition est vraie pour ce test.
+
+La doc cite une autre cause : `pytest-cov`[^vscode-tests], installé en leçon 2.1. Nos essais du 27 décembre 2026, avec le même moteur, ne l'ont pas montrée. Si rien d'autre n'explique le problème, la doc propose l'option `--no-cov`, dans le réglage `python.testing.pytestArgs`.
+
+</Erreur>
+
+<MiniExercice id="debogueur-1">
+
+Sur papier. Reprends la version **corrigée** de l'exemple 1, avec `total += fee` à la ligne 11. La liste devient `[7_000, 1_000, 20_000]`, et le seul point d'arrêt est sur la ligne 11. Tu tapes `F5` pour lancer, puis `F5` une fois.
+
+1. Que valent `amount`, `fee` et `total` à cette deuxième pause ?
+2. Et `total`, après un `F10` ?
+3. Tu veux voir d'où vient `fee`. Sur quelle ligne fallait-il s'arrêter, et avec quelle touche avancer ?
+
+<Solution>
+
+1. `amount` vaut 1000, `fee` vaut 50, `total` vaut **77**. La ligne 11 attend encore : `total` ne contient que le premier transfert.
+2. 127, car 77 + 50 = 127.
+3. Sur la ligne 10, qui appelle `compute_fee`, puis `F11`. La ligne 11 n'appelle aucune fonction.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="debogueur-2">
+
+Moussa, un collègue, cherche les frais les plus élevés de la journée. Il attend 220 et obtient 7000. Crée `top_fee.py`. **Ce fichier contient un bug.**
+
+{/* ne pas exécuter : importe fees.py */}
+```python title="top_fee.py"
+"""Plus gros frais de la journée."""
+
+from fees import compute_fee
+
+
+def top_fee(amounts):
+    """Renvoie les frais les plus élevés de la journée."""
+    best = 0
+    for amount in amounts:
+        fee = compute_fee(amount)
+        if fee > best:
+            best = amount
+    return best
+
+
+if __name__ == "__main__":
+    print(top_fee([7_000, 20_000, 1_000]))
+```
+
+Retire tes anciens points d'arrêt dans BREAKPOINTS et pose-en un sur la ligne 11, `if fee > best:`. Lance avec `F5`. Note `fee` et `best` à chaque pause, en **prédisant** `best` avant d'avancer. À quelle pause la prédiction casse-t-elle ? Corrige.
+
+<Solution>
+
+| Pause sur la ligne 11 | `amount` | `fee` | `best` prédit | `best` lu |
+| --- | --- | --- | --- | --- |
+| 1 | 7000 | 77 | 0 | 0 |
+| 2 | 20000 | 220 | 77 | **7000** |
+| 3 | 1000 | 50 | 220 | **7000** |
+
+La prédiction casse à la deuxième pause. `best` contient un montant, et non des frais. Entre les deux pauses, seule la ligne 12 change `best` : elle doit être `best = fee`. Le programme affiche alors 220.
+
+Garde ensuite ce cas dans un test : `assert top_fee([7_000, 20_000, 1_000]) == 220`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un point d'arrêt met le programme en pause. Tu lis alors toutes les variables, sans ajouter de `print`.
+- La ligne surlignée est la prochaine : son effet n'est pas encore visible.
+- `F10` passe la ligne, `F11` entre dans la fonction, `Maj+F11` en sort, `F5` continue.
+- Prédis la valeur avant d'avancer : le bug est là où l'écran te contredit.
+- Le débogueur emploie l'interpréteur choisi dans VS Code, pas celui de ton terminal.
+
+</Notion>
+
+[^vscode-python-debug]: Microsoft, [« Python debugging in VS Code »](https://code.visualstudio.com/docs/python/debugging) (anglais), consultée le 27 décembre 2026.
+[^vscode-environnements]: Microsoft, [« Python environments in VS Code »](https://code.visualstudio.com/docs/python/environments) (anglais), consultée le 27 décembre 2026.
+[^vscode-confiance]: Microsoft, [« Workspace Trust »](https://code.visualstudio.com/docs/editing/workspaces/workspace-trust) (anglais), consultée le 3 décembre 2026.
+[^vscode-reglages-python]: Microsoft, [« Python settings reference »](https://code.visualstudio.com/docs/python/settings-reference) (anglais), consultée le 27 décembre 2026.
+[^vscode-wiki-reglages]: Microsoft, [« Setting descriptions »](https://github.com/microsoft/vscode-python/wiki/Setting-descriptions) (anglais), consultée le 27 décembre 2026.
+[^vscode-debug]: Microsoft, [« Debug code with Visual Studio Code »](https://code.visualstudio.com/docs/debugtest/debugging) (anglais), consultée le 27 décembre 2026.
+[^vscode-ecran]: Microsoft, [« Custom Layout »](https://code.visualstudio.com/docs/configure/custom-layout) (anglais), consultée le 27 décembre 2026.
+[^vscode-tests]: Microsoft, [« Python testing in Visual Studio Code »](https://code.visualstudio.com/docs/python/testing) (anglais), consultée le 27 décembre 2026.

@@ -1,0 +1,444 @@
+<Notion id="methode-debogage" titre="Une méthode pour trouver n'importe quel bug">
+
+Le service de transfert de Yaoundé établit deux bilans par jour, à la suite, dans un même lancement du programme. Fatimata, la gérante du guichet, se plaint : « Le bilan du soir annonce cinq transferts. J'en ai fait deux. »
+
+Moussa ouvre le code. Il change l'arrondi, déplace une ligne, ajoute un `if`. Il lance le bilan du soir tout seul : deux transferts. Il annonce la réparation. Le lendemain soir, Fatimata envoie la même plainte.
+
+Moussa ne sait pas ce qui est cassé. Mireille annule ses trois modifications et recommence, avec une méthode.
+
+### L'idée : mener une enquête
+
+Un médecin ne donne pas dix médicaments d'un coup pour voir lequel marche. Il regarde les symptômes, pense à une maladie, puis demande une analyse qui peut lui donner tort. L'image a une limite : un malade ne se remet pas à zéro. Ton programme, lui, peut rejouer le même cas autant de fois que tu veux.
+
+Voici les étapes. Le cœur, de 3 à 6, est la méthode scientifique appliquée au code[^mit-debugging] :
+
+1. **Reproduire** (*reproduce*) le bug : trouver des gestes précis qui le font apparaître à chaque fois.
+2. **Réduire** : garder le plus petit cas qui montre encore le bug.
+3. **Lire les faits** : ce qui est faux, et ce qui est juste.
+4. **Poser une hypothèse** et sa prédiction : « si j'ai raison, je verrai… ».
+5. **Faire une expérience** qui ne change qu'une chose.
+6. **Noter** le résultat. S'il manque encore la cause, retourne à l'étape 4.
+7. **Corriger la cause**, avec un test que tu gardes.
+8. **Chercher le même bug ailleurs.**
+
+![Schéma vertical en huit étapes. 1, reproduire. 2, réduire. 3, lire les faits. 4, hypothèse et prédiction. 5, expérience. 6, noter. Une flèche en pointillés remonte de l'étape 6 à l'étape 4 tant que la cause n'est pas trouvée. 7, corriger la cause, avec un test. 8, chercher le même bug ailleurs.](./assets/methode-debogage-schema.svg)
+
+Tous les bugs ne demandent pas autant de soin. Parfois, le traceback suffit pour trouver la faute (leçon 3.1). Mais si tu cherches sans méthode depuis 10 minutes, arrête-toi et commence l'enquête. C'est la règle des 10 minutes[^mit-debugging].
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-methode-debogage
+cd ~/frais-methode-debogage
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Puis crée `day_book.py`. **Ce fichier contient un bug.**
+
+{/* ne pas exécuter : import local */}
+```python title="day_book.py"
+"""Bilans d'un guichet (service fictif)."""
+
+from fees import compute_fee
+
+
+def read_transfers(lines, transfers=[]):
+    """Ajoute à transfers les couples (client, montant) lus dans lines."""
+    for line in lines:
+        client, text = line.split(";")
+        transfers.append((client, int(text)))
+    return transfers
+
+
+def find_big(transfers, big=[]):
+    """Renvoie les transferts d'au moins 100 000 FCFA."""
+    for transfer in transfers:
+        if transfer[1] >= 100_000:
+            big.append(transfer)
+    return big
+
+
+def build_report(title, lines):
+    """Renvoie le bilan d'une demi-journée, sur une ligne."""
+    transfers = read_transfers(lines)
+    count = 0
+    total = 0
+    for client, amount in transfers:
+        count = count + 1
+        total = total + compute_fee(amount)
+    return f"{title} | transferts : {count} | frais : {total} FCFA"
+```
+
+Tu as peut-être déjà une idée, grâce au module 0.1. C'est une hypothèse : l'enquête va la tester.
+
+<Exemple titre="Exemple 1 : reproduire, réduire, lire les faits">
+
+**Étape 1, reproduire.** Mireille reprend les transferts de cette journée. Crée `complaint.py` :
+
+{/* ne pas exécuter : import local */}
+```python title="complaint.py"
+from day_book import build_report
+
+morning = ["Aïcha;20000", "Didier;7000", "Clarisse;50000"]
+evening = ["Brice;7000", "Estelle;100000"]
+print(build_report("Matin", morning))
+print(build_report("Soir", evening))
+```
+
+Lance `python complaint.py`. Toutes les sorties de cette leçon sont relevées le 27 décembre 2026 :
+
+```text
+Matin | transferts : 3 | frais : 847 FCFA
+Soir | transferts : 5 | frais : 2024 FCFA
+```
+
+La plainte est reproduite : cinq transferts le soir, au lieu de deux.
+
+**Étape 2, réduire.** Tu vas souvent relancer ce cas : il doit être petit. Mireille retire d'abord le bilan du matin. Le bilan du soir devient juste : elle est allée trop loin. Il faut donc deux bilans, mais le premier transfert de chacun suffit. Crée `small.py` :
+
+{/* ne pas exécuter : import local */}
+```python title="small.py"
+from day_book import build_report
+
+print(build_report("Matin", ["Aïcha;20000"]))
+print(build_report("Soir", ["Brice;7000"]))
+```
+
+```bash
+python small.py
+```
+
+```text
+Matin | transferts : 1 | frais : 220 FCFA
+Soir | transferts : 2 | frais : 297 FCFA
+```
+
+**Étape 3, lire les faits.** Les frais de Brice sont de 77 FCFA. Or 297 = 220 + 77.
+
+- Le premier bilan est juste. Le deuxième contient aussi le transfert du premier.
+- Lancé seul, le bilan du soir est juste.
+
+</Exemple>
+
+Voilà l'erreur de Moussa. Son essai ne reproduisait pas le bug : il était déjà juste **avant** ses modifications. Tant que tu n'as pas vu le bug, tu ne peux pas dire qu'il a disparu.
+
+### Une hypothèse qui peut être fausse
+
+Une **hypothèse** (*hypothesis*) est une explication possible, en accord avec tous les faits[^mit-debugging]. « Il y a un problème dans les listes » ne suffit pas : cette phrase n'annonce aucun résultat à vérifier. Écris toujours une prédiction **avant** de lancer. Sinon, tu risques d'arranger ton explication après coup.
+
+Le code ancien et bien testé est probablement plus sûr que le code récent[^mit-debugging]. Or le calcul de `build_report` a été réécrit la semaine dernière. Mireille commence par là.
+
+<Exemple titre="Exemple 2 : une première hypothèse, fausse">
+
+**Étape 4.** Hypothèse 1 : la lecture est juste, et le calcul ajoute le transfert du matin. Prédiction : au deuxième bilan, la liste rendue par `read_transfers` contient seulement Brice.
+
+**Étape 5.** Mireille regarde cette liste entre la lecture et le calcul. Le trajet est ainsi coupé en deux, comme en leçon 3.1. Dans `day_book.py`, ajoute ce `print` dans `build_report`, juste après la lecture :
+
+{/* ne pas exécuter : extrait */}
+```python title="day_book.py (dans build_report)"
+    transfers = read_transfers(lines)
+    print(f"{transfers=}")
+```
+
+Relance `python small.py` :
+
+```text
+transfers=[('Aïcha', 20000)]
+Matin | transferts : 1 | frais : 220 FCFA
+transfers=[('Aïcha', 20000), ('Brice', 7000)]
+Soir | transferts : 2 | frais : 297 FCFA
+```
+
+**Étape 6.** La troisième ligne contredit la prédiction : Aïcha est déjà là, avant le calcul. L'hypothèse 1 est **rejetée**. Retire ce `print`.
+
+</Exemple>
+
+La mauvaise valeur existe avant le calcul : la moitié du trajet est écartée.
+
+Remarque ce qu'elle n'a pas fait : essayer une réparation. Une bonne expérience observe d'abord, en dérangeant le programme le moins possible. Une réparation essayée trop tôt peut seulement masquer le bug[^mit-debugging]. Pour observer, un `print`, le débogueur (leçon 3.2) ou pdb (leçon 3.3) conviennent.
+
+<Exemple titre="Exemple 3 : deux hypothèses de plus, et la cause">
+
+**Hypothèse 2 :** la liste n'est pas vide quand la deuxième lecture commence. Prédiction : au début du deuxième appel, `lines` contient seulement Brice, et `transfers` contient déjà Aïcha. Dans `read_transfers`, ajoute cette ligne entre la docstring et le `for` :
+
+{/* ne pas exécuter : extrait */}
+```python title="day_book.py (dans read_transfers)"
+    print(f"{lines=} {transfers=}")
+```
+
+Relance `python small.py` :
+
+```text
+lines=['Aïcha;20000'] transfers=[]
+Matin | transferts : 1 | frais : 220 FCFA
+lines=['Brice;7000'] transfers=[('Aïcha', 20000)]
+Soir | transferts : 2 | frais : 297 FCFA
+```
+
+La prédiction est juste. Retire le `print`. Il reste une question : pourquoi cette liste n'est-elle pas vide ?
+
+**Hypothèse 3 :** les deux appels travaillent sur la **même** liste, celle de `transfers=[]`. Prédiction : `is` répondra `True`. Avec deux listes différentes, il répondrait `False`. Crée `probe.py` :
+
+{/* ne pas exécuter : import local */}
+```python title="probe.py"
+from day_book import read_transfers
+
+first = read_transfers([])
+second = read_transfers([])
+print(first is second)
+```
+
+`python probe.py` affiche :
+
+```text
+True
+```
+
+C'est la même liste, et la seule que le code crée est `transfers=[]` : voilà la cause. Python crée la liste par défaut une seule fois, au `def` (module 0.1).
+
+</Exemple>
+
+Comment savoir que tu tiens la cause, et pas seulement un indice ? Elle explique **tous** les faits. Le premier bilan lancé est juste, matin ou soir, car la liste est encore vide. Le deuxième hérite du premier.
+
+### Le carnet d'enquête
+
+Mireille a rempli ce tableau au fur et à mesure :
+
+| N° | Hypothèse | Prédiction | Expérience | Observé |
+| --- | --- | --- | --- | --- |
+| 1 | Le calcul ajoute le matin | Liste lue : Brice seul | `print` après la lecture | Aïcha et Brice : **rejetée** |
+| 2 | La liste n'est pas vide au départ | `transfers` contient Aïcha | `print` au début de la lecture | Oui : **confirmée** |
+| 3 | Les deux appels partagent une liste | `is` répond `True` | `probe.py` | `True` : **confirmée** |
+
+Ta mémoire perd vite le fil de ce que tu as déjà essayé[^mit-debugging]. Avec le carnet, tu ne refais pas deux fois la même expérience. Note aussi les autres bugs que tu croises, sans les corriger tout de suite : un seul à la fois.
+
+### Corriger la cause, puis chercher ailleurs
+
+**Étape 7.** Comme en leçon 2.8, le test vient avant la correction. Crée `test_day_book.py`, avec le petit cas :
+
+{/* ne pas exécuter : pytest */}
+```python title="test_day_book.py"
+from day_book import build_report, find_big
+
+
+def test_second_report_ignores_the_first():
+    build_report("Matin", ["Aïcha;20000"])
+    report = build_report("Soir", ["Brice;7000"])
+    assert report == "Soir | transferts : 1 | frais : 77 FCFA"
+```
+
+`python -m pytest` affiche `1 failed`, avec 2 transferts au lieu de 1 : c'est bien notre bug. Corrige maintenant `read_transfers` dans `day_book.py` :
+
+{/* ne pas exécuter : extrait */}
+```python title="day_book.py (read_transfers corrigée)"
+def read_transfers(lines, transfers=None):
+    """Ajoute à transfers les couples (client, montant) lus dans lines."""
+    if transfers is None:
+        transfers = []
+    for line in lines:
+        client, text = line.split(";")
+        transfers.append((client, int(text)))
+    return transfers
+```
+
+Relance : `1 passed`. Reviens aussi à la plainte de départ, avec `python complaint.py` :
+
+```text
+Matin | transferts : 3 | frais : 847 FCFA
+Soir | transferts : 2 | frais : 1177 FCFA
+```
+
+Deux transferts le soir : la plainte est réglée. Vérifie qu'aucun `print` d'enquête ne reste dans `day_book.py`, et garde le test.
+
+**Étape 8.** Une faute écrite une fois l'est peut-être ailleurs. Cherche les autres listes par défaut. La barre `\` dit à `grep` de chercher un vrai crochet :
+
+```bash
+grep -n "=\[" day_book.py
+```
+
+```text
+16:def find_big(transfers, big=[]):
+```
+
+Un dictionnaire `={}` échapperait à cette recherche. `find_big` a la même faute. Ajoute son test à la fin de `test_day_book.py` :
+
+{/* ne pas exécuter : pytest */}
+```python title="test_day_book.py (à ajouter à la fin)"
+
+
+def test_find_big_starts_empty():
+    find_big([("Aïcha", 200_000)])
+    assert find_big([("Brice", 7_000)]) == []
+```
+
+Il est rouge : Aïcha est encore là. Ici, aucun appel ne donne `big`. Crée donc la liste dans la fonction :
+
+{/* ne pas exécuter : extrait */}
+```python title="day_book.py (find_big corrigée)"
+def find_big(transfers):
+    """Renvoie les transferts d'au moins 100 000 FCFA."""
+    big = []
+    for transfer in transfers:
+        if transfer[1] >= 100_000:
+            big.append(transfer)
+    return big
+```
+
+Relance : `2 passed`.
+
+### Ce que la méthode ne garantit pas
+
+Tu peux **commencer** cette enquête pour n'importe quel bug, mais rien ne garantit de la finir. Eric Lippert, développeur, prévient que sa propre méthode ne trouvera pas tous les bugs de tous les programmes[^lippert-debug].
+
+- **Certains bugs se reproduisent mal**, par exemple s'ils dépendent du moment où les choses arrivent[^mit-debugging]. Garde alors des traces avec `logging` (leçon 3.4), et attends la prochaine apparition.
+- **La méthode ne remplace pas les connaissances.** Sans le module 0.1, l'enquête te menait à `transfers=[]`, sans te l'expliquer.
+
+Et si tu n'avances plus ? Essaie dans cet ordre :
+
+1. Explique chaque ligne à voix haute, avec des mots simples, à un objet ou à un proche. L'endroit où tu n'arrives plus à expliquer est un bon suspect. Les développeurs parlent de canard en plastique (*rubber duck debugging*)[^lippert-debug].
+2. Si le programme marchait avant, `git bisect` (module 0.2) trouve le commit qui l'a cassé.
+3. Fais une pause : avec la fatigue, on cherche mal[^mit-debugging].
+4. Si tu veux, pose ta question sur GitHub Discussions, avec ton petit cas et ton carnet. Retires-en les noms et les numéros réels.
+
+<Erreur titre="Le symptôme a disparu, mais le bug est resté">
+
+**Symptôme :** Moussa garde `transfers=[]`. (Lis ce cas sans le taper.) Au début de `read_transfers`, il vide la liste avec `transfers.clear()`. Le test du bilan passe. Mais ce code affiche les transferts du **soir** :
+
+{/* ne pas exécuter : cas à lire */}
+```python
+morning = read_transfers(["Aïcha;20000"])
+evening = read_transfers(["Brice;7000"])
+print(morning)
+```
+
+```text
+[('Brice', 7000)]
+```
+
+**Cause :** c'est une correction de façade. Il n'y a toujours qu'une seule liste. La vider pour le soir efface aussi celle du matin.
+
+**Correction :** avant de corriger, complète cette phrase : « le bug arrive parce que… ». Si ta modification ne touche pas ce qui suit « parce que », elle cache le symptôme.
+
+</Erreur>
+
+<Erreur titre="Rien ne change, quoi que tu modifies">
+
+**Symptôme :** tu ajoutes un `print`, tu relances, et la sortie reste identique.
+
+**Cause :** la ligne n'est peut-être jamais lancée. Ou bien le code qui tourne n'est pas celui que tu lis. Le fichier n'est pas enregistré, ou c'est une copie dans un autre dossier.
+
+**Correction :** écris `print("je suis ici")` tout en haut du fichier, enregistre et relance avec `python`. pytest cache les `print` d'un test vert. Si le texte s'affiche, c'est le bon fichier, et ta ligne n'était pas atteinte. S'il ne s'affiche pas, enregistre encore, puis vérifie le dossier avec `pwd`.
+
+</Erreur>
+
+<MiniExercice id="methode-debogage-1">
+
+Trois développeurs enquêtent. Quelle règle de la leçon chacun oublie-t-il en premier ?
+
+1. Sandrine : « J'ai changé l'arrondi et la boucle. Le total est juste, c'est fini. »
+2. Idriss : « Mon hypothèse : quelque chose ne va pas dans la boucle. »
+3. Lalao : « Je prédis que la liste a 4 éléments. J'en vois 3. Je garde quand même mon idée, elle est logique. »
+
+<Solution>
+
+1. **Une seule modification à la fois.** Sandrine ne sait pas laquelle a compté, ni pourquoi. Elle annule les deux, puis en teste une.
+2. **Une prédiction.** Il n'annonce aucun résultat à vérifier. Il peut dire : « la boucle compte deux fois le premier transfert, donc j'afficherai deux fois son nom ».
+3. **Le rejet.** Le fait contredit la prédiction. Lalao note « rejetée » et cherche une autre hypothèse, en accord avec les 3 éléments.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="methode-debogage-2">
+
+Fatimata a servi trois clients : Koffi et Nadège deux fois, Ousmane une fois. Le programme en compte quatre. Crée `clients.py`, qui contient un bug :
+
+```python title="clients.py"
+"""Nombre de clients servis."""
+
+
+def count_clients(lines):
+    """Renvoie le nombre de clients différents."""
+    names = set()
+    for line in lines:
+        name, amount = line.split(";")
+        names.add(name)
+    return len(names)
+
+
+if __name__ == "__main__":
+    day = ["Koffi;20000", "Nadège;7000", "Koffi ;5000", "Nadège;9000", "Ousmane;1000"]
+    print(count_clients(day))
+```
+
+```text
+4
+```
+
+Mène l'enquête avec un carnet. Garde un test, puis corrige.
+
+<Solution>
+
+**Réduire.** Avec les deux lignes de Nadège, le résultat est 1 : juste. Avec les deux lignes de Koffi, il est 2 : faux. Le petit cas est `["Koffi;20000", "Koffi ;5000"]`. Mets-le à la place de la liste `day`.
+
+**Hypothèse :** les deux noms de Koffi ne sont pas exactement les mêmes textes. Prédiction : `print(f"{name=}")`, placé dans la boucle, montrera une différence. Extrait :
+
+```text
+name='Koffi'
+name='Koffi '
+```
+
+C'est confirmé : un espace suit le deuxième nom. Pour l'ensemble, ce sont deux textes différents. Retire le `print`, puis crée `test_clients.py` :
+
+{/* ne pas exécuter : pytest */}
+```python title="test_clients.py"
+from clients import count_clients
+
+
+def test_space_after_name_is_ignored():
+    assert count_clients(["Koffi;20000", "Koffi ;5000"]) == 1
+```
+
+Il est rouge, avec `assert 2 == 1`. Dans `clients.py`, remplace `names.add(name)` par `names.add(name.strip())`. Le test passe. Remets la liste complète : `python clients.py` affiche 3.
+
+Corriger seulement cette donnée ne suffit pas : une autre faute de frappe ramènerait l'espace. **Ailleurs**, `read_transfers` garde aussi ces espaces. Note-le dans ton carnet.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Reproduis d'abord le bug, puis réduis-le. Sans cela, tu ne peux pas prouver qu'il est corrigé.
+- Une hypothèse vient avec une prédiction, écrite avant l'expérience. Une expérience ne change qu'une chose.
+- Une hypothèse rejetée fait avancer : elle réduit l'endroit où chercher.
+- La cause explique tous les faits. Corrige-la, garde le test, puis cherche la même faute ailleurs.
+- Après 10 minutes sans méthode, prends un carnet.
+
+</Notion>
+
+[^mit-debugging]: MIT, cours 6.031, [« Reading 13: Debugging »](https://web.mit.edu/6.031/www/sp22/classes/13-debugging/) (anglais), consultée le 27 décembre 2026.
+[^lippert-debug]: Eric Lippert, [« How to debug small programs »](https://ericlippert.com/2014/03/05/how-to-debug-small-programs/) (anglais), consultée le 27 décembre 2026.

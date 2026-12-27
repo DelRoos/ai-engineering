@@ -233,6 +233,12 @@ Défauts relevés sur le chapitre 1 du module 0.3 (décembre 2026) :
     Nomme la fonction ou le fichier.
 34. **Règle posée, puis non suivie** : relis chaque exemple avec la règle que tu viens d'écrire
     (« choisis le cas le plus simple », « écris juste assez de code »).
+35. **Une seule version de Python essayée** : l'apprenant sous Ubuntu 24.04 a Python 3.12. Rejoue
+    chaque sortie avec 3.12 et signale les différences (repères `^`, messages, arrêts de pdb).
+36. **Source d'un autre langage** : si la page parle de TypeScript ou de Java, dis-le dans la note
+    de source, pas dans la phrase du cours.
+37. **Réglage nommé, jamais montré** : pour un réglage de VS Code, donne la ligne exacte à écrire
+    et l'endroit, virgule comprise.
 
 ## Table des affirmations (obligatoire dans le journal)
 

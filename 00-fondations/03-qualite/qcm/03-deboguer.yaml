@@ -1,0 +1,583 @@
+# yaml-language-server: $schema=../../../templates/qcm.schema.json
+
+version_format: 1
+module: "0.3"
+chapitre: 3
+titre: "Un code de qualité : déboguer"
+statut: relu
+mise_a_jour: "2026-12-27"
+tirage: 5
+seuil: 0.8
+
+questions:
+  - id: "0.3-q37"
+    objectif: O3
+    notion: trace-erreur
+    type: unique
+    difficulte: 2
+    question: |
+      À Kaolack, Ndeye partage la caisse d'une association entre les personnes présentes. Ce jour-là, personne n'est absent :
+
+      ```python
+      def read_names(text):
+          """Renvoie la liste des noms écrits dans text."""
+          return text.split(",")
+
+
+      def remove_absent(names, absent):
+          """Renvoie les noms, sans les absents."""
+          return [name for name in names if name in absent]
+
+
+      def share(total, names):
+          """Renvoie la part de chaque personne, en FCFA."""
+          return total // len(names)
+
+
+      names = read_names("Ndeye,Modou,Astou")
+      present = remove_absent(names, [])
+      print(share(90_000, present), "FCFA")
+      ```
+
+      Le programme s'arrête sur une `ZeroDivisionError`, à la ligne `return` de `share`. Où faut-il corriger ?
+    choix:
+      - id: a
+        texte: "Dans `share` : le traceback montre sa ligne, et elle divise par zéro"
+        explication: "Faux. `share` divise bien, mais elle reçoit une liste vide. Elle casse à cause d'une valeur déjà mauvaise en arrivant."
+      - id: b
+        texte: "Dans `remove_absent` : elle reçoit trois noms et rend une liste vide"
+        explication: "Juste. L'entrée est juste et la sortie est fausse : le bug est chez elle. Il faut écrire `name not in absent`."
+      - id: c
+        texte: "Dans `read_names` : c'est elle qui crée la liste, avant tous les calculs"
+        explication: "Faux. Elle rend bien les trois noms. La liste devient vide plus tard, entre `names` et `present`."
+      - id: d
+        texte: "Dans l'appel de `remove_absent` : une liste d'absents vide est interdite"
+        explication: "Faux. Une liste vide dit seulement que personne n'est absent. La fonction devrait alors rendre les trois noms."
+    bonnes_reponses: [b]
+
+  - id: "0.3-q38"
+    objectif: O3
+    notion: trace-erreur
+    type: unique
+    difficulte: 1
+    question: |
+      À Agadez, Issa prépare la tombola de l'école. Ses deux fichiers sont dans le dossier `tombola`. Son programme plante :
+
+      ```text
+      Traceback (most recent call last):
+        File "/home/issa/tombola/tombola.py", line 12, in <module>
+          announce(tickets)
+          ~~~~~~~~^^^^^^^^^
+        File "/home/issa/tombola/tombola.py", line 8, in announce
+          print("Gagnant :", pick_winner(tickets))
+                             ~~~~~~~~~~~^^^^^^^^^
+        File "/home/issa/tombola/draw.py", line 8, in pick_winner
+          return random.choice(tickets)
+                 ~~~~~~~~~~~~~^^^^^^^^^
+        File "/usr/lib/python3.14/random.py", line 353, in choice
+          raise IndexError('Cannot choose from an empty sequence')
+      IndexError: Cannot choose from an empty sequence
+      ```
+
+      Il a lu le message de la dernière ligne. Par quelle ligne de code commence-t-il son enquête ?
+    choix:
+      - id: a
+        texte: "`random.py`, ligne 353"
+        explication: "Faux. Le chemin contient `/lib/python3.14` : c'est une bibliothèque. Elle signale seulement qu'elle a reçu une suite vide."
+      - id: b
+        texte: "`tombola.py`, ligne 12"
+        explication: "Faux. C'est la frame la plus éloignée de l'erreur. On remonte depuis le bas, et on s'arrête avant elle."
+      - id: c
+        texte: "`draw.py`, ligne 8"
+        explication: "Juste. En remontant depuis le bas, c'est la première frame de son dossier. De là, il cherche d'où vient `tickets`."
+      - id: d
+        texte: "`tombola.py`, ligne 8"
+        explication: "Faux. Cette ligne est dans son dossier, mais une autre est plus près de l'erreur. Il passera ici ensuite, en suivant `tickets`."
+    bonnes_reponses: [c]
+
+  - id: "0.3-q39"
+    objectif: O3
+    notion: trace-erreur
+    type: unique
+    difficulte: 2
+    question: |
+      À Abengourou, Adjoua achète du cacao. Règle inventée : on retire 2 kg par sac, le poids du sac vide, puis on paie 1 000 FCFA le kilo. Elle livre trois sacs de 62, 64 et 60 kg. Le prix affiché est faux, sans aucune erreur. Elle ajoute deux contrôles :
+
+      ```python
+      weights = read_weights("62;64;60")
+      net = remove_bag_weight(weights)
+      print(f"{net=}")
+      total = add_weights(net)
+      price = compute_price(total)
+      print(f"{price=}")
+      print(format_price(price))
+      ```
+
+      ```text
+      net=[60, 62, 58]
+      price=174000
+      À payer : 174000 FCFA
+      ```
+
+      Il y a un seul bug. Quelles fonctions restent suspectes ?
+    choix:
+      - id: a
+        texte: "`read_weights` et `remove_bag_weight`"
+        explication: "Faux. `net` est juste : 62 − 2, 64 − 2 et 60 − 2. Le bug est donc après ces deux fonctions."
+      - id: b
+        texte: "`compute_price` et `format_price`"
+        explication: "Faux. `price` est déjà faux avant `format_price`. Et le bug peut aussi être dans `add_weights`, qui n'a pas été contrôlée."
+      - id: c
+        texte: "`compute_price` seulement"
+        explication: "Faux. Elle a peut-être reçu un total déjà faux. Sans contrôle de `total`, on ne peut pas l'accuser seule."
+      - id: d
+        texte: "`add_weights` et `compute_price`"
+        explication: "Juste. `net` est juste, mais `price` devrait valoir 180 × 1 000, soit 180 000. Le bug est entre ces deux contrôles."
+    bonnes_reponses: [d]
+
+  - id: "0.3-q40"
+    objectif: O3
+    notion: debogueur
+    type: unique
+    difficulte: 2
+    question: |
+      À Gagnoa, Rokia suit son stock de ciment avec le débogueur de VS Code. Son point d'arrêt est sur la ligne 9, `gap = stock - before` :
+
+      ```python
+      """Suivi d'un stock de sacs de ciment."""
+
+
+      def follow_stock(stock, deliveries):
+          """Affiche la hausse du stock après chaque livraison."""
+          for bags in deliveries:
+              before = stock
+              stock = stock + bags
+              gap = stock - before
+              print("hausse :", gap)
+
+
+      follow_stock(40, [10, 30])
+      ```
+
+      À la deuxième pause, elle lit dans VARIABLES : `bags` 30, `before` 50, `stock` 80 et `gap` 10. Or 80 − 50 = 30. Que doit-elle comprendre ?
+    choix:
+      - id: a
+        texte: "La ligne 9 attend encore : `gap` date du premier tour"
+        explication: "Juste. La ligne surlignée n'est pas encore exécutée. Après un `F10`, `gap` vaut 30."
+      - id: b
+        texte: "La ligne 9 est fausse : il faudrait y écrire `gap = bags`"
+        explication: "Faux. Le calcul `stock - before` est juste. Il n'a pas encore été fait pour ce tour."
+      - id: c
+        texte: "La ligne 7 est fausse : `before` devait rester à 40"
+        explication: "Faux. `before` garde le stock d'avant cette livraison : 40 + 10 = 50. Cette valeur est juste."
+      - id: d
+        texte: "VARIABLES est en retard : il faut arrêter et relancer"
+        explication: "Faux. VARIABLES montre l'état exact du programme en pause. Relancer mènerait à la même valeur, au même endroit."
+    bonnes_reponses: [a]
+
+  - id: "0.3-q41"
+    objectif: O3
+    notion: debogueur
+    type: unique
+    difficulte: 1
+    question: |
+      À Lubumbashi, Patient calcule le prix de livraisons de sable. Le débogueur est en pause dans `to_tons`. Son paramètre `kilos` vaut -200, une valeur impossible. CALL STACK montre, de haut en bas :
+
+      ```text
+      to_tons
+      delivery_price
+      order_total
+      <module>
+      ```
+
+      Il veut lire les variables de la fonction qui a donné -200 à `to_tons`. Sur quelle ligne clique-t-il ?
+    choix:
+      - id: a
+        texte: "`to_tons`"
+        explication: "Faux. C'est la fonction en pause : elle a reçu -200. Il faut regarder celle qui l'a appelée."
+      - id: b
+        texte: "`delivery_price`"
+        explication: "Juste. La fonction en cours est en haut, et celle qui l'appelle est juste en dessous. VARIABLES montre alors ses valeurs."
+      - id: c
+        texte: "`order_total`"
+        explication: "Faux. Elle a appelé `delivery_price`, pas `to_tons`. Il cliquera ici ensuite, s'il doit remonter encore."
+      - id: d
+        texte: "`<module>`"
+        explication: "Faux. C'est le fichier lancé, au départ des appels. Dans un traceback, l'ordre est inverse : l'appel récent est en bas."
+    bonnes_reponses: [b]
+
+  - id: "0.3-q42"
+    objectif: O3
+    notion: debogueur
+    type: unique
+    difficulte: 3
+    question: |
+      À Meknès, Salma livre des cageots d'oranges. Tarif inventé : 50 dirhams le cageot.
+
+      ```python
+      """Prix d'une journée de livraisons (tarif inventé)."""
+
+
+      def day_total(deliveries):
+          """Renvoie le total de la journée, en dirhams."""
+          total = 0
+          for crates in deliveries:
+              price = crates * 50
+              total = total + price
+          return total
+
+
+      print(day_total([12, 30, 8, 40, 20]))
+      ```
+
+      Son seul point d'arrêt est sur la ligne 8, `price = crates * 50`, avec la condition `total > 2000`. Elle lance avec `F5`. Que vaut `crates` à la première pause ?
+    choix:
+      - id: a
+        texte: "12 : le programme s'arrête au premier passage"
+        explication: "Faux. Au premier passage, `total` vaut 0. La condition est fausse, donc le programme continue."
+      - id: b
+        texte: "30 : cette livraison fait passer `total` à 2 100"
+        explication: "Faux. Quand la ligne 8 est atteinte avec 30, `total` vaut encore 600. Il change seulement à la ligne 9."
+      - id: c
+        texte: "8 : `total` vaut 2 100 au début de ce tour"
+        explication: "Juste. Les deux premiers tours sont finis : 600 + 1 500 = 2 100. La condition est vraie pour la première fois."
+      - id: d
+        texte: "40 : le prix de cette livraison est de 2 000"
+        explication: "Faux. La condition regarde `total`, pas `price`. Elle est déjà vraie un tour plus tôt."
+    bonnes_reponses: [c]
+
+  - id: "0.3-q43"
+    objectif: O3
+    notion: pdb
+    type: unique
+    difficulte: 1
+    question: |
+      À Kribi, Serge calcule le prix d'une course de moto-taxi. Tarif inventé : 200 FCFA par kilomètre, plus 300 FCFA la nuit. Pour 5 km de nuit, il attend 1 300. Il lance pdb :
+
+      ```text
+      -> price = ride_price(km, night)
+      (Pdb) p km, night
+      (5, True)
+      (Pdb) n
+      > /home/serge/moto/ride.py(15)<module>()
+      -> print(price, "FCFA")
+      (Pdb) p price
+      1030
+      ```
+
+      Il relance et s'arrête de nouveau sur la ligne `price = ride_price(km, night)`. Que tape-t-il pour voir où le calcul se trompe ?
+    choix:
+      - id: a
+        texte: "`s`, puis `n` ligne après ligne"
+        explication: "Juste. Les valeurs données sont justes et le résultat est faux : il faut entrer dans `ride_price`. `s` y entre, puis `n` avance."
+      - id: b
+        texte: "`n`, puis `p price` de nouveau"
+        explication: "Faux. `n` exécute l'appel sans entrer dans la fonction. Il relirait 1030, sans voir le calcul."
+      - id: c
+        texte: "`c`, puis `l` pour voir le code"
+        explication: "Faux. `c` repart jusqu'au prochain point d'arrêt. La fonction serait finie sans qu'il ait rien vu."
+      - id: d
+        texte: "`u`, puis `p price` plus haut"
+        explication: "Faux. `u` va vers le code qui appelle. Ici, il faut aller dans l'autre sens, dans la fonction appelée."
+    bonnes_reponses: [a]
+
+  - id: "0.3-q44"
+    objectif: O3
+    notion: pdb
+    type: unique
+    difficulte: 2
+    question: |
+      À Kara, Essi gère le riz d'une cantine. `days_left` calcule d'abord `rest`, le riz disponible, puis renvoie le nombre de jours. Son test est rouge. Elle lance `python -m pytest --pdb` :
+
+      ```text
+      E       assert 12 == 10
+      E        +  where 12 = days_left(100, 8)
+      …
+      > /home/essi/cantine/test_meals.py(5)test_reserve()
+      -> assert days_left(100, 8) == 10
+      (Pdb) p rest
+      *** NameError: name 'rest' is not defined
+      ```
+
+      Comment peut-elle lire `rest` ?
+    choix:
+      - id: a
+        texte: "Taper `u`, puis `p rest`, car `days_left` est un étage plus haut dans la pile"
+        explication: "Faux. `days_left` a déjà rendu 12 : elle n'est plus dans la pile. `u` va vers le code de pytest, qui a lancé le test."
+      - id: b
+        texte: "Taper `s`, puis `p rest`, pour entrer dans `days_left`"
+        explication: "Faux. Le test a déjà échoué, et l'appel est fini. En post-mortem, on regarde la scène, on ne rejoue pas la ligne."
+      - id: c
+        texte: "Écrire `print(rest)` dans le test, juste avant la ligne `assert`"
+        explication: "Faux. `rest` n'existe que dans `days_left`. Le test donnerait la même `NameError`."
+      - id: d
+        texte: "Écrire `breakpoint()` sous le calcul de `rest`, puis relancer pytest"
+        explication: "Juste. L'`assert` est faux, mais la fonction est déjà finie : ses variables n'existent plus. Il faut s'arrêter pendant qu'elle tourne."
+    bonnes_reponses: [d]
+
+  - id: "0.3-q45"
+    objectif: O3
+    notion: pdb
+    type: unique
+    difficulte: 3
+    question: |
+      À Banfora, Issouf pèse des charrettes de mangues :
+
+      ```python
+      def check_load(weight):
+          """Refuse une charge nulle ou négative."""
+          if weight <= 0:
+              raise ValueError(f"charge impossible : {weight} kg")
+          return weight
+
+
+      def net_load(weight):
+          """Renvoie la charge, sans les 40 kg de la charrette."""
+          return check_load(weight - 40)
+
+
+      print(net_load(25))
+      ```
+
+      Il lance `python -m pdb -c continue cart.py`. pdb s'ouvre sur la ligne `raise` :
+
+      ```text
+      (Pdb) p weight
+      -15
+      (Pdb) u
+      > /home/issouf/mangues/cart.py(10)net_load()
+      -> return check_load(weight - 40)
+      (Pdb) p weight
+      ```
+
+      Que répond pdb ?
+    choix:
+      - id: a
+        texte: "`-15` : le programme est arrêté, donc `weight` ne change plus"
+        explication: "Faux. Rien ne change, mais il y a deux variables `weight`, une par fonction. Après `u`, `p` lit celle de `net_load`."
+      - id: b
+        texte: "`25` : `p` lit maintenant le `weight` de `net_load`"
+        explication: "Juste. `u` remonte vers la fonction qui appelle, et `p` lit ses variables. `net_load` a reçu 25, puis elle a transmis 25 − 40."
+      - id: c
+        texte: "`-55` : la ligne montrée retire encore 40 à `-15`"
+        explication: "Faux. `u` déplace seulement le regard. Aucune ligne n'est exécutée de nouveau."
+      - id: d
+        texte: "Une `NameError` : `weight` n'existe que dans `check_load`"
+        explication: "Faux. `net_load` a aussi un paramètre `weight`. Elle n'était pas finie au moment du plantage, et pdb garde ses valeurs."
+    bonnes_reponses: [b]
+
+  - id: "0.3-q46"
+    objectif: O3
+    notion: logging
+    type: unique
+    difficulte: 2
+    question: |
+      À Moundou, Achta pèse des balles de coton. `bales.log` n'existe pas encore :
+
+      ```python
+      logging.basicConfig(filename="bales.log", encoding="utf-8", level=logging.INFO)
+
+      logger.info("début de la pesée")
+      for weight in [210, 480, 195]:
+          logger.debug("balle lue : %s kg", weight)
+          if weight > 400:
+              logger.warning("balle trop lourde : %s kg", weight)
+      logger.info("fin de la pesée")
+      ```
+
+      Elle lance le programme une fois. Puis elle remplace `logging.INFO` par `logging.WARNING` et le relance. Combien de lignes contient `bales.log` à la fin ?
+    choix:
+      - id: a
+        texte: "1 ligne : le second lancement remplace le premier"
+        explication: "Faux. Par défaut, chaque lancement écrit à la suite. Les lignes du premier restent dans le fichier."
+      - id: b
+        texte: "6 lignes : chaque lancement en écrit trois"
+        explication: "Faux. Au second lancement, le seuil est `WARNING`. Le début et la fin, de niveau `INFO`, ne passent plus."
+      - id: c
+        texte: "4 lignes : trois au premier lancement, une au second"
+        explication: "Juste. Avec `INFO` : début, balle trop lourde et fin. Avec `WARNING` : seulement la balle trop lourde, ajoutée à la suite."
+      - id: d
+        texte: "12 lignes : six messages, écrits à chaque lancement"
+        explication: "Faux. Le programme envoie bien six messages, mais le seuil trie. Les trois `DEBUG` ne passent jamais ici."
+    bonnes_reponses: [c]
+
+  - id: "0.3-q47"
+    objectif: O3
+    notion: logging
+    type: unique
+    difficulte: 3
+    question: |
+      À Port-Gentil, Prisca gère la caisse d'une tontine. Le dictionnaire `names` donne le nom d'un membre à partir de son numéro de téléphone :
+
+      ```python
+      def find_member(names, payment, phone):
+          """Renvoie le nom du membre qui a ce numéro."""
+          try:
+              return names[phone]
+          except KeyError:
+              # la ligne à choisir
+              return None
+      ```
+
+      Pour le paiement P-12, le numéro `000000052`, inventé, n'est pas dans `names`. Prisca veut une trace de cet échec dans son log, réglé sur `INFO`. Le numéro complet ne doit jamais y être écrit, même si elle passe un jour à `DEBUG`. Quelle ligne choisit-elle ?
+    choix:
+      - id: a
+        texte: "`logger.exception(\"%s : numéro inconnu\", payment)`"
+        explication: "Faux. `logger.exception` ajoute le traceback. Sa dernière ligne montre la clé absente : `KeyError: '000000052'`."
+      - id: b
+        texte: "`logger.error(\"%s : numéro inconnu, %s\", payment, phone)`"
+        explication: "Faux. Le second `%s` est remplacé par `phone`. Le numéro complet serait donc écrit en clair."
+      - id: c
+        texte: "`logger.error(\"%s : numéro inconnu\", payment)`"
+        explication: "Juste. L'échec est noté avec l'identifiant du paiement, sans le numéro ni le traceback. `ERROR` passe le seuil `INFO`."
+      - id: d
+        texte: "`logger.debug(\"%s : numéro inconnu, %s\", payment, phone)`"
+        explication: "Faux. Avec le seuil `INFO`, rien n'est noté. Avec `DEBUG`, le numéro complet serait écrit en clair."
+    bonnes_reponses: [c]
+
+  - id: "0.3-q48"
+    objectif: O3
+    notion: logging
+    type: unique
+    difficulte: 2
+    question: |
+      À Kayes, Fanta prépare des factures d'eau. Voici le début de `meters.py` :
+
+      ```python
+      import logging
+
+      logging.basicConfig()
+      logger = logging.getLogger(__name__)
+      ```
+
+      Et voici `bills.py`, le fichier qu'elle lance :
+
+      ```python
+      import logging
+
+      from meters import read_meter
+
+      logger = logging.getLogger(__name__)
+
+      if __name__ == "__main__":
+          logging.basicConfig(filename="bills.log", encoding="utf-8", level=logging.INFO)
+          logger.info("début")
+          volume = read_meter("K-7")
+          logger.info("fin : %s m3", volume)
+      ```
+
+      Le programme finit sans erreur, mais `bills.log` n'est pas créé. Quelle correction fait arriver ses messages dans ce fichier ?
+    choix:
+      - id: a
+        texte: "Retirer `logging.basicConfig()` de `meters.py`"
+        explication: "Juste. L'import de `meters` lance ce réglage en premier, et le premier gagne. Celui de `bills.py` est alors ignoré."
+      - id: b
+        texte: "Écrire `level=logging.DEBUG` dans `bills.py`"
+        explication: "Faux. Cette ligne entière est ignorée, car un réglage existe déjà. Changer son niveau ne change donc rien."
+      - id: c
+        texte: "Créer d'abord un fichier `bills.log` vide"
+        explication: "Faux. `basicConfig` crée le fichier lui-même quand il est pris en compte. Ici, le fichier resterait vide."
+      - id: d
+        texte: "Remplacer `logger.info` par `logger.warning`"
+        explication: "Faux. Les messages passeraient le seuil, mais ils iraient à l'écran. C'est la sortie réglée par `meters.py`."
+    bonnes_reponses: [a]
+
+  - id: "0.3-q49"
+    objectif: O3
+    notion: methode-debogage
+    type: unique
+    difficulte: 2
+    question: |
+      À Dolisie, Merveille additionne les ventes de son étal. Un total est faux. Elle réduit le cas et note chaque essai, en FCFA :
+
+      ```text
+      ventes                  attendu   affiché
+      [500, 300, 700, 700]    2200      1500
+      [500, 300]              800       800
+      [700, 700]              1400      700
+      [700]                   700       700
+      ```
+
+      Quelle hypothèse est en accord avec les quatre essais ?
+    choix:
+      - id: a
+        texte: "Le programme oublie la dernière vente de la liste"
+        explication: "Faux. Le deuxième essai la rejette : sans la dernière vente, il afficherait 500, pas 800."
+      - id: b
+        texte: "Le programme ne compte pas les ventes de 700 FCFA"
+        explication: "Faux. Le quatrième essai la rejette : une seule vente de 700 est bien comptée."
+      - id: c
+        texte: "Le programme limite le total de la journée à 1500 FCFA"
+        explication: "Faux. Le troisième essai la rejette : 1400 est sous cette limite, et pourtant il affiche 700."
+      - id: d
+        texte: "Le programme compte une seule fois deux ventes égales"
+        explication: "Juste. Les deux essais faux contiennent deux fois 700, et il manque 700. Les deux autres n'ont pas de ventes égales."
+    bonnes_reponses: [d]
+
+  - id: "0.3-q50"
+    objectif: O3
+    notion: methode-debogage
+    type: unique
+    difficulte: 3
+    question: |
+      À Antsirabe, Hery calcule la moyenne de lait par jour, en litres. Pour `[20, 10]`, il attend 15, mais le programme affiche 10. Il a deux hypothèses :
+
+      - H1 : la somme oublie la dernière valeur, puis divise par le bon nombre de jours. Ici, 20 / 2 = 10 ;
+      - H2 : la somme est juste, mais elle est divisée par un jour de trop. Ici, 30 / 3 = 10.
+
+      Il veut un seul essai de plus. Quel que soit le résultat, cet essai doit rejeter au moins une des deux. Quelle liste choisit-il ?
+    choix:
+      - id: a
+        texte: "`[40, 20]`"
+        explication: "Faux. H1 prédit 40 / 2 = 20, et H2 prédit 60 / 3 = 20. Le résultat ne peut pas les départager."
+      - id: b
+        texte: "`[10, 20]`"
+        explication: "Juste. H1 prédit 10 / 2 = 5, et H2 prédit 30 / 3 = 10. Le résultat donnera tort à au moins une des deux."
+      - id: c
+        texte: "`[20, 10, 10]`"
+        explication: "Faux. H1 prédit 30 / 3 = 10, et H2 prédit 40 / 4 = 10. Un jour de plus ne suffit pas à les départager."
+      - id: d
+        texte: "`[30, 15]`"
+        explication: "Faux. H1 prédit 30 / 2 = 15, et H2 prédit 45 / 3 = 15. Les deux prédictions sont encore les mêmes."
+    bonnes_reponses: [b]
+
+  - id: "0.3-q51"
+    objectif: O3
+    notion: methode-debogage
+    type: unique
+    difficulte: 2
+    question: |
+      À Atar, Cheikh suit le congélateur d'un centre de santé. Il cherche la température la plus haute de la journée :
+
+      ```python
+      def highest(temperatures):
+          """Renvoie la température la plus haute, en degrés."""
+          best = 0
+          for temperature in temperatures:
+              if temperature > best:
+                  best = temperature
+          return best
+      ```
+
+      Pour `[-18, -21, -15]`, il attend -15 et obtient 0. Un collègue ajoute deux lignes avant le `return` :
+
+      ```python
+          if best == 0:
+              best = temperatures[-1]
+      ```
+
+      La fonction renvoie maintenant -15. Cheikh pense que le bug est seulement caché. Quel essai le prouve ?
+    choix:
+      - id: a
+        texte: "`[-20, -17, -22]`"
+        explication: "Juste. Il attend -17 et obtient -22, la dernière mesure. La cause est restée : `best` part toujours de 0."
+      - id: b
+        texte: "`[-30, -22, -16]`"
+        explication: "Faux. La dernière mesure est encore la plus haute. La fonction renvoie -16, le bon résultat, et le bug reste caché."
+      - id: c
+        texte: "`[4, -3, -6]`"
+        explication: "Faux. Une mesure dépasse 0, donc `best` devient 4. Le résultat est juste, et il l'était déjà avant l'ajout."
+      - id: d
+        texte: "`[-19]`"
+        explication: "Faux. La seule mesure est aussi la dernière. La fonction renvoie -19 : cet essai ne montre rien."
+    bonnes_reponses: [a]

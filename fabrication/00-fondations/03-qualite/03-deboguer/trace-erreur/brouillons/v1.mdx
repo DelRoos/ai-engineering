@@ -1,0 +1,444 @@
+<Notion id="trace-erreur" titre="Lire une trace d'erreur et localiser un bug">
+
+Chaque soir, Mireille additionne les frais des transferts du guichet. Aujourd'hui, son programme plante. La dernière ligne de code affichée se trouve dans `fees.py`. Pourtant, `fees.py` est testé depuis le chapitre 1, et ses tests sont verts.
+
+Que faire : modifier `fees.py`, ou chercher ailleurs ? L'endroit où un programme **casse** n'est pas toujours l'endroit où se trouve le **bug**. Tu vas apprendre à remonter de l'un à l'autre. Ce travail de recherche, puis de correction, s'appelle le **debug** (en français : débogage).
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-trace-erreur
+cd ~/frais-trace-erreur
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Voici les transferts du jour. Celui de Nadège est annulé : il ne compte pas.
+
+```text title="day.csv"
+client,amount,status
+Brice,20000,payé
+Fanta,7000,payé
+Nadège,50000,annulé
+Ibrahim,1000,payé
+```
+
+Crée enfin les deux fichiers suivants. **Attention, ce code contient deux bugs.** Recopie-le tel quel : tu vas les chercher.
+
+{/* ne pas exécuter : module importé par day_report.py */}
+```python title="day_file.py"
+"""Lecture du fichier de la journée."""
+
+import csv
+
+
+def read_day(path):
+    """Renvoie les transferts du fichier, un dictionnaire par ligne."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            transfers.append(row)
+    return transfers[1:]
+
+
+def keep_paid(transfers):
+    """Garde seulement les transferts payés."""
+    return [t for t in transfers if t["status"] == "payé"]
+```
+
+{/* ne pas exécuter : importe fees.py et day_file.py, lit day.csv */}
+```python title="day_report.py"
+"""Total des frais de la journée."""
+
+from day_file import keep_paid, read_day
+from fees import compute_fee
+
+
+def total_fees(transfers):
+    """Additionne les frais de chaque transfert."""
+    total = 0
+    for transfer in transfers:
+        total += compute_fee(transfer["amount"])
+    return total
+
+
+def build_total(path):
+    """Renvoie le total des frais, en FCFA, pour un fichier."""
+    transfers = read_day(path)
+    paid = keep_paid(transfers)
+    return total_fees(paid)
+
+
+if __name__ == "__main__":
+    print("Total des frais :", build_total("day.csv"), "FCFA")
+```
+
+<Exemple titre="Exemple 1 : ça casse dans un fichier juste">
+
+```bash
+python day_report.py
+```
+
+Sortie relevée le 27 décembre 2026 avec Python 3.14 (dossier adapté à Ubuntu) :
+
+```text
+Traceback (most recent call last):
+  File "/home/awa/frais-trace-erreur/day_report.py", line 23, in <module>
+    print("Total des frais :", build_total("day.csv"), "FCFA")
+                               ~~~~~~~~~~~^^^^^^^^^^^
+  File "/home/awa/frais-trace-erreur/day_report.py", line 19, in build_total
+    return total_fees(paid)
+  File "/home/awa/frais-trace-erreur/day_report.py", line 11, in total_fees
+    total += compute_fee(transfer["amount"])
+             ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/awa/frais-trace-erreur/fees.py", line 11, in compute_fee
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+       ^^^^^^^^^^^^^^^^^^^
+TypeError: '<' not supported between instances of 'str' and 'int'
+```
+
+Tu sais lire ce message de bas en haut depuis le module 0.1. Selon ta version de Python, les repères `~` et `^` peuvent être un peu différents.
+
+La dernière ligne dit que Python ne sait pas comparer un texte (`str`) et un entier (`int`). `MIN_AMOUNT` vaut 500, un entier. C'est donc `amount` qui est un texte.
+
+</Exemple>
+
+### Suivre la valeur, pas seulement la pile
+
+`compute_fee` attend un nombre, et elle a reçu un texte. Quand une fonction reçoit une valeur interdite, le bug n'est pas chez elle : il est **du côté de l'appel**[^lippert-debug]. La mauvaise valeur a pu traverser plusieurs fonctions justes avant de faire planter le programme[^mit-debugging].
+
+Pense à un sac de riz mal pesé au dépôt. Le chauffeur le transporte, le grossiste le revend, et la cliente découvre l'erreur. La cliente n'a rien fait de mal : il faut remonter jusqu'à la balance. L'image a une limite. Un sac garde souvent une étiquette avec son origine. Une valeur Python ne dit pas d'où elle vient : c'est à toi de la suivre dans le code.
+
+Remonte donc `amount`, en posant la même question à chaque étape : **qui m'a donné cette valeur ?**
+
+- **Étape 5.** `compute_fee` la reçoit de `total_fees`, qui la lit dans `transfer["amount"]`.
+- **Étape 4.** `total_fees` reçoit la liste `paid`, fabriquée par `keep_paid`.
+- **Étape 3.** `keep_paid` trie les transferts, mais ne change aucun montant. Elle les reçoit de `read_day`.
+- **Étape 2.** `read_day` crée les dictionnaires, à partir du fichier. La valeur **naît** ici.
+- **Étape 1.** `day.csv` ne contient que du texte, comme tout fichier CSV.
+
+![Schéma du trajet d'un montant, de haut en bas. 1, day.csv contient du texte. 2, read_day oublie de convertir le montant : le bug est ici. 3, keep_paid le laisse passer. 4, total_fees le transmet. 5, compute_fee le compare à 500 : ça casse ici. Les étapes 2 et 3, en pointillés, sont absentes du traceback. Les étapes 4 et 5, en trait plein, y sont. À droite, une flèche remonte de 5 à 2 : c'est le sens de l'enquête.](./assets/trace-erreur-schema.svg)
+
+Le module `csv` ne convertit rien tout seul : il donne ici des textes[^python-csv]. `read_day` aurait dû convertir le montant. Voilà le premier bug.
+
+Pour juger une fonction, compare ce qu'elle reçoit et ce qu'elle rend :
+
+- elle reçoit une valeur mauvaise et la transmet : remonte encore ;
+- elle reçoit une valeur juste et rend une valeur mauvaise : le bug est chez elle ;
+- la valeur est déjà fausse dans le fichier, par exemple `2000` au lieu de `20000`. Le code est juste : corrige la donnée.
+
+Ici, le fichier est normal, et `read_day` rend du texte là où il faut un nombre. C'est donc elle qu'il faut corriger.
+
+Relis maintenant le traceback : `read_day` n'y apparaît **nulle part**. Pourquoi ? La pile d'appels contient seulement les fonctions en cours. Au moment du plantage, `read_day` avait déjà fini son travail et rendu sa liste. La fonction coupable peut donc être absente du message.
+
+Le traceback te donne alors un point de départ. Ensuite, tu lis le code. Dans `build_total`, juste au-dessus de la ligne signalée, tu trouves les deux appels déjà terminés.
+
+<Exemple titre="Exemple 2 : ça casse dans une bibliothèque">
+
+Ne corrige rien encore. Mireille veut aussi le montant moyen de tous les transferts, même annulés. `fmean`, de la bibliothèque standard, calcule une moyenne à virgule[^python-statistics].
+
+{/* ne pas exécuter : importe day_file.py, lit day.csv */}
+```python title="day_average.py"
+"""Montant moyen des transferts de la journée."""
+
+from statistics import fmean
+
+from day_file import read_day
+
+amounts = [t["amount"] for t in read_day("day.csv")]
+print("Montant moyen :", fmean(amounts), "FCFA")
+```
+
+Lance `python day_average.py`. Sortie relevée le 27 décembre 2026 (dossiers adaptés à Ubuntu) :
+
+```text
+Traceback (most recent call last):
+  File "/home/awa/frais-trace-erreur/day_average.py", line 8, in <module>
+    print("Montant moyen :", fmean(amounts), "FCFA")
+                             ~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/statistics.py", line 201, in fmean
+    total = fsum(data)
+TypeError: must be real number, not str
+```
+
+Chez toi, le chemin et le numéro de ligne de `statistics.py` peuvent être différents.
+
+La dernière frame montre un fichier que tu n'as pas écrit. Le code d'une bibliothèque est sans doute plus fiable que le tien[^mit-debugging]. Remonte donc jusqu'à la première frame **de ton dossier** : `day_average.py`, ligne 8. Puis reprends la question : d'où vient `amounts` ? De `read_day`, encore.
+
+</Exemple>
+
+Pour reconnaître ton code, regarde le chemin. S'il contient `/lib/python3…` ou `site-packages`, c'est une bibliothèque. S'il contient le nom de ton dossier de travail, c'est à toi. Les paquets de ton `.venv` sont aussi dans `site-packages` : ce n'est pas ton code.
+
+### Le même traceback vu par pytest
+
+Crée le test du total. Le résultat attendu se calcule à la main : 220 + 77 + 50 = 347.
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_day_report.py"
+from day_report import build_total
+
+
+def test_build_total():
+    assert build_total("day.csv") == 347
+```
+
+Lance `python -m pytest`. Voici la fin du rapport, un extrait relevé le 27 décembre 2026 :
+
+```text
+day_report.py:11: in total_fees
+    total += compute_fee(transfer["amount"])
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+amount = '7000'
+
+    def compute_fee(amount):
+        """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+>       if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+           ^^^^^^^^^^^^^^^^^^^
+E       TypeError: '<' not supported between instances of 'str' and 'int'
+
+fees.py:11: TypeError
+```
+
+L'ordre est le même : l'appel le plus récent est en bas. Une ligne en plus est précieuse : `amount = '7000'`. C'est la valeur reçue par la fonction. Les guillemets prouvent que c'est du texte.
+
+Un détail est étrange. Le premier transfert du fichier est celui de Brice, 20 000 FCFA. Pourquoi `compute_fee` reçoit-elle d'abord 7 000 ? Note cette question, elle va servir.
+
+### Corriger là où la valeur naît
+
+Dans `day_file.py`, remplace la fonction `read_day` entière. Une seule ligne est nouvelle, celle avec `int`.
+
+{/* ne pas exécuter : fonction de day_file.py */}
+```python title="day_file.py (fonction read_day)"
+def read_day(path):
+    """Renvoie les transferts du fichier, un dictionnaire par ligne."""
+    transfers = []
+    with open(path, encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file):
+            row["amount"] = int(row["amount"])
+            transfers.append(row)
+    return transfers[1:]
+```
+
+`python day_average.py` ne plante plus. `python day_report.py` non plus, et il affiche (sortie relevée le 27 décembre 2026) :
+
+```text
+Total des frais : 127 FCFA
+```
+
+Or tu attends 347. Le plantage cachait un second bug.
+
+### Quand il n'y a pas de traceback
+
+Un résultat faux est plus difficile qu'un plantage : Python ne signale rien. Relance `python -m pytest` : tu lis `assert 127 == 347`, sans aucune trace de `read_day` ni de `keep_paid`.
+
+Il te reste le trajet du schéma. Affiche la valeur à une **frontière** : l'endroit où une fonction finit et donne son résultat à la suivante. Choisis d'abord une frontière vers le **milieu** du trajet[^mit-debugging] :
+
+- la valeur y est déjà fausse : le bug est **avant** ;
+- la valeur y est juste : le bug est **après**.
+
+Chaque contrôle élimine ainsi une partie du code. Sur un trajet de huit étapes, il en reste quatre, puis deux, puis une. Trois contrôles suffisent, au lieu de huit.
+
+<Exemple titre="Exemple 3 : deux contrôles pour trouver le second bug">
+
+Le milieu se trouve après `keep_paid`. Avant de lancer, écris ce que tu attends : trois transferts payés. Dans `day_report.py`, remplace `build_total` :
+
+{/* ne pas exécuter : fonction de day_report.py */}
+```python title="day_report.py (fonction build_total)"
+def build_total(path):
+    """Renvoie le total des frais, en FCFA, pour un fichier."""
+    transfers = read_day(path)
+    paid = keep_paid(transfers)
+    print(f"{len(paid)=}")
+    return total_fees(paid)
+```
+
+L'écriture `{…=}` vient du module 0.1 : elle affiche l'expression, puis sa valeur. Lance `python day_report.py` (sortie relevée le 27 décembre 2026) :
+
+```text
+len(paid)=2
+Total des frais : 127 FCFA
+```
+
+Deux au lieu de trois : la valeur est déjà fausse. Le bug est donc avant, dans `read_day` ou `keep_paid`. Inutile de relire `total_fees` pour l'instant. Avec pytest, tu retrouves ces lignes sous `Captured stdout call`, vu en leçon 2.3, tant que le test échoue.
+
+Contrôle maintenant la frontière entre ces deux fonctions. Tu attends quatre transferts, et Brice en premier. Efface le `print` et place ces deux lignes juste sous `transfers = read_day(path)` :
+
+{/* ne pas exécuter : deux lignes à placer dans build_total */}
+```python
+    print(f"{len(transfers)=}")
+    print(f"{transfers[0]=}")
+```
+
+```text
+len(transfers)=3
+transfers[0]={'client': 'Fanta', 'amount': 7000, 'status': 'payé'}
+```
+
+C'est un extrait relevé le même jour. La troisième ligne affichée est toujours le total de 127. Le transfert de Brice manque dès la sortie de `read_day`. Voilà la réponse à ta question sur les 7 000.
+
+Dans cette fonction, `transfers[1:]` retire le premier élément. L'auteur voulait sans doute sauter les titres des colonnes. Mais `csv.DictReader` les a déjà mis à part. Dans `day_file.py`, remplace la dernière ligne de `read_day` par `return transfers`.
+
+Efface les deux `print`, puis lance `python day_report.py` : tu lis `Total des frais : 347 FCFA`. `python -m pytest` affiche `1 passed`.
+
+</Exemple>
+
+<Erreur titre="J'ai réparé là où ça casse, et ça casse ailleurs">
+
+**Symptôme :** au premier plantage, tu ajoutes `amount = int(amount)` au début de `compute_fee`. `day_report.py` ne plante plus, mais `day_average.py` affiche toujours `TypeError: must be real number, not str`.
+
+**Cause :** la valeur est encore du texte à la sortie de `read_day`. Tu as protégé une seule des fonctions qui s'en servent.
+
+**Correction :** retire cette ligne et convertis dans `read_day`. Avant de corriger, demande-toi : « La valeur est-elle déjà mauvaise en arrivant ici ? » Si oui, remonte encore.
+
+</Erreur>
+
+<Erreur titre="Un print de contrôle est resté dans le programme">
+
+**Symptôme :** le guichet voit `len(paid)=3` au-dessus du total.
+
+**Cause :** un `print` de contrôle modifie le programme, et il faut penser à l'enlever[^mit-debugging].
+
+**Correction :** avant ton commit, cherche cette écriture dans tes fichiers :
+
+```bash
+grep -n "=}" *.py
+```
+
+`grep` affiche le fichier et la ligne de chaque oubli. S'il n'affiche rien, aucun contrôle de cette forme ne reste. Un `print` écrit autrement lui échappe : dans un projet Git, relis aussi `git diff`.
+
+</Erreur>
+
+<MiniExercice id="trace-erreur-1">
+
+Ce programme contient un bug. Crée `label.py` et lance `python label.py`.
+
+```python title="label.py"
+"""Étiquette d'une agence, à partir d'une ligne « code;ville »."""
+
+
+def read_city(line):
+    """Renvoie la ville écrite après le point-virgule."""
+    city = line.split(";")[1].strip()
+
+
+def build_label(city):
+    """Renvoie la ville en majuscules."""
+    return "AGENCE " + city.upper()
+
+
+print(build_label(read_city("A2;Maroua")))
+```
+
+```text
+AttributeError: 'NoneType' object has no attribute 'upper'
+```
+
+1. Dans quelle fonction le programme casse-t-il ?
+2. Quelle fonction contient le bug ? Pourquoi est-elle absente du traceback ?
+3. Corrige-la.
+
+<Solution>
+
+1. Il casse dans `build_label`, sur `city.upper()`. `city` vaut `None`.
+2. Le bug est dans `read_city`. Elle calcule la ville, mais n'a pas de `return` : elle renvoie donc `None`. Elle avait déjà fini quand `build_label` a planté, donc elle n'est plus dans la pile.
+3. Ajoute `return city` à la fin de `read_city`. Le programme affiche `AGENCE MAROUA`.
+
+Écrire `if city is None` dans `build_label` cacherait le problème : l'étiquette n'aurait toujours pas de ville.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="trace-erreur-2">
+
+Une prime, inventée, récompense les gros transferts. Chaque transfert de 10 000 FCFA ou plus rapporte 5 FCFA par tranche entière de 1 000 FCFA. Pour ces quatre montants, la bonne réponse est 60 + 225 + 50 = 335. Ce programme contient un bug :
+
+```python title="bonus.py"
+"""Prime sur les gros transferts (règle inventée)."""
+
+
+def parse_amounts(text):
+    """Renvoie les montants écrits dans text."""
+    return [int(word) for word in text.split()]
+
+
+def keep_large(amounts):
+    """Garde les montants de 10 000 FCFA ou plus."""
+    return [amount for amount in amounts if amount >= 10_000]
+
+
+def compute_bonuses(amounts):
+    """Renvoie la prime de chaque montant."""
+    return [amount // 10_000 * 5 for amount in amounts]
+
+
+amounts = parse_amounts("12000 3000 45000 10000")
+large = keep_large(amounts)
+bonuses = compute_bonuses(large)
+print("Prime :", sum(bonuses), "FCFA")
+```
+
+```text
+Prime : 30 FCFA
+```
+
+Ne corrige pas tout de suite. Place un premier contrôle après `keep_large`. Note ce que tu attends, lance, puis décide où placer le suivant.
+
+<Solution>
+
+Sous `large = keep_large(amounts)`, ajoute `print(f"{large=}")`. Tu attends les trois gros montants. Au-dessus de la prime, tu lis :
+
+```text
+large=[12000, 45000, 10000]
+```
+
+C'est juste : le bug est **après**. Laisse donc `parse_amounts` et `keep_large` tranquilles. Sous `bonuses = compute_bonuses(large)`, ajoute `print(f"{bonuses=}")`. Tu attends `[60, 225, 50]` :
+
+```text
+bonuses=[5, 20, 5]
+```
+
+L'entrée est juste et la sortie est fausse : le bug est dans `compute_bonuses`. Elle compte les tranches de 10 000 au lieu de 1 000. Remplace `10_000` par `1_000` dans cette fonction, puis efface les deux `print`. Le programme affiche `Prime : 335 FCFA`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Le traceback montre où le programme casse. Le bug est là où la mauvaise valeur naît.
+- Une fonction déjà terminée est absente du traceback, même si le bug est chez elle.
+- Si ça casse dans une bibliothèque, remonte jusqu'à la première frame de ton dossier.
+- Sans traceback, affiche la valeur à une frontière, vers le milieu du trajet, puis garde la bonne moitié.
+- Corrige à la source, puis efface tes `print` de contrôle.
+
+</Notion>
+
+[^lippert-debug]: Eric Lippert, [« How to debug small programs »](https://ericlippert.com/2014/03/05/how-to-debug-small-programs/) (anglais), consultée le 27 décembre 2026.
+[^mit-debugging]: MIT, cours 6.031, [« Reading 13: Debugging »](https://web.mit.edu/6.031/www/sp22/classes/13-debugging/) (anglais), consultée le 27 décembre 2026.
+[^python-csv]: Python Software Foundation, [« csv — CSV File Reading and Writing »](https://docs.python.org/3.14/library/csv.html) (anglais), consultée le 27 décembre 2026.
+[^python-statistics]: Python Software Foundation, [« statistics — Mathematical statistics functions »](https://docs.python.org/3.14/library/statistics.html) (anglais), consultée le 27 décembre 2026.

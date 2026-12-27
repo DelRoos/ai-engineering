@@ -173,7 +173,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | couverture des branches (la) | B | *branch coverage* | Mesure qui compte aussi les chemins possibles après chaque condition (`if` vrai, `if` faux), et pas seulement les lignes. Rien à voir avec une branche Git | — | 0.3 |
 | coverage (la) | A | couverture de tests, *test coverage*, *code coverage* | Part du code exécutée pendant les tests, en pourcentage ; elle montre les lignes oubliées, sans prouver que le résultat des autres est juste | « keu-veu-ridj » | 0.3 |
 | `dataclass` (la) | A | classe de données, *data class* | Classe décorée avec `@dataclass` qui génère automatiquement `__init__()`, `__repr__()` et `__eq__()` à partir de ses champs typés | « da-ta-klass » | 0.1 |
-| debug (le), débugger | A | débogage, déboguer | Chercher et corriger un bug. « Débugger » est le seul verbe francisé admis | « di-beug » | 0.3 |
+| débogueur (le) | B | *debugger* | Outil qui lance un programme, le met en pause où tu veux, et montre alors ses variables et sa pile d'appels | « di-beu-gueur » | 0.3 |
+| debug (le), déboguer | A | débogage, débugger | Chercher et corriger un bug. À l'oral, on entend surtout « débugger » | « di-beug » | 0.3 |
 | `Decimal` | A | — | Type du module `decimal` qui représente et calcule les nombres décimaux exactement en base 10, avec une précision réglable (28 chiffres par défaut) | « dé-si-meul » | 0.1 |
 | décorateur (le) | A | *decorator* | Fonction qui reçoit une fonction et renvoie une nouvelle fonction pour la transformer, appliquée avec la syntaxe `@decorateur` | « dé-co-ra-teur » | 0.1 |
 | def | A | — | Mot-clé Python qui introduit la définition d'une fonction (`def nom():`) | « dèf » | 0.1 |
@@ -334,6 +335,8 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | list | A | — | Type Python des listes : collection ordonnée et modifiable de valeurs entre crochets (`[1, 2, 3]`) | « list » | 0.1 |
 | liste (la) | B | *list* | Suite ordonnée de valeurs, en Python `[1, 2, 3]` | — | 0.1 |
 | `locale` (la) | A | réglage régional | Paramètre système qui fixe la langue, l'encodage et les règles de tri des caractères | « lo-kal » | 0.2 |
+| logger (le) | A | enregistreur | Objet qui reçoit les messages de log d'un module et porte son nom | « lo-gueur » | 0.3 |
+| logging (le) | A | journalisation | Module de la bibliothèque standard de Python qui écrit des messages datés et classés par niveau, à l'écran ou dans un fichier | « lo-guigne » | 0.3 |
 | logique métier (la) | B | *business logic* | Ensemble des règles, calculs et validations propres au problème traité, indépendants de l'affichage ou du stockage | — | 0.1 |
 | `LookupError` (la) | A | erreur de recherche | Exception de base dont héritent `KeyError` et `IndexError` quand une clé ou un indice est introuvable | « louk-eup-è-reur » | 0.1 |
 | marqueur (de test) (le) | B | *marker*, *mark* | Étiquette `@pytest.mark.nom` posée au-dessus d'un test, qui dit à pytest comment le traiter ou sert à le choisir avec `-m`. À ne pas confondre avec un marqueur de conflit de Git | — | 0.3 |
@@ -370,6 +373,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | `name mangling` (le) | A | altération de nom | Mécanisme Python qui réécrit dans une classe tout identifiant commençant par au moins deux tirets bas (`__nom`, sans deux tirets bas à la fin) en `_NomClasse__nom` pour éviter les collisions avec des sous-classes | « nèïm man-gling » | 0.1 |
 | NameError (la) | A | erreur de nom | Erreur que Python lève quand il ne connaît pas un nom, par exemple un texte sans guillemets | « neïm-è-reur » | 0.1 |
 | namedtuple (le) | A | n-uplet nommé | Fonction de `collections` qui crée un type de tuple immuable dont chaque position est accessible par un nom d'attribut (`sale.price`) en plus de son indice | « nèïmd-tiou-peul » | 0.1 |
+| niveau de log (le) | B | *log level* | Importance d'un message de log : `DEBUG`, `INFO`, `WARNING`, `ERROR` ou `CRITICAL` | — | 0.3 |
 | None | A | — | Constante intégrée et mot-clé de Python représentant l'absence de valeur | « nonne » | 0.1 |
 | NoneType | A | — | Type unique dont `None` est la seule instance | « nonne-taïp » | 0.1 |
 | `null` | A | valeur nulle | Valeur JSON qui représente l'absence de donnée, renvoyée par `jq` quand une clé est absente | « neul » | 0.2 |
@@ -396,12 +400,14 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | paramètre seulement positionnel (le) | B | *positional-only parameter* | Paramètre placé avant `/` dans une définition `def`, qui ne peut être passé que par position et jamais par nom à l'appel | — | 0.1 |
 | `parametrize` | A | paramétrer un test | Décorateur de pytest (`@pytest.mark.parametrize`) qui lance une même fonction de test une fois par ligne d'un tableau de valeurs, avec un résultat par ligne | « pa-ra-mé-traïz » | 0.3 |
 | pas (le) | B | *step* | Écart entier ajouté à chaque étape d'un `range` pour passer d'un nombre au suivant (`1` par défaut) | — | 0.1 |
+| pas à pas (le) | B | *step*, *stepping* | Façon d'avancer dans un programme en pause, une ligne à la fois | « stèp » | 0.3 |
 | pass (le) | A | — | Mot-clé Python qui forme une opération nulle : il satisfait la syntaxe d'un bloc sans rien exécuter | « pass » | 0.1 |
 | passphrase (la) | A | phrase secrète | Mot de passe, parfois fait de plusieurs mots, qui sert à chiffrer la clé privée SSH sur le disque ; perdue, elle ne se récupère pas | « pass-fréïz » | 0.2 |
 | path-like | A | objet chemin | Objet accepté comme chemin par `os` et `shutil` (chaîne `str`, `bytes` ou `pathlib.Path`) | « pass-laïk » | 0.1 |
 | pathspec (le) | A | motif de chemin | Motif qui limite les chemins traités par une commande Git (`git add`, `git grep`, `git diff`), souvent placé après `--` : un dossier (`pages/`) ou un motif avec jokers (`'*.md'`), dont le `*` traverse les dossiers | « pass-spèk » | 0.2 |
 | `pattern space` (le) | A | espace de motif | Mémoire temporaire où `sed` place la ligne en cours de lecture pour y appliquer ses commandes | « pa-teurne spèss » | 0.2 |
 | pattern matching (le) | A | filtrage par motif | Mécanisme qui compare une valeur à une suite de motifs (`match` / `case`) et peut en extraire des parties | « pa-teurne ma-tching » | 0.1 |
+| pdb | A | *Python debugger* | Débogueur livré avec Python, qui se commande au clavier dans le terminal | « pi-di-bi » | 0.3 |
 | PEP 8 | A | — | Guide de style officiel du code Python (espaces, noms, commentaires, lisibilité) | « pèp huit » | 0.1 |
 | `PermissionError` (la) | A | erreur de permission | Exception (sous-classe d'`OSError`) levée lorsqu'une opération échoue faute de droits d'accès suffisants (par exemple sur un fichier ou dossier) | « peur-mi-cheune-è-reur » | 0.1 |
 | personal access token (le) | A | PAT | Long code créé par GitHub, à coller à la place du mot de passe quand Git le demande en HTTPS ; à ne pas confondre avec le token d'un LLM | « peur-so-nal ak-sès to-keun » | 0.2 |
@@ -412,9 +418,12 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | pip | A | — | Gestionnaire de packages de Python : il télécharge les bibliothèques ; venv l'installe dans chaque environnement virtuel | « pip » | 0.0 |
 | pipe (le) | A | tube | Opérateur `\|` qui branche la sortie standard (`stdout`) d'une commande sur l'entrée standard (`stdin`) de la suivante | « païp » | 0.2 |
 | placeholder (le) | A | espace réservé | Élément provisoire (`pass`) placé dans un bloc en attendant d'y écrire le vrai code | « plèïss-hôl-deur » | 0.1 |
+| point d'arrêt (le) | B | *breakpoint* | Marque posée sur une ligne : le débogueur met le programme en pause juste avant de l'exécuter | « brèk-poïnt » | 0.3 |
+| point d'arrêt conditionnel (le) | B | *conditional breakpoint* | Point d'arrêt qui ne met en pause que si une condition est vraie | — | 0.3 |
 | point d'entrée (le) | B | *entry point* | Module ou fonction par lequel démarre l'exécution d'un programme | — | 0.1 |
 | polymorphisme (le) | B | *polymorphism* | Capacité d'appeler une même méthode sur des objets de classes différentes, chacun exécutant le comportement propre à sa classe | — | 0.1 |
 | portée (la) | B | *scope* | Zone textuelle d'un programme Python où un espace de nommage est directement accessible sans préfixe | — | 0.1 |
+| post-mortem (le) | A | débogage post-mortem | Examen d'un programme juste après son plantage, à l'endroit de l'erreur, avec les valeurs du moment | « post-mor-tèm » | 0.3 |
 | `pre-commit` (le) | A | hook pre-commit | Outil qui exécute automatiquement des vérifications (linter, formatter) avant chaque commit Git, configuré dans `.pre-commit-config.yaml` | « pri-ko-mit » | 0.1 |
 | prédicat (le) | B | *predicate* | Fonction d'un seul argument qui renvoie un booléen (`True` ou `False`) pour tester une condition, par exemple avec `filter()` | — | 0.1 |
 | préfixe (le) | B | *prefix* | Morceau de texte placé tout au début d'une chaîne de caractères | — | 0.1 |
@@ -461,10 +470,12 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | release (la) | A | version publiée | Version stable d'un projet livrée ou rendue publique, souvent marquée par un tag annoté | « ri-liz » | 0.2 |
 | remote (le) | A | dépôt distant | Nom court (`origin` en général) associé à l'URL d'un autre dépôt, vers lequel tu pousses (`git push`) et depuis lequel tu tires (`git pull`) ; `git remote -v` les affiche | « ri-mote » | 0.2 |
 | REPL (le) | A | *Read-Eval-Print Loop*, mode interactif | Boucle interactive qui lit une instruction, l'évalue, affiche le résultat puis recommence | « ré-peul » | 0.1 |
+| reproduire un bug | B | *to reproduce*, « repro » | Trouver des gestes précis qui font apparaître le bug à chaque fois | — | 0.3 |
 | `requirements.txt` (le) | A | — | Fichier texte (UTF-8 par défaut) qui liste les packages et contraintes de version à installer avec `pip install -r` | « ri-kouaï-eur-ments-point-té-iks-té » | 0.1 |
 | responsabilité unique (la) | B | *single responsibility* | Principe selon lequel chaque classe ou fonction n'a qu'un seul rôle clair et une seule raison de changer | — | 0.1 |
 | return (le) | A | — | Mot-clé Python qui évalue une expression, quitte immédiatement la fonction en cours et transmet la valeur obtenue au code appelant | « ri-teurne » | 0.1 |
 | revert (le) | A | annulation par commit inverse | Commande Git (`git revert`) qui annule un commit passé en créant un nouveau commit inverse, sans réécrire l'historique | « ri-veurt » | 0.2 |
+| rubber duck debugging (le) | A | méthode du canard en plastique | Expliquer son code ligne par ligne, à voix haute, à un objet ou à une personne, pour trouver l'endroit qui ne va pas | « reu-beur dok » | 0.3 |
 | ruff | A | — | Linter Python rapide qui repère les erreurs de style et les règles enfreintes (`ruff check`) | « reuf » | 0.0 |
 | runner (le) | A | exécuteur | Machine qui exécute les jobs d'un workflow ; GitHub en prête une neuve à chaque job | « reu-neur » | 0.2 |
 | RuntimeError (la) | A | erreur d'exécution | Exception levée par Python quand une erreur survient pendant l'exécution d'une opération impossible, par exemple modifier la taille d'un dictionnaire pendant son parcours | « reune-taïm-è-reur » | 0.1 |
@@ -678,7 +689,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | frontend (le) | A | — | Partie d'une application que voit l'utilisateur | « fronte-ènd » | 4.2 |
 | gestionnaire (le) | B | *handler* | Code du serveur qui traite une requête et construit la réponse | « an-dleur » | 4.2 |
 | localhost (le) | A | boucle locale, `127.0.0.1` | Nom qui désigne ta propre machine ; un serveur qui y écoute n'est joignable que depuis elle | « lo-keul-host » | 4.2 |
-| log (le) | A | journal | Message enregistré par un programme pour garder la trace de ce qu'il fait | — | 4.7 |
+| log (le) | A | journal | Message enregistré par un programme pour garder la trace de ce qu'il fait | — | 0.3 |
 | monitoring (le) | A | supervision | Surveillance continue d'un service en production | « mo-ni-to-ring » | 4.7 |
 | port (le) | B | *port* | Numéro qui distingue les programmes réseau d'une même machine (80, 443, 8000) | — | 4.2 |
 | sans état | B | *stateless* | Se dit d'un protocole où chaque requête se comprend seule, sans la précédente (HTTP) | « stéte-lèss » | 4.2 |
