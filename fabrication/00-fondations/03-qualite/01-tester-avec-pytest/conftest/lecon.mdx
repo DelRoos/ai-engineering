@@ -1,0 +1,382 @@
+<Notion id="conftest" titre="Partager des fixtures : conftest.py">
+
+À Yaoundé, Mireille teste maintenant l'historique du guichet. Un fichier vérifie le total des frais, un autre vérifie les annulations. Les deux ont besoin des trois mêmes transferts. Elle a donc copié la même fixture en tête des deux fichiers.
+
+Un mois plus tard, elle change le montant de Fanta dans le premier fichier. Elle oublie le second. Les deux fichiers parlent maintenant de deux matinées différentes, et rien ne le signale. Avec dix fichiers, il y aurait dix copies à garder pareilles.
+
+Rappel de la leçon précédente : une fixture est une fonction marquée `@pytest.fixture`, qui prépare les données d'un test. Le test la demande en écrivant son nom comme paramètre. Il reste une question : où l'écrire une seule fois pour que tous les fichiers la voient ?
+
+### Prépare le projet avec un dossier `tests/`
+
+Jusqu'ici, le code et les tests étaient mélangés dans un seul dossier. Les ranger à part est souvent une bonne idée[^pytest-pratiques]. Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-conftest
+cd ~/frais-conftest
+mkdir tests
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Regarde bien le titre de chaque bloc de code : il donne l'emplacement du fichier. `tests/conftest.py` se crée **dans** le dossier `tests`. Un nom seul, comme `fees.py`, va à la racine du projet, directement dans `frais-conftest`.
+
+Crée d'abord deux fichiers de code à la racine. `fees.py` est le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+{/* ne pas exécuter : importe fees.py, absent quand le bloc tourne seul */}
+
+```python title="history.py"
+"""Historique des transferts d'un guichet."""
+
+from fees import compute_fee
+
+
+def total_fees(transfers):
+    """Renvoie la somme des frais des transferts."""
+    return sum(compute_fee(transfer["amount"]) for transfer in transfers)
+
+
+def cancel_transfer(transfers, client):
+    """Retire de la liste les transferts du client."""
+    transfers[:] = [t for t in transfers if t["client"] != client]
+```
+
+Retiens un détail pour plus tard : `transfers[:] = …` remplace le contenu de la liste reçue. Cette fonction modifie donc la liste du test, elle n'en crée pas une autre.
+
+### Un fichier que pytest ouvre tout seul
+
+La solution tient dans un nom de fichier. Une fixture écrite dans un fichier **`conftest.py`** est disponible pour tous les tests du dossier où il se trouve. Aucun `import` n'est nécessaire : pytest découvre ce fichier lui-même[^pytest-fixtures-ref].
+
+Pourquoi ça marche sans import ? Un test ne va pas chercher sa fixture. Il donne seulement un nom, `transfers`, et c'est pytest qui cherche. Pour chaque test, la recherche suit cet ordre :
+
+1. pytest regarde dans le fichier du test.
+2. S'il ne trouve pas, il regarde dans le `conftest.py` du même dossier.
+3. S'il ne trouve toujours pas, il remonte au `conftest.py` du dossier parent, et ainsi de suite, de dossier en dossier.
+
+Il s'arrête à la première fixture trouvée. Il remonte, mais ne descend jamais dans un sous-dossier[^pytest-fixtures-ref].
+
+![Schéma de deux boîtes emboîtées. La grande boîte, tests/, contient conftest.py, avec une fixture transfers de trois transferts, et test_total.py. La petite boîte, tests/limits/, contient un autre conftest.py, avec une fixture transfers de deux transferts, et test_limits.py. Les numéros suivent la recherche. 1 : le fichier de tests lui-même. 2 : une flèche pleine va de ce fichier au conftest.py de sa boîte. 3 : une flèche en pointillés remonte du petit conftest.py vers le grand. pytest passe au numéro suivant seulement si le nom manque.](./assets/conftest-schema.svg)
+
+Pense à une agence avec un tableau d'affichage dans le hall et un autre dans chaque bureau. Un employé lit d'abord le tableau de son bureau. S'il n'y trouve pas l'information, il va dans le hall. Mais personne, dans le hall, ne lit le tableau d'un bureau fermé. L'image a une limite : au mur, tout le monde lit la même feuille. Une fixture normale, elle, redonne une feuille neuve à chaque test.
+
+<Exemple titre="Exemple 1 : une seule copie pour deux fichiers">
+
+Mireille déplace la fixture dans `tests/conftest.py`. Crée ce fichier dans le dossier `tests` :
+
+{/* ne pas exécuter : fichier de fixtures, lu par pytest */}
+
+```python title="tests/conftest.py"
+"""Fixtures partagées par tous les tests du dossier."""
+
+import pytest
+
+
+@pytest.fixture
+def transfers():
+    """Trois transferts de la matinée."""
+    return [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Fanta", "amount": 7_000},
+        {"client": "Salif", "amount": 1_000},
+    ]
+```
+
+Les deux fichiers de tests n'ont plus de copie. Ils n'importent que la fonction à tester :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_total.py"
+from history import total_fees
+
+
+def test_total(transfers):
+    # 220 + 77 + 50
+    assert total_fees(transfers) == 347
+
+
+def test_total_first_two(transfers):
+    # 220 + 77
+    assert total_fees(transfers[:2]) == 297
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_cancel.py"
+from history import cancel_transfer
+
+
+def test_cancel_client(transfers):
+    cancel_transfer(transfers, "Brice")
+    assert len(transfers) == 2
+
+
+def test_cancel_unknown_client(transfers):
+    cancel_transfer(transfers, "Moussa")
+    assert len(transfers) == 3
+```
+
+Reste dans `~/frais-conftest` et lance tout :
+
+```bash
+python -m pytest
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 4 items
+
+tests/test_cancel.py ..                                                  [ 50%]
+tests/test_total.py ..                                                   [100%]
+
+============================== 4 passed in 0.03s ===============================
+```
+
+Les quatre tests ont reçu `transfers`, sans aucune ligne `import` pour elle. Le premier test retire Brice, et le deuxième retrouve pourtant trois transferts. Chaque test a bien reçu une liste neuve.
+
+</Exemple>
+
+<Attention>
+
+Lance toujours la commande depuis la racine du projet, pas depuis `tests/`. `python -m pytest` ajoute le dossier courant aux endroits où Python cherche les modules[^pytest-imports]. C'est ainsi que les tests trouvent `history.py`. Depuis `tests/`, ou avec `pytest` seul, tu verrais `ModuleNotFoundError: No module named 'history'`. Reviens alors à la racine de ton projet, par exemple avec `cd ~/frais-conftest`, et reprends la forme longue.
+
+</Attention>
+
+### Un `conftest.py` par dossier
+
+Toutes les données ne conviennent pas à tous les tests. Chaque dossier peut donc avoir son propre `conftest.py`, qui s'ajoute à celui du dossier parent[^pytest-fixtures-ref]. Et si le même nom existe dans les deux ? Le plus proche du test gagne, puisque pytest s'arrête au premier trouvé. On dit que la fixture du sous-dossier redéfinit celle du parent.
+
+<Exemple titre="Exemple 2 : d'autres transferts pour un sous-dossier">
+
+Mireille veut un groupe de tests sur les montants extrêmes de la grille. Elle garde le nom `transfers`, mais avec d'autres données. Crée le sous-dossier avec `mkdir tests/limits`, puis ces deux fichiers :
+
+{/* ne pas exécuter : fichier de fixtures, lu par pytest */}
+
+```python title="tests/limits/conftest.py"
+"""Fixtures des tests sur les montants extrêmes."""
+
+import pytest
+
+
+@pytest.fixture
+def transfers():
+    """Deux transferts aux limites de la grille."""
+    return [
+        {"client": "Nadia", "amount": 500},
+        {"client": "Koffi", "amount": 500_000},
+    ]
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/limits/test_limits.py"
+from history import total_fees
+
+
+def test_total_at_limits(transfers):
+    # 50 + 5 500
+    assert total_fees(transfers) == 5_550
+```
+
+Lance `python -m pytest -v` depuis la racine. Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 5 items
+
+tests/limits/test_limits.py::test_total_at_limits PASSED                 [ 20%]
+tests/test_cancel.py::test_cancel_client PASSED                          [ 40%]
+tests/test_cancel.py::test_cancel_unknown_client PASSED                  [ 60%]
+tests/test_total.py::test_total PASSED                                   [ 80%]
+tests/test_total.py::test_total_first_two PASSED                         [100%]
+
+============================== 5 passed in 0.05s ===============================
+```
+
+Le même nom donne 5 550 FCFA de frais dans `limits/`, et 347 au-dessus. Les anciens tests n'ont pas changé : ils ne voient pas le sous-dossier.
+
+</Exemple>
+
+Où ranger une nouvelle fixture ? Si un seul fichier s'en sert, laisse-la dans ce fichier. Si plusieurs s'en servent, place-la dans le `conftest.py` du dossier qui les contient tous. Pas plus haut : une fixture partagée par tous change tous les tests quand tu la modifies.
+
+### Combien de temps vit la valeur : le scope
+
+Par défaut, pytest prépare la valeur pour un test, puis la jette à la fin de ce test[^pytest-fixtures]. C'est sûr, mais il refait le travail à chaque fois. Imagine une fixture qui lit un gros fichier en deux secondes. Avec cent tests, tu attendrais plus de trois minutes.
+
+Tu peux donc demander à pytest de garder la valeur plus longtemps. Cette durée de vie s'appelle le **scope d'une fixture**. Elle s'écrit entre les parenthèses du décorateur, par exemple `@pytest.fixture(scope="module")`.
+
+Dans le tableau, un module est simplement un fichier Python : ici, un fichier de tests.
+
+| Scope | La valeur est jetée à la fin… | Préparations pour les 4 tests de l'exemple 1 |
+| --- | --- | --- |
+| `"function"` (par défaut) | du test | 4 |
+| `"module"` | du dernier test du fichier | 2, une par fichier |
+| `"session"` | du lancement entier | 1 |
+
+La documentation donne aussi `"class"` et `"package"`[^pytest-fixtures] ; tu n'en as pas besoin ici. Attention au mot : la portée (*scope*) d'une variable dit où son nom est connu. Le scope d'une fixture dit combien de temps sa valeur est gardée.
+
+Garder la valeur a un prix : tous les tests reçoivent alors le même objet[^pytest-fixtures]. Si l'un le modifie, les suivants reçoivent l'objet modifié.
+
+<Exemple titre="Exemple 3 : la liste partagée qui casse les autres tests">
+
+Mireille croit gagner du temps. Dans `tests/conftest.py`, elle remplace `@pytest.fixture` par `@pytest.fixture(scope="session")`. Fais comme elle, puis lance `python -m pytest -q`. Voici la fin de la sortie relevée le 27 décembre 2026 :
+
+```text
+FAILED tests/test_cancel.py::test_cancel_unknown_client - AssertionError: ass...
+FAILED tests/test_total.py::test_total - AssertionError: assert 127 == 347
+FAILED tests/test_total.py::test_total_first_two - AssertionError: assert 127...
+3 failed, 2 passed in 0.07s
+```
+
+Le code des frais n'a pas changé. Que s'est-il passé ? `test_cancel_client` a retiré Brice de l'unique liste. Les tests suivants n'ont plus que Fanta et Salif : 77 + 50 = 127.
+
+Deux tests réussissent quand même. `test_cancel_client` a tourné en premier, sur la liste complète. `test_limits.py`, lui, utilise la fixture de son propre dossier.
+
+Lance maintenant un seul fichier :
+
+```bash
+python -m pytest -q tests/test_total.py
+```
+
+La sortie finit par `2 passed`. Les mêmes tests réussissent seuls et échouent en groupe. Ce signe est à retenir : un test dépend de ce qu'un autre a laissé.
+
+Avec `scope="module"`, un seul test échoue, `test_cancel_unknown_client`. Le fichier `test_total.py` reçoit une nouvelle liste, mais les deux tests d'annulation partagent encore la leur.
+
+Remets `@pytest.fixture` sans parenthèses et relance tout : tu retrouves `5 passed`.
+
+</Exemple>
+
+La règle est simple. Garde le scope par défaut tant que préparer la donnée est rapide. Pour choisir `"module"` ou `"session"`, il faut deux conditions. La préparation est lente, et aucun test ne modifie la valeur.
+
+<Erreur titre="fixture 'transfers' not found">
+
+**Symptôme :** Tu as écrit la fixture, mais des `E` remplacent les points. Cet `E` signale une erreur pendant la préparation, avant même le test. Lis ce cas sans le taper. Extraits relevés le 27 décembre 2026, avec un fichier nommé `confest.py` :
+
+```text
+tests/test_cancel.py EE                                                  [ 60%]
+…
+E       fixture 'transfers' not found
+>       available fixtures: cache, capfd, …
+>       use 'pytest --fixtures [testpath]' for help on them.
+```
+
+**Cause :** À part les fichiers de tests, pytest n'ouvre tout seul que les fichiers nommés exactement `conftest.py`. Ici, il manque le premier `t`, juste après `conf`, et rien ne te prévient. Autre cause possible : le `conftest.py` est dans un sous-dossier, et pytest ne descend pas.
+
+**Correction :** Si le nom est faux, renomme le fichier : `mv tests/confest.py tests/conftest.py`. Si le fichier est dans un sous-dossier, déplace la fixture dans le `conftest.py` d'un dossier qui contient le test.
+
+Pour vérifier, lance `python -m pytest --fixtures`. La fin de la liste montre une partie `fixtures defined from conftest`. Après l'exemple 2, `transfers` y est deux fois, une par `conftest.py`. Voir le nom ne suffit donc pas. Lis le chemin affiché à côté : ce `conftest.py` doit être dans le dossier du test, ou au-dessus.
+
+</Erreur>
+
+<Erreur titre="import file mismatch">
+
+**Symptôme :** Tu nommes un fichier `tests/limits/test_total.py`, alors que `tests/test_total.py` existe déjà. Extrait relevé le 27 décembre 2026 (dossier adapté à Ubuntu). Chez toi, les chemins seront différents.
+
+```text
+import file mismatch:
+imported module 'test_total' has this __file__ attribute:
+  /home/awa/frais-conftest/tests/limits/test_total.py
+which is not the same as the test file we want to collect:
+  /home/awa/frais-conftest/tests/test_total.py
+HINT: remove __pycache__ / .pyc files and/or use a unique basename for your test file modules
+```
+
+**Cause :** Sans `__init__.py` dans ces dossiers, pytest importe chaque fichier sous son nom court, ici `test_total`[^pytest-imports]. Deux fichiers ne peuvent pas porter ce même nom. Les `conftest.py` ne sont pas concernés : l'exemple 2 en a deux, et tout passe.
+
+**Correction :** Donne à chaque fichier de tests un nom unique, comme `test_limits.py`. C'est la seconde moitié du conseil `HINT` (*unique basename*). Supprimer `__pycache__` ne changerait rien ici, car les deux noms resteraient identiques.
+
+</Erreur>
+
+<MiniExercice id="conftest-1">
+
+Réponds sans terminal. Pars du projet de l'exemple 2. Tu ajoutes à la fin de `tests/limits/conftest.py` une fixture `largest_transfer`, qui renvoie le transfert de Koffi.
+
+1. Un test de `tests/test_total.py` demande `transfers`. Combien de transferts reçoit-il ?
+2. Le même test demande `largest_transfer`. Que se passe-t-il ?
+3. Tu supprimes la fixture `transfers` de `tests/limits/conftest.py`. Que reçoit `test_total_at_limits`, et réussit-il ?
+
+<Solution>
+
+1. Il en reçoit 3. pytest ne trouve rien dans le fichier du test, puis il trouve `transfers` dans `tests/conftest.py`.
+2. pytest affiche `fixture 'largest_transfer' not found`. Cette fixture est dans un sous-dossier, et la recherche ne descend pas.
+3. Il reçoit les 3 transferts du dossier parent, car pytest remonte. Le test échoue : le total vaut 347, pas 5 550. Aucun message ne parle de fixture absente, car pytest en a trouvé une.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="conftest-2">
+
+Le matin, le guichet ouvre avec un historique vide. Vérifie deux choses : le total des frais vaut 0, et annuler « Brice » laisse la liste vide.
+
+1. Crée un sous-dossier `tests/opening/`. Redéfinis `transfers` pour lui seul.
+2. Écris les deux tests dans ce sous-dossier. Choisis bien le nom du fichier.
+3. Prévois le nombre total de tests, puis lance tout.
+
+<Solution>
+
+Après `mkdir tests/opening`, crée ces deux fichiers :
+
+{/* ne pas exécuter : fichier de fixtures, lu par pytest */}
+
+```python title="tests/opening/conftest.py"
+import pytest
+
+
+@pytest.fixture
+def transfers():
+    """Aucun transfert : le guichet vient d'ouvrir."""
+    return []
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/opening/test_opening.py"
+from history import cancel_transfer, total_fees
+
+
+def test_total_at_opening(transfers):
+    assert total_fees(transfers) == 0
+
+
+def test_cancel_at_opening(transfers):
+    cancel_transfer(transfers, "Brice")
+    assert transfers == []
+```
+
+Depuis la racine, `python -m pytest` affiche `7 passed` : les cinq tests d'avant, plus deux. Le `conftest.py` du sous-dossier est le plus proche, donc ces deux tests reçoivent la liste vide. Les autres gardent leurs données. Le nom `test_opening.py` est unique : avec `test_total.py`, tu aurais eu `import file mismatch`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une fixture écrite dans `conftest.py` sert à tous les tests du dossier et de ses sous-dossiers, sans import.
+- pytest cherche dans le fichier du test, puis remonte de dossier en dossier ; le premier nom trouvé gagne.
+- Le scope dit combien de temps la valeur est gardée. Par défaut, c'est un test ; `"module"` la garde pour un fichier, `"session"` pour tout le lancement.
+- Ne partage jamais ainsi une donnée qu'un test modifie.
+- Donne un nom unique à chaque fichier de tests, et lance `python -m pytest` depuis la racine.
+
+</Notion>
+
+[^pytest-pratiques]: pytest, [« Good Integration Practices »](https://docs.pytest.org/en/9.0.x/explanation/goodpractices.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-fixtures-ref]: pytest, [« Fixtures reference »](https://docs.pytest.org/en/9.0.x/reference/fixtures.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-fixtures]: pytest, [« How to use fixtures »](https://docs.pytest.org/en/9.0.x/how-to/fixtures.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-imports]: pytest, [« pytest import mechanisms and sys.path/PYTHONPATH »](https://docs.pytest.org/en/9.0.x/explanation/pythonpath.html) (anglais), consultée le 27 décembre 2026.

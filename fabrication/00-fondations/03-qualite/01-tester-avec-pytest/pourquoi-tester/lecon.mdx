@@ -1,0 +1,324 @@
+<Notion id="pourquoi-tester" titre="Pourquoi tester : le bug qui coûte cher">
+
+À Yaoundé, un service de mobile money prend des frais sur chaque transfert. Un matin, Salif se présente au guichet avec son reçu. Il a envoyé 21 000 FCFA et a payé 232 FCFA de frais. Il a refait le calcul sur son téléphone : il trouve 231 FCFA.
+
+Mireille, la développeuse, est surprise. Avant la mise en service, elle avait vérifié son programme avec un transfert de 20 000 FCFA. Le résultat était juste. Alors, qui a raison ?
+
+La règle est écrite dans la grille de frais, **inventée pour ce cours** :
+
+- les frais sont de 1,1 % du montant, arrondis au FCFA supérieur ;
+- ils sont de 50 FCFA au minimum ;
+- un transfert va de 500 à 500 000 FCFA.
+
+Tu peux faire le calcul sans ordinateur. 1,1 %, c'est 11 FCFA par tranche de 1 000 FCFA. Pour 21 000 FCFA, on a 21 tranches : 21 × 11 = 231. Le compte est rond, il n'y a rien à arrondir. Salif a raison. Le programme contient un **bug**, c'est-à-dire une erreur dans le code.
+
+### Une vérification juste peut rassurer à tort
+
+Refais les gestes de Mireille. Ouvre ton terminal Ubuntu, active l'environnement de la formation, puis crée un dossier de travail :
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-pourquoi-tester
+cd ~/frais-pourquoi-tester
+code .
+```
+
+`code .` ouvre ce dossier dans VS Code. Crée tous les fichiers de la leçon dans ce dossier. Enregistre-les avec `Ctrl+S`, puis lance les commandes dans ce terminal, où l'environnement est activé.
+
+Si `mkdir` répond que le dossier existe déjà, choisis un autre nom, dans `mkdir` et dans `cd`.
+
+<Exemple titre="Exemple 1 : vérifier un montant à la main">
+
+Crée le fichier `fees.py`. C'est le code de Mireille, avec son bug :
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+import math
+
+MIN_FEE = 50
+RATE_PERCENT = 1.1
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    fee = math.ceil(amount * RATE_PERCENT / 100)
+    return max(MIN_FEE, fee)
+```
+
+`math.ceil` arrondit à l'entier supérieur. `max` garde le plus grand des deux nombres, donc au moins 50.
+
+Enregistre le fichier, puis lance deux vérifications. L'option `-c` exécute le code écrit entre guillemets :
+
+```bash
+python -c "from fees import compute_fee; print(compute_fee(20_000))"
+python -c "from fees import compute_fee; print(compute_fee(21_000))"
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+220
+232
+```
+
+Pour 20 000 FCFA, la règle donne 20 × 11 = 220 : c'est juste. Pour 21 000 FCFA, il faudrait 231 : c'est faux.
+
+</Exemple>
+
+D'où vient ce franc de trop ? Python garde la plupart des nombres à virgule sous une forme approchée[^python-doc-flottants]. Tu l'as vu au module 0.1, avec `0.1 + 0.2`. Ici, `21_000 * 1.1 / 100` donne `231.00000000000003`. `math.ceil` monte alors à 232.
+
+Pour 20 000 FCFA, le calcul tombe exactement sur `220.0`. Mireille a donc choisi, par hasard, un montant sans problème. Sa vérification était correcte. C'est sa conclusion qui était trop large : « 20 000 est juste » ne veut pas dire « tout est juste ».
+
+Combien de montants sont touchés ? Nous avons comparé ce code à un calcul exact, le 27 décembre 2026. Sur les 1 000 multiples de 500 entre 500 et 500 000 FCFA, **296** donnent 1 FCFA de trop. Aucun ne donne un franc de moins. Sur ces montants, chaque erreur est donc au détriment du client.
+
+Ces 296 montants sont tous des multiples de 1 000. Leurs frais exacts, comme 231, sont un nombre entier : le minuscule excès suffit à faire monter `math.ceil`. Pour 15 300 FCFA, les frais exacts sont 168,3. `math.ceil` monte de toute façon à 169, et c'est juste.
+
+### Un test : une entrée, un résultat attendu, une comparaison
+
+Regarde ce que Mireille a fait dans sa tête. Elle a choisi un montant. Elle a lu le résultat. Elle l'a comparé à ce que dit la grille. Un programme peut faire cette comparaison à sa place.
+
+C'est un **test automatique** (*automated test*). Ce petit code appelle une partie du programme, en général avec une entrée connue, puis vérifie le résultat[^swe-google-tests]. Le test unitaire, croisé au module 0.1, en est une sorte : il vérifie une seule fonction isolée. Notre test réunit trois éléments :
+
+1. **Une entrée** : le montant, par exemple 21 000.
+2. **Un résultat attendu** : 231, calculé avec la règle, sans utiliser le programme.
+3. **Une comparaison** entre le résultat obtenu et le résultat attendu.
+
+![Schéma des deux chemins d'un test. L'entrée 21 000 FCFA part à gauche vers le code compute_fee, qui donne le résultat obtenu, 232. Elle part à droite vers la règle calculée à la main, qui donne le résultat attendu, 231. Les deux résultats sont comparés : ils sont différents, le test affiche ERREUR.](./assets/pourquoi-tester-schema.svg)
+
+Le deuxième élément est le plus important. Les deux chemins du schéma doivent rester séparés : celui en pointillés n'utilise jamais le programme. Si le résultat attendu vient du programme lui-même, tu compares le programme à lui-même. Il aura toujours raison, même quand il se trompe.
+
+Pense à une commerçante du marché Mokolo. Chaque matin, elle pose sur sa balance un poids qui fait exactement 1 kg. Si la balance affiche autre chose, elle le sait avant le premier client. Le poids connu joue le rôle du résultat attendu.
+
+L'image a deux limites. Une balance peut se dérégler toute seule, alors que ton code change surtout quand quelqu'un le modifie. Et un poids de 1 kg ne dit rien d'une pesée de 30 kg.
+
+<Exemple titre="Exemple 2 : un script qui vérifie trois montants">
+
+Mireille écrit ses vérifications dans un second fichier. Crée `check_fees.py` à côté de `fees.py` :
+
+{/* ne pas exécuter : importe fees.py, écrit dans l'exemple 1 */}
+
+```python title="check_fees.py"
+"""Vérifie les frais de quelques transferts."""
+
+from fees import compute_fee
+
+# (montant, frais attendus calculés à la main avec la grille)
+cases = [
+    (20_000, 220),
+    (15_300, 169),
+    (21_000, 231),
+]
+
+for amount, expected in cases:
+    result = compute_fee(amount)
+    if result == expected:
+        print(f"OK     : {amount} -> {result}")
+    else:
+        print(f"ERREUR : {amount} -> attendu {expected}, obtenu {result}")
+```
+
+Chaque ligne de `cases` est une paire. À chaque tour, `for amount, expected in cases` range le montant dans `amount` et les frais attendus dans `expected`. Pour 15 300 FCFA, on a calculé à la main 15,3 × 11 = 168,3, donc 169.
+
+```bash
+python check_fees.py
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+OK     : 20000 -> 220
+OK     : 15300 -> 169
+ERREUR : 21000 -> attendu 231, obtenu 232
+```
+
+Le script montre le bug de Salif.
+
+</Exemple>
+
+### Pourquoi rejouer change tout
+
+Écrire ce script est plus long que de vérifier un montant à la main. Le gain vient après. Tu l'écris une fois, puis tu peux recontrôler ton code au fil des modifications[^django-tests].
+
+Une personne vérifie mal quand elle doit répéter la même tâche[^dora-tests]. Au dixième contrôle, elle peut sauter un montant ou lire trop vite. La machine, elle, ne se fatigue pas et ne s'ennuie pas[^swe-google-tests].
+
+C'est précieux, car modifier un code est risqué. Dans un système complexe, corriger un bug peut souvent en créer un autre[^swe-google-tests]. Quand une modification casse quelque chose qui marchait avant, on parle de **régression** (*regression*). En machine learning, le mot a un autre sens, que tu verras plus tard. Après une correction, on relance donc les tests pour vérifier que le reste marche encore[^ibm-regression].
+
+<Exemple titre="Exemple 3 : la correction trop rapide">
+
+Mireille est pressée. Elle se dit : « `231.00000000000003` est presque 231, il suffit d'arrondir au plus proche. » Dans `fees.py`, elle remplace `math.ceil` par `round`. Fais comme elle, sur cette seule ligne :
+
+{/* ne pas exécuter : une seule ligne extraite de fees.py */}
+
+```python title="fees.py (ligne modifiée)"
+    fee = round(amount * RATE_PERCENT / 100)
+```
+
+À la main, elle ne vérifierait sans doute que 21 000, le montant de la plainte. Elle trouverait 231 et enverrait sa correction. Relance plutôt tout le script :
+
+```bash
+python check_fees.py
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+OK     : 20000 -> 220
+ERREUR : 15300 -> attendu 169, obtenu 168
+OK     : 21000 -> 231
+```
+
+Le montant de Salif est réparé, mais celui de 15 300 FCFA est maintenant faux. `round` descend de 168,3 à 168, alors que la grille demande le franc supérieur. C'est une régression.
+
+Remets `math.ceil` à la place de `round`, enregistre, puis relance le script. Tu dois retrouver la sortie de l'exemple 2. Le bug de 21 000 est donc encore là. Tu le corrigeras pour de bon dans la leçon suivante, avec un vrai outil de test : pytest.
+
+</Exemple>
+
+### Ce qu'un test ne prouve pas
+
+Imagine le script avec une seule ligne, celle de 20 000. Il afficherait `OK`, et le bug serait toujours là. Un test ne parle que des cas qu'il essaie.
+
+L'informaticien Edsger Dijkstra l'a résumé ainsi : tester peut montrer que des bugs sont présents, jamais qu'ils sont absents[^dijkstra-notes]. Voici donc comment lire chaque résultat :
+
+- **`ERREUR`** : le code et le résultat attendu ne sont pas d'accord. Refais d'abord ton calcul à la main. S'il est juste, le bug est dans le code.
+- **`OK` partout** : aucun problème sur ces cas-là. Tu ne sais rien des autres.
+
+Faut-il alors essayer tous les montants ? Il y en a presque 500 000 ici, et il faudrait calculer chaque résultat attendu à part. Mieux vaut choisir peu de cas, mais bien les choisir. Tu apprendras cette méthode dans la leçon « Cas normaux, cas limites, cas d'erreur ».
+
+### Quand tester
+
+Plus un bug est découvert tard, plus il coûte cher[^swe-google-tests]. Sur son PC, Mireille corrige une ligne. Après la mise en service, il faut aussi retrouver les clients touchés, les rembourser et leur expliquer. Voici les bons moments pour tester :
+
+- **Quand tu écris une règle** : la grille est sous tes yeux, note tout de suite quelques résultats attendus.
+- **Après chaque modification**, même petite, et avant de partager ton code.
+- **Quand un bug est signalé** : ajoute d'abord son cas au script, et vois-le échouer. Corrige ensuite. Le cas reste dans le script, et t'avertira si le bug revient.
+
+Faut-il tout tester ? Non. Jusqu'à un certain point, regarder si le résultat semble bon suffit[^django-tests]. C'est le cas d'un petit programme que tu n'utiliseras qu'une fois. Dès que d'autres personnes dépendent du résultat, écris des tests.
+
+### Derrière chaque résultat, une personne
+
+Un franc, est-ce grave ? Pour un transfert, la somme est petite. Mais l'erreur se répète, et beaucoup de clients ne referont sans doute pas le calcul. Ils font confiance au programme. Celui qui l'écrit a donc une responsabilité envers eux.
+
+Un logiciel d'argent défectueux peut aussi faire bien plus de mal. Au Royaume-Uni, des centaines d'employés et de gérants de bureaux de poste l'ont vécu. Ils ont été accusés à tort de vol et de fraude, à cause de défauts du système informatique Horizon[^enquete-horizon].
+
+Des tests auraient-ils suffi à l'éviter ? Le résumé officiel que nous avons lu, publié en juillet 2025, ne le dit pas. L'enquête ne s'arrête pas au logiciel. Elle examine aussi la réaction de la Poste britannique, quand des gérants signalaient des manques dans leurs comptes[^enquete-horizon]. Retiens-en deux gestes : teste ton code, et prends au sérieux la personne qui te signale une erreur.
+
+<Erreur titre="Le script affiche OK, mais le client paie trop">
+
+**Symptôme :** le script affiche `OK     : 21000 -> 232`.
+
+**Cause :** le résultat attendu a été recopié depuis la sortie du programme : `(21_000, 232)`. Le test confirme alors le bug au lieu de le montrer.
+
+**Correction :** calcule le résultat attendu avec la règle, avant de lancer le programme. Ici, 21 × 11 = 231, donc `(21_000, 231)`.
+
+</Erreur>
+
+<Erreur titre="ModuleNotFoundError: No module named 'fees'">
+
+**Symptôme :** `python check_fees.py` s'arrête, et la dernière ligne est `ModuleNotFoundError: No module named 'fees'`.
+
+**Cause :** Python ne trouve pas `fees.py` à côté de `check_fees.py`. Le fichier est dans un autre dossier, ou son nom est différent (`fee.py`, `Fees.py`).
+
+**Correction :** tape `ls`. Tu dois voir `check_fees.py` et `fees.py`, écrits exactement ainsi. Déplace ou renomme le fichier fautif, puis relance.
+
+</Erreur>
+
+<MiniExercice id="pourquoi-tester-1">
+
+Vérifie d'abord que `fees.py` contient bien `math.ceil`, et non `round`. Calcule ensuite à la main, avec la grille, les frais pour 7 000, 10 000 et 1 000 FCFA. Ajoute ces trois cas à la liste `cases` de `check_fees.py`, puis lance le script. Y a-t-il de nouveaux montants faux ? Lesquels ?
+
+<Solution>
+
+Les calculs à la main :
+
+- 7 000 FCFA : 7 × 11 = 77.
+- 10 000 FCFA : 10 × 11 = 110.
+- 1 000 FCFA : 1 × 11 = 11, mais le minimum est de 50. On attend donc 50.
+
+Les trois lignes à ajouter sont `(7_000, 77),`, `(10_000, 110),` et `(1_000, 50),`. Sortie relevée le 27 décembre 2026, avec `math.ceil` dans `fees.py` :
+
+```text
+OK     : 20000 -> 220
+OK     : 15300 -> 169
+ERREUR : 21000 -> attendu 231, obtenu 232
+ERREUR : 7000 -> attendu 77, obtenu 78
+OK     : 10000 -> 110
+OK     : 1000 -> 50
+```
+
+Un seul nouveau montant est faux : 7 000. Si tu avais écrit 11 pour 1 000 FCFA, l'erreur serait dans ton calcul, pas dans le code.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pourquoi-tester-2">
+
+À la gare routière de Bouaké, Adjoua facture les bagages. La règle, inventée ici : c'est gratuit jusqu'à 20 kg **inclus**. Au-delà, le client paie 500 FCFA, plus 100 FCFA par kilo au-dessus de 20. Voici sa fonction :
+
+```python title="check_baggage.py"
+def compute_baggage_fee(weight):
+    """Renvoie le prix, en FCFA, d'un bagage de weight kg."""
+    if weight < 20:
+        return 0
+    return 500 + (weight - 20) * 100
+```
+
+Crée le fichier `check_baggage.py` et recopie cette fonction. Écris en dessous une vérification pour 12, 20 et 25 kg. Calcule d'abord les résultats attendus à la main. La fonction respecte-t-elle la règle ?
+
+<Solution>
+
+Les calculs à la main :
+
+- 12 kg : c'est gratuit, donc 0.
+- 20 kg : 20 est inclus dans la partie gratuite, donc 0.
+- 25 kg : 500 + 5 × 100 = 1 000.
+
+```python title="check_baggage.py"
+def compute_baggage_fee(weight):
+    """Renvoie le prix, en FCFA, d'un bagage de weight kg."""
+    if weight < 20:
+        return 0
+    return 500 + (weight - 20) * 100
+
+
+# (poids, prix attendu calculé à la main avec la règle)
+cases = [(12, 0), (20, 0), (25, 1_000)]
+
+for weight, expected in cases:
+    result = compute_baggage_fee(weight)
+    if result == expected:
+        print(f"OK     : {weight} kg -> {result}")
+    else:
+        print(f"ERREUR : {weight} kg -> attendu {expected}, obtenu {result}")
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+OK     : 12 kg -> 0
+ERREUR : 20 kg -> attendu 0, obtenu 500
+OK     : 25 kg -> 1000
+```
+
+La fonction ne respecte pas la règle : à 20 kg, le client paie 500 FCFA à tort. Il faut écrire `if weight <= 20:`. Relance ensuite les trois cas, pas seulement celui de 20 kg : tu dois voir trois lignes `OK`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un résultat juste pour un montant ne dit rien des autres montants.
+- Un **test automatique** contient une entrée, un résultat attendu et une comparaison.
+- Le résultat attendu se calcule avec la règle, jamais en recopiant la sortie du programme.
+- Une **régression** casse ce qui marchait avant : relance tous tes tests après chaque modification.
+- Un test peut montrer un bug. Il ne prouve pas qu'il n'y en a plus.
+
+</Notion>
+
+[^python-doc-flottants]: Python Software Foundation, [« 15. Floating-Point Arithmetic: Issues and Limitations »](https://docs.python.org/fr/3.14/tutorial/floatingpoint.html) (français, en partie en anglais), consultée le 27 décembre 2026.
+[^swe-google-tests]: Adam Bender, *Software Engineering at Google*, [« Testing Overview »](https://abseil.io/resources/swe-book/html/ch11.html) (anglais), consultée le 27 décembre 2026.
+[^django-tests]: Django Software Foundation, [« Écriture de votre première application Django, 5ème partie »](https://docs.djangoproject.com/fr/5.2/intro/tutorial05/) (français), consultée le 27 décembre 2026.
+[^dora-tests]: DORA (Google Cloud), [« Capabilities: Test automation »](https://dora.dev/capabilities/test-automation/) (anglais), consultée le 27 décembre 2026.
+[^ibm-regression]: IBM, [« What is Regression Testing? »](https://www.ibm.com/think/topics/regression-testing) (anglais), consultée le 27 décembre 2026.
+[^dijkstra-notes]: Edsger W. Dijkstra, [« Notes on Structured Programming »](https://www.informatik.uni-bremen.de/agbkb/lehre/programmiersprachen/artikel/EWD-notes-structured.pdf) (anglais), consultée le 27 décembre 2026.
+[^enquete-horizon]: Post Office Horizon IT Inquiry (Royaume-Uni), [« Summary of the Inquiry, Volume 1 of the Post Office Horizon IT Inquiry's final report »](https://www.postofficehorizoninquiry.org.uk/sites/default/files/2025-07/Post_Office_Horizon_Inquiry_Volume_1_Rapid_Read.pdf) (anglais), consultée le 27 décembre 2026.

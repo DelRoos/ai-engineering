@@ -1,0 +1,175 @@
+---
+id: "0.3"
+chapitre: 1
+titre: "Tester avec pytest"
+parcours: "00-fondations"
+objectifs: [O1]
+prerequis: ["0.1", "0.2"]
+statut: relu
+version: 1
+mise_a_jour: 2026-12-27
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O1** — Écrire des tests pytest qui couvrent les cas normaux, les cas limites et les erreurs. Tu sais aussi les lancer, lire leur rapport, préparer leurs données et vérifier plusieurs cas avec un seul test.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le module 0.1 : tu écris des fonctions, tu lèves et tu attrapes une exception, tu lis un message d'erreur. Tu as aussi vu `assert`, les décorateurs, `yield` et les expressions régulières.
+- Le module 0.2 : tu te déplaces dans le terminal et tu ouvres un dossier dans VS Code avec `code .`.
+- Le `.venv` de la formation, créé au module 0.0 : il contient déjà pytest. Rien à télécharger pour ce chapitre.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Yaoundé, Mireille travaille pour un service de mobile money. Son programme calcule les frais de chaque transfert. Elle l'a essayé avec 20 000 FCFA, et le résultat était juste.
+
+Un jour, Salif se plaint au guichet : son transfert de 21 000 FCFA lui a coûté 1 FCFA de trop. C'est peu. Mais d'autres clients paient aussi trop, sans le savoir. Comment trouver ces erreurs avant eux, et comment être sûre de ne pas en créer une autre en corrigeant ?
+
+Ce chapitre répond avec des tests automatiques, en huit leçons :
+
+- leçons 1.1 et 1.2 : comprendre à quoi sert un test, puis en écrire un et corriger le bug ;
+- leçon 1.3 : lancer les tests que tu veux et lire ce que pytest répond ;
+- leçons 1.4 et 1.5 : choisir les bons cas, et vérifier qu'une erreur est bien levée ;
+- leçons 1.6 et 1.7 : préparer les données d'un test et les partager entre fichiers ;
+- leçon 1.8 : vérifier plusieurs cas avec un seul test.
+
+Le chapitre est long : avance d'une ou deux leçons par séance. Chaque ligne de cette liste est un bon endroit pour t'arrêter.
+
+Dans les cinq exercices, c'est toi qui écris les tests. Le correcteur les lance sur un code juste, puis sur des codes faux. Tes tests doivent repérer les erreurs.
+
+</Pourquoi>
+
+<Note>
+
+**La grille de frais est inventée.** Elle ne vient d'aucun opérateur réel : 1,1 % du montant, arrondi au FCFA supérieur, avec 50 FCFA au minimum. À partir de la leçon 1.3, le programme refuse aussi les montants hors de l'intervalle de 500 à 500 000 FCFA.
+
+**Un dossier par leçon.** Chaque leçon crée son propre dossier et redonne ses fichiers en entier. Tu peux donc reprendre à n'importe quelle leçon. Le début se ressemble d'une leçon à l'autre. Si `fees.py` change ou contient une erreur volontaire, la leçon le dit juste avant le code.
+
+**Les sorties montrées.** Elles ont été relevées le 27 décembre 2026 avec Python 3.14 et pytest 9.0.3, sur un Mac. Chez toi, les durées, les chemins et la largeur des lignes seront différents.
+
+**La commande.** Le chapitre emploie toujours `python -m pytest`, lancée depuis le dossier de la leçon, avec le `.venv` activé.
+
+</Note>
+
+{/* NOTIONS */}
+
+## Erreurs fréquentes
+
+<Erreur titre="Command 'python' not found, ou No module named pytest">
+
+**Symptôme :** Tu lances `python -m pytest`, et le terminal affiche l'un de ces deux messages.
+
+**Cause :** Le `.venv` de la formation n'est pas activé dans ce terminal. Cela arrive chaque fois que tu en ouvres un nouveau.
+
+**Correction :** N'installe rien. Lance `source ~/projets/ai-engineering/.venv/bin/activate`, puis relance ta commande.
+
+**À relire :**
+
+- la leçon 1.2 « Ton premier test avec pytest » (la note sur le `.venv`).
+
+</Erreur>
+
+<Erreur titre="ModuleNotFoundError: No module named 'fees'">
+
+**Symptôme :** pytest affiche `1 error during collection`, et la ligne `E` contient ce message.
+
+**Cause :** pytest ne trouve pas ton code. Tu n'es pas à la racine de ton dossier de travail, le fichier a un autre nom, ou tu as lancé `pytest` seul alors que tes tests sont dans `tests/`.
+
+**Correction :** Vérifie ton dossier avec `pwd` et tes fichiers avec `ls`. Place-toi dans le dossier qui contient `fees.py`, puis lance `python -m pytest`.
+
+**À relire :**
+
+- la leçon 1.3 « Lancer pytest : options et choix des tests » (l'erreur de collecte) ;
+- la leçon 1.7 « Partager des fixtures : conftest.py » (exemple 1).
+
+</Erreur>
+
+<Erreur titre="Tout est vert, mais un test manque">
+
+**Symptôme :** pytest affiche `passed`, mais le nombre après `collected` est plus petit que prévu.
+
+**Cause :** Un nom ne commence pas par `test`, le fichier n'est pas enregistré, ou deux tests du même fichier portent le même nom.
+
+**Correction :** Enregistre, corrige le nom, puis lance `python -m pytest -v` pour voir la liste des tests.
+
+**À relire :**
+
+- la leçon 1.2 « Ton premier test avec pytest » (la première erreur).
+
+</Erreur>
+
+<Erreur titre="Tous les tests sont verts, mais le programme est faux">
+
+**Symptôme :** Un client signale une erreur que tes tests n'ont pas vue.
+
+**Cause :** Aucun test ne vérifie ce montant ou cette limite. Ou bien le test recopie la formule du code, il lui manque un `assert`, ou il accepte n'importe quelle exception.
+
+**Correction :** Écris d'abord un test qui échoue sur ce cas, avec un résultat calculé à la main. Corrige ensuite le code. Pour contrôler un ancien test, casse le code exprès : le test doit devenir rouge.
+
+**À relire :**
+
+- la leçon 1.4 « Cas normaux, cas limites, cas d'erreur » (exemple 2 et les deux erreurs) ;
+- la leçon 1.5 « Vérifier qu'une erreur est levée » (exemple 2).
+
+</Erreur>
+
+<Erreur titre="Un test réussit seul, mais échoue avec les autres">
+
+**Symptôme :** Le test est vert quand tu le lances seul, et rouge quand tu lances tout.
+
+**Cause :** Un autre test a modifié une donnée que les deux partagent : une liste globale, ou une fixture gardée pour tout le lancement.
+
+**Correction :** Construis la donnée dans une fixture, et garde le scope par défaut. Chaque test reçoit alors une donnée neuve.
+
+**À relire :**
+
+- la leçon 1.6 « Préparer les données d'un test : les fixtures » (exemples 1 et 2) ;
+- la leçon 1.7 « Partager des fixtures : conftest.py » (exemple 3).
+
+</Erreur>
+
+<Resume>
+
+- Un test automatique contient une entrée, un résultat attendu et une comparaison. Tu le relances après chaque modification, pour repérer une régression.
+- Un test pytest est une fonction `test_…` dans un fichier `test_….py`. Un `assert` faux le fait échouer.
+- `python -m pytest` lance tout : `.` pour réussi, `F` pour échoué, `E` pour une erreur pendant la préparation ou le nettoyage. Lis toujours le nombre après `collected`.
+- Un fichier, un node id ou `-k` choisissent des tests. `-x` s'arrête au premier échec, `--lf` relance les échecs connus. Avant un commit, relance tout.
+- Choisis tes cas en lisant la règle : un cas normal par famille, les deux valeurs voisines de chaque bord, chaque raison de refus. Calcule le résultat attendu à la main.
+- `with pytest.raises(ValueError, match="…"):` vérifie qu'une erreur est levée, et pour la bonne raison. Mets un seul appel dans le bloc.
+- Une fixture prépare les données d'un test, neuves à chaque fois. Le test la demande par le nom d'un paramètre.
+- Une fixture écrite dans `conftest.py` sert à tous les tests du dossier et de ses sous-dossiers, sans import.
+- `@pytest.mark.parametrize` lance le même test sur plusieurs cas, avec un résultat par cas.
+- Un test peut montrer un bug. Il ne prouve pas qu'il n'y en a plus.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **arrange-act-assert** | AAA ; préparer, agir, vérifier | Façon d'écrire un test en trois temps : préparer les données, faire l'action, comparer le résultat | « a-rèïndj akt a-seurt » |
+| **`assert`** | — | Instruction Python qui vérifie une condition interne et lève `AssertionError` si elle est fausse (ignorée avec l'option `-O`) | « a-seurt » |
+| **collecte (de tests)** | *collection*, *test collection* | Première étape de pytest : il importe les fichiers de tests et dresse la liste des tests à lancer. À ne pas confondre avec la collecte de données | — |
+| **`conftest.py`** | — | Fichier que pytest ouvre tout seul : ses fixtures servent à tous les tests du dossier et de ses sous-dossiers, sans import | « conne-f-test point paï » |
+| **edge case** | cas limite | Situation au bord de ce qu'une règle prévoit (première ou dernière valeur acceptée, liste vide), où un programme se trompe plus facilement | « èdj kèss » |
+| **fixture** | — | Fonction décorée par `@pytest.fixture` qui prépare ce dont un test a besoin, et que le test demande par le nom d'un paramètre | « fix-tcheur » |
+| **identifiant de test** | *test ID* | Texte entre crochets, à la fin du node id, qui distingue chaque cas d'un test paramétré (`test_fee[500-50]`) | — |
+| **node id** | identifiant de nœud | Adresse d'un test pour pytest : le fichier, `::`, puis la fonction (`test_fees.py::test_minimum`) | « nôd aï-di » |
+| **`parametrize`** | paramétrer un test | Décorateur de pytest (`@pytest.mark.parametrize`) qui lance une même fonction de test une fois par ligne d'un tableau de valeurs, avec un résultat par ligne | « pa-ra-mé-traïz » |
+| **pytest** | — | Outil qui lance les tests automatiques en Python et vérifie que ton code répond comme attendu | « paï-test » |
+| **`pytest.raises`** | — | Outil de pytest, employé avec `with`, qui fait réussir un test seulement si le bloc lève l'exception annoncée ou une de ses sous-classes | « paï-test rèï-ziz » |
+| **rapport de test** | *test report* | Texte affiché après un lancement : tests trouvés, réussis, échoués, et détail de chaque échec | — |
+| **régression** | *regression* | 1. En test : défaut apparu après une modification, quand quelque chose qui marchait avant ne marche plus. 2. En machine learning : prédire un nombre à partir de données (la régression logistique, malgré son nom, sert à classer) | — |
+| **scope d'une fixture** | *fixture scope*, durée de vie | Durée pendant laquelle pytest garde la valeur d'une fixture : un test (`"function"`, par défaut), un fichier (`"module"`) ou tout le lancement (`"session"`). À ne pas confondre avec la portée d'une variable | « skôp » |
+| **test** | *test*, test automatique (*automated test*) | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — |
+| **test unitaire** | *unit test* | Test qui vérifie le comportement d'une seule fonction isolée à partir d'entrées choisies | — |
+
+</Vocabulaire>

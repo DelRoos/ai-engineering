@@ -1,0 +1,351 @@
+<Notion id="bons-tests" titre="Cas normaux, cas limites, cas d'erreur">
+
+À Yaoundé, Mireille a corrigé le calcul des frais de transfert. Elle a aussi ajouté un contrôle des montants. Ses deux tests pytest sont verts. Le lendemain, au guichet, le transfert de Brice est refusé : il envoie 500 FCFA. La règle du service autorise pourtant ce montant.
+
+Les tests étaient verts, et le code était faux. Lancer des tests ne suffit donc pas : il faut choisir les bons montants. Tu ne vas pas calculer à la main les frais de 499 501 montants. Quelques-uns, bien choisis, font l'essentiel du travail.
+
+### Partir de la règle, pas du code
+
+Voici la règle du service. La grille est inventée pour ce cours.
+
+- Un transfert va de 500 à 500 000 FCFA, ces deux montants inclus. Les autres sont refusés.
+- Les frais sont de 1,1 % du montant, arrondis au FCFA supérieur.
+- Les frais sont de 50 FCFA au minimum.
+
+Tu choisis tes tests en lisant cette règle. Pourquoi pas en lisant `fees.py` ? Parce que le code peut être faux. S'il refuse 500 FCFA, tu écrirais un test qui attend un refus. Ce test serait vert, et il protégerait le bug.
+
+Lis la règle avec méfiance. Des mots comme « au moins » ou « de… à… » peuvent être mal compris[^istqb-bva]. Ici, « inclus » lève le doute. Si une règle ne le dit pas, demande à la personne qui l'a écrite avant de coder.
+
+### Une famille, un exemple : les cas normaux
+
+Prends 20 000 et 30 000 FCFA. La règle les traite pareil : 1,1 % du montant. Si le premier est juste, on suppose que le second l'est aussi. Les testeurs découpent ainsi les données en familles, et cherchent à vérifier au moins une valeur par famille[^istqb-fondation-fr].
+
+Notre règle donne deux familles acceptées : les petits montants, à 50 FCFA de frais, et les autres, à 1,1 %. Tu prends une valeur au milieu de chacune, par exemple 1 000 et 20 000. Ce sont les cas normaux : l'usage de tous les jours.
+
+### Le bord d'une famille : les cas limites
+
+Entre deux familles, le code change de réponse. C'est là qu'on se trompe facilement : on écrit `<=` au lieu de `<`, ou un nombre décalé de 1. Le comportement au bord d'une famille risque plus d'être faux qu'au milieu[^istqb-fondation-fr].
+
+Une valeur placée sur ce bord s'appelle un **edge case** (en français : cas limite). La méthode s'appelle l'analyse des valeurs limites (*boundary value analysis*). Pour chaque bord, tu testes la dernière valeur d'une famille et la première de la suivante[^istqb-bva].
+
+Imagine le guichet, ouvert de 8 h à 17 h. Passer à 11 h ne t'apprend rien sur les horaires. Pour les vérifier, tu viens à 7 h 59, à 8 h, à 17 h et à 17 h 01. L'image a une limite. Entre 7 h 59 et 8 h, il reste des secondes. Entre 499 et 500 FCFA, il n'y a aucun montant entier : deux valeurs voisines encadrent exactement le bord.
+
+![Schéma vertical des quatre familles de montants. Refusé jusqu'à 499 FCFA. Frais de 50 FCFA de 500 à 4 545. Frais de 1,1 % arrondis de 4 546 à 500 000. Refusé à partir de 500 001. Entre deux familles, un trait marque le bord : les deux valeurs voisines sont à tester.](./assets/bons-tests-schema.svg)
+
+Deux bords se lisent dans la règle : 500 et 500 000. Le troisième se calcule : à partir de quel montant paie-t-on plus de 50 FCFA ? Il faut que 1,1 % du montant dépasse 50. Or 50 divisé par 0,011 donne environ 4 545,45.
+
+- Pour 4 545 FCFA, 1,1 % donne 49,995, arrondi à 50.
+- Pour 4 546 FCFA, 1,1 % donne 50,006, arrondi à 51.
+
+Certaines équipes testent trois valeurs par bord : celle d'avant, celle du bord et celle d'après. C'est plus rigoureux, car cela peut révéler des défauts que deux valeurs laissent passer[^istqb-bva].
+
+### Ce que le code doit refuser : les cas d'erreur
+
+Il reste les montants interdits : ce sont les cas d'erreur. Le refus fait partie de la règle, donc il se teste aussi. Teste chaque raison de refus à part[^istqb-fondation-fr] : trop petit, puis trop grand.
+
+Avant d'écrire du code, Mireille remplit donc ce tableau. Elle calcule la dernière colonne à la main, sans lancer `compute_fee` :
+
+| Montant | Type de cas | Résultat attendu |
+| --- | --- | --- |
+| 1 000 | normal, frais minimum | 50 |
+| 20 000 | normal, 1,1 % | 220 |
+| 499 | erreur, juste avant le bord | refus (`ValueError`) |
+| 500 | limite, premier montant accepté | 50 |
+| 4 545 | limite, dernier montant à 50 | 50 |
+| 4 546 | limite, premier montant à 51 | 51 |
+| 500 000 | limite, dernier montant accepté | 5 500 |
+| 500 001 | erreur, juste après le bord | refus (`ValueError`) |
+
+Remarque que 499 et 500 001 sont à la fois des erreurs et des voisins de bord. Pour vérifier un refus, il faut un outil de pytest que tu verras dans la leçon suivante, sur `pytest.raises`. Ici, tu écris les six autres tests.
+
+<Exemple titre="Exemple 1 : deux tests verts sur un code faux">
+
+Prépare un dossier neuf. S'il existe déjà, choisis un autre nom.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-bons-tests
+cd ~/frais-bons-tests
+```
+
+Avec VS Code ou nano, crée `fees.py`. Il contient une erreur volontaire, dans la ligne du `if` :
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount <= MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Crée ensuite `test_fees.py`, avec les deux cas normaux :
+
+{/* ne pas exécuter : fichier de tests qui importe fees.py, lancé avec pytest ; sortie relevée à part */}
+```python title="test_fees.py"
+from fees import compute_fee
+
+
+# Cas normaux
+def test_usual_amount_pays_the_rate():
+    assert compute_fee(20_000) == 220
+
+
+def test_small_amount_pays_the_minimum_fee():
+    assert compute_fee(1_000) == 50
+```
+
+```bash
+python -m pytest
+```
+
+Voici un extrait de la sortie relevée le 27 décembre 2026 (la durée change à chaque fois) :
+
+```text
+collected 2 items
+
+test_fees.py ..                                                          [100%]
+
+============================== 2 passed in 0.02s ===============================
+```
+
+Tout est vert. Pourtant, `<=` refuse 500 FCFA. Les montants 1 000 et 20 000 sont loin du bord. Ils donnent le même résultat avec `<` et avec `<=`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : un cas limite attrape l'erreur">
+
+Laisse `fees.py` tel quel. Ajoute ces quatre tests à la fin de `test_fees.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée avec pytest ; sortie relevée à part */}
+```python title="test_fees.py (à ajouter à la fin)"
+
+
+# Cas limites
+def test_smallest_amount_is_accepted():
+    assert compute_fee(500) == 50
+
+
+def test_last_amount_with_the_minimum_fee():
+    assert compute_fee(4_545) == 50
+
+
+def test_first_amount_above_the_minimum_fee():
+    assert compute_fee(4_546) == 51
+
+
+def test_largest_amount_is_accepted():
+    assert compute_fee(500_000) == 5_500
+```
+
+Relance `python -m pytest`. Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 6 items
+
+test_fees.py ..F...                                                      [100%]
+
+=================================== FAILURES ===================================
+_______________________ test_smallest_amount_is_accepted _______________________
+
+    def test_smallest_amount_is_accepted():
+>       assert compute_fee(500) == 50
+               ^^^^^^^^^^^^^^^^
+
+test_fees.py:15: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+amount = 500
+
+    def compute_fee(amount):
+        """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+        if amount <= MIN_AMOUNT or amount > MAX_AMOUNT:
+>           raise ValueError(f"montant hors limites : {amount} FCFA")
+E           ValueError: montant hors limites : 500 FCFA
+
+fees.py:12: ValueError
+=========================== short test summary info ============================
+FAILED test_fees.py::test_smallest_amount_is_accepted - ValueError: montant h...
+========================= 1 failed, 5 passed in 0.05s ==========================
+```
+
+Un seul test échoue, et son nom dit déjà le problème : le plus petit montant devrait être accepté. La ligne `E` donne la raison : 500 FCFA est jugé hors limites.
+
+Dans `fees.py`, remplace `<=` par `<`, enregistre, puis relance. La dernière ligne devient :
+
+```text
+============================== 6 passed in 0.03s ===============================
+```
+
+</Exemple>
+
+### Un comportement par test, un nom qui parle
+
+Chaque test ci-dessus vérifie un seul comportement. C'est une règle utile : un test, un comportement[^google-unit-tests]. Si tu mets six `assert` dans une seule fonction, le premier qui échoue l'arrête. Tu ne sais alors rien des suivants.
+
+Le nom compte autant. Il apparaît dans le rapport d'échec, souvent avant tout le reste. Un bon nom résume l'action et le résultat attendu[^google-unit-tests]. Compare `test_fee_3` et `test_largest_amount_is_accepted` : le second se comprend sans ouvrir le fichier. Si ton nom contient « and », tu testes sans doute deux comportements[^google-unit-tests].
+
+### Casser le code exprès pour vérifier tes tests
+
+Un test vert peut vouloir dire deux choses : le code est juste, ou le test ne voit pas l'erreur. Pour le savoir, abîme le code exprès, de façon à changer un résultat, puis relance. Un test doit devenir rouge. S'ils restent tous verts, il manque un cas ou une vérification[^thoughtworks-mutation].
+
+Voici quatre dégâts, essayés un par un sur le code corrigé, avec nos six tests. Résultats relevés le 27 décembre 2026 :
+
+| Dégât dans `fees.py` | Tests rouges |
+| --- | --- |
+| `amount >= MAX_AMOUNT` au lieu de `>` | 500 000 |
+| `+ 500` au lieu de `+ 999` (mauvais arrondi) | 4 546 |
+| `return fee` (minimum oublié) | 1 000 et 500 |
+| `MIN_AMOUNT = 400` | aucun |
+
+Les deux premiers dégâts échappent aux cas normaux : seul un cas limite les voit. Le dernier échappe à tous nos tests. Il faudrait vérifier que 499 est refusé : c'est le cas d'erreur qui manque encore. La leçon suivante comble ce trou.
+
+Fais un seul dégât à la fois. Remets ensuite la bonne ligne (`Ctrl+Z` dans VS Code), et enregistre. Termine par un `python -m pytest` vert.
+
+<Erreur titre="Le test est vert, mais les frais sont faux : la formule recopiée">
+
+**Symptôme.** Mireille tape 12 au lieu de 11 dans `RATE_PER_THOUSAND`. Les clients paient trop, et ce test reste vert :
+
+{/* ne pas exécuter : fichier de tests qui importe fees.py ; résultat relevé à part */}
+```python title="test_copy.py"
+from fees import RATE_PER_THOUSAND, compute_fee
+
+
+def test_usual_amount():
+    expected = (20_000 * RATE_PER_THOUSAND + 999) // 1000
+    assert compute_fee(20_000) == expected
+```
+
+**Cause.** Le test refait le même calcul que le code, avec la même constante. Les deux se trompent ensemble : 240 est égal à 240.
+
+**Correction.** Calcule le résultat à part, puis écris le nombre : `assert compute_fee(20_000) == 220`. Avec le taux de 12, ce test échoue : `assert 240 == 220`. Un test sans calcul se vérifie d'un coup d'œil[^google-unit-tests].
+
+</Erreur>
+
+<Erreur titre="Le test ne devient jamais rouge : assert oublié">
+
+**Symptôme.** Tu casses le code, et ce test reste vert :
+
+{/* ne pas exécuter : fichier de tests qui importe fees.py ; résultat relevé à part */}
+```python title="test_no_assert.py"
+from fees import compute_fee
+
+
+def test_first_amount_above_the_minimum_fee():
+    compute_fee(4_546) == 51
+```
+
+**Cause.** Sans `assert`, Python compare les deux nombres, obtient `True` ou `False`, puis jette la réponse. Le test échouerait seulement si `compute_fee` levait une exception.
+
+**Correction.** Ajoute `assert` devant la comparaison. Casse ensuite le code une fois, pour voir le test rouge.
+
+</Erreur>
+
+<MiniExercice id="bons-tests-1">
+
+Fanta retire de l'argent au guichet. La règle, inventée elle aussi, porte sur des montants entiers en FCFA :
+
+- de 1 à 2 000 inclus, le retrait est gratuit ;
+- de 2 001 à 50 000 inclus, il coûte 100 FCFA ;
+- tout autre montant est refusé.
+
+Sur papier, écris le tableau des cas : montant, type de cas, résultat attendu. Prends un cas normal par famille acceptée et les deux valeurs de chaque bord.
+
+<Solution>
+
+| Montant | Type de cas | Résultat attendu |
+| --- | --- | --- |
+| 1 000 | normal | 0 |
+| 20 000 | normal | 100 |
+| 0 | erreur | refus |
+| 1 | limite | 0 |
+| 2 000 | limite | 0 |
+| 2 001 | limite | 100 |
+| 50 000 | limite | 100 |
+| 50 001 | erreur | refus |
+
+Il y a trois bords : 0 et 1, 2 000 et 2 001, 50 000 et 50 001. Chaque bord donne deux valeurs, soit six cas. Tes deux cas normaux peuvent être différents, s'ils sont au milieu de leur famille.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="bons-tests-2">
+
+Nouvelle règle inventée : un client qui fait **au moins 10 transferts** dans le mois reçoit 200 FCFA. Sinon, il reçoit 0. Dans le même dossier, crée ce fichier :
+
+```python title="bonus.py"
+"""Bonus de fidélité (règle fictive)."""
+
+
+def compute_bonus(transfer_count):
+    """Renvoie le bonus, en FCFA, selon le nombre de transferts du mois."""
+    if transfer_count > 10:
+        return 200
+    return 0
+```
+
+Écris `test_bonus.py` avec un cas normal par famille et les deux valeurs du bord. Lance `python -m pytest test_bonus.py`. Le code respecte-t-il la règle ? Corrige-le si besoin.
+
+<Solution>
+
+« Au moins 10 » veut dire que 10 est inclus. Le bord est donc entre 9 et 10.
+
+{/* ne pas exécuter : fichier de tests qui importe bonus.py ; sortie relevée à part */}
+```python title="test_bonus.py"
+from bonus import compute_bonus
+
+
+def test_few_transfers_give_no_bonus():
+    assert compute_bonus(3) == 0
+
+
+def test_many_transfers_give_the_bonus():
+    assert compute_bonus(25) == 200
+
+
+def test_nine_transfers_give_no_bonus():
+    assert compute_bonus(9) == 0
+
+
+def test_ten_transfers_give_the_bonus():
+    assert compute_bonus(10) == 200
+```
+
+Fin de la sortie relevée le 27 décembre 2026 :
+
+```text
+=========================== short test summary info ============================
+FAILED test_bonus.py::test_ten_transfers_give_the_bonus - assert 0 == 200
+========================= 1 failed, 3 passed in 0.05s ==========================
+```
+
+Le code est faux : `> 10` exclut 10. Les cas 3, 25 et 9 passent, seul 10 révèle l'erreur. Écris `if transfer_count >= 10:`, puis relance : les quatre tests passent.
+
+Si tu avais lu le code avant la règle, tu aurais peut-être choisi 11 comme premier montant avec bonus. Ton test aurait alors été vert.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Choisis tes cas en lisant la règle, pas le code.
+- Teste un cas normal par famille, puis les deux valeurs voisines de chaque bord, puis chaque raison de refus.
+- Calcule le résultat attendu à la main et écris le nombre dans le test.
+- Un test vérifie un comportement, et son nom dit lequel.
+- Casse le code exprès : un bon test doit pouvoir devenir rouge.
+
+</Notion>
+
+[^istqb-fondation-fr]: ISTQB et Comité Français des Tests Logiciels, [« Testeur Certifié, Syllabus Niveau Fondation, Version 2018 FR »](https://cftl.fr/wp-content/uploads/2018/11/CTFL-Syllabus-2018-FR.pdf) (français, PDF, § 4.2.1 et 4.2.2), consultée le 27 décembre 2026.
+[^istqb-bva]: Matthias Hamburg et Adam Roman (ISTQB), [« Boundary Value Analysis According to the ISTQB Foundation Level Syllabus »](https://istqb.org/wp-content/uploads/2025/10/Boundary-Value-Analysis-white-paper.pdf) (anglais, PDF), consultée le 27 décembre 2026.
+[^google-unit-tests]: Erik Kuefler (Software Engineering at Google), [« Unit Testing »](https://abseil.io/resources/swe-book/html/ch12.html) (anglais), consultée le 27 décembre 2026.
+[^thoughtworks-mutation]: Thoughtworks, [« Mutation testing »](https://www.thoughtworks.com/radar/techniques/mutation-testing) (anglais), consultée le 27 décembre 2026.

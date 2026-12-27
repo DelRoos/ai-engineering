@@ -44,6 +44,12 @@ Défauts relevés par les relectures expert (module 0.2, décembre 2026) :
 - **Leçon corrigée après le QCM** : recherche chaque citation du tableau des preuves dans la
   version finale des leçons.
 
+- **Exemple du cours avec d'autres noms** : même suite de gestes et même conclusion, c'est une copie.
+  Change la situation ou la question.
+- **Choix juste à la lettre** : relis l'énoncé avec chaque distracteur. S'il remplit la condition
+  écrite, ajoute à l'énoncé la condition qui l'exclut.
+- **Bilan identique à celui du cours** : change les nombres, sinon on reconnaît la réponse.
+
 ## Après toi
 
 Le pilote valide le fichier (`python outils/qcm.py <<fichier_qcm>> --valider`). Ajoute la partie « QCM chapitre <<chapitre>> » à `<<journal>>`.

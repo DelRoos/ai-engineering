@@ -1,0 +1,378 @@
+<Notion id="premier-test" titre="Ton premier test avec pytest">
+
+À Yaoundé, une cliente a envoyé 21 000 FCFA. Elle a payé 232 FCFA de frais, au lieu de 231. Mireille avait pourtant vérifié 20 000 FCFA à la main, et tout semblait juste.
+
+Elle pourrait refaire ses calculs à la main après chaque changement. Mais elle oubliera un jour, ou elle se trompera. Elle veut une vérification écrite une fois, que l'ordinateur refait en une commande. Tu vas l'écrire avec elle, voir le bug apparaître, puis le corriger.
+
+### Un test est une petite fonction
+
+Un test pose une question précise au code. Ici : « Pour 21 000 FCFA, les frais sont-ils bien de 231 FCFA ? » Pour poser cette question, il faut trois choses :
+
+1. une entrée choisie : `21_000` ;
+2. un appel à la fonction : `compute_fee(21_000)` ;
+3. une comparaison avec le résultat attendu : `231`.
+
+En Python, cela tient dans une fonction. Un **test unitaire** (*unit test*) vérifie ainsi le comportement d'une seule fonction, à partir d'entrées choisies.
+
+Pour comparer, tu connais déjà **`assert`**, vu dans le module 0.1. Si la condition est vraie, Python continue sans rien dire. Si elle est fausse, il lève `AssertionError`. Un test réussit donc quand il va jusqu'au bout sans erreur. Il échoue quand un `assert` est faux, ou quand une autre erreur l'arrête.
+
+Il reste à lancer ces fonctions et à montrer un résultat clair. C'est le travail de **pytest**, l'outil qui lance les tests automatiques en Python. Il utilise l'instruction `assert` ordinaire : tu n'as pas de nouvelle syntaxe à apprendre[^pytest-assert].
+
+### Comment pytest trouve tes tests
+
+Tu ne donnes pas à pytest la liste de tes tests. Il les cherche lui-même, d'après leurs noms :
+
+- **le fichier** s'appelle `test_*.py` ou `*_test.py`, dans le dossier courant ou un de ses sous-dossiers[^pytest-usage] ;
+- **la fonction** a un nom qui commence par `test`[^pytest-goodpractices].
+
+L'étoile `*` remplace n'importe quel texte. `test_fees.py` convient donc. Dans la formation, on écrit toujours `test_fees.py` pour le fichier et `test_` au début de la fonction. Le reste du nom dit ce que tu vérifies : `test_fee_for_21000`.
+
+Pense au gardien d'une salle d'examen. Il ne connaît personne : il laisse entrer ceux dont le badge porte le bon mot. Sans ce mot, tu restes dehors. L'image a une limite. Le gardien te dit que tu es refusé. Au contraire, pytest ignore la fonction mal nommée sans te prévenir. Tu verras plus bas comment t'en rendre compte.
+
+### Préparer ton dossier
+
+pytest est déjà installé dans le `.venv` de la formation : tu n'as rien à télécharger. Ouvre ton terminal Ubuntu, active cet environnement, puis crée un dossier de travail :
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-premier-test
+cd ~/frais-premier-test
+code .
+```
+
+Si `mkdir` répond que le dossier existe déjà, choisis un autre nom. La commande `code .` ouvre le dossier dans VS Code.
+
+Crée le fichier `fees.py`. C'est le code de Mireille, **avec son bug**. La grille est inventée pour le cours : 1,1 % du montant, arrondi au FCFA supérieur, avec 50 FCFA au minimum.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+import math
+
+MIN_FEE = 50
+RATE_PERCENT = 1.1
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    fee = math.ceil(amount * RATE_PERCENT / 100)
+    return max(MIN_FEE, fee)
+```
+
+<Exemple titre="Exemple 1 : un premier test, qui réussit">
+
+Commence par le montant que Mireille a vérifié à la main. 1,1 % de 20 000 font 220 FCFA. Dans le même dossier, crée `test_fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest et qui importe fees.py */}
+```python title="test_fees.py"
+from fees import compute_fee
+
+
+def test_fee_for_20000():
+    assert compute_fee(20_000) == 220
+```
+
+La première ligne importe la fonction à tester depuis `fees.py`. Enregistre les deux fichiers, puis lance :
+
+```bash
+python -m pytest
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+============================= test session starts ==============================
+platform linux -- Python 3.14.8, pytest-9.0.3, pluggy-1.7.0
+rootdir: /home/awa/frais-premier-test
+collected 1 item
+
+test_fees.py .                                                           [100%]
+
+============================== 1 passed in 0.02s ===============================
+```
+
+Lis-la de haut en bas :
+
+- **`platform …`** donne ton système et les versions de Python et de pytest. `pluggy` est un package installé en même temps que pytest.
+- **`rootdir`** est le dossier de référence que pytest a choisi pour ce lancement[^pytest-configuration].
+- **`collected 1 item`** : pytest a trouvé un test.
+- **`test_fees.py .`** : chaque test du fichier est montré par un caractère. Le point veut dire « réussi », et `F` veut dire « échoué »[^pytest-output].
+- **`[100%]`** indique la part des tests déjà exécutés[^pytest-getting-started].
+- **`1 passed`** est le bilan, suivi de la durée.
+
+Les versions, le dossier et la durée seront différents sur ton PC. C'est normal.
+
+</Exemple>
+
+Dans `python -m pytest`, l'option `-m` demande à Python de lancer un module par son nom. Cette forme ajoute aussi le dossier courant aux endroits où Python cherche les modules[^pytest-usage]. Garde-la pour tous tes lancements. Lance-la depuis le dossier qui contient `fees.py`.
+
+### Trois temps : préparer, agir, vérifier
+
+Une ligne suffit pour un test très court. Dès qu'il grandit, on sépare ses étapes. Les développeurs parlent de **arrange-act-assert** (en français : préparer, agir, vérifier) :
+
+1. **Arrange** : tu prépares ce dont le test a besoin, ici le montant.
+2. **Act** : tu fais l'action à tester, souvent un seul appel de fonction.
+3. **Assert** : tu compares le résultat à ce que tu attendais.
+
+La documentation de pytest ajoute une quatrième étape, le nettoyage, pour qu'un test ne gêne pas les suivants[^pytest-anatomy]. Ici, il n'y a rien à nettoyer.
+
+Pourquoi séparer ? Quand le test échoue, tu vois tout de suite d'où vient le résultat, et ce que tu attendais. Un point compte plus que tout : calcule la valeur attendue **à part**, depuis la règle. Ici, 1,1 % de 21 000 font exactement 231. Si tu copiais la réponse du programme, tu écrirais 232, et le test approuverait le bug.
+
+![Schéma en quatre étapes, de haut en bas. Étape 1 : écrire le test, avec 231 comme résultat attendu. Étape 2 : lancer pytest, qui affiche F, car le test échoue. Étape 3 : corriger le code dans fees.py, sans toucher au test. Étape 4 : relancer pytest, qui affiche un point, car le test réussit. Une flèche en pointillés remonte de l'étape 4 à l'étape 3 : si F s'affiche encore, on corrige de nouveau.](./assets/premier-test-schema.svg)
+
+<Exemple titre="Exemple 2 : le test qui montre le bug">
+
+Ajoute ce second test **à la fin** de `test_fees.py`, sans effacer le premier :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_fees.py (à ajouter à la fin)"
+def test_fee_for_21000():
+    # Préparer : le montant envoyé par la cliente
+    amount = 21_000
+
+    # Agir : appeler la fonction testée
+    fee = compute_fee(amount)
+
+    # Vérifier : comparer au résultat calculé à la main
+    assert fee == 231
+```
+
+Enregistre et relance `python -m pytest`. Voici un extrait de la sortie, relevée le 27 décembre 2026 :
+
+```text
+collected 2 items
+
+test_fees.py .F                                                          [100%]
+
+=================================== FAILURES ===================================
+______________________________ test_fee_for_21000 ______________________________
+
+    def test_fee_for_21000():
+        # Préparer : le montant envoyé par la cliente
+        amount = 21_000
+
+        # Agir : appeler la fonction testée
+        fee = compute_fee(amount)
+
+        # Vérifier : comparer au résultat calculé à la main
+>       assert fee == 231
+E       assert 232 == 231
+
+test_fees.py:16: AssertionError
+=========================== short test summary info ============================
+FAILED test_fees.py::test_fee_for_21000 - assert 232 == 231
+========================= 1 failed, 1 passed in 0.05s ==========================
+```
+
+Le bug de la cliente est maintenant visible, et tu peux le rejouer quand tu veux.
+
+</Exemple>
+
+### Lire le rapport ligne par ligne
+
+Ce texte est un **rapport de test** (*test report*). Il paraît long, mais chaque ligne a un rôle :
+
+- **`.F`** : le premier test réussit, le second échoue. L'échec du second n'efface pas la réussite du premier.
+- **`FAILURES`** ouvre le détail des échecs. Le nom du test sert de titre.
+- **`>`** montre la ligne qui a échoué.
+- **`E`** montre les valeurs : `assert 232 == 231`. À gauche, ce que le code a donné. À droite, ce que tu attendais.
+- **`test_fees.py:16: AssertionError`** donne le fichier, le numéro de ligne et l'exception.
+- **`FAILED …`** résume l'échec en une ligne : le fichier, le test, la raison.
+
+La gauche et la droite suivent l'ordre de ton `assert`. Dans la formation, écris toujours le résultat obtenu à gauche et le résultat attendu à droite. Tu liras ainsi tous tes rapports de la même façon.
+
+D'où viennent ces valeurs ? Lancé sans pytest, un `assert` faux et sans message affiche seulement `AssertionError`. Avant de lancer ton fichier de tests, pytest prépare une copie où il réécrit les `assert`. Il y ajoute de quoi montrer les valeurs dans le message d'échec[^pytest-assert]. Ton fichier, lui, ne change pas.
+
+Si tu écris l'appel directement dans l'`assert`, pytest ajoute même une ligne qui dit d'où vient la valeur. Extrait relevé le 27 décembre 2026 :
+
+```text
+>       assert compute_fee(21_000) == 231
+E       assert 232 == 231
+E        +  where 232 = compute_fee(21000)
+```
+
+Lis « où 232 est le résultat de `compute_fee(21000)` ».
+
+<Exemple titre="Exemple 3 : corriger le code et voir le vert">
+
+Le rapport dit **quoi** : 232 au lieu de 231. Il ne dit pas **pourquoi**. Regarde le calcul avant l'arrondi :
+
+```python
+print(21_000 * 1.1 / 100)
+```
+
+```text
+231.00000000000003
+```
+
+Tu reconnais les flottants du module 0.1 : `1.1` n'est pas gardé exactement. Le résultat dépasse 231 d'une miette, et `math.ceil` monte à 232.
+
+La solution est de calculer seulement avec des entiers. 1,1 % veut dire 11 pour 1 000. Remplace **tout** le contenu de `fees.py` :
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+La division entière `//` arrondit vers le bas. Ajouter 999 avant de diviser par 1 000 fait donc arrondir vers le haut. Pour 21 000 : `21_000 * 11` donne 231 000, puis 231 999 avec l'ajout. La division donne 231. Pour un calcul qui ne tombe pas juste, comme 50 006, on obtient 51 005, puis 51.
+
+Enregistre, **ne touche pas aux tests**, et relance `python -m pytest`. Extrait relevé le 27 décembre 2026 :
+
+```text
+collected 2 items
+
+test_fees.py ..                                                          [100%]
+
+============================== 2 passed in 0.02s ===============================
+```
+
+Le `F` est devenu un point. Le cas de 20 000 réussit encore : la correction ne l'a pas cassé.
+
+</Exemple>
+
+Tu as vu ton test échouer **avant** de corriger. C'est important : tu sais maintenant qu'il est capable de détecter ce bug. Un test que tu as toujours vu vert ne te donne pas cette preuve.
+
+Reste prudent : deux points prouvent que deux montants sont justes, pas tous les autres. Tu apprendras à choisir les bons cas dans la leçon « Cas normaux, cas limites, cas d'erreur ».
+
+<Erreur titre="collected 0 items, ou un test qui manque">
+
+**Symptôme :** pytest affiche `collected 0 items`, puis `no tests ran`. Ou bien tu as écrit deux tests, et il affiche `collected 1 item` et `1 passed`.
+
+**Cause :** un nom ne suit pas la règle. Avec un fichier nommé `fees_check.py`, pytest ne trouve rien. Avec une fonction nommée `fee_for_21000`, il ignore seulement cette fonction. Ce second cas est le plus dangereux, car le bilan reste vert. Tu peux aussi être dans le mauvais dossier.
+
+**Correction :** vérifie ton dossier avec `pwd`, puis renomme le fichier en `test_fees.py` et la fonction en `test_fee_for_21000`. À chaque nouveau test, regarde si le nombre après `collected` augmente.
+
+</Erreur>
+
+<Erreur titre="Le test est vert, mais le client paie toujours trop">
+
+**Symptôme :** le test échouait avec `assert 232 == 231`. Tu as remplacé 231 par 232 dans le test, et tout est vert.
+
+**Cause :** tu as changé la question au lieu de corriger la réponse. Le test protège maintenant le bug.
+
+**Correction :** refais le calcul depuis la règle, sans regarder le code. Si 231 est juste, remets 231 dans le test et corrige `fees.py`. Ne change la valeur attendue que si **ton** calcul était faux.
+
+</Erreur>
+
+<Note>
+
+Si le terminal répond `No module named pytest`, ton `.venv` n'est pas activé. Relance la commande `source` du début. Après un lancement, un dossier caché `.pytest_cache` apparaît aussi : pytest y garde des informations entre deux lancements[^pytest-configuration]. Tu peux l'ignorer.
+
+</Note>
+
+<MiniExercice id="premier-test-1">
+
+Sans rien lancer, dis combien de tests pytest trouve dans ce dossier. Donne ensuite un nom correct à chaque test oublié.
+
+| Fichier | Fonction dans ce fichier |
+| --- | --- |
+| `test_fees.py` | `test_minimum_fee` |
+| `test_fees.py` | `check_large_transfer` |
+| `tests_fees.py` | `test_free_transfer` |
+| `fees_test.py` | `test_round_amount` |
+
+<Solution>
+
+pytest en trouve **deux** : `test_minimum_fee` et `test_round_amount`. Un lancement réel affiche bien `collected 2 items`.
+
+- `test_minimum_fee` : le fichier et la fonction ont un bon nom.
+- `check_large_transfer` : le fichier est bon, mais la fonction ne commence pas par `test`. Renomme-la `test_large_transfer`.
+- `test_free_transfer` : la fonction est bonne, mais `tests_fees.py` a un `s` de trop. Il ne suit ni `test_*.py` ni `*_test.py`. Renomme-le, par exemple, `test_free_fees.py`.
+- `test_round_amount` : `fees_test.py` suit la forme `*_test.py`. Il est accepté, même si la formation préfère `test_` au début.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="premier-test-2">
+
+Au guichet, le client remet le montant du transfert **plus** les frais. Un collègue de Mireille a écrit cette fonction. Crée `receipt.py` dans le même dossier que ta version corrigée de `fees.py` :
+
+{/* ne pas exécuter : importe fees.py, créé plus haut dans la leçon */}
+```python title="receipt.py"
+from fees import compute_fee
+
+
+def total_to_pay(amount):
+    """Renvoie la somme que le client remet au guichet."""
+    return amount - compute_fee(amount)
+```
+
+Calcule à la main le total pour 10 000 FCFA. Écris un test en trois temps dans `test_receipt.py`, lance-le et lis la ligne `E`. Corrige ensuite `receipt.py`, puis relance.
+
+<Solution>
+
+1,1 % de 10 000 font 110 FCFA. Le client remet donc 10 110 FCFA.
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest et qui importe receipt.py */}
+```python title="test_receipt.py"
+from receipt import total_to_pay
+
+
+def test_total_for_10000():
+    # Préparer
+    amount = 10_000
+
+    # Agir
+    total = total_to_pay(amount)
+
+    # Vérifier
+    assert total == 10_110
+```
+
+Le test échoue. Extrait relevé le 27 décembre 2026 :
+
+```text
+>       assert total == 10_110
+E       assert 9890 == 10110
+```
+
+Le code donne 9 890, moins que le montant envoyé : les frais sont retirés au lieu d'être ajoutés. Dans `receipt.py`, remplace `-` par `+` :
+
+{/* ne pas exécuter : une seule ligne, à placer dans total_to_pay */}
+```python title="receipt.py (dernière ligne)"
+    return amount + compute_fee(amount)
+```
+
+Relance : pytest affiche `collected 3 items`, puis `3 passed`. Il a lancé les deux fichiers de tests, donc aussi les deux tests de `fees.py`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un test unitaire est une fonction : préparer une entrée, appeler le code, comparer avec `assert`.
+- pytest trouve les tests par leur nom : fichier `test_….py`, fonction `test_…`. Regarde toujours le nombre après `collected`.
+- `python -m pytest` lance tout : `.` pour réussi, `F` pour échoué.
+- Dans le rapport, `>` montre la ligne fautive et `E` montre le résultat obtenu, puis le résultat attendu.
+- Vois le test échouer, corrige le code et non le test, puis vois-le réussir.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **arrange-act-assert** | préparer, agir, vérifier | Façon d'écrire un test en trois temps : préparer les données, faire l'action, comparer le résultat | « a-rèïndj akt a-seurt » |
+| **`assert`** | — | Instruction Python qui vérifie une condition et lève `AssertionError` si elle est fausse | « a-seurt » |
+| **pytest** | — | Outil qui lance les tests automatiques en Python et vérifie que ton code répond comme attendu | « paï-test » |
+| **rapport de test** | *test report* | Texte affiché après un lancement : tests trouvés, réussis, échoués, et détail de chaque échec | — |
+| **test unitaire** | *unit test* | Test qui vérifie le comportement d'une seule fonction isolée à partir d'entrées choisies | — |
+
+</Vocabulaire>
+
+[^pytest-assert]: pytest-dev, [« How to write and report assertions in tests »](https://docs.pytest.org/en/9.0.x/how-to/assert.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-usage]: pytest-dev, [« How to invoke pytest »](https://docs.pytest.org/en/9.0.x/how-to/usage.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-goodpractices]: pytest-dev, [« Good Integration Practices »](https://docs.pytest.org/en/9.0.x/explanation/goodpractices.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-configuration]: pytest-dev, [« Configuration »](https://docs.pytest.org/en/9.0.x/reference/customize.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-output]: pytest-dev, [« Managing pytest's output »](https://docs.pytest.org/en/9.0.x/how-to/output.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-getting-started]: pytest-dev, [« Get Started »](https://docs.pytest.org/en/9.0.x/getting-started.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-anatomy]: pytest-dev, [« Anatomy of a test »](https://docs.pytest.org/en/9.0.x/explanation/anatomy.html) (anglais), consultée le 27 décembre 2026.

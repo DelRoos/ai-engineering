@@ -1,7 +1,7 @@
 # Reprise du travail (pour une nouvelle discussion avec Claude Code)
 
 Dis simplement à Claude : « Lis `fabrication/REPRISE.md` et continue. »
-Mis à jour le 27 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : 10 chapitres sur 10 — 65 leçons, 43 exercices, 10 QCM).
+Mis à jour le 27 décembre 2026 (module 0.0 complet ; module 0.1 complet — chapitres 1 à 19 + ex64 : 130 leçons, 84 exercices, 19 QCM, relectures expert + Awa ; module 0.2 : 10 chapitres sur 10 — 65 leçons, 43 exercices, 10 QCM ; module 0.3 : chapitre 1 — 8 leçons, 5 exercices, 1 QCM).
 
 ## Règles en vigueur
 
@@ -467,13 +467,31 @@ Décisions à prendre par le mainteneur (le détail est dans « Points à vérif
 - Leçon pour la suite : un QCM se relit avec le chapitre. Beaucoup de questions reprenaient les exemples du cours, ce que `consignes/qcm.md` interdit.
 - Jamais essayé sous Ubuntu : les commandes ont été rejouées sur un Mac ou vérifiées dans la documentation et le code source.
 
+## Module 0.3, chapitre 1 (« Tester avec pytest ») : complet (27 décembre 2026), en attente du mainteneur
+
+- 8 leçons (1.1 à 1.8, ≈ 14 500 mots), cadre, 8 schémas, 5 exercices, QCM de 18 questions. Traces, journaux et relectures : `fabrication/00-fondations/03-qualite/01-tester-avec-pytest/`.
+- Expert : 0 bloquant sur les 8 leçons et sur le QCM. Awa : 0 bloquant, 3 gênants, 7 points de confort ; corrigés, sauf un point refusé (journal du chapitre).
+- Exercices : l'apprenante écrit des tests, jugés sur un code juste et sur des versions fausses. Outil commun `lancer_tests.py`, copié dans `tests/` de chaque exercice : toute correction se recopie dans les cinq.
+- Contrôle de production, avec un lanceur de session qui joue les mêmes cas trois à la fois et compte les dépassements de temps à part (aucun) :
+
+| Exercice | Durée de la solution | Versions fausses détectées | Réponses bidon acceptées |
+| --- | --- | --- | --- |
+| ex01 | 13,2 s | 24 / 24 | 0 / 45 |
+| ex02 | 10,1 s | 30 / 33 (3 équivalentes) | 0 / 89 |
+| ex03 | 10,0 s | 24 / 28 (4 équivalentes) | 0 / 56 |
+| ex04 | 6,2 s | 20 / 20 | 0 / 83 |
+| ex05 | 3,4 s | 35 / 37 (2 équivalentes) | 0 / 36 |
+
+- Rien n'a été essayé sous Ubuntu : relevés faits sur un Mac, Python 3.14 et pytest 9.0.3.
+- Pour le chapitre 2 : reprendre `regles-communes.md` (fil rouge, version B de `fees.py`), et la préparation courte des leçons 1.3 à 1.8.
+
 ## Tâche suivante
 
-1. **Mainteneur** : relire le chapitre 10 sur la plateforme, puis valider le module 0.2 (étape finale du circuit).
-2. **Essayer `0.2-ex43` en vrai** : fork, activation d'Actions, push, badge. Personne ne l'a fait.
-3. **Lancer le module 0.3 « Code de qualité », chapitre 1 « Tester avec pytest »** (8 leçons, 5 exercices, QCM), dans une conversation neuve. Fiche validée par le mainteneur le 27 décembre 2026.
-4. Étape 8 du module 0.2 : terminée le 27 décembre 2026 (QCM des chapitres 1 à 6 relus et corrigés, exercices 24, 26 et 33 renforcés). Cours, QCM et exercices sont en `statut: relu`. La fiche reste en brouillon tant que son vocabulaire n'est pas complété (« Points à vérifier »).
-5. `check.py` compte un test arrêté pour dépassement de temps comme une version fausse détectée : sur une machine chargée, le pourcentage est trop optimiste. À corriger dans l'outil, avec l'accord du mainteneur.
+1. **Mainteneur** : relire le chapitre 1 du module 0.3 sur la plateforme.
+2. **Lancer le chapitre 2 du module 0.3**, dans une conversation neuve.
+3. **Mainteneur** : relire et valider le module 0.2 (étape finale du circuit). Sa fiche reste en brouillon tant que son vocabulaire n'est pas complété.
+4. **Essayer `0.2-ex43` en vrai** : fork, activation d'Actions, push, badge. Personne ne l'a fait.
+5. **`outils/check.py`, avec l'accord du mainteneur** : compter les dépassements de temps à part (aujourd'hui, ils passent pour des versions fausses détectées), et jouer les versions fausses trois à la fois. Pour les exercices du 0.3, cela ramène le contrôle de plus de 18 minutes à 3 à 8 minutes. Sans cela, le workflow sera long pour ces cinq exercices.
 6. Validation des modules 0.0 et 0.1 par le mainteneur (inchangé).
 7. Validation des 17 nouvelles fiches par le mainteneur (section ci-dessus).
 

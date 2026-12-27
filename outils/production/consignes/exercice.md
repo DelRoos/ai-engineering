@@ -52,6 +52,15 @@ Les tests tournent sans réseau, en moins de 30 secondes et sous 1 Go de mémoir
 - **Écriture valable refusée** : un fichier de configuration peut s'écrire de plusieurs façons
   (en YAML, `on:` accepte un mot, une liste ou des clés). Teste le sens, pas la forme.
 
+Défauts relevés sur le module 0.3 (l'apprenante écrit elle-même des tests, jugés sur des versions fausses) :
+
+- **Limite de temps prise pour une boucle sans fin** : sur un PC lent, un lancement de pytest dure
+  plusieurs secondes. Le message donne les deux causes : PC trop chargé, ou boucle.
+- **Coût caché** : chaque version fausse relance pytest (1 à 2 s). Garde le nombre utile, trois
+  lancements à la fois au plus, et arrête-toi au premier problème.
+- **Test vide non repéré** : chaque test demandé doit être le seul à voir au moins une version
+  fausse, ou être jugé à part.
+
 ## Après toi
 
 Tu ne peux pas lancer les tests : le pilote le fait (`python outils/check.py <<dossier_exercice>> --production`).

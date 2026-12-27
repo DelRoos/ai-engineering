@@ -1,0 +1,3348 @@
+---
+id: "0.3"
+chapitre: 1
+titre: "Tester avec pytest"
+parcours: "00-fondations"
+objectifs: [O1]
+prerequis: ["0.1", "0.2"]
+statut: relu
+version: 1
+mise_a_jour: 2026-12-27
+licence: CC-BY-SA-4.0
+---
+
+<Objectifs>
+
+À la fin de ce chapitre, tu sais :
+
+- **O1** — Écrire des tests pytest qui couvrent les cas normaux, les cas limites et les erreurs. Tu sais aussi les lancer, lire leur rapport, préparer leurs données et vérifier plusieurs cas avec un seul test.
+
+</Objectifs>
+
+<Prerequis>
+
+- Le module 0.1 : tu écris des fonctions, tu lèves et tu attrapes une exception, tu lis un message d'erreur. Tu as aussi vu `assert`, les décorateurs, `yield` et les expressions régulières.
+- Le module 0.2 : tu te déplaces dans le terminal et tu ouvres un dossier dans VS Code avec `code .`.
+- Le `.venv` de la formation, créé au module 0.0 : il contient déjà pytest. Rien à télécharger pour ce chapitre.
+
+</Prerequis>
+
+<Pourquoi>
+
+À Yaoundé, Mireille travaille pour un service de mobile money. Son programme calcule les frais de chaque transfert. Elle l'a essayé avec 20 000 FCFA, et le résultat était juste.
+
+Un jour, Salif se plaint au guichet : son transfert de 21 000 FCFA lui a coûté 1 FCFA de trop. C'est peu. Mais d'autres clients paient aussi trop, sans le savoir. Comment trouver ces erreurs avant eux, et comment être sûre de ne pas en créer une autre en corrigeant ?
+
+Ce chapitre répond avec des tests automatiques, en huit leçons :
+
+- leçons 1.1 et 1.2 : comprendre à quoi sert un test, puis en écrire un et corriger le bug ;
+- leçon 1.3 : lancer les tests que tu veux et lire ce que pytest répond ;
+- leçons 1.4 et 1.5 : choisir les bons cas, et vérifier qu'une erreur est bien levée ;
+- leçons 1.6 et 1.7 : préparer les données d'un test et les partager entre fichiers ;
+- leçon 1.8 : vérifier plusieurs cas avec un seul test.
+
+Le chapitre est long : avance d'une ou deux leçons par séance. Chaque ligne de cette liste est un bon endroit pour t'arrêter.
+
+Dans les cinq exercices, c'est toi qui écris les tests. Le correcteur les lance sur un code juste, puis sur des codes faux. Tes tests doivent repérer les erreurs.
+
+</Pourquoi>
+
+<Note>
+
+**La grille de frais est inventée.** Elle ne vient d'aucun opérateur réel : 1,1 % du montant, arrondi au FCFA supérieur, avec 50 FCFA au minimum. À partir de la leçon 1.3, le programme refuse aussi les montants hors de l'intervalle de 500 à 500 000 FCFA.
+
+**Un dossier par leçon.** Chaque leçon crée son propre dossier et redonne ses fichiers en entier. Tu peux donc reprendre à n'importe quelle leçon. Le début se ressemble d'une leçon à l'autre. Si `fees.py` change ou contient une erreur volontaire, la leçon le dit juste avant le code.
+
+**Les sorties montrées.** Elles ont été relevées le 27 décembre 2026 avec Python 3.14 et pytest 9.0.3, sur un Mac. Chez toi, les durées, les chemins et la largeur des lignes seront différents.
+
+**La commande.** Le chapitre emploie toujours `python -m pytest`, lancée depuis le dossier de la leçon, avec le `.venv` activé.
+
+</Note>
+
+<Notion id="pourquoi-tester" titre="Pourquoi tester : le bug qui coûte cher">
+
+À Yaoundé, un service de mobile money prend des frais sur chaque transfert. Un matin, Salif se présente au guichet avec son reçu. Il a envoyé 21 000 FCFA et a payé 232 FCFA de frais. Il a refait le calcul sur son téléphone : il trouve 231 FCFA.
+
+Mireille, la développeuse, est surprise. Avant la mise en service, elle avait vérifié son programme avec un transfert de 20 000 FCFA. Le résultat était juste. Alors, qui a raison ?
+
+La règle est écrite dans la grille de frais, **inventée pour ce cours** :
+
+- les frais sont de 1,1 % du montant, arrondis au FCFA supérieur ;
+- ils sont de 50 FCFA au minimum ;
+- un transfert va de 500 à 500 000 FCFA.
+
+Tu peux faire le calcul sans ordinateur. 1,1 %, c'est 11 FCFA par tranche de 1 000 FCFA. Pour 21 000 FCFA, on a 21 tranches : 21 × 11 = 231. Le compte est rond, il n'y a rien à arrondir. Salif a raison. Le programme contient un **bug**, c'est-à-dire une erreur dans le code.
+
+### Une vérification juste peut rassurer à tort
+
+Refais les gestes de Mireille. Ouvre ton terminal Ubuntu, active l'environnement de la formation, puis crée un dossier de travail :
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-pourquoi-tester
+cd ~/frais-pourquoi-tester
+code .
+```
+
+`code .` ouvre ce dossier dans VS Code. Crée tous les fichiers de la leçon dans ce dossier. Enregistre-les avec `Ctrl+S`, puis lance les commandes dans ce terminal, où l'environnement est activé.
+
+Si `mkdir` répond que le dossier existe déjà, choisis un autre nom, dans `mkdir` et dans `cd`.
+
+<Exemple titre="Exemple 1 : vérifier un montant à la main">
+
+Crée le fichier `fees.py`. C'est le code de Mireille, avec son bug :
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+import math
+
+MIN_FEE = 50
+RATE_PERCENT = 1.1
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    fee = math.ceil(amount * RATE_PERCENT / 100)
+    return max(MIN_FEE, fee)
+```
+
+`math.ceil` arrondit à l'entier supérieur. `max` garde le plus grand des deux nombres, donc au moins 50.
+
+Enregistre le fichier, puis lance deux vérifications. L'option `-c` exécute le code écrit entre guillemets :
+
+```bash
+python -c "from fees import compute_fee; print(compute_fee(20_000))"
+python -c "from fees import compute_fee; print(compute_fee(21_000))"
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+220
+232
+```
+
+Pour 20 000 FCFA, la règle donne 20 × 11 = 220 : c'est juste. Pour 21 000 FCFA, il faudrait 231 : c'est faux.
+
+</Exemple>
+
+D'où vient ce franc de trop ? Python garde la plupart des nombres à virgule sous une forme approchée[^python-doc-flottants]. Tu l'as vu au module 0.1, avec `0.1 + 0.2`. Ici, `21_000 * 1.1 / 100` donne `231.00000000000003`. `math.ceil` monte alors à 232.
+
+Pour 20 000 FCFA, le calcul tombe exactement sur `220.0`. Mireille a donc choisi, par hasard, un montant sans problème. Sa vérification était correcte. C'est sa conclusion qui était trop large : « 20 000 est juste » ne veut pas dire « tout est juste ».
+
+Combien de montants sont touchés ? Nous avons comparé ce code à un calcul exact, le 27 décembre 2026. Sur les 1 000 multiples de 500 entre 500 et 500 000 FCFA, **296** donnent 1 FCFA de trop. Aucun ne donne un franc de moins. Sur ces montants, chaque erreur est donc au détriment du client.
+
+Ces 296 montants sont tous des multiples de 1 000. Leurs frais exacts, comme 231, sont un nombre entier : le minuscule excès suffit à faire monter `math.ceil`. Pour 15 300 FCFA, les frais exacts sont 168,3. `math.ceil` monte de toute façon à 169, et c'est juste.
+
+### Un test : une entrée, un résultat attendu, une comparaison
+
+Regarde ce que Mireille a fait dans sa tête. Elle a choisi un montant. Elle a lu le résultat. Elle l'a comparé à ce que dit la grille. Un programme peut faire cette comparaison à sa place.
+
+C'est un **test automatique** (*automated test*). Ce petit code appelle une partie du programme, en général avec une entrée connue, puis vérifie le résultat[^swe-google-tests]. Le test unitaire, croisé au module 0.1, en est une sorte : il vérifie une seule fonction isolée. Notre test réunit trois éléments :
+
+1. **Une entrée** : le montant, par exemple 21 000.
+2. **Un résultat attendu** : 231, calculé avec la règle, sans utiliser le programme.
+3. **Une comparaison** entre le résultat obtenu et le résultat attendu.
+
+![Schéma des deux chemins d'un test. L'entrée 21 000 FCFA part à gauche vers le code compute_fee, qui donne le résultat obtenu, 232. Elle part à droite vers la règle calculée à la main, qui donne le résultat attendu, 231. Les deux résultats sont comparés : ils sont différents, le test affiche ERREUR.](./assets/pourquoi-tester-schema.svg)
+
+Le deuxième élément est le plus important. Les deux chemins du schéma doivent rester séparés : celui en pointillés n'utilise jamais le programme. Si le résultat attendu vient du programme lui-même, tu compares le programme à lui-même. Il aura toujours raison, même quand il se trompe.
+
+Pense à une commerçante du marché Mokolo. Chaque matin, elle pose sur sa balance un poids qui fait exactement 1 kg. Si la balance affiche autre chose, elle le sait avant le premier client. Le poids connu joue le rôle du résultat attendu.
+
+L'image a deux limites. Une balance peut se dérégler toute seule, alors que ton code change surtout quand quelqu'un le modifie. Et un poids de 1 kg ne dit rien d'une pesée de 30 kg.
+
+<Exemple titre="Exemple 2 : un script qui vérifie trois montants">
+
+Mireille écrit ses vérifications dans un second fichier. Crée `check_fees.py` à côté de `fees.py` :
+
+{/* ne pas exécuter : importe fees.py, écrit dans l'exemple 1 */}
+
+```python title="check_fees.py"
+"""Vérifie les frais de quelques transferts."""
+
+from fees import compute_fee
+
+# (montant, frais attendus calculés à la main avec la grille)
+cases = [
+    (20_000, 220),
+    (15_300, 169),
+    (21_000, 231),
+]
+
+for amount, expected in cases:
+    result = compute_fee(amount)
+    if result == expected:
+        print(f"OK     : {amount} -> {result}")
+    else:
+        print(f"ERREUR : {amount} -> attendu {expected}, obtenu {result}")
+```
+
+Chaque ligne de `cases` est une paire. À chaque tour, `for amount, expected in cases` range le montant dans `amount` et les frais attendus dans `expected`. Pour 15 300 FCFA, on a calculé à la main 15,3 × 11 = 168,3, donc 169.
+
+```bash
+python check_fees.py
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+OK     : 20000 -> 220
+OK     : 15300 -> 169
+ERREUR : 21000 -> attendu 231, obtenu 232
+```
+
+Le script montre le bug de Salif.
+
+</Exemple>
+
+### Pourquoi rejouer change tout
+
+Écrire ce script est plus long que de vérifier un montant à la main. Le gain vient après. Tu l'écris une fois, puis tu peux recontrôler ton code au fil des modifications[^django-tests].
+
+Une personne vérifie mal quand elle doit répéter la même tâche[^dora-tests]. Au dixième contrôle, elle peut sauter un montant ou lire trop vite. La machine, elle, ne se fatigue pas et ne s'ennuie pas[^swe-google-tests].
+
+C'est précieux, car modifier un code est risqué. Dans un système complexe, corriger un bug peut souvent en créer un autre[^swe-google-tests]. Quand une modification casse quelque chose qui marchait avant, on parle de **régression** (*regression*). En machine learning, le mot a un autre sens, que tu verras plus tard. Après une correction, on relance donc les tests pour vérifier que le reste marche encore[^ibm-regression].
+
+<Exemple titre="Exemple 3 : la correction trop rapide">
+
+Mireille est pressée. Elle se dit : « `231.00000000000003` est presque 231, il suffit d'arrondir au plus proche. » Dans `fees.py`, elle remplace `math.ceil` par `round`. Fais comme elle, sur cette seule ligne :
+
+{/* ne pas exécuter : une seule ligne extraite de fees.py */}
+
+```python title="fees.py (ligne modifiée)"
+    fee = round(amount * RATE_PERCENT / 100)
+```
+
+À la main, elle ne vérifierait sans doute que 21 000, le montant de la plainte. Elle trouverait 231 et enverrait sa correction. Relance plutôt tout le script :
+
+```bash
+python check_fees.py
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+OK     : 20000 -> 220
+ERREUR : 15300 -> attendu 169, obtenu 168
+OK     : 21000 -> 231
+```
+
+Le montant de Salif est réparé, mais celui de 15 300 FCFA est maintenant faux. `round` descend de 168,3 à 168, alors que la grille demande le franc supérieur. C'est une régression.
+
+Remets `math.ceil` à la place de `round`, enregistre, puis relance le script. Tu dois retrouver la sortie de l'exemple 2. Le bug de 21 000 est donc encore là. Tu le corrigeras pour de bon dans la leçon suivante, avec un vrai outil de test : pytest.
+
+</Exemple>
+
+### Ce qu'un test ne prouve pas
+
+Imagine le script avec une seule ligne, celle de 20 000. Il afficherait `OK`, et le bug serait toujours là. Un test ne parle que des cas qu'il essaie.
+
+L'informaticien Edsger Dijkstra l'a résumé ainsi : tester peut montrer que des bugs sont présents, jamais qu'ils sont absents[^dijkstra-notes]. Voici donc comment lire chaque résultat :
+
+- **`ERREUR`** : le code et le résultat attendu ne sont pas d'accord. Refais d'abord ton calcul à la main. S'il est juste, le bug est dans le code.
+- **`OK` partout** : aucun problème sur ces cas-là. Tu ne sais rien des autres.
+
+Faut-il alors essayer tous les montants ? Il y en a presque 500 000 ici, et il faudrait calculer chaque résultat attendu à part. Mieux vaut choisir peu de cas, mais bien les choisir. Tu apprendras cette méthode dans la leçon « Cas normaux, cas limites, cas d'erreur ».
+
+### Quand tester
+
+Plus un bug est découvert tard, plus il coûte cher[^swe-google-tests]. Sur son PC, Mireille corrige une ligne. Après la mise en service, il faut aussi retrouver les clients touchés, les rembourser et leur expliquer. Voici les bons moments pour tester :
+
+- **Quand tu écris une règle** : la grille est sous tes yeux, note tout de suite quelques résultats attendus.
+- **Après chaque modification**, même petite, et avant de partager ton code.
+- **Quand un bug est signalé** : ajoute d'abord son cas au script, et vois-le échouer. Corrige ensuite. Le cas reste dans le script, et t'avertira si le bug revient.
+
+Faut-il tout tester ? Non. Jusqu'à un certain point, regarder si le résultat semble bon suffit[^django-tests]. C'est le cas d'un petit programme que tu n'utiliseras qu'une fois. Dès que d'autres personnes dépendent du résultat, écris des tests.
+
+### Derrière chaque résultat, une personne
+
+Un franc, est-ce grave ? Pour un transfert, la somme est petite. Mais l'erreur se répète, et beaucoup de clients ne referont sans doute pas le calcul. Ils font confiance au programme. Celui qui l'écrit a donc une responsabilité envers eux.
+
+Un logiciel d'argent défectueux peut aussi faire bien plus de mal. Au Royaume-Uni, des centaines d'employés et de gérants de bureaux de poste l'ont vécu. Ils ont été accusés à tort de vol et de fraude, à cause de défauts du système informatique Horizon[^enquete-horizon].
+
+Des tests auraient-ils suffi à l'éviter ? Le résumé officiel que nous avons lu, publié en juillet 2025, ne le dit pas. L'enquête ne s'arrête pas au logiciel. Elle examine aussi la réaction de la Poste britannique, quand des gérants signalaient des manques dans leurs comptes[^enquete-horizon]. Retiens-en deux gestes : teste ton code, et prends au sérieux la personne qui te signale une erreur.
+
+<Erreur titre="Le script affiche OK, mais le client paie trop">
+
+**Symptôme :** le script affiche `OK     : 21000 -> 232`.
+
+**Cause :** le résultat attendu a été recopié depuis la sortie du programme : `(21_000, 232)`. Le test confirme alors le bug au lieu de le montrer.
+
+**Correction :** calcule le résultat attendu avec la règle, avant de lancer le programme. Ici, 21 × 11 = 231, donc `(21_000, 231)`.
+
+</Erreur>
+
+<Erreur titre="ModuleNotFoundError: No module named 'fees'">
+
+**Symptôme :** `python check_fees.py` s'arrête, et la dernière ligne est `ModuleNotFoundError: No module named 'fees'`.
+
+**Cause :** Python ne trouve pas `fees.py` à côté de `check_fees.py`. Le fichier est dans un autre dossier, ou son nom est différent (`fee.py`, `Fees.py`).
+
+**Correction :** tape `ls`. Tu dois voir `check_fees.py` et `fees.py`, écrits exactement ainsi. Déplace ou renomme le fichier fautif, puis relance.
+
+</Erreur>
+
+<MiniExercice id="pourquoi-tester-1">
+
+Vérifie d'abord que `fees.py` contient bien `math.ceil`, et non `round`. Calcule ensuite à la main, avec la grille, les frais pour 7 000, 10 000 et 1 000 FCFA. Ajoute ces trois cas à la liste `cases` de `check_fees.py`, puis lance le script. Y a-t-il de nouveaux montants faux ? Lesquels ?
+
+<Solution>
+
+Les calculs à la main :
+
+- 7 000 FCFA : 7 × 11 = 77.
+- 10 000 FCFA : 10 × 11 = 110.
+- 1 000 FCFA : 1 × 11 = 11, mais le minimum est de 50. On attend donc 50.
+
+Les trois lignes à ajouter sont `(7_000, 77),`, `(10_000, 110),` et `(1_000, 50),`. Sortie relevée le 27 décembre 2026, avec `math.ceil` dans `fees.py` :
+
+```text
+OK     : 20000 -> 220
+OK     : 15300 -> 169
+ERREUR : 21000 -> attendu 231, obtenu 232
+ERREUR : 7000 -> attendu 77, obtenu 78
+OK     : 10000 -> 110
+OK     : 1000 -> 50
+```
+
+Un seul nouveau montant est faux : 7 000. Si tu avais écrit 11 pour 1 000 FCFA, l'erreur serait dans ton calcul, pas dans le code.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pourquoi-tester-2">
+
+À la gare routière de Bouaké, Adjoua facture les bagages. La règle, inventée ici : c'est gratuit jusqu'à 20 kg **inclus**. Au-delà, le client paie 500 FCFA, plus 100 FCFA par kilo au-dessus de 20. Voici sa fonction :
+
+```python title="check_baggage.py"
+def compute_baggage_fee(weight):
+    """Renvoie le prix, en FCFA, d'un bagage de weight kg."""
+    if weight < 20:
+        return 0
+    return 500 + (weight - 20) * 100
+```
+
+Crée le fichier `check_baggage.py` et recopie cette fonction. Écris en dessous une vérification pour 12, 20 et 25 kg. Calcule d'abord les résultats attendus à la main. La fonction respecte-t-elle la règle ?
+
+<Solution>
+
+Les calculs à la main :
+
+- 12 kg : c'est gratuit, donc 0.
+- 20 kg : 20 est inclus dans la partie gratuite, donc 0.
+- 25 kg : 500 + 5 × 100 = 1 000.
+
+```python title="check_baggage.py"
+def compute_baggage_fee(weight):
+    """Renvoie le prix, en FCFA, d'un bagage de weight kg."""
+    if weight < 20:
+        return 0
+    return 500 + (weight - 20) * 100
+
+
+# (poids, prix attendu calculé à la main avec la règle)
+cases = [(12, 0), (20, 0), (25, 1_000)]
+
+for weight, expected in cases:
+    result = compute_baggage_fee(weight)
+    if result == expected:
+        print(f"OK     : {weight} kg -> {result}")
+    else:
+        print(f"ERREUR : {weight} kg -> attendu {expected}, obtenu {result}")
+```
+
+Sortie relevée le 27 décembre 2026 :
+
+```text
+OK     : 12 kg -> 0
+ERREUR : 20 kg -> attendu 0, obtenu 500
+OK     : 25 kg -> 1000
+```
+
+La fonction ne respecte pas la règle : à 20 kg, le client paie 500 FCFA à tort. Il faut écrire `if weight <= 20:`. Relance ensuite les trois cas, pas seulement celui de 20 kg : tu dois voir trois lignes `OK`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un résultat juste pour un montant ne dit rien des autres montants.
+- Un **test automatique** contient une entrée, un résultat attendu et une comparaison.
+- Le résultat attendu se calcule avec la règle, jamais en recopiant la sortie du programme.
+- Une **régression** casse ce qui marchait avant : relance tous tes tests après chaque modification.
+- Un test peut montrer un bug. Il ne prouve pas qu'il n'y en a plus.
+
+</Notion>
+
+<Notion id="premier-test" titre="Ton premier test avec pytest">
+
+À Yaoundé, Salif a envoyé 21 000 FCFA. Il a payé 232 FCFA de frais, au lieu de 231. Dans la leçon précédente, Mireille a écrit un script, `check_fees.py`, qui compare trois montants à la grille. Il affiche `ERREUR` pour celui de Salif. Le bug est donc repéré, mais pas encore corrigé.
+
+Ce script est déjà un test automatique. Mais Mireille a dû écrire elle-même la boucle, le `if` et chaque message. Avec dix scripts de ce genre, elle devrait aussi les lancer un par un.
+
+**pytest**, l'outil qui lance les tests automatiques en Python, fait ce travail à sa place :
+
+- il trouve seul les tests de tous tes fichiers et les lance en une commande ;
+- il fait le bilan : combien réussissent, combien échouent ;
+- pour chaque échec, il montre la ligne en cause et les valeurs, sans aucun `print`.
+
+Tu vas transformer deux cas du script en tests pytest, puis corriger le bug pour de bon.
+
+### Un test est une petite fonction
+
+Un test pose une question précise au code. Ici : « Pour 21 000 FCFA, les frais sont-ils bien de 231 FCFA ? »
+
+Tu retrouves les trois éléments de la leçon précédente :
+
+1. une entrée choisie : `21_000` ;
+2. un appel à la fonction : `compute_fee(21_000)` ;
+3. une comparaison avec le résultat attendu : `231`.
+
+En Python, cela tient dans une fonction. Un **test unitaire** (*unit test*) vérifie ainsi le comportement d'une seule fonction, à partir d'entrées choisies.
+
+Pour comparer, tu connais déjà **`assert`**, vu dans le module 0.1. Si la condition est vraie, Python continue sans rien dire. Si elle est fausse, il lève `AssertionError`. Un test réussit donc quand il va jusqu'au bout sans erreur. Il échoue quand un `assert` est faux, ou quand une autre erreur l'arrête.
+
+Le module 0.1 réserve `assert` aux vérifications internes. Dans un test, il est à sa place : il vérifie ton code, pas une donnée venue de l'extérieur.
+
+pytest utilise l'instruction `assert` ordinaire : tu n'as pas de nouvelle syntaxe à apprendre[^pytest-assert].
+
+### Comment pytest trouve tes tests
+
+Tu ne donnes pas à pytest la liste de tes tests. Il les cherche lui-même, d'après leurs noms :
+
+- **le fichier** s'appelle `test_*.py` ou `*_test.py`, dans le dossier courant ou un de ses sous-dossiers[^pytest-usage] ;
+- **la fonction**, écrite hors d'une classe, a un nom qui commence par `test`[^pytest-goodpractices].
+
+L'étoile `*` remplace n'importe quel texte. `test_fees.py` convient donc. Dans la formation, on écrit toujours `test_fees.py` pour le fichier et `test_` au début de la fonction. Le reste du nom dit ce que tu vérifies : `test_fee_for_21000`.
+
+Pense au gardien d'une salle d'examen. Il ne connaît personne : il laisse entrer ceux dont le badge porte le bon mot. Sans ce mot, tu restes dehors. L'image a une limite. Le gardien te dit que tu es refusé. Au contraire, pytest ignore la fonction mal nommée sans te prévenir. Tu verras plus bas comment t'en apercevoir.
+
+### Préparer ton dossier
+
+pytest est déjà installé dans le `.venv` de la formation : tu n'as rien à télécharger. Ouvre ton terminal Ubuntu, active cet environnement, puis crée un dossier de travail :
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-premier-test
+cd ~/frais-premier-test
+code .
+```
+
+Si `mkdir` répond que le dossier existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`. La commande `code .` ouvre le dossier dans VS Code. Crée tous les fichiers de la leçon dans ce dossier.
+
+Commence par `fees.py`. C'est le code de Mireille, **avec son bug**, comme à la fin de la leçon précédente. La grille est inventée pour le cours : 1,1 % du montant, arrondi au FCFA supérieur, avec 50 FCFA au minimum.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+import math
+
+MIN_FEE = 50
+RATE_PERCENT = 1.1
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    fee = math.ceil(amount * RATE_PERCENT / 100)
+    return max(MIN_FEE, fee)
+```
+
+<Exemple titre="Exemple 1 : un premier test, qui réussit">
+
+Prends d'abord le premier cas du script. 1,1 % de 20 000 font 220 FCFA. Dans le même dossier, crée `test_fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest et qui importe fees.py */}
+```python title="test_fees.py"
+from fees import compute_fee
+
+
+def test_fee_for_20000():
+    assert compute_fee(20_000) == 220
+```
+
+La première ligne importe la fonction à tester depuis `fees.py`. Enregistre les deux fichiers. Reviens dans le terminal Ubuntu où tu as activé `.venv`, puis lance :
+
+```bash
+python -m pytest
+```
+
+Sortie relevée le 27 décembre 2026 (système et dossier adaptés à Ubuntu) :
+
+```text
+============================= test session starts ==============================
+platform linux -- Python 3.14.8, pytest-9.0.3, pluggy-1.7.0
+rootdir: /home/awa/frais-premier-test
+collected 1 item
+
+test_fees.py .                                                           [100%]
+
+============================== 1 passed in 0.02s ===============================
+```
+
+Lis-la de haut en bas :
+
+- **`platform …`** donne ton système et les versions de Python et de pytest. `pluggy` est un package installé en même temps que pytest.
+- **`rootdir`** est le dossier de référence que pytest a choisi pour ce lancement[^pytest-configuration].
+- **`collected 1 item`** : pytest a trouvé un test.
+- **`test_fees.py .`** : chaque test du fichier est montré par un caractère. Le point veut dire « réussi », et `F` veut dire « échoué »[^pytest-output].
+- **`[100%]`** indique la part des tests déjà exécutés[^pytest-getting-started].
+- **`1 passed`** est le bilan, suivi de la durée.
+
+Le système, les versions, le dossier et la durée peuvent être différents sur ton PC. C'est normal.
+
+</Exemple>
+
+Dans `python -m pytest`, l'option `-m` demande à Python de lancer un module par son nom. Cette forme ajoute aussi le dossier courant aux endroits où Python cherche les modules[^pytest-usage]. Garde-la pour tous tes lancements. Lance-la depuis le dossier qui contient `fees.py`.
+
+### Trois temps : préparer, agir, vérifier
+
+Une ligne suffit pour un test très court. Dès qu'il grandit, on sépare ses étapes. Les développeurs parlent de **arrange-act-assert** (en français : préparer, agir, vérifier) :
+
+1. **Arrange** : tu prépares ce dont le test a besoin, ici le montant.
+2. **Act** : tu fais l'action à tester, souvent un seul appel de fonction.
+3. **Assert** : tu compares le résultat à ce que tu attendais.
+
+La documentation de pytest ajoute une quatrième étape, le nettoyage, pour qu'un test ne gêne pas les suivants[^pytest-anatomy]. Ici, il n'y a rien à nettoyer.
+
+Pourquoi séparer ? Quand le test échoue, tu vois tout de suite d'où vient le résultat, et ce que tu attendais. Un point compte plus que tout : calcule la valeur attendue **à part**, depuis la règle. Ici, 1,1 % de 21 000 font exactement 231. Si tu copiais la réponse du programme, tu écrirais 232, et le test approuverait le bug.
+
+![Schéma en quatre étapes, de haut en bas. Étape 1 : écrire le test, avec 231 comme résultat attendu. Étape 2 : lancer pytest, qui affiche F, car le test échoue. Étape 3 : corriger le code dans fees.py, sans toucher au test. Étape 4 : relancer pytest, qui affiche un point, car le test réussit. Une flèche en pointillés remonte de l'étape 4 à l'étape 3 : si F s'affiche encore, on corrige de nouveau.](./assets/premier-test-schema.svg)
+
+<Exemple titre="Exemple 2 : le test qui montre le bug">
+
+Ajoute ce second test **à la fin** de `test_fees.py`, sans effacer le premier. Laisse deux lignes vides entre les deux tests :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_fees.py (à ajouter à la fin)"
+def test_fee_for_21000():
+    # Préparer : le montant envoyé par Salif
+    amount = 21_000
+
+    # Agir : appeler la fonction testée
+    fee = compute_fee(amount)
+
+    # Vérifier : comparer au résultat calculé à la main
+    assert fee == 231
+```
+
+Enregistre et relance `python -m pytest`. Voici un extrait de la sortie, relevée le 27 décembre 2026 :
+
+```text
+collected 2 items
+
+test_fees.py .F                                                          [100%]
+
+=================================== FAILURES ===================================
+______________________________ test_fee_for_21000 ______________________________
+
+    def test_fee_for_21000():
+        # Préparer : le montant envoyé par Salif
+        amount = 21_000
+
+        # Agir : appeler la fonction testée
+        fee = compute_fee(amount)
+
+        # Vérifier : comparer au résultat calculé à la main
+>       assert fee == 231
+E       assert 232 == 231
+
+test_fees.py:16: AssertionError
+=========================== short test summary info ============================
+FAILED test_fees.py::test_fee_for_21000 - assert 232 == 231
+========================= 1 failed, 1 passed in 0.31s ==========================
+```
+
+pytest retrouve le bug du script. Cette fois, tu n'as écrit ni `if` ni message.
+
+</Exemple>
+
+### Lire le rapport ligne par ligne
+
+Ce texte est un **rapport de test** (*test report*). Il paraît long, mais chaque ligne a un rôle :
+
+- **`.F`** : le premier test réussit, le second échoue.
+- **`FAILURES`** ouvre le détail des échecs. Le nom du test sert de titre.
+- **`>`** montre la ligne qui a échoué.
+- **`E`** montre les valeurs : `assert 232 == 231`. À gauche, ce que le code a donné. À droite, ce que tu attendais.
+- **`test_fees.py:16: AssertionError`** donne le fichier, le numéro de ligne et l'exception. Le numéro dépend de tes lignes vides.
+- **`FAILED …`** résume l'échec en une ligne : le fichier, le test, la raison.
+
+La gauche et la droite suivent l'ordre de ton `assert`. Dans la formation, écris toujours le résultat obtenu à gauche et le résultat attendu à droite. Tu liras ainsi tous tes rapports de la même façon.
+
+D'où viennent ces valeurs ? Lancé sans pytest, un `assert` faux montre la ligne en cause, puis `AssertionError`. Il ne dit pas que `fee` valait 232. Avant de lancer ton fichier de tests, pytest prépare une copie où il réécrit les `assert`. Il y ajoute de quoi montrer les valeurs dans le message d'échec[^pytest-assert]. Ton fichier, lui, ne change pas.
+
+Si tu écris l'appel directement dans l'`assert`, pytest ajoute même une ligne qui dit d'où vient la valeur. Extrait relevé le 27 décembre 2026 :
+
+```text
+>       assert compute_fee(21_000) == 231
+E       assert 232 == 231
+E        +  where 232 = compute_fee(21000)
+```
+
+Lis « où 232 est le résultat de `compute_fee(21000)` ».
+
+<Exemple titre="Exemple 3 : corriger le code et voir le vert">
+
+Le rapport dit **quoi** : 232 au lieu de 231. Il ne dit pas **pourquoi**. Regarde le calcul avant l'arrondi :
+
+```python
+print(21_000 * 1.1 / 100)
+```
+
+```text
+231.00000000000003
+```
+
+Tu reconnais les flottants du module 0.1 : `1.1` n'est pas gardé exactement. Le résultat dépasse 231 d'une miette, et `math.ceil` monte à 232.
+
+La solution est de calculer seulement avec des entiers. 1,1 % veut dire 11 pour 1 000. Remplace **tout** le contenu de `fees.py` :
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+La division entière `//` arrondit vers le bas. Ajouter 999 avant de diviser par 1 000 fait donc arrondir vers le haut. Pour 21 000 : `21_000 * 11` donne 231 000, puis 231 999 avec l'ajout. La division donne 231. Prends aussi un calcul qui ne tombe pas juste. Pour 15 300, `15_300 * 11` donne 168 300, soit 168,3 FCFA de frais. Avec l'ajout, on obtient 169 299, puis 169.
+
+Enregistre, **ne touche pas aux tests**, et relance `python -m pytest`. Extrait relevé le 27 décembre 2026 :
+
+```text
+collected 2 items
+
+test_fees.py ..                                                          [100%]
+
+============================== 2 passed in 0.02s ===============================
+```
+
+Le `F` est devenu un point. Le cas de 20 000 réussit encore : la correction ne l'a pas cassé.
+
+</Exemple>
+
+Tu as vu ton test échouer **avant** de corriger. C'est important : tu sais maintenant qu'il est capable de détecter ce bug. Un test que tu as toujours vu vert ne te donne pas cette preuve.
+
+Deux points ne prouvent rien sur les autres montants. Tu apprendras à choisir les bons cas dans la leçon « Cas normaux, cas limites, cas d'erreur ».
+
+<Erreur titre="collected 0 items, ou un test qui manque">
+
+**Symptôme :** pytest affiche `collected 0 items`, puis `no tests ran`. Ou bien tu as écrit deux tests, et il affiche `collected 1 item` et `1 passed`.
+
+**Cause :** un nom ne suit pas la règle. Avec un fichier nommé `fees_check.py`, pytest ne trouve rien. Avec une fonction nommée `fee_for_21000`, il ignore seulement cette fonction. Ce second cas est le plus dangereux, car le bilan reste vert.
+
+Trois autres causes sont possibles :
+
+- le fichier n'est pas enregistré ;
+- tu es dans le mauvais dossier ;
+- deux tests du même fichier portent le même nom. Python ne garde que le second, et le premier n'est jamais lancé.
+
+**Correction :** enregistre tes fichiers et vérifie ton dossier avec `pwd`. Donne un nom différent à chaque test. Renomme le fichier en `test_fees.py` et la fonction en `test_fee_for_21000`. À chaque nouveau test, regarde si le nombre après `collected` augmente.
+
+</Erreur>
+
+<Erreur titre="Le test est vert, mais le client paie toujours trop">
+
+**Symptôme :** le test échouait avec `assert 232 == 231`. Tu as remplacé 231 par 232 dans le test, et tout est vert.
+
+**Cause :** tu as changé la question au lieu de corriger la réponse. Le test protège maintenant le bug.
+
+**Correction :** refais le calcul depuis la règle, sans regarder le code. Si 231 est juste, remets 231 dans le test et corrige `fees.py`. Ne change la valeur attendue que si **ton** calcul était faux.
+
+</Erreur>
+
+<Note>
+
+Le terminal répond `Command 'python' not found` ou `No module named pytest` ? Ton `.venv` n'est pas activé. N'installe rien : relance la commande `source` du début.
+
+Après un lancement, deux dossiers apparaissent. Dans `.pytest_cache`, pytest garde des informations entre deux lancements[^pytest-configuration]. Dans `__pycache__`, il range la copie réécrite de tes tests[^pytest-assert]. Tu peux les ignorer.
+
+</Note>
+
+<MiniExercice id="premier-test-1">
+
+Sans rien lancer, dis combien de tests pytest trouve dans ce dossier. Donne ensuite un nom correct à chaque test oublié.
+
+| Fichier | Fonction dans ce fichier |
+| --- | --- |
+| `test_fees.py` | `test_minimum_fee` |
+| `test_fees.py` | `check_large_transfer` |
+| `tests_fees.py` | `test_free_transfer` |
+| `fees_test.py` | `test_round_amount` |
+
+<Solution>
+
+pytest en trouve **deux** : `test_minimum_fee` et `test_round_amount`. Un lancement réel affiche bien `collected 2 items`.
+
+- `test_minimum_fee` : le fichier et la fonction ont un bon nom.
+- `check_large_transfer` : le fichier est bon, mais la fonction ne commence pas par `test`. Renomme-la `test_large_transfer`.
+- `test_free_transfer` : la fonction est bonne, mais `tests_fees.py` a un `s` de trop. Il ne suit ni `test_*.py` ni `*_test.py`. Renomme-le, par exemple, `test_free_fees.py`.
+- `test_round_amount` : `fees_test.py` suit la forme `*_test.py`. Il est accepté, même si la formation préfère `test_` au début.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="premier-test-2">
+
+Au guichet, le client remet le montant du transfert **plus** les frais. Un collègue de Mireille a écrit cette fonction. Crée `receipt.py` dans le même dossier que ta version corrigée de `fees.py` :
+
+{/* ne pas exécuter : importe fees.py, créé plus haut dans la leçon */}
+```python title="receipt.py"
+from fees import compute_fee
+
+
+def total_to_pay(amount):
+    """Renvoie la somme que le client remet au guichet."""
+    return amount - compute_fee(amount)
+```
+
+Calcule à la main le total pour 10 000 FCFA. Écris un test en trois temps dans `test_receipt.py`, lance-le et lis la ligne `E`. Corrige ensuite `receipt.py`, puis relance.
+
+<Solution>
+
+1,1 % de 10 000 font 110 FCFA. Le client remet donc 10 110 FCFA.
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest et qui importe receipt.py */}
+```python title="test_receipt.py"
+from receipt import total_to_pay
+
+
+def test_total_for_10000():
+    # Préparer
+    amount = 10_000
+
+    # Agir
+    total = total_to_pay(amount)
+
+    # Vérifier
+    assert total == 10_110
+```
+
+Le test échoue. Extrait relevé le 27 décembre 2026 :
+
+```text
+>       assert total == 10_110
+E       assert 9890 == 10110
+```
+
+Le code donne 9 890, moins que le montant envoyé : les frais sont retirés au lieu d'être ajoutés. Dans `receipt.py`, remplace `-` par `+` :
+
+{/* ne pas exécuter : une seule ligne, à placer dans total_to_pay */}
+```python title="receipt.py (dernière ligne)"
+    return amount + compute_fee(amount)
+```
+
+Relance : pytest affiche `collected 3 items`, puis `3 passed`. Il a lancé les deux fichiers de tests, donc aussi les deux tests de `fees.py`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Un test unitaire est une fonction : préparer une entrée, appeler le code, comparer avec `assert`.
+- pytest trouve les tests par leur nom : fichier `test_….py`, fonction `test_…`. Regarde toujours le nombre après `collected`.
+- `python -m pytest` lance tout : `.` pour réussi, `F` pour échoué.
+- Dans le rapport, `>` montre la ligne fautive et `E` montre le résultat obtenu, puis le résultat attendu.
+- Vois le test échouer, corrige le code et non le test, puis vois-le réussir.
+
+</Notion>
+
+<Notion id="lancer-pytest" titre="Lancer pytest : options et choix des tests">
+
+À Yaoundé, Mireille n'a plus un seul test, mais deux fichiers. L'un vérifie le calcul des frais, l'autre le ticket remis au client. Elle change une ligne et relance tout. Une longue page défile : quel test a échoué ? Doit-elle relire tout l'écran après chaque essai ?
+
+Avec six tests, ce n'est pas grave. Avec trois cents, elle perdrait du temps à chaque correction. Elle a donc besoin de poser des questions précises à pytest. Ce test-là passe-t-il ? Par quel échec commencer ? Ma correction a-t-elle marché ?
+
+### Prépare deux fichiers de tests
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-lancer-pytest
+cd ~/frais-lancer-pytest
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Il y a quatre fichiers à créer. Le premier fichier calcule les frais, avec une grille inventée pour ce cours. Mireille y a ajouté un contrôle des montants : hors limites, la fonction lève une erreur.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Le deuxième écrit le ticket. Il se sert du premier :
+
+{/* ne pas exécuter : importe fees.py, absent quand le bloc tourne seul */}
+
+```python title="ticket.py"
+"""Ticket remis au client après un transfert."""
+
+from fees import compute_fee
+
+
+def build_ticket(client, amount):
+    """Renvoie le texte du ticket : nom, frais et total à payer."""
+    fee = compute_fee(amount)
+    return f"{client} : frais {fee}, total {amount + fee} FCFA"
+```
+
+Les deux derniers contiennent les tests, trois par fichier :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="test_fees.py"
+from fees import compute_fee
+
+
+def test_usual_amount():
+    assert compute_fee(20_000) == 220
+
+
+def test_rounding():
+    assert compute_fee(21_000) == 231
+
+
+def test_minimum():
+    assert compute_fee(1_000) == 50
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="test_ticket.py"
+from ticket import build_ticket
+
+
+def test_ticket_total():
+    ticket = build_ticket("Brice", 20_000)
+    assert ticket == "Brice : frais 220, total 20220 FCFA"
+
+
+def test_ticket_minimum():
+    ticket = build_ticket("Aline", 1_000)
+    assert ticket == "Aline : frais 50, total 1050 FCFA"
+
+
+def test_ticket_client():
+    ticket = build_ticket("Fanta", 7_000)
+    assert "Fanta" in ticket
+```
+
+### Ce que fait pytest, étape par étape
+
+Quand tu lances `python -m pytest`, il ne lance pas les tests tout de suite. Il travaille en quatre temps.
+
+1. **La collecte.** Il cherche les fichiers de tests dans le dossier courant et ses sous-dossiers[^pytest-usage]. Il importe chaque fichier et retient les fonctions `test_…`[^pytest-decouverte]. Cette étape s'appelle la **collecte** (*collection*).
+2. **Le choix.** Un filtre est une option comme `-k`. Si tu en donnes un, pytest écarte les tests qui n'y répondent pas.
+3. **L'exécution.** Il lance les tests restants, un par un.
+4. **Le bilan.** Il affiche le résumé, puis rend un nombre au terminal.
+
+Sans argument, le choix ne retire rien : tout tourne. Les options de cette leçon agissent chacune sur une de ces étapes.
+
+![Schéma vertical en quatre étapes. 1, collecte : pytest trouve les tests ; un fichier, un node id ou l'option --lf limite cette étape. 2, choix : l'option -k écarte des tests. 3, exécution : les tests tournent ; l'option -x arrête au premier échec. 4, bilan : pytest affiche le résumé et rend le code de sortie ; -v et -q règlent le détail affiché.](./assets/lancer-pytest-schema.svg)
+
+Pense à une agence qui range ses fiches de contrôle dans des classeurs. Tu peux tout relire, ouvrir un seul classeur, ou sortir une seule fiche. Tu peux aussi prendre toutes les fiches qui portent le mot « minimum ». L'image a une limite : un classeur oublie les fiches ratées la veille. Pytest, lui, les garde en mémoire, et tu vas t'en servir.
+
+### « Quels tests ont tourné ? »
+
+Le rapport habituel montre un point par test réussi. Pour voir leurs noms, ajoute `-v` (*verbose*, bavard) : chaque test a alors sa ligne[^pytest-output].
+
+```bash
+python -m pytest -v
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 6 items
+
+test_fees.py::test_usual_amount PASSED                                   [ 16%]
+test_fees.py::test_rounding PASSED                                       [ 33%]
+test_fees.py::test_minimum PASSED                                        [ 50%]
+test_ticket.py::test_ticket_total PASSED                                 [ 66%]
+test_ticket.py::test_ticket_minimum PASSED                               [ 83%]
+test_ticket.py::test_ticket_client PASSED                                [100%]
+
+============================== 6 passed in 0.10s ===============================
+```
+
+Les durées, comme `0.10s`, changent à chaque lancement.
+
+Au contraire, tout va bien et tu veux seulement une confirmation ? L'option `-q` (*quiet*, silencieux) raccourcit l'affichage[^pytest-output]. Avec `python -m pytest -q`, les six mêmes tests tournent. Sortie relevée le 27 décembre 2026 :
+
+```text
+......                                                                   [100%]
+6 passed in 0.09s
+```
+
+Ces deux options changent ce que tu lis. Elles ne changent pas les tests lancés.
+
+### « Et ce test-là, il passe ? »
+
+Mireille vient de retoucher le ticket. Elle veut d'abord la réponse des tests du ticket. Elle donne le nom du fichier[^pytest-usage] :
+
+```bash
+python -m pytest test_ticket.py
+```
+
+pytest collecte 3 tests au lieu de 6. Elle peut viser encore plus fin. Regarde la sortie de `-v` : chaque ligne commence par une adresse, comme `test_fees.py::test_minimum`. C'est le **node id** : le fichier, deux fois deux-points, puis la fonction[^pytest-node-id]. Copie-le après la commande, et un seul test tourne :
+
+```bash
+python -m pytest test_fees.py::test_minimum
+```
+
+Tu ne connais pas le nom exact ? `python -m pytest --collect-only -q` affiche les node ids sans lancer aucun test[^pytest-reference]. Le travail s'arrête après la collecte et le choix.
+
+### « Tout ce qui parle du minimum »
+
+Le minimum de 50 FCFA est vérifié dans deux fichiers. Aucun nom de fichier ne suffit donc. L'option `-k` garde les tests dont le nom contient un mot, sans distinguer majuscules et minuscules[^pytest-reference]. Tu peux combiner les mots avec `and`, `or` et `not`[^pytest-node-id], comme dans une condition Python.
+
+<Exemple titre="Exemple 1 : choisir par mot">
+
+```bash
+python -m pytest -k minimum -v
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 6 items / 4 deselected / 2 selected
+
+test_fees.py::test_minimum PASSED                                        [ 50%]
+test_ticket.py::test_ticket_minimum PASSED                               [100%]
+
+======================= 2 passed, 4 deselected in 0.16s ========================
+```
+
+Lis la première ligne : 6 tests collectés, 4 écartés (*deselected*), 2 choisis. Les tests écartés ne sont ni réussis ni ratés : tu ne sais rien d'eux.
+
+Pour garder le calcul sans le ticket, combine deux mots :
+
+```bash
+python -m pytest -k "minimum and not ticket" -v
+```
+
+Cette fois, seul `test_fees.py::test_minimum` tourne. Les guillemets sont nécessaires dès qu'il y a une espace. Sinon, le shell coupe l'expression en morceaux.
+
+Essaie enfin `-k fees`. Aucune fonction ne contient ce mot, et pourtant trois tests tournent. La raison : `-k` regarde aussi le nom du fichier[^pytest-node-id], ici `test_fees.py`.
+
+</Exemple>
+
+### « Par quel échec commencer ? »
+
+Une seule erreur dans le code peut casser vingt tests. Lire vingt rapports ne t'apprend alors rien de plus que le premier. L'option `-x` arrête tout au premier échec[^pytest-failures]. Si tu en veux quelques-uns de plus, `--maxfail=2` s'arrête après deux[^pytest-failures].
+
+Une fois la correction faite, une autre question arrive : « est-ce réparé ? ». pytest garde la liste des échecs connus dans un petit dossier caché, `.pytest_cache`[^pytest-cache]. Un test en sort quand il réussit. L'option `--lf` (*last failed*, derniers échecs) relance seulement les tests de cette liste. Tu n'as aucun nom à recopier.
+
+<Exemple titre="Exemple 2 : réparer une panne avec -x puis --lf">
+
+En retouchant la grille, Mireille tape `5` au lieu de `50`. Fais comme elle : dans `fees.py`, écris `MIN_FEE = 5` et enregistre. Lance tous les tests avec `python -m pytest -q`. La sortie se termine par ces lignes, relevées le 27 décembre 2026 :
+
+```text
+FAILED test_fees.py::test_minimum - assert 11 == 50
+FAILED test_ticket.py::test_ticket_minimum - AssertionError: assert 'Aline : ...
+2 failed, 4 passed in 0.31s
+```
+
+Le résumé donne le node id de chaque échec. Lis un seul rapport, le premier :
+
+```bash
+python -m pytest -x
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 6 items
+
+test_fees.py ..F
+
+=================================== FAILURES ===================================
+_________________________________ test_minimum _________________________________
+
+    def test_minimum():
+>       assert compute_fee(1_000) == 50
+E       assert 11 == 50
+E        +  where 11 = compute_fee(1000)
+
+test_fees.py:13: AssertionError
+=========================== short test summary info ============================
+FAILED test_fees.py::test_minimum - assert 11 == 50
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+========================= 1 failed, 2 passed in 0.69s ==========================
+```
+
+Seulement 3 tests ont tourné, sur 6 collectés : ceux du ticket attendent encore. Le rapport suffit pourtant : les frais valent 11 au lieu du minimum de 50. Remets `MIN_FEE = 50`, enregistre, puis relance les échecs :
+
+```bash
+python -m pytest --lf -v
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 2 items
+run-last-failure: rerun previous 2 failures
+
+test_fees.py::test_minimum PASSED                                        [ 50%]
+test_ticket.py::test_ticket_minimum PASSED                               [100%]
+
+============================== 2 passed in 0.35s ===============================
+```
+
+La ligne `collected 2 items` le montre : pytest n'a relancé que les échecs connus. Les deux `PASSED` montrent qu'une seule correction a réparé les deux tests.
+
+D'où viennent ces deux échecs ? Du premier lancement complet, avec `-q`. Ensuite, `-x` s'est arrêté avant le ticket, donc cet échec est resté dans la liste. Avec `-x` seul dès le départ, `--lf` n'aurait relancé que `test_minimum`. L'échec du ticket serait resté caché.
+
+Mais `--lf` n'a rien dit des quatre autres. Ta correction a pu en casser un. Termine donc toujours par la commande complète :
+
+```bash
+python -m pytest -q
+```
+
+Elle affiche `6 passed` : là, tu peux enregistrer ton travail dans un commit.
+
+</Exemple>
+
+Et si tu tapes `--lf` alors que rien n'avait échoué ? pytest lance alors tous les tests[^pytest-cache].
+
+### Le nombre que pytest rend au terminal
+
+Tu lis le résumé, mais un programme ne le lit pas. Au chapitre 10 du module 0.2, GitHub Actions regardait seulement le code de sortie. Affiche celui de pytest juste après l'avoir lancé, avec `echo $?`. Voici les codes utiles[^pytest-codes] :
+
+| Code | Ce qu'il veut dire | Ce que tu fais |
+| --- | --- | --- |
+| `0` | Tous les tests lancés ont réussi | Vérifie que tu as lancé tous les tests, puis continue |
+| `1` | Au moins un test a échoué | Lis le premier rapport |
+| `2` | Le lancement est interrompu, par exemple par une erreur de collecte | Lis la ligne `E` |
+| `4` | La commande est mal écrite | Vérifie le nom du fichier, du test ou de l'option |
+| `5` | Aucun test à lancer | Vérifie ton mot après `-k`, ou les noms de tes tests |
+
+Le code `0` parle seulement des tests **lancés**. Un seul test choisi et réussi donne aussi `0`.
+
+<Note>
+
+Tu verras souvent la commande `pytest` toute seule. Elle fait presque la même chose. La différence : `python -m pytest` ajoute le dossier courant aux endroits où Python cherche les modules[^pytest-usage]. Ici, les deux marchent, car le code et les tests sont dans le même dossier. Quand les tests seront dans un dossier `tests/`, `pytest` seul pourra ne plus trouver `fees.py`. Garde donc la forme longue.
+
+</Note>
+
+<Erreur titre="Interrupted: 1 error during collection">
+
+**Symptôme :** pytest affiche `ERROR` au lieu de `FAILED`, et aucun test ne tourne. Voici un extrait, relevé le 27 décembre 2026 après une faute de frappe dans `test_ticket.py` :
+
+```text
+collected 3 items / 1 error
+…
+test_ticket.py:1: in <module>
+    from tiket import build_ticket
+E   ModuleNotFoundError: No module named 'tiket'
+=========================== short test summary info ============================
+ERROR test_ticket.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+=============================== 1 error in 1.07s ===============================
+```
+
+**Cause :** `ERROR` ne veut pas dire la même chose que `FAILED`. Un test `FAILED` a tourné, puis une vérification ou une erreur l'a arrêté. Ici, pytest n'a pas pu importer le fichier, donc aucun test n'a tourné. La panne arrive à l'étape 1, donc même les trois tests de `test_fees.py` ne sont pas lancés. La documentation décrit le code `2` comme un arrêt par l'utilisateur[^pytest-codes]. Notre relevé montre qu'une erreur de collecte le donne aussi.
+
+**Correction :** Ne cherche pas dans le calcul des frais. Lis la ligne `E`, puis corrige l'import : `from ticket import build_ticket`. Relance ensuite tous les tests.
+
+</Erreur>
+
+<Erreur titre="6 deselected, ou not found : aucun test n'a tourné">
+
+**Symptôme :** Tu lances `python -m pytest -k plafond`. Rien n'est rouge, et tu lis `6 deselected`. Autre cas : avec `test_fees.py::test_minimun`, tu lis `ERROR: not found`.
+
+**Cause :** Aucun nom ne contient `plafond` : le code de sortie est `5`. Dans l'autre cas, le node id a une faute de frappe : le code est `4`. Aucun test n'a vérifié ton code.
+
+**Correction :** Cherche toujours le mot `passed` et son nombre. S'il manque, affiche les noms exacts avec `python -m pytest --collect-only -q`, puis copie le bon.
+
+</Erreur>
+
+<MiniExercice id="lancer-pytest-1">
+
+Reprends les six tests de la leçon, tous réussis. Pour chaque besoin, écris la commande et prévois le nombre de tests lancés. Vérifie ensuite dans ton terminal.
+
+1. Lancer seulement `test_ticket_client`, avec son node id.
+2. Lancer, avec `-k`, tous les tests qui parlent du minimum ou de l'arrondi (`rounding`).
+3. Lancer, avec `-k` et `not`, tous les tests sauf ceux du ticket.
+
+<Solution>
+
+1. Le node id donne le fichier, puis la fonction. Cette commande lance 1 test :
+
+   ```bash
+   python -m pytest test_ticket.py::test_ticket_client
+   ```
+
+2. `python -m pytest -k "minimum or rounding"` lance 3 tests : `test_rounding`, `test_minimum` et `test_ticket_minimum`. Avec `and`, aucun test ne serait choisi, car aucun nom ne contient les deux mots.
+3. `python -m pytest -k "not ticket"` lance 3 tests, ceux de `test_fees.py`. Aujourd'hui, `-k fees` choisit les mêmes. Mais avec un troisième fichier de tests, seul `not` les prendrait tous, sauf le ticket. Les guillemets gardent l'expression en un seul morceau.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="lancer-pytest-2">
+
+Le plus gros transfert permis est de 500 000 FCFA. Ses frais sont de 5 500 FCFA.
+
+1. Ajoute à `test_fees.py` un test `test_maximum` qui le vérifie. Lance-le seul.
+2. Dans `fees.py`, écris `MAX_AMOUNT = 50_000`, une faute volontaire. Lance tous les tests. Combien échouent, et quel est le code de sortie ?
+3. Répare, puis vérifie en deux commandes : d'abord l'échec, ensuite l'ensemble.
+
+<Solution>
+
+Le test à ajouter :
+
+{/* ne pas exécuter : morceau à ajouter à test_fees.py */}
+
+```python title="test_fees.py (à ajouter à la fin)"
+def test_maximum():
+    assert compute_fee(500_000) == 5_500
+```
+
+1. `python -m pytest test_fees.py::test_maximum` affiche `1 passed`.
+2. `python -m pytest -q` affiche `1 failed, 6 passed`, et `echo $?` affiche `1`. Seul `test_maximum` dépasse la fausse limite de 50 000. Le calcul lève `ValueError` pendant le test : pour pytest, c'est un échec, pas une erreur de collecte.
+3. Remets `MAX_AMOUNT = 500_000`. `python -m pytest --lf` relance le test échoué et affiche `1 passed`. `python -m pytest` affiche ensuite `7 passed`. La seconde commande est nécessaire : la première ne dit rien des six autres tests.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `-v` montre le nom de chaque test, `-q` raccourcit l'affichage : les tests lancés restent les mêmes.
+- Un fichier, un node id (`fichier::test`) ou `-k mot` choisissent les tests à lancer.
+- `-x` s'arrête au premier échec ; `--lf` relance les échecs connus.
+- Une erreur de collecte n'est pas un test échoué : le fichier n'a pas pu être importé.
+- Avant un commit, lance tous les tests, sans filtre, et lis le nombre de `passed`.
+
+</Notion>
+
+<Notion id="bons-tests" titre="Cas normaux, cas limites, cas d'erreur">
+
+À Yaoundé, reviens au jour où Mireille a ajouté le contrôle des montants. Sa première version contenait une erreur, et elle n'avait encore que deux tests. Les deux étaient verts. Le lendemain, au guichet, le transfert de Brice est refusé : il envoie 500 FCFA. La règle du service autorise pourtant ce montant. Tu vas rejouer cette journée, et trouver l'erreur avant Brice.
+
+Les tests étaient verts, et le code était faux. Lancer des tests ne suffit donc pas : il faut choisir les bons montants. Tu ne vas pas calculer à la main les frais de 499 501 montants. Quelques-uns, bien choisis, font l'essentiel du travail.
+
+### Partir de la règle, pas du code
+
+Voici la règle du service. La grille est inventée pour ce cours.
+
+- Un transfert va de 500 à 500 000 FCFA, ces deux montants inclus. Les autres sont refusés.
+- Les frais sont de 1,1 % du montant, arrondis au FCFA supérieur.
+- Les frais sont de 50 FCFA au minimum.
+
+Tu choisis tes tests en lisant cette règle. Pourquoi pas en lisant `fees.py` ? Parce que le code peut être faux. S'il refuse 500 FCFA, tu écrirais un test qui attend un refus. Ce test serait vert, et il protégerait le bug.
+
+Lis la règle avec méfiance. Des mots comme « au moins » ou « de… à… » peuvent être mal compris[^istqb-bva]. Ici, « inclus » lève le doute. Si une règle ne le dit pas, demande à la personne qui l'a écrite avant de coder.
+
+### Une famille, un exemple : les cas normaux
+
+Prends 20 000 et 30 000 FCFA. La règle les traite pareil : 1,1 % du montant. Si le premier est juste, on suppose que le second l'est aussi. Les testeurs découpent ainsi les données en familles, et cherchent à vérifier au moins une valeur par famille[^istqb-fondation-fr].
+
+Notre règle donne deux familles acceptées : les petits montants, à 50 FCFA de frais, et les autres, à 1,1 %. Tu prends une valeur au milieu de chacune, par exemple 1 000 et 20 000. Ce sont les cas normaux : l'usage de tous les jours.
+
+### Le bord d'une famille : les cas limites
+
+Un bord est la frontière entre deux familles : d'un côté et de l'autre, le code change de réponse. C'est là qu'on se trompe facilement : on écrit `<=` au lieu de `<`, ou un nombre décalé de 1. Le comportement au bord d'une famille risque plus d'être faux qu'au milieu[^istqb-fondation-fr].
+
+Regarde la valeur juste à côté du bord : la dernière ou la première d'une famille. C'est un **edge case** (en français : cas limite). La méthode s'appelle l'analyse des valeurs limites (*boundary value analysis*). Pour chaque bord, tu testes la dernière valeur d'une famille et la première de la suivante[^istqb-bva].
+
+Imagine un guichet. Il ouvre à 8 h et accepte son dernier client à 17 h. Passer à 11 h ne t'apprend rien sur les horaires. Pour les vérifier, tu viens à 7 h 59, à 8 h, à 17 h et à 17 h 01. Ce sont les edge cases du guichet. L'image a une limite. Entre 7 h 59 et 8 h, il reste des secondes. Entre 499 et 500 FCFA, il n'y a aucun montant entier : deux valeurs voisines encadrent exactement le bord.
+
+![Schéma vertical des quatre familles de montants. Refusé jusqu'à 499 FCFA. Frais de 50 FCFA de 500 à 4 545. Frais de 1,1 % arrondis de 4 546 à 500 000. Refusé à partir de 500 001. Entre deux familles, un trait marque le bord, avec deux valeurs voisines à tester : bord 1 entre 499 et 500, bord 2 entre 4 545 et 4 546, bord 3 entre 500 000 et 500 001.](./assets/bons-tests-schema.svg)
+
+Le bord 1 (499 et 500) et le bord 3 (500 000 et 500 001) se lisent dans la règle. Le bord 2 se calcule : à partir de quel montant paie-t-on plus de 50 FCFA ? Il faut que 1,1 % du montant dépasse 50. Or 50 divisé par 0,011 donne environ 4 545,45.
+
+- Pour 4 545 FCFA, 1,1 % donne 49,995, arrondi à 50.
+- Pour 4 546 FCFA, 1,1 % donne 50,006, arrondi à 51.
+
+Une variante teste trois valeurs : la valeur limite et ses deux voisines, par exemple 499, 500 et 501. C'est plus rigoureux, car cela peut révéler des défauts que deux valeurs laissent passer. Imagine une règle « 10 au plus », codée par erreur `x == 10`. Les valeurs 10 et 11 donnent la bonne réponse, et seul 9 montre l'erreur[^istqb-bva]. Dans cette leçon, deux valeurs par bord suffisent, car tu testes aussi un cas normal dans chaque famille. Ici, un cas normal comme 5 aurait vu l'erreur.
+
+### Ce que le code doit refuser : les cas d'erreur
+
+Il reste les montants interdits : ce sont les cas d'erreur. Le refus fait partie de la règle, donc il se teste aussi. Teste chaque raison de refus à part : trop petit, puis trop grand. Sinon, un échec peut en cacher un autre[^istqb-fondation-fr].
+
+Avant d'écrire du code, Mireille remplit donc ce tableau. Elle calcule la dernière colonne à la main, sans lancer `compute_fee` :
+
+| Montant | Type de cas | Résultat attendu |
+| --- | --- | --- |
+| 1 000 | normal, frais minimum | 50 |
+| 20 000 | normal, 1,1 % | 220 |
+| 499 | erreur, juste avant le bord | refus (`ValueError`) |
+| 500 | limite, premier montant accepté | 50 |
+| 4 545 | limite, dernier montant à 50 | 50 |
+| 4 546 | limite, premier montant à 51 | 51 |
+| 500 000 | limite, dernier montant accepté | 5 500 |
+| 500 001 | erreur, juste après le bord | refus (`ValueError`) |
+
+Remarque que 499 et 500 001 sont des cas d'erreur, et qu'ils touchent aussi un bord. Pour vérifier un refus, il faut un outil de pytest que tu verras dans la leçon suivante, sur `pytest.raises`. Ici, tu écris les six autres tests.
+
+<Exemple titre="Exemple 1 : deux tests verts sur un code faux">
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-bons-tests
+cd ~/frais-bons-tests
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Dans VS Code, crée `fees.py`. Il contient une erreur volontaire, dans la ligne du `if` :
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount <= MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Crée ensuite `test_fees.py`, avec les deux cas normaux :
+
+{/* ne pas exécuter : fichier de tests qui importe fees.py, lancé avec pytest ; sortie relevée à part */}
+```python title="test_fees.py"
+from fees import compute_fee
+
+
+# Cas normaux
+def test_usual_amount_pays_the_rate():
+    assert compute_fee(20_000) == 220
+
+
+def test_small_amount_pays_the_minimum_fee():
+    assert compute_fee(1_000) == 50
+```
+
+```bash
+python -m pytest
+```
+
+Si tu lis `Command 'python' not found` ou `No module named pytest`, le `.venv` n'est pas activé. N'installe rien : relance la ligne `source`, puis la commande.
+
+Voici un extrait de la sortie relevée le 27 décembre 2026 (la durée change à chaque fois) :
+
+```text
+collected 2 items
+
+test_fees.py ..                                                          [100%]
+
+============================== 2 passed in 0.04s ===============================
+```
+
+Tout est vert. Pourtant, `<=` refuse 500 FCFA. Les montants 1 000 et 20 000 sont loin du bord. Ils donnent le même résultat avec `<` et avec `<=`.
+
+</Exemple>
+
+<Exemple titre="Exemple 2 : un cas limite attrape l'erreur">
+
+Laisse `fees.py` tel quel. Ajoute ces quatre tests à la fin de `test_fees.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée avec pytest ; sortie relevée à part */}
+```python title="test_fees.py (à ajouter à la fin)"
+
+
+# Cas limites
+def test_smallest_amount_is_accepted():
+    assert compute_fee(500) == 50
+
+
+def test_last_amount_with_the_minimum_fee():
+    assert compute_fee(4_545) == 50
+
+
+def test_first_amount_above_the_minimum_fee():
+    assert compute_fee(4_546) == 51
+
+
+def test_largest_amount_is_accepted():
+    assert compute_fee(500_000) == 5_500
+```
+
+Relance `python -m pytest`. Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 6 items
+
+test_fees.py ..F...                                                      [100%]
+
+=================================== FAILURES ===================================
+_______________________ test_smallest_amount_is_accepted _______________________
+
+    def test_smallest_amount_is_accepted():
+>       assert compute_fee(500) == 50
+               ^^^^^^^^^^^^^^^^
+
+test_fees.py:15: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+amount = 500
+
+    def compute_fee(amount):
+        """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+        if amount <= MIN_AMOUNT or amount > MAX_AMOUNT:
+>           raise ValueError(f"montant hors limites : {amount} FCFA")
+E           ValueError: montant hors limites : 500 FCFA
+
+fees.py:12: ValueError
+=========================== short test summary info ============================
+FAILED test_fees.py::test_smallest_amount_is_accepted - ValueError: montant h...
+========================= 1 failed, 5 passed in 0.11s ==========================
+```
+
+Un seul test échoue, et son nom dit déjà le problème : le plus petit montant devrait être accepté. La ligne `E` donne la raison : 500 FCFA est jugé hors limites.
+
+Dans `fees.py`, remplace `<=` par `<`, enregistre, puis relance. La dernière ligne devient :
+
+```text
+============================== 6 passed in 0.06s ===============================
+```
+
+</Exemple>
+
+### Un comportement par test, un nom qui parle
+
+Chaque test ci-dessus vérifie un seul comportement. C'est une règle utile : un test, un comportement[^google-unit-tests]. Si tu mets six `assert` dans une seule fonction, le premier qui échoue l'arrête. Tu ne sais alors rien des suivants. Deux `assert` sur le même résultat restent permis : ils vérifient un seul comportement.
+
+Le nom compte autant. Il apparaît dans le rapport d'échec, souvent avant tout le reste. Un bon nom résume l'action et le résultat attendu[^google-unit-tests]. Compare `test_fee_3` et `test_largest_amount_is_accepted` : le second se comprend sans ouvrir le fichier. Si ton nom contient « and », tu testes sans doute deux comportements[^google-unit-tests].
+
+### Casser le code exprès pour vérifier tes tests
+
+Un test vert peut vouloir dire deux choses : le code est juste, ou le test ne voit pas l'erreur. Pour le savoir, abîme le code exprès, de façon à changer un résultat, puis relance. Un test doit devenir rouge. S'ils restent tous verts, il manque un cas ou une vérification[^thoughtworks-mutation].
+
+Voici quatre dégâts, essayés un par un sur le code corrigé, avec nos six tests. Résultats relevés le 27 décembre 2026 :
+
+| Dégât dans `fees.py` | Montants dont le test devient rouge |
+| --- | --- |
+| `amount >= MAX_AMOUNT` au lieu de `>` | 500 000 |
+| `+ 500` au lieu de `+ 999` (mauvais arrondi) | 4 546 |
+| `return fee` (minimum oublié) | 1 000 et 500 |
+| `MIN_AMOUNT = 400` | aucun |
+
+Les deux premiers dégâts échappent aux cas normaux : seul un cas limite les voit. Le dernier échappe à tous nos tests. Il faudrait vérifier que 499 est refusé : c'est le cas d'erreur qui manque encore. La leçon suivante comble ce trou.
+
+Fais un seul dégât à la fois. Remets ensuite la bonne ligne, avec `Ctrl+Z` dans VS Code, et enregistre. Termine par un `python -m pytest` vert.
+
+<Erreur titre="Le test est vert, mais les frais sont faux : la formule recopiée">
+
+Lis ce cas sans modifier ton `fees.py`.
+
+**Symptôme.** Mireille tape 12 au lieu de 11 dans `RATE_PER_THOUSAND`. Les clients paient trop, et ce test reste vert :
+
+{/* ne pas exécuter : fichier de tests qui importe fees.py ; résultat relevé à part */}
+```python title="test_copy.py"
+from fees import RATE_PER_THOUSAND, compute_fee
+
+
+def test_usual_amount():
+    expected = (20_000 * RATE_PER_THOUSAND + 999) // 1000
+    assert compute_fee(20_000) == expected
+```
+
+**Cause.** Le test refait le même calcul que le code, avec la même constante. Les deux se trompent ensemble : 240 est égal à 240.
+
+**Correction.** Calcule le résultat à part, puis écris le nombre : `assert compute_fee(20_000) == 220`. Avec le taux de 12, ce test échoue : `assert 240 == 220`. Un test sans calcul se vérifie d'un coup d'œil[^google-unit-tests].
+
+</Erreur>
+
+<Erreur titre="Le test ne devient jamais rouge : assert oublié">
+
+Ici aussi, lis sans créer le fichier.
+
+**Symptôme.** Le taux est toujours faux, à 12, et ce test reste vert :
+
+{/* ne pas exécuter : fichier de tests qui importe fees.py ; résultat relevé à part */}
+```python title="test_no_assert.py"
+from fees import compute_fee
+
+
+def test_first_amount_above_the_minimum_fee():
+    compute_fee(4_546) == 51
+```
+
+**Cause.** Sans `assert`, Python compare les deux nombres, obtient `True` ou `False`, puis jette la réponse. Le test échouerait seulement si `compute_fee` levait une exception.
+
+**Correction.** Ajoute `assert` devant la comparaison. Pour tes propres tests, casse le code une fois : tu dois les voir rouges.
+
+</Erreur>
+
+<MiniExercice id="bons-tests-1">
+
+Fanta retire de l'argent au guichet. La règle, inventée elle aussi, porte sur des montants entiers en FCFA :
+
+- de 1 à 2 000 inclus, le retrait est gratuit ;
+- de 2 001 à 50 000 inclus, il coûte 100 FCFA ;
+- tout autre montant est refusé.
+
+Sur papier, écris le tableau des cas : montant, type de cas, résultat attendu. Prends un cas normal par famille acceptée et les deux valeurs de chaque bord.
+
+<Solution>
+
+| Montant | Type de cas | Résultat attendu |
+| --- | --- | --- |
+| 1 000 | normal | 0 |
+| 20 000 | normal | 100 |
+| 0 | erreur | refus |
+| 1 | limite | 0 |
+| 2 000 | limite | 0 |
+| 2 001 | limite | 100 |
+| 50 000 | limite | 100 |
+| 50 001 | erreur | refus |
+
+Il y a trois bords : 0 et 1, 2 000 et 2 001, 50 000 et 50 001. Chaque bord donne deux valeurs, soit six cas. Tes deux cas normaux peuvent être différents, s'ils sont au milieu de leur famille.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="bons-tests-2">
+
+Nouvelle règle inventée : un client qui fait **au moins 10 transferts** dans le mois reçoit 200 FCFA. Sinon, il reçoit 0. Dans le même dossier, crée ce fichier :
+
+```python title="bonus.py"
+"""Bonus de fidélité (règle fictive)."""
+
+
+def compute_bonus(transfer_count):
+    """Renvoie le bonus, en FCFA, selon le nombre de transferts du mois."""
+    if transfer_count > 10:
+        return 200
+    return 0
+```
+
+Écris `test_bonus.py` avec un cas normal par famille et les deux valeurs du bord. Lance `python -m pytest test_bonus.py`. Le code respecte-t-il la règle ? Corrige-le si besoin.
+
+<Solution>
+
+« Au moins 10 » veut dire que 10 est inclus. Le bord est donc entre 9 et 10.
+
+{/* ne pas exécuter : fichier de tests qui importe bonus.py ; sortie relevée à part */}
+```python title="test_bonus.py"
+from bonus import compute_bonus
+
+
+def test_few_transfers_give_no_bonus():
+    assert compute_bonus(3) == 0
+
+
+def test_many_transfers_give_the_bonus():
+    assert compute_bonus(25) == 200
+
+
+def test_nine_transfers_give_no_bonus():
+    assert compute_bonus(9) == 0
+
+
+def test_ten_transfers_give_the_bonus():
+    assert compute_bonus(10) == 200
+```
+
+Fin de la sortie relevée le 27 décembre 2026 :
+
+```text
+=========================== short test summary info ============================
+FAILED test_bonus.py::test_ten_transfers_give_the_bonus - assert 0 == 200
+========================= 1 failed, 3 passed in 0.13s ==========================
+```
+
+Le code est faux : `> 10` exclut 10. Les cas 3, 25 et 9 passent, seul 10 révèle l'erreur. Écris `if transfer_count >= 10:`, puis relance : les quatre tests passent.
+
+Si tu avais lu le code avant la règle, tu aurais peut-être choisi 11 comme premier nombre avec bonus. Ton test aurait alors été vert.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Choisis tes cas en lisant la règle, pas le code.
+- Teste un cas normal par famille, puis les deux valeurs voisines de chaque bord, puis chaque raison de refus.
+- Calcule le résultat attendu à la main et écris le nombre dans le test.
+- Un test vérifie un comportement, et son nom dit lequel.
+- Casse le code exprès : un bon test doit pouvoir devenir rouge.
+
+</Notion>
+
+<Notion id="pytest-raises" titre="Vérifier qu'une erreur est levée">
+
+À Yaoundé, Clarisse veut envoyer 499 FCFA. Le service n'accepte que les transferts de 500 à 500 000 FCFA. Mireille a donc ajouté un contrôle : hors de ces limites, `compute_fee` lève une `ValueError`. Refuser est ici le bon comportement.
+
+Ce refus doit être testé, comme un calcul. Si quelqu'un casse le contrôle demain, le service acceptera des montants interdits. Mais un `assert` compare une valeur renvoyée, et `compute_fee(499)` ne renvoie rien : elle s'arrête sur une erreur. Comment écrire un test qui réussit **parce que** l'erreur arrive ?
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-pytest-raises
+cd ~/frais-pytest-raises
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Commence par `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+### Deux essais qui ne marchent pas
+
+**Premier essai : appeler la fonction, tout simplement.** Mireille écrit `compute_fee(499)` seul dans un test. L'erreur sort de `compute_fee`, puis traverse le test. Rien ne l'arrête, donc pytest déclare un échec. Voici la fin du rapport (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+FAILED test_fees.py::test_amount_below_minimum - ValueError: montant hors lim...
+```
+
+Le code a raison, et pourtant le test est rouge.
+
+**Deuxième essai : attraper l'erreur avec `try` et `except`.** Tu connais ces mots-clés depuis le module 0.1. Lis bien ce test, sans le taper :
+
+{/* ne pas exécuter : fichier de tests, sortie relevée avec pytest */}
+
+```python
+from fees import compute_fee
+
+
+def test_amount_below_minimum():
+    try:
+        compute_fee(500)
+    except ValueError:
+        assert True
+```
+
+Mireille s'est trompée : elle a écrit 500 au lieu de 499. Or 500 est un montant accepté, donc aucune erreur n'est levée. Le test devrait échouer. Voici le résultat (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+test_fees.py .                                                           [100%]
+
+============================== 1 passed in 0.02s ===============================
+```
+
+Le test est vert. Quand `compute_fee` ne lève rien, Python saute le bloc `except` et arrive à la fin de la fonction. Aucun `assert` n'a échoué, donc pytest est satisfait. Ce test reste vert **avec ou sans** `ValueError` : il ne vérifie pas le refus.
+
+On pourrait ajouter un `assert False` juste après l'appel, dans le `try`, pour échouer si rien n'est levé. Mais cette ligne s'oublie facilement, et son oubli ne se voit pas.
+
+### L'idée : annoncer l'erreur attendue
+
+pytest fournit un outil pour ce cas : **`pytest.raises`**. *Raises* veut dire « lève ». Tu lui donnes un type d'exception, puis tu places l'appel dans un bloc `with` :
+
+{/* ne pas exécuter : extrait, repris en entier dans l'exemple 1 */}
+
+```python
+with pytest.raises(ValueError):
+    compute_fee(499)
+```
+
+Lis-le ainsi : « j'attends que ce bloc lève une `ValueError` ». Tu connais `with` avec les fichiers. C'est un context manager : il agit à l'entrée et à la sortie du bloc. Avec `open`, la sortie ferme le fichier. Avec `pytest.raises`, la sortie contrôle ce qui s'est passé. Il y a trois cas :
+
+1. **L'erreur attendue est levée.** `pytest.raises` l'attrape, et le test continue après le bloc[^pytest-reference].
+2. **Aucune erreur n'est levée.** Le test échoue[^pytest-reference]. C'est la différence avec le `try` de Mireille.
+3. **Une autre erreur est levée.** Le test échoue aussi[^pytest-reference]. Tu verras plus bas que le rapport montre cette autre erreur.
+
+![Schéma : l'appel placé dans le bloc with mène à trois cas. Cas 1, la ValueError attendue est levée : le test continue. Cas 2, aucune erreur : le test échoue avec DID NOT RAISE. Cas 3, une autre erreur : le test échoue et montre cette erreur.](./assets/pytest-raises-schema.svg)
+
+Pense à un exercice d'alerte incendie dans une école. La directrice déclenche de la fumée et attend la sonnerie. Si la sonnerie retentit, l'exercice est réussi. Si tout reste silencieux, c'est un échec, même si personne ne s'est plaint. L'image a une limite : une sonnerie est toujours la même. Une exception, elle, a un type et un message, que tu peux vérifier.
+
+<Exemple titre="Exemple 1 : les deux limites, puis un contrôle cassé">
+
+Crée `test_fees.py`. La ligne `import pytest` est nécessaire, car ton code utilise maintenant le nom `pytest`.
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_amount_below_minimum():
+    with pytest.raises(ValueError):
+        compute_fee(499)
+
+
+def test_amount_above_maximum():
+    with pytest.raises(ValueError):
+        compute_fee(500_001)
+```
+
+```bash
+python -m pytest
+```
+
+Tu lis `Command 'python' not found` ou `No module named pytest` ? L'environnement `.venv` n'est pas activé. N'installe rien : relance la commande `source`, puis réessaie.
+
+Extrait, sortie relevée le 27 décembre 2026 (la durée changera chez toi) :
+
+```text
+collected 2 items
+
+test_fees.py ..                                                          [100%]
+
+============================== 2 passed in 0.02s ===============================
+```
+
+Les deux refus sont vérifiés. Mais ces tests savent-ils échouer ? Casse le code exprès : dans `fees.py`, remplace `MIN_AMOUNT = 500` par `MIN_AMOUNT = 50`. Enregistre, puis relance la même commande. Voici le cœur du rapport (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+    def test_amount_below_minimum():
+>       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+test_fees.py:7: Failed
+```
+
+`DID NOT RAISE` signifie « n'a pas levé ». C'est le cas 2 : 499 est passé sans erreur, et le test le voit. Le rapport finit par `1 failed, 1 passed`, car 500 001 est toujours refusé. Remets `MIN_AMOUNT = 500`, enregistre et vérifie que tout redevient vert.
+
+</Exemple>
+
+Quand tu lis `DID NOT RAISE`, regarde d'abord la valeur envoyée par le test. Doit-elle vraiment être refusée ? Si oui, le bug est dans le code testé. Sinon, corrige le test.
+
+### Vérifier aussi le message, avec `match`
+
+Le type seul ne suffit pas toujours. `ValueError` est une erreur courante en Python : `int("abc")` en lève une aussi. Un test peut donc être vert grâce à une `ValueError` venue d'ailleurs.
+
+Le paramètre `match` ajoute une seconde condition, sur le texte de l'erreur. Il reçoit une regex, que pytest cherche avec `re.search`[^pytest-assert]. Tu as vu cette fonction au module 0.1 : elle trouve le motif n'importe où dans le texte. Un morceau du message suffit donc.
+
+Choisis un morceau qui dit la **raison** du refus, comme `"montant hors limites"`. Recopier toute la phrase rend le test fragile : un mot corrigé dans le message le fera échouer.
+
+<Exemple titre="Exemple 2 : un test vert pour une mauvaise raison">
+
+Au guichet, le montant arrive d'un formulaire, sous forme de texte. Mireille veut tester le refus de 499 FCFA. Crée `test_form.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_form.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_form_amount_below_minimum():
+    with pytest.raises(ValueError):
+        compute_fee(int("499 FCFA"))
+```
+
+Lance `python -m pytest test_form.py` : le test est vert (`1 passed`). Ajoute maintenant la raison attendue, en changeant une seule ligne :
+
+{/* ne pas exécuter : ligne à remplacer dans test_form.py */}
+
+```python
+    with pytest.raises(ValueError, match="montant hors limites"):
+```
+
+Relance la commande. Voici la fin du rapport (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'montant hors limites'
+E         Actual message: "invalid literal for int() with base 10: '499 FCFA'"
+
+test_form.py:7: AssertionError
+```
+
+Au-dessus, ton écran montre d'abord l'erreur de `int`. La phrase `During handling of the above exception, another exception occurred` veut dire : pendant que Python traitait cette erreur, une autre est arrivée. La seconde est celle de `match`.
+
+`Expected regex` donne le motif attendu, `Actual message` le vrai message. L'erreur venait de `int`, qui refuse les lettres. `compute_fee` n'a jamais été appelée ! Le contrôle des limites n'était donc pas testé. Voici la version corrigée. Le `as excinfo` et la dernière ligne sont expliqués un peu plus bas :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_form.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_form_amount_below_minimum():
+    amount = int("499")
+    with pytest.raises(ValueError, match="montant hors limites") as excinfo:
+        compute_fee(amount)
+    assert str(excinfo.value) == "montant hors limites : 499 FCFA"
+```
+
+Ce test passe, et cette fois pour la bonne raison.
+
+</Exemple>
+
+### Un seul appel dans le bloc
+
+Dans la version corrigée, `int("499")` se trouve **avant** le bloc `with`. La documentation de Ruff, un outil qui relit le code Python, conseille une seule instruction simple dans ce bloc[^ruff-pt012]. Ici, sois encore plus strict : place un seul **appel** dans le bloc, avec des valeurs préparées avant. Il y a deux raisons.
+
+D'abord, une préparation peut lever l'erreur à la place de l'appel testé, même écrite sur la même ligne. C'est ce que tu viens de voir : `compute_fee(int("499 FCFA"))` est une seule instruction, mais elle contient deux appels.
+
+Ensuite, Python quitte le bloc dès que l'erreur est levée. Les lignes placées après, dans le même bloc, ne sont jamais exécutées[^pytest-reference]. Regarde ce test :
+
+{/* ne pas exécuter : extrait d'un test, sortie relevée avec pytest */}
+
+```python
+with pytest.raises(ValueError):
+    compute_fee(499)
+    assert compute_fee(20_000) == 0
+```
+
+Les frais de 20 000 FCFA sont de 220, pas de 0. Le test est pourtant vert, car le `assert` n'est jamais lancé. Pour qu'il compte, sors-le du bloc, en l'alignant sur `with`.
+
+### Examiner l'erreur avec `excinfo.value`
+
+La version corrigée contient aussi `as excinfo`. Ce nom, choisi par habitude, désigne un objet qui entoure l'erreur attrapée[^pytest-assert]. L'erreur elle-même est dans `excinfo.value`, et `str(excinfo.value)` donne son message.
+
+Utilise-le **après** le bloc, quand `match` ne suffit pas. Par exemple, pour comparer le message entier, ou lire un attribut d'une exception personnalisée. Dans les autres cas, `match` est plus court.
+
+### Quel type d'erreur annoncer ?
+
+`pytest.raises` accepte le type annoncé **et ses sous-classes**, comme `except`[^pytest-assert]. Ainsi, `pytest.raises(LookupError)` accepte une `KeyError`, qui est une sorte de `LookupError`. L'inverse est faux : `pytest.raises(KeyError)` refuse une simple `LookupError`.
+
+Annonce donc le type le plus précis que ton code promet. Plus le type est large, plus le test accepte d'erreurs que tu n'avais pas prévues.
+
+<Erreur titre="Le test est vert, mais l'appel contient une faute de frappe">
+
+**Symptôme :** ce test passe (`1 passed`), alors que la fonction `compute_fees`, avec un `s`, n'existe pas.
+
+{/* ne pas exécuter : extrait d'un test, sortie relevée avec pytest */}
+
+```python
+with pytest.raises(Exception):
+    compute_fees(499)
+```
+
+**Cause :** le nom inconnu lève une `NameError`. Or presque toutes les exceptions descendent d'`Exception`. Le test accepte donc presque n'importe quel bug[^pytest-reference].
+
+**Correction :** annonce `ValueError`. Le test devient rouge et montre la vraie erreur. C'est le cas 3 du schéma (sortie relevée le 27 décembre 2026) :
+
+```text
+E           NameError: name 'compute_fees' is not defined
+```
+
+Il reste à écrire `compute_fee`, sans `s`.
+
+</Erreur>
+
+<Erreur titre="Regex pattern did not match, avec deux textes identiques">
+
+**Symptôme :** (lis ce cas sans modifier ton `fees.py`) Mireille change le message en `montant hors limites (499 FCFA)`. Elle recopie ce texte dans `match`, et le test échoue. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'montant hors limites (499 FCFA)'
+E         Actual message: 'montant hors limites (499 FCFA)'
+E        Did you mean to `re.escape()` the regex?
+```
+
+**Cause :** `match` est une regex. Les parenthèses y forment un groupe, elles ne cherchent pas de vraies parenthèses. D'autres caractères ont aussi un sens spécial, comme `.`, `+`, `?` ou `*`.
+
+**Correction :** suis le conseil de la dernière ligne. `re.escape` place un antislash devant les caractères spéciaux, pour qu'ils soient cherchés tels quels[^python-re]. Il en met aussi devant les espaces, sans effet sur la recherche. Ajoute `import re` en haut du fichier, puis écris :
+
+{/* ne pas exécuter : extrait d'un test, sortie relevée avec pytest */}
+
+```python
+message = re.escape("montant hors limites (499 FCFA)")
+with pytest.raises(ValueError, match=message):
+    compute_fee(499)
+```
+
+Autre solution : choisis un morceau sans caractère spécial, comme `"montant hors limites"`.
+
+</Erreur>
+
+<MiniExercice id="pytest-raises-1">
+
+Avec le `fees.py` de la leçon, dis pour chaque bloc si le test est vert ou rouge, et pourquoi. Réponds d'abord sur papier. Ensuite, crée `test_quiz.py` avec les mêmes imports que `test_fees.py`. Place chaque bloc dans sa propre fonction `test_…`, puis lance `python -m pytest test_quiz.py`. Certains tests seront rouges, c'est voulu. Supprime ensuite ce fichier dans VS Code, sinon `python -m pytest` seul affichera toujours ces échecs.
+
+{/* ne pas exécuter : quatre extraits de tests à analyser */}
+
+```python
+# Bloc A
+with pytest.raises(ValueError):
+    compute_fee(500_000)
+
+# Bloc B
+with pytest.raises(TypeError):
+    compute_fee(499)
+
+# Bloc C
+with pytest.raises(ValueError, match="499"):
+    compute_fee(499)
+
+# Bloc D
+with pytest.raises(ValueError):
+    compute_fee("499")
+```
+
+<Solution>
+
+- **A : rouge**, avec `DID NOT RAISE`. 500 000 est le plus grand montant accepté, donc rien n'est levé (cas 2). Ici, c'est le test qui se trompe : il fallait 500 001.
+- **B : rouge**, avec `ValueError: montant hors limites : 499 FCFA`. Une erreur est bien levée, mais pas du type annoncé (cas 3).
+- **C : vert.** Le type est bon, et `499` se trouve dans le message.
+- **D : rouge**, avec une `TypeError`. `"499"` est un texte, et Python refuse de comparer un texte et un nombre avec `<`. L'erreur arrive avant le `raise` de Mireille (cas 3).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pytest-raises-2">
+
+Mireille écrit l'annulation d'un transfert, avec des règles inventées. Crée `refund.py` :
+
+```python title="refund.py"
+"""Annulation d'un transfert (règles fictives)."""
+
+
+def refund(amount, days, withdrawn):
+    """Renvoie la somme à rendre au client, en FCFA."""
+    if withdrawn:
+        raise ValueError("annulation refusée : argent déjà retiré")
+    if days > 7:
+        raise ValueError("annulation refusée : délai dépassé (7 jours)")
+    return amount
+```
+
+`days` est le nombre de jours écoulés, et `withdrawn` vaut `True` si l'argent est déjà retiré. Écris dans `test_refund.py` deux tests, un par refus. Chaque test doit prouver la **raison** du refus. Pour le délai, vérifie le morceau `délai dépassé (7 jours)` en entier.
+
+<Solution>
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_refund.py"
+import re
+
+import pytest
+
+from refund import refund
+
+
+def test_refund_after_deadline():
+    message = re.escape("délai dépassé (7 jours)")
+    with pytest.raises(ValueError, match=message):
+        refund(20_000, days=8, withdrawn=False)
+
+
+def test_refund_already_withdrawn():
+    with pytest.raises(ValueError, match="argent déjà retiré"):
+        refund(20_000, days=2, withdrawn=True)
+```
+
+`python -m pytest test_refund.py` affiche `2 passed`. Raisonnement : les deux refus lèvent le même type, `ValueError`. Sans `match`, un test ne saurait pas lequel il a déclenché. Le motif `"annulation refusée"` ne suffirait pas non plus, car il est commun aux deux messages. Les parenthèses de `(7 jours)` demandent `re.escape`. Enfin, chaque appel remplit une seule condition de refus. `days=8` est le premier nombre de jours refusé : c'est un cas limite.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `with pytest.raises(ValueError):` réussit seulement si le bloc lève cette erreur ou une de ses sous-classes.
+- `DID NOT RAISE` veut dire qu'aucune erreur n'est arrivée : vérifie la valeur du test, puis le code.
+- `match` contrôle la raison de l'erreur avec une regex ; `re.escape` protège les caractères spéciaux.
+- Le bloc contient un seul appel. Les `assert`, dont ceux sur `excinfo.value`, viennent après lui.
+- Annonce un type précis : `Exception` accepte presque tout, même tes fautes de frappe.
+
+</Notion>
+
+<Notion id="fixtures-parametrize" titre="Préparer les données d'un test : les fixtures">
+
+À Yaoundé, chaque guichet garde l'historique de ses transferts. Mireille teste deux fonctions : `total_fees` additionne les frais, et `cancel_transfer` retire les transferts d'un client. Chaque test a besoin de la même liste de transferts.
+
+Elle peut recopier la liste dans chaque test. Mais avec dix tests, elle a dix copies à corriger au moindre changement. Elle peut aussi écrire la liste une seule fois, en haut du fichier. C'est plus court, mais tu vas voir que cela casse un test correct.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-fixtures-parametrize
+cd ~/frais-fixtures-parametrize
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Puis crée `history.py`, dans le même dossier :
+
+{/* ne pas exécuter : importe fees.py, créé juste au-dessus */}
+```python title="history.py"
+"""Historique des transferts d'un guichet."""
+
+from fees import compute_fee
+
+
+def total_fees(transfers):
+    """Renvoie la somme des frais des transferts."""
+    return sum(compute_fee(transfer["amount"]) for transfer in transfers)
+
+
+def cancel_transfer(transfers, client):
+    """Retire de la liste les transferts du client."""
+    transfers[:] = [t for t in transfers if t["client"] != client]
+```
+
+Regarde la dernière ligne. Tu as vu `[:]` avec les listes, au module 0.1. Ici, `transfers[:] = …` remplace le contenu de la liste reçue, sans en créer une autre. `cancel_transfer` modifie donc la liste de celui qui l'appelle. C'est voulu, et c'est ce qui va gêner nos tests.
+
+<Exemple titre="Exemple 1 : une liste partagée casse un test correct">
+
+Mireille calcule le total à la main. Brice paie 220 FCFA de frais, Fanta 77 et Salif 50 : cela fait 347. Crée `test_history.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_history.py"
+from history import cancel_transfer, total_fees
+
+TRANSFERS = [
+    {"client": "Brice", "amount": 20_000},
+    {"client": "Fanta", "amount": 7_000},
+    {"client": "Salif", "amount": 1_000},
+]
+
+
+def test_cancel_removes_client():
+    cancel_transfer(TRANSFERS, "Fanta")
+    clients = [t["client"] for t in TRANSFERS]
+    assert clients == ["Brice", "Salif"]
+
+
+def test_total_fees():
+    assert total_fees(TRANSFERS) == 347
+```
+
+```bash
+python -m pytest
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 2 items
+
+test_history.py .F                                                       [100%]
+
+=================================== FAILURES ===================================
+_______________________________ test_total_fees ________________________________
+
+    def test_total_fees():
+>       assert total_fees(TRANSFERS) == 347
+E       AssertionError: assert 270 == 347
+E        +  where 270 = total_fees([{'amount': 20000, 'client': 'Brice'}, {'amount': 1000, 'client': 'Salif'}])
+
+test_history.py:17: AssertionError
+```
+
+La ligne `where` donne la réponse : la liste n'a plus que deux transferts. Fanta a disparu, avec ses 77 FCFA. Ne t'inquiète pas si `amount` passe avant `client` : pytest a changé l'ordre d'affichage. Maintenant, lance ce test **seul** :
+
+```bash
+python -m pytest test_history.py::test_total_fees
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 1 item
+
+test_history.py .                                                        [100%]
+
+============================== 1 passed in 0.02s ===============================
+```
+
+Le même test, sur le même code, réussit.
+
+</Exemple>
+
+### Pourquoi le résultat change
+
+`TRANSFERS` est créée une seule fois, quand Python lit le fichier. Les deux tests utilisent donc le même objet en mémoire. Le premier retire Fanta, et rien ne la remet. Le second reçoit une liste déjà abîmée.
+
+Le code de Mireille est juste, et chaque test est juste. C'est leur **partage** qui est faux. Ce défaut fait perdre du temps, car le rapport accuse `test_total_fees` alors que la cause est dans un autre test.
+
+Un bon test donne le même résultat seul ou avec les autres, dans n'importe quel ordre. Pour cela, chaque test doit partir d'une liste neuve.
+
+### L'idée : une fonction qui prépare, un nom pour demander
+
+Une liste écrite en haut du fichier est créée une fois. Une fonction qui construit la liste en crée une neuve à chaque appel. Il suffit donc d'appeler cette fonction avant chaque test. pytest peut le faire à ta place.
+
+Une **fixture** est une fonction qui prépare ce dont un test a besoin. Elle s'occupe de l'étape *arrange* du test[^pytest-about-fixtures]. Il te faut deux gestes :
+
+1. **Déclarer** : tu écris `@pytest.fixture` au-dessus de la fonction. C'est un décorateur, comme ceux du module 0.1. Il signale à pytest que cette fonction est une fixture[^pytest-about-fixtures].
+2. **Demander** : tu écris le nom de la fixture comme paramètre du test.
+
+Voici ce que fait pytest quand il lance `test_total_fees(transfers)`[^pytest-fixtures] :
+
+1. il lit les paramètres du test et trouve `transfers` ;
+2. il cherche une fixture qui porte exactement ce nom ;
+3. il exécute cette fixture et garde ce qu'elle renvoie ;
+4. il lance le test en lui passant cette valeur.
+
+Tu n'appelles donc jamais la fixture toi-même : le nom du paramètre suffit. Et par défaut, pytest recommence ces étapes pour chaque test qui la demande[^pytest-fixtures]. Deux tests reçoivent deux listes différentes. Dans le schéma, le test 1 est `test_cancel_removes_client`, et le test 2 est `test_total_fees`.
+
+![Schéma : en haut, la fixture transfers est exécutée une fois par test. À gauche, le test 1, test_cancel_removes_client, reçoit une première liste, Brice, Fanta et Salif, et retire Fanta : il lui reste Brice et Salif. À droite, le test 2, test_total_fees, reçoit une deuxième liste, neuve, avec Brice, Fanta et Salif : le total est bien 347.](./assets/fixtures-parametrize-schema.svg)
+
+Pense à des travaux pratiques de chimie au lycée. Pour chaque élève, le laborantin prépare un plateau neuf, avec les mêmes produits. Si un élève renverse son flacon, le plateau du suivant reste intact. L'image a une limite. Le laborantin prépare un plateau pour chaque élève, même si l'un d'eux n'en a pas besoin. Au contraire, pytest prépare par défaut seulement ce que le test demande par son nom.
+
+<Exemple titre="Exemple 2 : la fixture règle le problème">
+
+Remplace **tout** le contenu de `test_history.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_history.py"
+import pytest
+
+from history import cancel_transfer, total_fees
+
+
+@pytest.fixture
+def transfers():
+    """Trois transferts d'une journée au guichet."""
+    return [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Fanta", "amount": 7_000},
+        {"client": "Salif", "amount": 1_000},
+    ]
+
+
+def test_cancel_removes_client(transfers):
+    cancel_transfer(transfers, "Fanta")
+    clients = [t["client"] for t in transfers]
+    assert clients == ["Brice", "Salif"]
+
+
+def test_total_fees(transfers):
+    assert total_fees(transfers) == 347
+```
+
+Enregistre et relance `python -m pytest`. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 2 items
+
+test_history.py ..                                                       [100%]
+
+============================== 2 passed in 0.02s ===============================
+```
+
+Le premier test retire toujours Fanta, mais de **sa** liste. Le second compte bien trois transferts. pytest annonce 2 tests, pas 3 : une fixture n'est pas un test.
+
+</Exemple>
+
+La liste est écrite **dans** la fonction, après `return`. C'est le point décisif : chaque exécution construit une nouvelle liste.
+
+### Une fixture peut en demander une autre
+
+Mireille veut aussi tester la journée **après** l'annulation de Fanta. Elle pourrait écrire l'annulation au début de chaque test. Elle préfère une seconde fixture, qui part de la première. Une fixture demande une autre fixture comme un test le fait : par le nom d'un paramètre[^pytest-fixtures].
+
+Ajoute ceci **à la fin** de `test_history.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_history.py (à ajouter à la fin)"
+@pytest.fixture
+def transfers_after_cancel(transfers):
+    """La même journée, après l'annulation de Fanta."""
+    cancel_transfer(transfers, "Fanta")
+    return transfers
+
+
+def test_total_after_cancel(transfers_after_cancel):
+    assert total_fees(transfers_after_cancel) == 270
+
+
+def test_cancel_same_client_twice(transfers_after_cancel):
+    cancel_transfer(transfers_after_cancel, "Fanta")
+    assert len(transfers_after_cancel) == 2
+```
+
+Enregistre et relance : pytest affiche `4 passed`. Pour `test_total_after_cancel`, il exécute d'abord `transfers`, puis `transfers_after_cancel`, puis le test. La fixture demandée passe toujours avant celle qui la demande[^pytest-fixtures-reference].
+
+Il y a un détail à connaître. Pendant **un même test**, pytest n'exécute chaque fixture qu'une fois, même si plusieurs la demandent[^pytest-fixtures]. Ils reçoivent alors le même objet. La liste neuve arrive au test suivant.
+
+### Nettoyer après le test avec `yield`
+
+Une liste disparaît sans laisser de trace. Un fichier, lui, reste sur le disque. Il faut donc le supprimer après le test.
+
+Dans ce cas, la fixture utilise `yield` à la place de `return`. Tu connais ce mot depuis les générateurs du module 0.1. La fonction donne une valeur, puis se met en pause. Voici comment pytest profite de cette pause[^pytest-fixtures] :
+
+1. il exécute la fixture jusqu'au `yield` et donne la valeur au test ;
+2. il lance le test ;
+3. il reprend la fixture après le `yield`, pour le nettoyage.
+
+<Exemple titre="Exemple 3 : un fichier créé, puis supprimé">
+
+Un guichet enregistre ses montants dans un fichier, un par ligne. Crée `amounts.py` :
+
+```python title="amounts.py"
+"""Lecture des montants enregistrés par un guichet."""
+
+
+def read_amounts(path):
+    """Renvoie les montants du fichier, un par ligne."""
+    with open(path, encoding="utf-8") as file:
+        return [int(line) for line in file]
+```
+
+Crée ensuite `test_amounts.py`. La méthode `path.unlink()` supprime le fichier[^python-pathlib], comme `rm` dans le terminal :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_amounts.py"
+from pathlib import Path
+
+import pytest
+
+from amounts import read_amounts
+
+
+@pytest.fixture
+def amounts_file():
+    path = Path("amounts_for_test.txt")
+    path.write_text("20000\n7000\n", encoding="utf-8")
+    yield path
+    # Après le test : on supprime le fichier
+    path.unlink()
+
+
+def test_read_amounts(amounts_file):
+    assert read_amounts(amounts_file) == [20_000, 7_000]
+```
+
+Lance seulement ce fichier, puis regarde le dossier :
+
+```bash
+python -m pytest test_amounts.py
+ls
+```
+
+pytest affiche `1 passed`, et `ls` ne montre pas `amounts_for_test.txt`. Un dossier `__pycache__` peut apparaître : Python le crée, ignore-le. Le fichier a existé seulement pendant le test.
+
+Et si le test échoue ? Remplace `7_000` par `8_000` dans l'`assert`, enregistre, puis relance les deux commandes. Le test est rouge, mais le fichier a quand même disparu (essai du 27 décembre 2026). Remets `7_000` et enregistre.
+
+Pourquoi ne pas nettoyer dans le test ? Si tu avais écrit `path.unlink()` à la fin du test, l'`assert` faux aurait arrêté le test avant cette ligne.
+
+Il reste une limite. Si la fixture s'arrête sur une erreur **avant** le `yield`, son nettoyage n'est pas exécuté[^pytest-fixtures]. Supprime alors toi-même le fichier resté dans le dossier.
+
+</Exemple>
+
+<Attention>
+
+`write_text` écrase un fichier qui porte déjà ce nom, et `unlink` le supprime : ne compte pas le retrouver. Dans une fixture, choisis un nom qui ne sert qu'aux tests. Le chapitre 2 te montrera un outil de pytest prévu pour les fichiers temporaires.
+
+</Attention>
+
+### Quand écrire une fixture ?
+
+Écris une fixture quand plusieurs tests partent des mêmes données, ou quand il faut nettoyer. Pour un simple montant comme `21_000`, garde la valeur dans le test : on la lit tout de suite. Et donne à la fixture le nom de ce qu'elle fournit : `transfers` est plus clair que `data`.
+
+Pour partager une fixture entre plusieurs fichiers, tu suivras la leçon suivante, sur `conftest.py`.
+
+<Erreur titre="fixture 'transfer' not found">
+
+**Symptôme :** dans la ligne de progression, un `E` remplace le `.` ou le `F`. Voici un extrait, dont la ligne `available fixtures` est coupée ici (sortie relevée le 27 décembre 2026) :
+
+```text
+test_history.py .E..                                                     [100%]
+
+==================================== ERRORS ====================================
+______________________ ERROR at setup of test_total_fees _______________________
+[…]
+  def test_total_fees(transfer):
+E       fixture 'transfer' not found
+>       available fixtures: cache, […], transfers, transfers_after_cancel
+```
+
+**Cause :** le paramètre s'appelle `transfer`, mais la fixture s'appelle `transfers`. pytest cherche exactement le même nom. Ici, le test n'a même pas pu commencer[^pytest-about-fixtures].
+
+**Correction :** compare ton paramètre avec la liste `available fixtures`. Tes fixtures y sont, mêlées à celles que pytest fournit. Si la tienne manque, vérifie que tu as écrit `@pytest.fixture` au-dessus d'elle.
+
+Ne confonds pas deux `E`. Au début d'une ligne du rapport, `E` marque un détail, même pour un test `F`. Dans la progression, `E` signifie *error* : le problème vient d'une fixture. Lis alors le titre :
+
+- `ERROR at setup of …` : la préparation a échoué. Si la fixture appelle ton code, comme `transfers_after_cancel`, le bug est peut-être dans ton code ;
+- `ERROR at teardown of …` : le nettoyage, après le `yield`, a échoué. Le test, lui, a été exécuté.
+
+</Erreur>
+
+<Erreur titre="'FixtureFunctionDefinition' object is not iterable">
+
+**Symptôme :** le test échoue avec cette ligne (sortie relevée le 27 décembre 2026) :
+
+```text
+E       TypeError: 'FixtureFunctionDefinition' object is not iterable
+```
+
+**Cause :** tu as écrit `def test_total_fees():`, sans le paramètre. Dans le test, `transfers` désigne alors la fixture elle-même, pas la liste qu'elle prépare.
+
+**Correction :** ajoute le paramètre : `def test_total_fees(transfers):`. N'écris pas `transfers()` dans le test. pytest refuse cet appel, avec le message `Fixture "transfers" called directly`.
+
+</Erreur>
+
+<MiniExercice id="fixtures-parametrize-1">
+
+Reprends `test_history.py` avec ses quatre tests. Réponds sans rien lancer.
+
+1. Combien de fois pytest exécute-t-il `transfers` ? Et `transfers_after_cancel` ?
+2. Un cinquième test demande les deux : `def test_both(transfers, transfers_after_cancel):`. Dans ce test, combien vaut `len(transfers)` ?
+
+<Solution>
+
+1. `transfers` est exécutée **4 fois**, une fois par test. Deux tests la demandent directement. Les deux autres la demandent à travers `transfers_after_cancel`. Cette dernière est exécutée **2 fois**.
+2. `len(transfers)` vaut **2**. Pendant un même test, `transfers` n'est exécutée qu'une fois. Les deux paramètres désignent donc la même liste, et Fanta en a déjà été retirée.
+
+La seconde réponse est un piège. Un test a besoin de la liste d'avant **et** de celle d'après ? Demande seulement `transfers`. Fais l'annulation dans le test.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="fixtures-parametrize-2">
+
+Un collègue de Mireille connaît les fixtures. Pourtant, un de ses tests échoue. Crée `test_day.py` dans le même dossier et lance `python -m pytest test_day.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_day.py"
+import pytest
+
+from history import cancel_transfer, total_fees
+
+DAY = [
+    {"client": "Brice", "amount": 20_000},
+    {"client": "Brice", "amount": 10_000},
+    {"client": "Fanta", "amount": 7_000},
+]
+
+
+@pytest.fixture
+def day():
+    return DAY
+
+
+def test_cancel_removes_every_transfer_of_client(day):
+    cancel_transfer(day, "Brice")
+    assert day == [{"client": "Fanta", "amount": 7_000}]
+
+
+def test_total_fees_of_day(day):
+    assert total_fees(day) == 407
+```
+
+Explique l'échec, puis corrige le fichier sans changer les deux tests.
+
+<Solution>
+
+Le total attendu est juste : 220 + 110 + 77 = 407. Extrait relevé le 27 décembre 2026 :
+
+```text
+>       assert total_fees(day) == 407
+E       AssertionError: assert 77 == 407
+```
+
+pytest exécute bien la fixture deux fois. Mais chaque fois, elle renvoie `DAY`, la même liste, créée une seule fois en haut du fichier. Le premier test y retire Brice, et le second ne trouve plus que Fanta.
+
+Supprime `DAY` et construis la liste dans la fixture :
+
+{/* ne pas exécuter : extrait du fichier de tests corrigé */}
+```python title="test_day.py (la fixture corrigée)"
+@pytest.fixture
+def day():
+    return [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Brice", "amount": 10_000},
+        {"client": "Fanta", "amount": 7_000},
+    ]
+```
+
+pytest affiche maintenant `2 passed`. Le décorateur ne suffit pas : c'est la fonction qui doit fabriquer une valeur neuve.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une liste globale modifiée par un test peut faire échouer un autre test, pourtant correct.
+- Une fixture est une fonction décorée par `@pytest.fixture`, qui prépare les données d'un test.
+- Tu la demandes en écrivant son nom comme paramètre. Tu ne l'appelles jamais toi-même.
+- Par défaut, elle est exécutée de nouveau pour chaque test : construis donc les données **dans** la fonction.
+- Avec `yield`, le code placé après nettoie, même quand le test échoue.
+
+</Notion>
+
+<Notion id="conftest" titre="Partager des fixtures : conftest.py">
+
+À Yaoundé, Mireille teste maintenant l'historique du guichet. Un fichier vérifie le total des frais, un autre vérifie les annulations. Les deux ont besoin des trois mêmes transferts. Elle a donc copié la même fixture en tête des deux fichiers.
+
+Un mois plus tard, elle change le montant de Fanta dans le premier fichier. Elle oublie le second. Les deux fichiers parlent maintenant de deux matinées différentes, et rien ne le signale. Avec dix fichiers, il y aurait dix copies à garder pareilles.
+
+Rappel de la leçon précédente : une fixture est une fonction marquée `@pytest.fixture`, qui prépare les données d'un test. Le test la demande en écrivant son nom comme paramètre. Il reste une question : où l'écrire une seule fois pour que tous les fichiers la voient ?
+
+### Prépare le projet avec un dossier `tests/`
+
+Jusqu'ici, le code et les tests étaient mélangés dans un seul dossier. Les ranger à part est souvent une bonne idée[^pytest-pratiques]. Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-conftest
+cd ~/frais-conftest
+mkdir tests
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Regarde bien le titre de chaque bloc de code : il donne l'emplacement du fichier. `tests/conftest.py` se crée **dans** le dossier `tests`. Un nom seul, comme `fees.py`, va à la racine du projet, directement dans `frais-conftest`.
+
+Crée d'abord deux fichiers de code à la racine. `fees.py` est le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+{/* ne pas exécuter : importe fees.py, absent quand le bloc tourne seul */}
+
+```python title="history.py"
+"""Historique des transferts d'un guichet."""
+
+from fees import compute_fee
+
+
+def total_fees(transfers):
+    """Renvoie la somme des frais des transferts."""
+    return sum(compute_fee(transfer["amount"]) for transfer in transfers)
+
+
+def cancel_transfer(transfers, client):
+    """Retire de la liste les transferts du client."""
+    transfers[:] = [t for t in transfers if t["client"] != client]
+```
+
+Retiens un détail pour plus tard : `transfers[:] = …` remplace le contenu de la liste reçue. Cette fonction modifie donc la liste du test, elle n'en crée pas une autre.
+
+### Un fichier que pytest ouvre tout seul
+
+La solution tient dans un nom de fichier. Une fixture écrite dans un fichier **`conftest.py`** est disponible pour tous les tests du dossier où il se trouve. Aucun `import` n'est nécessaire : pytest découvre ce fichier lui-même[^pytest-fixtures-ref].
+
+Pourquoi ça marche sans import ? Un test ne va pas chercher sa fixture. Il donne seulement un nom, `transfers`, et c'est pytest qui cherche. Pour chaque test, la recherche suit cet ordre :
+
+1. pytest regarde dans le fichier du test.
+2. S'il ne trouve pas, il regarde dans le `conftest.py` du même dossier.
+3. S'il ne trouve toujours pas, il remonte au `conftest.py` du dossier parent, et ainsi de suite, de dossier en dossier.
+
+Il s'arrête à la première fixture trouvée. Il remonte, mais ne descend jamais dans un sous-dossier[^pytest-fixtures-ref].
+
+![Schéma de deux boîtes emboîtées. La grande boîte, tests/, contient conftest.py, avec une fixture transfers de trois transferts, et test_total.py. La petite boîte, tests/limits/, contient un autre conftest.py, avec une fixture transfers de deux transferts, et test_limits.py. Les numéros suivent la recherche. 1 : le fichier de tests lui-même. 2 : une flèche pleine va de ce fichier au conftest.py de sa boîte. 3 : une flèche en pointillés remonte du petit conftest.py vers le grand. pytest passe au numéro suivant seulement si le nom manque.](./assets/conftest-schema.svg)
+
+Pense à une agence avec un tableau d'affichage dans le hall et un autre dans chaque bureau. Un employé lit d'abord le tableau de son bureau. S'il n'y trouve pas l'information, il va dans le hall. Mais personne, dans le hall, ne lit le tableau d'un bureau fermé. L'image a une limite : au mur, tout le monde lit la même feuille. Une fixture normale, elle, redonne une feuille neuve à chaque test.
+
+<Exemple titre="Exemple 1 : une seule copie pour deux fichiers">
+
+Mireille déplace la fixture dans `tests/conftest.py`. Crée ce fichier dans le dossier `tests` :
+
+{/* ne pas exécuter : fichier de fixtures, lu par pytest */}
+
+```python title="tests/conftest.py"
+"""Fixtures partagées par tous les tests du dossier."""
+
+import pytest
+
+
+@pytest.fixture
+def transfers():
+    """Trois transferts de la matinée."""
+    return [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Fanta", "amount": 7_000},
+        {"client": "Salif", "amount": 1_000},
+    ]
+```
+
+Les deux fichiers de tests n'ont plus de copie. Ils n'importent que la fonction à tester :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_total.py"
+from history import total_fees
+
+
+def test_total(transfers):
+    # 220 + 77 + 50
+    assert total_fees(transfers) == 347
+
+
+def test_total_first_two(transfers):
+    # 220 + 77
+    assert total_fees(transfers[:2]) == 297
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/test_cancel.py"
+from history import cancel_transfer
+
+
+def test_cancel_client(transfers):
+    cancel_transfer(transfers, "Brice")
+    assert len(transfers) == 2
+
+
+def test_cancel_unknown_client(transfers):
+    cancel_transfer(transfers, "Moussa")
+    assert len(transfers) == 3
+```
+
+Reste dans `~/frais-conftest` et lance tout :
+
+```bash
+python -m pytest
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 4 items
+
+tests/test_cancel.py ..                                                  [ 50%]
+tests/test_total.py ..                                                   [100%]
+
+============================== 4 passed in 0.03s ===============================
+```
+
+Les quatre tests ont reçu `transfers`, sans aucune ligne `import` pour elle. Le premier test retire Brice, et le deuxième retrouve pourtant trois transferts. Chaque test a bien reçu une liste neuve.
+
+</Exemple>
+
+<Attention>
+
+Lance toujours la commande depuis la racine du projet, pas depuis `tests/`. `python -m pytest` ajoute le dossier courant aux endroits où Python cherche les modules[^pytest-imports]. C'est ainsi que les tests trouvent `history.py`. Depuis `tests/`, ou avec `pytest` seul, tu verrais `ModuleNotFoundError: No module named 'history'`. Reviens alors à la racine de ton projet, par exemple avec `cd ~/frais-conftest`, et reprends la forme longue.
+
+</Attention>
+
+### Un `conftest.py` par dossier
+
+Toutes les données ne conviennent pas à tous les tests. Chaque dossier peut donc avoir son propre `conftest.py`, qui s'ajoute à celui du dossier parent[^pytest-fixtures-ref]. Et si le même nom existe dans les deux ? Le plus proche du test gagne, puisque pytest s'arrête au premier trouvé. On dit que la fixture du sous-dossier redéfinit celle du parent.
+
+<Exemple titre="Exemple 2 : d'autres transferts pour un sous-dossier">
+
+Mireille veut un groupe de tests sur les montants extrêmes de la grille. Elle garde le nom `transfers`, mais avec d'autres données. Crée le sous-dossier avec `mkdir tests/limits`, puis ces deux fichiers :
+
+{/* ne pas exécuter : fichier de fixtures, lu par pytest */}
+
+```python title="tests/limits/conftest.py"
+"""Fixtures des tests sur les montants extrêmes."""
+
+import pytest
+
+
+@pytest.fixture
+def transfers():
+    """Deux transferts aux limites de la grille."""
+    return [
+        {"client": "Nadia", "amount": 500},
+        {"client": "Koffi", "amount": 500_000},
+    ]
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/limits/test_limits.py"
+from history import total_fees
+
+
+def test_total_at_limits(transfers):
+    # 50 + 5 500
+    assert total_fees(transfers) == 5_550
+```
+
+Lance `python -m pytest -v` depuis la racine. Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 5 items
+
+tests/limits/test_limits.py::test_total_at_limits PASSED                 [ 20%]
+tests/test_cancel.py::test_cancel_client PASSED                          [ 40%]
+tests/test_cancel.py::test_cancel_unknown_client PASSED                  [ 60%]
+tests/test_total.py::test_total PASSED                                   [ 80%]
+tests/test_total.py::test_total_first_two PASSED                         [100%]
+
+============================== 5 passed in 0.05s ===============================
+```
+
+Le même nom donne 5 550 FCFA de frais dans `limits/`, et 347 au-dessus. Les anciens tests n'ont pas changé : ils ne voient pas le sous-dossier.
+
+</Exemple>
+
+Où ranger une nouvelle fixture ? Si un seul fichier s'en sert, laisse-la dans ce fichier. Si plusieurs s'en servent, place-la dans le `conftest.py` du dossier qui les contient tous. Pas plus haut : une fixture partagée par tous change tous les tests quand tu la modifies.
+
+### Combien de temps vit la valeur : le scope
+
+Par défaut, pytest prépare la valeur pour un test, puis la jette à la fin de ce test[^pytest-fixtures]. C'est sûr, mais il refait le travail à chaque fois. Imagine une fixture qui lit un gros fichier en deux secondes. Avec cent tests, tu attendrais plus de trois minutes.
+
+Tu peux donc demander à pytest de garder la valeur plus longtemps. Cette durée de vie s'appelle le **scope d'une fixture**. Elle s'écrit entre les parenthèses du décorateur, par exemple `@pytest.fixture(scope="module")`.
+
+Dans le tableau, un module est simplement un fichier Python : ici, un fichier de tests.
+
+| Scope | La valeur est jetée à la fin… | Préparations pour les 4 tests de l'exemple 1 |
+| --- | --- | --- |
+| `"function"` (par défaut) | du test | 4 |
+| `"module"` | du dernier test du fichier | 2, une par fichier |
+| `"session"` | du lancement entier | 1 |
+
+La documentation donne aussi `"class"` et `"package"`[^pytest-fixtures] ; tu n'en as pas besoin ici. Attention au mot : la portée (*scope*) d'une variable dit où son nom est connu. Le scope d'une fixture dit combien de temps sa valeur est gardée.
+
+Garder la valeur a un prix : tous les tests reçoivent alors le même objet[^pytest-fixtures]. Si l'un le modifie, les suivants reçoivent l'objet modifié.
+
+<Exemple titre="Exemple 3 : la liste partagée qui casse les autres tests">
+
+Mireille croit gagner du temps. Dans `tests/conftest.py`, elle remplace `@pytest.fixture` par `@pytest.fixture(scope="session")`. Fais comme elle, puis lance `python -m pytest -q`. Voici la fin de la sortie relevée le 27 décembre 2026 :
+
+```text
+FAILED tests/test_cancel.py::test_cancel_unknown_client - AssertionError: ass...
+FAILED tests/test_total.py::test_total - AssertionError: assert 127 == 347
+FAILED tests/test_total.py::test_total_first_two - AssertionError: assert 127...
+3 failed, 2 passed in 0.07s
+```
+
+Le code des frais n'a pas changé. Que s'est-il passé ? `test_cancel_client` a retiré Brice de l'unique liste. Les tests suivants n'ont plus que Fanta et Salif : 77 + 50 = 127.
+
+Deux tests réussissent quand même. `test_cancel_client` a tourné en premier, sur la liste complète. `test_limits.py`, lui, utilise la fixture de son propre dossier.
+
+Lance maintenant un seul fichier :
+
+```bash
+python -m pytest -q tests/test_total.py
+```
+
+La sortie finit par `2 passed`. Les mêmes tests réussissent seuls et échouent en groupe. Ce signe est à retenir : un test dépend de ce qu'un autre a laissé.
+
+Avec `scope="module"`, un seul test échoue, `test_cancel_unknown_client`. Le fichier `test_total.py` reçoit une nouvelle liste, mais les deux tests d'annulation partagent encore la leur.
+
+Remets `@pytest.fixture` sans parenthèses et relance tout : tu retrouves `5 passed`.
+
+</Exemple>
+
+La règle est simple. Garde le scope par défaut tant que préparer la donnée est rapide. Pour choisir `"module"` ou `"session"`, il faut deux conditions. La préparation est lente, et aucun test ne modifie la valeur.
+
+<Erreur titre="fixture 'transfers' not found">
+
+**Symptôme :** Tu as écrit la fixture, mais des `E` remplacent les points. Cet `E` signale une erreur pendant la préparation, avant même le test. Lis ce cas sans le taper. Extraits relevés le 27 décembre 2026, avec un fichier nommé `confest.py` :
+
+```text
+tests/test_cancel.py EE                                                  [ 60%]
+…
+E       fixture 'transfers' not found
+>       available fixtures: cache, capfd, …
+>       use 'pytest --fixtures [testpath]' for help on them.
+```
+
+**Cause :** À part les fichiers de tests, pytest n'ouvre tout seul que les fichiers nommés exactement `conftest.py`. Ici, il manque le premier `t`, juste après `conf`, et rien ne te prévient. Autre cause possible : le `conftest.py` est dans un sous-dossier, et pytest ne descend pas.
+
+**Correction :** Si le nom est faux, renomme le fichier : `mv tests/confest.py tests/conftest.py`. Si le fichier est dans un sous-dossier, déplace la fixture dans le `conftest.py` d'un dossier qui contient le test.
+
+Pour vérifier, lance `python -m pytest --fixtures`. La fin de la liste montre une partie `fixtures defined from conftest`. Après l'exemple 2, `transfers` y est deux fois, une par `conftest.py`. Voir le nom ne suffit donc pas. Lis le chemin affiché à côté : ce `conftest.py` doit être dans le dossier du test, ou au-dessus.
+
+</Erreur>
+
+<Erreur titre="import file mismatch">
+
+**Symptôme :** Tu nommes un fichier `tests/limits/test_total.py`, alors que `tests/test_total.py` existe déjà. Extrait relevé le 27 décembre 2026 (dossier adapté à Ubuntu). Chez toi, les chemins seront différents.
+
+```text
+import file mismatch:
+imported module 'test_total' has this __file__ attribute:
+  /home/awa/frais-conftest/tests/limits/test_total.py
+which is not the same as the test file we want to collect:
+  /home/awa/frais-conftest/tests/test_total.py
+HINT: remove __pycache__ / .pyc files and/or use a unique basename for your test file modules
+```
+
+**Cause :** Sans `__init__.py` dans ces dossiers, pytest importe chaque fichier sous son nom court, ici `test_total`[^pytest-imports]. Deux fichiers ne peuvent pas porter ce même nom. Les `conftest.py` ne sont pas concernés : l'exemple 2 en a deux, et tout passe.
+
+**Correction :** Donne à chaque fichier de tests un nom unique, comme `test_limits.py`. C'est la seconde moitié du conseil `HINT` (*unique basename*). Supprimer `__pycache__` ne changerait rien ici, car les deux noms resteraient identiques.
+
+</Erreur>
+
+<MiniExercice id="conftest-1">
+
+Réponds sans terminal. Pars du projet de l'exemple 2. Tu ajoutes à la fin de `tests/limits/conftest.py` une fixture `largest_transfer`, qui renvoie le transfert de Koffi.
+
+1. Un test de `tests/test_total.py` demande `transfers`. Combien de transferts reçoit-il ?
+2. Le même test demande `largest_transfer`. Que se passe-t-il ?
+3. Tu supprimes la fixture `transfers` de `tests/limits/conftest.py`. Que reçoit `test_total_at_limits`, et réussit-il ?
+
+<Solution>
+
+1. Il en reçoit 3. pytest ne trouve rien dans le fichier du test, puis il trouve `transfers` dans `tests/conftest.py`.
+2. pytest affiche `fixture 'largest_transfer' not found`. Cette fixture est dans un sous-dossier, et la recherche ne descend pas.
+3. Il reçoit les 3 transferts du dossier parent, car pytest remonte. Le test échoue : le total vaut 347, pas 5 550. Aucun message ne parle de fixture absente, car pytest en a trouvé une.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="conftest-2">
+
+Le matin, le guichet ouvre avec un historique vide. Vérifie deux choses : le total des frais vaut 0, et annuler « Brice » laisse la liste vide.
+
+1. Crée un sous-dossier `tests/opening/`. Redéfinis `transfers` pour lui seul.
+2. Écris les deux tests dans ce sous-dossier. Choisis bien le nom du fichier.
+3. Prévois le nombre total de tests, puis lance tout.
+
+<Solution>
+
+Après `mkdir tests/opening`, crée ces deux fichiers :
+
+{/* ne pas exécuter : fichier de fixtures, lu par pytest */}
+
+```python title="tests/opening/conftest.py"
+import pytest
+
+
+@pytest.fixture
+def transfers():
+    """Aucun transfert : le guichet vient d'ouvrir."""
+    return []
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="tests/opening/test_opening.py"
+from history import cancel_transfer, total_fees
+
+
+def test_total_at_opening(transfers):
+    assert total_fees(transfers) == 0
+
+
+def test_cancel_at_opening(transfers):
+    cancel_transfer(transfers, "Brice")
+    assert transfers == []
+```
+
+Depuis la racine, `python -m pytest` affiche `7 passed` : les cinq tests d'avant, plus deux. Le `conftest.py` du sous-dossier est le plus proche, donc ces deux tests reçoivent la liste vide. Les autres gardent leurs données. Le nom `test_opening.py` est unique : avec `test_total.py`, tu aurais eu `import file mismatch`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une fixture écrite dans `conftest.py` sert à tous les tests du dossier et de ses sous-dossiers, sans import.
+- pytest cherche dans le fichier du test, puis remonte de dossier en dossier ; le premier nom trouvé gagne.
+- Le scope dit combien de temps la valeur est gardée. Par défaut, c'est un test ; `"module"` la garde pour un fichier, `"session"` pour tout le lancement.
+- Ne partage jamais ainsi une donnée qu'un test modifie.
+- Donne un nom unique à chaque fichier de tests, et lance `python -m pytest` depuis la racine.
+
+</Notion>
+
+<Notion id="parametrize" titre="Un test, plusieurs cas : parametrize">
+
+À Yaoundé, Mireille relit ses tests des frais. Elle en a six : 500 FCFA, 1 000, 4 545, 4 546, 20 000 et 500 000. En voici deux :
+
+{/* ne pas exécuter : extrait d'un fichier de tests */}
+
+```python
+def test_smallest_amount_is_accepted():
+    assert compute_fee(500) == 50
+
+
+def test_first_amount_above_the_minimum_fee():
+    assert compute_fee(4_546) == 51
+```
+
+Seuls le nom et deux nombres changent. Tout le reste est copié-collé. Pour ajouter un montant, il faut recopier une fonction de plus. Et si `compute_fee` change de nom, il y a sept lignes à corriger : les six appels et l'import.
+
+Mireille voudrait écrire la vérification une fois, et donner les montants dans une liste. Tu connais déjà un outil pour répéter : la boucle `for`. Essayons-la. Tu vas voir ce qu'elle cache.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-parametrize
+cd ~/frais-parametrize
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+### Premier essai : une boucle dans le test
+
+Crée `test_loop.py`. Chaque ligne de `CASES` est un tuple : le montant, puis les frais attendus.
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_loop.py"
+from fees import compute_fee
+
+CASES = [
+    (500, 50),
+    (1_000, 50),
+    (4_545, 50),
+    (4_546, 51),
+    (20_000, 220),
+    (500_000, 5_500),
+]
+
+
+def test_fee():
+    for amount, expected in CASES:
+        assert compute_fee(amount) == expected
+```
+
+À chaque tour, `for amount, expected in CASES` range les deux valeurs du tuple dans deux variables. Lance `python -m pytest test_loop.py` : tu lis `1 passed`. Un seul test, pour six montants.
+
+Casse maintenant le code exprès. À la dernière ligne de `fees.py`, écris `return fee` à la place de `return max(MIN_FEE, fee)`. Le minimum de 50 FCFA est oublié. Enregistre, puis relance. Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 1 item
+
+test_loop.py F                                                           [100%]
+
+=================================== FAILURES ===================================
+___________________________________ test_fee ___________________________________
+
+    def test_fee():
+        for amount, expected in CASES:
+>           assert compute_fee(amount) == expected
+E           assert 6 == 50
+E            +  where 6 = compute_fee(500)
+
+test_loop.py:15: AssertionError
+=========================== short test summary info ============================
+FAILED test_loop.py::test_fee - assert 6 == 50
+============================== 1 failed in 0.19s ===============================
+```
+
+Le montant 500 est faux. Et les cinq autres ? Le rapport n'en dit rien. Un `assert` qui échoue lève une erreur, et cette erreur arrête la fonction, donc la boucle. Les montants suivants ne sont jamais essayés. Est-ce seulement le premier montant accepté qui est faux, ou toute la grille ? Tu ne peux pas le savoir.
+
+### L'idée : un tableau de cas, un test par ligne
+
+Avec pytest, tu peux garder le tableau et obtenir un vrai test par ligne. L'outil est le décorateur **`parametrize`** (en français : paramétrer un test). Crée `test_fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+import pytest
+
+from fees import compute_fee
+
+
+@pytest.mark.parametrize(
+    "amount, expected",
+    [
+        (500, 50),
+        (1_000, 50),
+        (4_545, 50),
+        (4_546, 51),
+        (20_000, 220),
+        (500_000, 5_500),
+    ],
+)
+def test_fee(amount, expected):
+    assert compute_fee(amount) == expected
+```
+
+Le décorateur se place juste au-dessus de la fonction, avec `@`, comme `@pytest.fixture`. Ici, il reçoit deux arguments[^pytest-reference] :
+
+- **les noms**, dans un seul texte, séparés par une virgule : `"amount, expected"` ;
+- **les valeurs**, dans une liste. Chaque tuple donne une valeur à chaque nom, dans le même ordre.
+
+La fonction de test a pour paramètres ces mêmes noms. Elle n'a plus de boucle : elle décrit la vérification d'**un** cas.
+
+Voici ce que fait pytest :
+
+1. Pendant la collecte, il lit la liste, avant de lancer le moindre test[^pytest-reference].
+2. Il fabrique un test par ligne. Une fonction et six lignes donnent six tests.
+3. Il donne à chacun un nom. Pour des nombres et des textes, ce nom reprend les valeurs[^pytest-exemples].
+4. Il lance chaque test à part, avec ses propres valeurs. Un échec arrête ce test-là, pas les autres.
+
+Le schéma compare la boucle et `parametrize` sur trois des six montants.
+
+![Schéma en deux parties, avec les montants 500, 1 000 et 4 545 et un minimum oublié. En haut, la boucle for : un seul test ; 500 échoue, puis 1 000 et 4 545 ne sont pas essayés. En bas, parametrize : trois tests ; 500 échoue, 1 000 échoue, 4 545 réussit.](./assets/parametrize-schema.svg)
+
+Pense à une fiche de contrôle vierge. Mireille la photocopie six fois, et inscrit un montant sur chaque copie. Une copie marquée « faux » n'empêche pas de remplir les suivantes. L'image a une limite : pytest ne photocopie pas les valeurs elles-mêmes, il les transmet telles quelles[^pytest-parametrize]. Pour des nombres, cela ne change rien. Mais si deux lignes citent la même liste, et qu'un test la modifie, le test suivant la reçoit déjà modifiée. C'est le piège de la liste partagée, vu avec les fixtures. L'exemple 3 l'évite.
+
+<Exemple titre="Exemple 1 : la même panne, avec un résultat par cas">
+
+Laisse `return fee` dans `fees.py`, et lance :
+
+```bash
+python -m pytest test_fees.py -v
+```
+
+Début de la sortie, relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 6 items
+
+test_fees.py::test_fee[500-50] FAILED                                    [ 16%]
+test_fees.py::test_fee[1000-50] FAILED                                   [ 33%]
+test_fees.py::test_fee[4545-50] PASSED                                   [ 50%]
+test_fees.py::test_fee[4546-51] PASSED                                   [ 66%]
+test_fees.py::test_fee[20000-220] PASSED                                 [ 83%]
+test_fees.py::test_fee[500000-5500] PASSED                               [100%]
+```
+
+Et les dernières lignes :
+
+```text
+FAILED test_fees.py::test_fee[500-50] - assert 6 == 50
+FAILED test_fees.py::test_fee[1000-50] - assert 11 == 50
+========================= 2 failed, 4 passed in 0.38s ==========================
+```
+
+Compare avec la boucle. Le code est le même, les montants aussi. Mais tu vois maintenant **deux** échecs et **quatre** réussites. Seuls de petits montants sont faux, et leurs frais sont sous 50. L'arrondi et le taux semblent bons. Tu sais donc où chercher : le minimum.
+
+Remets `return max(MIN_FEE, fee)`, enregistre et relance. Tu lis `6 passed`. Supprime ensuite `test_loop.py` : `test_fees.py` le remplace.
+
+</Exemple>
+
+### Le nom de chaque cas
+
+Regarde les crochets : `test_fee[500-50]`. Le texte entre crochets est l'**identifiant de test** (*test ID*). Ici, pytest colle les valeurs avec un tiret[^pytest-reference]. L'identifiant complète le node id, que tu as vu dans la leçon sur le lancement de pytest. Tu peux donc relancer ce seul cas :
+
+```bash
+python -m pytest "test_fees.py::test_fee[500-50]"
+```
+
+Garde les guillemets. Pour le shell, les crochets sont des jokers, comme `*`. Si aucun fichier ne correspond, Bash laisse par défaut le texte tel quel[^bash-filename-expansion]. La commande marche donc souvent sans guillemets. Mais zsh, le shell par défaut des comptes créés sur Mac depuis macOS 10.15[^apple-zsh], refuse. Message relevé le 27 décembre 2026 : `no matches found`. Avec les guillemets, tu n'as pas à y penser.
+
+`[500-50]` dit les valeurs, mais pas **pourquoi** ce cas existe. Dans six mois, qui saura que 4 546 est un cas limite ? Pour nommer un cas, remplace son tuple par `pytest.param(…, id="…")`. Le nom reste ainsi à côté des données[^pytest-exemples].
+
+<Exemple titre="Exemple 2 : des cas nommés, et les refus à part">
+
+Remplace tout le contenu de `test_fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+import pytest
+
+from fees import compute_fee
+
+
+@pytest.mark.parametrize(
+    "amount, expected",
+    [
+        pytest.param(500, 50, id="smallest_amount"),
+        pytest.param(1_000, 50, id="small_amount"),
+        pytest.param(4_545, 50, id="last_minimum_fee"),
+        pytest.param(4_546, 51, id="first_above_minimum_fee"),
+        pytest.param(20_000, 220, id="usual_amount"),
+        pytest.param(500_000, 5_500, id="largest_amount"),
+    ],
+)
+def test_fee(amount, expected):
+    assert compute_fee(amount) == expected
+
+
+@pytest.mark.parametrize("amount", [499, 500_001])
+def test_amount_out_of_limits(amount):
+    with pytest.raises(ValueError, match="montant hors limites"):
+        compute_fee(amount)
+```
+
+Le second test réunit les deux refus de la leçon sur `pytest.raises`. Il n'a qu'un paramètre. La liste contient alors de simples valeurs, sans tuple[^pytest-reference]. Avec `(499,)`, `amount` recevrait le tuple entier, et le test échouerait sur une `TypeError`.
+
+Lance `python -m pytest -v`. Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 8 items
+
+test_fees.py::test_fee[smallest_amount] PASSED                           [ 12%]
+test_fees.py::test_fee[small_amount] PASSED                              [ 25%]
+test_fees.py::test_fee[last_minimum_fee] PASSED                          [ 37%]
+test_fees.py::test_fee[first_above_minimum_fee] PASSED                   [ 50%]
+test_fees.py::test_fee[usual_amount] PASSED                              [ 62%]
+test_fees.py::test_fee[largest_amount] PASSED                            [ 75%]
+test_fees.py::test_amount_out_of_limits[499] PASSED                      [ 87%]
+test_fees.py::test_amount_out_of_limits[500001] PASSED                   [100%]
+```
+
+La liste se lit comme le tableau de cas que tu ferais sur papier. L'option `-k` cherche aussi dans ces noms[^pytest-exemples] : `python -m pytest -k minimum_fee` lance deux tests, un de chaque côté du bord.
+
+</Exemple>
+
+Écris ces noms sans accent. Par défaut, pytest remplace les caractères accentués par un code[^pytest-parametrize]. Ainsi, `id="montant_élevé"` s'affiche `montant_\xe9lev\xe9`.
+
+### Avec une fixture
+
+Un test paramétré peut aussi demander une fixture. pytest regarde chaque paramètre de la fonction. Si son nom est dans le décorateur, la valeur vient du tableau. Sinon, il cherche une fixture de ce nom[^pytest-fixtures].
+
+Cela explique un message trompeur. Tu écris `expected` dans la fonction, mais tu l'oublies dans le décorateur. Alors, pytest répond `fixture 'expected' not found` (relevé le 27 décembre 2026). Ne crée pas de fixture : ajoute le nom au décorateur, et sa valeur à chaque ligne.
+
+<Exemple titre="Exemple 3 : annuler le transfert de chaque client">
+
+Au guichet, un client annule son transfert. Les frais du jour doivent baisser d'autant. Crée `history.py` :
+
+{/* ne pas exécuter : importe fees.py, absent quand le bloc tourne seul */}
+
+```python title="history.py"
+"""Historique des transferts d'un guichet."""
+
+from fees import compute_fee
+
+
+def total_fees(transfers):
+    """Renvoie la somme des frais des transferts."""
+    return sum(compute_fee(transfer["amount"]) for transfer in transfers)
+
+
+def cancel_transfer(transfers, client):
+    """Retire de la liste les transferts du client."""
+    transfers[:] = [t for t in transfers if t["client"] != client]
+```
+
+`transfers[:] = …` remplace le contenu de la liste reçue, comme dans la leçon sur les fixtures.
+
+Les frais sont de 220 pour Brice, 77 pour Fanta et 50 pour Salif, soit 347 en tout. Sans Brice, il reste 127. Crée `test_history.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_history.py"
+import pytest
+
+from history import cancel_transfer, total_fees
+
+
+@pytest.fixture
+def transfers():
+    return [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Fanta", "amount": 7_000},
+        {"client": "Salif", "amount": 1_000},
+    ]
+
+
+@pytest.mark.parametrize(
+    "client, expected_total",
+    [
+        ("Brice", 127),
+        ("Fanta", 270),
+        ("Salif", 297),
+    ],
+)
+def test_total_after_cancel(transfers, client, expected_total):
+    cancel_transfer(transfers, client)
+    assert total_fees(transfers) == expected_total
+```
+
+`python -m pytest test_history.py -v` affiche, le 27 décembre 2026 (extrait) :
+
+```text
+test_history.py::test_total_after_cancel[Brice-127] PASSED               [ 33%]
+test_history.py::test_total_after_cancel[Fanta-270] PASSED               [ 66%]
+test_history.py::test_total_after_cancel[Salif-297] PASSED               [100%]
+```
+
+`cancel_transfer` modifie la liste. Pourtant, le deuxième cas retrouve bien Brice : 220 + 50 = 270. Chaque cas est un test à part, donc il reçoit une liste neuve de la fixture. Retiens ce partage : les valeurs simples vont dans le tableau, les données modifiables dans une fixture.
+
+</Exemple>
+
+### Quand ne pas paramétrer
+
+Paramètre quand la vérification est **la même** et que seules les valeurs changent. L'exemple 2 garde deux fonctions pour cette raison. Calculer des frais et refuser un montant sont deux comportements.
+
+Un signe doit t'alerter : tu ajoutes un `if` dans le test pour traiter certains cas autrement. Écris alors un second test. De même, pour un cas unique, un test simple se lit mieux qu'un tableau d'une ligne.
+
+Tu verras parfois deux `parametrize` empilés sur une fonction : pytest essaie alors toutes les combinaisons[^pytest-parametrize]. Tu n'en as pas besoin ici.
+
+<Erreur titre="The number of names must be equal to the number of values">
+
+**Symptôme :** (lis ce cas sans modifier ton fichier) une ligne du tableau est écrite sans les frais attendus. `python -m pytest test_fees.py` ne lance aucun test. Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 0 items / 1 error
+…
+test_fees.py::test_fee: in "parametrize" the number of names (2):
+  ['amount', 'expected']
+must be equal to the number of values (1):
+  (4546,)
+```
+
+**Cause :** il y a deux noms, mais une ligne ne donne qu'une valeur. La liste est lue pendant la collecte : c'est une erreur de collecte, pas un test échoué.
+
+**Correction :** la dernière ligne montre le cas fautif, ici 4 546. Ajoute la valeur oubliée : `pytest.param(4_546, 51, id="first_above_minimum_fee")`.
+
+</Erreur>
+
+<Erreur titre="Function uses no argument, ou Unknown 'parametrise' mark">
+
+**Symptôme :** (à lire aussi, sans rien modifier) la collecte échoue encore. Tu lis l'un de ces deux messages (relevés le 27 décembre 2026) :
+
+```text
+In test_fee: function uses no argument 'expected'
+```
+
+```text
+E   Failed: Unknown 'parametrise' mark, did you mean 'parametrize'?
+```
+
+**Cause :** dans le premier cas, le décorateur annonce `expected`, mais la fonction n'a pas ce paramètre. Tu l'as oublié, ou écrit autrement, comme `def test_fee(amount, fee)`. Dans le second, le décorateur est mal écrit : il prend un `z`.
+
+**Correction :** recopie les mêmes noms dans le texte du décorateur et entre les parenthèses de la fonction. Pour l'orthographe, suis le conseil de pytest : `parametrize`.
+
+</Erreur>
+
+<MiniExercice id="parametrize-1">
+
+Pars du `test_fees.py` de l'exemple 2. Au début du chapitre, Salif s'était plaint des frais d'un transfert de 21 000 FCFA. Ces frais doivent être de 231 FCFA.
+
+1. Ajoute ce cas à `test_fee`, avec un simple tuple, sans nom.
+2. Avant de lancer, prévois le nombre total de tests du fichier et l'identifiant du nouveau cas.
+3. Vérifie avec `python -m pytest test_fees.py -v`, puis relance seulement ce cas.
+
+<Solution>
+
+1. Ajoute la ligne `(21_000, 231),` dans la liste. Un tuple simple et des `pytest.param` peuvent se mélanger.
+2. Le fichier compte 9 tests : 7 lignes pour `test_fee`, et 2 pour les refus. L'identifiant est `21000-231`. Le tiret bas de `21_000` disparaît, car il aide seulement à lire le code : Python retient le nombre 21000.
+3. La commande est `python -m pytest "test_fees.py::test_fee[21000-231]"`. Elle affiche `1 passed`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="parametrize-2">
+
+Tu connais cette règle de retrait, inventée pour le cours. Tu as écrit son tableau de cas dans la leçon sur les cas limites. Les montants sont entiers. De 1 à 2 000 FCFA inclus, le retrait est gratuit. De 2 001 à 50 000 inclus, il coûte 100 FCFA. Tout autre montant est refusé. Crée `withdrawal.py` :
+
+```python title="withdrawal.py"
+"""Frais de retrait (règle fictive)."""
+
+
+def compute_withdrawal_fee(amount):
+    """Renvoie les frais, en FCFA, pour un retrait de amount FCFA."""
+    if amount < 1 or amount > 50_000:
+        raise ValueError(f"retrait hors limites : {amount} FCFA")
+    if amount < 2_000:
+        return 0
+    return 100
+```
+
+Dans `test_withdrawal.py`, écris deux tests paramétrés : un pour les frais, un pour les refus. Prends un cas normal par famille acceptée, et les deux valeurs de chaque bord. Le code respecte-t-il la règle ? Corrige-le si besoin.
+
+<Solution>
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_withdrawal.py"
+import pytest
+
+from withdrawal import compute_withdrawal_fee
+
+
+@pytest.mark.parametrize(
+    "amount, expected",
+    [
+        pytest.param(1, 0, id="smallest_amount"),
+        pytest.param(1_000, 0, id="usual_free_amount"),
+        pytest.param(2_000, 0, id="last_free_amount"),
+        pytest.param(2_001, 100, id="first_paid_amount"),
+        pytest.param(20_000, 100, id="usual_paid_amount"),
+        pytest.param(50_000, 100, id="largest_amount"),
+    ],
+)
+def test_withdrawal_fee(amount, expected):
+    assert compute_withdrawal_fee(amount) == expected
+
+
+@pytest.mark.parametrize("amount", [0, 50_001])
+def test_withdrawal_out_of_limits(amount):
+    with pytest.raises(ValueError, match="retrait hors limites"):
+        compute_withdrawal_fee(amount)
+```
+
+Fin de la sortie de `python -m pytest test_withdrawal.py`, relevée le 27 décembre 2026 :
+
+```text
+FAILED test_withdrawal.py::test_withdrawal_fee[last_free_amount] - assert 100...
+========================= 1 failed, 7 passed in 0.55s ==========================
+```
+
+Le nom du cas désigne le bug : le dernier montant gratuit est payant. La règle dit « 2 000 inclus », donc il faut `if amount <= 2_000:`. Après la correction, tu lis `8 passed`. Les refus ont leur propre fonction, car ils se vérifient autrement, avec `pytest.raises`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une boucle dans un test s'arrête au premier échec ; `parametrize` donne un résultat à chaque cas.
+- Le décorateur reçoit les noms dans un texte, puis la liste des valeurs. La fonction reprend les mêmes noms.
+- `pytest.param(…, id="…")` donne à un cas un nom qui dit pourquoi il existe.
+- Pour relancer un seul cas, mets le node id et ses crochets entre guillemets.
+- Un tableau sert à une seule vérification. Si un cas demande un `if`, écris un autre test.
+
+</Notion>
+
+## Erreurs fréquentes
+
+<Erreur titre="Command 'python' not found, ou No module named pytest">
+
+**Symptôme :** Tu lances `python -m pytest`, et le terminal affiche l'un de ces deux messages.
+
+**Cause :** Le `.venv` de la formation n'est pas activé dans ce terminal. Cela arrive chaque fois que tu en ouvres un nouveau.
+
+**Correction :** N'installe rien. Lance `source ~/projets/ai-engineering/.venv/bin/activate`, puis relance ta commande.
+
+**À relire :**
+
+- la leçon 1.2 « Ton premier test avec pytest » (la note sur le `.venv`).
+
+</Erreur>
+
+<Erreur titre="ModuleNotFoundError: No module named 'fees'">
+
+**Symptôme :** pytest affiche `1 error during collection`, et la ligne `E` contient ce message.
+
+**Cause :** pytest ne trouve pas ton code. Tu n'es pas à la racine de ton dossier de travail, le fichier a un autre nom, ou tu as lancé `pytest` seul alors que tes tests sont dans `tests/`.
+
+**Correction :** Vérifie ton dossier avec `pwd` et tes fichiers avec `ls`. Place-toi dans le dossier qui contient `fees.py`, puis lance `python -m pytest`.
+
+**À relire :**
+
+- la leçon 1.3 « Lancer pytest : options et choix des tests » (l'erreur de collecte) ;
+- la leçon 1.7 « Partager des fixtures : conftest.py » (exemple 1).
+
+</Erreur>
+
+<Erreur titre="Tout est vert, mais un test manque">
+
+**Symptôme :** pytest affiche `passed`, mais le nombre après `collected` est plus petit que prévu.
+
+**Cause :** Un nom ne commence pas par `test`, le fichier n'est pas enregistré, ou deux tests du même fichier portent le même nom.
+
+**Correction :** Enregistre, corrige le nom, puis lance `python -m pytest -v` pour voir la liste des tests.
+
+**À relire :**
+
+- la leçon 1.2 « Ton premier test avec pytest » (la première erreur).
+
+</Erreur>
+
+<Erreur titre="Tous les tests sont verts, mais le programme est faux">
+
+**Symptôme :** Un client signale une erreur que tes tests n'ont pas vue.
+
+**Cause :** Aucun test ne vérifie ce montant ou cette limite. Ou bien le test recopie la formule du code, il lui manque un `assert`, ou il accepte n'importe quelle exception.
+
+**Correction :** Écris d'abord un test qui échoue sur ce cas, avec un résultat calculé à la main. Corrige ensuite le code. Pour contrôler un ancien test, casse le code exprès : le test doit devenir rouge.
+
+**À relire :**
+
+- la leçon 1.4 « Cas normaux, cas limites, cas d'erreur » (exemple 2 et les deux erreurs) ;
+- la leçon 1.5 « Vérifier qu'une erreur est levée » (exemple 2).
+
+</Erreur>
+
+<Erreur titre="Un test réussit seul, mais échoue avec les autres">
+
+**Symptôme :** Le test est vert quand tu le lances seul, et rouge quand tu lances tout.
+
+**Cause :** Un autre test a modifié une donnée que les deux partagent : une liste globale, ou une fixture gardée pour tout le lancement.
+
+**Correction :** Construis la donnée dans une fixture, et garde le scope par défaut. Chaque test reçoit alors une donnée neuve.
+
+**À relire :**
+
+- la leçon 1.6 « Préparer les données d'un test : les fixtures » (exemples 1 et 2) ;
+- la leçon 1.7 « Partager des fixtures : conftest.py » (exemple 3).
+
+</Erreur>
+
+<Resume>
+
+- Un test automatique contient une entrée, un résultat attendu et une comparaison. Tu le relances après chaque modification, pour repérer une régression.
+- Un test pytest est une fonction `test_…` dans un fichier `test_….py`. Un `assert` faux le fait échouer.
+- `python -m pytest` lance tout : `.` pour réussi, `F` pour échoué, `E` pour une erreur pendant la préparation ou le nettoyage. Lis toujours le nombre après `collected`.
+- Un fichier, un node id ou `-k` choisissent des tests. `-x` s'arrête au premier échec, `--lf` relance les échecs connus. Avant un commit, relance tout.
+- Choisis tes cas en lisant la règle : un cas normal par famille, les deux valeurs voisines de chaque bord, chaque raison de refus. Calcule le résultat attendu à la main.
+- `with pytest.raises(ValueError, match="…"):` vérifie qu'une erreur est levée, et pour la bonne raison. Mets un seul appel dans le bloc.
+- Une fixture prépare les données d'un test, neuves à chaque fois. Le test la demande par le nom d'un paramètre.
+- Une fixture écrite dans `conftest.py` sert à tous les tests du dossier et de ses sous-dossiers, sans import.
+- `@pytest.mark.parametrize` lance le même test sur plusieurs cas, avec un résultat par cas.
+- Un test peut montrer un bug. Il ne prouve pas qu'il n'y en a plus.
+
+</Resume>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **arrange-act-assert** | AAA ; préparer, agir, vérifier | Façon d'écrire un test en trois temps : préparer les données, faire l'action, comparer le résultat | « a-rèïndj akt a-seurt » |
+| **`assert`** | — | Instruction Python qui vérifie une condition interne et lève `AssertionError` si elle est fausse (ignorée avec l'option `-O`) | « a-seurt » |
+| **collecte (de tests)** | *collection*, *test collection* | Première étape de pytest : il importe les fichiers de tests et dresse la liste des tests à lancer. À ne pas confondre avec la collecte de données | — |
+| **`conftest.py`** | — | Fichier que pytest ouvre tout seul : ses fixtures servent à tous les tests du dossier et de ses sous-dossiers, sans import | « conne-f-test point paï » |
+| **edge case** | cas limite | Situation au bord de ce qu'une règle prévoit (première ou dernière valeur acceptée, liste vide), où un programme se trompe plus facilement | « èdj kèss » |
+| **fixture** | — | Fonction décorée par `@pytest.fixture` qui prépare ce dont un test a besoin, et que le test demande par le nom d'un paramètre | « fix-tcheur » |
+| **identifiant de test** | *test ID* | Texte entre crochets, à la fin du node id, qui distingue chaque cas d'un test paramétré (`test_fee[500-50]`) | — |
+| **node id** | identifiant de nœud | Adresse d'un test pour pytest : le fichier, `::`, puis la fonction (`test_fees.py::test_minimum`) | « nôd aï-di » |
+| **`parametrize`** | paramétrer un test | Décorateur de pytest (`@pytest.mark.parametrize`) qui lance une même fonction de test une fois par ligne d'un tableau de valeurs, avec un résultat par ligne | « pa-ra-mé-traïz » |
+| **pytest** | — | Outil qui lance les tests automatiques en Python et vérifie que ton code répond comme attendu | « paï-test » |
+| **`pytest.raises`** | — | Outil de pytest, employé avec `with`, qui fait réussir un test seulement si le bloc lève l'exception annoncée ou une de ses sous-classes | « paï-test rèï-ziz » |
+| **rapport de test** | *test report* | Texte affiché après un lancement : tests trouvés, réussis, échoués, et détail de chaque échec | — |
+| **régression** | *regression* | 1. En test : défaut apparu après une modification, quand quelque chose qui marchait avant ne marche plus. 2. En machine learning : prédire un nombre à partir de données (la régression logistique, malgré son nom, sert à classer) | — |
+| **scope d'une fixture** | *fixture scope*, durée de vie | Durée pendant laquelle pytest garde la valeur d'une fixture : un test (`"function"`, par défaut), un fichier (`"module"`) ou tout le lancement (`"session"`). À ne pas confondre avec la portée d'une variable | « skôp » |
+| **test** | *test*, test automatique (*automated test*) | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — |
+| **test unitaire** | *unit test* | Test qui vérifie le comportement d'une seule fonction isolée à partir d'entrées choisies | — |
+
+</Vocabulaire>
+
+[^python-doc-flottants]: Python Software Foundation, [« 15. Floating-Point Arithmetic: Issues and Limitations »](https://docs.python.org/fr/3.14/tutorial/floatingpoint.html) (français, en partie en anglais), consultée le 27 décembre 2026.
+
+[^swe-google-tests]: Adam Bender, *Software Engineering at Google*, [« Testing Overview »](https://abseil.io/resources/swe-book/html/ch11.html) (anglais), consultée le 27 décembre 2026.
+
+[^django-tests]: Django Software Foundation, [« Écriture de votre première application Django, 5ème partie »](https://docs.djangoproject.com/fr/5.2/intro/tutorial05/) (français), consultée le 27 décembre 2026.
+
+[^dora-tests]: DORA (Google Cloud), [« Capabilities: Test automation »](https://dora.dev/capabilities/test-automation/) (anglais), consultée le 27 décembre 2026.
+
+[^ibm-regression]: IBM, [« What is Regression Testing? »](https://www.ibm.com/think/topics/regression-testing) (anglais), consultée le 27 décembre 2026.
+
+[^dijkstra-notes]: Edsger W. Dijkstra, [« Notes on Structured Programming »](https://www.informatik.uni-bremen.de/agbkb/lehre/programmiersprachen/artikel/EWD-notes-structured.pdf) (anglais), consultée le 27 décembre 2026.
+
+[^enquete-horizon]: Post Office Horizon IT Inquiry (Royaume-Uni), [« Summary of the Inquiry, Volume 1 of the Post Office Horizon IT Inquiry's final report »](https://www.postofficehorizoninquiry.org.uk/sites/default/files/2025-07/Post_Office_Horizon_Inquiry_Volume_1_Rapid_Read.pdf) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-assert]: pytest, [« How to write and report assertions in tests »](https://docs.pytest.org/en/9.0.x/how-to/assert.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-usage]: pytest, [« How to invoke pytest »](https://docs.pytest.org/en/9.0.x/how-to/usage.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-goodpractices]: pytest, [« Good Integration Practices »](https://docs.pytest.org/en/9.0.x/explanation/goodpractices.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-configuration]: pytest, [« Configuration »](https://docs.pytest.org/en/9.0.x/reference/customize.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-output]: pytest, [« Managing pytest's output »](https://docs.pytest.org/en/9.0.x/how-to/output.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-getting-started]: pytest, [« Get Started »](https://docs.pytest.org/en/9.0.x/getting-started.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-anatomy]: pytest, [« Anatomy of a test »](https://docs.pytest.org/en/9.0.x/explanation/anatomy.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-decouverte]: pytest, [« Good Integration Practices »](https://docs.pytest.org/en/9.0.x/explanation/goodpractices.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-node-id]: pytest, [« Working with custom markers »](https://docs.pytest.org/en/9.0.x/example/markers.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-reference]: pytest, [« API Reference »](https://docs.pytest.org/en/9.0.x/reference/reference.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-failures]: pytest, [« How to handle test failures »](https://docs.pytest.org/en/9.0.x/how-to/failures.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-cache]: pytest, [« How to re-run failed tests and maintain state between test runs »](https://docs.pytest.org/en/9.0.x/how-to/cache.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-codes]: pytest, [« Exit codes »](https://docs.pytest.org/en/9.0.x/reference/exit-codes.html) (anglais), consultée le 27 décembre 2026.
+
+[^istqb-fondation-fr]: ISTQB et Comité Français des Tests Logiciels, [« Testeur Certifié, Syllabus Niveau Fondation, Version 2018 FR »](https://cftl.fr/wp-content/uploads/2018/11/CTFL-Syllabus-2018-FR.pdf) (français, PDF, § 4.2.1 et 4.2.2), consultée le 27 décembre 2026.
+
+[^istqb-bva]: Matthias Hamburg et Adam Roman (ISTQB), [« Boundary Value Analysis According to the ISTQB Foundation Level Syllabus »](https://istqb.org/wp-content/uploads/2025/10/Boundary-Value-Analysis-white-paper.pdf) (anglais, PDF), consultée le 27 décembre 2026.
+
+[^google-unit-tests]: Erik Kuefler (Software Engineering at Google), [« Unit Testing »](https://abseil.io/resources/swe-book/html/ch12.html) (anglais), consultée le 27 décembre 2026.
+
+[^thoughtworks-mutation]: Thoughtworks, [« Mutation testing »](https://www.thoughtworks.com/radar/techniques/mutation-testing) (anglais), consultée le 27 décembre 2026.
+
+[^ruff-pt012]: Astral, [« pytest-raises-with-multiple-statements (PT012) »](https://docs.astral.sh/ruff/rules/pytest-raises-with-multiple-statements/) (anglais), consultée le 27 décembre 2026.
+
+[^python-re]: Python Software Foundation, [« re — Regular expression operations »](https://docs.python.org/3.14/library/re.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-about-fixtures]: pytest, [« About fixtures »](https://docs.pytest.org/en/9.0.x/explanation/fixtures.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-fixtures]: pytest, [« How to use fixtures »](https://docs.pytest.org/en/9.0.x/how-to/fixtures.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-fixtures-reference]: pytest, [« Fixtures reference »](https://docs.pytest.org/en/9.0.x/reference/fixtures.html) (anglais), consultée le 27 décembre 2026.
+
+[^python-pathlib]: Python Software Foundation, [« pathlib — Object-oriented filesystem paths »](https://docs.python.org/3.14/library/pathlib.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-pratiques]: pytest, [« Good Integration Practices »](https://docs.pytest.org/en/9.0.x/explanation/goodpractices.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-fixtures-ref]: pytest, [« Fixtures reference »](https://docs.pytest.org/en/9.0.x/reference/fixtures.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-imports]: pytest, [« pytest import mechanisms and sys.path/PYTHONPATH »](https://docs.pytest.org/en/9.0.x/explanation/pythonpath.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-exemples]: pytest, [« Parametrizing tests »](https://docs.pytest.org/en/9.0.x/example/parametrize.html) (anglais), consultée le 27 décembre 2026.
+
+[^pytest-parametrize]: pytest, [« How to parametrize fixtures and test functions »](https://docs.pytest.org/en/9.0.x/how-to/parametrize.html) (anglais), consultée le 27 décembre 2026.
+
+[^apple-zsh]: Apple, [« Utiliser zsh comme shell par défaut sur un Mac »](https://support.apple.com/fr-fr/102360) (français), consultée le 27 décembre 2026.
+
+[^bash-filename-expansion]: Free Software Foundation, [« Filename Expansion (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Filename-Expansion.html) (anglais), consultée le 18 décembre 2026.

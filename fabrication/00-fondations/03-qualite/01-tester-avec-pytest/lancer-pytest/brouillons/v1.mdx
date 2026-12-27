@@ -1,0 +1,377 @@
+<Notion id="lancer-pytest" titre="Lancer pytest : options et choix des tests">
+
+À Yaoundé, Mireille n'a plus un seul test, mais deux fichiers. L'un vérifie le calcul des frais, l'autre le reçu remis au client. Elle change une ligne et relance tout. Une longue page défile : quel test a échoué ? Doit-elle relire tout l'écran après chaque essai ?
+
+Avec six tests, ce n'est pas grave. Avec trois cents, elle perdrait du temps à chaque correction. Elle a donc besoin de poser des questions précises à pytest. Ce test-là passe-t-il ? Par quel échec commencer ? Ma correction a-t-elle marché ?
+
+### Prépare deux fichiers de tests
+
+Ouvre ton terminal Ubuntu. Active l'environnement de la formation, où pytest est déjà installé, puis crée un dossier neuf :
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-lancer-pytest
+cd ~/frais-lancer-pytest
+```
+
+Si le dossier existe déjà, choisis un autre nom. Crée ensuite quatre fichiers. Le premier calcule les frais, avec une grille inventée pour ce cours. Mireille y a ajouté un contrôle des montants : hors limites, la fonction lève une erreur.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Le deuxième écrit le reçu. Il se sert du premier :
+
+{/* ne pas exécuter : importe fees.py, absent quand le bloc tourne seul */}
+
+```python title="receipt.py"
+"""Reçu remis au client après un transfert."""
+
+from fees import compute_fee
+
+
+def build_receipt(client, amount):
+    """Renvoie le texte du reçu : nom, frais et total à payer."""
+    fee = compute_fee(amount)
+    return f"{client} : frais {fee}, total {amount + fee} FCFA"
+```
+
+Les deux derniers contiennent les tests, trois par fichier :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="test_fees.py"
+from fees import compute_fee
+
+
+def test_usual_amount():
+    assert compute_fee(20_000) == 220
+
+
+def test_rounding():
+    assert compute_fee(21_000) == 231
+
+
+def test_minimum():
+    assert compute_fee(1_000) == 50
+```
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+
+```python title="test_receipt.py"
+from receipt import build_receipt
+
+
+def test_receipt_total():
+    receipt = build_receipt("Brice", 20_000)
+    assert receipt == "Brice : frais 220, total 20220 FCFA"
+
+
+def test_receipt_minimum():
+    receipt = build_receipt("Salif", 1_000)
+    assert receipt == "Salif : frais 50, total 1050 FCFA"
+
+
+def test_receipt_client():
+    receipt = build_receipt("Fanta", 7_000)
+    assert "Fanta" in receipt
+```
+
+### Ce que fait pytest, étape par étape
+
+Quand tu lances `python -m pytest`, il ne court pas tout de suite. Il travaille en quatre temps.
+
+1. **La collecte.** Il cherche les fichiers de tests dans le dossier courant et ses sous-dossiers[^pytest-usage]. Il importe chaque fichier et retient les fonctions `test_…`[^pytest-decouverte]. Cette étape s'appelle la **collecte** (*collection*).
+2. **Le choix.** Si tu as donné un filtre, il écarte les tests qui n'y répondent pas.
+3. **L'exécution.** Il lance les tests restants, un par un.
+4. **Le bilan.** Il affiche le résumé, puis rend un nombre au terminal.
+
+Sans argument, le choix ne retire rien : tout tourne. Les options de cette leçon agissent chacune sur une de ces étapes.
+
+![Schéma vertical en quatre étapes. 1, collecte : pytest trouve les tests ; un fichier ou un node id limite cette étape. 2, choix : les options -k et --lf écartent des tests. 3, exécution : les tests tournent ; l'option -x arrête au premier échec. 4, bilan : pytest affiche le résumé et rend le code de sortie ; -v et -q règlent le détail affiché.](./assets/lancer-pytest-schema.svg)
+
+Pense à une agence qui range ses fiches de contrôle dans des classeurs. Tu peux tout relire, ouvrir un seul classeur, ou sortir une seule fiche. Tu peux aussi prendre toutes les fiches qui portent le mot « minimum ». L'image a une limite : un classeur oublie les fiches ratées la veille. Pytest, lui, les garde en mémoire, et tu vas t'en servir.
+
+### « Quels tests ont tourné ? »
+
+Le rapport habituel montre un point par test réussi. Pour voir leurs noms, ajoute `-v` (*verbose*, bavard) : chaque test a alors sa ligne[^pytest-output].
+
+```bash
+python -m pytest -v
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 6 items
+
+test_fees.py::test_usual_amount PASSED                                   [ 16%]
+test_fees.py::test_rounding PASSED                                       [ 33%]
+test_fees.py::test_minimum PASSED                                        [ 50%]
+test_receipt.py::test_receipt_total PASSED                               [ 66%]
+test_receipt.py::test_receipt_minimum PASSED                             [ 83%]
+test_receipt.py::test_receipt_client PASSED                              [100%]
+
+============================== 6 passed in 0.03s ===============================
+```
+
+Au contraire, tout va bien et tu veux seulement une confirmation ? L'option `-q` (*quiet*, silencieux) raccourcit l'affichage[^pytest-output]. Avec `python -m pytest -q`, les six mêmes tests tournent :
+
+```text
+......                                                                   [100%]
+6 passed in 0.01s
+```
+
+Ces deux options changent ce que tu lis. Elles ne changent pas les tests lancés.
+
+### « Et ce test-là, il passe ? »
+
+Mireille vient de retoucher le reçu. Elle veut d'abord la réponse des tests du reçu. Elle donne le nom du fichier[^pytest-usage] :
+
+```bash
+python -m pytest test_receipt.py
+```
+
+Pytest collecte 3 tests au lieu de 6. Elle peut viser encore plus fin. Regarde la sortie de `-v` : chaque ligne commence par une adresse, comme `test_fees.py::test_minimum`. C'est le **node id** : le fichier, deux fois deux-points, puis la fonction[^pytest-node-id]. Copie-le après la commande, et un seul test tourne :
+
+```bash
+python -m pytest test_fees.py::test_minimum
+```
+
+Tu ne connais pas le nom exact ? `python -m pytest --collect-only -q` affiche les node ids sans lancer aucun test[^pytest-reference]. Le travail s'arrête après la collecte et le choix.
+
+### « Tout ce qui parle du minimum »
+
+Le minimum de 50 FCFA est vérifié dans deux fichiers. Aucun nom de fichier ne suffit donc. L'option `-k` garde les tests dont le nom contient un mot, sans distinguer majuscules et minuscules[^pytest-reference]. Tu peux combiner les mots avec `and`, `or` et `not`[^pytest-node-id], comme dans une condition Python.
+
+<Exemple titre="Exemple 1 : choisir par mot">
+
+```bash
+python -m pytest -k minimum -v
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 6 items / 4 deselected / 2 selected
+
+test_fees.py::test_minimum PASSED                                        [ 50%]
+test_receipt.py::test_receipt_minimum PASSED                             [100%]
+
+======================= 2 passed, 4 deselected in 0.02s ========================
+```
+
+Lis la première ligne : 6 tests collectés, 4 écartés (*deselected*), 2 choisis. Les tests écartés ne sont ni réussis ni ratés : tu ne sais rien d'eux.
+
+Pour garder le calcul sans le reçu, combine deux mots :
+
+```bash
+python -m pytest -k "minimum and not receipt" -v
+```
+
+Cette fois, seul `test_fees.py::test_minimum` tourne. Les guillemets sont nécessaires dès qu'il y a une espace. Sinon, le shell coupe l'expression en morceaux.
+
+Essaie enfin `-k fees`. Aucune fonction ne contient ce mot, et pourtant trois tests tournent. La raison : `-k` regarde aussi le nom du fichier[^pytest-node-id], ici `test_fees.py`.
+
+</Exemple>
+
+### « Par quel échec commencer ? »
+
+Une seule erreur dans le code peut casser vingt tests. Lire vingt rapports ne t'apprend alors rien de plus que le premier. L'option `-x` arrête tout au premier échec[^pytest-failures]. Si tu en veux quelques-uns de plus, `--maxfail=2` s'arrête après deux[^pytest-failures].
+
+Une fois la correction faite, une autre question arrive : « est-ce réparé ? ». Pytest note les échecs du dernier lancement dans un petit dossier caché, `.pytest_cache`. L'option `--lf` (*last failed*, derniers échecs) relance seulement ces tests[^pytest-cache]. Tu n'as aucun nom à recopier.
+
+<Exemple titre="Exemple 2 : réparer une panne avec -x puis --lf">
+
+En retouchant la grille, Mireille tape `5` au lieu de `50`. Fais comme elle : dans `fees.py`, écris `MIN_FEE = 5` et enregistre. Lance tous les tests avec `python -m pytest -q`. La sortie se termine par ces lignes, relevées le 27 décembre 2026 :
+
+```text
+FAILED test_fees.py::test_minimum - assert 11 == 50
+FAILED test_receipt.py::test_receipt_minimum - AssertionError: assert 'Salif ...
+2 failed, 4 passed in 0.04s
+```
+
+Le résumé donne le node id de chaque échec. Lis un seul rapport, le premier :
+
+```bash
+python -m pytest -x
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 6 items
+
+test_fees.py ..F
+
+=================================== FAILURES ===================================
+_________________________________ test_minimum _________________________________
+
+    def test_minimum():
+>       assert compute_fee(1_000) == 50
+E       assert 11 == 50
+E        +  where 11 = compute_fee(1000)
+
+test_fees.py:13: AssertionError
+=========================== short test summary info ============================
+FAILED test_fees.py::test_minimum - assert 11 == 50
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+========================= 1 failed, 2 passed in 0.05s ==========================
+```
+
+Le total est de 3 tests, pas 6 : ceux du reçu n'ont pas tourné. Le rapport suffit pourtant : les frais valent 11 au lieu du minimum de 50. Remets `MIN_FEE = 50`, enregistre, puis relance les échecs :
+
+```bash
+python -m pytest --lf -v
+```
+
+Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 2 items
+run-last-failure: rerun previous 2 failures
+
+test_fees.py::test_minimum PASSED                                        [ 50%]
+test_receipt.py::test_receipt_minimum PASSED                             [100%]
+
+============================== 2 passed in 0.02s ===============================
+```
+
+Une seule correction a réparé les deux tests. Mais `--lf` n'a rien dit des quatre autres. Ta correction a pu en casser un. Termine donc toujours par la commande complète :
+
+```bash
+python -m pytest -q
+```
+
+Elle affiche `6 passed` : là, tu peux enregistrer ton travail dans un commit.
+
+</Exemple>
+
+Et si tu tapes `--lf` alors que rien n'avait échoué ? Pytest relance tous les tests[^pytest-cache].
+
+### Le nombre que pytest rend au terminal
+
+Tu lis le résumé, mais un programme ne le lit pas. Au chapitre 10 du module 0.2, GitHub Actions regardait seulement le code de sortie. Affiche celui de pytest juste après l'avoir lancé, avec `echo $?`. Voici les codes utiles[^pytest-codes] :
+
+| Code | Ce qu'il veut dire | Ce que tu fais |
+| --- | --- | --- |
+| `0` | Tous les tests lancés ont réussi | Vérifie que tu as lancé tous les tests, puis continue |
+| `1` | Au moins un test a échoué | Lis le premier rapport |
+| `4` | La commande est mal écrite | Vérifie le nom du fichier, du test ou de l'option |
+| `5` | Aucun test à lancer | Vérifie ton mot après `-k`, ou les noms de tes tests |
+
+Le code `0` parle seulement des tests **lancés**. Un seul test choisi et réussi donne aussi `0`.
+
+<Note>
+
+Tu verras souvent la commande `pytest` toute seule. Elle fait presque la même chose. La différence : `python -m pytest` ajoute le dossier courant aux endroits où Python cherche les modules[^pytest-usage]. Ici, les deux marchent, car le code et les tests sont dans le même dossier. Quand les tests seront dans un dossier `tests/`, `pytest` seul pourra ne plus trouver `fees.py`. Garde donc la forme longue.
+
+</Note>
+
+<Erreur titre="Interrupted: 1 error during collection">
+
+**Symptôme :** Pytest affiche `ERROR` au lieu de `FAILED`, et aucun test ne tourne. Voici un extrait, relevé le 27 décembre 2026 après une faute de frappe dans `test_receipt.py` :
+
+```text
+collected 3 items / 1 error
+…
+test_receipt.py:1: in <module>
+    from recipt import build_receipt
+E   ModuleNotFoundError: No module named 'recipt'
+=========================== short test summary info ============================
+ERROR test_receipt.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+=============================== 1 error in 0.17s ===============================
+```
+
+**Cause :** Un test **échoué** a tourné, et sa vérification n'est pas passée. Ici, pytest n'a pas pu importer le fichier. La panne arrive à l'étape 1, donc même les trois tests de `test_fees.py` ne sont pas lancés. Le code de sortie relevé est `2`, celui d'un lancement interrompu[^pytest-codes].
+
+**Correction :** Ne cherche pas dans le calcul des frais. Lis la ligne `E`, puis corrige l'import : `from receipt import build_receipt`. Relance ensuite tous les tests.
+
+</Erreur>
+
+<Erreur titre="6 deselected, ou not found : aucun test n'a tourné">
+
+**Symptôme :** Tu lances `python -m pytest -k plafond`. Rien n'est rouge, et tu lis `6 deselected`. Autre cas : avec `test_fees.py::test_minimun`, tu lis `ERROR: not found`.
+
+**Cause :** Aucun nom ne contient `plafond` : le code de sortie est `5`. Dans l'autre cas, le node id a une faute de frappe : le code est `4`. Aucun test n'a vérifié ton code.
+
+**Correction :** Cherche toujours le mot `passed` et son nombre. S'il manque, affiche les noms exacts avec `python -m pytest --collect-only -q`, puis copie le bon.
+
+</Erreur>
+
+<MiniExercice id="lancer-pytest-1">
+
+Reprends les six tests de la leçon, tous réussis. Pour chaque besoin, écris la commande et prévois le nombre de tests lancés. Vérifie ensuite dans ton terminal.
+
+1. Lancer seulement `test_receipt_client`, avec son node id.
+2. Lancer, avec `-k`, tous les tests qui parlent du minimum ou de l'arrondi (`rounding`).
+3. Lancer, avec `-k`, tous les tests sauf ceux du reçu.
+
+<Solution>
+
+1. `python -m pytest test_receipt.py::test_receipt_client` lance 1 test. Le node id donne le fichier, puis la fonction.
+2. `python -m pytest -k "minimum or rounding"` lance 3 tests : `test_rounding`, `test_minimum` et `test_receipt_minimum`. Avec `and`, aucun test ne serait choisi, car aucun nom ne contient les deux mots.
+3. `python -m pytest -k "not receipt"` lance 3 tests, ceux de `test_fees.py`. Les guillemets gardent l'expression en un seul morceau.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="lancer-pytest-2">
+
+Le plus gros transfert permis est de 500 000 FCFA. Ses frais sont de 5 500 FCFA.
+
+1. Ajoute à `test_fees.py` un test `test_maximum` qui le vérifie. Lance-le seul.
+2. Dans `fees.py`, écris `MAX_AMOUNT = 50_000`, une faute volontaire. Lance tous les tests. Combien échouent, et quel est le code de sortie ?
+3. Répare, puis vérifie en deux commandes : d'abord l'échec, ensuite l'ensemble.
+
+<Solution>
+
+Le test à ajouter :
+
+{/* ne pas exécuter : morceau à ajouter à test_fees.py */}
+
+```python title="test_fees.py (à ajouter à la fin)"
+def test_maximum():
+    assert compute_fee(500_000) == 5_500
+```
+
+1. `python -m pytest test_fees.py::test_maximum` affiche `1 passed`.
+2. `python -m pytest -q` affiche `1 failed, 6 passed`, et `echo $?` affiche `1`. Seul `test_maximum` dépasse la fausse limite de 50 000. Le calcul lève `ValueError` pendant le test : pour pytest, c'est un échec, pas une erreur de collecte.
+3. Remets `MAX_AMOUNT = 500_000`. `python -m pytest --lf` relance le test échoué et affiche `1 passed`. `python -m pytest` affiche ensuite `7 passed`. La seconde commande est nécessaire : la première ne dit rien des six autres tests.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `-v` montre le nom de chaque test, `-q` raccourcit l'affichage : les tests lancés restent les mêmes.
+- Un fichier, un node id (`fichier::test`) ou `-k mot` choisissent les tests à lancer.
+- `-x` s'arrête au premier échec ; `--lf` relance les derniers échecs.
+- Une erreur de collecte n'est pas un test échoué : le fichier n'a pas pu être importé.
+- Avant un commit, lance tous les tests, sans filtre, et lis le nombre de `passed`.
+
+</Notion>
+
+[^pytest-usage]: pytest, [« How to invoke pytest »](https://docs.pytest.org/en/9.0.x/how-to/usage.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-decouverte]: pytest, [« Good Integration Practices »](https://docs.pytest.org/en/9.0.x/explanation/goodpractices.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-output]: pytest, [« Managing pytest's output »](https://docs.pytest.org/en/9.0.x/how-to/output.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-node-id]: pytest, [« Working with custom markers »](https://docs.pytest.org/en/9.0.x/example/markers.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-reference]: pytest, [« API Reference »](https://docs.pytest.org/en/9.0.x/reference/reference.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-failures]: pytest, [« How to handle test failures »](https://docs.pytest.org/en/9.0.x/how-to/failures.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-cache]: pytest, [« How to re-run failed tests and maintain state between test runs »](https://docs.pytest.org/en/9.0.x/how-to/cache.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-codes]: pytest, [« Exit codes »](https://docs.pytest.org/en/9.0.x/reference/exit-codes.html) (anglais), consultée le 27 décembre 2026.

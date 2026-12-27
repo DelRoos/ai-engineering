@@ -1,0 +1,466 @@
+<Notion id="parametrize" titre="Un test, plusieurs cas : parametrize">
+
+À Yaoundé, Mireille relit ses tests des frais. Elle en a six : 500 FCFA, 1 000, 4 545, 4 546, 20 000 et 500 000. En voici deux :
+
+{/* ne pas exécuter : extrait d'un fichier de tests */}
+
+```python
+def test_smallest_amount_is_accepted():
+    assert compute_fee(500) == 50
+
+
+def test_first_amount_above_the_minimum_fee():
+    assert compute_fee(4_546) == 51
+```
+
+Seuls le nom et deux nombres changent. Tout le reste est copié-collé. Pour ajouter un montant, il faut recopier une fonction de plus. Et si `compute_fee` change de nom, il y a sept lignes à corriger : les six appels et l'import.
+
+Mireille voudrait écrire la vérification une fois, et donner les montants dans une liste. Tu connais déjà un outil pour répéter : la boucle `for`. Essayons-la. Tu vas voir ce qu'elle cache.
+
+### Prépare ton dossier
+
+Comme au début de chaque leçon, active le `.venv` dans ton terminal Ubuntu et crée un dossier neuf. S'il existe déjà, choisis un autre nom, dans `mkdir` **et** dans `cd`.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-parametrize
+cd ~/frais-parametrize
+code .
+```
+
+Crée les fichiers de la leçon dans ce dossier et enregistre-les avant chaque lancement. Lance les commandes dans ce même terminal. Si tu lis `Command 'python' not found` ou `No module named pytest`, n'installe rien : relance la commande `source`.
+
+Crée d'abord `fees.py`, le même qu'en leçon 1.3, avec sa grille inventée.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+### Premier essai : une boucle dans le test
+
+Crée `test_loop.py`. Chaque ligne de `CASES` est un tuple : le montant, puis les frais attendus.
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_loop.py"
+from fees import compute_fee
+
+CASES = [
+    (500, 50),
+    (1_000, 50),
+    (4_545, 50),
+    (4_546, 51),
+    (20_000, 220),
+    (500_000, 5_500),
+]
+
+
+def test_fee():
+    for amount, expected in CASES:
+        assert compute_fee(amount) == expected
+```
+
+À chaque tour, `for amount, expected in CASES` range les deux valeurs du tuple dans deux variables. Lance `python -m pytest test_loop.py` : tu lis `1 passed`. Un seul test, pour six montants.
+
+Casse maintenant le code exprès. À la dernière ligne de `fees.py`, écris `return fee` à la place de `return max(MIN_FEE, fee)`. Le minimum de 50 FCFA est oublié. Enregistre, puis relance. Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 1 item
+
+test_loop.py F                                                           [100%]
+
+=================================== FAILURES ===================================
+___________________________________ test_fee ___________________________________
+
+    def test_fee():
+        for amount, expected in CASES:
+>           assert compute_fee(amount) == expected
+E           assert 6 == 50
+E            +  where 6 = compute_fee(500)
+
+test_loop.py:15: AssertionError
+=========================== short test summary info ============================
+FAILED test_loop.py::test_fee - assert 6 == 50
+============================== 1 failed in 0.19s ===============================
+```
+
+Le montant 500 est faux. Et les cinq autres ? Le rapport n'en dit rien. Un `assert` qui échoue lève une erreur, et cette erreur arrête la fonction, donc la boucle. Les montants suivants ne sont jamais essayés. Est-ce seulement le premier montant accepté qui est faux, ou toute la grille ? Tu ne peux pas le savoir.
+
+### L'idée : un tableau de cas, un test par ligne
+
+Avec pytest, tu peux garder le tableau et obtenir un vrai test par ligne. L'outil est le décorateur **`parametrize`** (en français : paramétrer un test). Crée `test_fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+import pytest
+
+from fees import compute_fee
+
+
+@pytest.mark.parametrize(
+    "amount, expected",
+    [
+        (500, 50),
+        (1_000, 50),
+        (4_545, 50),
+        (4_546, 51),
+        (20_000, 220),
+        (500_000, 5_500),
+    ],
+)
+def test_fee(amount, expected):
+    assert compute_fee(amount) == expected
+```
+
+Le décorateur se place juste au-dessus de la fonction, avec `@`, comme `@pytest.fixture`. Ici, il reçoit deux arguments[^pytest-reference] :
+
+- **les noms**, dans un seul texte, séparés par une virgule : `"amount, expected"` ;
+- **les valeurs**, dans une liste. Chaque tuple donne une valeur à chaque nom, dans le même ordre.
+
+La fonction de test a pour paramètres ces mêmes noms. Elle n'a plus de boucle : elle décrit la vérification d'**un** cas.
+
+Voici ce que fait pytest :
+
+1. Pendant la collecte, il lit la liste, avant de lancer le moindre test[^pytest-reference].
+2. Il fabrique un test par ligne. Une fonction et six lignes donnent six tests.
+3. Il donne à chacun un nom. Pour des nombres et des textes, ce nom reprend les valeurs[^pytest-exemples].
+4. Il lance chaque test à part, avec ses propres valeurs. Un échec arrête ce test-là, pas les autres.
+
+Le schéma compare la boucle et `parametrize` sur trois des six montants.
+
+![Schéma en deux parties, avec les montants 500, 1 000 et 4 545 et un minimum oublié. En haut, la boucle for : un seul test ; 500 échoue, puis 1 000 et 4 545 ne sont pas essayés. En bas, parametrize : trois tests ; 500 échoue, 1 000 échoue, 4 545 réussit.](./assets/parametrize-schema.svg)
+
+Pense à une fiche de contrôle vierge. Mireille la photocopie six fois, et inscrit un montant sur chaque copie. Une copie marquée « faux » n'empêche pas de remplir les suivantes. L'image a une limite : pytest ne photocopie pas les valeurs elles-mêmes, il les transmet telles quelles[^pytest-parametrize]. Pour des nombres, cela ne change rien. Mais si deux lignes citent la même liste, et qu'un test la modifie, le test suivant la reçoit déjà modifiée. C'est le piège de la liste partagée, vu avec les fixtures. L'exemple 3 l'évite.
+
+<Exemple titre="Exemple 1 : la même panne, avec un résultat par cas">
+
+Laisse `return fee` dans `fees.py`, et lance :
+
+```bash
+python -m pytest test_fees.py -v
+```
+
+Début de la sortie, relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 6 items
+
+test_fees.py::test_fee[500-50] FAILED                                    [ 16%]
+test_fees.py::test_fee[1000-50] FAILED                                   [ 33%]
+test_fees.py::test_fee[4545-50] PASSED                                   [ 50%]
+test_fees.py::test_fee[4546-51] PASSED                                   [ 66%]
+test_fees.py::test_fee[20000-220] PASSED                                 [ 83%]
+test_fees.py::test_fee[500000-5500] PASSED                               [100%]
+```
+
+Et les dernières lignes :
+
+```text
+FAILED test_fees.py::test_fee[500-50] - assert 6 == 50
+FAILED test_fees.py::test_fee[1000-50] - assert 11 == 50
+========================= 2 failed, 4 passed in 0.38s ==========================
+```
+
+Compare avec la boucle. Le code est le même, les montants aussi. Mais tu vois maintenant **deux** échecs et **quatre** réussites. Seuls de petits montants sont faux, et leurs frais sont sous 50. L'arrondi et le taux semblent bons. Tu sais donc où chercher : le minimum.
+
+Remets `return max(MIN_FEE, fee)`, enregistre et relance. Tu lis `6 passed`. Supprime ensuite `test_loop.py` : `test_fees.py` le remplace.
+
+</Exemple>
+
+### Le nom de chaque cas
+
+Regarde les crochets : `test_fee[500-50]`. Le texte entre crochets est l'**identifiant de test** (*test ID*). Ici, pytest colle les valeurs avec un tiret[^pytest-reference]. L'identifiant complète le node id, que tu as vu dans la leçon sur le lancement de pytest. Tu peux donc relancer ce seul cas :
+
+```bash
+python -m pytest "test_fees.py::test_fee[500-50]"
+```
+
+Garde les guillemets. Pour le shell, les crochets sont des jokers, comme `*`. Si aucun fichier ne correspond, Bash laisse par défaut le texte tel quel[^bash-filename-expansion]. La commande marche donc souvent sans guillemets. Mais zsh, le shell par défaut des comptes créés sur Mac depuis macOS 10.15[^apple-zsh], refuse. Message relevé le 27 décembre 2026 : `no matches found`. Avec les guillemets, tu n'as pas à y penser.
+
+`[500-50]` dit les valeurs, mais pas **pourquoi** ce cas existe. Dans six mois, qui saura que 4 546 est un cas limite ? Pour nommer un cas, remplace son tuple par `pytest.param(…, id="…")`. Le nom reste ainsi à côté des données[^pytest-exemples].
+
+<Exemple titre="Exemple 2 : des cas nommés, et les refus à part">
+
+Remplace tout le contenu de `test_fees.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+import pytest
+
+from fees import compute_fee
+
+
+@pytest.mark.parametrize(
+    "amount, expected",
+    [
+        pytest.param(500, 50, id="smallest_amount"),
+        pytest.param(1_000, 50, id="small_amount"),
+        pytest.param(4_545, 50, id="last_minimum_fee"),
+        pytest.param(4_546, 51, id="first_above_minimum_fee"),
+        pytest.param(20_000, 220, id="usual_amount"),
+        pytest.param(500_000, 5_500, id="largest_amount"),
+    ],
+)
+def test_fee(amount, expected):
+    assert compute_fee(amount) == expected
+
+
+@pytest.mark.parametrize("amount", [499, 500_001])
+def test_amount_out_of_limits(amount):
+    with pytest.raises(ValueError, match="montant hors limites"):
+        compute_fee(amount)
+```
+
+Le second test réunit les deux refus de la leçon sur `pytest.raises`. Il n'a qu'un paramètre. La liste contient alors de simples valeurs, sans tuple[^pytest-reference]. Avec `(499,)`, `amount` recevrait le tuple entier, et le test échouerait sur une `TypeError`.
+
+Lance `python -m pytest -v`. Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collecting ... collected 8 items
+
+test_fees.py::test_fee[smallest_amount] PASSED                           [ 12%]
+test_fees.py::test_fee[small_amount] PASSED                              [ 25%]
+test_fees.py::test_fee[last_minimum_fee] PASSED                          [ 37%]
+test_fees.py::test_fee[first_above_minimum_fee] PASSED                   [ 50%]
+test_fees.py::test_fee[usual_amount] PASSED                              [ 62%]
+test_fees.py::test_fee[largest_amount] PASSED                            [ 75%]
+test_fees.py::test_amount_out_of_limits[499] PASSED                      [ 87%]
+test_fees.py::test_amount_out_of_limits[500001] PASSED                   [100%]
+```
+
+La liste se lit comme le tableau de cas que tu ferais sur papier. L'option `-k` cherche aussi dans ces noms[^pytest-exemples] : `python -m pytest -k minimum_fee` lance deux tests, un de chaque côté du bord.
+
+</Exemple>
+
+Écris ces noms sans accent. Par défaut, pytest remplace les caractères accentués par un code[^pytest-parametrize]. Ainsi, `id="montant_élevé"` s'affiche `montant_\xe9lev\xe9`.
+
+### Avec une fixture
+
+Un test paramétré peut aussi demander une fixture. pytest regarde chaque paramètre de la fonction. Si son nom est dans le décorateur, la valeur vient du tableau. Sinon, il cherche une fixture de ce nom[^pytest-fixtures].
+
+Cela explique un message trompeur. Tu écris `expected` dans la fonction, mais tu l'oublies dans le décorateur. Alors, pytest répond `fixture 'expected' not found` (relevé le 27 décembre 2026). Ne crée pas de fixture : ajoute le nom au décorateur, et sa valeur à chaque ligne.
+
+<Exemple titre="Exemple 3 : annuler le transfert de chaque client">
+
+Au guichet, un client annule son transfert. Les frais du jour doivent baisser d'autant. Crée `history.py` :
+
+{/* ne pas exécuter : importe fees.py, absent quand le bloc tourne seul */}
+
+```python title="history.py"
+"""Historique des transferts d'un guichet."""
+
+from fees import compute_fee
+
+
+def total_fees(transfers):
+    """Renvoie la somme des frais des transferts."""
+    return sum(compute_fee(transfer["amount"]) for transfer in transfers)
+
+
+def cancel_transfer(transfers, client):
+    """Retire de la liste les transferts du client."""
+    transfers[:] = [t for t in transfers if t["client"] != client]
+```
+
+`transfers[:] = …` remplace le contenu de la liste reçue, comme dans la leçon sur les fixtures.
+
+Les frais sont de 220 pour Brice, 77 pour Fanta et 50 pour Salif, soit 347 en tout. Sans Brice, il reste 127. Crée `test_history.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_history.py"
+import pytest
+
+from history import cancel_transfer, total_fees
+
+
+@pytest.fixture
+def transfers():
+    return [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Fanta", "amount": 7_000},
+        {"client": "Salif", "amount": 1_000},
+    ]
+
+
+@pytest.mark.parametrize(
+    "client, expected_total",
+    [
+        ("Brice", 127),
+        ("Fanta", 270),
+        ("Salif", 297),
+    ],
+)
+def test_total_after_cancel(transfers, client, expected_total):
+    cancel_transfer(transfers, client)
+    assert total_fees(transfers) == expected_total
+```
+
+`python -m pytest test_history.py -v` affiche, le 27 décembre 2026 (extrait) :
+
+```text
+test_history.py::test_total_after_cancel[Brice-127] PASSED               [ 33%]
+test_history.py::test_total_after_cancel[Fanta-270] PASSED               [ 66%]
+test_history.py::test_total_after_cancel[Salif-297] PASSED               [100%]
+```
+
+`cancel_transfer` modifie la liste. Pourtant, le deuxième cas retrouve bien Brice : 220 + 50 = 270. Chaque cas est un test à part, donc il reçoit une liste neuve de la fixture. Retiens ce partage : les valeurs simples vont dans le tableau, les données modifiables dans une fixture.
+
+</Exemple>
+
+### Quand ne pas paramétrer
+
+Paramètre quand la vérification est **la même** et que seules les valeurs changent. L'exemple 2 garde deux fonctions pour cette raison. Calculer des frais et refuser un montant sont deux comportements.
+
+Un signe doit t'alerter : tu ajoutes un `if` dans le test pour traiter certains cas autrement. Écris alors un second test. De même, pour un cas unique, un test simple se lit mieux qu'un tableau d'une ligne.
+
+Tu verras parfois deux `parametrize` empilés sur une fonction : pytest essaie alors toutes les combinaisons[^pytest-parametrize]. Tu n'en as pas besoin ici.
+
+<Erreur titre="The number of names must be equal to the number of values">
+
+**Symptôme :** (lis ce cas sans modifier ton fichier) une ligne du tableau est écrite sans les frais attendus. `python -m pytest test_fees.py` ne lance aucun test. Extrait de la sortie relevée le 27 décembre 2026 :
+
+```text
+collected 0 items / 1 error
+…
+test_fees.py::test_fee: in "parametrize" the number of names (2):
+  ['amount', 'expected']
+must be equal to the number of values (1):
+  (4546,)
+```
+
+**Cause :** il y a deux noms, mais une ligne ne donne qu'une valeur. La liste est lue pendant la collecte : c'est une erreur de collecte, pas un test échoué.
+
+**Correction :** la dernière ligne montre le cas fautif, ici 4 546. Ajoute la valeur oubliée : `pytest.param(4_546, 51, id="first_above_minimum_fee")`.
+
+</Erreur>
+
+<Erreur titre="Function uses no argument, ou Unknown 'parametrise' mark">
+
+**Symptôme :** (à lire aussi, sans rien modifier) la collecte échoue encore. Tu lis l'un de ces deux messages (relevés le 27 décembre 2026) :
+
+```text
+In test_fee: function uses no argument 'expected'
+```
+
+```text
+E   Failed: Unknown 'parametrise' mark, did you mean 'parametrize'?
+```
+
+**Cause :** dans le premier cas, le décorateur annonce `expected`, mais la fonction n'a pas ce paramètre. Tu l'as oublié, ou écrit autrement, comme `def test_fee(amount, fee)`. Dans le second, le décorateur est mal écrit : il prend un `z`.
+
+**Correction :** recopie les mêmes noms dans le texte du décorateur et entre les parenthèses de la fonction. Pour l'orthographe, suis le conseil de pytest : `parametrize`.
+
+</Erreur>
+
+<MiniExercice id="parametrize-1">
+
+Pars du `test_fees.py` de l'exemple 2. Au début du chapitre, Salif s'était plaint des frais d'un transfert de 21 000 FCFA. Ces frais doivent être de 231 FCFA.
+
+1. Ajoute ce cas à `test_fee`, avec un simple tuple, sans nom.
+2. Avant de lancer, prévois le nombre total de tests du fichier et l'identifiant du nouveau cas.
+3. Vérifie avec `python -m pytest test_fees.py -v`, puis relance seulement ce cas.
+
+<Solution>
+
+1. Ajoute la ligne `(21_000, 231),` dans la liste. Un tuple simple et des `pytest.param` peuvent se mélanger.
+2. Le fichier compte 9 tests : 7 lignes pour `test_fee`, et 2 pour les refus. L'identifiant est `21000-231`. Le tiret bas de `21_000` disparaît, car il aide seulement à lire le code : Python retient le nombre 21000.
+3. La commande est `python -m pytest "test_fees.py::test_fee[21000-231]"`. Elle affiche `1 passed`.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="parametrize-2">
+
+Tu connais cette règle de retrait, inventée pour le cours. Tu as écrit son tableau de cas dans la leçon sur les cas limites. Les montants sont entiers. De 1 à 2 000 FCFA inclus, le retrait est gratuit. De 2 001 à 50 000 inclus, il coûte 100 FCFA. Tout autre montant est refusé. Crée `withdrawal.py` :
+
+```python title="withdrawal.py"
+"""Frais de retrait (règle fictive)."""
+
+
+def compute_withdrawal_fee(amount):
+    """Renvoie les frais, en FCFA, pour un retrait de amount FCFA."""
+    if amount < 1 or amount > 50_000:
+        raise ValueError(f"retrait hors limites : {amount} FCFA")
+    if amount < 2_000:
+        return 0
+    return 100
+```
+
+Dans `test_withdrawal.py`, écris deux tests paramétrés : un pour les frais, un pour les refus. Prends un cas normal par famille acceptée, et les deux valeurs de chaque bord. Le code respecte-t-il la règle ? Corrige-le si besoin.
+
+<Solution>
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_withdrawal.py"
+import pytest
+
+from withdrawal import compute_withdrawal_fee
+
+
+@pytest.mark.parametrize(
+    "amount, expected",
+    [
+        pytest.param(1, 0, id="smallest_amount"),
+        pytest.param(1_000, 0, id="usual_free_amount"),
+        pytest.param(2_000, 0, id="last_free_amount"),
+        pytest.param(2_001, 100, id="first_paid_amount"),
+        pytest.param(20_000, 100, id="usual_paid_amount"),
+        pytest.param(50_000, 100, id="largest_amount"),
+    ],
+)
+def test_withdrawal_fee(amount, expected):
+    assert compute_withdrawal_fee(amount) == expected
+
+
+@pytest.mark.parametrize("amount", [0, 50_001])
+def test_withdrawal_out_of_limits(amount):
+    with pytest.raises(ValueError, match="retrait hors limites"):
+        compute_withdrawal_fee(amount)
+```
+
+Fin de la sortie de `python -m pytest test_withdrawal.py`, relevée le 27 décembre 2026 :
+
+```text
+FAILED test_withdrawal.py::test_withdrawal_fee[last_free_amount] - assert 100...
+========================= 1 failed, 7 passed in 0.55s ==========================
+```
+
+Le nom du cas désigne le bug : le dernier montant gratuit est payant. La règle dit « 2 000 inclus », donc il faut `if amount <= 2_000:`. Après la correction, tu lis `8 passed`. Les refus ont leur propre fonction, car ils se vérifient autrement, avec `pytest.raises`.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une boucle dans un test s'arrête au premier échec ; `parametrize` donne un résultat à chaque cas.
+- Le décorateur reçoit les noms dans un texte, puis la liste des valeurs. La fonction reprend les mêmes noms.
+- `pytest.param(…, id="…")` donne à un cas un nom qui dit pourquoi il existe.
+- Pour relancer un seul cas, mets le node id et ses crochets entre guillemets.
+- Un tableau sert à une seule vérification. Si un cas demande un `if`, écris un autre test.
+
+</Notion>
+
+[^pytest-reference]: pytest, [« API Reference »](https://docs.pytest.org/en/9.0.x/reference/reference.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-exemples]: pytest, [« Parametrizing tests »](https://docs.pytest.org/en/9.0.x/example/parametrize.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-parametrize]: pytest, [« How to parametrize fixtures and test functions »](https://docs.pytest.org/en/9.0.x/how-to/parametrize.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-fixtures]: pytest, [« How to use fixtures »](https://docs.pytest.org/en/9.0.x/how-to/fixtures.html) (anglais), consultée le 27 décembre 2026.
+[^apple-zsh]: Apple, [« Utiliser zsh comme shell par défaut sur un Mac »](https://support.apple.com/fr-fr/102360) (français), consultée le 27 décembre 2026.
+[^bash-filename-expansion]: Free Software Foundation, [« Filename Expansion (Bash Reference Manual) »](https://www.gnu.org/software/bash/manual/html_node/Filename-Expansion.html) (anglais), consultée le 18 décembre 2026.

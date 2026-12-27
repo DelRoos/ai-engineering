@@ -1,0 +1,395 @@
+<Notion id="pytest-raises" titre="Vérifier qu'une erreur est levée">
+
+À Yaoundé, Salif veut envoyer 499 FCFA. Le service n'accepte que les transferts de 500 à 500 000 FCFA. Mireille a donc ajouté un contrôle : hors de ces limites, `compute_fee` lève une `ValueError`. Refuser est ici le bon comportement.
+
+Ce refus doit être testé, comme un calcul. Si quelqu'un casse le contrôle demain, le service acceptera des montants interdits. Mais un `assert` compare une valeur renvoyée, et `compute_fee(499)` ne renvoie rien : elle s'arrête sur une erreur. Comment écrire un test qui réussit **parce que** l'erreur arrive ?
+
+### Prépare ton dossier
+
+Ouvre ton terminal Ubuntu et active l'environnement de la formation, où pytest est déjà installé.
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-pytest-raises
+cd ~/frais-pytest-raises
+code .
+```
+
+Si le dossier existe déjà, choisis un autre nom, comme `frais-pytest-raises-2`. Dans VS Code, crée le fichier `fees.py`. La grille de frais est inventée pour le cours.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+### Deux essais qui ne marchent pas
+
+**Premier essai : appeler la fonction, tout simplement.** Mireille écrit `compute_fee(499)` seul dans un test. L'erreur sort de `compute_fee`, puis traverse le test. Rien ne l'arrête, donc pytest déclare un échec. Voici la fin du rapport (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+FAILED test_fees.py::test_amount_below_minimum - ValueError: montant hors lim...
+```
+
+Le code a raison, et pourtant le test est rouge.
+
+**Deuxième essai : attraper l'erreur avec `try` et `except`.** Tu connais ces mots-clés depuis le module 0.1. Lis bien ce test, sans le taper :
+
+{/* ne pas exécuter : fichier de tests, sortie relevée avec pytest */}
+
+```python
+from fees import compute_fee
+
+
+def test_amount_below_minimum():
+    try:
+        compute_fee(500)
+    except ValueError:
+        assert True
+```
+
+Mireille s'est trompée : elle a écrit 500 au lieu de 499. Or 500 est un montant accepté, donc aucune erreur n'est levée. Le test devrait échouer. Voici le résultat (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+test_fees.py .                                                           [100%]
+
+============================== 1 passed in 0.02s ===============================
+```
+
+Le test est vert. Quand `compute_fee` ne lève rien, Python saute le bloc `except` et arrive à la fin de la fonction. Aucun `assert` n'a échoué, donc pytest est satisfait. Ce test reste vert **avec ou sans** erreur : il ne vérifie rien.
+
+On pourrait ajouter un `assert False` juste après l'appel, pour échouer si rien n'est levé. Mais cette ligne s'oublie facilement, et son oubli ne se voit pas.
+
+### L'idée : annoncer l'erreur attendue
+
+pytest fournit un outil pour ce cas : **`pytest.raises`**. *Raises* veut dire « lève ». Tu lui donnes un type d'exception, puis tu places l'appel dans un bloc `with` :
+
+{/* ne pas exécuter : extrait, repris en entier dans l'exemple 1 */}
+
+```python
+with pytest.raises(ValueError):
+    compute_fee(499)
+```
+
+Lis-le ainsi : « j'attends que ce bloc lève une `ValueError` ». Tu connais `with` avec les fichiers. C'est un context manager : il agit à l'entrée et à la sortie du bloc. Avec `open`, la sortie ferme le fichier. Avec `pytest.raises`, la sortie contrôle ce qui s'est passé. Il y a trois cas[^pytest-reference] :
+
+1. **L'erreur attendue est levée.** `pytest.raises` l'attrape, et le test continue après le bloc.
+2. **Aucune erreur n'est levée.** Le test échoue. C'est la différence avec le `try` de Mireille.
+3. **Une autre erreur est levée.** Le test échoue aussi, et le rapport montre cette autre erreur.
+
+![Schéma : l'appel placé dans le bloc with mène à trois cas. Cas 1, la ValueError attendue est levée : le test continue. Cas 2, aucune erreur : le test échoue avec DID NOT RAISE. Cas 3, une autre erreur : le test échoue et montre cette erreur.](./assets/pytest-raises-schema.svg)
+
+Pense à un exercice d'alerte incendie dans une école. La directrice déclenche de la fumée et attend la sonnerie. Si la sonnerie retentit, l'exercice est réussi. Si tout reste silencieux, c'est un échec, même si personne ne s'est plaint. L'image a une limite : une sonnerie est toujours la même. Une exception, elle, a un type et un message, que tu peux vérifier.
+
+<Exemple titre="Exemple 1 : les deux limites, puis un contrôle cassé">
+
+Crée `test_fees.py`. La ligne `import pytest` est nécessaire, car ton code utilise maintenant le nom `pytest`. Si tu lis `No module named pytest`, ton environnement `.venv` n'est pas activé : reprends la commande `source`.
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_fees.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_amount_below_minimum():
+    with pytest.raises(ValueError):
+        compute_fee(499)
+
+
+def test_amount_above_maximum():
+    with pytest.raises(ValueError):
+        compute_fee(500_001)
+```
+
+```bash
+python -m pytest
+```
+
+Extrait, sortie relevée le 27 décembre 2026 (la durée changera chez toi) :
+
+```text
+collected 2 items
+
+test_fees.py ..                                                          [100%]
+
+============================== 2 passed in 0.02s ===============================
+```
+
+Les deux refus sont vérifiés. Mais ces tests savent-ils échouer ? Casse le code exprès : dans `fees.py`, remplace `MIN_AMOUNT = 500` par `MIN_AMOUNT = 50`. Enregistre, puis relance la même commande.
+
+```text
+    def test_amount_below_minimum():
+>       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'ValueError'>
+
+test_fees.py:7: Failed
+```
+
+`DID NOT RAISE` signifie « n'a pas levé ». C'est le cas 2 : 499 est passé sans erreur, et le test le voit. Remets `MIN_AMOUNT = 500` et vérifie que tout redevient vert.
+
+</Exemple>
+
+Quand tu lis `DID NOT RAISE`, regarde d'abord la valeur envoyée par le test. Doit-elle vraiment être refusée ? Si oui, le bug est dans le code testé. Sinon, corrige le test.
+
+### Vérifier aussi le message, avec `match`
+
+Le type seul ne suffit pas toujours. `ValueError` est une erreur courante en Python : `int("abc")` en lève une aussi. Un test peut donc être vert grâce à une `ValueError` venue d'ailleurs.
+
+Le paramètre `match` ajoute une seconde condition, sur le texte de l'erreur. Il reçoit une regex, que pytest cherche avec `re.search`[^pytest-assert]. Tu as vu cette fonction au module 0.1 : elle trouve le motif n'importe où dans le texte. Un morceau du message suffit donc.
+
+Choisis un morceau qui dit la **raison** du refus, comme `"montant hors limites"`. Recopier toute la phrase rend le test fragile : un mot corrigé dans le message le fera échouer.
+
+<Exemple titre="Exemple 2 : un test vert pour une mauvaise raison">
+
+Au guichet, le montant arrive d'un formulaire, sous forme de texte. Mireille veut tester le refus de 499 FCFA. Crée `test_form.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_form.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_form_amount_below_minimum():
+    with pytest.raises(ValueError):
+        compute_fee(int("499 FCFA"))
+```
+
+Lance `python -m pytest test_form.py` : le test est vert (`1 passed`). Ajoute maintenant la raison attendue, en changeant une seule ligne :
+
+{/* ne pas exécuter : ligne à remplacer dans test_form.py */}
+
+```python
+    with pytest.raises(ValueError, match="montant hors limites"):
+```
+
+Relance la commande. Voici la fin du rapport (extrait, sortie relevée le 27 décembre 2026) :
+
+```text
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'montant hors limites'
+E         Actual message: "invalid literal for int() with base 10: '499 FCFA'"
+
+test_form.py:7: AssertionError
+```
+
+`Expected regex` donne le motif attendu, `Actual message` le vrai message. L'erreur venait de `int`, qui refuse les lettres. `compute_fee` n'a jamais été appelée ! Le contrôle des limites n'était donc pas testé. Voici la version corrigée :
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_form.py"
+import pytest
+
+from fees import compute_fee
+
+
+def test_form_amount_below_minimum():
+    amount = int("499")
+    with pytest.raises(ValueError, match="montant hors limites") as excinfo:
+        compute_fee(amount)
+    assert str(excinfo.value) == "montant hors limites : 499 FCFA"
+```
+
+Ce test passe, et cette fois pour la bonne raison.
+
+</Exemple>
+
+### Une seule instruction dans le bloc
+
+Dans la version corrigée, `int("499")` se trouve **avant** le bloc `with`. C'est une règle utile : le bloc contient seulement l'appel qui doit lever l'erreur[^ruff-pt012]. Il y a deux raisons.
+
+D'abord, une ligne de préparation peut lever l'erreur à la place de l'appel testé. C'est ce que tu viens de voir avec `int`.
+
+Ensuite, Python quitte le bloc dès que l'erreur est levée. Les lignes placées après, dans le même bloc, ne sont jamais exécutées[^pytest-reference]. Regarde ce test :
+
+{/* ne pas exécuter : extrait d'un test, sortie relevée avec pytest */}
+
+```python
+with pytest.raises(ValueError):
+    compute_fee(499)
+    assert compute_fee(20_000) == 0
+```
+
+Les frais de 20 000 FCFA sont de 220, pas de 0. Le test est pourtant vert, car le `assert` n'est jamais lancé. Pour qu'il compte, sors-le du bloc, en l'alignant sur `with`.
+
+### Examiner l'erreur avec `excinfo.value`
+
+La version corrigée contient aussi `as excinfo`. Ce nom, choisi par habitude, désigne un objet qui entoure l'erreur attrapée[^pytest-assert]. L'erreur elle-même est dans `excinfo.value`, et `str(excinfo.value)` donne son message.
+
+Utilise-le **après** le bloc, quand `match` ne suffit pas. Par exemple, pour comparer le message entier, ou lire un attribut d'une exception personnalisée. Dans les autres cas, `match` est plus court.
+
+### Quel type d'erreur annoncer ?
+
+`pytest.raises` accepte le type annoncé **et ses sous-classes**, comme `except`[^pytest-assert]. Ainsi, `pytest.raises(LookupError)` accepte une `KeyError`, qui est une sorte de `LookupError`. L'inverse est faux : `pytest.raises(KeyError)` refuse une simple `LookupError`.
+
+Annonce donc le type le plus précis que ton code promet. Plus le type est large, plus le test accepte d'erreurs que tu n'avais pas prévues.
+
+<Erreur titre="Le test est vert, mais l'appel contient une faute de frappe">
+
+**Symptôme :** ce test passe (`1 passed`), alors que la fonction `compute_fees`, avec un `s`, n'existe pas.
+
+{/* ne pas exécuter : extrait d'un test, sortie relevée avec pytest */}
+
+```python
+with pytest.raises(Exception):
+    compute_fees(499)
+```
+
+**Cause :** le nom inconnu lève une `NameError`. Or presque toutes les exceptions descendent d'`Exception`. Le test accepte donc presque n'importe quel bug[^pytest-reference].
+
+**Correction :** annonce `ValueError`. Le test devient rouge et montre la vraie erreur. C'est le cas 3 du schéma (sortie relevée le 27 décembre 2026) :
+
+```text
+E           NameError: name 'compute_fees' is not defined
+```
+
+Il reste à écrire `compute_fee`, sans `s`.
+
+</Erreur>
+
+<Erreur titre="Regex pattern did not match, avec deux textes identiques">
+
+**Symptôme :** (lis ce cas sans modifier ton `fees.py`) Mireille change le message en `montant hors limites (499 FCFA)`. Elle recopie ce texte dans `match`, et le test échoue. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: 'montant hors limites (499 FCFA)'
+E         Actual message: 'montant hors limites (499 FCFA)'
+E        Did you mean to `re.escape()` the regex?
+```
+
+**Cause :** `match` est une regex. Les parenthèses y forment un groupe, elles ne cherchent pas de vraies parenthèses. D'autres caractères ont aussi un sens spécial, comme `.`, `+`, `?` ou `*`.
+
+**Correction :** suis le conseil de la dernière ligne. `re.escape` place un antislash devant les caractères spéciaux, pour qu'ils soient cherchés tels quels[^python-re]. Ajoute `import re` en haut du fichier, puis écris :
+
+{/* ne pas exécuter : extrait d'un test, sortie relevée avec pytest */}
+
+```python
+message = re.escape("montant hors limites (499 FCFA)")
+with pytest.raises(ValueError, match=message):
+    compute_fee(499)
+```
+
+Autre solution : choisis un morceau sans caractère spécial, comme `"montant hors limites"`.
+
+</Erreur>
+
+<MiniExercice id="pytest-raises-1">
+
+Avec le `fees.py` de la leçon, dis pour chaque bloc si le test est vert ou rouge, et pourquoi. Réponds d'abord sur papier. Ensuite, crée `test_quiz.py` avec les mêmes imports que `test_fees.py`. Place chaque bloc dans sa propre fonction `test_…` et vérifie.
+
+{/* ne pas exécuter : quatre extraits de tests à analyser */}
+
+```python
+# Bloc A
+with pytest.raises(ValueError):
+    compute_fee(500_000)
+
+# Bloc B
+with pytest.raises(TypeError):
+    compute_fee(499)
+
+# Bloc C
+with pytest.raises(ValueError, match="499"):
+    compute_fee(499)
+
+# Bloc D
+with pytest.raises(ValueError):
+    compute_fee("499")
+```
+
+<Solution>
+
+- **A : rouge**, avec `DID NOT RAISE`. 500 000 est le plus grand montant accepté, donc rien n'est levé (cas 2). Ici, c'est le test qui se trompe : il fallait 500 001.
+- **B : rouge**, avec `ValueError: montant hors limites : 499 FCFA`. Une erreur est bien levée, mais pas du type annoncé (cas 3).
+- **C : vert.** Le type est bon, et `499` se trouve dans le message.
+- **D : rouge**, avec une `TypeError`. `"499"` est un texte, et Python refuse de comparer un texte et un nombre avec `<`. L'erreur arrive avant le `raise` de Mireille (cas 3).
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="pytest-raises-2">
+
+Mireille écrit l'annulation d'un transfert, avec des règles inventées. Crée `refund.py` :
+
+```python title="refund.py"
+"""Annulation d'un transfert (règles fictives)."""
+
+
+def refund(amount, days, withdrawn):
+    """Renvoie la somme à rendre au client, en FCFA."""
+    if withdrawn:
+        raise ValueError("annulation refusée : argent déjà retiré")
+    if days > 7:
+        raise ValueError("annulation refusée : délai dépassé (7 jours)")
+    return amount
+```
+
+`days` est le nombre de jours écoulés, et `withdrawn` vaut `True` si l'argent est déjà retiré. Écris dans `test_refund.py` deux tests, un par refus. Chaque test doit prouver la **raison** du refus. Pour le délai, vérifie le morceau `délai dépassé (7 jours)` en entier.
+
+<Solution>
+
+{/* ne pas exécuter : fichier de tests, lancé avec pytest */}
+
+```python title="test_refund.py"
+import re
+
+import pytest
+
+from refund import refund
+
+
+def test_refund_after_deadline():
+    message = re.escape("délai dépassé (7 jours)")
+    with pytest.raises(ValueError, match=message):
+        refund(20_000, days=8, withdrawn=False)
+
+
+def test_refund_already_withdrawn():
+    with pytest.raises(ValueError, match="argent déjà retiré"):
+        refund(20_000, days=2, withdrawn=True)
+```
+
+`python -m pytest test_refund.py` affiche `2 passed`. Raisonnement : les deux refus lèvent le même type, `ValueError`. Sans `match`, un test ne saurait pas lequel il a déclenché. Le motif `"annulation refusée"` ne suffirait pas non plus, car il est commun aux deux messages. Les parenthèses de `(7 jours)` demandent `re.escape`. Enfin, chaque appel remplit une seule condition de refus. `days=8` est le premier nombre de jours refusé : c'est un cas limite.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- `with pytest.raises(ValueError):` réussit seulement si le bloc lève cette erreur ou une de ses sous-classes.
+- `DID NOT RAISE` veut dire qu'aucune erreur n'est arrivée : vérifie la valeur du test, puis le code.
+- `match` contrôle la raison de l'erreur avec une regex ; `re.escape` protège les caractères spéciaux.
+- Le bloc contient un seul appel. Les `assert`, dont ceux sur `excinfo.value`, viennent après lui.
+- Annonce un type précis : `Exception` accepte presque tout, même tes fautes de frappe.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **`pytest.raises`** | — | Outil de pytest, employé avec `with`, qui fait réussir un test seulement si le bloc lève l'exception annoncée | « paï-test rèï-ziz » |
+
+</Vocabulaire>
+
+[^pytest-reference]: pytest, [« API Reference »](https://docs.pytest.org/en/9.0.x/reference/reference.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-assert]: pytest, [« How to write and report assertions in tests »](https://docs.pytest.org/en/9.0.x/how-to/assert.html) (anglais), consultée le 27 décembre 2026.
+[^ruff-pt012]: Astral, [« pytest-raises-with-multiple-statements (PT012) »](https://docs.astral.sh/ruff/rules/pytest-raises-with-multiple-statements/) (anglais), consultée le 27 décembre 2026.
+[^python-re]: Python Software Foundation, [« re — Regular expression operations »](https://docs.python.org/3.14/library/re.html) (anglais), consultée le 27 décembre 2026.

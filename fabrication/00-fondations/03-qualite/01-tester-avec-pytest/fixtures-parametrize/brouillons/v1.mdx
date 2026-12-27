@@ -1,0 +1,434 @@
+<Notion id="fixtures-parametrize" titre="Préparer les données d'un test : les fixtures">
+
+À Yaoundé, chaque guichet garde l'historique de ses transferts. Mireille teste deux fonctions : `total_fees` additionne les frais, et `cancel_transfer` retire les transferts d'un client. Chaque test a besoin de la même liste de transferts.
+
+Elle peut recopier la liste dans chaque test. Mais avec dix tests, elle a dix copies à corriger au moindre changement. Elle peut aussi écrire la liste une seule fois, en haut du fichier. C'est plus court, mais tu vas voir que cela casse un test correct.
+
+### Prépare ton dossier
+
+Ouvre ton terminal Ubuntu et active l'environnement de la formation, où pytest est déjà installé :
+
+```bash
+source ~/projets/ai-engineering/.venv/bin/activate
+mkdir ~/frais-fixtures-parametrize
+cd ~/frais-fixtures-parametrize
+code .
+```
+
+Si `mkdir` répond que le dossier existe déjà, choisis un autre nom. Crée d'abord `fees.py`. La grille de frais est inventée pour le cours.
+
+```python title="fees.py"
+"""Calcul des frais de transfert (grille fictive)."""
+
+MIN_AMOUNT = 500
+MAX_AMOUNT = 500_000
+MIN_FEE = 50
+RATE_PER_THOUSAND = 11
+
+
+def compute_fee(amount):
+    """Renvoie les frais, en FCFA, pour un transfert de amount FCFA."""
+    if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
+        raise ValueError(f"montant hors limites : {amount} FCFA")
+    # Des entiers seulement : on ajoute 999 pour arrondir au FCFA supérieur.
+    fee = (amount * RATE_PER_THOUSAND + 999) // 1000
+    return max(MIN_FEE, fee)
+```
+
+Puis crée `history.py`, dans le même dossier :
+
+{/* ne pas exécuter : importe fees.py, créé juste au-dessus */}
+```python title="history.py"
+"""Historique des transferts d'un guichet."""
+
+from fees import compute_fee
+
+
+def total_fees(transfers):
+    """Renvoie la somme des frais des transferts."""
+    return sum(compute_fee(transfer["amount"]) for transfer in transfers)
+
+
+def cancel_transfer(transfers, client):
+    """Retire de la liste les transferts du client."""
+    transfers[:] = [t for t in transfers if t["client"] != client]
+```
+
+Regarde la dernière ligne. Tu as vu `[:]` avec les listes, au module 0.1. Ici, `transfers[:] = …` remplace le contenu de la liste reçue, sans en créer une autre. `cancel_transfer` modifie donc la liste de celui qui l'appelle. C'est voulu, et c'est ce qui va gêner nos tests.
+
+<Exemple titre="Exemple 1 : une liste partagée casse un test correct">
+
+Mireille calcule le total à la main. Brice paie 220 FCFA de frais, Fanta 77 et Salif 50 : cela fait 347. Crée `test_history.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_history.py"
+from history import cancel_transfer, total_fees
+
+TRANSFERS = [
+    {"client": "Brice", "amount": 20_000},
+    {"client": "Fanta", "amount": 7_000},
+    {"client": "Salif", "amount": 1_000},
+]
+
+
+def test_cancel_removes_client():
+    cancel_transfer(TRANSFERS, "Fanta")
+    clients = [t["client"] for t in TRANSFERS]
+    assert clients == ["Brice", "Salif"]
+
+
+def test_total_fees():
+    assert total_fees(TRANSFERS) == 347
+```
+
+```bash
+python -m pytest
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 2 items
+
+test_history.py .F                                                       [100%]
+
+=================================== FAILURES ===================================
+_______________________________ test_total_fees ________________________________
+
+    def test_total_fees():
+>       assert total_fees(TRANSFERS) == 347
+E       AssertionError: assert 270 == 347
+E        +  where 270 = total_fees([{'amount': 20000, 'client': 'Brice'}, {'amount': 1000, 'client': 'Salif'}])
+
+test_history.py:17: AssertionError
+```
+
+La ligne `where` donne la réponse : la liste n'a plus que deux transferts. Fanta a disparu, avec ses 77 FCFA. Ne t'inquiète pas si `amount` passe avant `client` : pytest a changé l'ordre d'affichage. Maintenant, lance ce test **seul** :
+
+```bash
+python -m pytest test_history.py::test_total_fees
+```
+
+Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 1 item
+
+test_history.py .                                                        [100%]
+
+============================== 1 passed in 0.02s ===============================
+```
+
+Le même test, sur le même code, réussit.
+
+</Exemple>
+
+### Pourquoi le résultat change
+
+`TRANSFERS` est créée une seule fois, quand Python lit le fichier. Les deux tests utilisent donc le même objet en mémoire. Le premier retire Fanta, et rien ne la remet. Le second reçoit une liste déjà abîmée.
+
+Le code de Mireille est juste, et chaque test est juste. C'est leur **partage** qui est faux. Ce défaut fait perdre du temps, car le rapport accuse `test_total_fees` alors que la cause est dans un autre test.
+
+Un bon test donne le même résultat seul ou avec les autres, dans n'importe quel ordre. Pour cela, chaque test doit partir d'une liste neuve.
+
+### L'idée : une fonction qui prépare, un nom pour demander
+
+Une liste écrite en haut du fichier est créée une fois. Une fonction qui construit la liste en crée une neuve à chaque appel. Il suffit donc d'appeler cette fonction avant chaque test. pytest peut le faire à ta place.
+
+Une **fixture** est une fonction qui prépare ce dont un test a besoin. Elle s'occupe de l'étape *arrange* du test[^pytest-about-fixtures]. Il te faut deux gestes :
+
+1. **Déclarer** : tu écris `@pytest.fixture` au-dessus de la fonction. C'est un décorateur, comme ceux du module 0.1. Il signale à pytest que cette fonction est une fixture[^pytest-about-fixtures].
+2. **Demander** : tu écris le nom de la fixture comme paramètre du test.
+
+Voici ce que fait pytest quand il lance `test_total_fees(transfers)`[^pytest-fixtures] :
+
+1. il lit les paramètres du test et trouve `transfers` ;
+2. il cherche une fixture qui porte exactement ce nom ;
+3. il exécute cette fixture et garde ce qu'elle renvoie ;
+4. il lance le test en lui passant cette valeur.
+
+Tu n'appelles donc jamais la fixture toi-même : le nom du paramètre suffit. Et par défaut, pytest recommence ces étapes pour chaque test qui la demande[^pytest-fixtures]. Deux tests reçoivent deux listes différentes.
+
+![Schéma : en haut, la fixture transfers est exécutée une fois par test. À gauche, le test 1 reçoit une première liste, Brice, Fanta et Salif, et retire Fanta : il lui reste Brice et Salif. À droite, le test 2 reçoit une deuxième liste, neuve, avec Brice, Fanta et Salif : le total est bien 347.](./assets/fixtures-parametrize-schema.svg)
+
+Pense à des travaux pratiques de chimie au lycée. Pour chaque élève, le laborantin prépare un plateau neuf, avec les mêmes produits. Si un élève renverse son flacon, le plateau du suivant reste intact. L'image a une limite. Le laborantin prépare un plateau pour chaque élève, même si l'un d'eux n'en a pas besoin. Au contraire, pytest prépare seulement ce que le test demande par son nom.
+
+<Exemple titre="Exemple 2 : la fixture règle le problème">
+
+Remplace **tout** le contenu de `test_history.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_history.py"
+import pytest
+
+from history import cancel_transfer, total_fees
+
+
+@pytest.fixture
+def transfers():
+    """Trois transferts d'une journée au guichet."""
+    return [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Fanta", "amount": 7_000},
+        {"client": "Salif", "amount": 1_000},
+    ]
+
+
+def test_cancel_removes_client(transfers):
+    cancel_transfer(transfers, "Fanta")
+    clients = [t["client"] for t in transfers]
+    assert clients == ["Brice", "Salif"]
+
+
+def test_total_fees(transfers):
+    assert total_fees(transfers) == 347
+```
+
+Relance `python -m pytest`. Extrait, sortie relevée le 27 décembre 2026 :
+
+```text
+collected 2 items
+
+test_history.py ..                                                       [100%]
+
+============================== 2 passed in 0.02s ===============================
+```
+
+Le premier test retire toujours Fanta, mais de **sa** liste. Le second compte bien trois transferts. pytest annonce 2 tests, pas 3 : une fixture n'est pas un test.
+
+</Exemple>
+
+La liste est écrite **dans** la fonction, après `return`. C'est le point décisif : chaque exécution construit une nouvelle liste.
+
+### Une fixture peut en demander une autre
+
+Mireille veut aussi tester la journée **après** l'annulation de Fanta. Elle pourrait écrire l'annulation au début de chaque test. Elle préfère une seconde fixture, qui part de la première. Une fixture demande une autre fixture comme un test le fait : par le nom d'un paramètre[^pytest-fixtures].
+
+Ajoute ceci **à la fin** de `test_history.py` :
+
+{/* ne pas exécuter : suite du fichier de tests, lancée par pytest */}
+```python title="test_history.py (à ajouter à la fin)"
+@pytest.fixture
+def transfers_after_cancel(transfers):
+    """La même journée, après l'annulation de Fanta."""
+    cancel_transfer(transfers, "Fanta")
+    return transfers
+
+
+def test_total_after_cancel(transfers_after_cancel):
+    assert total_fees(transfers_after_cancel) == 270
+
+
+def test_cancel_same_client_twice(transfers_after_cancel):
+    cancel_transfer(transfers_after_cancel, "Fanta")
+    assert len(transfers_after_cancel) == 2
+```
+
+Relance : pytest affiche `4 passed`. Pour `test_total_after_cancel`, il exécute d'abord `transfers`, puis `transfers_after_cancel`, puis le test. La fixture demandée passe toujours avant celle qui la demande[^pytest-fixtures-reference].
+
+Il y a un détail à connaître. Pendant **un même test**, pytest n'exécute chaque fixture qu'une fois, même si plusieurs la demandent[^pytest-fixtures]. Ils reçoivent alors le même objet. La liste neuve arrive au test suivant.
+
+### Nettoyer après le test avec `yield`
+
+Une liste disparaît sans laisser de trace. Un fichier, lui, reste sur le disque. Il faut donc le supprimer après le test.
+
+Dans ce cas, la fixture utilise `yield` à la place de `return`. Tu connais ce mot depuis les générateurs du module 0.1. La fonction donne une valeur, puis se met en pause. Voici comment pytest profite de cette pause[^pytest-fixtures] :
+
+1. il exécute la fixture jusqu'au `yield` et donne la valeur au test ;
+2. il lance le test ;
+3. il reprend la fixture après le `yield`, pour le nettoyage.
+
+<Exemple titre="Exemple 3 : un fichier créé, puis supprimé">
+
+Un guichet enregistre ses montants dans un fichier, un par ligne. Crée `amounts.py` :
+
+```python title="amounts.py"
+"""Lecture des montants enregistrés par un guichet."""
+
+
+def read_amounts(path):
+    """Renvoie les montants du fichier, un par ligne."""
+    with open(path, encoding="utf-8") as file:
+        return [int(line) for line in file]
+```
+
+Crée ensuite `test_amounts.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_amounts.py"
+from pathlib import Path
+
+import pytest
+
+from amounts import read_amounts
+
+
+@pytest.fixture
+def amounts_file():
+    path = Path("amounts_for_test.txt")
+    path.write_text("20000\n7000\n", encoding="utf-8")
+    yield path
+    # Après le test : on supprime le fichier
+    path.unlink()
+
+
+def test_read_amounts(amounts_file):
+    assert read_amounts(amounts_file) == [20_000, 7_000]
+```
+
+Lance seulement ce fichier, puis regarde le dossier :
+
+```bash
+python -m pytest test_amounts.py
+ls
+```
+
+pytest affiche `1 passed`, et `ls` ne montre pas `amounts_for_test.txt`. Un dossier `__pycache__` peut apparaître : Python le crée, ignore-le. Le fichier a existé seulement pendant le test.
+
+Et si le test échoue ? Remplace `7_000` par `8_000` dans l'`assert`, puis relance les deux commandes. Le test est rouge, mais le fichier a quand même disparu (essai du 27 décembre 2026). Si tu avais écrit `path.unlink()` à la fin du test, l'`assert` faux aurait arrêté le test avant cette ligne. Remets `7_000`.
+
+</Exemple>
+
+<Attention>
+
+`write_text` écrase un fichier qui porte déjà ce nom, et `unlink` le supprime sans passer par la corbeille. Dans une fixture, choisis un nom qui ne sert qu'aux tests. Le chapitre 2 te montrera un outil de pytest prévu pour les fichiers temporaires.
+
+</Attention>
+
+### Quand écrire une fixture ?
+
+Écris une fixture quand plusieurs tests partent des mêmes données, ou quand il faut nettoyer. Pour un simple montant comme `21_000`, garde la valeur dans le test : on la lit tout de suite. Et donne à la fixture le nom de ce qu'elle fournit : `transfers` est plus clair que `data`.
+
+Pour partager une fixture entre plusieurs fichiers, tu suivras la leçon suivante, sur `conftest.py`.
+
+<Erreur titre="fixture 'transfer' not found">
+
+**Symptôme :** pytest affiche `E` au lieu de `.` ou `F`. Voici un extrait du rapport, dont la ligne `available fixtures` est coupée ici (sortie relevée le 27 décembre 2026) :
+
+```text
+  def test_total_fees(transfer):
+E       fixture 'transfer' not found
+>       available fixtures: cache, […], transfers, transfers_after_cancel
+```
+
+**Cause :** le paramètre s'appelle `transfer`, mais la fixture s'appelle `transfers`. pytest cherche exactement le même nom. `E` signifie *error* : le test n'a même pas pu commencer[^pytest-about-fixtures]. Il ne dit donc rien sur ton code.
+
+**Correction :** compare ton paramètre avec la liste `available fixtures`. Tes fixtures y sont, mêlées à celles que pytest fournit. Si la tienne manque, vérifie que tu as écrit `@pytest.fixture` au-dessus d'elle.
+
+</Erreur>
+
+<Erreur titre="'FixtureFunctionDefinition' object is not iterable">
+
+**Symptôme :** le test échoue avec cette ligne (sortie relevée le 27 décembre 2026) :
+
+```text
+E       TypeError: 'FixtureFunctionDefinition' object is not iterable
+```
+
+**Cause :** tu as écrit `def test_total_fees():`, sans le paramètre. Dans le test, `transfers` désigne alors la fixture elle-même, pas la liste qu'elle prépare.
+
+**Correction :** ajoute le paramètre : `def test_total_fees(transfers):`. N'écris pas `transfers()` dans le test. pytest refuse cet appel, avec le message `Fixture "transfers" called directly`.
+
+</Erreur>
+
+<MiniExercice id="fixtures-parametrize-1">
+
+Reprends `test_history.py` avec ses quatre tests. Réponds sans rien lancer.
+
+1. Combien de fois pytest exécute-t-il `transfers` ? Et `transfers_after_cancel` ?
+2. Un cinquième test demande les deux : `def test_both(transfers, transfers_after_cancel):`. Dans ce test, combien vaut `len(transfers)` ?
+
+<Solution>
+
+1. `transfers` est exécutée **4 fois**, une fois par test. Deux tests la demandent directement. Les deux autres la demandent à travers `transfers_after_cancel`. Cette dernière est exécutée **2 fois**.
+2. `len(transfers)` vaut **2**. Pendant un même test, `transfers` n'est exécutée qu'une fois. Les deux paramètres désignent donc la même liste, et Fanta en a déjà été retirée.
+
+La seconde réponse est un piège. Un test a besoin de la liste d'avant **et** de celle d'après ? Demande seulement `transfers`. Fais l'annulation dans le test.
+
+</Solution>
+</MiniExercice>
+
+<MiniExercice id="fixtures-parametrize-2">
+
+Un collègue de Mireille connaît les fixtures. Pourtant, un de ses tests échoue. Crée `test_day.py` dans le même dossier et lance `python -m pytest test_day.py` :
+
+{/* ne pas exécuter : fichier de tests, lancé par pytest */}
+```python title="test_day.py"
+import pytest
+
+from history import cancel_transfer, total_fees
+
+DAY = [
+    {"client": "Brice", "amount": 20_000},
+    {"client": "Brice", "amount": 10_000},
+    {"client": "Fanta", "amount": 7_000},
+]
+
+
+@pytest.fixture
+def day():
+    return DAY
+
+
+def test_cancel_removes_every_transfer_of_client(day):
+    cancel_transfer(day, "Brice")
+    assert day == [{"client": "Fanta", "amount": 7_000}]
+
+
+def test_total_fees_of_day(day):
+    assert total_fees(day) == 407
+```
+
+Explique l'échec, puis corrige le fichier sans changer les deux tests.
+
+<Solution>
+
+Le total attendu est juste : 220 + 110 + 77 = 407. Extrait relevé le 27 décembre 2026 :
+
+```text
+>       assert total_fees(day) == 407
+E       AssertionError: assert 77 == 407
+```
+
+pytest exécute bien la fixture deux fois. Mais chaque fois, elle renvoie `DAY`, la même liste, créée une seule fois en haut du fichier. Le premier test y retire Brice, et le second ne trouve plus que Fanta.
+
+Supprime `DAY` et construis la liste dans la fixture :
+
+{/* ne pas exécuter : extrait du fichier de tests corrigé */}
+```python title="test_day.py (la fixture corrigée)"
+@pytest.fixture
+def day():
+    return [
+        {"client": "Brice", "amount": 20_000},
+        {"client": "Brice", "amount": 10_000},
+        {"client": "Fanta", "amount": 7_000},
+    ]
+```
+
+pytest affiche maintenant `2 passed`. Le décorateur ne suffit pas : c'est la fonction qui doit fabriquer une valeur neuve.
+
+</Solution>
+</MiniExercice>
+
+#### À retenir
+
+- Une liste globale modifiée par un test peut faire échouer un autre test, pourtant correct.
+- Une fixture est une fonction décorée par `@pytest.fixture`, qui prépare les données d'un test.
+- Tu la demandes en écrivant son nom comme paramètre. Tu ne l'appelles jamais toi-même.
+- Par défaut, elle est exécutée de nouveau pour chaque test : construis donc les données **dans** la fonction.
+- Avec `yield`, le code placé après nettoie, même quand le test échoue.
+
+</Notion>
+
+<Vocabulaire>
+
+| Terme | Se dit aussi | Définition courte | Prononciation |
+| --- | --- | --- | --- |
+| **fixture** | — | Fonction décorée par `@pytest.fixture` qui prépare ce dont un test a besoin, et que le test demande par le nom d'un paramètre | « fix-tcheur » |
+| **décorateur** | *decorator* | Fonction qui reçoit une fonction et renvoie une nouvelle fonction pour la transformer, appliquée avec la syntaxe `@decorateur` | « dé-co-ra-teur » |
+
+</Vocabulaire>
+
+[^pytest-about-fixtures]: pytest-dev, [« About fixtures »](https://docs.pytest.org/en/9.0.x/explanation/fixtures.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-fixtures]: pytest-dev, [« How to use fixtures »](https://docs.pytest.org/en/9.0.x/how-to/fixtures.html) (anglais), consultée le 27 décembre 2026.
+[^pytest-fixtures-reference]: pytest-dev, [« Fixtures reference »](https://docs.pytest.org/en/9.0.x/reference/fixtures.html) (anglais), consultée le 27 décembre 2026.

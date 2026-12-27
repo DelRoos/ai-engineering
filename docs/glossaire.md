@@ -104,6 +104,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | argument (l', m.) | B | *argument* | Valeur donnée à une fonction entre ses parenthèses : dans `print("Prix :", 100)`, deux arguments | « ar-guiou-mènt » | 0.1 |
 | argument nommé (l', m.) | B | *keyword argument* | Argument donné avec son nom, un signe `=` et sa valeur : `sep=" \| "` | « ki-weurd ar-guiou-mènt » | 0.1 |
 | argument positionnel (l', m.) | B | *positional argument* | Argument passé à une fonction sans son nom, associé au paramètre selon sa position dans l'appel | — | 0.1 |
+| arrange-act-assert (l', m.) | A | AAA ; préparer, agir, vérifier | Façon d'écrire un test en trois temps : préparer les données, faire l'action, comparer le résultat | « a-rèïndj akt a-seurt » | 0.3 |
 | `ASCII` | A | *American Standard Code for Information Interchange* | Jeu de caractères de base sur un octet (lettres non accentuées, chiffres, ponctuation simple) | « as-ki » | 0.2 |
 | `assert` | A | — | Instruction Python qui vérifie une condition interne et lève `AssertionError` si elle est fausse (ignorée avec l'option `-O`) | « a-seurt » | 0.1 |
 | assertion (l', f.) | B | *assertion* | Condition qu'un programme tient pour vraie à un point précis de son exécution pour détecter un bug interne | — | 0.1 |
@@ -155,6 +156,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | code de sortie (le) | B | *exit code*, *exit status* | Entier qu'un programme renvoie au shell en se terminant : `0` pour un succès, une autre valeur pour un échec ; il se fixe avec `sys.exit()` en Python, avec `exit` dans un script shell, et `$?` l'affiche | — | 0.1 |
 | code review (la) | A | revue de code | Relecture du code par une autre personne (ou par soi-même) avant de l'intégrer | « code ri-viou » | 0.2 |
 | codes de récupération (les, m.) | B | *recovery codes* | Codes de secours à usage unique (16 sur GitHub), donnés à l'activation de la double authentification, qui remplacent le second facteur si tu le perds | — | 0.2 |
+| collecte (de tests) (la) | B | *collection*, *test collection* | Première étape de pytest : il importe les fichiers de tests et dresse la liste des tests à lancer. À ne pas confondre avec la collecte de données | — | 0.3 |
 | commentaire (le) | B | *comment* | Note précédée de `#` dans le code, ignorée par Python, pour expliquer le pourquoi aux humains | — | 0.1 |
 | commit (le) | A | — | Enregistrement d'un ensemble de modifications dans Git, avec un message, signé du nom et de l'adresse de son auteur | — | 0.0 |
 | committer (le) | A | validateur (Pro Git en français) | Personne qui a enregistré un commit dans Git ; elle peut différer de l'auteur, qui a fait le travail (`git commit --author`) | « ko-mi-teur » | 0.2 |
@@ -198,6 +200,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | compréhension de liste (la) | B | *list comprehension*, liste en compréhension | Syntaxe concise entre crochets (`[expr for x in it]`) qui crée une nouvelle liste en transformant et éventuellement en filtrant un itérable | — | 0.1 |
 | compréhension d'ensemble (la) | B | *set comprehension* | Syntaxe concise entre accolades `{expr for ...}` qui construit un ensemble sans doublons en une expression | — | 0.1 |
 | compteur (le) | B | *counter* | Accumulateur qui augmente ou diminue de `1` à chaque tour ou selon une condition pour compter des éléments | — | 0.1 |
+| `conftest.py` (le) | A | — | Fichier que pytest ouvre tout seul : ses fixtures servent à tous les tests du dossier et de ses sous-dossiers, sans import | « conne-f-test point paï » | 0.3 |
 | conteneur (Python) (le) | B | *container* | Objet qui regroupe plusieurs valeurs (`list`, `tuple`, `set`, `dict`). À ne pas confondre avec le conteneur Docker (section Production, module `4.3`) | — | 0.1 |
 | continue (le) | A | — | Mot-clé Python qui interrompt le tour en cours d'une boucle et passe tout de suite à l'itération suivante | « kon-ti-niou » | 0.1 |
 | conversion (la) | B | *type conversion*, *cast* | Création d'une nouvelle valeur dans un autre type (`int()`, `float()`, `str()`) | — | 0.1 |
@@ -252,6 +255,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | éditeur de code (l', m.) | B | *code editor* | Programme fait pour écrire du code : couleurs, parenthèses, indentation (VS Code) | — | 0.0 |
 | event (l', m.) | A | événement, déclencheur | Dans GitHub Actions, activité du dépôt (un push, une pull request) qui lance un workflow, écrite sous `on:` | « i-vènt » | 0.2 |
 | faille de sécurité (la) | B | *vulnerability* | Défaut d'un logiciel qu'une personne malveillante peut exploiter | « veul-neu-ra-bi-li-ti » | 0.2 |
+| fixture (la) | A | — | Fonction décorée par `@pytest.fixture` qui prépare ce dont un test a besoin, et que le test demande par le nom d'un paramètre | « fix-tcheur » | 0.3 |
 | fonction (la) | B | *function* | Bloc de code nommé qu'on peut appeler plusieurs fois | — | 0.1 |
 | fonction anonyme (la) | B | *anonymous function* | Petite fonction sans nom définie en une seule expression avec `lambda`, souvent passée en argument | — | 0.1 |
 | fonction d'ordre supérieur (la) | B | *higher-order function* | Fonction qui reçoit une autre fonction en paramètre ou renvoie une fonction en résultat | — | 0.1 |
@@ -285,6 +289,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | HEAD (le) | A | sommet de la branche | Pointeur spécial de Git qui désigne la branche courante ou le commit actif | « hèd » | 0.2 |
 | héritage (l', m.) | B | *inheritance* | Mécanisme qui permet à une classe (sous-classe) de réutiliser et d'étendre les attributs et méthodes d'une classe parente | — | 0.1 |
 | historique (l', m.) | B | *history* | Liste des commandes déjà lancées dans le terminal ; la flèche Haut les rappelle | — | 0.0 |
+| identifiant de test (le) | B | *test ID* | Texte entre crochets, à la fin du node id, qui distingue chaque cas d'un test paramétré (`test_fee[500-50]`) | — | 0.3 |
 | identité (l', f.) | B | *identity* | Fait pour deux variables de désigner exactement le même objet en mémoire, testé avec `is` et `is not` | — | 0.1 |
 | IEEE 754 | A | — | Norme internationale qui fixe la représentation binaire des nombres à virgule flottante | « i trois e sept cent cinquante-quatre » | 0.1 |
 | import (l', m.) | A | — | Instruction Python (`import`, `from ... import ...`) qui charge un module ou certains de ses outils dans l'espace de nommage courant | « im-port » | 0.1 |
@@ -367,6 +372,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | mot-clé (le) | B | *keyword* | Mot réservé du langage Python (`if`, `for`, `class`, `True`, `None`…) qu'on ne peut pas utiliser comme nom de variable | — | 0.1 |
 | mot-clé contextuel (le) | B | *soft keyword* | Mot réservé uniquement dans un contexte précis (`match`, `case`, `_`), utilisable ailleurs comme nom | — | 0.1 |
 | `next` | A | — | Fonction intégrée qui demande l'élément suivant à un itérateur (en appelant `__next__()`) et renvoie une valeur par défaut optionnelle au lieu de lever `StopIteration` | « nèkst » | 0.1 |
+| node id (le) | A | identifiant de nœud | Adresse d'un test pour pytest : le fichier, `::`, puis la fonction (`test_fees.py::test_minimum`) | « nôd aï-di » | 0.3 |
 | objet (l', m.) | B | *object* | Donnée manipulée par Python, dotée d'une identité, d'un type et d'une valeur | — | 0.1 |
 | objet fichier (l', m.) | B | *file object* | Objet renvoyé par `open()` qui sert d'intermédiaire vers le fichier sur disque et maintient la position du curseur de lecture | — | 0.1 |
 | opérande (l', m.) | B | *operand* | Valeur sur laquelle agit un opérateur (`10` et `3` dans `10 + 3`) | — | 0.1 |
@@ -381,6 +387,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | paramètre (de fonction) (le) | B | *parameter* | Nom écrit entre les parenthèses d'une définition `def` pour recevoir un argument lors de l'appel (à distinguer du *paramètre* d'un modèle ML, module `1.4`) | — | 0.1 |
 | paramètre seulement nommé (le) | B | *keyword-only parameter* | Paramètre placé après `*` (ou `*args`) dans une définition `def`, qui doit obligatoirement être passé par nom (`nom=valeur`) à l'appel | — | 0.1 |
 | paramètre seulement positionnel (le) | B | *positional-only parameter* | Paramètre placé avant `/` dans une définition `def`, qui ne peut être passé que par position et jamais par nom à l'appel | — | 0.1 |
+| `parametrize` | A | paramétrer un test | Décorateur de pytest (`@pytest.mark.parametrize`) qui lance une même fonction de test une fois par ligne d'un tableau de valeurs, avec un résultat par ligne | « pa-ra-mé-traïz » | 0.3 |
 | pas (le) | B | *step* | Écart entier ajouté à chaque étape d'un `range` pour passer d'un nombre au suivant (`1` par défaut) | — | 0.1 |
 | pass (le) | A | — | Mot-clé Python qui forme une opération nulle : il satisfait la syntaxe d'un bloc sans rien exécuter | « pass » | 0.1 |
 | passphrase (la) | A | phrase secrète | Mot de passe, parfois fait de plusieurs mots, qui sert à chiffrer la clé privée SSH sur le disque ; perdue, elle ne se récupère pas | « pass-fréïz » | 0.2 |
@@ -421,12 +428,14 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | pull request (la) | A | PR | Demande d'intégrer une branche (`compare`) dans une autre (`base`), avec discussion et relecture avant la fusion | « poul ri-kouest » | 0.2 |
 | push (le) | A | — | Envoi de ses commits vers le dépôt en ligne (« faire un push ») | « pouch » | 0.2 |
 | push protection (la) | A | — | Protection de GitHub qui bloque un push quand elle y reconnaît un secret ; active par défaut pour les dépôts publics | « pouch pro-tèk-cheune » | 0.2 |
+| `pytest.raises` | A | — | Outil de pytest, employé avec `with`, qui fait réussir un test seulement si le bloc lève l'exception annoncée ou une de ses sous-classes | « paï-test rèï-ziz » | 0.3 |
 | quantile (le) | B | *quantile* | Valeur seuil qui découpe une série ordonnée en intervalles de même probabilité (comme les quartiles avec `quantiles(data, n=4)`) | — | 0.1 |
 | `quantize` | A | — | Méthode d'un objet `Decimal` qui l'arrondit à un exposant fixe défini par un modèle (par exemple `Decimal("0.01")`) selon un mode d'arrondi donné | « kouane-taïz » | 0.1 |
 | quantificateur (le) | B | *quantifier* | Symbole placé après un élément d'une regex (`*`, `+`, `?`, `{m,n}`) pour préciser son nombre de répétitions | — | 0.1 |
 | racine (la) | B | *root directory*, *project root* | Dossier de plus haut niveau d'un projet ou d'un dépôt, qui contient les fichiers de repère (`pyproject.toml`, `README.md`, `.gitignore`) et les sous-dossiers principaux (`src/`, `tests/`, `docs/`) | — | 0.1 |
 | `raise` | A | — | Mot-clé Python qui interrompt l'exécution en cours pour lever une exception (ou relancer l'exception active dans un bloc `except`) | « rèïz » | 0.1 |
 | range | A | — | Type de séquence immuable qui génère une suite d'entiers à la demande selon `start`, `stop` et `step` | « réndj » | 0.1 |
+| rapport de test (le) | B | *test report* | Texte affiché après un lancement : tests trouvés, réussis, échoués, et détail de chaque échec | — | 0.3 |
 | raw string (la) | A | chaîne brute | Chaîne préfixée par `r` ou `R` où l'antislash `\` est traité comme un caractère ordinaire | « rô string » | 0.1 |
 | README (le) | A | — | Fichier qui présente un projet : ce qu'il fait, comment l'installer, comment l'utiliser | « rid-mi » | 0.2 |
 | rebase (le) | A | rebasage | Opération Git (`git rebase`) qui rejoue les commits d'une branche, un par un, sur un autre point de départ ; les commits rejoués reçoivent de nouveaux hash | « ri-béïss » | 0.2 |
@@ -439,6 +448,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | reflog (le) | A | journal des références (Pro Git en français), *reference log* | Journal local où Git note chaque mise à jour de `HEAD` et des branches ; `git reflog` l'affiche et `HEAD@{n}` désigne la n-ième position précédente. Ses entrées expirent | « ref-log » | 0.2 |
 | `regex` (la) | A | expression régulière (*regular expression*) | Petit langage de motifs qui décrit la forme d'un texte pour chercher, valider, extraire ou remplacer | « rè-guèks » | 0.1 |
 | règle LEGB (la) | B | *LEGB rule* | Ordre suivi par Python pour chercher un nom : Local, Enclosing (englobant), Global (module), puis Built-in (intégré) | « èl-e-djé-bé » | 0.1 |
+| régression (la) | B | *regression* | 1. En test : défaut apparu après une modification, quand quelque chose qui marchait avant ne marche plus. 2. En machine learning : prédire un nombre à partir de données (la régression logistique, malgré son nom, sert à classer) | — | 0.3 (sens 1), 0.6 (sens 2) |
 | release (la) | A | version publiée | Version stable d'un projet livrée ou rendue publique, souvent marquée par un tag annoté | « ri-liz » | 0.2 |
 | remote (le) | A | dépôt distant | Nom court (`origin` en général) associé à l'URL d'un autre dépôt, vers lequel tu pousses (`git push`) et depuis lequel tu tires (`git pull`) ; `git remote -v` les affiche | « ri-mote » | 0.2 |
 | REPL (le) | A | *Read-Eval-Print Loop*, mode interactif | Boucle interactive qui lit une instruction, l'évalue, affiche le résultat puis recommence | « ré-peul » | 0.1 |
@@ -451,6 +461,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | RuntimeError (la) | A | erreur d'exécution | Exception levée par Python quand une erreur survient pendant l'exécution d'une opération impossible, par exemple modifier la taille d'un dictionnaire pendant son parcours | « reune-taïm-è-reur » | 0.1 |
 | saisie utilisateur (la) | B | *user input* | Donnée tapée au clavier par la personne qui utilise le programme, lue avec `input()` | — | 0.1 |
 | saut de ligne (le) | B | *newline* | Caractère invisible qui fait passer à la ligne suivante ; `print` en ajoute un à la fin | « niou-laïne » | 0.1 |
+| scope d'une fixture (le) | A | *fixture scope*, durée de vie | Durée pendant laquelle pytest garde la valeur d'une fixture : un test (`"function"`, par défaut), un fichier (`"module"`) ou tout le lancement (`"session"`). À ne pas confondre avec la portée d'une variable | « skôp » | 0.3 |
 | script (le) | B | *script* | Programme enregistré dans un fichier (`.py` pour Python), qu'on lance d'un coup | « skript » | 0.1 |
 | secret (le) | A | *secret* | Donnée sensible (mot de passe, clé d'API, jeton, `.env`) à ne jamais enregistrer dans un dépôt Git | — | 0.2 |
 | `seed` (la) | A | graine | Valeur qui initialise un générateur pseudo-aléatoire pour fixer le point de départ d'une suite et la rendre reproductible | « sid » | 0.1 |
@@ -493,7 +504,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | tag (le) | A | étiquette | Repère fixe et nommé posé sur un commit précis de l'historique Git (léger ou annoté) | « tag » | 0.2 |
 | tag annoté (le) | B | *annotated tag* | Objet Git complet qui pointe vers un commit et stocke auteur, date et message | — | 0.2 |
 | tag léger (le) | B | *lightweight tag* | Simple pointeur nommé vers un commit, sans métadonnée propre | — | 0.2 |
-| test (le) | B | *test* | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
+| test (le) | B | *test*, test automatique (*automated test*) | Code qui vérifie automatiquement qu'un autre code fait ce qu'il doit faire | — | 0.3 |
 | test d'appartenance (le) | B | *membership test* | Opération qui vérifie avec `in` ou `not in` si une valeur appartient à un conteneur ou apparaît comme sous-chaîne dans un texte | — | 0.1 |
 | test unitaire (le) | B | *unit test* | Test qui vérifie le comportement d'une seule fonction isolée à partir d'entrées choisies | — | 0.1 |
 | TOTP (le) | A | *time-based one-time password*, mot de passe à usage unique basé sur le temps | Code à usage unique calculé par une application à partir de l'heure ; pour GitHub, 6 chiffres renouvelés toutes les 30 secondes | « té-o-té-pé » | 0.2 |
@@ -597,7 +608,7 @@ Colonnes : **Terme** (avec son genre en français) · **Cat.** · **Se dit aussi
 | baseline (la) | A | modèle de référence | Solution simple à battre, pour savoir si un modèle apporte vraiment quelque chose | « béss-laïne » | 1.4 |
 | batch (le) | A | lot | Petit groupe d'exemples traités ensemble pendant l'entraînement | « batch » | 2.2 |
 | dataset (le) | A | jeu de données | Ensemble de données rangées pour une analyse ou un entraînement | « dé-ta-sète » | 0.5 |
-| edge case (le) | A | cas limite | Situation rare ou extrême qui fait souvent planter un programme | « èdj kèss » | 0.3 |
+| edge case (le) | A | cas limite | Situation au bord de ce qu'une règle prévoit (première ou dernière valeur acceptée, liste vide), où un programme se trompe plus facilement | « èdj kèss » | 0.3 |
 | entraînement (l') | B | *training* | Étape où le modèle apprend à partir des données | « tré-ning » | 1.4 |
 | epoch (l', f.) | A | — | Un passage complet sur toutes les données d'entraînement | « i-pok » | 2.2 |
 | feature (la) | A | variable explicative | Information donnée au modèle pour faire sa prédiction (attention : en produit, *feature* veut dire « fonctionnalité ») | « fi-tcheur » | 1.4 |

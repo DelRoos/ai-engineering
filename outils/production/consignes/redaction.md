@@ -218,6 +218,16 @@ Défauts relevés sur le chapitre 10 du module 0.2 (décembre 2026) :
 28. **Comportement en ligne non essayé** : ce qui n'a pas été vérifié sur le vrai service vient
     d'une page lue, et le journal dit que rien n'a été essayé.
 
+Défauts relevés sur le chapitre 1 du module 0.3 (décembre 2026) :
+
+29. **Préparation recopiée dans chaque leçon** : créer le dossier, activer le `.venv` et parer aux
+    pannes tient en un bloc court, identique partout (fixé dans les règles communes). Dis si un
+    fichier redonné est le même qu'avant, ou quelle ligne change.
+30. **Conclusion que la sortie ne montre pas** : relis la ligne citée. `collected 2 items` montre
+    ce qui est relancé, pas ce qui est réparé.
+31. **Commande longue dans une phrase** : un node id entier déborde sur un téléphone. Même règle
+    que le défaut 24 : bloc `bash`.
+
 ## Table des affirmations (obligatoire dans le journal)
 
 Dans la partie « Rédaction » de `journal.md`, ajoute une table : chaque phrase de la leçon qui
